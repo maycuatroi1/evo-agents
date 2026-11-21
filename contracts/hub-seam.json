@@ -1,0 +1,10 @@
+{
+  "seam": "creative-hub-v1",
+  "owner": "evo-agents",
+  "consumer": "evo-creative-workspace",
+  "endpoints": [
+    {"method": "POST", "path": "/v1/auth/app-session"},
+    {"method": "POST", "path": "/v1/projects/{project}/task-runs"},
+    {"method": "POST", "path": "/v1/projects/{project}/dlp/inspect"}
+  ]
+}
