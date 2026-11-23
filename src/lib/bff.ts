@@ -9,11 +9,25 @@ const ALLOWED = [
 
 export type Verdict = { ok: true; path: string } | { ok: false; status: number; error: string };
 
-export function checkProxy(req: Request, segments: string[], search: string): Verdict {
-  if (segments.some((s) => s === ".." || s === "." || s.includes("\\") || s === "")) {
-    return { ok: false, status: 400, error: "bad path" };
+function safeSegment(raw: string): boolean {
+  if (raw === "") return false;
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(raw);
+  } catch {
+    return false;
   }
+  for (const s of [raw, decoded]) {
+    if (/[/?#%\\]/.test(s) || s === ".." || s === ".") return false;
+  }
+  return true;
+}
+
+export function checkProxy(req: Request, segments: string[], search: string): Verdict {
+  if (segments.some((s) => !safeSegment(s))) return { ok: false, status: 400, error: "bad path" };
   const path = `/v1/${segments.join("/")}`;
+  // The hub must read back exactly the path that was checked: no dot-segment or slash may hide in a segment.
+  if (new URL(path, "http://hub.invalid").pathname !== path) return { ok: false, status: 400, error: "bad path" };
   if (!ALLOWED.some((r) => r.test(path))) return { ok: false, status: 404, error: "not exposed" };
   if (!SAFE_METHODS.has(req.method) && !sameOrigin(req)) {
     return { ok: false, status: 403, error: "cross-origin write refused" };

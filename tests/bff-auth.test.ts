@@ -68,6 +68,11 @@ describe("same-origin proxy", () => {
   it("refuses path tricks", () => {
     expect(checkProxy(req("GET"), ["chats", "..", "admin"], "")).toMatchObject({ ok: false, status: 400 });
   });
+  it("refuses a slash, an encoded slash or a dot-segment hidden inside a segment", () => {
+    for (const seg of ["1/../../admin", "1%2F..%2F..%2Fadmin", "%2e%2e", "a?b", "a#b", "a%5Cb", "%zz"]) {
+      expect(checkProxy(req("GET"), ["chats", seg, "users"], "")).toMatchObject({ ok: false, status: 400 });
+    }
+  });
   it("passes a read, and a write only from the app's own origin", () => {
     expect(checkProxy(req("GET"), ["chats", "4", "messages"], "?after=2")).toEqual({
       ok: true,
@@ -130,10 +135,13 @@ describe("config", () => {
     S3_SECRET_ACCESS_KEY: "s",
   };
   it("refuses the dev sign-in in production", () => {
-    expect(() => loadConfig({ ...base, WORKSPACE_SSO: "dev", NODE_ENV: "production" })).toThrow(/production/);
-    expect(loadConfig({ ...base, WORKSPACE_SSO: "dev" }).hubUrl).toBe("https://hub.test");
+    expect(() => loadConfig({ ...base, WORKSPACE_SSO: "dev", NODE_ENV: "production" })).toThrow(/NODE_ENV/);
+    expect(() => loadConfig({ ...base, WORKSPACE_SSO: "dev" })).toThrow(/NODE_ENV/);
+    expect(() => loadConfig({ ...base, WORKSPACE_SSO: "dev", NODE_ENV: "staging" })).toThrow(/NODE_ENV/);
+    expect(loadConfig({ ...base, WORKSPACE_SSO: "dev", NODE_ENV: "development" }).hubUrl).toBe("https://hub.test");
+    expect(loadConfig({ ...base, WORKSPACE_SSO: "dev", NODE_ENV: "test" }).sso).toBe("dev");
   });
   it("names the missing variable and never its value", () => {
-    expect(() => loadConfig({ ...base, SESSION_KEY: "", WORKSPACE_SSO: "dev" })).toThrow(/SESSION_KEY/);
+    expect(() => loadConfig({ ...base, SESSION_KEY: "", WORKSPACE_SSO: "dev", NODE_ENV: "test" })).toThrow(/SESSION_KEY/);
   });
 });

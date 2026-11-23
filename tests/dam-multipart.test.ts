@@ -1,5 +1,6 @@
 import { S3Client } from "@aws-sdk/client-s3";
 import { describe, expect, it } from "vitest";
+import { canManageUpload } from "@/lib/dam/asset";
 import {
   DEFAULT_PART,
   MAX_PARTS,
@@ -63,5 +64,15 @@ describe("presigned URLs", () => {
     expect(url.searchParams.get("X-Amz-Expires")).toBe("600");
     // Range is not a signed header: the player may send it with any value.
     expect(url.searchParams.get("X-Amz-SignedHeaders")).not.toContain("range");
+  });
+});
+
+describe("who may abort or complete an upload", () => {
+  it("lets the starter and team leads and above, not another member", () => {
+    expect(canManageUpload("member", "m1", "m1")).toBe(true);
+    expect(canManageUpload("member", "m1", "m2")).toBe(false);
+    expect(canManageUpload("viewer", "m1", null)).toBe(false);
+    expect(canManageUpload("team_lead", "m1", "m2")).toBe(true);
+    expect(canManageUpload("cmo", "m1", null)).toBe(true);
   });
 });

@@ -1,4 +1,5 @@
 import { eq } from "drizzle-orm";
+import { atLeast, type Role } from "@/db/access";
 import type { Db } from "@/db/client";
 import { assets, spaces } from "@/db/schema";
 
@@ -12,6 +13,7 @@ export async function loadAsset(db: Db, id: string) {
       uploadId: assets.uploadId,
       status: assets.status,
       name: assets.name,
+      createdBy: assets.createdBy,
       space: spaces.slug,
     })
     .from(assets)
@@ -19,4 +21,9 @@ export async function loadAsset(db: Db, id: string) {
     .where(eq(assets.id, id))
     .limit(1);
   return rows[0] ?? null;
+}
+
+/** Abort and complete belong to whoever started the upload, or to a team lead and above. */
+export function canManageUpload(role: Role, createdBy: string, memberId: string | null): boolean {
+  return (memberId !== null && memberId === createdBy) || atLeast(role, "team_lead");
 }

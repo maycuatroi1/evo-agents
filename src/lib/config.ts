@@ -20,7 +20,9 @@ function need(env: Record<string, string | undefined>, name: string): string {
 
 export function loadConfig(env: Record<string, string | undefined> = process.env): Config {
   const sso = env.WORKSPACE_SSO === "dev" ? "dev" : "oidc";
-  if (sso === "dev" && env.NODE_ENV === "production") throw new Error("WORKSPACE_SSO=dev is refused in production");
+  if (sso === "dev" && env.NODE_ENV !== "development" && env.NODE_ENV !== "test") {
+    throw new Error("WORKSPACE_SSO=dev is allowed only with NODE_ENV=development or test");
+  }
   const oidc = (name: string) => (sso === "oidc" ? need(env, name) : (env[name] ?? ""));
   return {
     hubUrl: need(env, "HUB_URL").replace(/\/+$/, ""),
