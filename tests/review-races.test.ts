@@ -5,6 +5,7 @@ import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { Pool } from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import * as schema from "@/db/schema";
+import { brainHash, renderBrain } from "@/lib/brain/document";
 
 // The routes behind the review findings of the sign-off and the Curator, run on a real PostgreSQL: the races need its
 // locks and unique indexes. Set TEST_DATABASE_URL to a server this test may create a scratch database on, for example
@@ -19,6 +20,8 @@ const h = vi.hoisted(() => ({
   findings: [] as { kind: string; count: number }[],
   /** Runs between the route's check for an open cycle and its insert: where a second request lands in a race. */
   meanwhile: null as null | (() => Promise<void>),
+  /** Answers the hub's calls when set; the DLP inspection otherwise. */
+  hub: null as null | ((path: string, init?: RequestInit) => Promise<Response>),
 }));
 
 vi.mock("@/db/client", async () => {
@@ -56,8 +59,9 @@ vi.mock("@/lib/curator/store", async (importOriginal) => {
   };
 });
 vi.mock("@/lib/hub-as", () => ({
-  hubAs: () => async () => {
+  hubAs: () => async (path: string, init?: RequestInit) => {
     h.hubCalls += 1;
+    if (h.hub) return h.hub(path, init);
     return Response.json({ mode: "redact", blocked: false, text: "", findings: h.findings });
   },
 }));
@@ -67,6 +71,8 @@ const ctx = (params: Record<string, string>) => ({ params: Promise.resolve(param
 const post = (body: unknown) =>
   new Request("https://app.test/x", { method: "POST", headers: { host: "app.test", origin: "https://app.test" }, body: JSON.stringify(body) });
 const get = () => new Request("https://app.test/x", { headers: { host: "app.test" } });
+const put = (body: unknown) =>
+  new Request("https://app.test/x", { method: "PUT", headers: { host: "app.test", origin: "https://app.test" }, body: JSON.stringify(body) });
 const db = () => drizzle(h.pool, { schema });
 
 const ids: Record<string, string> = {};
@@ -130,6 +136,7 @@ describe.skipIf(!admin)("review findings on PostgreSQL", () => {
   beforeEach(() => {
     h.hubCalls = 0;
     h.findings = [];
+    h.hub = null;
     h.login = "lead";
     h.role = "cmo";
   });
@@ -257,5 +264,75 @@ describe.skipIf(!admin)("review findings on PostgreSQL", () => {
     const signed = await review.POST(post({ decision: "approved" }), ctx({ id: campaign }));
     expect(signed.status).toBe(201);
     expect(h.hubCalls).toBe(2);
+  });
+
+  it("keeps a Curator approval that lands while an admin edits the brain", async () => {
+    const [cycle] = await db()
+      .insert(schema.curatorCycles)
+      .values({
+        spaceId: ids.plain!,
+        step: "replay",
+        createdBy: ids.lead!,
+        proposal: { addBanned: [{ term: "unbeatable", reason: "returned twice" }], leadershipLines: [], prompts: [] },
+        replay: { mode: "sandbox", state: "done", verdict: { armA: 1, armB: 2, total: 3, won: true } },
+      })
+      .returning({ id: schema.curatorCycles.id });
+    const brainRoute = await import("@/app/api/spaces/[slug]/brain/route");
+    h.role = "cmo";
+    const opened = (await (await brainRoute.GET(get(), ctx({ slug: "lumen-studio" }))).json()) as {
+      brain: { layers: { layer: number; title: string; body: string }[]; banned: { term: string; reason?: string }[]; standards: unknown[] };
+      hash: string;
+    };
+
+    // The Creative Director approves the cycle while the CMO has the brain open.
+    h.login = "cd";
+    h.role = "creative_director";
+    const curator = await import("@/app/api/curator/[id]/route");
+    expect((await curator.POST(post({ action: "approve" }), ctx({ id: cycle!.id }))).status).toBe(200);
+
+    h.login = "cmo";
+    h.role = "cmo";
+    const edited = { ...opened.brain, layers: opened.brain.layers.map((l) => (l.layer === 2 ? { ...l, body: "edited by the CMO" } : l)) };
+    const saved = await brainRoute.PUT(put({ ...edited, base: opened.hash }), ctx({ slug: "lumen-studio" }));
+    expect(saved.status).toBe(409);
+    const { loadBrain } = await import("@/lib/brain/store");
+    const brain = await loadBrain(db(), { id: ids.plain!, name: "Lumen Studio" });
+    expect(brain.banned.map((b) => b.term)).toContain("unbeatable");
+
+    // Reloaded, the CMO's save goes through on top of the approval.
+    const fresh = (await (await brainRoute.GET(get(), ctx({ slug: "lumen-studio" }))).json()) as typeof opened;
+    const again = { ...fresh.brain, layers: fresh.brain.layers.map((l) => (l.layer === 2 ? { ...l, body: "edited by the CMO" } : l)) };
+    expect((await brainRoute.PUT(put({ ...again, base: fresh.hash }), ctx({ slug: "lumen-studio" }))).status).toBe(200);
+    const after = await loadBrain(db(), { id: ids.plain!, name: "Lumen Studio" });
+    expect(after.banned.map((b) => b.term)).toContain("unbeatable");
+    expect(after.layers.find((l) => l.layer === 2)!.body).toBe("edited by the CMO");
+    expect((await brainRoute.PUT(put(edited), ctx({ slug: "lumen-studio" }))).status).toBe(400);
+  });
+
+  it("keeps a brain change that lands while a sync pulls the hub's brain", async () => {
+    const { loadBrain, saveBrain } = await import("@/lib/brain/store");
+    const space = { id: ids.hubbed!, name: "Lumen Hubbed" };
+    const local = await loadBrain(db(), space);
+    await db().update(schema.spaces).set({ brainSyncedHash: brainHash(local), brainSyncedVersion: 1 }).where(eq(schema.spaces.id, space.id));
+    const remote = {
+      name: space.name,
+      layers: [1, 2, 3, 4, 5].map((layer) => ({ layer, title: `Layer ${layer}`, body: `from the hub ${layer}` })),
+      banned: [],
+      standards: [],
+    };
+    // The hub has a newer version, and a Curator approval adds a banned term while the sync reads it.
+    h.hub = async (_path, init) => {
+      if (init?.method !== "GET") return new Response(null, { status: 500 });
+      await saveBrain(db(), space.id, { ...local, banned: [{ term: "guaranteed", reason: "returned twice" }] });
+      return Response.json({ latest_version: 2, shown: { body: renderBrain(remote) } });
+    };
+    h.role = "creative_director";
+    const sync = await import("@/app/api/spaces/[slug]/brain/sync/route");
+    const res = await sync.POST(post({}), ctx({ slug: "lumen-hubbed" }));
+    expect(res.status).toBe(409);
+    expect((await res.json()).error).toMatch(/changed during the sync/);
+    expect((await loadBrain(db(), space)).banned.map((b) => b.term)).toEqual(["guaranteed"]);
+    const [row] = await db().select({ v: schema.spaces.brainSyncedVersion }).from(schema.spaces).where(eq(schema.spaces.id, space.id));
+    expect(row!.v).toBe(1);
   });
 });

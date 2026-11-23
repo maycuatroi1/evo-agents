@@ -18,6 +18,7 @@ interface Standard {
 }
 interface BrainView {
   brain: { name: string; layers: Layer[]; banned: { term: string; reason?: string }[]; standards: Standard[] };
+  hash: string;
   role: string;
   sync: { hubProject: string | null; syncedAt: string | null; hubVersion: number | null; changedHere: boolean };
 }
@@ -68,6 +69,7 @@ export function BrainAdmin({ spaces }: { spaces: SpaceOption[] }) {
       await api(`/api/spaces/${slug}/brain`, {
         method: "PUT",
         body: {
+          base: view?.hash,
           layers,
           banned: lines(banned).map((l) => {
             const at = l.indexOf(":");
