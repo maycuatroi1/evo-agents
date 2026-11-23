@@ -1,0 +1,128 @@
+[
+  {
+    "slug": "campaign-concept-strategy-brief",
+    "version": 1,
+    "sop": "campaign-concept",
+    "team": "strategy",
+    "purpose": "Produce a campaign concept brief for the strategy team",
+    "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+    "promptDetail": "Given the campaign request, write three options. For each: the angle in one sentence, the audience tension it answers, and one proof point. Stay inside the brand voice and avoid every banned term."
+  },
+  {
+    "slug": "campaign-concept-copywriting-brief",
+    "version": 1,
+    "sop": "campaign-concept",
+    "team": "copywriting",
+    "purpose": "Produce a campaign concept brief for the copywriting team",
+    "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+    "promptDetail": "Given the campaign request, write three options. For each: the angle in one sentence, the audience tension it answers, and one proof point. Stay inside the brand voice and avoid every banned term."
+  },
+  {
+    "slug": "social-content-strategy-brief",
+    "version": 1,
+    "sop": "social-content",
+    "team": "strategy",
+    "purpose": "Produce a social content brief for the strategy team",
+    "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+    "promptDetail": "Given the campaign request, write three options. For each: the angle in one sentence, the audience tension it answers, and one proof point. Stay inside the brand voice and avoid every banned term."
+  },
+  {
+    "slug": "social-content-copywriting-brief",
+    "version": 1,
+    "sop": "social-content",
+    "team": "copywriting",
+    "purpose": "Produce a social content brief for the copywriting team",
+    "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+    "promptDetail": "Given the campaign request, write three options. For each: the angle in one sentence, the audience tension it answers, and one proof point. Stay inside the brand voice and avoid every banned term."
+  },
+  {
+    "slug": "key-visual-strategy-brief",
+    "version": 1,
+    "sop": "key-visual",
+    "team": "strategy",
+    "purpose": "Produce a key visual brief for the strategy team",
+    "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+    "promptDetail": "Given the campaign request, write three options. For each: the angle in one sentence, the audience tension it answers, and one proof point. Stay inside the brand voice and avoid every banned term."
+  },
+  {
+    "slug": "key-visual-copywriting-brief",
+    "version": 1,
+    "sop": "key-visual",
+    "team": "copywriting",
+    "purpose": "Produce a key visual brief for the copywriting team",
+    "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+    "promptDetail": "Given the campaign request, write three options. For each: the angle in one sentence, the audience tension it answers, and one proof point. Stay inside the brand voice and avoid every banned term."
+  },
+  {
+    "slug": "video-storyboard-strategy-brief",
+    "version": 1,
+    "sop": "video-storyboard",
+    "team": "strategy",
+    "purpose": "Produce a video storyboard brief for the strategy team",
+    "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+    "promptDetail": "Given the campaign request, write three options. For each: the angle in one sentence, the audience tension it answers, and one proof point. Stay inside the brand voice and avoid every banned term."
+  },
+  {
+    "slug": "video-storyboard-copywriting-brief",
+    "version": 1,
+    "sop": "video-storyboard",
+    "team": "copywriting",
+    "purpose": "Produce a video storyboard brief for the copywriting team",
+    "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+    "promptDetail": "Given the campaign request, write three options. For each: the angle in one sentence, the audience tension it answers, and one proof point. Stay inside the brand voice and avoid every banned term."
+  },
+  {
+    "slug": "performance-ads-strategy-brief",
+    "version": 1,
+    "sop": "performance-ads",
+    "team": "strategy",
+    "purpose": "Produce a performance ads brief for the strategy team",
+    "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+    "promptDetail": "Given the campaign request, write three options. For each: the angle in one sentence, the audience tension it answers, and one proof point. Stay inside the brand voice and avoid every banned term."
+  },
+  {
+    "slug": "performance-ads-copywriting-brief",
+    "version": 1,
+    "sop": "performance-ads",
+    "team": "copywriting",
+    "purpose": "Produce a performance ads brief for the copywriting team",
+    "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+    "promptDetail": "Given the campaign request, write three options. For each: the angle in one sentence, the audience tension it answers, and one proof point. Stay inside the brand voice and avoid every banned term."
+  },
+  {
+    "slug": "crisis-response-strategy-brief",
+    "version": 1,
+    "sop": "crisis-response",
+    "team": "strategy",
+    "purpose": "Produce a crisis response brief for the strategy team",
+    "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+    "promptDetail": "Given the campaign request, write three options. For each: the angle in one sentence, the audience tension it answers, and one proof point. Stay inside the brand voice and avoid every banned term."
+  },
+  {
+    "slug": "crisis-response-copywriting-brief",
+    "version": 1,
+    "sop": "crisis-response",
+    "team": "copywriting",
+    "purpose": "Produce a crisis response brief for the copywriting team",
+    "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+    "promptDetail": "Given the campaign request, write three options. For each: the angle in one sentence, the audience tension it answers, and one proof point. Stay inside the brand voice and avoid every banned term."
+  },
+  {
+    "slug": "report-and-review-strategy-brief",
+    "version": 1,
+    "sop": "report-and-review",
+    "team": "strategy",
+    "purpose": "Produce a report and review brief for the strategy team",
+    "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+    "promptDetail": "Given the campaign request, write three options. For each: the angle in one sentence, the audience tension it answers, and one proof point. Stay inside the brand voice and avoid every banned term."
+  },
+  {
+    "slug": "report-and-review-copywriting-brief",
+    "version": 1,
+    "sop": "report-and-review",
+    "team": "copywriting",
+    "purpose": "Produce a report and review brief for the copywriting team",
+    "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+    "promptDetail": "Given the campaign request, write three options. For each: the angle in one sentence, the audience tension it answers, and one proof point. Stay inside the brand voice and avoid every banned term."
+  }
+]

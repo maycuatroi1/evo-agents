@@ -1,0 +1,56 @@
+import { readdir, readFile } from "node:fs/promises";
+import path from "node:path";
+import { z } from "zod";
+import {
+  BrandSchema,
+  PopPromptSchema,
+  PresetManifestSchema,
+  TeamSchema,
+  type Preset,
+} from "./schema";
+
+// A preset is a directory of data, the only place a customer's brands, banned terms, teams and P.O.P prompts live:
+//   preset.json          manifest: id, name, version
+//   brands/*.json        one brand space each: five knowledge layers and its banned terms
+//   teams.json           the specialist teams
+//   pop-prompts/*.json   arrays of versioned P.O.P prompts
+
+async function readJson<T>(file: string, schema: z.ZodType<T>): Promise<T> {
+  const raw = await readFile(file, "utf8");
+  const parsed = schema.safeParse(JSON.parse(raw));
+  if (!parsed.success) {
+    throw new Error(`${file}: ${parsed.error.issues.map((i) => `${i.path.join(".")} ${i.message}`).join("; ")}`);
+  }
+  return parsed.data;
+}
+
+async function jsonFiles(dir: string): Promise<string[]> {
+  const names = await readdir(dir).catch((e: NodeJS.ErrnoException) => (e.code === "ENOENT" ? [] : Promise.reject(e)));
+  return names.filter((n) => n.endsWith(".json")).sort().map((n) => path.join(dir, n));
+}
+
+export async function loadPreset(dir: string): Promise<Preset> {
+  const manifest = await readJson(path.join(dir, "preset.json"), PresetManifestSchema);
+  const brands = await Promise.all((await jsonFiles(path.join(dir, "brands"))).map((f) => readJson(f, BrandSchema)));
+  if (brands.length === 0) throw new Error(`${dir}: a preset needs at least one brand`);
+  const teams = await readJson(path.join(dir, "teams.json"), z.array(TeamSchema)).catch((e: NodeJS.ErrnoException) =>
+    e.code === "ENOENT" ? [] : Promise.reject(e),
+  );
+  const batches = await Promise.all(
+    (await jsonFiles(path.join(dir, "pop-prompts"))).map((f) => readJson(f, z.array(PopPromptSchema))),
+  );
+  const prompts = batches.flat();
+
+  const slugs = new Set(brands.map((b) => b.slug));
+  if (slugs.size !== brands.length) throw new Error(`${dir}: two brands share a slug`);
+  const teamSlugs = new Set(teams.map((t) => t.slug));
+  const seen = new Set<string>();
+  for (const p of prompts) {
+    if (p.brand && !slugs.has(p.brand)) throw new Error(`${dir}: prompt ${p.slug} names an unknown brand ${p.brand}`);
+    if (p.team && !teamSlugs.has(p.team)) throw new Error(`${dir}: prompt ${p.slug} names an unknown team ${p.team}`);
+    const key = `${p.brand ?? "*"}/${p.slug}/${p.version}`;
+    if (seen.has(key)) throw new Error(`${dir}: prompt ${key} appears twice`);
+    seen.add(key);
+  }
+  return { manifest, brands, teams, prompts };
+}

@@ -1,0 +1,191 @@
+import { relations, sql } from "drizzle-orm";
+import {
+  bigint,
+  index,
+  integer,
+  jsonb,
+  pgEnum,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
+
+// Every table below the brand space carries space_id: access is granted per space through space_members, so a
+// person sees the campaigns, assets and knowledge of the spaces they belong to and of no other.
+
+const id = () => uuid("id").primaryKey().default(sql`gen_random_uuid()`);
+const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
+
+export const spaceRole = pgEnum("space_role", ["viewer", "member", "team_lead", "creative_director", "cmo"]);
+export const createStep = pgEnum("create_step", ["context", "research", "engage", "angle", "translate", "execute"]);
+export const assetStatus = pgEnum("asset_status", ["uploading", "ready", "aborted"]);
+export const pinKind = pgEnum("pin_kind", ["frame", "timecode"]);
+export const approvalTier = pgEnum("approval_tier", ["team_lead", "creative_director", "cmo"]);
+export const decision = pgEnum("decision", ["approved", "changes_requested"]);
+
+export const members = pgTable("members", {
+  id: id(),
+  hubLogin: text("hub_login").notNull().unique(),
+  displayName: text("display_name").notNull(),
+  createdAt: createdAt(),
+});
+
+export const spaces = pgTable("spaces", {
+  id: id(),
+  slug: text("slug").notNull().unique(),
+  name: text("name").notNull(),
+  hubProject: text("hub_project"),
+  presetId: text("preset_id"),
+  createdAt: createdAt(),
+});
+
+export const spaceMembers = pgTable(
+  "space_members",
+  {
+    spaceId: uuid("space_id").notNull().references(() => spaces.id, { onDelete: "cascade" }),
+    memberId: uuid("member_id").notNull().references(() => members.id, { onDelete: "cascade" }),
+    role: spaceRole("role").notNull().default("member"),
+    teamSlug: text("team_slug"),
+  },
+  (t) => [primaryKey({ columns: [t.spaceId, t.memberId] })],
+);
+
+export const teams = pgTable(
+  "teams",
+  {
+    id: id(),
+    spaceId: uuid("space_id").notNull().references(() => spaces.id, { onDelete: "cascade" }),
+    slug: text("slug").notNull(),
+    name: text("name").notNull(),
+  },
+  (t) => [uniqueIndex("teams_space_slug").on(t.spaceId, t.slug)],
+);
+
+export const knowledgeLayers = pgTable(
+  "knowledge_layers",
+  {
+    id: id(),
+    spaceId: uuid("space_id").notNull().references(() => spaces.id, { onDelete: "cascade" }),
+    layer: integer("layer").notNull(),
+    title: text("title").notNull(),
+    body: text("body").notNull(),
+  },
+  (t) => [uniqueIndex("knowledge_layers_space_layer").on(t.spaceId, t.layer)],
+);
+
+export const bannedTerms = pgTable(
+  "banned_terms",
+  {
+    spaceId: uuid("space_id").notNull().references(() => spaces.id, { onDelete: "cascade" }),
+    term: text("term").notNull(),
+    reason: text("reason"),
+  },
+  (t) => [primaryKey({ columns: [t.spaceId, t.term] })],
+);
+
+export const popPrompts = pgTable(
+  "pop_prompts",
+  {
+    id: id(),
+    spaceId: uuid("space_id").notNull().references(() => spaces.id, { onDelete: "cascade" }),
+    slug: text("slug").notNull(),
+    version: integer("version").notNull().default(1),
+    sop: text("sop"),
+    teamSlug: text("team_slug"),
+    purpose: text("purpose").notNull(),
+    organizationContext: text("organization_context").notNull(),
+    promptDetail: text("prompt_detail").notNull(),
+    reuseCount: integer("reuse_count").notNull().default(0),
+  },
+  (t) => [uniqueIndex("pop_prompts_space_slug_version").on(t.spaceId, t.slug, t.version)],
+);
+
+export const campaigns = pgTable(
+  "campaigns",
+  {
+    id: id(),
+    spaceId: uuid("space_id").notNull().references(() => spaces.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    sop: text("sop").notNull(),
+    status: text("status").notNull().default("draft"),
+    createdBy: uuid("created_by").notNull().references(() => members.id),
+    createdAt: createdAt(),
+  },
+  (t) => [index("campaigns_space").on(t.spaceId)],
+);
+
+export const creativeSteps = pgTable(
+  "creative_steps",
+  {
+    id: id(),
+    campaignId: uuid("campaign_id").notNull().references(() => campaigns.id, { onDelete: "cascade" }),
+    step: createStep("step").notNull(),
+    payload: jsonb("payload").$type<Record<string, unknown>>().notNull().default({}),
+    score: integer("score"),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("creative_steps_campaign_step").on(t.campaignId, t.step)],
+);
+
+export const assets = pgTable(
+  "assets",
+  {
+    id: id(),
+    spaceId: uuid("space_id").notNull().references(() => spaces.id, { onDelete: "cascade" }),
+    objectKey: text("object_key").notNull().unique(),
+    name: text("name").notNull(),
+    contentType: text("content_type").notNull(),
+    size: bigint("size", { mode: "number" }),
+    status: assetStatus("status").notNull().default("uploading"),
+    uploadId: text("upload_id"),
+    createdBy: uuid("created_by").notNull().references(() => members.id),
+    createdAt: createdAt(),
+  },
+  (t) => [index("assets_space").on(t.spaceId)],
+);
+
+export const deliverableVersions = pgTable(
+  "deliverable_versions",
+  {
+    id: id(),
+    campaignId: uuid("campaign_id").notNull().references(() => campaigns.id, { onDelete: "cascade" }),
+    version: integer("version").notNull(),
+    assetId: uuid("asset_id").references(() => assets.id),
+    note: text("note"),
+    createdBy: uuid("created_by").notNull().references(() => members.id),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("deliverable_versions_campaign_version").on(t.campaignId, t.version)],
+);
+
+export const reviewPins = pgTable("review_pins", {
+  id: id(),
+  versionId: uuid("version_id").notNull().references(() => deliverableVersions.id, { onDelete: "cascade" }),
+  kind: pinKind("kind").notNull(),
+  x: integer("x"),
+  y: integer("y"),
+  timeMs: integer("time_ms"),
+  body: text("body").notNull(),
+  resolved: integer("resolved").notNull().default(0),
+  createdBy: uuid("created_by").notNull().references(() => members.id),
+  createdAt: createdAt(),
+});
+
+export const reviewHistory = pgTable("review_history", {
+  id: id(),
+  versionId: uuid("version_id").notNull().references(() => deliverableVersions.id, { onDelete: "cascade" }),
+  tier: approvalTier("tier").notNull(),
+  decision: decision("decision").notNull(),
+  note: text("note"),
+  actorId: uuid("actor_id").notNull().references(() => members.id),
+  createdAt: createdAt(),
+});
+
+export const spacesRelations = relations(spaces, ({ many }) => ({
+  members: many(spaceMembers),
+  campaigns: many(campaigns),
+  assets: many(assets),
+}));

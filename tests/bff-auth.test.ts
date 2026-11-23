@@ -1,0 +1,147 @@
+import { describe, expect, it } from "vitest";
+import { checkProxy } from "@/lib/bff";
+import { loadConfig } from "@/lib/config";
+import { sign, verify } from "@/lib/hmac";
+import { EventBus } from "@/lib/events";
+import { exchangeAppSession } from "@/lib/hub";
+import { packSession, readSession } from "@/lib/session";
+import { toIdentity } from "@/lib/sso";
+import { streamPath } from "@/lib/stream";
+import { receiveWebhook } from "@/lib/webhook";
+
+const req = (method: string, headers: Record<string, string> = {}) =>
+  new Request("https://app.test/api/hub/x", { method, headers: { host: "app.test", ...headers } });
+
+describe("app-session exchange", () => {
+  it("signs the body with the app secret and returns the hub session", async () => {
+    let seen: { url: string; init: RequestInit } | undefined;
+    const fetchStub = (async (url: string, init: RequestInit) => {
+      seen = { url, init };
+      return Response.json({ token: "eva_x", token_id: 1, login: "mai_app", admin: false, expires_at: "2030-01-01T00:00:00Z" });
+    }) as unknown as typeof fetch;
+    const out = await exchangeAppSession(
+      { hubUrl: "https://hub.test", appName: "app", appSecret: "evk_secret", fetch: fetchStub, now: () => 1_700_000_000_000 },
+      { subject: "s-1", login: "mai" },
+    );
+    expect(out.token).toBe("eva_x");
+    expect(seen?.url).toBe("https://hub.test/v1/auth/app-session");
+    const h = seen?.init.headers as Record<string, string>;
+    expect(h["X-Evo-App-Timestamp"]).toBe("1700000000");
+    expect(h["X-Evo-App-Signature"]).toBe(sign("evk_secret", "1700000000", seen?.init.body as string));
+    expect(JSON.parse(seen?.init.body as string)).toEqual({ app: "app", subject: "s-1", login: "mai" });
+  });
+
+  it("raises the hub's refusal", async () => {
+    const fetchStub = (async () => new Response("no", { status: 401 })) as unknown as typeof fetch;
+    await expect(
+      exchangeAppSession({ hubUrl: "https://h", appName: "a", appSecret: "s", fetch: fetchStub }, { subject: "s", login: "l" }),
+    ).rejects.toMatchObject({ status: 401 });
+  });
+
+  it("makes a hub-safe login from the claims", () => {
+    expect(toIdentity({ sub: "u1", email: "Mai.Tran@corp.example" })).toEqual({ subject: "u1", login: "Mai-Tran" });
+    expect(() => toIdentity({})).toThrow();
+  });
+});
+
+describe("session cookie", () => {
+  const session = { token: "eva_t", login: "mai_app", admin: false, expiresAt: "2030-01-01T00:00:00Z" };
+  it("round-trips, and the token is not readable in the cookie", () => {
+    const cookie = packSession("k", session);
+    expect(cookie).not.toContain("eva_t");
+    expect(readSession("k", cookie, Date.parse("2029-01-01"))).toEqual(session);
+  });
+  it("refuses a wrong key, a tampered cookie and an expired session", () => {
+    const cookie = packSession("k", session);
+    expect(readSession("other", cookie)).toBeNull();
+    expect(readSession("k", cookie.slice(0, -2) + "AA")).toBeNull();
+    expect(readSession("k", cookie, Date.parse("2031-01-01"))).toBeNull();
+    expect(readSession("k", undefined)).toBeNull();
+  });
+});
+
+describe("same-origin proxy", () => {
+  it("refuses the hub's own auth and admin routes", () => {
+    expect(checkProxy(req("GET"), ["admin", "users"], "")).toMatchObject({ ok: false, status: 404 });
+    expect(checkProxy(req("GET"), ["auth", "logout"], "")).toMatchObject({ ok: false, status: 404 });
+  });
+  it("refuses path tricks", () => {
+    expect(checkProxy(req("GET"), ["chats", "..", "admin"], "")).toMatchObject({ ok: false, status: 400 });
+  });
+  it("refuses a slash, an encoded slash or a dot-segment hidden inside a segment", () => {
+    for (const seg of ["1/../../admin", "1%2F..%2F..%2Fadmin", "%2e%2e", "a?b", "a#b", "a%5Cb", "%zz"]) {
+      expect(checkProxy(req("GET"), ["chats", seg, "users"], "")).toMatchObject({ ok: false, status: 400 });
+    }
+  });
+  it("passes a read, and a write only from the app's own origin", () => {
+    expect(checkProxy(req("GET"), ["chats", "4", "messages"], "?after=2")).toEqual({
+      ok: true,
+      path: "/v1/chats/4/messages?after=2",
+    });
+    expect(checkProxy(req("POST"), ["projects", "p1", "task-runs"], "")).toMatchObject({ ok: false, status: 403 });
+    expect(checkProxy(req("POST", { origin: "https://evil.test" }), ["projects", "p1", "task-runs"], "")).toMatchObject({ ok: false, status: 403 });
+    expect(checkProxy(req("POST", { origin: "https://app.test" }), ["projects", "p1", "task-runs"], "")).toMatchObject({ ok: true });
+  });
+});
+
+describe("SSE paths", () => {
+  it("maps a chat and a run, and nothing else", () => {
+    expect(streamPath("chat", "12", null)).toBe("/v1/chats/12/stream");
+    expect(streamPath("run", "7", "p1")).toBe("/v1/projects/p1/runs/7/stream");
+    expect(streamPath("run", "7", null)).toBeNull();
+    expect(streamPath("chat", "../x", null)).toBeNull();
+    expect(streamPath("admin", "1", "p")).toBeNull();
+  });
+});
+
+describe("hub webhook receiver", () => {
+  const body = JSON.stringify({ id: "d1", event: "run.state", project: "p", created_at: "t", data: { state: "done" } });
+  const now = 1_700_000_000;
+  const make = (secret: string, ts = String(now)) =>
+    new Request("https://app.test/api/webhooks/hub", {
+      method: "POST",
+      body,
+      headers: { "x-evo-timestamp": ts, "x-evo-signature": sign(secret, ts, body) },
+    });
+
+  it("publishes a signed event once and flags the repeat", async () => {
+    const bus = new EventBus();
+    const got: string[] = [];
+    bus.subscribe((e) => got.push(e.event));
+    const deps = { secret: "evx", bus, now: () => now * 1000 };
+    expect((await (await receiveWebhook(make("evx"), deps)).json()).duplicate).toBe(false);
+    expect((await (await receiveWebhook(make("evx"), deps)).json()).duplicate).toBe(true);
+    expect(got).toEqual(["run.state"]);
+  });
+  it("refuses a wrong secret and a stale timestamp", async () => {
+    const deps = { secret: "evx", bus: new EventBus(), now: () => now * 1000 };
+    expect((await receiveWebhook(make("nope"), deps)).status).toBe(401);
+    expect((await receiveWebhook(make("evx", String(now - 4000)), deps)).status).toBe(401);
+  });
+  it("verify rejects a malformed timestamp", () => {
+    expect(verify("s", "abc", "b", "sha256=00")).toBe(false);
+  });
+});
+
+describe("config", () => {
+  const base = {
+    HUB_URL: "https://hub.test/",
+    HUB_APP_SECRET: "s",
+    SESSION_KEY: "k",
+    HUB_WEBHOOK_SECRET: "w",
+    DATABASE_URL: "postgres://x",
+    S3_BUCKET: "b",
+    S3_ACCESS_KEY_ID: "a",
+    S3_SECRET_ACCESS_KEY: "s",
+  };
+  it("refuses the dev sign-in in production", () => {
+    expect(() => loadConfig({ ...base, WORKSPACE_SSO: "dev", NODE_ENV: "production" })).toThrow(/NODE_ENV/);
+    expect(() => loadConfig({ ...base, WORKSPACE_SSO: "dev" })).toThrow(/NODE_ENV/);
+    expect(() => loadConfig({ ...base, WORKSPACE_SSO: "dev", NODE_ENV: "staging" })).toThrow(/NODE_ENV/);
+    expect(loadConfig({ ...base, WORKSPACE_SSO: "dev", NODE_ENV: "development" }).hubUrl).toBe("https://hub.test");
+    expect(loadConfig({ ...base, WORKSPACE_SSO: "dev", NODE_ENV: "test" }).sso).toBe("dev");
+  });
+  it("names the missing variable and never its value", () => {
+    expect(() => loadConfig({ ...base, SESSION_KEY: "", WORKSPACE_SSO: "dev", NODE_ENV: "test" })).toThrow(/SESSION_KEY/);
+  });
+});

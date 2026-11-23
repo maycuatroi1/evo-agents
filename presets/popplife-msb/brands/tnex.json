@@ -1,0 +1,45 @@
+{
+  "slug": "tnex",
+  "name": "TNEX",
+  "layers": [
+    {
+      "layer": 1,
+      "title": "Brand foundation",
+      "body": "TNEX. Mission, positioning, personality. Voice: Digital-first youth banking, playful and direct."
+    },
+    {
+      "layer": 2,
+      "title": "Voice and banned vocabulary",
+      "body": "TNEX. Tone rules, forbidden terms. Voice: Digital-first youth banking, playful and direct."
+    },
+    {
+      "layer": 3,
+      "title": "Audience and insight library",
+      "body": "TNEX. Segments, tensions, proof points. Voice: Digital-first youth banking, playful and direct."
+    },
+    {
+      "layer": 4,
+      "title": "Visual system",
+      "body": "TNEX. Palette, typography, key visual rules. Voice: Digital-first youth banking, playful and direct."
+    },
+    {
+      "layer": 5,
+      "title": "Leadership approval standard",
+      "body": "TNEX. What the creative director and cmo check on every output. Voice: Digital-first youth banking, playful and direct."
+    }
+  ],
+  "bannedTerms": [
+    {
+      "term": "risk-free",
+      "reason": "regulated financial claim"
+    },
+    {
+      "term": "best bank",
+      "reason": "unsubstantiated superlative"
+    },
+    {
+      "term": "100% safe",
+      "reason": "absolute promise"
+    }
+  ]
+}

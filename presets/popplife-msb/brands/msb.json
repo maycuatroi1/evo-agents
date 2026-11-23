@@ -1,0 +1,45 @@
+{
+  "slug": "msb",
+  "name": "MSB",
+  "layers": [
+    {
+      "layer": 1,
+      "title": "Brand foundation",
+      "body": "MSB. Mission, positioning, personality. Voice: Maritime bank, trusted and approachable."
+    },
+    {
+      "layer": 2,
+      "title": "Voice and banned vocabulary",
+      "body": "MSB. Tone rules, forbidden terms. Voice: Maritime bank, trusted and approachable."
+    },
+    {
+      "layer": 3,
+      "title": "Audience and insight library",
+      "body": "MSB. Segments, tensions, proof points. Voice: Maritime bank, trusted and approachable."
+    },
+    {
+      "layer": 4,
+      "title": "Visual system",
+      "body": "MSB. Palette, typography, key visual rules. Voice: Maritime bank, trusted and approachable."
+    },
+    {
+      "layer": 5,
+      "title": "Leadership approval standard",
+      "body": "MSB. What the creative director and cmo check on every output. Voice: Maritime bank, trusted and approachable."
+    }
+  ],
+  "bannedTerms": [
+    {
+      "term": "guaranteed returns",
+      "reason": "regulated financial claim"
+    },
+    {
+      "term": "best bank",
+      "reason": "unsubstantiated superlative"
+    },
+    {
+      "term": "100% safe",
+      "reason": "absolute promise"
+    }
+  ]
+}
