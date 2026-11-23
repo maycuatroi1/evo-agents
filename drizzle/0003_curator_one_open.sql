@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "curator_cycles_one_open" ON "curator_cycles" USING btree ("space_id") WHERE "curator_cycles"."status" = 'open';

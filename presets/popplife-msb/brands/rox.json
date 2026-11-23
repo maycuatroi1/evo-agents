@@ -41,5 +41,25 @@
       "term": "100% safe",
       "reason": "absolute promise"
     }
+  ],
+  "standards": [
+    {
+      "code": "call-to-action",
+      "label": "Every output names its call to action",
+      "kind": "requires",
+      "value": "discover more"
+    },
+    {
+      "code": "no-cheap",
+      "label": "The card is never called cheap",
+      "kind": "forbids",
+      "value": "cheap"
+    },
+    {
+      "code": "headline-length",
+      "label": "A headline set stays short",
+      "kind": "max_words",
+      "value": "100"
+    }
   ]
 }

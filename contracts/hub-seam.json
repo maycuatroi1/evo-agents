@@ -5,6 +5,11 @@
   "endpoints": [
     {"method": "POST", "path": "/v1/auth/app-session"},
     {"method": "POST", "path": "/v1/projects/{project}/task-runs"},
-    {"method": "POST", "path": "/v1/projects/{project}/dlp/inspect"}
+    {"method": "GET", "path": "/v1/projects/{project}/task-runs/{task}"},
+    {"method": "POST", "path": "/v1/projects/{project}/dlp/inspect"},
+    {"method": "GET", "path": "/v1/projects/{project}/dlp-policy"},
+    {"method": "GET", "path": "/v1/x/docs/{project}/documents/{slug}"},
+    {"method": "PUT", "path": "/v1/x/docs/{project}/documents/{slug}"},
+    {"method": "GET", "path": "/v1/health"}
   ]
 }

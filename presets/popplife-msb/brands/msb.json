@@ -41,5 +41,25 @@
       "term": "100% safe",
       "reason": "absolute promise"
     }
+  ],
+  "standards": [
+    {
+      "code": "call-to-action",
+      "label": "Every output names its call to action",
+      "kind": "requires",
+      "value": "apply now"
+    },
+    {
+      "code": "no-guarantee",
+      "label": "No promise of a guaranteed result",
+      "kind": "forbids",
+      "value": "guaranteed"
+    },
+    {
+      "code": "headline-length",
+      "label": "A headline set stays short",
+      "kind": "max_words",
+      "value": "120"
+    }
   ]
 }

@@ -1,0 +1,111 @@
+# The workspace inside a customer VPC: PostgreSQL, a MinIO bucket for media, the migrations and seed, and the app.
+# Settings come from deploy/.env (see docs/ops-handover.md); every value below has a default so that
+# `docker compose -f deploy/docker-compose.vpc.yml config -q` checks the file without one.
+
+name: creative-workspace
+
+x-app-env: &app-env
+  HUB_URL: ${HUB_URL:-https://hub.example.org}
+  HUB_APP_NAME: ${HUB_APP_NAME:-creative-workspace}
+  HUB_APP_SECRET: ${HUB_APP_SECRET:-}
+  HUB_WEBHOOK_SECRET: ${HUB_WEBHOOK_SECRET:-}
+  SESSION_KEY: ${SESSION_KEY:-}
+  WORKSPACE_SSO: oidc
+  OIDC_ISSUER: ${OIDC_ISSUER:-}
+  OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
+  OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}
+  OIDC_REDIRECT_URI: ${OIDC_REDIRECT_URI:-https://workspace.lumenops.example/api/auth/callback}
+  DATABASE_URL: postgresql://workspace:${POSTGRES_PASSWORD:-workspace}@postgres:5432/workspace
+  S3_ENDPOINT: ${S3_PUBLIC_ENDPOINT:-http://minio:9000}
+  S3_REGION: ${S3_REGION:-us-east-1}
+  S3_BUCKET: ${S3_BUCKET:-workspace-media}
+  S3_ACCESS_KEY_ID: ${MINIO_ROOT_USER:-workspace}
+  S3_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD:-workspace-secret}
+  AI_GATEWAY_URL: ${AI_GATEWAY_URL:-}
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: workspace
+      POSTGRES_USER: workspace
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-workspace}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U workspace -d workspace"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  minio:
+    image: minio/minio:latest
+    restart: unless-stopped
+    command: server /data --console-address :9001
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-workspace}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-workspace-secret}
+    # Browsers upload and download media on presigned URLs, so the bucket's API port faces the users' network.
+    ports:
+      - "${MINIO_BIND:-127.0.0.1}:9000:9000"
+    volumes:
+      - media:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  bucket:
+    image: minio/mc:latest
+    depends_on:
+      minio:
+        condition: service_healthy
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-workspace}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-workspace-secret}
+      S3_BUCKET: ${S3_BUCKET:-workspace-media}
+    entrypoint:
+      - sh
+      - -c
+      - mc alias set local http://minio:9000 "$$MINIO_ROOT_USER" "$$MINIO_ROOT_PASSWORD" && mc mb --ignore-existing "local/$$S3_BUCKET"
+    restart: "no"
+
+  migrate:
+    build:
+      context: ..
+      target: tools
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://workspace:${POSTGRES_PASSWORD:-workspace}@postgres:5432/workspace
+      PRESET: ${PRESET:-}
+    restart: "no"
+
+  app:
+    build:
+      context: ..
+      target: app
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      bucket:
+        condition: service_completed_successfully
+    env_file:
+      - path: .env
+        required: false
+    environment: *app-env
+    ports:
+      - "${APP_BIND:-127.0.0.1}:${APP_PORT:-3000}:3000"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health?live').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+volumes:
+  pgdata:
+  media:

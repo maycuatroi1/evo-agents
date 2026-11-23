@@ -10,7 +10,14 @@ export const NAV = [
       { href: "/prompts", label: "P.O.P prompts" },
     ],
   },
-  { group: "Review", items: [{ href: "/review", label: "Approvals" }] },
+  {
+    group: "Review",
+    items: [
+      { href: "/review", label: "Approvals" },
+      { href: "/curator", label: "Curator" },
+    ],
+  },
+  { group: "Insights", items: [{ href: "/dashboard", label: "Executive dashboard" }] },
 ] as const;
 
 /** Under this width the sidebar starts collapsed; Cmd+B (Ctrl+B) still toggles it. */

@@ -45,9 +45,37 @@ Execute.
   legal safe grid, review pins at (x, y) in basis points of the artboard or at a time of the storyboard video, and
   versions. Undo marks the head version of a format reverted; nothing is deleted.
 
-Not built yet: the brand brain and P.O.P library screens, the seven gates and three-tier approvals, the Curator loop,
-the dashboard and the VPC packaging (step 9 of the plan).
+## Brand brain, P.O.P library, review, Curator and dashboard
 
+- **Brand brain** (`/brand-brain`, `src/lib/brain`): the five layers of a brand space, its layer-2 banned terms and
+  layer-5 leadership standards (`requires`, `forbids`, `max_words`, `min_words`), edited by the Creative Director and
+  the CMO. Any text can be checked against it (`POST /api/spaces/[slug]/brain/check`). The brain syncs both ways with
+  the hub's knowledge graph through the hub document `brand-brain-<space>` of the space's hub project
+  (`/v1/x/docs/{project}/documents/{slug}`); a push carries the base version, so an edit made on the hub is never
+  overwritten, and a change on both sides asks which one wins. When the hub refuses the session on that route, the
+  sync answers "unavailable" with the route named and the brain stays here.
+- **P.O.P library** (`/prompts`, `src/lib/pop`): Purpose, Organization context, Prompt detail. A template is a slug
+  with versions; an edit writes the next version. Search folds case and accents, filters by SOP and team and pages
+  25 at a time; "Use" counts a reuse and copies the composed prompt.
+- **Review** (`/review`, `src/lib/review`): the seven gates (brief, Angle score, banned terms, leadership standards,
+  DLP, every format delivered, every pin resolved) on the live versions, then the sign-off by Team lead, Creative
+  Director and CMO, in that order and each by a different person. A request for changes returns the campaign; a new
+  version opens the next round.
+- **Curator** (`/curator`, `src/lib/curator`): capture the pins and return reasons since the last approved cycle,
+  group the repeats into a proposed update (banned terms, layer-5 lines, template appendices), replay it on the
+  returned deliverables, and let a Creative Director approve it into the brain and the next template versions. The
+  replay is a hub task run of the space's project after the DLP inspection (the hub has no route that takes an outside
+  test set into its own Curator replays); a space with no hub project replays in a local sandbox.
+- **Executive dashboard** (`/dashboard`, `src/lib/dashboard`): time to first concept, first-round approval, template
+  reuse and the outsourcing saving estimated from the preset's `costs.json`, each this week against the space's first
+  week; the same per team; SLA readiness from `/api/health`; the hub's DLP block counts.
+- **Events**: `GET /api/spaces/[slug]/events` streams the hub's webhook events of the space's own hub project, with
+  their ids only.
+
+## Deploying in a VPC
+
+`Dockerfile` builds the app (Next.js standalone) and a `tools` image that runs `pnpm migrate` and the preset seed.
+`deploy/docker-compose.vpc.yml` runs them with PostgreSQL and MinIO; `docs/ops-handover.md` is the operator's guide.
 
 ## Contract with the hub
 

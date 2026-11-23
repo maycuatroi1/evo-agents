@@ -58,4 +58,11 @@ describe("preset loader", () => {
     for (const b of preset.brands) expect(b.layers).toHaveLength(5);
     expect(preset.prompts.length).toBeGreaterThan(0);
   });
+
+  it("bundles a library of 300 and more templates, leadership standards and outsourcing costs", async () => {
+    const preset = await loadPreset(path.resolve("presets/popplife-msb"));
+    expect(new Set(preset.prompts.map((p) => p.slug)).size).toBeGreaterThanOrEqual(300);
+    for (const b of preset.brands) expect(b.standards.length).toBeGreaterThan(0);
+    expect(Object.keys(preset.costs?.perFormat ?? {})).toEqual(expect.arrayContaining(["kv", "social", "storyboard", "pr"]));
+  });
 });

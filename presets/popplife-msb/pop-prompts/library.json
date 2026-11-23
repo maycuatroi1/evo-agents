@@ -1,0 +1,2774 @@
+[
+ {
+  "slug": "integrated-campaign-strategy-concept",
+  "version": 1,
+  "sop": "integrated-campaign",
+  "team": "strategy",
+  "purpose": "Generate concept routes for the integrated campaign SOP, Strategy team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Write three concept routes. For each: a one-line idea, the audience tension it answers, and why it fits the brand voice."
+ },
+ {
+  "slug": "integrated-campaign-strategy-copy",
+  "version": 1,
+  "sop": "integrated-campaign",
+  "team": "strategy",
+  "purpose": "Draft copy for the integrated campaign SOP, Strategy team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Draft the copy for the deliverable: one headline, two sublines and a call to action, inside the brand voice and with no banned term."
+ },
+ {
+  "slug": "integrated-campaign-strategy-review",
+  "version": 1,
+  "sop": "integrated-campaign",
+  "team": "strategy",
+  "purpose": "Self-review before approval for the integrated campaign SOP, Strategy team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Review the draft against the five brand layers and the leadership standard. List each problem with the line it sits on and a fix."
+ },
+ {
+  "slug": "integrated-campaign-strategy-adapt",
+  "version": 1,
+  "sop": "integrated-campaign",
+  "team": "strategy",
+  "purpose": "Adapt to channels for the integrated campaign SOP, Strategy team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Adapt the approved idea to each channel of the plan, keeping the key message and changing only length, format and tone."
+ },
+ {
+  "slug": "integrated-campaign-copywriting-concept",
+  "version": 1,
+  "sop": "integrated-campaign",
+  "team": "copywriting",
+  "purpose": "Generate concept routes for the integrated campaign SOP, Copywriting team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Write three concept routes. For each: a one-line idea, the audience tension it answers, and why it fits the brand voice."
+ },
+ {
+  "slug": "integrated-campaign-copywriting-copy",
+  "version": 1,
+  "sop": "integrated-campaign",
+  "team": "copywriting",
+  "purpose": "Draft copy for the integrated campaign SOP, Copywriting team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Draft the copy for the deliverable: one headline, two sublines and a call to action, inside the brand voice and with no banned term."
+ },
+ {
+  "slug": "integrated-campaign-copywriting-review",
+  "version": 1,
+  "sop": "integrated-campaign",
+  "team": "copywriting",
+  "purpose": "Self-review before approval for the integrated campaign SOP, Copywriting team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Review the draft against the five brand layers and the leadership standard. List each problem with the line it sits on and a fix."
+ },
+ {
+  "slug": "integrated-campaign-copywriting-adapt",
+  "version": 1,
+  "sop": "integrated-campaign",
+  "team": "copywriting",
+  "purpose": "Adapt to channels for the integrated campaign SOP, Copywriting team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Adapt the approved idea to each channel of the plan, keeping the key message and changing only length, format and tone."
+ },
+ {
+  "slug": "integrated-campaign-art-direction-concept",
+  "version": 1,
+  "sop": "integrated-campaign",
+  "team": "art-direction",
+  "purpose": "Generate concept routes for the integrated campaign SOP, Art Direction team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Write three concept routes. For each: a one-line idea, the audience tension it answers, and why it fits the brand voice."
+ },
+ {
+  "slug": "integrated-campaign-art-direction-copy",
+  "version": 1,
+  "sop": "integrated-campaign",
+  "team": "art-direction",
+  "purpose": "Draft copy for the integrated campaign SOP, Art Direction team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Draft the copy for the deliverable: one headline, two sublines and a call to action, inside the brand voice and with no banned term."
+ },
+ {
+  "slug": "integrated-campaign-art-direction-review",
+  "version": 1,
+  "sop": "integrated-campaign",
+  "team": "art-direction",
+  "purpose": "Self-review before approval for the integrated campaign SOP, Art Direction team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Review the draft against the five brand layers and the leadership standard. List each problem with the line it sits on and a fix."
+ },
+ {
+  "slug": "integrated-campaign-art-direction-adapt",
+  "version": 1,
+  "sop": "integrated-campaign",
+  "team": "art-direction",
+  "purpose": "Adapt to channels for the integrated campaign SOP, Art Direction team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Adapt the approved idea to each channel of the plan, keeping the key message and changing only length, format and tone."
+ },
+ {
+  "slug": "integrated-campaign-art-direction-brief",
+  "version": 1,
+  "sop": "integrated-campaign",
+  "team": "art-direction",
+  "purpose": "Produce a brief for the integrated campaign SOP, Art Direction team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Given the campaign request, write three options. For each: the angle in one sentence, the audience tension it answers, and one proof point. Stay inside the brand voice and avoid every banned term."
+ },
+ {
+  "slug": "integrated-campaign-design-concept",
+  "version": 1,
+  "sop": "integrated-campaign",
+  "team": "design",
+  "purpose": "Generate concept routes for the integrated campaign SOP, Design team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Write three concept routes. For each: a one-line idea, the audience tension it answers, and why it fits the brand voice."
+ },
+ {
+  "slug": "integrated-campaign-design-copy",
+  "version": 1,
+  "sop": "integrated-campaign",
+  "team": "design",
+  "purpose": "Draft copy for the integrated campaign SOP, Design team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Draft the copy for the deliverable: one headline, two sublines and a call to action, inside the brand voice and with no banned term."
+ },
+ {
+  "slug": "integrated-campaign-design-review",
+  "version": 1,
+  "sop": "integrated-campaign",
+  "team": "design",
+  "purpose": "Self-review before approval for the integrated campaign SOP, Design team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Review the draft against the five brand layers and the leadership standard. List each problem with the line it sits on and a fix."
+ },
+ {
+  "slug": "integrated-campaign-design-adapt",
+  "version": 1,
+  "sop": "integrated-campaign",
+  "team": "design",
+  "purpose": "Adapt to channels for the integrated campaign SOP, Design team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Adapt the approved idea to each channel of the plan, keeping the key message and changing only length, format and tone."
+ },
+ {
+  "slug": "integrated-campaign-design-brief",
+  "version": 1,
+  "sop": "integrated-campaign",
+  "team": "design",
+  "purpose": "Produce a brief for the integrated campaign SOP, Design team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Given the campaign request, write three options. For each: the angle in one sentence, the audience tension it answers, and one proof point. Stay inside the brand voice and avoid every banned term."
+ },
+ {
+  "slug": "integrated-campaign-video-production-concept",
+  "version": 1,
+  "sop": "integrated-campaign",
+  "team": "video-production",
+  "purpose": "Generate concept routes for the integrated campaign SOP, Video Production team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Write three concept routes. For each: a one-line idea, the audience tension it answers, and why it fits the brand voice."
+ },
+ {
+  "slug": "integrated-campaign-video-production-copy",
+  "version": 1,
+  "sop": "integrated-campaign",
+  "team": "video-production",
+  "purpose": "Draft copy for the integrated campaign SOP, Video Production team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Draft the copy for the deliverable: one headline, two sublines and a call to action, inside the brand voice and with no banned term."
+ },
+ {
+  "slug": "integrated-campaign-video-production-review",
+  "version": 1,
+  "sop": "integrated-campaign",
+  "team": "video-production",
+  "purpose": "Self-review before approval for the integrated campaign SOP, Video Production team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Review the draft against the five brand layers and the leadership standard. List each problem with the line it sits on and a fix."
+ },
+ {
+  "slug": "integrated-campaign-video-production-adapt",
+  "version": 1,
+  "sop": "integrated-campaign",
+  "team": "video-production",
+  "purpose": "Adapt to channels for the integrated campaign SOP, Video Production team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Adapt the approved idea to each channel of the plan, keeping the key message and changing only length, format and tone."
+ },
+ {
+  "slug": "integrated-campaign-video-production-brief",
+  "version": 1,
+  "sop": "integrated-campaign",
+  "team": "video-production",
+  "purpose": "Produce a brief for the integrated campaign SOP, Video Production team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Given the campaign request, write three options. For each: the angle in one sentence, the audience tension it answers, and one proof point. Stay inside the brand voice and avoid every banned term."
+ },
+ {
+  "slug": "integrated-campaign-motion-graphics-concept",
+  "version": 1,
+  "sop": "integrated-campaign",
+  "team": "motion-graphics",
+  "purpose": "Generate concept routes for the integrated campaign SOP, Motion Graphics team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Write three concept routes. For each: a one-line idea, the audience tension it answers, and why it fits the brand voice."
+ },
+ {
+  "slug": "integrated-campaign-motion-graphics-copy",
+  "version": 1,
+  "sop": "integrated-campaign",
+  "team": "motion-graphics",
+  "purpose": "Draft copy for the integrated campaign SOP, Motion Graphics team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Draft the copy for the deliverable: one headline, two sublines and a call to action, inside the brand voice and with no banned term."
+ },
+ {
+  "slug": "integrated-campaign-motion-graphics-review",
+  "version": 1,
+  "sop": "integrated-campaign",
+  "team": "motion-graphics",
+  "purpose": "Self-review before approval for the integrated campaign SOP, Motion Graphics team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Review the draft against the five brand layers and the leadership standard. List each problem with the line it sits on and a fix."
+ },
+ {
+  "slug": "integrated-campaign-motion-graphics-adapt",
+  "version": 1,
+  "sop": "integrated-campaign",
+  "team": "motion-graphics",
+  "purpose": "Adapt to channels for the integrated campaign SOP, Motion Graphics team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Adapt the approved idea to each channel of the plan, keeping the key message and changing only length, format and tone."
+ },
+ {
+  "slug": "integrated-campaign-motion-graphics-brief",
+  "version": 1,
+  "sop": "integrated-campaign",
+  "team": "motion-graphics",
+  "purpose": "Produce a brief for the integrated campaign SOP, Motion Graphics team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Given the campaign request, write three options. For each: the angle in one sentence, the audience tension it answers, and one proof point. Stay inside the brand voice and avoid every banned term."
+ },
+ {
+  "slug": "integrated-campaign-social-media-concept",
+  "version": 1,
+  "sop": "integrated-campaign",
+  "team": "social-media",
+  "purpose": "Generate concept routes for the integrated campaign SOP, Social Media team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Write three concept routes. For each: a one-line idea, the audience tension it answers, and why it fits the brand voice."
+ },
+ {
+  "slug": "integrated-campaign-social-media-copy",
+  "version": 1,
+  "sop": "integrated-campaign",
+  "team": "social-media",
+  "purpose": "Draft copy for the integrated campaign SOP, Social Media team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Draft the copy for the deliverable: one headline, two sublines and a call to action, inside the brand voice and with no banned term."
+ },
+ {
+  "slug": "integrated-campaign-social-media-review",
+  "version": 1,
+  "sop": "integrated-campaign",
+  "team": "social-media",
+  "purpose": "Self-review before approval for the integrated campaign SOP, Social Media team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Review the draft against the five brand layers and the leadership standard. List each problem with the line it sits on and a fix."
+ },
+ {
+  "slug": "integrated-campaign-social-media-adapt",
+  "version": 1,
+  "sop": "integrated-campaign",
+  "team": "social-media",
+  "purpose": "Adapt to channels for the integrated campaign SOP, Social Media team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Adapt the approved idea to each channel of the plan, keeping the key message and changing only length, format and tone."
+ },
+ {
+  "slug": "integrated-campaign-social-media-brief",
+  "version": 1,
+  "sop": "integrated-campaign",
+  "team": "social-media",
+  "purpose": "Produce a brief for the integrated campaign SOP, Social Media team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Given the campaign request, write three options. For each: the angle in one sentence, the audience tension it answers, and one proof point. Stay inside the brand voice and avoid every banned term."
+ },
+ {
+  "slug": "integrated-campaign-performance-marketing-concept",
+  "version": 1,
+  "sop": "integrated-campaign",
+  "team": "performance-marketing",
+  "purpose": "Generate concept routes for the integrated campaign SOP, Performance Marketing team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Write three concept routes. For each: a one-line idea, the audience tension it answers, and why it fits the brand voice."
+ },
+ {
+  "slug": "integrated-campaign-performance-marketing-copy",
+  "version": 1,
+  "sop": "integrated-campaign",
+  "team": "performance-marketing",
+  "purpose": "Draft copy for the integrated campaign SOP, Performance Marketing team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Draft the copy for the deliverable: one headline, two sublines and a call to action, inside the brand voice and with no banned term."
+ },
+ {
+  "slug": "integrated-campaign-performance-marketing-review",
+  "version": 1,
+  "sop": "integrated-campaign",
+  "team": "performance-marketing",
+  "purpose": "Self-review before approval for the integrated campaign SOP, Performance Marketing team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Review the draft against the five brand layers and the leadership standard. List each problem with the line it sits on and a fix."
+ },
+ {
+  "slug": "integrated-campaign-performance-marketing-adapt",
+  "version": 1,
+  "sop": "integrated-campaign",
+  "team": "performance-marketing",
+  "purpose": "Adapt to channels for the integrated campaign SOP, Performance Marketing team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Adapt the approved idea to each channel of the plan, keeping the key message and changing only length, format and tone."
+ },
+ {
+  "slug": "integrated-campaign-performance-marketing-brief",
+  "version": 1,
+  "sop": "integrated-campaign",
+  "team": "performance-marketing",
+  "purpose": "Produce a brief for the integrated campaign SOP, Performance Marketing team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Given the campaign request, write three options. For each: the angle in one sentence, the audience tension it answers, and one proof point. Stay inside the brand voice and avoid every banned term."
+ },
+ {
+  "slug": "integrated-campaign-production-management-concept",
+  "version": 1,
+  "sop": "integrated-campaign",
+  "team": "production-management",
+  "purpose": "Generate concept routes for the integrated campaign SOP, Production Management team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Write three concept routes. For each: a one-line idea, the audience tension it answers, and why it fits the brand voice."
+ },
+ {
+  "slug": "integrated-campaign-production-management-copy",
+  "version": 1,
+  "sop": "integrated-campaign",
+  "team": "production-management",
+  "purpose": "Draft copy for the integrated campaign SOP, Production Management team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Draft the copy for the deliverable: one headline, two sublines and a call to action, inside the brand voice and with no banned term."
+ },
+ {
+  "slug": "integrated-campaign-production-management-review",
+  "version": 1,
+  "sop": "integrated-campaign",
+  "team": "production-management",
+  "purpose": "Self-review before approval for the integrated campaign SOP, Production Management team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Review the draft against the five brand layers and the leadership standard. List each problem with the line it sits on and a fix."
+ },
+ {
+  "slug": "integrated-campaign-production-management-adapt",
+  "version": 1,
+  "sop": "integrated-campaign",
+  "team": "production-management",
+  "purpose": "Adapt to channels for the integrated campaign SOP, Production Management team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Adapt the approved idea to each channel of the plan, keeping the key message and changing only length, format and tone."
+ },
+ {
+  "slug": "integrated-campaign-production-management-brief",
+  "version": 1,
+  "sop": "integrated-campaign",
+  "team": "production-management",
+  "purpose": "Produce a brief for the integrated campaign SOP, Production Management team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Given the campaign request, write three options. For each: the angle in one sentence, the audience tension it answers, and one proof point. Stay inside the brand voice and avoid every banned term."
+ },
+ {
+  "slug": "key-visual-strategy-concept",
+  "version": 1,
+  "sop": "key-visual",
+  "team": "strategy",
+  "purpose": "Generate concept routes for the key visual SOP, Strategy team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Write three concept routes. For each: a one-line idea, the audience tension it answers, and why it fits the brand voice."
+ },
+ {
+  "slug": "key-visual-strategy-copy",
+  "version": 1,
+  "sop": "key-visual",
+  "team": "strategy",
+  "purpose": "Draft copy for the key visual SOP, Strategy team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Draft the copy for the deliverable: one headline, two sublines and a call to action, inside the brand voice and with no banned term."
+ },
+ {
+  "slug": "key-visual-strategy-review",
+  "version": 1,
+  "sop": "key-visual",
+  "team": "strategy",
+  "purpose": "Self-review before approval for the key visual SOP, Strategy team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Review the draft against the five brand layers and the leadership standard. List each problem with the line it sits on and a fix."
+ },
+ {
+  "slug": "key-visual-strategy-adapt",
+  "version": 1,
+  "sop": "key-visual",
+  "team": "strategy",
+  "purpose": "Adapt to channels for the key visual SOP, Strategy team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Adapt the approved idea to each channel of the plan, keeping the key message and changing only length, format and tone."
+ },
+ {
+  "slug": "key-visual-copywriting-concept",
+  "version": 1,
+  "sop": "key-visual",
+  "team": "copywriting",
+  "purpose": "Generate concept routes for the key visual SOP, Copywriting team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Write three concept routes. For each: a one-line idea, the audience tension it answers, and why it fits the brand voice."
+ },
+ {
+  "slug": "key-visual-copywriting-copy",
+  "version": 1,
+  "sop": "key-visual",
+  "team": "copywriting",
+  "purpose": "Draft copy for the key visual SOP, Copywriting team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Draft the copy for the deliverable: one headline, two sublines and a call to action, inside the brand voice and with no banned term."
+ },
+ {
+  "slug": "key-visual-copywriting-review",
+  "version": 1,
+  "sop": "key-visual",
+  "team": "copywriting",
+  "purpose": "Self-review before approval for the key visual SOP, Copywriting team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Review the draft against the five brand layers and the leadership standard. List each problem with the line it sits on and a fix."
+ },
+ {
+  "slug": "key-visual-copywriting-adapt",
+  "version": 1,
+  "sop": "key-visual",
+  "team": "copywriting",
+  "purpose": "Adapt to channels for the key visual SOP, Copywriting team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Adapt the approved idea to each channel of the plan, keeping the key message and changing only length, format and tone."
+ },
+ {
+  "slug": "key-visual-art-direction-concept",
+  "version": 1,
+  "sop": "key-visual",
+  "team": "art-direction",
+  "purpose": "Generate concept routes for the key visual SOP, Art Direction team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Write three concept routes. For each: a one-line idea, the audience tension it answers, and why it fits the brand voice."
+ },
+ {
+  "slug": "key-visual-art-direction-copy",
+  "version": 1,
+  "sop": "key-visual",
+  "team": "art-direction",
+  "purpose": "Draft copy for the key visual SOP, Art Direction team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Draft the copy for the deliverable: one headline, two sublines and a call to action, inside the brand voice and with no banned term."
+ },
+ {
+  "slug": "key-visual-art-direction-review",
+  "version": 1,
+  "sop": "key-visual",
+  "team": "art-direction",
+  "purpose": "Self-review before approval for the key visual SOP, Art Direction team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Review the draft against the five brand layers and the leadership standard. List each problem with the line it sits on and a fix."
+ },
+ {
+  "slug": "key-visual-art-direction-adapt",
+  "version": 1,
+  "sop": "key-visual",
+  "team": "art-direction",
+  "purpose": "Adapt to channels for the key visual SOP, Art Direction team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Adapt the approved idea to each channel of the plan, keeping the key message and changing only length, format and tone."
+ },
+ {
+  "slug": "key-visual-art-direction-brief",
+  "version": 1,
+  "sop": "key-visual",
+  "team": "art-direction",
+  "purpose": "Produce a brief for the key visual SOP, Art Direction team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Given the campaign request, write three options. For each: the angle in one sentence, the audience tension it answers, and one proof point. Stay inside the brand voice and avoid every banned term."
+ },
+ {
+  "slug": "key-visual-design-concept",
+  "version": 1,
+  "sop": "key-visual",
+  "team": "design",
+  "purpose": "Generate concept routes for the key visual SOP, Design team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Write three concept routes. For each: a one-line idea, the audience tension it answers, and why it fits the brand voice."
+ },
+ {
+  "slug": "key-visual-design-copy",
+  "version": 1,
+  "sop": "key-visual",
+  "team": "design",
+  "purpose": "Draft copy for the key visual SOP, Design team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Draft the copy for the deliverable: one headline, two sublines and a call to action, inside the brand voice and with no banned term."
+ },
+ {
+  "slug": "key-visual-design-review",
+  "version": 1,
+  "sop": "key-visual",
+  "team": "design",
+  "purpose": "Self-review before approval for the key visual SOP, Design team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Review the draft against the five brand layers and the leadership standard. List each problem with the line it sits on and a fix."
+ },
+ {
+  "slug": "key-visual-design-adapt",
+  "version": 1,
+  "sop": "key-visual",
+  "team": "design",
+  "purpose": "Adapt to channels for the key visual SOP, Design team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Adapt the approved idea to each channel of the plan, keeping the key message and changing only length, format and tone."
+ },
+ {
+  "slug": "key-visual-design-brief",
+  "version": 1,
+  "sop": "key-visual",
+  "team": "design",
+  "purpose": "Produce a brief for the key visual SOP, Design team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Given the campaign request, write three options. For each: the angle in one sentence, the audience tension it answers, and one proof point. Stay inside the brand voice and avoid every banned term."
+ },
+ {
+  "slug": "key-visual-video-production-concept",
+  "version": 1,
+  "sop": "key-visual",
+  "team": "video-production",
+  "purpose": "Generate concept routes for the key visual SOP, Video Production team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Write three concept routes. For each: a one-line idea, the audience tension it answers, and why it fits the brand voice."
+ },
+ {
+  "slug": "key-visual-video-production-copy",
+  "version": 1,
+  "sop": "key-visual",
+  "team": "video-production",
+  "purpose": "Draft copy for the key visual SOP, Video Production team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Draft the copy for the deliverable: one headline, two sublines and a call to action, inside the brand voice and with no banned term."
+ },
+ {
+  "slug": "key-visual-video-production-review",
+  "version": 1,
+  "sop": "key-visual",
+  "team": "video-production",
+  "purpose": "Self-review before approval for the key visual SOP, Video Production team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Review the draft against the five brand layers and the leadership standard. List each problem with the line it sits on and a fix."
+ },
+ {
+  "slug": "key-visual-video-production-adapt",
+  "version": 1,
+  "sop": "key-visual",
+  "team": "video-production",
+  "purpose": "Adapt to channels for the key visual SOP, Video Production team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Adapt the approved idea to each channel of the plan, keeping the key message and changing only length, format and tone."
+ },
+ {
+  "slug": "key-visual-video-production-brief",
+  "version": 1,
+  "sop": "key-visual",
+  "team": "video-production",
+  "purpose": "Produce a brief for the key visual SOP, Video Production team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Given the campaign request, write three options. For each: the angle in one sentence, the audience tension it answers, and one proof point. Stay inside the brand voice and avoid every banned term."
+ },
+ {
+  "slug": "key-visual-motion-graphics-concept",
+  "version": 1,
+  "sop": "key-visual",
+  "team": "motion-graphics",
+  "purpose": "Generate concept routes for the key visual SOP, Motion Graphics team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Write three concept routes. For each: a one-line idea, the audience tension it answers, and why it fits the brand voice."
+ },
+ {
+  "slug": "key-visual-motion-graphics-copy",
+  "version": 1,
+  "sop": "key-visual",
+  "team": "motion-graphics",
+  "purpose": "Draft copy for the key visual SOP, Motion Graphics team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Draft the copy for the deliverable: one headline, two sublines and a call to action, inside the brand voice and with no banned term."
+ },
+ {
+  "slug": "key-visual-motion-graphics-review",
+  "version": 1,
+  "sop": "key-visual",
+  "team": "motion-graphics",
+  "purpose": "Self-review before approval for the key visual SOP, Motion Graphics team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Review the draft against the five brand layers and the leadership standard. List each problem with the line it sits on and a fix."
+ },
+ {
+  "slug": "key-visual-motion-graphics-adapt",
+  "version": 1,
+  "sop": "key-visual",
+  "team": "motion-graphics",
+  "purpose": "Adapt to channels for the key visual SOP, Motion Graphics team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Adapt the approved idea to each channel of the plan, keeping the key message and changing only length, format and tone."
+ },
+ {
+  "slug": "key-visual-motion-graphics-brief",
+  "version": 1,
+  "sop": "key-visual",
+  "team": "motion-graphics",
+  "purpose": "Produce a brief for the key visual SOP, Motion Graphics team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Given the campaign request, write three options. For each: the angle in one sentence, the audience tension it answers, and one proof point. Stay inside the brand voice and avoid every banned term."
+ },
+ {
+  "slug": "key-visual-social-media-concept",
+  "version": 1,
+  "sop": "key-visual",
+  "team": "social-media",
+  "purpose": "Generate concept routes for the key visual SOP, Social Media team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Write three concept routes. For each: a one-line idea, the audience tension it answers, and why it fits the brand voice."
+ },
+ {
+  "slug": "key-visual-social-media-copy",
+  "version": 1,
+  "sop": "key-visual",
+  "team": "social-media",
+  "purpose": "Draft copy for the key visual SOP, Social Media team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Draft the copy for the deliverable: one headline, two sublines and a call to action, inside the brand voice and with no banned term."
+ },
+ {
+  "slug": "key-visual-social-media-review",
+  "version": 1,
+  "sop": "key-visual",
+  "team": "social-media",
+  "purpose": "Self-review before approval for the key visual SOP, Social Media team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Review the draft against the five brand layers and the leadership standard. List each problem with the line it sits on and a fix."
+ },
+ {
+  "slug": "key-visual-social-media-adapt",
+  "version": 1,
+  "sop": "key-visual",
+  "team": "social-media",
+  "purpose": "Adapt to channels for the key visual SOP, Social Media team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Adapt the approved idea to each channel of the plan, keeping the key message and changing only length, format and tone."
+ },
+ {
+  "slug": "key-visual-social-media-brief",
+  "version": 1,
+  "sop": "key-visual",
+  "team": "social-media",
+  "purpose": "Produce a brief for the key visual SOP, Social Media team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Given the campaign request, write three options. For each: the angle in one sentence, the audience tension it answers, and one proof point. Stay inside the brand voice and avoid every banned term."
+ },
+ {
+  "slug": "key-visual-performance-marketing-concept",
+  "version": 1,
+  "sop": "key-visual",
+  "team": "performance-marketing",
+  "purpose": "Generate concept routes for the key visual SOP, Performance Marketing team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Write three concept routes. For each: a one-line idea, the audience tension it answers, and why it fits the brand voice."
+ },
+ {
+  "slug": "key-visual-performance-marketing-copy",
+  "version": 1,
+  "sop": "key-visual",
+  "team": "performance-marketing",
+  "purpose": "Draft copy for the key visual SOP, Performance Marketing team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Draft the copy for the deliverable: one headline, two sublines and a call to action, inside the brand voice and with no banned term."
+ },
+ {
+  "slug": "key-visual-performance-marketing-review",
+  "version": 1,
+  "sop": "key-visual",
+  "team": "performance-marketing",
+  "purpose": "Self-review before approval for the key visual SOP, Performance Marketing team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Review the draft against the five brand layers and the leadership standard. List each problem with the line it sits on and a fix."
+ },
+ {
+  "slug": "key-visual-performance-marketing-adapt",
+  "version": 1,
+  "sop": "key-visual",
+  "team": "performance-marketing",
+  "purpose": "Adapt to channels for the key visual SOP, Performance Marketing team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Adapt the approved idea to each channel of the plan, keeping the key message and changing only length, format and tone."
+ },
+ {
+  "slug": "key-visual-performance-marketing-brief",
+  "version": 1,
+  "sop": "key-visual",
+  "team": "performance-marketing",
+  "purpose": "Produce a brief for the key visual SOP, Performance Marketing team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Given the campaign request, write three options. For each: the angle in one sentence, the audience tension it answers, and one proof point. Stay inside the brand voice and avoid every banned term."
+ },
+ {
+  "slug": "key-visual-production-management-concept",
+  "version": 1,
+  "sop": "key-visual",
+  "team": "production-management",
+  "purpose": "Generate concept routes for the key visual SOP, Production Management team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Write three concept routes. For each: a one-line idea, the audience tension it answers, and why it fits the brand voice."
+ },
+ {
+  "slug": "key-visual-production-management-copy",
+  "version": 1,
+  "sop": "key-visual",
+  "team": "production-management",
+  "purpose": "Draft copy for the key visual SOP, Production Management team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Draft the copy for the deliverable: one headline, two sublines and a call to action, inside the brand voice and with no banned term."
+ },
+ {
+  "slug": "key-visual-production-management-review",
+  "version": 1,
+  "sop": "key-visual",
+  "team": "production-management",
+  "purpose": "Self-review before approval for the key visual SOP, Production Management team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Review the draft against the five brand layers and the leadership standard. List each problem with the line it sits on and a fix."
+ },
+ {
+  "slug": "key-visual-production-management-adapt",
+  "version": 1,
+  "sop": "key-visual",
+  "team": "production-management",
+  "purpose": "Adapt to channels for the key visual SOP, Production Management team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Adapt the approved idea to each channel of the plan, keeping the key message and changing only length, format and tone."
+ },
+ {
+  "slug": "key-visual-production-management-brief",
+  "version": 1,
+  "sop": "key-visual",
+  "team": "production-management",
+  "purpose": "Produce a brief for the key visual SOP, Production Management team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Given the campaign request, write three options. For each: the angle in one sentence, the audience tension it answers, and one proof point. Stay inside the brand voice and avoid every banned term."
+ },
+ {
+  "slug": "video-production-strategy-concept",
+  "version": 1,
+  "sop": "video-production",
+  "team": "strategy",
+  "purpose": "Generate concept routes for the video production SOP, Strategy team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Write three concept routes. For each: a one-line idea, the audience tension it answers, and why it fits the brand voice."
+ },
+ {
+  "slug": "video-production-strategy-copy",
+  "version": 1,
+  "sop": "video-production",
+  "team": "strategy",
+  "purpose": "Draft copy for the video production SOP, Strategy team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Draft the copy for the deliverable: one headline, two sublines and a call to action, inside the brand voice and with no banned term."
+ },
+ {
+  "slug": "video-production-strategy-review",
+  "version": 1,
+  "sop": "video-production",
+  "team": "strategy",
+  "purpose": "Self-review before approval for the video production SOP, Strategy team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Review the draft against the five brand layers and the leadership standard. List each problem with the line it sits on and a fix."
+ },
+ {
+  "slug": "video-production-strategy-adapt",
+  "version": 1,
+  "sop": "video-production",
+  "team": "strategy",
+  "purpose": "Adapt to channels for the video production SOP, Strategy team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Adapt the approved idea to each channel of the plan, keeping the key message and changing only length, format and tone."
+ },
+ {
+  "slug": "video-production-copywriting-concept",
+  "version": 1,
+  "sop": "video-production",
+  "team": "copywriting",
+  "purpose": "Generate concept routes for the video production SOP, Copywriting team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Write three concept routes. For each: a one-line idea, the audience tension it answers, and why it fits the brand voice."
+ },
+ {
+  "slug": "video-production-copywriting-copy",
+  "version": 1,
+  "sop": "video-production",
+  "team": "copywriting",
+  "purpose": "Draft copy for the video production SOP, Copywriting team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Draft the copy for the deliverable: one headline, two sublines and a call to action, inside the brand voice and with no banned term."
+ },
+ {
+  "slug": "video-production-copywriting-review",
+  "version": 1,
+  "sop": "video-production",
+  "team": "copywriting",
+  "purpose": "Self-review before approval for the video production SOP, Copywriting team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Review the draft against the five brand layers and the leadership standard. List each problem with the line it sits on and a fix."
+ },
+ {
+  "slug": "video-production-copywriting-adapt",
+  "version": 1,
+  "sop": "video-production",
+  "team": "copywriting",
+  "purpose": "Adapt to channels for the video production SOP, Copywriting team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Adapt the approved idea to each channel of the plan, keeping the key message and changing only length, format and tone."
+ },
+ {
+  "slug": "video-production-art-direction-concept",
+  "version": 1,
+  "sop": "video-production",
+  "team": "art-direction",
+  "purpose": "Generate concept routes for the video production SOP, Art Direction team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Write three concept routes. For each: a one-line idea, the audience tension it answers, and why it fits the brand voice."
+ },
+ {
+  "slug": "video-production-art-direction-copy",
+  "version": 1,
+  "sop": "video-production",
+  "team": "art-direction",
+  "purpose": "Draft copy for the video production SOP, Art Direction team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Draft the copy for the deliverable: one headline, two sublines and a call to action, inside the brand voice and with no banned term."
+ },
+ {
+  "slug": "video-production-art-direction-review",
+  "version": 1,
+  "sop": "video-production",
+  "team": "art-direction",
+  "purpose": "Self-review before approval for the video production SOP, Art Direction team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Review the draft against the five brand layers and the leadership standard. List each problem with the line it sits on and a fix."
+ },
+ {
+  "slug": "video-production-art-direction-adapt",
+  "version": 1,
+  "sop": "video-production",
+  "team": "art-direction",
+  "purpose": "Adapt to channels for the video production SOP, Art Direction team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Adapt the approved idea to each channel of the plan, keeping the key message and changing only length, format and tone."
+ },
+ {
+  "slug": "video-production-art-direction-brief",
+  "version": 1,
+  "sop": "video-production",
+  "team": "art-direction",
+  "purpose": "Produce a brief for the video production SOP, Art Direction team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Given the campaign request, write three options. For each: the angle in one sentence, the audience tension it answers, and one proof point. Stay inside the brand voice and avoid every banned term."
+ },
+ {
+  "slug": "video-production-design-concept",
+  "version": 1,
+  "sop": "video-production",
+  "team": "design",
+  "purpose": "Generate concept routes for the video production SOP, Design team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Write three concept routes. For each: a one-line idea, the audience tension it answers, and why it fits the brand voice."
+ },
+ {
+  "slug": "video-production-design-copy",
+  "version": 1,
+  "sop": "video-production",
+  "team": "design",
+  "purpose": "Draft copy for the video production SOP, Design team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Draft the copy for the deliverable: one headline, two sublines and a call to action, inside the brand voice and with no banned term."
+ },
+ {
+  "slug": "video-production-design-review",
+  "version": 1,
+  "sop": "video-production",
+  "team": "design",
+  "purpose": "Self-review before approval for the video production SOP, Design team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Review the draft against the five brand layers and the leadership standard. List each problem with the line it sits on and a fix."
+ },
+ {
+  "slug": "video-production-design-adapt",
+  "version": 1,
+  "sop": "video-production",
+  "team": "design",
+  "purpose": "Adapt to channels for the video production SOP, Design team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Adapt the approved idea to each channel of the plan, keeping the key message and changing only length, format and tone."
+ },
+ {
+  "slug": "video-production-design-brief",
+  "version": 1,
+  "sop": "video-production",
+  "team": "design",
+  "purpose": "Produce a brief for the video production SOP, Design team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Given the campaign request, write three options. For each: the angle in one sentence, the audience tension it answers, and one proof point. Stay inside the brand voice and avoid every banned term."
+ },
+ {
+  "slug": "video-production-video-production-concept",
+  "version": 1,
+  "sop": "video-production",
+  "team": "video-production",
+  "purpose": "Generate concept routes for the video production SOP, Video Production team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Write three concept routes. For each: a one-line idea, the audience tension it answers, and why it fits the brand voice."
+ },
+ {
+  "slug": "video-production-video-production-copy",
+  "version": 1,
+  "sop": "video-production",
+  "team": "video-production",
+  "purpose": "Draft copy for the video production SOP, Video Production team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Draft the copy for the deliverable: one headline, two sublines and a call to action, inside the brand voice and with no banned term."
+ },
+ {
+  "slug": "video-production-video-production-review",
+  "version": 1,
+  "sop": "video-production",
+  "team": "video-production",
+  "purpose": "Self-review before approval for the video production SOP, Video Production team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Review the draft against the five brand layers and the leadership standard. List each problem with the line it sits on and a fix."
+ },
+ {
+  "slug": "video-production-video-production-adapt",
+  "version": 1,
+  "sop": "video-production",
+  "team": "video-production",
+  "purpose": "Adapt to channels for the video production SOP, Video Production team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Adapt the approved idea to each channel of the plan, keeping the key message and changing only length, format and tone."
+ },
+ {
+  "slug": "video-production-video-production-brief",
+  "version": 1,
+  "sop": "video-production",
+  "team": "video-production",
+  "purpose": "Produce a brief for the video production SOP, Video Production team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Given the campaign request, write three options. For each: the angle in one sentence, the audience tension it answers, and one proof point. Stay inside the brand voice and avoid every banned term."
+ },
+ {
+  "slug": "video-production-motion-graphics-concept",
+  "version": 1,
+  "sop": "video-production",
+  "team": "motion-graphics",
+  "purpose": "Generate concept routes for the video production SOP, Motion Graphics team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Write three concept routes. For each: a one-line idea, the audience tension it answers, and why it fits the brand voice."
+ },
+ {
+  "slug": "video-production-motion-graphics-copy",
+  "version": 1,
+  "sop": "video-production",
+  "team": "motion-graphics",
+  "purpose": "Draft copy for the video production SOP, Motion Graphics team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Draft the copy for the deliverable: one headline, two sublines and a call to action, inside the brand voice and with no banned term."
+ },
+ {
+  "slug": "video-production-motion-graphics-review",
+  "version": 1,
+  "sop": "video-production",
+  "team": "motion-graphics",
+  "purpose": "Self-review before approval for the video production SOP, Motion Graphics team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Review the draft against the five brand layers and the leadership standard. List each problem with the line it sits on and a fix."
+ },
+ {
+  "slug": "video-production-motion-graphics-adapt",
+  "version": 1,
+  "sop": "video-production",
+  "team": "motion-graphics",
+  "purpose": "Adapt to channels for the video production SOP, Motion Graphics team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Adapt the approved idea to each channel of the plan, keeping the key message and changing only length, format and tone."
+ },
+ {
+  "slug": "video-production-motion-graphics-brief",
+  "version": 1,
+  "sop": "video-production",
+  "team": "motion-graphics",
+  "purpose": "Produce a brief for the video production SOP, Motion Graphics team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Given the campaign request, write three options. For each: the angle in one sentence, the audience tension it answers, and one proof point. Stay inside the brand voice and avoid every banned term."
+ },
+ {
+  "slug": "video-production-social-media-concept",
+  "version": 1,
+  "sop": "video-production",
+  "team": "social-media",
+  "purpose": "Generate concept routes for the video production SOP, Social Media team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Write three concept routes. For each: a one-line idea, the audience tension it answers, and why it fits the brand voice."
+ },
+ {
+  "slug": "video-production-social-media-copy",
+  "version": 1,
+  "sop": "video-production",
+  "team": "social-media",
+  "purpose": "Draft copy for the video production SOP, Social Media team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Draft the copy for the deliverable: one headline, two sublines and a call to action, inside the brand voice and with no banned term."
+ },
+ {
+  "slug": "video-production-social-media-review",
+  "version": 1,
+  "sop": "video-production",
+  "team": "social-media",
+  "purpose": "Self-review before approval for the video production SOP, Social Media team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Review the draft against the five brand layers and the leadership standard. List each problem with the line it sits on and a fix."
+ },
+ {
+  "slug": "video-production-social-media-adapt",
+  "version": 1,
+  "sop": "video-production",
+  "team": "social-media",
+  "purpose": "Adapt to channels for the video production SOP, Social Media team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Adapt the approved idea to each channel of the plan, keeping the key message and changing only length, format and tone."
+ },
+ {
+  "slug": "video-production-social-media-brief",
+  "version": 1,
+  "sop": "video-production",
+  "team": "social-media",
+  "purpose": "Produce a brief for the video production SOP, Social Media team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Given the campaign request, write three options. For each: the angle in one sentence, the audience tension it answers, and one proof point. Stay inside the brand voice and avoid every banned term."
+ },
+ {
+  "slug": "video-production-performance-marketing-concept",
+  "version": 1,
+  "sop": "video-production",
+  "team": "performance-marketing",
+  "purpose": "Generate concept routes for the video production SOP, Performance Marketing team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Write three concept routes. For each: a one-line idea, the audience tension it answers, and why it fits the brand voice."
+ },
+ {
+  "slug": "video-production-performance-marketing-copy",
+  "version": 1,
+  "sop": "video-production",
+  "team": "performance-marketing",
+  "purpose": "Draft copy for the video production SOP, Performance Marketing team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Draft the copy for the deliverable: one headline, two sublines and a call to action, inside the brand voice and with no banned term."
+ },
+ {
+  "slug": "video-production-performance-marketing-review",
+  "version": 1,
+  "sop": "video-production",
+  "team": "performance-marketing",
+  "purpose": "Self-review before approval for the video production SOP, Performance Marketing team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Review the draft against the five brand layers and the leadership standard. List each problem with the line it sits on and a fix."
+ },
+ {
+  "slug": "video-production-performance-marketing-adapt",
+  "version": 1,
+  "sop": "video-production",
+  "team": "performance-marketing",
+  "purpose": "Adapt to channels for the video production SOP, Performance Marketing team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Adapt the approved idea to each channel of the plan, keeping the key message and changing only length, format and tone."
+ },
+ {
+  "slug": "video-production-performance-marketing-brief",
+  "version": 1,
+  "sop": "video-production",
+  "team": "performance-marketing",
+  "purpose": "Produce a brief for the video production SOP, Performance Marketing team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Given the campaign request, write three options. For each: the angle in one sentence, the audience tension it answers, and one proof point. Stay inside the brand voice and avoid every banned term."
+ },
+ {
+  "slug": "video-production-production-management-concept",
+  "version": 1,
+  "sop": "video-production",
+  "team": "production-management",
+  "purpose": "Generate concept routes for the video production SOP, Production Management team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Write three concept routes. For each: a one-line idea, the audience tension it answers, and why it fits the brand voice."
+ },
+ {
+  "slug": "video-production-production-management-copy",
+  "version": 1,
+  "sop": "video-production",
+  "team": "production-management",
+  "purpose": "Draft copy for the video production SOP, Production Management team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Draft the copy for the deliverable: one headline, two sublines and a call to action, inside the brand voice and with no banned term."
+ },
+ {
+  "slug": "video-production-production-management-review",
+  "version": 1,
+  "sop": "video-production",
+  "team": "production-management",
+  "purpose": "Self-review before approval for the video production SOP, Production Management team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Review the draft against the five brand layers and the leadership standard. List each problem with the line it sits on and a fix."
+ },
+ {
+  "slug": "video-production-production-management-adapt",
+  "version": 1,
+  "sop": "video-production",
+  "team": "production-management",
+  "purpose": "Adapt to channels for the video production SOP, Production Management team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Adapt the approved idea to each channel of the plan, keeping the key message and changing only length, format and tone."
+ },
+ {
+  "slug": "video-production-production-management-brief",
+  "version": 1,
+  "sop": "video-production",
+  "team": "production-management",
+  "purpose": "Produce a brief for the video production SOP, Production Management team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Given the campaign request, write three options. For each: the angle in one sentence, the audience tension it answers, and one proof point. Stay inside the brand voice and avoid every banned term."
+ },
+ {
+  "slug": "article-pr-strategy-concept",
+  "version": 1,
+  "sop": "article-pr",
+  "team": "strategy",
+  "purpose": "Generate concept routes for the article and PR SOP, Strategy team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Write three concept routes. For each: a one-line idea, the audience tension it answers, and why it fits the brand voice."
+ },
+ {
+  "slug": "article-pr-strategy-copy",
+  "version": 1,
+  "sop": "article-pr",
+  "team": "strategy",
+  "purpose": "Draft copy for the article and PR SOP, Strategy team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Draft the copy for the deliverable: one headline, two sublines and a call to action, inside the brand voice and with no banned term."
+ },
+ {
+  "slug": "article-pr-strategy-review",
+  "version": 1,
+  "sop": "article-pr",
+  "team": "strategy",
+  "purpose": "Self-review before approval for the article and PR SOP, Strategy team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Review the draft against the five brand layers and the leadership standard. List each problem with the line it sits on and a fix."
+ },
+ {
+  "slug": "article-pr-strategy-adapt",
+  "version": 1,
+  "sop": "article-pr",
+  "team": "strategy",
+  "purpose": "Adapt to channels for the article and PR SOP, Strategy team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Adapt the approved idea to each channel of the plan, keeping the key message and changing only length, format and tone."
+ },
+ {
+  "slug": "article-pr-copywriting-concept",
+  "version": 1,
+  "sop": "article-pr",
+  "team": "copywriting",
+  "purpose": "Generate concept routes for the article and PR SOP, Copywriting team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Write three concept routes. For each: a one-line idea, the audience tension it answers, and why it fits the brand voice."
+ },
+ {
+  "slug": "article-pr-copywriting-copy",
+  "version": 1,
+  "sop": "article-pr",
+  "team": "copywriting",
+  "purpose": "Draft copy for the article and PR SOP, Copywriting team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Draft the copy for the deliverable: one headline, two sublines and a call to action, inside the brand voice and with no banned term."
+ },
+ {
+  "slug": "article-pr-copywriting-review",
+  "version": 1,
+  "sop": "article-pr",
+  "team": "copywriting",
+  "purpose": "Self-review before approval for the article and PR SOP, Copywriting team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Review the draft against the five brand layers and the leadership standard. List each problem with the line it sits on and a fix."
+ },
+ {
+  "slug": "article-pr-copywriting-adapt",
+  "version": 1,
+  "sop": "article-pr",
+  "team": "copywriting",
+  "purpose": "Adapt to channels for the article and PR SOP, Copywriting team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Adapt the approved idea to each channel of the plan, keeping the key message and changing only length, format and tone."
+ },
+ {
+  "slug": "article-pr-art-direction-concept",
+  "version": 1,
+  "sop": "article-pr",
+  "team": "art-direction",
+  "purpose": "Generate concept routes for the article and PR SOP, Art Direction team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Write three concept routes. For each: a one-line idea, the audience tension it answers, and why it fits the brand voice."
+ },
+ {
+  "slug": "article-pr-art-direction-copy",
+  "version": 1,
+  "sop": "article-pr",
+  "team": "art-direction",
+  "purpose": "Draft copy for the article and PR SOP, Art Direction team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Draft the copy for the deliverable: one headline, two sublines and a call to action, inside the brand voice and with no banned term."
+ },
+ {
+  "slug": "article-pr-art-direction-review",
+  "version": 1,
+  "sop": "article-pr",
+  "team": "art-direction",
+  "purpose": "Self-review before approval for the article and PR SOP, Art Direction team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Review the draft against the five brand layers and the leadership standard. List each problem with the line it sits on and a fix."
+ },
+ {
+  "slug": "article-pr-art-direction-adapt",
+  "version": 1,
+  "sop": "article-pr",
+  "team": "art-direction",
+  "purpose": "Adapt to channels for the article and PR SOP, Art Direction team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Adapt the approved idea to each channel of the plan, keeping the key message and changing only length, format and tone."
+ },
+ {
+  "slug": "article-pr-art-direction-brief",
+  "version": 1,
+  "sop": "article-pr",
+  "team": "art-direction",
+  "purpose": "Produce a brief for the article and PR SOP, Art Direction team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Given the campaign request, write three options. For each: the angle in one sentence, the audience tension it answers, and one proof point. Stay inside the brand voice and avoid every banned term."
+ },
+ {
+  "slug": "article-pr-design-concept",
+  "version": 1,
+  "sop": "article-pr",
+  "team": "design",
+  "purpose": "Generate concept routes for the article and PR SOP, Design team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Write three concept routes. For each: a one-line idea, the audience tension it answers, and why it fits the brand voice."
+ },
+ {
+  "slug": "article-pr-design-copy",
+  "version": 1,
+  "sop": "article-pr",
+  "team": "design",
+  "purpose": "Draft copy for the article and PR SOP, Design team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Draft the copy for the deliverable: one headline, two sublines and a call to action, inside the brand voice and with no banned term."
+ },
+ {
+  "slug": "article-pr-design-review",
+  "version": 1,
+  "sop": "article-pr",
+  "team": "design",
+  "purpose": "Self-review before approval for the article and PR SOP, Design team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Review the draft against the five brand layers and the leadership standard. List each problem with the line it sits on and a fix."
+ },
+ {
+  "slug": "article-pr-design-adapt",
+  "version": 1,
+  "sop": "article-pr",
+  "team": "design",
+  "purpose": "Adapt to channels for the article and PR SOP, Design team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Adapt the approved idea to each channel of the plan, keeping the key message and changing only length, format and tone."
+ },
+ {
+  "slug": "article-pr-design-brief",
+  "version": 1,
+  "sop": "article-pr",
+  "team": "design",
+  "purpose": "Produce a brief for the article and PR SOP, Design team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Given the campaign request, write three options. For each: the angle in one sentence, the audience tension it answers, and one proof point. Stay inside the brand voice and avoid every banned term."
+ },
+ {
+  "slug": "article-pr-video-production-concept",
+  "version": 1,
+  "sop": "article-pr",
+  "team": "video-production",
+  "purpose": "Generate concept routes for the article and PR SOP, Video Production team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Write three concept routes. For each: a one-line idea, the audience tension it answers, and why it fits the brand voice."
+ },
+ {
+  "slug": "article-pr-video-production-copy",
+  "version": 1,
+  "sop": "article-pr",
+  "team": "video-production",
+  "purpose": "Draft copy for the article and PR SOP, Video Production team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Draft the copy for the deliverable: one headline, two sublines and a call to action, inside the brand voice and with no banned term."
+ },
+ {
+  "slug": "article-pr-video-production-review",
+  "version": 1,
+  "sop": "article-pr",
+  "team": "video-production",
+  "purpose": "Self-review before approval for the article and PR SOP, Video Production team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Review the draft against the five brand layers and the leadership standard. List each problem with the line it sits on and a fix."
+ },
+ {
+  "slug": "article-pr-video-production-adapt",
+  "version": 1,
+  "sop": "article-pr",
+  "team": "video-production",
+  "purpose": "Adapt to channels for the article and PR SOP, Video Production team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Adapt the approved idea to each channel of the plan, keeping the key message and changing only length, format and tone."
+ },
+ {
+  "slug": "article-pr-video-production-brief",
+  "version": 1,
+  "sop": "article-pr",
+  "team": "video-production",
+  "purpose": "Produce a brief for the article and PR SOP, Video Production team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Given the campaign request, write three options. For each: the angle in one sentence, the audience tension it answers, and one proof point. Stay inside the brand voice and avoid every banned term."
+ },
+ {
+  "slug": "article-pr-motion-graphics-concept",
+  "version": 1,
+  "sop": "article-pr",
+  "team": "motion-graphics",
+  "purpose": "Generate concept routes for the article and PR SOP, Motion Graphics team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Write three concept routes. For each: a one-line idea, the audience tension it answers, and why it fits the brand voice."
+ },
+ {
+  "slug": "article-pr-motion-graphics-copy",
+  "version": 1,
+  "sop": "article-pr",
+  "team": "motion-graphics",
+  "purpose": "Draft copy for the article and PR SOP, Motion Graphics team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Draft the copy for the deliverable: one headline, two sublines and a call to action, inside the brand voice and with no banned term."
+ },
+ {
+  "slug": "article-pr-motion-graphics-review",
+  "version": 1,
+  "sop": "article-pr",
+  "team": "motion-graphics",
+  "purpose": "Self-review before approval for the article and PR SOP, Motion Graphics team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Review the draft against the five brand layers and the leadership standard. List each problem with the line it sits on and a fix."
+ },
+ {
+  "slug": "article-pr-motion-graphics-adapt",
+  "version": 1,
+  "sop": "article-pr",
+  "team": "motion-graphics",
+  "purpose": "Adapt to channels for the article and PR SOP, Motion Graphics team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Adapt the approved idea to each channel of the plan, keeping the key message and changing only length, format and tone."
+ },
+ {
+  "slug": "article-pr-motion-graphics-brief",
+  "version": 1,
+  "sop": "article-pr",
+  "team": "motion-graphics",
+  "purpose": "Produce a brief for the article and PR SOP, Motion Graphics team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Given the campaign request, write three options. For each: the angle in one sentence, the audience tension it answers, and one proof point. Stay inside the brand voice and avoid every banned term."
+ },
+ {
+  "slug": "article-pr-social-media-concept",
+  "version": 1,
+  "sop": "article-pr",
+  "team": "social-media",
+  "purpose": "Generate concept routes for the article and PR SOP, Social Media team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Write three concept routes. For each: a one-line idea, the audience tension it answers, and why it fits the brand voice."
+ },
+ {
+  "slug": "article-pr-social-media-copy",
+  "version": 1,
+  "sop": "article-pr",
+  "team": "social-media",
+  "purpose": "Draft copy for the article and PR SOP, Social Media team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Draft the copy for the deliverable: one headline, two sublines and a call to action, inside the brand voice and with no banned term."
+ },
+ {
+  "slug": "article-pr-social-media-review",
+  "version": 1,
+  "sop": "article-pr",
+  "team": "social-media",
+  "purpose": "Self-review before approval for the article and PR SOP, Social Media team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Review the draft against the five brand layers and the leadership standard. List each problem with the line it sits on and a fix."
+ },
+ {
+  "slug": "article-pr-social-media-adapt",
+  "version": 1,
+  "sop": "article-pr",
+  "team": "social-media",
+  "purpose": "Adapt to channels for the article and PR SOP, Social Media team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Adapt the approved idea to each channel of the plan, keeping the key message and changing only length, format and tone."
+ },
+ {
+  "slug": "article-pr-social-media-brief",
+  "version": 1,
+  "sop": "article-pr",
+  "team": "social-media",
+  "purpose": "Produce a brief for the article and PR SOP, Social Media team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Given the campaign request, write three options. For each: the angle in one sentence, the audience tension it answers, and one proof point. Stay inside the brand voice and avoid every banned term."
+ },
+ {
+  "slug": "article-pr-performance-marketing-concept",
+  "version": 1,
+  "sop": "article-pr",
+  "team": "performance-marketing",
+  "purpose": "Generate concept routes for the article and PR SOP, Performance Marketing team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Write three concept routes. For each: a one-line idea, the audience tension it answers, and why it fits the brand voice."
+ },
+ {
+  "slug": "article-pr-performance-marketing-copy",
+  "version": 1,
+  "sop": "article-pr",
+  "team": "performance-marketing",
+  "purpose": "Draft copy for the article and PR SOP, Performance Marketing team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Draft the copy for the deliverable: one headline, two sublines and a call to action, inside the brand voice and with no banned term."
+ },
+ {
+  "slug": "article-pr-performance-marketing-review",
+  "version": 1,
+  "sop": "article-pr",
+  "team": "performance-marketing",
+  "purpose": "Self-review before approval for the article and PR SOP, Performance Marketing team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Review the draft against the five brand layers and the leadership standard. List each problem with the line it sits on and a fix."
+ },
+ {
+  "slug": "article-pr-performance-marketing-adapt",
+  "version": 1,
+  "sop": "article-pr",
+  "team": "performance-marketing",
+  "purpose": "Adapt to channels for the article and PR SOP, Performance Marketing team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Adapt the approved idea to each channel of the plan, keeping the key message and changing only length, format and tone."
+ },
+ {
+  "slug": "article-pr-performance-marketing-brief",
+  "version": 1,
+  "sop": "article-pr",
+  "team": "performance-marketing",
+  "purpose": "Produce a brief for the article and PR SOP, Performance Marketing team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Given the campaign request, write three options. For each: the angle in one sentence, the audience tension it answers, and one proof point. Stay inside the brand voice and avoid every banned term."
+ },
+ {
+  "slug": "article-pr-production-management-concept",
+  "version": 1,
+  "sop": "article-pr",
+  "team": "production-management",
+  "purpose": "Generate concept routes for the article and PR SOP, Production Management team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Write three concept routes. For each: a one-line idea, the audience tension it answers, and why it fits the brand voice."
+ },
+ {
+  "slug": "article-pr-production-management-copy",
+  "version": 1,
+  "sop": "article-pr",
+  "team": "production-management",
+  "purpose": "Draft copy for the article and PR SOP, Production Management team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Draft the copy for the deliverable: one headline, two sublines and a call to action, inside the brand voice and with no banned term."
+ },
+ {
+  "slug": "article-pr-production-management-review",
+  "version": 1,
+  "sop": "article-pr",
+  "team": "production-management",
+  "purpose": "Self-review before approval for the article and PR SOP, Production Management team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Review the draft against the five brand layers and the leadership standard. List each problem with the line it sits on and a fix."
+ },
+ {
+  "slug": "article-pr-production-management-adapt",
+  "version": 1,
+  "sop": "article-pr",
+  "team": "production-management",
+  "purpose": "Adapt to channels for the article and PR SOP, Production Management team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Adapt the approved idea to each channel of the plan, keeping the key message and changing only length, format and tone."
+ },
+ {
+  "slug": "article-pr-production-management-brief",
+  "version": 1,
+  "sop": "article-pr",
+  "team": "production-management",
+  "purpose": "Produce a brief for the article and PR SOP, Production Management team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Given the campaign request, write three options. For each: the angle in one sentence, the audience tension it answers, and one proof point. Stay inside the brand voice and avoid every banned term."
+ },
+ {
+  "slug": "event-strategy-concept",
+  "version": 1,
+  "sop": "event",
+  "team": "strategy",
+  "purpose": "Generate concept routes for the event SOP, Strategy team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Write three concept routes. For each: a one-line idea, the audience tension it answers, and why it fits the brand voice."
+ },
+ {
+  "slug": "event-strategy-copy",
+  "version": 1,
+  "sop": "event",
+  "team": "strategy",
+  "purpose": "Draft copy for the event SOP, Strategy team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Draft the copy for the deliverable: one headline, two sublines and a call to action, inside the brand voice and with no banned term."
+ },
+ {
+  "slug": "event-strategy-review",
+  "version": 1,
+  "sop": "event",
+  "team": "strategy",
+  "purpose": "Self-review before approval for the event SOP, Strategy team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Review the draft against the five brand layers and the leadership standard. List each problem with the line it sits on and a fix."
+ },
+ {
+  "slug": "event-strategy-adapt",
+  "version": 1,
+  "sop": "event",
+  "team": "strategy",
+  "purpose": "Adapt to channels for the event SOP, Strategy team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Adapt the approved idea to each channel of the plan, keeping the key message and changing only length, format and tone."
+ },
+ {
+  "slug": "event-copywriting-concept",
+  "version": 1,
+  "sop": "event",
+  "team": "copywriting",
+  "purpose": "Generate concept routes for the event SOP, Copywriting team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Write three concept routes. For each: a one-line idea, the audience tension it answers, and why it fits the brand voice."
+ },
+ {
+  "slug": "event-copywriting-copy",
+  "version": 1,
+  "sop": "event",
+  "team": "copywriting",
+  "purpose": "Draft copy for the event SOP, Copywriting team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Draft the copy for the deliverable: one headline, two sublines and a call to action, inside the brand voice and with no banned term."
+ },
+ {
+  "slug": "event-copywriting-review",
+  "version": 1,
+  "sop": "event",
+  "team": "copywriting",
+  "purpose": "Self-review before approval for the event SOP, Copywriting team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Review the draft against the five brand layers and the leadership standard. List each problem with the line it sits on and a fix."
+ },
+ {
+  "slug": "event-copywriting-adapt",
+  "version": 1,
+  "sop": "event",
+  "team": "copywriting",
+  "purpose": "Adapt to channels for the event SOP, Copywriting team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Adapt the approved idea to each channel of the plan, keeping the key message and changing only length, format and tone."
+ },
+ {
+  "slug": "event-art-direction-concept",
+  "version": 1,
+  "sop": "event",
+  "team": "art-direction",
+  "purpose": "Generate concept routes for the event SOP, Art Direction team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Write three concept routes. For each: a one-line idea, the audience tension it answers, and why it fits the brand voice."
+ },
+ {
+  "slug": "event-art-direction-copy",
+  "version": 1,
+  "sop": "event",
+  "team": "art-direction",
+  "purpose": "Draft copy for the event SOP, Art Direction team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Draft the copy for the deliverable: one headline, two sublines and a call to action, inside the brand voice and with no banned term."
+ },
+ {
+  "slug": "event-art-direction-review",
+  "version": 1,
+  "sop": "event",
+  "team": "art-direction",
+  "purpose": "Self-review before approval for the event SOP, Art Direction team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Review the draft against the five brand layers and the leadership standard. List each problem with the line it sits on and a fix."
+ },
+ {
+  "slug": "event-art-direction-adapt",
+  "version": 1,
+  "sop": "event",
+  "team": "art-direction",
+  "purpose": "Adapt to channels for the event SOP, Art Direction team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Adapt the approved idea to each channel of the plan, keeping the key message and changing only length, format and tone."
+ },
+ {
+  "slug": "event-art-direction-brief",
+  "version": 1,
+  "sop": "event",
+  "team": "art-direction",
+  "purpose": "Produce a brief for the event SOP, Art Direction team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Given the campaign request, write three options. For each: the angle in one sentence, the audience tension it answers, and one proof point. Stay inside the brand voice and avoid every banned term."
+ },
+ {
+  "slug": "event-design-concept",
+  "version": 1,
+  "sop": "event",
+  "team": "design",
+  "purpose": "Generate concept routes for the event SOP, Design team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Write three concept routes. For each: a one-line idea, the audience tension it answers, and why it fits the brand voice."
+ },
+ {
+  "slug": "event-design-copy",
+  "version": 1,
+  "sop": "event",
+  "team": "design",
+  "purpose": "Draft copy for the event SOP, Design team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Draft the copy for the deliverable: one headline, two sublines and a call to action, inside the brand voice and with no banned term."
+ },
+ {
+  "slug": "event-design-review",
+  "version": 1,
+  "sop": "event",
+  "team": "design",
+  "purpose": "Self-review before approval for the event SOP, Design team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Review the draft against the five brand layers and the leadership standard. List each problem with the line it sits on and a fix."
+ },
+ {
+  "slug": "event-design-adapt",
+  "version": 1,
+  "sop": "event",
+  "team": "design",
+  "purpose": "Adapt to channels for the event SOP, Design team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Adapt the approved idea to each channel of the plan, keeping the key message and changing only length, format and tone."
+ },
+ {
+  "slug": "event-design-brief",
+  "version": 1,
+  "sop": "event",
+  "team": "design",
+  "purpose": "Produce a brief for the event SOP, Design team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Given the campaign request, write three options. For each: the angle in one sentence, the audience tension it answers, and one proof point. Stay inside the brand voice and avoid every banned term."
+ },
+ {
+  "slug": "event-video-production-concept",
+  "version": 1,
+  "sop": "event",
+  "team": "video-production",
+  "purpose": "Generate concept routes for the event SOP, Video Production team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Write three concept routes. For each: a one-line idea, the audience tension it answers, and why it fits the brand voice."
+ },
+ {
+  "slug": "event-video-production-copy",
+  "version": 1,
+  "sop": "event",
+  "team": "video-production",
+  "purpose": "Draft copy for the event SOP, Video Production team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Draft the copy for the deliverable: one headline, two sublines and a call to action, inside the brand voice and with no banned term."
+ },
+ {
+  "slug": "event-video-production-review",
+  "version": 1,
+  "sop": "event",
+  "team": "video-production",
+  "purpose": "Self-review before approval for the event SOP, Video Production team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Review the draft against the five brand layers and the leadership standard. List each problem with the line it sits on and a fix."
+ },
+ {
+  "slug": "event-video-production-adapt",
+  "version": 1,
+  "sop": "event",
+  "team": "video-production",
+  "purpose": "Adapt to channels for the event SOP, Video Production team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Adapt the approved idea to each channel of the plan, keeping the key message and changing only length, format and tone."
+ },
+ {
+  "slug": "event-video-production-brief",
+  "version": 1,
+  "sop": "event",
+  "team": "video-production",
+  "purpose": "Produce a brief for the event SOP, Video Production team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Given the campaign request, write three options. For each: the angle in one sentence, the audience tension it answers, and one proof point. Stay inside the brand voice and avoid every banned term."
+ },
+ {
+  "slug": "event-motion-graphics-concept",
+  "version": 1,
+  "sop": "event",
+  "team": "motion-graphics",
+  "purpose": "Generate concept routes for the event SOP, Motion Graphics team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Write three concept routes. For each: a one-line idea, the audience tension it answers, and why it fits the brand voice."
+ },
+ {
+  "slug": "event-motion-graphics-copy",
+  "version": 1,
+  "sop": "event",
+  "team": "motion-graphics",
+  "purpose": "Draft copy for the event SOP, Motion Graphics team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Draft the copy for the deliverable: one headline, two sublines and a call to action, inside the brand voice and with no banned term."
+ },
+ {
+  "slug": "event-motion-graphics-review",
+  "version": 1,
+  "sop": "event",
+  "team": "motion-graphics",
+  "purpose": "Self-review before approval for the event SOP, Motion Graphics team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Review the draft against the five brand layers and the leadership standard. List each problem with the line it sits on and a fix."
+ },
+ {
+  "slug": "event-motion-graphics-adapt",
+  "version": 1,
+  "sop": "event",
+  "team": "motion-graphics",
+  "purpose": "Adapt to channels for the event SOP, Motion Graphics team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Adapt the approved idea to each channel of the plan, keeping the key message and changing only length, format and tone."
+ },
+ {
+  "slug": "event-motion-graphics-brief",
+  "version": 1,
+  "sop": "event",
+  "team": "motion-graphics",
+  "purpose": "Produce a brief for the event SOP, Motion Graphics team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Given the campaign request, write three options. For each: the angle in one sentence, the audience tension it answers, and one proof point. Stay inside the brand voice and avoid every banned term."
+ },
+ {
+  "slug": "event-social-media-concept",
+  "version": 1,
+  "sop": "event",
+  "team": "social-media",
+  "purpose": "Generate concept routes for the event SOP, Social Media team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Write three concept routes. For each: a one-line idea, the audience tension it answers, and why it fits the brand voice."
+ },
+ {
+  "slug": "event-social-media-copy",
+  "version": 1,
+  "sop": "event",
+  "team": "social-media",
+  "purpose": "Draft copy for the event SOP, Social Media team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Draft the copy for the deliverable: one headline, two sublines and a call to action, inside the brand voice and with no banned term."
+ },
+ {
+  "slug": "event-social-media-review",
+  "version": 1,
+  "sop": "event",
+  "team": "social-media",
+  "purpose": "Self-review before approval for the event SOP, Social Media team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Review the draft against the five brand layers and the leadership standard. List each problem with the line it sits on and a fix."
+ },
+ {
+  "slug": "event-social-media-adapt",
+  "version": 1,
+  "sop": "event",
+  "team": "social-media",
+  "purpose": "Adapt to channels for the event SOP, Social Media team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Adapt the approved idea to each channel of the plan, keeping the key message and changing only length, format and tone."
+ },
+ {
+  "slug": "event-social-media-brief",
+  "version": 1,
+  "sop": "event",
+  "team": "social-media",
+  "purpose": "Produce a brief for the event SOP, Social Media team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Given the campaign request, write three options. For each: the angle in one sentence, the audience tension it answers, and one proof point. Stay inside the brand voice and avoid every banned term."
+ },
+ {
+  "slug": "event-performance-marketing-concept",
+  "version": 1,
+  "sop": "event",
+  "team": "performance-marketing",
+  "purpose": "Generate concept routes for the event SOP, Performance Marketing team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Write three concept routes. For each: a one-line idea, the audience tension it answers, and why it fits the brand voice."
+ },
+ {
+  "slug": "event-performance-marketing-copy",
+  "version": 1,
+  "sop": "event",
+  "team": "performance-marketing",
+  "purpose": "Draft copy for the event SOP, Performance Marketing team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Draft the copy for the deliverable: one headline, two sublines and a call to action, inside the brand voice and with no banned term."
+ },
+ {
+  "slug": "event-performance-marketing-review",
+  "version": 1,
+  "sop": "event",
+  "team": "performance-marketing",
+  "purpose": "Self-review before approval for the event SOP, Performance Marketing team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Review the draft against the five brand layers and the leadership standard. List each problem with the line it sits on and a fix."
+ },
+ {
+  "slug": "event-performance-marketing-adapt",
+  "version": 1,
+  "sop": "event",
+  "team": "performance-marketing",
+  "purpose": "Adapt to channels for the event SOP, Performance Marketing team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Adapt the approved idea to each channel of the plan, keeping the key message and changing only length, format and tone."
+ },
+ {
+  "slug": "event-performance-marketing-brief",
+  "version": 1,
+  "sop": "event",
+  "team": "performance-marketing",
+  "purpose": "Produce a brief for the event SOP, Performance Marketing team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Given the campaign request, write three options. For each: the angle in one sentence, the audience tension it answers, and one proof point. Stay inside the brand voice and avoid every banned term."
+ },
+ {
+  "slug": "event-production-management-concept",
+  "version": 1,
+  "sop": "event",
+  "team": "production-management",
+  "purpose": "Generate concept routes for the event SOP, Production Management team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Write three concept routes. For each: a one-line idea, the audience tension it answers, and why it fits the brand voice."
+ },
+ {
+  "slug": "event-production-management-copy",
+  "version": 1,
+  "sop": "event",
+  "team": "production-management",
+  "purpose": "Draft copy for the event SOP, Production Management team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Draft the copy for the deliverable: one headline, two sublines and a call to action, inside the brand voice and with no banned term."
+ },
+ {
+  "slug": "event-production-management-review",
+  "version": 1,
+  "sop": "event",
+  "team": "production-management",
+  "purpose": "Self-review before approval for the event SOP, Production Management team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Review the draft against the five brand layers and the leadership standard. List each problem with the line it sits on and a fix."
+ },
+ {
+  "slug": "event-production-management-adapt",
+  "version": 1,
+  "sop": "event",
+  "team": "production-management",
+  "purpose": "Adapt to channels for the event SOP, Production Management team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Adapt the approved idea to each channel of the plan, keeping the key message and changing only length, format and tone."
+ },
+ {
+  "slug": "event-production-management-brief",
+  "version": 1,
+  "sop": "event",
+  "team": "production-management",
+  "purpose": "Produce a brief for the event SOP, Production Management team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Given the campaign request, write three options. For each: the angle in one sentence, the audience tension it answers, and one proof point. Stay inside the brand voice and avoid every banned term."
+ },
+ {
+  "slug": "internal-comms-strategy-concept",
+  "version": 1,
+  "sop": "internal-comms",
+  "team": "strategy",
+  "purpose": "Generate concept routes for the internal communication SOP, Strategy team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Write three concept routes. For each: a one-line idea, the audience tension it answers, and why it fits the brand voice."
+ },
+ {
+  "slug": "internal-comms-strategy-copy",
+  "version": 1,
+  "sop": "internal-comms",
+  "team": "strategy",
+  "purpose": "Draft copy for the internal communication SOP, Strategy team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Draft the copy for the deliverable: one headline, two sublines and a call to action, inside the brand voice and with no banned term."
+ },
+ {
+  "slug": "internal-comms-strategy-review",
+  "version": 1,
+  "sop": "internal-comms",
+  "team": "strategy",
+  "purpose": "Self-review before approval for the internal communication SOP, Strategy team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Review the draft against the five brand layers and the leadership standard. List each problem with the line it sits on and a fix."
+ },
+ {
+  "slug": "internal-comms-strategy-adapt",
+  "version": 1,
+  "sop": "internal-comms",
+  "team": "strategy",
+  "purpose": "Adapt to channels for the internal communication SOP, Strategy team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Adapt the approved idea to each channel of the plan, keeping the key message and changing only length, format and tone."
+ },
+ {
+  "slug": "internal-comms-copywriting-concept",
+  "version": 1,
+  "sop": "internal-comms",
+  "team": "copywriting",
+  "purpose": "Generate concept routes for the internal communication SOP, Copywriting team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Write three concept routes. For each: a one-line idea, the audience tension it answers, and why it fits the brand voice."
+ },
+ {
+  "slug": "internal-comms-copywriting-copy",
+  "version": 1,
+  "sop": "internal-comms",
+  "team": "copywriting",
+  "purpose": "Draft copy for the internal communication SOP, Copywriting team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Draft the copy for the deliverable: one headline, two sublines and a call to action, inside the brand voice and with no banned term."
+ },
+ {
+  "slug": "internal-comms-copywriting-review",
+  "version": 1,
+  "sop": "internal-comms",
+  "team": "copywriting",
+  "purpose": "Self-review before approval for the internal communication SOP, Copywriting team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Review the draft against the five brand layers and the leadership standard. List each problem with the line it sits on and a fix."
+ },
+ {
+  "slug": "internal-comms-copywriting-adapt",
+  "version": 1,
+  "sop": "internal-comms",
+  "team": "copywriting",
+  "purpose": "Adapt to channels for the internal communication SOP, Copywriting team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Adapt the approved idea to each channel of the plan, keeping the key message and changing only length, format and tone."
+ },
+ {
+  "slug": "internal-comms-art-direction-concept",
+  "version": 1,
+  "sop": "internal-comms",
+  "team": "art-direction",
+  "purpose": "Generate concept routes for the internal communication SOP, Art Direction team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Write three concept routes. For each: a one-line idea, the audience tension it answers, and why it fits the brand voice."
+ },
+ {
+  "slug": "internal-comms-art-direction-copy",
+  "version": 1,
+  "sop": "internal-comms",
+  "team": "art-direction",
+  "purpose": "Draft copy for the internal communication SOP, Art Direction team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Draft the copy for the deliverable: one headline, two sublines and a call to action, inside the brand voice and with no banned term."
+ },
+ {
+  "slug": "internal-comms-art-direction-review",
+  "version": 1,
+  "sop": "internal-comms",
+  "team": "art-direction",
+  "purpose": "Self-review before approval for the internal communication SOP, Art Direction team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Review the draft against the five brand layers and the leadership standard. List each problem with the line it sits on and a fix."
+ },
+ {
+  "slug": "internal-comms-art-direction-adapt",
+  "version": 1,
+  "sop": "internal-comms",
+  "team": "art-direction",
+  "purpose": "Adapt to channels for the internal communication SOP, Art Direction team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Adapt the approved idea to each channel of the plan, keeping the key message and changing only length, format and tone."
+ },
+ {
+  "slug": "internal-comms-art-direction-brief",
+  "version": 1,
+  "sop": "internal-comms",
+  "team": "art-direction",
+  "purpose": "Produce a brief for the internal communication SOP, Art Direction team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Given the campaign request, write three options. For each: the angle in one sentence, the audience tension it answers, and one proof point. Stay inside the brand voice and avoid every banned term."
+ },
+ {
+  "slug": "internal-comms-design-concept",
+  "version": 1,
+  "sop": "internal-comms",
+  "team": "design",
+  "purpose": "Generate concept routes for the internal communication SOP, Design team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Write three concept routes. For each: a one-line idea, the audience tension it answers, and why it fits the brand voice."
+ },
+ {
+  "slug": "internal-comms-design-copy",
+  "version": 1,
+  "sop": "internal-comms",
+  "team": "design",
+  "purpose": "Draft copy for the internal communication SOP, Design team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Draft the copy for the deliverable: one headline, two sublines and a call to action, inside the brand voice and with no banned term."
+ },
+ {
+  "slug": "internal-comms-design-review",
+  "version": 1,
+  "sop": "internal-comms",
+  "team": "design",
+  "purpose": "Self-review before approval for the internal communication SOP, Design team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Review the draft against the five brand layers and the leadership standard. List each problem with the line it sits on and a fix."
+ },
+ {
+  "slug": "internal-comms-design-adapt",
+  "version": 1,
+  "sop": "internal-comms",
+  "team": "design",
+  "purpose": "Adapt to channels for the internal communication SOP, Design team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Adapt the approved idea to each channel of the plan, keeping the key message and changing only length, format and tone."
+ },
+ {
+  "slug": "internal-comms-design-brief",
+  "version": 1,
+  "sop": "internal-comms",
+  "team": "design",
+  "purpose": "Produce a brief for the internal communication SOP, Design team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Given the campaign request, write three options. For each: the angle in one sentence, the audience tension it answers, and one proof point. Stay inside the brand voice and avoid every banned term."
+ },
+ {
+  "slug": "internal-comms-video-production-concept",
+  "version": 1,
+  "sop": "internal-comms",
+  "team": "video-production",
+  "purpose": "Generate concept routes for the internal communication SOP, Video Production team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Write three concept routes. For each: a one-line idea, the audience tension it answers, and why it fits the brand voice."
+ },
+ {
+  "slug": "internal-comms-video-production-copy",
+  "version": 1,
+  "sop": "internal-comms",
+  "team": "video-production",
+  "purpose": "Draft copy for the internal communication SOP, Video Production team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Draft the copy for the deliverable: one headline, two sublines and a call to action, inside the brand voice and with no banned term."
+ },
+ {
+  "slug": "internal-comms-video-production-review",
+  "version": 1,
+  "sop": "internal-comms",
+  "team": "video-production",
+  "purpose": "Self-review before approval for the internal communication SOP, Video Production team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Review the draft against the five brand layers and the leadership standard. List each problem with the line it sits on and a fix."
+ },
+ {
+  "slug": "internal-comms-video-production-adapt",
+  "version": 1,
+  "sop": "internal-comms",
+  "team": "video-production",
+  "purpose": "Adapt to channels for the internal communication SOP, Video Production team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Adapt the approved idea to each channel of the plan, keeping the key message and changing only length, format and tone."
+ },
+ {
+  "slug": "internal-comms-video-production-brief",
+  "version": 1,
+  "sop": "internal-comms",
+  "team": "video-production",
+  "purpose": "Produce a brief for the internal communication SOP, Video Production team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Given the campaign request, write three options. For each: the angle in one sentence, the audience tension it answers, and one proof point. Stay inside the brand voice and avoid every banned term."
+ },
+ {
+  "slug": "internal-comms-motion-graphics-concept",
+  "version": 1,
+  "sop": "internal-comms",
+  "team": "motion-graphics",
+  "purpose": "Generate concept routes for the internal communication SOP, Motion Graphics team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Write three concept routes. For each: a one-line idea, the audience tension it answers, and why it fits the brand voice."
+ },
+ {
+  "slug": "internal-comms-motion-graphics-copy",
+  "version": 1,
+  "sop": "internal-comms",
+  "team": "motion-graphics",
+  "purpose": "Draft copy for the internal communication SOP, Motion Graphics team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Draft the copy for the deliverable: one headline, two sublines and a call to action, inside the brand voice and with no banned term."
+ },
+ {
+  "slug": "internal-comms-motion-graphics-review",
+  "version": 1,
+  "sop": "internal-comms",
+  "team": "motion-graphics",
+  "purpose": "Self-review before approval for the internal communication SOP, Motion Graphics team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Review the draft against the five brand layers and the leadership standard. List each problem with the line it sits on and a fix."
+ },
+ {
+  "slug": "internal-comms-motion-graphics-adapt",
+  "version": 1,
+  "sop": "internal-comms",
+  "team": "motion-graphics",
+  "purpose": "Adapt to channels for the internal communication SOP, Motion Graphics team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Adapt the approved idea to each channel of the plan, keeping the key message and changing only length, format and tone."
+ },
+ {
+  "slug": "internal-comms-motion-graphics-brief",
+  "version": 1,
+  "sop": "internal-comms",
+  "team": "motion-graphics",
+  "purpose": "Produce a brief for the internal communication SOP, Motion Graphics team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Given the campaign request, write three options. For each: the angle in one sentence, the audience tension it answers, and one proof point. Stay inside the brand voice and avoid every banned term."
+ },
+ {
+  "slug": "internal-comms-social-media-concept",
+  "version": 1,
+  "sop": "internal-comms",
+  "team": "social-media",
+  "purpose": "Generate concept routes for the internal communication SOP, Social Media team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Write three concept routes. For each: a one-line idea, the audience tension it answers, and why it fits the brand voice."
+ },
+ {
+  "slug": "internal-comms-social-media-copy",
+  "version": 1,
+  "sop": "internal-comms",
+  "team": "social-media",
+  "purpose": "Draft copy for the internal communication SOP, Social Media team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Draft the copy for the deliverable: one headline, two sublines and a call to action, inside the brand voice and with no banned term."
+ },
+ {
+  "slug": "internal-comms-social-media-review",
+  "version": 1,
+  "sop": "internal-comms",
+  "team": "social-media",
+  "purpose": "Self-review before approval for the internal communication SOP, Social Media team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Review the draft against the five brand layers and the leadership standard. List each problem with the line it sits on and a fix."
+ },
+ {
+  "slug": "internal-comms-social-media-adapt",
+  "version": 1,
+  "sop": "internal-comms",
+  "team": "social-media",
+  "purpose": "Adapt to channels for the internal communication SOP, Social Media team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Adapt the approved idea to each channel of the plan, keeping the key message and changing only length, format and tone."
+ },
+ {
+  "slug": "internal-comms-social-media-brief",
+  "version": 1,
+  "sop": "internal-comms",
+  "team": "social-media",
+  "purpose": "Produce a brief for the internal communication SOP, Social Media team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Given the campaign request, write three options. For each: the angle in one sentence, the audience tension it answers, and one proof point. Stay inside the brand voice and avoid every banned term."
+ },
+ {
+  "slug": "internal-comms-performance-marketing-concept",
+  "version": 1,
+  "sop": "internal-comms",
+  "team": "performance-marketing",
+  "purpose": "Generate concept routes for the internal communication SOP, Performance Marketing team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Write three concept routes. For each: a one-line idea, the audience tension it answers, and why it fits the brand voice."
+ },
+ {
+  "slug": "internal-comms-performance-marketing-copy",
+  "version": 1,
+  "sop": "internal-comms",
+  "team": "performance-marketing",
+  "purpose": "Draft copy for the internal communication SOP, Performance Marketing team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Draft the copy for the deliverable: one headline, two sublines and a call to action, inside the brand voice and with no banned term."
+ },
+ {
+  "slug": "internal-comms-performance-marketing-review",
+  "version": 1,
+  "sop": "internal-comms",
+  "team": "performance-marketing",
+  "purpose": "Self-review before approval for the internal communication SOP, Performance Marketing team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Review the draft against the five brand layers and the leadership standard. List each problem with the line it sits on and a fix."
+ },
+ {
+  "slug": "internal-comms-performance-marketing-adapt",
+  "version": 1,
+  "sop": "internal-comms",
+  "team": "performance-marketing",
+  "purpose": "Adapt to channels for the internal communication SOP, Performance Marketing team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Adapt the approved idea to each channel of the plan, keeping the key message and changing only length, format and tone."
+ },
+ {
+  "slug": "internal-comms-performance-marketing-brief",
+  "version": 1,
+  "sop": "internal-comms",
+  "team": "performance-marketing",
+  "purpose": "Produce a brief for the internal communication SOP, Performance Marketing team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Given the campaign request, write three options. For each: the angle in one sentence, the audience tension it answers, and one proof point. Stay inside the brand voice and avoid every banned term."
+ },
+ {
+  "slug": "internal-comms-production-management-concept",
+  "version": 1,
+  "sop": "internal-comms",
+  "team": "production-management",
+  "purpose": "Generate concept routes for the internal communication SOP, Production Management team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Write three concept routes. For each: a one-line idea, the audience tension it answers, and why it fits the brand voice."
+ },
+ {
+  "slug": "internal-comms-production-management-copy",
+  "version": 1,
+  "sop": "internal-comms",
+  "team": "production-management",
+  "purpose": "Draft copy for the internal communication SOP, Production Management team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Draft the copy for the deliverable: one headline, two sublines and a call to action, inside the brand voice and with no banned term."
+ },
+ {
+  "slug": "internal-comms-production-management-review",
+  "version": 1,
+  "sop": "internal-comms",
+  "team": "production-management",
+  "purpose": "Self-review before approval for the internal communication SOP, Production Management team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Review the draft against the five brand layers and the leadership standard. List each problem with the line it sits on and a fix."
+ },
+ {
+  "slug": "internal-comms-production-management-adapt",
+  "version": 1,
+  "sop": "internal-comms",
+  "team": "production-management",
+  "purpose": "Adapt to channels for the internal communication SOP, Production Management team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Adapt the approved idea to each channel of the plan, keeping the key message and changing only length, format and tone."
+ },
+ {
+  "slug": "internal-comms-production-management-brief",
+  "version": 1,
+  "sop": "internal-comms",
+  "team": "production-management",
+  "purpose": "Produce a brief for the internal communication SOP, Production Management team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Given the campaign request, write three options. For each: the angle in one sentence, the audience tension it answers, and one proof point. Stay inside the brand voice and avoid every banned term."
+ },
+ {
+  "slug": "presentation-strategy-concept",
+  "version": 1,
+  "sop": "presentation",
+  "team": "strategy",
+  "purpose": "Generate concept routes for the presentation SOP, Strategy team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Write three concept routes. For each: a one-line idea, the audience tension it answers, and why it fits the brand voice."
+ },
+ {
+  "slug": "presentation-strategy-copy",
+  "version": 1,
+  "sop": "presentation",
+  "team": "strategy",
+  "purpose": "Draft copy for the presentation SOP, Strategy team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Draft the copy for the deliverable: one headline, two sublines and a call to action, inside the brand voice and with no banned term."
+ },
+ {
+  "slug": "presentation-strategy-review",
+  "version": 1,
+  "sop": "presentation",
+  "team": "strategy",
+  "purpose": "Self-review before approval for the presentation SOP, Strategy team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Review the draft against the five brand layers and the leadership standard. List each problem with the line it sits on and a fix."
+ },
+ {
+  "slug": "presentation-strategy-adapt",
+  "version": 1,
+  "sop": "presentation",
+  "team": "strategy",
+  "purpose": "Adapt to channels for the presentation SOP, Strategy team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Adapt the approved idea to each channel of the plan, keeping the key message and changing only length, format and tone."
+ },
+ {
+  "slug": "presentation-copywriting-concept",
+  "version": 1,
+  "sop": "presentation",
+  "team": "copywriting",
+  "purpose": "Generate concept routes for the presentation SOP, Copywriting team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Write three concept routes. For each: a one-line idea, the audience tension it answers, and why it fits the brand voice."
+ },
+ {
+  "slug": "presentation-copywriting-copy",
+  "version": 1,
+  "sop": "presentation",
+  "team": "copywriting",
+  "purpose": "Draft copy for the presentation SOP, Copywriting team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Draft the copy for the deliverable: one headline, two sublines and a call to action, inside the brand voice and with no banned term."
+ },
+ {
+  "slug": "presentation-copywriting-review",
+  "version": 1,
+  "sop": "presentation",
+  "team": "copywriting",
+  "purpose": "Self-review before approval for the presentation SOP, Copywriting team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Review the draft against the five brand layers and the leadership standard. List each problem with the line it sits on and a fix."
+ },
+ {
+  "slug": "presentation-copywriting-adapt",
+  "version": 1,
+  "sop": "presentation",
+  "team": "copywriting",
+  "purpose": "Adapt to channels for the presentation SOP, Copywriting team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Adapt the approved idea to each channel of the plan, keeping the key message and changing only length, format and tone."
+ },
+ {
+  "slug": "presentation-art-direction-concept",
+  "version": 1,
+  "sop": "presentation",
+  "team": "art-direction",
+  "purpose": "Generate concept routes for the presentation SOP, Art Direction team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Write three concept routes. For each: a one-line idea, the audience tension it answers, and why it fits the brand voice."
+ },
+ {
+  "slug": "presentation-art-direction-copy",
+  "version": 1,
+  "sop": "presentation",
+  "team": "art-direction",
+  "purpose": "Draft copy for the presentation SOP, Art Direction team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Draft the copy for the deliverable: one headline, two sublines and a call to action, inside the brand voice and with no banned term."
+ },
+ {
+  "slug": "presentation-art-direction-review",
+  "version": 1,
+  "sop": "presentation",
+  "team": "art-direction",
+  "purpose": "Self-review before approval for the presentation SOP, Art Direction team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Review the draft against the five brand layers and the leadership standard. List each problem with the line it sits on and a fix."
+ },
+ {
+  "slug": "presentation-art-direction-adapt",
+  "version": 1,
+  "sop": "presentation",
+  "team": "art-direction",
+  "purpose": "Adapt to channels for the presentation SOP, Art Direction team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Adapt the approved idea to each channel of the plan, keeping the key message and changing only length, format and tone."
+ },
+ {
+  "slug": "presentation-art-direction-brief",
+  "version": 1,
+  "sop": "presentation",
+  "team": "art-direction",
+  "purpose": "Produce a brief for the presentation SOP, Art Direction team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Given the campaign request, write three options. For each: the angle in one sentence, the audience tension it answers, and one proof point. Stay inside the brand voice and avoid every banned term."
+ },
+ {
+  "slug": "presentation-design-concept",
+  "version": 1,
+  "sop": "presentation",
+  "team": "design",
+  "purpose": "Generate concept routes for the presentation SOP, Design team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Write three concept routes. For each: a one-line idea, the audience tension it answers, and why it fits the brand voice."
+ },
+ {
+  "slug": "presentation-design-copy",
+  "version": 1,
+  "sop": "presentation",
+  "team": "design",
+  "purpose": "Draft copy for the presentation SOP, Design team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Draft the copy for the deliverable: one headline, two sublines and a call to action, inside the brand voice and with no banned term."
+ },
+ {
+  "slug": "presentation-design-review",
+  "version": 1,
+  "sop": "presentation",
+  "team": "design",
+  "purpose": "Self-review before approval for the presentation SOP, Design team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Review the draft against the five brand layers and the leadership standard. List each problem with the line it sits on and a fix."
+ },
+ {
+  "slug": "presentation-design-adapt",
+  "version": 1,
+  "sop": "presentation",
+  "team": "design",
+  "purpose": "Adapt to channels for the presentation SOP, Design team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Adapt the approved idea to each channel of the plan, keeping the key message and changing only length, format and tone."
+ },
+ {
+  "slug": "presentation-design-brief",
+  "version": 1,
+  "sop": "presentation",
+  "team": "design",
+  "purpose": "Produce a brief for the presentation SOP, Design team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Given the campaign request, write three options. For each: the angle in one sentence, the audience tension it answers, and one proof point. Stay inside the brand voice and avoid every banned term."
+ },
+ {
+  "slug": "presentation-video-production-concept",
+  "version": 1,
+  "sop": "presentation",
+  "team": "video-production",
+  "purpose": "Generate concept routes for the presentation SOP, Video Production team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Write three concept routes. For each: a one-line idea, the audience tension it answers, and why it fits the brand voice."
+ },
+ {
+  "slug": "presentation-video-production-copy",
+  "version": 1,
+  "sop": "presentation",
+  "team": "video-production",
+  "purpose": "Draft copy for the presentation SOP, Video Production team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Draft the copy for the deliverable: one headline, two sublines and a call to action, inside the brand voice and with no banned term."
+ },
+ {
+  "slug": "presentation-video-production-review",
+  "version": 1,
+  "sop": "presentation",
+  "team": "video-production",
+  "purpose": "Self-review before approval for the presentation SOP, Video Production team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Review the draft against the five brand layers and the leadership standard. List each problem with the line it sits on and a fix."
+ },
+ {
+  "slug": "presentation-video-production-adapt",
+  "version": 1,
+  "sop": "presentation",
+  "team": "video-production",
+  "purpose": "Adapt to channels for the presentation SOP, Video Production team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Adapt the approved idea to each channel of the plan, keeping the key message and changing only length, format and tone."
+ },
+ {
+  "slug": "presentation-video-production-brief",
+  "version": 1,
+  "sop": "presentation",
+  "team": "video-production",
+  "purpose": "Produce a brief for the presentation SOP, Video Production team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Given the campaign request, write three options. For each: the angle in one sentence, the audience tension it answers, and one proof point. Stay inside the brand voice and avoid every banned term."
+ },
+ {
+  "slug": "presentation-motion-graphics-concept",
+  "version": 1,
+  "sop": "presentation",
+  "team": "motion-graphics",
+  "purpose": "Generate concept routes for the presentation SOP, Motion Graphics team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Write three concept routes. For each: a one-line idea, the audience tension it answers, and why it fits the brand voice."
+ },
+ {
+  "slug": "presentation-motion-graphics-copy",
+  "version": 1,
+  "sop": "presentation",
+  "team": "motion-graphics",
+  "purpose": "Draft copy for the presentation SOP, Motion Graphics team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Draft the copy for the deliverable: one headline, two sublines and a call to action, inside the brand voice and with no banned term."
+ },
+ {
+  "slug": "presentation-motion-graphics-review",
+  "version": 1,
+  "sop": "presentation",
+  "team": "motion-graphics",
+  "purpose": "Self-review before approval for the presentation SOP, Motion Graphics team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Review the draft against the five brand layers and the leadership standard. List each problem with the line it sits on and a fix."
+ },
+ {
+  "slug": "presentation-motion-graphics-adapt",
+  "version": 1,
+  "sop": "presentation",
+  "team": "motion-graphics",
+  "purpose": "Adapt to channels for the presentation SOP, Motion Graphics team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Adapt the approved idea to each channel of the plan, keeping the key message and changing only length, format and tone."
+ },
+ {
+  "slug": "presentation-motion-graphics-brief",
+  "version": 1,
+  "sop": "presentation",
+  "team": "motion-graphics",
+  "purpose": "Produce a brief for the presentation SOP, Motion Graphics team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Given the campaign request, write three options. For each: the angle in one sentence, the audience tension it answers, and one proof point. Stay inside the brand voice and avoid every banned term."
+ },
+ {
+  "slug": "presentation-social-media-concept",
+  "version": 1,
+  "sop": "presentation",
+  "team": "social-media",
+  "purpose": "Generate concept routes for the presentation SOP, Social Media team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Write three concept routes. For each: a one-line idea, the audience tension it answers, and why it fits the brand voice."
+ },
+ {
+  "slug": "presentation-social-media-copy",
+  "version": 1,
+  "sop": "presentation",
+  "team": "social-media",
+  "purpose": "Draft copy for the presentation SOP, Social Media team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Draft the copy for the deliverable: one headline, two sublines and a call to action, inside the brand voice and with no banned term."
+ },
+ {
+  "slug": "presentation-social-media-review",
+  "version": 1,
+  "sop": "presentation",
+  "team": "social-media",
+  "purpose": "Self-review before approval for the presentation SOP, Social Media team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Review the draft against the five brand layers and the leadership standard. List each problem with the line it sits on and a fix."
+ },
+ {
+  "slug": "presentation-social-media-adapt",
+  "version": 1,
+  "sop": "presentation",
+  "team": "social-media",
+  "purpose": "Adapt to channels for the presentation SOP, Social Media team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Adapt the approved idea to each channel of the plan, keeping the key message and changing only length, format and tone."
+ },
+ {
+  "slug": "presentation-social-media-brief",
+  "version": 1,
+  "sop": "presentation",
+  "team": "social-media",
+  "purpose": "Produce a brief for the presentation SOP, Social Media team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Given the campaign request, write three options. For each: the angle in one sentence, the audience tension it answers, and one proof point. Stay inside the brand voice and avoid every banned term."
+ },
+ {
+  "slug": "presentation-performance-marketing-concept",
+  "version": 1,
+  "sop": "presentation",
+  "team": "performance-marketing",
+  "purpose": "Generate concept routes for the presentation SOP, Performance Marketing team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Write three concept routes. For each: a one-line idea, the audience tension it answers, and why it fits the brand voice."
+ },
+ {
+  "slug": "presentation-performance-marketing-copy",
+  "version": 1,
+  "sop": "presentation",
+  "team": "performance-marketing",
+  "purpose": "Draft copy for the presentation SOP, Performance Marketing team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Draft the copy for the deliverable: one headline, two sublines and a call to action, inside the brand voice and with no banned term."
+ },
+ {
+  "slug": "presentation-performance-marketing-review",
+  "version": 1,
+  "sop": "presentation",
+  "team": "performance-marketing",
+  "purpose": "Self-review before approval for the presentation SOP, Performance Marketing team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Review the draft against the five brand layers and the leadership standard. List each problem with the line it sits on and a fix."
+ },
+ {
+  "slug": "presentation-performance-marketing-adapt",
+  "version": 1,
+  "sop": "presentation",
+  "team": "performance-marketing",
+  "purpose": "Adapt to channels for the presentation SOP, Performance Marketing team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Adapt the approved idea to each channel of the plan, keeping the key message and changing only length, format and tone."
+ },
+ {
+  "slug": "presentation-performance-marketing-brief",
+  "version": 1,
+  "sop": "presentation",
+  "team": "performance-marketing",
+  "purpose": "Produce a brief for the presentation SOP, Performance Marketing team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Given the campaign request, write three options. For each: the angle in one sentence, the audience tension it answers, and one proof point. Stay inside the brand voice and avoid every banned term."
+ },
+ {
+  "slug": "presentation-production-management-concept",
+  "version": 1,
+  "sop": "presentation",
+  "team": "production-management",
+  "purpose": "Generate concept routes for the presentation SOP, Production Management team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Write three concept routes. For each: a one-line idea, the audience tension it answers, and why it fits the brand voice."
+ },
+ {
+  "slug": "presentation-production-management-copy",
+  "version": 1,
+  "sop": "presentation",
+  "team": "production-management",
+  "purpose": "Draft copy for the presentation SOP, Production Management team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Draft the copy for the deliverable: one headline, two sublines and a call to action, inside the brand voice and with no banned term."
+ },
+ {
+  "slug": "presentation-production-management-review",
+  "version": 1,
+  "sop": "presentation",
+  "team": "production-management",
+  "purpose": "Self-review before approval for the presentation SOP, Production Management team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Review the draft against the five brand layers and the leadership standard. List each problem with the line it sits on and a fix."
+ },
+ {
+  "slug": "presentation-production-management-adapt",
+  "version": 1,
+  "sop": "presentation",
+  "team": "production-management",
+  "purpose": "Adapt to channels for the presentation SOP, Production Management team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Adapt the approved idea to each channel of the plan, keeping the key message and changing only length, format and tone."
+ },
+ {
+  "slug": "presentation-production-management-brief",
+  "version": 1,
+  "sop": "presentation",
+  "team": "production-management",
+  "purpose": "Produce a brief for the presentation SOP, Production Management team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Given the campaign request, write three options. For each: the angle in one sentence, the audience tension it answers, and one proof point. Stay inside the brand voice and avoid every banned term."
+ },
+ {
+  "slug": "integrated-campaign-strategy-copy",
+  "version": 2,
+  "sop": "integrated-campaign",
+  "team": "strategy",
+  "purpose": "Draft copy for the integrated campaign SOP, Strategy team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Draft the copy for the deliverable: one headline, two sublines and a call to action, inside the brand voice and with no banned term. Give the call to action the words the leadership standard names."
+ },
+ {
+  "slug": "integrated-campaign-copywriting-copy",
+  "version": 2,
+  "sop": "integrated-campaign",
+  "team": "copywriting",
+  "purpose": "Draft copy for the integrated campaign SOP, Copywriting team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Draft the copy for the deliverable: one headline, two sublines and a call to action, inside the brand voice and with no banned term. Give the call to action the words the leadership standard names."
+ },
+ {
+  "slug": "integrated-campaign-art-direction-copy",
+  "version": 2,
+  "sop": "integrated-campaign",
+  "team": "art-direction",
+  "purpose": "Draft copy for the integrated campaign SOP, Art Direction team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Draft the copy for the deliverable: one headline, two sublines and a call to action, inside the brand voice and with no banned term. Give the call to action the words the leadership standard names."
+ },
+ {
+  "slug": "integrated-campaign-design-copy",
+  "version": 2,
+  "sop": "integrated-campaign",
+  "team": "design",
+  "purpose": "Draft copy for the integrated campaign SOP, Design team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Draft the copy for the deliverable: one headline, two sublines and a call to action, inside the brand voice and with no banned term. Give the call to action the words the leadership standard names."
+ },
+ {
+  "slug": "integrated-campaign-video-production-copy",
+  "version": 2,
+  "sop": "integrated-campaign",
+  "team": "video-production",
+  "purpose": "Draft copy for the integrated campaign SOP, Video Production team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Draft the copy for the deliverable: one headline, two sublines and a call to action, inside the brand voice and with no banned term. Give the call to action the words the leadership standard names."
+ },
+ {
+  "slug": "integrated-campaign-motion-graphics-copy",
+  "version": 2,
+  "sop": "integrated-campaign",
+  "team": "motion-graphics",
+  "purpose": "Draft copy for the integrated campaign SOP, Motion Graphics team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Draft the copy for the deliverable: one headline, two sublines and a call to action, inside the brand voice and with no banned term. Give the call to action the words the leadership standard names."
+ },
+ {
+  "slug": "integrated-campaign-social-media-copy",
+  "version": 2,
+  "sop": "integrated-campaign",
+  "team": "social-media",
+  "purpose": "Draft copy for the integrated campaign SOP, Social Media team",
+  "organizationContext": "In-house agency serving several independent brands, each with its own five-layer brand brain.",
+  "promptDetail": "Draft the copy for the deliverable: one headline, two sublines and a call to action, inside the brand voice and with no banned term. Give the call to action the words the leadership standard names."
+ }
+]

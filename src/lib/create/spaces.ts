@@ -12,3 +12,23 @@ export async function spacesOf(db: Db, hubLogin: string) {
     .where(eq(members.hubLogin, hubLogin))
     .orderBy(asc(spaces.name));
 }
+
+/** One brand space by its slug, with what its admin pages read: hub project, outsourcing costs and brain sync state. */
+export async function spaceBySlug(db: Db, slug: string) {
+  const [row] = await db
+    .select({
+      id: spaces.id,
+      slug: spaces.slug,
+      name: spaces.name,
+      hubProject: spaces.hubProject,
+      outsourceCosts: spaces.outsourceCosts,
+      brainSyncedHash: spaces.brainSyncedHash,
+      brainSyncedVersion: spaces.brainSyncedVersion,
+      brainSyncedAt: spaces.brainSyncedAt,
+    })
+    .from(spaces)
+    .where(eq(spaces.slug, slug));
+  return row ?? null;
+}
+
+export type Space = NonNullable<Awaited<ReturnType<typeof spaceBySlug>>>;
