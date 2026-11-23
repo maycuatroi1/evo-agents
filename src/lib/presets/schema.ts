@@ -1,0 +1,51 @@
+import { z } from "zod";
+
+const slug = z.string().regex(/^[a-z0-9][a-z0-9-]{0,59}$/);
+
+export const LayerSchema = z.object({
+  layer: z.number().int().min(1).max(5),
+  title: z.string().min(1),
+  body: z.string().min(1),
+});
+
+export const BrandSchema = z.object({
+  slug,
+  name: z.string().min(1),
+  hubProject: z.string().optional(),
+  layers: z
+    .array(LayerSchema)
+    .length(5)
+    .refine((ls) => new Set(ls.map((l) => l.layer)).size === 5, "the five knowledge layers must be 1 to 5, once each"),
+  bannedTerms: z.array(z.object({ term: z.string().min(1), reason: z.string().optional() })).default([]),
+});
+
+export const TeamSchema = z.object({ slug, name: z.string().min(1) });
+
+export const PopPromptSchema = z.object({
+  slug,
+  version: z.number().int().min(1).default(1),
+  brand: slug.optional(),
+  sop: z.string().optional(),
+  team: slug.optional(),
+  purpose: z.string().min(1),
+  organizationContext: z.string().min(1),
+  promptDetail: z.string().min(1),
+});
+
+export const PresetManifestSchema = z.object({
+  id: slug,
+  name: z.string().min(1),
+  version: z.string().min(1),
+});
+
+export type Brand = z.infer<typeof BrandSchema>;
+export type Team = z.infer<typeof TeamSchema>;
+export type PopPrompt = z.infer<typeof PopPromptSchema>;
+export type PresetManifest = z.infer<typeof PresetManifestSchema>;
+
+export interface Preset {
+  manifest: PresetManifest;
+  brands: Brand[];
+  teams: Team[];
+  prompts: PopPrompt[];
+}

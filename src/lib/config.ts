@@ -1,0 +1,53 @@
+// Environment of the app, read once per process. Secrets are named here and never logged.
+
+export interface Config {
+  hubUrl: string;
+  appName: string;
+  appSecret: string;
+  sessionKey: string;
+  webhookSecret: string;
+  sso: "oidc" | "dev";
+  oidc: { issuer: string; clientId: string; clientSecret: string; redirectUri: string };
+  databaseUrl: string;
+  s3: { endpoint?: string; region: string; bucket: string; accessKeyId: string; secretAccessKey: string };
+}
+
+function need(env: Record<string, string | undefined>, name: string): string {
+  const value = env[name];
+  if (!value) throw new Error(`missing environment variable ${name}`);
+  return value;
+}
+
+export function loadConfig(env: Record<string, string | undefined> = process.env): Config {
+  const sso = env.WORKSPACE_SSO === "dev" ? "dev" : "oidc";
+  if (sso === "dev" && env.NODE_ENV === "production") throw new Error("WORKSPACE_SSO=dev is refused in production");
+  const oidc = (name: string) => (sso === "oidc" ? need(env, name) : (env[name] ?? ""));
+  return {
+    hubUrl: need(env, "HUB_URL").replace(/\/+$/, ""),
+    appName: env.HUB_APP_NAME ?? "creative-workspace",
+    appSecret: need(env, "HUB_APP_SECRET"),
+    sessionKey: need(env, "SESSION_KEY"),
+    webhookSecret: need(env, "HUB_WEBHOOK_SECRET"),
+    sso,
+    oidc: {
+      issuer: oidc("OIDC_ISSUER"),
+      clientId: oidc("OIDC_CLIENT_ID"),
+      clientSecret: oidc("OIDC_CLIENT_SECRET"),
+      redirectUri: oidc("OIDC_REDIRECT_URI"),
+    },
+    databaseUrl: need(env, "DATABASE_URL"),
+    s3: {
+      endpoint: env.S3_ENDPOINT || undefined,
+      region: env.S3_REGION ?? "auto",
+      bucket: need(env, "S3_BUCKET"),
+      accessKeyId: need(env, "S3_ACCESS_KEY_ID"),
+      secretAccessKey: need(env, "S3_SECRET_ACCESS_KEY"),
+    },
+  };
+}
+
+let cached: Config | undefined;
+export function config(): Config {
+  cached ??= loadConfig();
+  return cached;
+}

@@ -1,0 +1,45 @@
+{
+  "slug": "rox",
+  "name": "ROX",
+  "layers": [
+    {
+      "layer": 1,
+      "title": "Brand foundation",
+      "body": "ROX. Mission, positioning, personality. Voice: Premium lifestyle card, confident and refined."
+    },
+    {
+      "layer": 2,
+      "title": "Voice and banned vocabulary",
+      "body": "ROX. Tone rules, forbidden terms. Voice: Premium lifestyle card, confident and refined."
+    },
+    {
+      "layer": 3,
+      "title": "Audience and insight library",
+      "body": "ROX. Segments, tensions, proof points. Voice: Premium lifestyle card, confident and refined."
+    },
+    {
+      "layer": 4,
+      "title": "Visual system",
+      "body": "ROX. Palette, typography, key visual rules. Voice: Premium lifestyle card, confident and refined."
+    },
+    {
+      "layer": 5,
+      "title": "Leadership approval standard",
+      "body": "ROX. What the creative director and cmo check on every output. Voice: Premium lifestyle card, confident and refined."
+    }
+  ],
+  "bannedTerms": [
+    {
+      "term": "exclusive offer for the rich",
+      "reason": "regulated financial claim"
+    },
+    {
+      "term": "best bank",
+      "reason": "unsubstantiated superlative"
+    },
+    {
+      "term": "100% safe",
+      "reason": "absolute promise"
+    }
+  ]
+}

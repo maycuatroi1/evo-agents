@@ -1,0 +1,29 @@
+import { NextResponse } from "next/server";
+import { config } from "@/lib/config";
+import { exchangeAppSession } from "@/lib/hub";
+import { COOKIE, cookieOptions, packSession } from "@/lib/session";
+import { identify } from "@/lib/sso";
+
+export async function GET(req: Request) {
+  const url = new URL(req.url);
+  const cfg = config();
+  const state = url.searchParams.get("state");
+  const code = url.searchParams.get("code");
+  const jar = req.headers.get("cookie") ?? "";
+  const expected = /(?:^|; )ws_state=([^;]+)/.exec(jar)?.[1];
+  if (!code || !state || state !== expected) return NextResponse.json({ error: "bad sign-in state" }, { status: 400 });
+  try {
+    const who = await identify(cfg, code);
+    const hub = await exchangeAppSession({ hubUrl: cfg.hubUrl, appName: cfg.appName, appSecret: cfg.appSecret }, who);
+    const res = NextResponse.redirect(new URL("/", req.url));
+    res.cookies.set(
+      COOKIE,
+      packSession(cfg.sessionKey, { token: hub.token, login: hub.login, admin: hub.admin, expiresAt: hub.expires_at }),
+      cookieOptions(hub.expires_at),
+    );
+    res.cookies.delete("ws_state");
+    return res;
+  } catch {
+    return NextResponse.json({ error: "sign-in failed" }, { status: 502 });
+  }
+}
