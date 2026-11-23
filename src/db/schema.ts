@@ -1,6 +1,7 @@
 import { relations, sql } from "drizzle-orm";
 import {
   bigint,
+  boolean,
   index,
   integer,
   jsonb,
@@ -20,7 +21,7 @@ const id = () => uuid("id").primaryKey().default(sql`gen_random_uuid()`);
 const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
 
 export const spaceRole = pgEnum("space_role", ["viewer", "member", "team_lead", "creative_director", "cmo"]);
-export const createStep = pgEnum("create_step", ["context", "research", "engage", "angle", "translate", "execute"]);
+export const createStep = pgEnum("create_step", ["context", "research", "empathy", "angle", "translate", "execute"]);
 export const assetStatus = pgEnum("asset_status", ["uploading", "ready", "aborted"]);
 export const pinKind = pgEnum("pin_kind", ["frame", "timecode"]);
 export const approvalTier = pgEnum("approval_tier", ["team_lead", "creative_director", "cmo"]);
@@ -153,26 +154,33 @@ export const deliverableVersions = pgTable(
     id: id(),
     campaignId: uuid("campaign_id").notNull().references(() => campaigns.id, { onDelete: "cascade" }),
     version: integer("version").notNull(),
+    format: text("format").notNull().default("kv"),
     assetId: uuid("asset_id").references(() => assets.id),
+    body: text("body"),
     note: text("note"),
+    reverted: boolean("reverted").notNull().default(false),
     createdBy: uuid("created_by").notNull().references(() => members.id),
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex("deliverable_versions_campaign_version").on(t.campaignId, t.version)],
 );
 
-export const reviewPins = pgTable("review_pins", {
-  id: id(),
-  versionId: uuid("version_id").notNull().references(() => deliverableVersions.id, { onDelete: "cascade" }),
-  kind: pinKind("kind").notNull(),
-  x: integer("x"),
-  y: integer("y"),
-  timeMs: integer("time_ms"),
-  body: text("body").notNull(),
-  resolved: integer("resolved").notNull().default(0),
-  createdBy: uuid("created_by").notNull().references(() => members.id),
-  createdAt: createdAt(),
-});
+export const reviewPins = pgTable(
+  "review_pins",
+  {
+    id: id(),
+    versionId: uuid("version_id").notNull().references(() => deliverableVersions.id, { onDelete: "cascade" }),
+    kind: pinKind("kind").notNull(),
+    x: integer("x"),
+    y: integer("y"),
+    timeMs: integer("time_ms"),
+    body: text("body").notNull(),
+    resolved: integer("resolved").notNull().default(0),
+    createdBy: uuid("created_by").notNull().references(() => members.id),
+    createdAt: createdAt(),
+  },
+  (t) => [index("review_pins_version").on(t.versionId)],
+);
 
 export const reviewHistory = pgTable("review_history", {
   id: id(),

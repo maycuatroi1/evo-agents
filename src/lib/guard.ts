@@ -4,6 +4,7 @@ import { atLeast, roleIn, type Role } from "@/db/access";
 import { db } from "@/db/client";
 import { members } from "@/db/schema";
 import { canManageUpload } from "./dam/asset";
+import { loadCampaign, type Campaign } from "./create/store";
 import { currentSession, type Session } from "./session";
 import { SAFE_METHODS, sameOrigin } from "./same-origin";
 
@@ -23,7 +24,7 @@ export async function guardSpace(req: Request, spaceSlug: string, needed: Role):
   return { ok: true, session };
 }
 
-/** Guard for abort and complete: the upload's starter, or a team lead and above in its space. */
+/** Guard for parts, abort and complete: the upload's starter, or a team lead and above in its space. */
 export async function guardUploadOwner(req: Request, asset: { space: string; createdBy: string }): Promise<Guarded> {
   const guard = await guardSpace(req, asset.space, "member");
   if (!guard.ok) return guard;
@@ -34,4 +35,18 @@ export async function guardUploadOwner(req: Request, asset: { space: string; cre
     return { ok: false, response: NextResponse.json({ error: "not your upload" }, { status: 403 }) };
   }
   return guard;
+}
+
+export type CampaignGuarded = { ok: true; session: Session; campaign: Campaign } | { ok: false; response: NextResponse };
+
+/** Signed in first, then the campaign, then the role in its space: an id says nothing to who is not signed in. */
+export async function guardCampaign(req: Request, id: string, needed: Role): Promise<CampaignGuarded> {
+  if (!(await currentSession())) {
+    return { ok: false, response: NextResponse.json({ error: "not signed in" }, { status: 401 }) };
+  }
+  const campaign = await loadCampaign(db(), id);
+  if (!campaign) return { ok: false, response: NextResponse.json({ error: "no such campaign" }, { status: 404 }) };
+  const guard = await guardSpace(req, campaign.space, needed);
+  if (!guard.ok) return guard;
+  return { ok: true, session: guard.session, campaign };
 }

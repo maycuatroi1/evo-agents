@@ -54,7 +54,9 @@ describe("session cookie", () => {
   it("refuses a wrong key, a tampered cookie and an expired session", () => {
     const cookie = packSession("k", session);
     expect(readSession("other", cookie)).toBeNull();
-    expect(readSession("k", cookie.slice(0, -2) + "AA")).toBeNull();
+    const raw = Buffer.from(cookie, "base64url");
+    raw.writeUInt8(raw.readUInt8(raw.length - 1) ^ 0x01, raw.length - 1);
+    expect(readSession("k", raw.toString("base64url"))).toBeNull();
     expect(readSession("k", cookie, Date.parse("2031-01-01"))).toBeNull();
     expect(readSession("k", undefined)).toBeNull();
   });

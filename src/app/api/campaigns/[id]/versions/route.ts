@@ -1,0 +1,58 @@
+import { and, eq } from "drizzle-orm";
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { db } from "@/db/client";
+import { assets, deliverableVersions } from "@/db/schema";
+import { FORMAT_KEYS, gateOf } from "@/lib/create/flow";
+import { nextVersion } from "@/lib/create/proofing";
+import { angleTotal, memberId, versionsOf } from "@/lib/create/store";
+import { guardCampaign } from "@/lib/guard";
+
+const Body = z
+  .object({
+    format: z.enum(FORMAT_KEYS),
+    body: z.string().max(64_000).optional(),
+    assetId: z.string().uuid().optional(),
+    note: z.string().max(500).optional(),
+  })
+  .refine((b) => b.body !== undefined || b.assetId !== undefined, "a version needs a body or an asset");
+
+// A new version of a deliverable is production work: the Execute gate holds here as on the step itself.
+export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
+  const guard = await guardCampaign(req, (await ctx.params).id, "member");
+  if (!guard.ok) return guard.response;
+  const parsed = Body.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) return NextResponse.json({ error: "bad request" }, { status: 400 });
+  const d = db();
+  const gate = gateOf("execute", await angleTotal(d, guard.campaign.id));
+  if (gate.locked) return NextResponse.json({ error: gate.reason }, { status: 423 });
+  const me = await memberId(d, guard.session.login);
+  if (!me) return NextResponse.json({ error: "unknown member" }, { status: 403 });
+  if (parsed.data.assetId) {
+    const [asset] = await d
+      .select({ id: assets.id })
+      .from(assets)
+      .where(and(eq(assets.id, parsed.data.assetId), eq(assets.spaceId, guard.campaign.spaceId), eq(assets.status, "ready")));
+    if (!asset) return NextResponse.json({ error: "no such asset in this space" }, { status: 404 });
+  }
+  // Two saves at once may pick the same number: the unique index refuses the second, which tries once more.
+  for (let attempt = 0; ; attempt++) {
+    const version = nextVersion(await versionsOf(d, guard.campaign.id));
+    try {
+      const [row] = await d
+        .insert(deliverableVersions)
+        .values({ campaignId: guard.campaign.id, version, createdBy: me, ...parsed.data })
+        .returning({ id: deliverableVersions.id, version: deliverableVersions.version });
+      return NextResponse.json(row, { status: 201 });
+    } catch (e) {
+      if (attempt > 0 || !isUniqueViolation(e)) throw e;
+    }
+  }
+}
+
+function isUniqueViolation(e: unknown): boolean {
+  for (let c: unknown = e; c && typeof c === "object"; c = (c as { cause?: unknown }).cause) {
+    if ((c as { code?: unknown }).code === "23505") return true;
+  }
+  return false;
+}
