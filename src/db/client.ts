@@ -11,3 +11,5 @@ export function db() {
 }
 
 export type Db = ReturnType<typeof db>;
+/** A transaction of `Db`: what a helper that runs inside or outside one takes. */
+export type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];

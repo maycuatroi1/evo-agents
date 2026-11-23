@@ -1,10 +1,10 @@
 import { asc, eq } from "drizzle-orm";
-import type { Db } from "@/db/client";
+import type { Db, Tx } from "@/db/client";
 import { popPrompts, teams } from "@/db/schema";
 import type { PopTemplate } from "./library";
 
 /** Every version of every template of a space: a library of a few hundred is read whole and searched in memory. */
-export async function templatesOf(db: Db, spaceId: string): Promise<PopTemplate[]> {
+export async function templatesOf(db: Db | Tx, spaceId: string): Promise<PopTemplate[]> {
   return db
     .select({
       id: popPrompts.id,

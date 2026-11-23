@@ -29,6 +29,13 @@
       "when": 1795418209795,
       "tag": "0003_curator_one_open",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795419033478,
+      "tag": "0004_campaign_dlp_check",
+      "breakpoints": true
     }
   ]
 }

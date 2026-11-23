@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { and, desc, eq } from "drizzle-orm";
 import { db } from "@/db/client";
+import { isUniqueViolation } from "@/db/errors";
 import { curatorCycles } from "@/db/schema";
 import { memberId } from "@/lib/create/store";
 import { captureSignals, lastApprovedAt, refreshReplay } from "@/lib/curator/store";
@@ -45,6 +46,12 @@ export async function POST(req: Request, ctx: Ctx) {
     .where(and(eq(curatorCycles.spaceId, guard.space.id), eq(curatorCycles.status, "open")));
   if (open) return NextResponse.json({ error: "a cycle is already open: finish or reject it", id: open.id }, { status: 409 });
   const signals = await captureSignals(d, guard.space.id, await lastApprovedAt(d, guard.space.id));
-  const [cycle] = await d.insert(curatorCycles).values({ spaceId: guard.space.id, signals, createdBy: me }).returning();
-  return NextResponse.json(cycle, { status: 201 });
+  try {
+    const [cycle] = await d.insert(curatorCycles).values({ spaceId: guard.space.id, signals, createdBy: me }).returning();
+    return NextResponse.json(cycle, { status: 201 });
+  } catch (e) {
+    // Two requests passed the check above at once: the one-open-cycle index refuses the second.
+    if (isUniqueViolation(e)) return NextResponse.json({ error: "a cycle is already open: finish or reject it" }, { status: 409 });
+    throw e;
+  }
 }

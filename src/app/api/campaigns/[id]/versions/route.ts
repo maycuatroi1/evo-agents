@@ -8,6 +8,7 @@ import { FORMAT_KEYS, gateOf } from "@/lib/create/flow";
 import { nextVersion } from "@/lib/create/proofing";
 import { angleTotal, memberId, versionsOf } from "@/lib/create/store";
 import { guardCampaign } from "@/lib/guard";
+import { settleStatus } from "@/lib/review/store";
 
 const Body = z
   .object({
@@ -44,7 +45,9 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
         .insert(deliverableVersions)
         .values({ campaignId: guard.campaign.id, version, createdBy: me, ...parsed.data })
         .returning({ id: deliverableVersions.id, version: deliverableVersions.version });
-      return NextResponse.json(row, { status: 201 });
+      // A new live version opens a new round of the sign-off: an approved or returned campaign is in review again.
+      const status = await settleStatus(d, guard.campaign);
+      return NextResponse.json({ ...row, status }, { status: 201 });
     } catch (e) {
       if (attempt > 0 || !isUniqueViolation(e)) throw e;
     }

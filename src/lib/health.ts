@@ -21,10 +21,19 @@ async function timed(name: string, check: () => Promise<unknown>): Promise<Probe
   }
 }
 
-/** The services the workspace needs: its database, the hub and the media bucket. */
+const SERVICES = ["database", "hub", "media bucket"] as const;
+
+/** The services the workspace needs: its settings, its database, the hub and the media bucket. With a setting
+ * missing, nothing else can be reached: every probe reports down instead of the readiness check failing. */
 export async function probeAll(): Promise<Probe[]> {
-  const cfg = config();
+  let cfg: ReturnType<typeof config>;
+  try {
+    cfg = config();
+  } catch {
+    return [{ name: "configuration", ok: false, ms: null }, ...SERVICES.map((name) => ({ name, ok: false, ms: null }))];
+  }
   return Promise.all([
+    { name: "configuration", ok: true, ms: 0 },
     timed("database", () => db().execute(sql`select 1`)),
     timed("hub", async () => {
       const res = await fetch(`${cfg.hubUrl}/v1/health`, { cache: "no-store" });

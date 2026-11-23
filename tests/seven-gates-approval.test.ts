@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { checkBrain } from "@/lib/brain/check";
 import { PASS_MARK } from "@/lib/create/flow";
 import { allPassed, GATES, runGates, type GateInput } from "@/lib/review/gates";
-import { sign, signoffState, type Signature } from "@/lib/review/signoff";
+import { cachedInspection, missingReason, textHash } from "@/lib/review/dlp-check";
+import { campaignStatus, sign, signoffState, type Signature } from "@/lib/review/signoff";
 
 const brain = {
   banned: [{ term: "best bank", reason: "unsubstantiated superlative" }],
@@ -100,5 +101,47 @@ describe("the three-level sign-off", () => {
   it("restarts a round whose versions changed before it ended", () => {
     const h = signAll(signAll([], lead), cd);
     expect(signoffState(h, ["v-kv-3", "v-social-1"])).toMatchObject({ round: 2, next: "team_lead" });
+  });
+});
+
+describe("the campaign status follows the sign-off of its live versions", () => {
+  const approvedRound: Signature[] = (["team_lead", "creative_director", "cmo"] as const).map((tier, i) => ({
+    round: 1,
+    tier,
+    decision: "approved",
+    actorId: `m${i}`,
+    heads: ["v1"],
+  }));
+
+  it("is approved, returned or in review as the round stands", () => {
+    expect(campaignStatus(signoffState(approvedRound, ["v1"]), "in_review")).toBe("approved");
+    expect(campaignStatus(signoffState(approvedRound.slice(0, 1), ["v1"]), "draft")).toBe("in_review");
+    const returned: Signature[] = [{ round: 1, tier: "team_lead", decision: "changes_requested", actorId: "m0", heads: ["v1"], note: "tone" }];
+    expect(campaignStatus(signoffState(returned, ["v1"]), "in_review")).toBe("returned");
+  });
+
+  it("goes back to review when a new version opens a new round of an approved or returned campaign", () => {
+    expect(campaignStatus(signoffState(approvedRound, ["v2"]), "approved")).toBe("in_review");
+    expect(campaignStatus(signoffState([], ["v1"]), "returned")).toBe("in_review");
+    expect(campaignStatus(signoffState([], ["v1"]), "draft")).toBe("draft");
+  });
+});
+
+describe("the kept DLP inspection", () => {
+  const inspection = { mode: "redact" as const, blocked: false, text: "", findings: [] };
+  const check = { hash: textHash("Open an account"), inspection, at: "2026-11-23T00:00:00Z" };
+
+  it("is read back while the text is the same, and dropped once it changes", () => {
+    expect(cachedInspection(check, "Open an account")).toBe(inspection);
+    expect(cachedInspection(check, "Open an account today")).toBeNull();
+    expect(cachedInspection(null, "Open an account")).toBeNull();
+  });
+
+  it("names why the gate has none, and the gate fails closed with that reason", () => {
+    expect(missingReason(null, false)).toMatch(/no hub project/);
+    expect(missingReason(null, true)).toBe("not checked yet: run the check");
+    expect(missingReason(check, true)).toMatch(/changed since the last check/);
+    const gate = runGates({ ...ready, dlp: null, dlpMissing: "not checked yet: run the check" }).find((g) => g.key === "dlp")!;
+    expect(gate).toMatchObject({ passed: false, detail: "not checked yet: run the check" });
   });
 });

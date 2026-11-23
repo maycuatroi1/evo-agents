@@ -1,6 +1,6 @@
 import { and, asc, eq, inArray } from "drizzle-orm";
 import type { Db } from "@/db/client";
-import { creativeSteps, reviewHistory, reviewPins, spaces } from "@/db/schema";
+import { campaigns, creativeSteps, reviewHistory, reviewPins, spaces } from "@/db/schema";
 import { checkBrain } from "../brain/check";
 import { loadBrain } from "../brain/store";
 import { sopOf } from "../create/flow";
@@ -8,7 +8,8 @@ import { headOf } from "../create/proofing";
 import { versionsOf, type Campaign } from "../create/store";
 import { inspectText, type HubCall, type Inspection } from "../dlp";
 import { runGates } from "./gates";
-import { signoffState, type Signature } from "./signoff";
+import { cachedInspection, missingReason, textHash, type DlpCheck } from "./dlp-check";
+import { campaignStatus, signoffState, type Signature } from "./signoff";
 
 /** A step counts as filled once its notes, or any other field of it, hold something. */
 export function filled(payload: Record<string, unknown>): boolean {
@@ -40,9 +41,18 @@ export async function signaturesOf(db: Db, campaignId: string): Promise<Signatur
   return rows;
 }
 
-/** The seven gates and the sign-off of a campaign, as they stand now. `hub` is null when the space has no hub
- * project: the DLP gate then fails closed. */
-export async function reviewOf(db: Db, campaign: Campaign, hub: HubCall | null) {
+/** The text the DLP gate inspects: the bodies and notes of the live versions. */
+export function deliverableText(heads: { body: string | null; note: string | null }[]): string {
+  return heads
+    .map((h) => [h.body, h.note].filter(Boolean).join("\n"))
+    .filter(Boolean)
+    .join("\n\n");
+}
+
+/** The seven gates and the sign-off of a campaign, as they stand now. A view reads the kept DLP inspection while the
+ * text is unchanged and asks the hub nothing; `inspect` (a signature or an explicit check) asks the hub again and keeps
+ * the answer. With no hub project, or no answer, the DLP gate fails closed. */
+export async function reviewOf(db: Db, campaign: Campaign, hub: HubCall | null, opts: { inspect?: boolean } = {}) {
   const heads = await headsOf(db, campaign.id);
   const steps = await db
     .select({ step: creativeSteps.step, payload: creativeSteps.payload, score: creativeSteps.score })
@@ -50,13 +60,19 @@ export async function reviewOf(db: Db, campaign: Campaign, hub: HubCall | null) 
     .where(eq(creativeSteps.campaignId, campaign.id));
   const [space] = await db.select({ id: spaces.id, name: spaces.name }).from(spaces).where(eq(spaces.id, campaign.spaceId));
   const brain = await loadBrain(db, space!);
-  const text = heads
-    .map((h) => [h.body, h.note].filter(Boolean).join("\n"))
-    .filter(Boolean)
-    .join("\n\n");
+  const text = deliverableText(heads);
+  const canInspect = Boolean(hub && campaign.hubProject);
   let dlp: Inspection | null = null;
-  if (hub && campaign.hubProject) {
-    dlp = text ? await inspectText(hub, campaign.hubProject, text).catch(() => null) : { mode: "off", blocked: false, text, findings: [] };
+  if (canInspect && !text) {
+    dlp = { mode: "off", blocked: false, text, findings: [] };
+  } else if (canInspect && opts.inspect) {
+    dlp = await inspectText(hub!, campaign.hubProject!, text).catch(() => null);
+    if (dlp) {
+      const check: DlpCheck = { hash: textHash(text), inspection: { ...dlp, text: "" }, at: new Date().toISOString() };
+      await db.update(campaigns).set({ dlpCheck: check }).where(eq(campaigns.id, campaign.id));
+    }
+  } else if (canInspect) {
+    dlp = cachedInspection(campaign.dlpCheck, text);
   }
   const openPins = heads.length
     ? (
@@ -71,6 +87,7 @@ export async function reviewOf(db: Db, campaign: Campaign, hub: HubCall | null) 
     angleTotal: steps.find((s) => s.step === "angle")?.score ?? null,
     brain: checkBrain(text, brain),
     dlp,
+    dlpMissing: opts.inspect && canInspect ? "the hub's inspection is unavailable" : missingReason(campaign.dlpCheck, canInspect),
     formatsNeeded: [...(sopOf(campaign.sop)?.formats ?? [])],
     formatsDelivered: heads.map((h) => h.format),
     openPins,
@@ -78,4 +95,13 @@ export async function reviewOf(db: Db, campaign: Campaign, hub: HubCall | null) 
   const headIds = heads.map((h) => h.id);
   const signoff = signoffState(await signaturesOf(db, campaign.id), headIds);
   return { heads: heads.map((h) => ({ id: h.id, format: h.format, version: h.version })), headIds, gates, signoff };
+}
+
+/** Bring the campaign's status in line with the sign-off of its live versions, after they changed. */
+export async function settleStatus(db: Db, campaign: { id: string; status: string }): Promise<string> {
+  const heads = await headsOf(db, campaign.id);
+  const state = signoffState(await signaturesOf(db, campaign.id), heads.map((h) => h.id));
+  const status = campaignStatus(state, campaign.status);
+  if (status !== campaign.status) await db.update(campaigns).set({ status }).where(eq(campaigns.id, campaign.id));
+  return status;
 }

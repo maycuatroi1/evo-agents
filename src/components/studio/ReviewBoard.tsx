@@ -63,6 +63,15 @@ export function ReviewBoard({ spaces }: { spaces: SpaceOption[] }) {
     }
   }
 
+  async function checkDlp() {
+    setMessage("");
+    try {
+      setReview(await api<Review>(`/api/campaigns/${picked}/review/dlp`, { method: "POST" }));
+    } catch (e) {
+      setMessage((e as Error).message);
+    }
+  }
+
   const s = review?.signoff;
   return (
     <div className="mt-4 space-y-4">
@@ -94,6 +103,11 @@ export function ReviewBoard({ spaces }: { spaces: SpaceOption[] }) {
                   </li>
                 ))}
               </ul>
+              {review.role !== "viewer" && review.role !== "member" && (
+                <button className={`${ghost} mt-2`} onClick={() => void checkDlp()}>
+                  Run the DLP check
+                </button>
+              )}
               <p className="mt-2 text-xs text-muted">
                 Live versions: {review.heads.map((h) => `${h.format} v${h.version}`).join(", ") || "none"}
               </p>

@@ -16,7 +16,8 @@ const Body = z.object({
   note: z.string().trim().max(2000).optional(),
 });
 
-// The pre-publish review of a campaign: the seven gates on its live versions and the three-level sign-off.
+// The pre-publish review of a campaign: the seven gates on its live versions and the three-level sign-off. A view reads
+// the kept DLP inspection; only a signature, or a check asked at /review/dlp, sends the text to the hub.
 export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const guard = await guardCampaign(req, (await ctx.params).id, "viewer");
   if (!guard.ok) return guard.response;
@@ -32,7 +33,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   const me = await memberId(db(), guard.session.login);
   if (!me) return NextResponse.json({ error: "not a member of this workspace" }, { status: 403 });
   const { campaign } = guard;
-  const review = await reviewOf(db(), campaign, hubAs(guard.session.token));
+  const review = await reviewOf(db(), campaign, hubAs(guard.session.token), { inspect: true });
   const signed = sign(review.signoff, { id: me, role: guard.role }, parsed.data.decision, review.headIds, allPassed(review.gates), parsed.data.note);
   if (!signed.ok) return NextResponse.json({ error: signed.error }, { status: signed.status });
   const s = signed.signature;
