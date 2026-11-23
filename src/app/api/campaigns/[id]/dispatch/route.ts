@@ -38,7 +38,8 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           task: cleared,
-          title: `${campaign.title}: ${step}`,
+          // A fixed title: only the inspected text and ids leave, never the campaign title.
+          title: `Creative desk: ${step}`,
           input: { campaign: campaign.id, sop: campaign.sop, step },
         }),
       });
