@@ -23,6 +23,8 @@ export interface GateInput {
   brain: BrainCheck | null;
   /** The hub's inspection of the deliverables' text; null when it could not be had. */
   dlp: Inspection | null;
+  /** Why there is no inspection, when `dlp` is null; the gate fails closed either way. */
+  dlpMissing?: string;
   formatsNeeded: string[];
   formatsDelivered: string[];
   openPins: number;
@@ -54,7 +56,7 @@ export function runGates(i: GateInput): GateResult[] {
       i.brain !== null && failedStandards.length === 0,
       i.brain === null ? "not checked" : failedStandards.length ? failedStandards.map((s) => `${s.label}: ${s.detail}`).join("; ") : "all met",
     ],
-    dlp: [i.dlp !== null && found === 0, i.dlp === null ? "the hub's inspection is unavailable" : found ? i.dlp.findings.map((f) => `${f.kind} x${f.count}`).join(", ") : "clean"],
+    dlp: [i.dlp !== null && found === 0, i.dlp === null ? (i.dlpMissing ?? "the hub's inspection is unavailable") : found ? i.dlp.findings.map((f) => `${f.kind} x${f.count}`).join(", ") : "clean"],
     formats: [missingFormats.length === 0, missingFormats.length ? `missing: ${missingFormats.join(", ")}` : "all delivered"],
     proofing: [i.openPins === 0, i.openPins ? `${i.openPins} open pin(s)` : "all resolved"],
   };

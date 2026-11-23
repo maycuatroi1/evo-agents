@@ -15,6 +15,7 @@ import {
 } from "drizzle-orm/pg-core";
 import type { StandardKind } from "../lib/brain/check";
 import type { CuratorStep, CycleStatus, Pattern, Proposal, Replay, Signal, TestItem } from "../lib/curator/loop";
+import type { DlpCheck } from "../lib/review/dlp-check";
 
 // Every table below the brand space carries space_id: access is granted per space through space_members, so a
 // person sees the campaigns, assets and knowledge of the spaces they belong to and of no other.
@@ -140,6 +141,9 @@ export const campaigns = pgTable(
     title: text("title").notNull(),
     sop: text("sop").notNull(),
     status: text("status").notNull().default("draft"),
+    /** The hub's last DLP inspection of the live versions' text, kept with the hash of that text: a view of the review
+     * reads it instead of asking the hub again. */
+    dlpCheck: jsonb("dlp_check").$type<DlpCheck>(),
     createdBy: uuid("created_by").notNull().references(() => members.id),
     createdAt: createdAt(),
   },

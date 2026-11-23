@@ -7,6 +7,7 @@ import { FORMAT_KEYS } from "@/lib/create/flow";
 import { undoTarget } from "@/lib/create/proofing";
 import { versionsOf } from "@/lib/create/store";
 import { guardCampaign } from "@/lib/guard";
+import { settleStatus } from "@/lib/review/store";
 
 const Body = z.object({ format: z.enum(FORMAT_KEYS) });
 
@@ -21,5 +22,6 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   const target = undoTarget(all.filter((v) => v.format === parsed.data.format));
   if (!target) return NextResponse.json({ error: "nothing to undo" }, { status: 409 });
   await d.update(deliverableVersions).set({ reverted: true }).where(eq(deliverableVersions.id, target.id));
-  return NextResponse.json({ reverted: target.version });
+  const status = await settleStatus(d, guard.campaign);
+  return NextResponse.json({ reverted: target.version, status });
 }

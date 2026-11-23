@@ -10,8 +10,8 @@ install and upgrade it, what to watch and what to do when something fails.
 | Service | Image | What it does |
 | --- | --- | --- |
 | `postgres` | `postgres:17-alpine` | The workspace's database: brand spaces, campaigns, versions, pins, the brain, the P.O.P library, sign-offs, Curator cycles. Volume `pgdata`. |
-| `minio` | `minio/minio` | The media bucket. Browsers upload and download on presigned URLs, so its port 9000 faces the users' network. Volume `media`. |
-| `bucket` | `minio/mc` | Creates the bucket once, then exits. |
+| `minio` | `chainguard/minio` | The media bucket (the MinIO server; MinIO's own images are no longer on Docker Hub). Browsers upload and download on presigned URLs, so its port 9000 faces the users' network. Volume `media`. |
+| `bucket` | `chainguard/minio` | Creates the bucket once with `mc`, then exits. |
 | `migrate` | this repo, target `tools` | Applies the SQL under `drizzle/` (`pnpm migrate`), then seeds the preset named by `PRESET` if one is set, then exits. |
 | `app` | this repo, target `app` | The Next.js server on port 3000. Starts after `migrate` and `bucket` succeed. |
 
@@ -32,7 +32,8 @@ none.
    | `HUB_URL`, `HUB_APP_NAME`, `HUB_APP_SECRET`, `HUB_WEBHOOK_SECRET` | the hub and the two secrets from step 1 |
    | `SESSION_KEY` | a long random string: `openssl rand -base64 48` |
    | `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `OIDC_REDIRECT_URI` | from step 2 |
-   | `POSTGRES_PASSWORD`, `MINIO_ROOT_USER`, `MINIO_ROOT_PASSWORD` | new random values |
+   | `POSTGRES_PASSWORD`, `MINIO_ROOT_PASSWORD` | required, new random values: `openssl rand -hex 24` (the database password goes into a URL, so keep it to letters and digits). Without them `postgres` and `minio` refuse to start; MinIO wants 8 characters or more |
+   | `MINIO_ROOT_USER` | the bucket's root user (default `workspace`) |
    | `S3_PUBLIC_ENDPOINT` | the address of MinIO's port 9000 that both browsers and the app container reach, for example `https://media.lumenops.example` behind the customer's load balancer |
    | `MINIO_BIND`, `APP_BIND`, `APP_PORT` | the interfaces the two published ports listen on (default `127.0.0.1`) |
    | `PRESET` | the preset directory under `presets/` to seed, for a first install |
@@ -64,8 +65,9 @@ rows and does not remove what the teams added.
 ## Health
 
 - `GET /api/health?live`: the process answers. The container's health check uses it.
-- `GET /api/health`: readiness, `{"ok", "database", "hub", "media bucket"}` as booleans; 503 when the database is
-  down. The executive dashboard shows the same probes as SLA readiness, with their latency.
+- `GET /api/health`: readiness, `{"ok", "configuration", "database", "hub", "media bucket"}` as booleans; 503 when
+  the database is down. `configuration` false means a required setting is missing from `deploy/.env`; every other
+  probe then reports down. The executive dashboard shows the same probes as SLA readiness, with their latency.
 
 ## Backups
 

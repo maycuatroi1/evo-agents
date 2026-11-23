@@ -82,3 +82,14 @@ export function sign(
     signature: { round: state.round, tier: state.next, decision, actorId: actor.id, heads, note: note?.trim() || null },
   };
 }
+
+export type CampaignStatus = "draft" | "in_review" | "returned" | "approved";
+
+/** The campaign's status as the sign-off of its live versions stands: a new version that opens a new round takes an
+ * approved or returned campaign back to review, so the list never shows a status its live versions did not earn. */
+export function campaignStatus(state: SignoffState, current: string): CampaignStatus {
+  if (state.status === "approved") return "approved";
+  if (state.status === "returned") return "returned";
+  if (state.signed.length > 0) return "in_review";
+  return current === "draft" ? "draft" : "in_review";
+}

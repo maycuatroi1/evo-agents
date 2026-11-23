@@ -5,7 +5,7 @@ import type { Role } from "@/db/access";
 import { db } from "@/db/client";
 import { isUniqueViolation } from "@/db/errors";
 import { curatorCycles, popPrompts, spaces } from "@/db/schema";
-import { loadBrain, recordSync, saveBrain } from "@/lib/brain/store";
+import { lockBrain, loadBrain, recordSync, saveBrain } from "@/lib/brain/store";
 import { syncBrain } from "@/lib/brain/sync";
 import { memberId } from "@/lib/create/store";
 import { brainWithUpdate, templateUpdates } from "@/lib/curator/apply";
@@ -103,11 +103,10 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   }
 
   // approve: the claim of the cycle and the writes are one transaction, so two managers cannot apply it twice and a
-  // failed write leaves the cycle open.
+  // failed write leaves the cycle open. The brain is read under the space's brain lock inside it, so an admin's edit
+  // or a sync pull that lands meanwhile is built on, not written over.
   const proposal = cycle.proposal!;
-  const brain = brainWithUpdate(await loadBrain(d, space), proposal, new Date().toISOString().slice(0, 10));
-  const updates = templateUpdates(await templatesOf(d, space.id), proposal);
-  const row = await d
+  const done = await d
     .transaction(async (tx) => {
       const [claimed] = await tx
         .update(curatorCycles)
@@ -115,18 +114,22 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
         .where(stillOpen)
         .returning();
       if (!claimed) return null;
+      await lockBrain(tx, space.id);
+      const brain = brainWithUpdate(await loadBrain(tx, space), proposal, new Date().toISOString().slice(0, 10));
       await saveBrain(tx, space.id, brain);
+      const updates = templateUpdates(await templatesOf(tx, space.id), proposal);
       if (updates.length) {
         await tx.insert(popPrompts).values(updates.map((u) => ({ spaceId: space.id, ...u, note: "Curator update", createdBy: me })));
       }
-      return claimed;
+      return { claimed, brain, updates };
     })
     .catch((e) => {
       // A template saved its next version meanwhile: nothing was written, the cycle stays open.
       if (isUniqueViolation(e)) return null;
       throw e;
     });
-  if (!row) return NextResponse.json({ error: "the cycle moved: reload" }, { status: 409 });
+  if (!done) return NextResponse.json({ error: "the cycle moved: reload" }, { status: 409 });
+  const { claimed: row, brain, updates } = done;
   let sync: { action: string; route?: string; status?: number; message?: string } | null = null;
   if (space.hubProject) {
     try {

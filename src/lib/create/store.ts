@@ -12,6 +12,7 @@ export async function loadCampaign(db: Db, id: string) {
       title: campaigns.title,
       sop: campaigns.sop,
       status: campaigns.status,
+      dlpCheck: campaigns.dlpCheck,
       spaceId: campaigns.spaceId,
       space: spaces.slug,
       hubProject: spaces.hubProject,

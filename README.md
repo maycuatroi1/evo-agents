@@ -21,7 +21,10 @@ floating segmented control, laid out for 1440 px and 840 px.
 - `src/lib/presets`, `presets/`: the preset loader. `src/` holds no customer data; brands, banned terms, teams and P.O.P
   prompts live in a preset directory. `presets/popplife-msb/` is the bundled sample. `pnpm seed popplife-msb` loads it.
 
-Copy `.env.example` to `.env` and fill it. Check: `pnpm lint && pnpm typecheck && pnpm test -- --run`.
+Copy `.env.example` to `.env` and fill it. Check: `pnpm lint && pnpm typecheck && pnpm test -- --run`. Two parts
+of the run need more and are skipped without it: `TEST_DATABASE_URL` (a PostgreSQL server the test may create a
+scratch database on) runs `tests/review-races.test.ts`, and `HUB_CONTRACT` (the file `evo-agents hub contract print`
+writes) checks `contracts/hub-seam.json` against the hub's OpenAPI in `tests/hub-seam.test.ts`.
 
 ## The creative desk
 
@@ -60,7 +63,9 @@ Execute.
 - **Review** (`/review`, `src/lib/review`): the seven gates (brief, Angle score, banned terms, leadership standards,
   DLP, every format delivered, every pin resolved) on the live versions, then the sign-off by Team lead, Creative
   Director and CMO, in that order and each by a different person. A request for changes returns the campaign; a new
-  version opens the next round.
+  version opens the next round and puts an approved or returned campaign back in review. The DLP gate reads the
+  hub's last inspection of the live versions' text: a signature, or "Run the DLP check", asks the hub again, and a
+  view of the page asks nothing.
 - **Curator** (`/curator`, `src/lib/curator`): capture the pins and return reasons since the last approved cycle,
   group the repeats into a proposed update (banned terms, layer-5 lines, template appendices), replay it on the
   returned deliverables, and let a Creative Director approve it into the brain and the next template versions. The

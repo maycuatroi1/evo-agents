@@ -1,9 +1,9 @@
 import { asc, eq } from "drizzle-orm";
-import type { Db } from "@/db/client";
+import type { Db, Tx } from "@/db/client";
 import { bannedTerms, knowledgeLayers, leadershipStandards, spaces } from "@/db/schema";
 import type { Brain } from "./document";
 
-export async function loadBrain(db: Db, space: { id: string; name: string }): Promise<Brain> {
+export async function loadBrain(db: Db | Tx, space: { id: string; name: string }): Promise<Brain> {
   const [layers, banned, standards] = await Promise.all([
     db
       .select({ layer: knowledgeLayers.layer, title: knowledgeLayers.title, body: knowledgeLayers.body })
@@ -29,12 +29,17 @@ export async function loadBrain(db: Db, space: { id: string; name: string }): Pr
   };
 }
 
-type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
+/** Hold the space's row until the transaction ends: every write of a brain takes this lock first, so a read made
+ * after it sees the last committed brain and nobody writes over it before this transaction is done. */
+export async function lockBrain(tx: Tx, spaceId: string): Promise<void> {
+  await tx.select({ id: spaces.id }).from(spaces).where(eq(spaces.id, spaceId)).for("update");
+}
 
 /** Replace the space's brain with `brain`, in one transaction (a savepoint inside `db` when it is one): what it no
  * longer lists is gone. */
 export async function saveBrain(db: Db | Tx, spaceId: string, brain: Brain): Promise<void> {
   await db.transaction(async (tx) => {
+    await lockBrain(tx, spaceId);
     for (const l of brain.layers) {
       await tx
         .insert(knowledgeLayers)
