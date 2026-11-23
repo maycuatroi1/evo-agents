@@ -1,0 +1,93 @@
+# Ops handover: the workspace in a customer VPC
+
+This is what an operator needs to run the creative workspace next to a customer's evo-agents hub: what runs, how to
+install and upgrade it, what to watch and what to do when something fails.
+
+## What runs
+
+`deploy/docker-compose.vpc.yml` starts five services:
+
+| Service | Image | What it does |
+| --- | --- | --- |
+| `postgres` | `postgres:17-alpine` | The workspace's database: brand spaces, campaigns, versions, pins, the brain, the P.O.P library, sign-offs, Curator cycles. Volume `pgdata`. |
+| `minio` | `minio/minio` | The media bucket. Browsers upload and download on presigned URLs, so its port 9000 faces the users' network. Volume `media`. |
+| `bucket` | `minio/mc` | Creates the bucket once, then exits. |
+| `migrate` | this repo, target `tools` | Applies the SQL under `drizzle/` (`pnpm migrate`), then seeds the preset named by `PRESET` if one is set, then exits. |
+| `app` | this repo, target `app` | The Next.js server on port 3000. Starts after `migrate` and `bucket` succeed. |
+
+The app talks to the hub over HTTPS as each signed-in person (app session), and receives the hub's webhooks at
+`/api/webhooks/hub`. Customer content stays in the database, the bucket and the `presets/` directory; `src/` holds
+none.
+
+## Install
+
+1. Register the app on the hub (a hub admin): `POST /v1/admin/auth-apps` gives the `evk_` secret, and a project
+   webhook pointing at `https://<workspace host>/api/webhooks/hub` gives the `evx_` secret. Subscribe the webhook to
+   `run.state`, `task.result`, `chat.message` and `curator.proposal`.
+2. Create the customer's OpenID Connect client with the redirect URI `https://<workspace host>/api/auth/callback`.
+3. Write `deploy/.env` (never commit it). The keys:
+
+   | Key | Value |
+   | --- | --- |
+   | `HUB_URL`, `HUB_APP_NAME`, `HUB_APP_SECRET`, `HUB_WEBHOOK_SECRET` | the hub and the two secrets from step 1 |
+   | `SESSION_KEY` | a long random string: `openssl rand -base64 48` |
+   | `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `OIDC_REDIRECT_URI` | from step 2 |
+   | `POSTGRES_PASSWORD`, `MINIO_ROOT_USER`, `MINIO_ROOT_PASSWORD` | new random values |
+   | `S3_PUBLIC_ENDPOINT` | the address of MinIO's port 9000 that both browsers and the app container reach, for example `https://media.lumenops.example` behind the customer's load balancer |
+   | `MINIO_BIND`, `APP_BIND`, `APP_PORT` | the interfaces the two published ports listen on (default `127.0.0.1`) |
+   | `PRESET` | the preset directory under `presets/` to seed, for a first install |
+   | `AI_GATEWAY_URL`, `AI_KEY_<ID>` | optional: the AI connectors' gateway; without them the connectors run in sandbox mode |
+
+4. Check the file and start:
+
+   ```bash
+   docker compose -f deploy/docker-compose.vpc.yml config -q
+   docker compose -f deploy/docker-compose.vpc.yml up -d --build
+   docker compose -f deploy/docker-compose.vpc.yml logs migrate
+   ```
+
+5. Map each brand space to its hub project (`spaces.hub_project`) and add the members with their roles
+   (`space_members`). A space with no hub project sends nothing to the hub: no DLP inspection, so no dispatch; its
+   Curator replays run in the local sandbox and its brain does not sync.
+
+## Upgrade
+
+```bash
+git pull
+docker compose -f deploy/docker-compose.vpc.yml up -d --build
+```
+
+`migrate` runs again before the new `app` starts; a migration is applied once. Back the database up first
+(below). Leave `PRESET` empty after the first install unless the preset itself changed: the seed upserts the preset's
+rows and does not remove what the teams added.
+
+## Health
+
+- `GET /api/health?live`: the process answers. The container's health check uses it.
+- `GET /api/health`: readiness, `{"ok", "database", "hub", "media bucket"}` as booleans; 503 when the database is
+  down. The executive dashboard shows the same probes as SLA readiness, with their latency.
+
+## Backups
+
+- Database: `docker compose -f deploy/docker-compose.vpc.yml exec postgres pg_dump -U workspace -Fc workspace > workspace-$(date +%F).dump`,
+  restore with `pg_restore -U workspace -d workspace --clean`.
+- Media: mirror the bucket, `mc mirror local/workspace-media <backup target>`.
+
+Keep at least one daily copy of each for 30 days.
+
+## When something fails
+
+| Symptom | Cause and action |
+| --- | --- |
+| `app` does not start, `migrate` exited non-zero | Read `logs migrate`; fix the database or the migration, then `up -d` again. |
+| Sign-in loops back to the start page | `OIDC_*` or `SESSION_KEY` wrong, or the redirect URI differs from the one registered. |
+| "the hub refused" on a send or a sync | The person lacks a role on the hub project, or `HUB_APP_SECRET` was revoked. |
+| Brain sync answers "unavailable" naming `PUT /v1/x/docs/{project}/documents/{slug}` | The hub refuses app-session writes on this core-plugin route (its Origin check), or the docs feature is off for the project. The brain stays in the workspace; sync works again once the hub accepts it. |
+| A Curator replay stays "waiting for its report" | The hub task run has not ended, or its agent wrote no `{"arm_a", "arm_b", "total"}` line. Look up the task in the hub; reject the cycle and start again if it failed. |
+| Dashboard shows "The hub did not give the counts" | `GET /v1/projects/{p}/dlp-policy` refused the person: give them reader access to the project. |
+| Uploads fail in the browser | `S3_PUBLIC_ENDPOINT` is not reachable from the browser, or the bucket's CORS does not allow the workspace origin. |
+
+## Hub routes the app calls
+
+`contracts/hub-seam.json` lists them; the seam `creative-hub-v1` in the harness checks that the hub's OpenAPI keeps
+each one.

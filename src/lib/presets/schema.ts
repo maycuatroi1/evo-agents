@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { StandardSchema } from "../brain/check";
 import { SOP_KEYS } from "../create/flow";
 
 const slug = z.string().regex(/^[a-z0-9][a-z0-9-]{0,59}$/);
@@ -18,6 +19,13 @@ export const BrandSchema = z.object({
     .length(5)
     .refine((ls) => new Set(ls.map((l) => l.layer)).size === 5, "the five knowledge layers must be 1 to 5, once each"),
   bannedTerms: z.array(z.object({ term: z.string().min(1), reason: z.string().optional() })).default([]),
+  /** Layer 5 as checks an output must pass. */
+  standards: z.array(StandardSchema).default([]),
+});
+
+export const CostsSchema = z.object({
+  currency: z.string().min(1).max(8),
+  perFormat: z.record(z.string(), z.number().nonnegative()),
 });
 
 export const TeamSchema = z.object({ slug, name: z.string().min(1) });
@@ -43,10 +51,12 @@ export type Brand = z.infer<typeof BrandSchema>;
 export type Team = z.infer<typeof TeamSchema>;
 export type PopPrompt = z.infer<typeof PopPromptSchema>;
 export type PresetManifest = z.infer<typeof PresetManifestSchema>;
+export type Costs = z.infer<typeof CostsSchema>;
 
 export interface Preset {
   manifest: PresetManifest;
   brands: Brand[];
   teams: Team[];
   prompts: PopPrompt[];
+  costs: Costs | null;
 }

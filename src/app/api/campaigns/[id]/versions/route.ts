@@ -2,6 +2,7 @@ import { and, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/db/client";
+import { isUniqueViolation } from "@/db/errors";
 import { assets, deliverableVersions } from "@/db/schema";
 import { FORMAT_KEYS, gateOf } from "@/lib/create/flow";
 import { nextVersion } from "@/lib/create/proofing";
@@ -48,11 +49,4 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
       if (attempt > 0 || !isUniqueViolation(e)) throw e;
     }
   }
-}
-
-function isUniqueViolation(e: unknown): boolean {
-  for (let c: unknown = e; c && typeof c === "object"; c = (c as { cause?: unknown }).cause) {
-    if ((c as { code?: unknown }).code === "23505") return true;
-  }
-  return false;
 }

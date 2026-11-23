@@ -1,18 +1,25 @@
 import type { Db } from "@/db/client";
-import { bannedTerms, knowledgeLayers, popPrompts, spaces, teams } from "@/db/schema";
+import { bannedTerms, knowledgeLayers, leadershipStandards, popPrompts, spaces, teams } from "@/db/schema";
 import type { Preset } from "./schema";
 
 /** Write a preset into the database, idempotently: a second run updates what the first made and adds nothing. */
 export async function seedPreset(db: Db, preset: Preset): Promise<{ spaces: number; prompts: number }> {
   let promptCount = 0;
+  const outsourceCosts = preset.costs ?? { currency: "", perFormat: {} };
   await db.transaction(async (tx) => {
     for (const brand of preset.brands) {
       const [space] = await tx
         .insert(spaces)
-        .values({ slug: brand.slug, name: brand.name, hubProject: brand.hubProject, presetId: preset.manifest.id })
+        .values({
+          slug: brand.slug,
+          name: brand.name,
+          hubProject: brand.hubProject,
+          presetId: preset.manifest.id,
+          outsourceCosts,
+        })
         .onConflictDoUpdate({
           target: spaces.slug,
-          set: { name: brand.name, hubProject: brand.hubProject, presetId: preset.manifest.id },
+          set: { name: brand.name, hubProject: brand.hubProject, presetId: preset.manifest.id, outsourceCosts },
         })
         .returning({ id: spaces.id });
       if (!space) throw new Error(`could not write space ${brand.slug}`);
@@ -30,6 +37,15 @@ export async function seedPreset(db: Db, preset: Preset): Promise<{ spaces: numb
           .insert(bannedTerms)
           .values({ spaceId: space.id, term: b.term, reason: b.reason })
           .onConflictDoUpdate({ target: [bannedTerms.spaceId, bannedTerms.term], set: { reason: b.reason } });
+      }
+      for (const st of brand.standards) {
+        await tx
+          .insert(leadershipStandards)
+          .values({ spaceId: space.id, ...st })
+          .onConflictDoUpdate({
+            target: [leadershipStandards.spaceId, leadershipStandards.code],
+            set: { label: st.label, kind: st.kind, value: st.value },
+          });
       }
       for (const t of preset.teams) {
         await tx

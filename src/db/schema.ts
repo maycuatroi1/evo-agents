@@ -13,6 +13,8 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+import type { StandardKind } from "../lib/brain/check";
+import type { CuratorStep, CycleStatus, Pattern, Proposal, Replay, Signal, TestItem } from "../lib/curator/loop";
 
 // Every table below the brand space carries space_id: access is granted per space through space_members, so a
 // person sees the campaigns, assets and knowledge of the spaces they belong to and of no other.
@@ -40,8 +42,19 @@ export const spaces = pgTable("spaces", {
   name: text("name").notNull(),
   hubProject: text("hub_project"),
   presetId: text("preset_id"),
+  // What an outside agency charges per deliverable of a format, from the preset: the dashboard's saving estimate.
+  outsourceCosts: jsonb("outsource_costs").$type<OutsourceCosts>().notNull().default({ currency: "", perFormat: {} }),
+  // The two-way sync of the brain with the hub's document brand-brain-<slug>: the hash and hub version last synced.
+  brainSyncedHash: text("brain_synced_hash"),
+  brainSyncedVersion: integer("brain_synced_version"),
+  brainSyncedAt: timestamp("brain_synced_at", { withTimezone: true }),
   createdAt: createdAt(),
 });
+
+export interface OutsourceCosts {
+  currency: string;
+  perFormat: Record<string, number>;
+}
 
 export const spaceMembers = pgTable(
   "space_members",
@@ -87,6 +100,18 @@ export const bannedTerms = pgTable(
   (t) => [primaryKey({ columns: [t.spaceId, t.term] })],
 );
 
+export const leadershipStandards = pgTable(
+  "leadership_standards",
+  {
+    spaceId: uuid("space_id").notNull().references(() => spaces.id, { onDelete: "cascade" }),
+    code: text("code").notNull(),
+    label: text("label").notNull(),
+    kind: text("kind").$type<StandardKind>().notNull(),
+    value: text("value").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.spaceId, t.code] })],
+);
+
 export const popPrompts = pgTable(
   "pop_prompts",
   {
@@ -100,6 +125,9 @@ export const popPrompts = pgTable(
     organizationContext: text("organization_context").notNull(),
     promptDetail: text("prompt_detail").notNull(),
     reuseCount: integer("reuse_count").notNull().default(0),
+    note: text("note"),
+    createdBy: uuid("created_by").references(() => members.id),
+    createdAt: createdAt(),
   },
   (t) => [uniqueIndex("pop_prompts_space_slug_version").on(t.spaceId, t.slug, t.version)],
 );
@@ -182,15 +210,59 @@ export const reviewPins = pgTable(
   (t) => [index("review_pins_version").on(t.versionId)],
 );
 
-export const reviewHistory = pgTable("review_history", {
-  id: id(),
-  versionId: uuid("version_id").notNull().references(() => deliverableVersions.id, { onDelete: "cascade" }),
-  tier: approvalTier("tier").notNull(),
-  decision: decision("decision").notNull(),
-  note: text("note"),
-  actorId: uuid("actor_id").notNull().references(() => members.id),
-  createdAt: createdAt(),
-});
+export const promptUses = pgTable(
+  "prompt_uses",
+  {
+    id: id(),
+    promptId: uuid("prompt_id").notNull().references(() => popPrompts.id, { onDelete: "cascade" }),
+    campaignId: uuid("campaign_id").references(() => campaigns.id, { onDelete: "set null" }),
+    memberId: uuid("member_id").notNull().references(() => members.id),
+    createdAt: createdAt(),
+  },
+  (t) => [index("prompt_uses_campaign").on(t.campaignId)],
+);
+
+// One signature of the three-level sign-off: a round of a campaign, on the live versions (heads) the signer saw.
+export const reviewHistory = pgTable(
+  "review_history",
+  {
+    id: id(),
+    campaignId: uuid("campaign_id").notNull().references(() => campaigns.id, { onDelete: "cascade" }),
+    round: integer("round").notNull().default(1),
+    heads: jsonb("heads").$type<string[]>().notNull().default([]),
+    versionId: uuid("version_id").references(() => deliverableVersions.id, { onDelete: "set null" }),
+    tier: approvalTier("tier").notNull(),
+    decision: decision("decision").notNull(),
+    note: text("note"),
+    actorId: uuid("actor_id").notNull().references(() => members.id),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("review_history_campaign_round_tier").on(t.campaignId, t.round, t.tier)],
+);
+
+export const curatorCycles = pgTable(
+  "curator_cycles",
+  {
+    id: id(),
+    spaceId: uuid("space_id").notNull().references(() => spaces.id, { onDelete: "cascade" }),
+    step: text("step").$type<CuratorStep>().notNull().default("capture"),
+    status: text("status").$type<CycleStatus>().notNull().default("open"),
+    signals: jsonb("signals").$type<Signal[]>().notNull().default([]),
+    patterns: jsonb("patterns").$type<Pattern[]>().notNull().default([]),
+    proposal: jsonb("proposal").$type<Proposal | null>(),
+    testSet: jsonb("test_set").$type<TestItem[]>().notNull().default([]),
+    replay: jsonb("replay").$type<Replay | null>(),
+    createdBy: uuid("created_by").notNull().references(() => members.id),
+    decidedBy: uuid("decided_by").references(() => members.id),
+    createdAt: createdAt(),
+    decidedAt: timestamp("decided_at", { withTimezone: true }),
+  },
+  (t) => [
+    index("curator_cycles_space").on(t.spaceId),
+    // One open cycle per space: two captures at once would apply the same notes twice.
+    uniqueIndex("curator_cycles_one_open").on(t.spaceId).where(sql`${t.status} = 'open'`),
+  ],
+);
 
 export const spacesRelations = relations(spaces, ({ many }) => ({
   members: many(spaceMembers),

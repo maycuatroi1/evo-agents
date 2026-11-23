@@ -30,3 +30,15 @@ export class EventBus {
 
 const g = globalThis as unknown as { __wsBus?: EventBus };
 export const bus: EventBus = (g.__wsBus ??= new EventBus());
+
+/** What a brand space's browsers get of a hub event: only events of the space's own hub project, and only the
+ * event's kind and the ids it names. The payload stays here, since the hub's own routes decide who reads it; the
+ * page fetches what it needs through them. */
+export function forSpace(event: HubEvent, hubProject: string | null): { id: string; event: string; created_at: string; ids: Record<string, string | number> } | null {
+  if (!hubProject || event.project !== hubProject) return null;
+  const ids: Record<string, string | number> = {};
+  for (const [k, v] of Object.entries(event.data)) {
+    if ((k === "id" || k.endsWith("_id")) && (typeof v === "number" || (typeof v === "string" && v.length <= 80))) ids[k] = v;
+  }
+  return { id: event.id, event: event.event, created_at: event.created_at, ids };
+}

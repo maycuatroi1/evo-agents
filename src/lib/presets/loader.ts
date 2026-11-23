@@ -3,6 +3,7 @@ import path from "node:path";
 import { z } from "zod";
 import {
   BrandSchema,
+  CostsSchema,
   PopPromptSchema,
   PresetManifestSchema,
   TeamSchema,
@@ -14,6 +15,7 @@ import {
 //   brands/*.json        one brand space each: five knowledge layers and its banned terms
 //   teams.json           the specialist teams
 //   pop-prompts/*.json   arrays of versioned P.O.P prompts
+//   costs.json           optional: what an outside agency charges per deliverable format
 
 async function readJson<T>(file: string, schema: z.ZodType<T>): Promise<T> {
   const raw = await readFile(file, "utf8");
@@ -40,6 +42,9 @@ export async function loadPreset(dir: string): Promise<Preset> {
     (await jsonFiles(path.join(dir, "pop-prompts"))).map((f) => readJson(f, z.array(PopPromptSchema))),
   );
   const prompts = batches.flat();
+  const costs = await readJson(path.join(dir, "costs.json"), CostsSchema).catch((e: NodeJS.ErrnoException) =>
+    e.code === "ENOENT" ? null : Promise.reject(e),
+  );
 
   const slugs = new Set(brands.map((b) => b.slug));
   if (slugs.size !== brands.length) throw new Error(`${dir}: two brands share a slug`);
@@ -52,5 +57,9 @@ export async function loadPreset(dir: string): Promise<Preset> {
     if (seen.has(key)) throw new Error(`${dir}: prompt ${key} appears twice`);
     seen.add(key);
   }
-  return { manifest, brands, teams, prompts };
+  for (const b of brands) {
+    const codes = new Set(b.standards.map((s) => s.code));
+    if (codes.size !== b.standards.length) throw new Error(`${dir}: brand ${b.slug} repeats a standard code`);
+  }
+  return { manifest, brands, teams, prompts, costs };
 }
