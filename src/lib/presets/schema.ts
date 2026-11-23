@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { SOP_KEYS } from "../create/flow";
 
 const slug = z.string().regex(/^[a-z0-9][a-z0-9-]{0,59}$/);
 
@@ -25,7 +26,7 @@ export const PopPromptSchema = z.object({
   slug,
   version: z.number().int().min(1).default(1),
   brand: slug.optional(),
-  sop: z.string().optional(),
+  sop: z.enum(SOP_KEYS).optional(),
   team: slug.optional(),
   purpose: z.string().min(1),
   organizationContext: z.string().min(1),

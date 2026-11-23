@@ -23,7 +23,7 @@ export async function loadAsset(db: Db, id: string) {
   return rows[0] ?? null;
 }
 
-/** Abort and complete belong to whoever started the upload, or to a team lead and above. */
+/** Parts, abort and complete belong to whoever started the upload, or to a team lead and above. */
 export function canManageUpload(role: Role, createdBy: string, memberId: string | null): boolean {
   return (memberId !== null && memberId === createdBy) || atLeast(role, "team_lead");
 }
