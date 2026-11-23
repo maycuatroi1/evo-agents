@@ -45,9 +45,10 @@ services:
       timeout: 5s
       retries: 10
 
-  # MinIO's own images are no longer on Docker Hub; Chainguard's build of the same server carries a shell and mc.
+  # MinIO's own images are no longer on Docker Hub; Chainguard's build of the same server carries a shell and mc. Pinned
+  # to a digest: `latest` is the only tag Chainguard publishes for free, so a pull would otherwise change the server.
   minio:
-    image: chainguard/minio:latest
+    image: chainguard/minio:latest@sha256:304e0bbeb70a9aa0c40ff26d5a9c0a24296019c6d326ba8b75214fb73441d6e9
     restart: unless-stopped
     entrypoint:
       - sh
@@ -68,7 +69,7 @@ services:
       retries: 10
 
   bucket:
-    image: chainguard/minio:latest
+    image: chainguard/minio:latest@sha256:304e0bbeb70a9aa0c40ff26d5a9c0a24296019c6d326ba8b75214fb73441d6e9
     depends_on:
       minio:
         condition: service_healthy

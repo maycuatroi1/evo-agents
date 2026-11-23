@@ -62,6 +62,36 @@ docker compose -f deploy/docker-compose.vpc.yml up -d --build
 (below). Leave `PRESET` empty after the first install unless the preset itself changed: the seed upserts the preset's
 rows and does not remove what the teams added.
 
+### From a stack that ran with the default passwords
+
+Stacks installed before the passwords became required run with the database password `workspace`, a MinIO image
+that ran as root, and the MinIO password `workspace-secret`. The volumes keep the first two, so do this once, in
+order, after `git pull` and before `up`:
+
+1. Back the database up (below), then set new `POSTGRES_PASSWORD` and `MINIO_ROOT_PASSWORD` in `deploy/.env`.
+   PostgreSQL reads `POSTGRES_PASSWORD` only when it creates the volume, so the database still answers to
+   `workspace` until you change it. Start it alone and set the new one (the container reads it from its own
+   environment, so it is not typed on the command line):
+
+   ```bash
+   docker compose -f deploy/docker-compose.vpc.yml up -d postgres
+   docker compose -f deploy/docker-compose.vpc.yml exec postgres sh -c \
+     'echo "ALTER USER workspace PASSWORD :'"'"'pw'"'"'" | psql -U workspace -d workspace -v pw="$POSTGRES_PASSWORD"'
+   ```
+
+   To keep the old password instead, set `POSTGRES_PASSWORD=workspace`; the stack then starts, but anyone who knows
+   the default can log in.
+2. The new MinIO image runs as uid 65532 and cannot write files the old one wrote as root (`minio` stops with "file
+   access denied ... write permissions for the backend"). Hand the volume to that user:
+
+   ```bash
+   docker compose -f deploy/docker-compose.vpc.yml run --rm --no-deps --user 0 --entrypoint sh minio \
+     -c 'chown -R 65532:65532 /data'
+   ```
+
+   MinIO takes the new `MINIO_ROOT_PASSWORD` on the next start; the bucket and its objects stay.
+3. `docker compose -f deploy/docker-compose.vpc.yml up -d --build`.
+
 ## Health
 
 - `GET /api/health?live`: the process answers. The container's health check uses it.
