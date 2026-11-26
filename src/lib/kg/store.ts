@@ -13,7 +13,7 @@ import {
   spaces,
 } from "../../db/schema";
 import type { HubCall } from "../dlp";
-import { createSpaceChat, reconcileMembers, type Reconciled } from "./audience";
+import { ensureAudienceChat, type ChatState, type Ops } from "./audience";
 import { memberDoc, spaceDocs, type MemberRow, type SpaceData, type SpaceRow } from "./creative";
 import { syncDocs, type Known, type SyncResult } from "./sync";
 import type { CreativeDoc } from "./typed";
@@ -183,21 +183,15 @@ export async function syncSpaceGraph(db: Db, hub: HubCall, space: GraphSpace): P
   return { ...result, space: space.slug, documents: docs.length };
 }
 
-export interface ChatState {
-  chatId: number;
-  created: boolean;
-  reconciled: Reconciled | null;
-}
-
-/** The space's audience chat, made when it has none (the caller becomes its creator), with its people made equal
- * to the space's members. */
-export async function prepareSpaceChat(db: Db, hub: HubCall, space: GraphSpace): Promise<ChatState> {
+/** The space's audience chat, made by the ops identity when the space has none or has one a person made, with its
+ * people made equal to the space's members. A replaced chat's id is swapped on the space here, so the documents
+ * written next carry the new audience. */
+export async function prepareSpaceChat(db: Db, ops: Ops, space: GraphSpace): Promise<ChatState> {
   const logins = await spaceLogins(db, space.id);
-  if (!space.chatId) {
-    const chat = await createSpaceChat(hub, `${space.name}: graph audience`, logins);
-    await db.update(spaces).set({ hubChatId: chat.id }).where(eq(spaces.id, space.id));
-    space.chatId = chat.id;
-    return { chatId: chat.id, created: true, reconciled: null };
+  const state = await ensureAudienceChat(ops, `${space.name}: graph audience`, space.chatId, logins);
+  if (state.created) {
+    await db.update(spaces).set({ hubChatId: state.chatId }).where(eq(spaces.id, space.id));
+    space.chatId = state.chatId;
   }
-  return { chatId: space.chatId, created: false, reconciled: await reconcileMembers(hub, space.chatId, logins) };
+  return state;
 }

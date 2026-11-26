@@ -145,7 +145,28 @@ export function GraphScreen({ project, spaces }: { project: string; spaces: Grap
     setSync({ space: space.slug, text: t("graph.syncing"), tone: "busy" });
     try {
       const res = await fetch(`/api/spaces/${encodeURIComponent(space.slug)}/graph/sync`, { method: "POST" });
-      const body = (await res.json().catch(() => ({}))) as { written?: number; unchanged?: number; error?: string; message?: string };
+      const body = (await res.json().catch(() => ({}))) as {
+        written?: number;
+        unchanged?: number;
+        error?: string;
+        message?: string;
+        code?: string;
+        access?: "revoked" | "not-revoked";
+        notRevoked?: string[];
+        staleAudience?: boolean;
+      };
+      // Someone who left the space still reads its graph: shown as such, never as a finished sync.
+      if (body.access === "not-revoked") {
+        const text = body.notRevoked?.length
+          ? t("graph.accessNotRevoked", { logins: body.notRevoked.join(", ") })
+          : t("graph.audienceStale");
+        setSync({ space: space.slug, text, tone: "bad" });
+        return;
+      }
+      if (body.code === "no-ops") {
+        setSync({ space: space.slug, text: t("graph.noOps"), tone: "bad" });
+        return;
+      }
       if (!res.ok) throw new Error(body.message ?? body.error ?? String(res.status));
       setSync({ space: space.slug, text: t("graph.synced", { written: body.written ?? 0, unchanged: body.unchanged ?? 0 }), tone: "ok" });
     } catch (err) {

@@ -5,10 +5,9 @@ import { atLeast, ROLE_RANK, type Role } from "@/db/access";
 import { db } from "@/db/client";
 import { members, spaceMembers } from "@/db/schema";
 import { guardSpace } from "@/lib/guard";
-import { HubError } from "@/lib/hub";
-import { hubAs } from "@/lib/hub-as";
-import { setChatMember } from "@/lib/kg/audience";
+import { setChatMember, type Follow } from "@/lib/kg/audience";
 import { forgetProject } from "@/lib/kg/client";
+import { opsIdentity } from "@/lib/kg/ops";
 import { graphSpace } from "@/lib/kg/store";
 
 type Ctx = { params: Promise<{ slug: string; login: string }> };
@@ -20,19 +19,16 @@ const Input = z.object({
 });
 
 /** The space's audience chat follows its members: whoever joins or leaves the space joins or leaves the chat, so the
- * graph's nodes of the space open or close to them. `chat` says whether the hub took the change: `refused` when this
- * session may not (only the chat's creator removes someone else), and the next `pnpm kg:sync` makes them equal. */
-async function follow(token: string, slug: string, login: string, present: boolean) {
+ * graph's nodes of the space open or close to them. The change is made by the workspace's ops identity, the chat's
+ * creator (only the creator takes others out). `chat` says what the hub did: `not-revoked` when a removal did not
+ * happen (no ops identity, or a chat the ops identity did not make), and the next `pnpm kg:sync` fixes the chat. */
+async function follow(slug: string, login: string, present: boolean): Promise<Follow> {
   const space = await graphSpace(db(), slug);
-  if (!space?.chatId) return "no-chat" as const;
-  try {
-    const ok = await setChatMember(hubAs(token), space.chatId, login, present);
-    if (space.hubProject) forgetProject(space.hubProject);
-    return ok ? ("synced" as const) : ("refused" as const);
-  } catch (e) {
-    if (e instanceof HubError) return "refused" as const;
-    throw e;
-  }
+  if (!space?.chatId) return "no-chat";
+  const ops = await opsIdentity().catch(() => null);
+  const state = await setChatMember(ops, space.chatId, login, present);
+  if (space.hubProject) forgetProject(space.hubProject);
+  return state;
 }
 
 /** The role `login` holds in the space, if any. */
@@ -67,7 +63,7 @@ export async function PUT(req: Request, ctx: Ctx) {
     .insert(spaceMembers)
     .values({ spaceId: space.id, memberId: member!.id, role: parsed.data.role })
     .onConflictDoUpdate({ target: [spaceMembers.spaceId, spaceMembers.memberId], set: { role: parsed.data.role } });
-  return NextResponse.json({ ok: true, chat: await follow(guard.session.token, slug, login, true) });
+  return NextResponse.json({ ok: true, chat: await follow(slug, login, true) });
 }
 
 /** Remove a person from the space. */
@@ -87,5 +83,13 @@ export async function DELETE(req: Request, ctx: Ctx) {
     .where(and(eq(spaceMembers.spaceId, space.id), eq(spaceMembers.memberId, member.id)))
     .returning({ id: spaceMembers.memberId });
   if (!gone.length) return NextResponse.json({ error: "not a member" }, { status: 404 });
-  return NextResponse.json({ ok: true, chat: await follow(guard.session.token, slug, login, false) });
+  const chat = await follow(slug, login, false);
+  // Out of the space but still in its audience chat: they keep reading its graph, so this is not a success.
+  if (chat === "not-revoked") {
+    return NextResponse.json(
+      { ok: false, removed: true, chat, access: "not-revoked", error: `${login} left the space but can still read its graph: run pnpm kg:sync` },
+      { status: 502 },
+    );
+  }
+  return NextResponse.json({ ok: true, removed: true, chat, access: "revoked" });
 }

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
-import { createSpaceChat, reconcileMembers, setChatMember } from "@/lib/kg/audience";
+import { createSpaceChat, ensureAudienceChat, opsLogin, reconcileMembers, setChatMember, type Ops } from "@/lib/kg/audience";
 import { memberDoc, spaceDocs, type SpaceData } from "@/lib/kg/creative";
 import { syncDoc, syncDocs } from "@/lib/kg/sync";
 import { KINDS, RELATIONS, SLUG, declaredLinks, docHash, nodeId, renderDoc, slugOf, type CreativeDoc } from "@/lib/kg/typed";
@@ -308,66 +308,134 @@ describe("writing to the docs route", () => {
   });
 });
 
-/** A fake hub's chat routes: one chat with its creator and people. */
+/** A fake hub's chat routes, as the hub keeps them (chat_members.py::remove_person): chats with their creator and
+ * people, the caller named by `as`, and only a chat's creator taking someone else out (403 otherwise). */
 function fakeChatHub(people: string[], creator = "ops", refuse: Record<string, number> = {}) {
-  const inChat = new Set(people);
+  const chats = new Map<number, { creator: string; people: Set<string> }>([[42, { creator, people: new Set([creator, ...people]) }]]);
+  let next = 43;
   const calls: string[] = [];
-  const hub = vi.fn(async (path: string, init: RequestInit) => {
-    const method = init.method ?? "GET";
-    calls.push(`${method} ${path}`);
-    if (method === "POST" && path === "/v1/chats") {
-      const body = JSON.parse(String(init.body)) as { title: string; people: string[] };
-      return Response.json({ id: 42, title: body.title, created_by: creator, people: body.people.map((login) => ({ login })) }, { status: 201 });
-    }
-    const m = /^\/v1\/chats\/42(?:\/people\/(.+))?$/.exec(path);
-    if (!m) return new Response("{}", { status: 404 });
-    if (!m[1]) return Response.json({ id: 42, title: "t", created_by: creator, people: [...inChat].map((login) => ({ login })) });
-    const login = decodeURIComponent(m[1]);
-    if (refuse[login]) return new Response("{}", { status: refuse[login] });
-    if (method === "PUT") {
-      inChat.add(login);
-      return Response.json({ ok: true });
-    }
-    if (!inChat.delete(login)) return new Response("{}", { status: 404 });
-    return new Response(null, { status: 204 });
-  });
-  return { hub, calls, inChat };
+  const as = (caller: string) =>
+    vi.fn(async (path: string, init: RequestInit) => {
+      const method = init.method ?? "GET";
+      calls.push(`${caller} ${method} ${path}`);
+      if (method === "GET" && path === "/v1/auth/whoami") return Response.json({ login: caller, admin: false });
+      if (method === "POST" && path === "/v1/chats") {
+        const body = JSON.parse(String(init.body)) as { title: string; people: string[] };
+        const id = next++;
+        chats.set(id, { creator: caller, people: new Set([caller, ...body.people]) });
+        return Response.json({ id, title: body.title, created_by: caller, people: [...chats.get(id)!.people].map((login) => ({ login })) }, { status: 201 });
+      }
+      const m = /^\/v1\/chats\/(\d+)(?:\/people\/(.+))?$/.exec(path);
+      const chat = m && chats.get(Number(m[1]));
+      if (!m || !chat) return new Response("{}", { status: 404 });
+      if (!m[2]) return Response.json({ id: Number(m[1]), title: "t", created_by: chat.creator, people: [...chat.people].map((login) => ({ login })) });
+      const login = decodeURIComponent(m[2]);
+      if (refuse[login]) return new Response("{}", { status: refuse[login] });
+      if (method === "PUT") {
+        chat.people.add(login);
+        return Response.json({ ok: true });
+      }
+      if (login.toLowerCase() !== caller.toLowerCase() && caller !== chat.creator) return new Response("{}", { status: 403 });
+      if (!chat.people.delete(login)) return new Response("{}", { status: 404 });
+      return new Response(null, { status: 204 });
+    });
+  const hub = as("ops");
+  const ops: Ops = { hub, login: "ops" };
+  return { hub, ops, as, calls, chats, inChat: chats.get(42)!.people };
 }
 
 describe("the audience chat follows the space's members", () => {
   it("creates the chat with the members", async () => {
     const { hub } = fakeChatHub([]);
     const chat = await createSpaceChat(hub, "Northwind: graph audience", ["linh", "an", "linh"]);
-    expect(chat.id).toBe(42);
+    expect(chat.id).toBe(43);
     const body = JSON.parse(String(hub.mock.calls[0]![1].body)) as { people: string[]; agents: string[] };
     expect(body).toMatchObject({ people: ["linh", "an"], agents: [] });
   });
 
-  it("adds who joined, removes who left, keeps the creator, compares logins case-blind", async () => {
-    const { hub, inChat } = fakeChatHub(["ops", "Linh", "gone"]);
-    const out = await reconcileMembers(hub, 42, ["linh", "an"]);
-    expect(out).toEqual({ added: ["an"], removed: ["gone"], refused: [] });
+  it("reads the ops identity's login from the hub", async () => {
+    const { as } = fakeChatHub([]);
+    expect(await opsLogin(as("svc-ops"))).toBe("svc-ops");
+  });
+
+  it("adds who joined, removes who left, keeps the ops identity, compares logins case-blind", async () => {
+    const { ops, inChat } = fakeChatHub(["Linh", "gone"]);
+    const out = await reconcileMembers(ops, 42, ["linh", "an"]);
+    expect(out).toEqual({ added: ["an"], removed: ["gone"], notAdded: [], notRevoked: [] });
     expect([...inChat].sort()).toEqual(["Linh", "an", "ops"]);
   });
 
   it("does nothing when they are equal", async () => {
-    const { hub, calls } = fakeChatHub(["ops", "linh"]);
-    expect(await reconcileMembers(hub, 42, ["linh", "ops"])).toEqual({ added: [], removed: [], refused: [] });
-    expect(calls).toEqual(["GET /v1/chats/42"]);
+    const { ops, calls } = fakeChatHub(["linh"]);
+    expect(await reconcileMembers(ops, 42, ["linh", "ops"])).toEqual({ added: [], removed: [], notAdded: [], notRevoked: [] });
+    expect(calls).toEqual(["ops GET /v1/chats/42"]);
   });
 
-  it("reports a removal the hub refuses: only the chat's creator removes someone else", async () => {
-    const { hub } = fakeChatHub(["ops", "linh", "gone"], "ops", { gone: 403 });
-    expect(await reconcileMembers(hub, 42, ["linh"])).toEqual({ added: [], removed: [], refused: [{ login: "gone", status: 403 }] });
+  it("reports a removal the hub refuses as access not revoked, never as removed", async () => {
+    const { ops } = fakeChatHub(["linh", "gone"], "ops", { gone: 403 });
+    expect(await reconcileMembers(ops, 42, ["linh"])).toEqual({ added: [], removed: [], notAdded: [], notRevoked: [{ login: "gone", status: 403 }] });
   });
 
-  it("follows one person joining or leaving", async () => {
-    const { hub, inChat } = fakeChatHub(["ops"]);
-    expect(await setChatMember(hub, 42, "linh", true)).toBe(true);
+  it("makes the space's first chat with the ops identity, who is then its creator", async () => {
+    const { ops, chats } = fakeChatHub([]);
+    const state = await ensureAudienceChat(ops, "Northwind: graph audience", null, ["linh", "an"]);
+    expect(state).toMatchObject({ chatId: 43, created: true, reconciled: null });
+    expect(state.replaced).toBeUndefined();
+    expect(chats.get(43)!.creator).toBe("ops");
+    expect([...chats.get(43)!.people].sort()).toEqual(["an", "linh", "ops"]);
+  });
+
+  it("reconciles a chat the ops identity made", async () => {
+    const { ops, inChat } = fakeChatHub(["linh", "gone"]);
+    const state = await ensureAudienceChat(ops, "t", 42, ["linh"]);
+    expect(state).toMatchObject({ chatId: 42, created: false, reconciled: { removed: ["gone"], notRevoked: [] } });
+    expect(inChat.has("gone")).toBe(false);
+  });
+
+  it("follows one person joining or leaving, as the ops identity", async () => {
+    const { ops, inChat } = fakeChatHub([]);
+    expect(await setChatMember(ops, 42, "linh", true)).toBe("synced");
     expect(inChat.has("linh")).toBe(true);
-    expect(await setChatMember(hub, 42, "linh", false)).toBe(true);
-    expect(await setChatMember(hub, 42, "linh", false)).toBe(true); // already gone: 404 is what was wanted
-    const refusing = fakeChatHub(["ops", "an"], "ops", { an: 403 });
-    expect(await setChatMember(refusing.hub, 42, "an", false)).toBe(false);
+    expect(await setChatMember(ops, 42, "linh", false)).toBe("synced");
+    expect(await setChatMember(ops, 42, "linh", false)).toBe("synced"); // already gone: 404 is what was wanted
+    expect(await setChatMember(null, 42, "linh", false)).toBe("not-revoked"); // no ops identity
+    expect(await setChatMember(null, 42, "linh", true)).toBe("not-added");
+  });
+});
+
+describe("a chat a team lead's session made", () => {
+  // Before the fix the route made the chat with the lead's session: the lead was its creator, so nobody else could
+  // take anyone out, and the lead stayed in it after leaving the space.
+  it("refuses the ops identity's removal there, which is reported as access not revoked", async () => {
+    const { ops, inChat } = fakeChatHub(["lead", "linh", "gone"], "lead");
+    expect(await setChatMember(ops, 42, "gone", false)).toBe("not-revoked");
+    expect(inChat.has("gone")).toBe(true);
+  });
+
+  it("is replaced by one the ops identity makes, without the people who left, its creator included", async () => {
+    const { ops, chats, as } = fakeChatHub(["linh", "gone"], "lead");
+    // The lead leaves the space; linh and an are its members now.
+    const state = await ensureAudienceChat(ops, "Northwind: graph audience", 42, ["linh", "an"]);
+    expect(state).toMatchObject({ chatId: 43, created: true, replaced: { chatId: 42, createdBy: "lead" } });
+    const made = chats.get(43)!;
+    expect(made.creator).toBe("ops");
+    expect([...made.people].sort()).toEqual(["an", "linh", "ops"]);
+    // The documents written next name chat:43, which neither the lead nor gone is in.
+    const docs = spaceDocs({ ...data(), space: { ...data().space, chatId: state.chatId } });
+    expect(new Set(docs.flatMap((d) => d.audience))).toEqual(new Set(["chat:43"]));
+    // And from then on a removal through the member route works: the ops identity is the creator.
+    expect(await setChatMember(ops, 43, "linh", false)).toBe("synced");
+    expect(made.people.has("linh")).toBe(false);
+    // A person's session still cannot take others out of the ops identity's chat.
+    expect(await setChatMember({ hub: as("lead"), login: "lead" }, 43, "an", false)).toBe("not-revoked");
+  });
+
+  it("a route-made chat, a member removed, then kg:sync: the removed member is out", async () => {
+    const { ops, chats } = fakeChatHub(["linh", "gone"], "lead");
+    expect(await setChatMember(ops, 42, "gone", false)).toBe("not-revoked");
+    const state = await ensureAudienceChat(ops, "t", 42, ["linh"]);
+    expect([...chats.get(state.chatId)!.people].sort()).toEqual(["linh", "ops"]);
+    const again = await ensureAudienceChat(ops, "t", state.chatId, ["linh"]);
+    expect(again).toMatchObject({ chatId: state.chatId, created: false, reconciled: { notRevoked: [] } });
   });
 });
