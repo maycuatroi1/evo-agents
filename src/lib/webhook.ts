@@ -1,9 +1,11 @@
 import { verify } from "./hmac";
-import type { EventBus, HubEvent } from "./events";
+import type { HubEvent } from "./events";
+import type { Publisher } from "./deliveries";
 
 export interface WebhookDeps {
   secret: string;
-  bus: EventBus;
+  /** The in-process bus in a test; the stored, notified deliveries in the app (./deliveries). */
+  bus: Publisher;
   now?: () => number;
 }
 
@@ -25,6 +27,9 @@ export async function receiveWebhook(req: Request, deps: WebhookDeps): Promise<R
   } catch {
     return Response.json({ error: "bad body" }, { status: 400 });
   }
-  const fresh = deps.bus.publish(event, now * 1000);
+  if (!event || typeof event !== "object" || (typeof event.id !== "string" && typeof event.id !== "number") || typeof event.event !== "string") {
+    return Response.json({ error: "bad body" }, { status: 400 });
+  }
+  const fresh = await deps.bus.publish(event, now * 1000);
   return Response.json({ ok: true, duplicate: !fresh });
 }

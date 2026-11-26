@@ -1,0 +1,38 @@
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { db } from "@/db/client";
+import { crewRuntimeFor } from "@/lib/crew/campaign";
+import { CrewError } from "@/lib/crew/runtime";
+import { guardCampaign } from "@/lib/guard";
+import { hubAs } from "@/lib/hub-as";
+
+// A run of the campaign's crew, as AG-UI's RunAgentInput asks for one: `resume` answers the interrupts the last run
+// ended with (an angle under the mark, a prompt the DLP policy blocked, the final approval). The run's events go to
+// the thread's stream; this answers the run id and the crew's status once the ready tasks are dispatched.
+const Body = z.object({
+  threadId: z.string().optional(),
+  runId: z.string().trim().min(1).max(100).optional(),
+  resume: z
+    .array(z.object({ interruptId: z.string().min(1).max(200), status: z.enum(["resolved", "cancelled"]), payload: z.unknown().optional() }))
+    .max(50)
+    .optional(),
+});
+
+export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
+  const guard = await guardCampaign(req, (await ctx.params).id, "member");
+  if (!guard.ok) return guard.response;
+  const parsed = Body.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) return NextResponse.json({ error: "bad request" }, { status: 400 });
+  if (!guard.campaign.hubProject) {
+    return NextResponse.json({ error: "this space has no hub project, so the crew cannot run" }, { status: 409 });
+  }
+  const { threadId, runtime } = await crewRuntimeFor(db(), guard.campaign, hubAs(guard.session.token));
+  if (parsed.data.threadId && parsed.data.threadId !== threadId) return NextResponse.json({ error: "not this campaign's thread" }, { status: 400 });
+  try {
+    const out = await runtime.start({ runId: parsed.data.runId, resume: parsed.data.resume });
+    return NextResponse.json({ threadId, ...out });
+  } catch (e) {
+    if (e instanceof CrewError) return NextResponse.json({ error: e.message }, { status: e.status });
+    throw e;
+  }
+}

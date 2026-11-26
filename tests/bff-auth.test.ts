@@ -84,6 +84,13 @@ describe("same-origin proxy", () => {
     expect(checkProxy(req("POST", { origin: "https://evil.test" }), ["projects", "p1", "task-runs"], "")).toMatchObject({ ok: false, status: 403 });
     expect(checkProxy(req("POST", { origin: "https://app.test" }), ["projects", "p1", "task-runs"], "")).toMatchObject({ ok: true });
   });
+  it("passes a run's events and cancel, and reads a crew's agent profiles but never writes them", () => {
+    expect(checkProxy(req("GET"), ["projects", "p1", "runs", "9", "events"], "?after=3")).toMatchObject({ ok: true, path: "/v1/projects/p1/runs/9/events?after=3" });
+    expect(checkProxy(req("POST", { origin: "https://app.test" }), ["projects", "p1", "runs", "9", "cancel"], "")).toMatchObject({ ok: true });
+    expect(checkProxy(req("GET"), ["projects", "p1", "agents", "lumen-lead"], "")).toMatchObject({ ok: true });
+    expect(checkProxy(req("PATCH", { origin: "https://app.test" }), ["projects", "p1", "agents", "lumen-lead"], "")).toMatchObject({ ok: false, status: 405 });
+    expect(checkProxy(req("POST", { origin: "https://app.test" }), ["projects", "p1", "agents"], "")).toMatchObject({ ok: false, status: 405 });
+  });
 });
 
 describe("SSE paths", () => {

@@ -1,0 +1,12 @@
+{
+  "models": [],
+  "roles": {
+    "lead": { "instructions": "Plan in the order of the in-house SOP: brief, brand and compliance reviews, then copy and visuals, then the final clearance and production." },
+    "compliance": { "instructions": "The brands of this preset are financial: every rate, fee, promotion and comparison needs its condition and disclosure." },
+    "copywriter": { "instructions": "Write in Vietnamese unless the brief says otherwise; give an English gloss of each headline." }
+  },
+  "brands": {
+    "msb": { "roles": { "brand_guardian": { "instructions": "Keep the maritime bank's voice: trusted and approachable, never boastful." } } },
+    "tnex": { "roles": { "copywriter": { "instructions": "TNEX speaks to young digital customers: short, playful, mobile-first." } } }
+  }
+}

@@ -1,0 +1,89 @@
+import path from "node:path";
+import { asc, eq } from "drizzle-orm";
+import type { Db } from "@/db/client";
+import { creativeSteps, spaces } from "@/db/schema";
+import { claimSync, ensureThread, pgThreadStore } from "../agui/store";
+import { loadBrain } from "../brain/store";
+import { CREATE_STEPS } from "../create/flow";
+import { angleTotal, type Campaign } from "../create/store";
+import type { HubCall } from "../dlp";
+import { loadPreset } from "../presets/loader";
+import { reviewOf } from "../review/store";
+import { crewOf, type CrewMember } from "./profiles";
+import type { CrewPreset } from "./roles";
+import { CrewRuntime, initialCrewInternal, initialCrewState, type CampaignFacts, type CrewInternal, type CrewState } from "./runtime";
+
+// The crew runtime of one campaign, wired to the app: its thread on Postgres, the campaign's facts from the
+// workspace's tables, and the hub as the signed-in person.
+
+const presets = new Map<string, Promise<CrewPreset | null>>();
+
+/** The crew preset of the space's preset, read once per process; none when the preset is not on this machine. */
+function crewPreset(presetId: string | null): Promise<CrewPreset | null> {
+  if (!presetId || !/^[a-z0-9][a-z0-9-]{0,59}$/.test(presetId)) return Promise.resolve(null);
+  let p = presets.get(presetId);
+  if (!p) {
+    p = loadPreset(path.resolve("presets", presetId))
+      .then((x) => x.crew)
+      .catch(() => null);
+    presets.set(presetId, p);
+  }
+  return p;
+}
+
+export async function crewOfSpace(db: Db, spaceId: string): Promise<{ crew: CrewMember[]; space: { id: string; slug: string; name: string } }> {
+  const [space] = await db.select({ id: spaces.id, slug: spaces.slug, name: spaces.name, presetId: spaces.presetId }).from(spaces).where(eq(spaces.id, spaceId));
+  if (!space) throw new Error(`no space ${spaceId}`);
+  return { crew: crewOf(space, (await crewPreset(space.presetId)) ?? undefined), space };
+}
+
+/** The brief the prompts carry: the first steps of the C.R.E.A.T.E flow, as text. */
+export async function briefOf(db: Db, campaign: Campaign): Promise<string> {
+  const rows = await db
+    .select({ step: creativeSteps.step, payload: creativeSteps.payload })
+    .from(creativeSteps)
+    .where(eq(creativeSteps.campaignId, campaign.id))
+    .orderBy(asc(creativeSteps.step));
+  const parts = [`SOP: ${campaign.sop}`];
+  for (const s of CREATE_STEPS) {
+    const row = rows.find((r) => r.step === s.key);
+    if (!row) continue;
+    const text = Object.entries(row.payload)
+      .map(([k, v]) => (typeof v === "string" ? (v.trim() ? `${k}: ${v.trim()}` : "") : v && typeof v === "object" ? `${k}: ${JSON.stringify(v)}` : ""))
+      .filter(Boolean)
+      .join("\n");
+    if (text) parts.push(`### ${s.label}\n${text}`);
+  }
+  return parts.join("\n\n");
+}
+
+export function campaignFacts(db: Db, campaign: Campaign, hub: HubCall): CampaignFacts {
+  return {
+    angleTotal: () => angleTotal(db, campaign.id),
+    brief: () => briefOf(db, campaign),
+    brain: async () => {
+      const [space] = await db.select({ id: spaces.id, name: spaces.name }).from(spaces).where(eq(spaces.id, campaign.spaceId));
+      return loadBrain(db, space!);
+    },
+    gates: async () => (await reviewOf(db, campaign, hub, { inspect: true })).gates,
+  };
+}
+
+/** The campaign's thread, made on first use, and its runtime as the caller. */
+export async function crewRuntimeFor(db: Db, campaign: Campaign, hub: HubCall) {
+  const { crew } = await crewOfSpace(db, campaign.spaceId);
+  const thread = await ensureThread(
+    db,
+    { id: campaign.id, spaceId: campaign.spaceId },
+    () => initialCrewState({ id: campaign.id, title: campaign.title, sop: campaign.sop }, crew),
+    initialCrewInternal,
+  );
+  const store = pgThreadStore<CrewState, CrewInternal>(db, thread.id);
+  const runtime = new CrewRuntime({ store, hub, project: campaign.hubProject ?? "", crew, facts: campaignFacts(db, campaign, hub) });
+  return { threadId: thread.id, runtime, store };
+}
+
+/** One look at the hub's runs of the thread, by whichever viewer's replica claims it first. */
+export async function syncIfDue(db: Db, threadId: string, runtime: CrewRuntime): Promise<void> {
+  if (await claimSync(db, threadId)) await runtime.sync();
+}
