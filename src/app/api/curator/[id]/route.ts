@@ -10,7 +10,7 @@ import { syncBrain } from "@/lib/brain/sync";
 import { memberId } from "@/lib/create/store";
 import { handleOf } from "@/lib/crew/profiles";
 import { CURATOR_DEFAULT } from "@/lib/crew/roles";
-import { applyAgentLines, revertAgentLines } from "@/lib/curator/agents";
+import { applyAgentLines, compensate, keptOf, named, revertAgentLines } from "@/lib/curator/agents";
 import { addedTerms, brainWithout, brainWithUpdate, leadershipBlock, templateReverts, templateUpdates } from "@/lib/curator/apply";
 import { withEvidence } from "@/lib/curator/history";
 import { clusterSignals, nextStrategy, proposeUpdate, refusal, replayTask, sandboxReplay, type Applied, type CycleAction, type Replay } from "@/lib/curator/loop";
@@ -163,11 +163,16 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   // approve: the claim of the cycle and the writes are one transaction, so two managers cannot apply it twice and a
   // failed write leaves the cycle open. The brain is read under the space's brain lock inside it, so an admin's edit
   // or a sync pull that lands meanwhile is built on, not written over. The agents' instructions change on the hub
-  // last, inside it: a refusal there puts back what it changed and rolls the rest back.
+  // last, inside it: a refusal there puts back what it changed and rolls the rest back, and when the commit itself
+  // fails the hub changes are put back too, so the hub never keeps a change the cycle does not record. An agent the
+  // hub keeps for its admins (a 403) is left out and named, and the rest applies.
   const proposal = cycle.proposal!;
   const lines = proposal.agents ?? [];
   const hub = space.hubProject && lines.length ? hubAs(session.token) : null;
   let refused: string | null = null;
+  let needAdmin: string[] = [];
+  const changed: Applied["agents"] = [];
+  let unsaved: string[] | null = null;
   const done = await d
     .transaction(async (tx) => {
       const day = new Date().toISOString().slice(0, 10);
@@ -194,30 +199,52 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
       }
       if (hub && space.hubProject) {
         try {
-          applied.agents = await applyAgentLines(hub, space.hubProject, space.slug, lines);
+          const out = await applyAgentLines(hub, space.hubProject, space.slug, lines, (a) => changed.push(a));
+          applied.agents = out.agents;
+          needAdmin = out.needAdmin;
         } catch (e) {
-          refused = e instanceof Error ? e.message : "the hub refused the agents' update";
+          // applyAgentLines put its changes back already; what it could not is named.
+          changed.length = 0;
+          const kept = keptOf(e);
+          refused = `${e instanceof Error ? e.message : "the hub refused the agents' update"}: nothing was applied${kept.length ? `, but ${named(kept)} kept the Curator's lines on the hub` : ""}`;
           throw e;
         }
         if (applied.agents.length) await tx.update(curatorCycles).set({ applied }).where(eq(curatorCycles.id, cycle.id));
       }
       return { claimed: { ...claimed, applied }, brain, updates };
     })
-    .catch((e) => {
-      // A template saved its next version meanwhile, or the hub refused an agent: nothing was written, the cycle
-      // stays open.
-      if (isUniqueViolation(e) || refused) return null;
+    .catch(async (e) => {
+      // A template saved its next version meanwhile, the hub refused an agent, or the commit failed after the hub
+      // changed (those changes are put back): nothing was written, the cycle stays open.
+      if (refused) return null;
+      if (changed.length && hub && space.hubProject) {
+        unsaved = await compensate(hub, space.hubProject, changed, "before");
+        return null;
+      }
+      if (isUniqueViolation(e)) return null;
       throw e;
     });
-  if (refused) return NextResponse.json({ error: `${refused}: nothing was applied`, hub_status: 502 }, { status: 502 });
+  if (refused) return NextResponse.json({ error: refused, hub_status: 502 }, { status: 502 });
+  if (unsaved) {
+    const kept: string[] = unsaved;
+    const error = `the approval could not be saved: nothing was applied${kept.length ? `, but ${named(kept)} kept the Curator's lines on the hub` : ""}`;
+    return NextResponse.json({ error }, { status: 500 });
+  }
   if (!done) return moved();
   const { claimed: row, brain, updates } = done;
   const sync = await pushBrain(d, session.token, space, brain);
+  const skipped =
+    lines.length && !space.hubProject
+      ? "the space has no hub project: the agents' instructions stay as they are"
+      : needAdmin.length
+        ? `only an admin of the hub project can change ${named(needAdmin)}: their instructions stay as they are, the rest was applied`
+        : null;
   return NextResponse.json({
     ...row,
     templates: updates.map((u) => ({ slug: u.slug, version: u.version })),
     agents: row.applied.agents.map((a) => a.handle),
-    ...(lines.length && !space.hubProject ? { agentsSkipped: "the space has no hub project: the agents' instructions stay as they are" } : {}),
+    ...(skipped ? { agentsSkipped: skipped } : {}),
+    ...(needAdmin.length ? { needAdmin } : {}),
     sync,
   });
 }
@@ -235,6 +262,8 @@ async function revert(
   const applied = cycle.applied!;
   const hub = space.hubProject && applied.agents.length ? hubAs(token) : null;
   let refused: string | null = null;
+  const changed: Applied["agents"] = [];
+  let unsaved: string[] | null = null;
   const done = await d
     .transaction(async (tx) => {
       const [claimed] = await tx
@@ -250,23 +279,52 @@ async function revert(
       if (back.length) {
         await tx.insert(popPrompts).values(back.map((u) => ({ spaceId: space.id, ...u, note: "Curator undo", createdBy: me })));
       }
-      let agents = { reverted: [] as string[], left: [] as string[] };
+      let agents = { reverted: [] as string[], left: [] as string[], needAdmin: [] as string[] };
       if (hub && space.hubProject) {
         try {
-          agents = await revertAgentLines(hub, space.hubProject, applied.agents);
+          agents = await revertAgentLines(hub, space.hubProject, applied.agents, (a) => changed.push(a));
         } catch (e) {
-          refused = e instanceof Error ? e.message : "the hub refused the agents' undo";
+          // revertAgentLines gave the agents it had put back the approval's text again; what it could not is named.
+          changed.length = 0;
+          const kept = keptOf(e);
+          refused = `${e instanceof Error ? e.message : "the hub refused the agents' undo"}: nothing was undone${kept.length ? `, but ${named(kept)} lost the Curator's lines on the hub` : ""}`;
           throw e;
         }
       }
-      return { claimed, brain, templates: back.map((b) => ({ slug: b.slug, version: b.version })), left: [...left, ...agents.left], agents: agents.reverted };
+      return {
+        claimed,
+        brain,
+        templates: back.map((b) => ({ slug: b.slug, version: b.version })),
+        left: [...left, ...agents.left, ...agents.needAdmin],
+        agents: agents.reverted,
+        needAdmin: agents.needAdmin,
+      };
     })
-    .catch((e) => {
-      if (isUniqueViolation(e) || refused) return null;
+    .catch(async (e) => {
+      if (refused) return null;
+      if (changed.length && hub && space.hubProject) {
+        unsaved = await compensate(hub, space.hubProject, changed, "after");
+        return null;
+      }
+      if (isUniqueViolation(e)) return null;
       throw e;
     });
-  if (refused) return NextResponse.json({ error: `${refused}: nothing was undone`, hub_status: 502 }, { status: 502 });
+  if (refused) return NextResponse.json({ error: refused, hub_status: 502 }, { status: 502 });
+  if (unsaved) {
+    const kept: string[] = unsaved;
+    const error = `the undo could not be saved: nothing was undone${kept.length ? `, but ${named(kept)} lost the Curator's lines on the hub` : ""}`;
+    return NextResponse.json({ error }, { status: 500 });
+  }
   if (!done) return NextResponse.json({ error: "the cycle moved: reload" }, { status: 409 });
   const sync = await pushBrain(d, token, space, done.brain);
-  return NextResponse.json({ ...done.claimed, templates: done.templates, agents: done.agents, left: done.left, sync });
+  return NextResponse.json({
+    ...done.claimed,
+    templates: done.templates,
+    agents: done.agents,
+    left: done.left,
+    ...(done.needAdmin.length
+      ? { needAdmin: done.needAdmin, agentsSkipped: `only an admin of the hub project can change ${named(done.needAdmin)}: they keep the Curator's lines` }
+      : {}),
+    sync,
+  });
 }

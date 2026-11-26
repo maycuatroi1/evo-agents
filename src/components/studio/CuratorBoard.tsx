@@ -109,6 +109,11 @@ function Spark({ trend, label }: { trend: (number | null)[]; label: string }) {
   );
 }
 
+const NEED_ADMIN: Partial<Record<MessageKey, MessageKey>> = {
+  "curator.done.approved": "curator.done.approvedNeedAdmin",
+  "curator.done.reverted": "curator.done.revertedNeedAdmin",
+};
+
 const label = "font-mono text-[11px] tracking-[0.06em] text-ink-3";
 const panel = "rounded-[var(--radius-card)] border border-line bg-panel";
 
@@ -149,8 +154,11 @@ export function CuratorBoard({ spaces }: { spaces: SpaceOption[] }) {
     setMessage("");
     setBusy(true);
     try {
-      await run();
-      setMessage(t(done));
+      const out = (await run()) as { needAdmin?: string[] } | undefined;
+      // Agents the hub keeps for its project admins were left as they are: the message names them.
+      const needAdmin = out?.needAdmin ?? [];
+      const partial = needAdmin.length ? NEED_ADMIN[done] : undefined;
+      setMessage(partial ? t(partial, { agents: needAdmin.map((h) => `@${h}`).join(", ") }) : t(done));
       await load();
     } catch (e) {
       setMessage((e as Error).message);

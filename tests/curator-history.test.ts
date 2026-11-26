@@ -7,7 +7,7 @@ import { Pool } from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import * as schema from "@/db/schema";
 import type { Brain } from "@/lib/brain/document";
-import { applyAgentLines, handlesOf, linesByHandle, revertAgentLines } from "@/lib/curator/agents";
+import { AgentsHalfDone, applyAgentLines, compensate, handlesOf, linesByHandle, revertAgentLines } from "@/lib/curator/agents";
 import { addedTerms, brainWithout, brainWithUpdate, instructionsWith, leadershipBlock, templateReverts, templateUpdates } from "@/lib/curator/apply";
 import {
   agentOfNote,
@@ -319,8 +319,8 @@ describe("the approval and its undo", () => {
     expect(instructionsWith(once, ["Avoid: zero fees forever."])).toBe(once);
   });
 
-  /** A hub of agent profiles that refuses the PATCH of `refuse`. */
-  function profiles(refuse?: string) {
+  /** A hub of agent profiles that refuses the PATCH of `refuse` with `status`; a writer of the project gets a 403. */
+  function profiles(refuse?: string, status = 409) {
     const store = new Map<string, { instructions: string; version: number }>([
       [handlesOf("lumen").copywriter!, { instructions: "Write short copy.", version: 3 }],
       [handlesOf("lumen").visual!, { instructions: "Draw.", version: 1 }],
@@ -331,7 +331,7 @@ describe("the approval and its undo", () => {
       if (!p) return json({ detail: "no such agent" }, 404);
       if (init.method === "GET") return json({ handle, ...p });
       const body = JSON.parse(String(init.body)) as { instructions: string; if_version: number };
-      if (handle === refuse) return json({ detail: "refused" }, 403);
+      if (handle === refuse) return json({ detail: "refused" }, status);
       if (body.if_version !== p.version) return json({ detail: "version moved" }, 409);
       store.set(handle, { instructions: body.instructions, version: p.version + 1 });
       return json({ handle, ...store.get(handle) });
@@ -343,7 +343,8 @@ describe("the approval and its undo", () => {
     const { hub, store } = profiles();
     const lines = [...proposal.agents, { role: "visual" as const, line: "Check the hands." }];
     expect([...linesByHandle("lumen", lines).keys()]).toEqual([handlesOf("lumen").copywriter, handlesOf("lumen").visual]);
-    const applied = await applyAgentLines(hub, "lumen", "lumen", lines);
+    const { agents: applied, needAdmin } = await applyAgentLines(hub, "lumen", "lumen", lines);
+    expect(needAdmin).toEqual([]);
     expect(applied.map((a) => a.handle)).toEqual([handlesOf("lumen").copywriter, handlesOf("lumen").visual]);
     expect(store.get(handlesOf("lumen").copywriter!)!.instructions).toContain("- Avoid: zero fees forever.");
     const patch = hub.mock.calls.find(([, init]) => init.method === "PATCH")!;
@@ -351,16 +352,66 @@ describe("the approval and its undo", () => {
     expect(JSON.parse(String(patch[1].body))).toMatchObject({ if_version: 3 });
     // An admin edits the Visual's instructions meanwhile: the undo keeps that edit and names it.
     store.set(handlesOf("lumen").visual!, { instructions: "Draw. Edited.", version: 9 });
-    expect(await revertAgentLines(hub, "lumen", applied)).toEqual({ reverted: [handlesOf("lumen").copywriter], left: [handlesOf("lumen").visual] });
+    expect(await revertAgentLines(hub, "lumen", applied)).toEqual({ reverted: [handlesOf("lumen").copywriter], left: [handlesOf("lumen").visual], needAdmin: [] });
     expect(store.get(handlesOf("lumen").copywriter!)!.instructions).toBe("Write short copy.");
   });
 
   it("is all or nothing on the hub: a refusal puts back the agents already changed and throws", async () => {
     const { hub, store } = profiles(handlesOf("lumen").visual);
     const lines = [...proposal.agents, { role: "visual" as const, line: "Check the hands." }];
-    await expect(applyAgentLines(hub, "lumen", "lumen", lines)).rejects.toThrow(/refused to update/);
+    const e = await applyAgentLines(hub, "lumen", "lumen", lines).catch((x: unknown) => x);
+    expect(e).toBeInstanceOf(AgentsHalfDone);
+    expect([(e as AgentsHalfDone).message, (e as AgentsHalfDone).kept]).toEqual([`the hub refused to update @${handlesOf("lumen").visual} (409)`, []]);
     expect(store.get(handlesOf("lumen").copywriter!)!.instructions).toBe("Write short copy.");
     expect(store.get(handlesOf("lumen").visual!)!.instructions).toBe("Draw.");
+  });
+
+  it("leaves an agent the hub keeps for its admins out, and changes the rest", async () => {
+    // The Creative Director is a writer on the hub project: the hub answers 403 to an edit of an agent profile.
+    const { hub, store } = profiles(handlesOf("lumen").visual, 403);
+    const lines = [...proposal.agents, { role: "visual" as const, line: "Check the hands." }];
+    const out = await applyAgentLines(hub, "lumen", "lumen", lines);
+    expect(out.agents.map((a) => a.handle)).toEqual([handlesOf("lumen").copywriter]);
+    expect(out.needAdmin).toEqual([handlesOf("lumen").visual]);
+    expect(store.get(handlesOf("lumen").copywriter!)!.instructions).toContain("- Avoid: zero fees forever.");
+    expect(store.get(handlesOf("lumen").visual!)!.instructions).toBe("Draw.");
+  });
+
+  it("undoes all the agents or none: a refusal gives the agents already put back the approval's text again", async () => {
+    const { hub, store } = profiles();
+    const lines = [...proposal.agents, { role: "visual" as const, line: "Check the hands." }];
+    const { agents: applied } = await applyAgentLines(hub, "lumen", "lumen", lines);
+    const after = (h: string) => store.get(h)!.instructions;
+    const wrote = applied.map((a) => after(a.handle));
+    const refusing = vi.fn(async (path: string, init: RequestInit) =>
+      init.method === "PATCH" && path.endsWith(encodeURIComponent(handlesOf("lumen").visual!)) ? json({ detail: "busy" }, 503) : hub(path, init),
+    );
+    const e = await revertAgentLines(refusing, "lumen", applied).catch((x: unknown) => x);
+    expect(e).toBeInstanceOf(AgentsHalfDone);
+    expect((e as AgentsHalfDone).kept).toEqual([]);
+    expect(applied.map((a) => after(a.handle))).toEqual(wrote);
+  });
+
+  it("names the agents it could not put back when the hub refuses that too", async () => {
+    const { hub, store } = profiles();
+    const { agents: applied } = await applyAgentLines(hub, "lumen", "lumen", proposal.agents);
+    let patches = 0;
+    // The first PATCH (the undo) passes, every one after it fails.
+    const flaky = vi.fn(async (path: string, init: RequestInit) => (init.method === "PATCH" && patches++ > 0 ? json({ detail: "down" }, 503) : hub(path, init)));
+    const e = await revertAgentLines(flaky, "lumen", [...applied, { handle: handlesOf("lumen").visual!, before: "Draw.", after: "Draw." }]).catch((x: unknown) => x);
+    expect((e as AgentsHalfDone).kept).toEqual([handlesOf("lumen").copywriter]);
+    expect(store.get(handlesOf("lumen").copywriter!)!.instructions).toBe("Write short copy.");
+  });
+
+  it("puts the hub back when the database cannot record what changed there", async () => {
+    const { hub, store } = profiles();
+    const { agents: applied } = await applyAgentLines(hub, "lumen", "lumen", proposal.agents);
+    expect(await compensate(hub, "lumen", applied, "before")).toEqual([]);
+    expect(store.get(handlesOf("lumen").copywriter!)!.instructions).toBe("Write short copy.");
+    // An admin edited it meanwhile: the edit stays and the agent is named.
+    store.set(handlesOf("lumen").copywriter!, { instructions: "Edited.", version: 7 });
+    expect(await compensate(hub, "lumen", applied, "after")).toEqual([handlesOf("lumen").copywriter]);
+    expect(store.get(handlesOf("lumen").copywriter!)!.instructions).toBe("Edited.");
   });
 
   it("undoes only an approved cycle that kept what it wrote", () => {
@@ -470,7 +521,7 @@ describe.skipIf(!admin)("the Curator's routes on PostgreSQL", () => {
     const before = await loadBrain(db(), space);
     const id = await cycleOf(space.id);
     h.hub = async (path, init) =>
-      init?.method === "PATCH" ? Response.json({ detail: "refused" }, { status: 403 }) : Response.json({ handle: path.split("/").pop(), instructions: "Write.", version: 1 });
+      init?.method === "PATCH" ? Response.json({ detail: "version moved" }, { status: 409 }) : Response.json({ handle: path.split("/").pop(), instructions: "Write.", version: 1 });
     const { POST } = await import("@/app/api/curator/[id]/route");
     const res = await POST(post({ action: "approve" }), ctx({ id }));
     expect(res.status).toBe(502);
@@ -481,6 +532,36 @@ describe.skipIf(!admin)("the Curator's routes on PostgreSQL", () => {
     const versions = await db().select().from(schema.popPrompts).where(eq(schema.popPrompts.spaceId, space.id));
     expect(versions).toHaveLength(1);
     await db().update(schema.curatorCycles).set({ status: "rejected" }).where(eq(schema.curatorCycles.id, id));
+  });
+
+  it("lets a Creative Director who is not a hub admin approve: the agents wait for an admin, the rest applies", async () => {
+    const { loadBrain } = await import("@/lib/brain/store");
+    const space = { id: ids["lumen-hubbed"]!, name: "lumen-hubbed" };
+    const id = await cycleOf(space.id);
+    // A writer of the hub project: it may read the agent profiles, editing one is for the project's admins.
+    const patches: string[] = [];
+    h.hub = async (path, init) => {
+      if (path.includes("/agents/")) {
+        if (init?.method === "PATCH") {
+          patches.push(path);
+          return Response.json({ detail: "only a project admin can do editing" }, { status: 403 });
+        }
+        return Response.json({ handle: path.split("/").pop(), instructions: "Write.", version: 1 });
+      }
+      return Response.json({ detail: "not in this test" }, { status: 503 });
+    };
+    const { POST } = await import("@/app/api/curator/[id]/route");
+    const res = await POST(post({ action: "approve" }), ctx({ id }));
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(patches).toHaveLength(1);
+    expect([body.status, body.agents, body.needAdmin]).toEqual(["approved", [], [handlesOf("lumen-hubbed").copywriter]]);
+    expect(body.agentsSkipped).toMatch(/only an admin of the hub project/);
+    expect(body.applied).toMatchObject({ banned: ["zero fees forever"], agents: [] });
+    expect((await loadBrain(db(), space)).banned.map((b) => b.term)).toContain("zero fees forever");
+    const undo = await POST(post({ action: "revert" }), ctx({ id }));
+    expect(undo.status).toBe(200);
+    expect(patches).toHaveLength(1);
   });
 
   it("asks for another fix: the next strategy, to be replayed before anyone approves it", async () => {
