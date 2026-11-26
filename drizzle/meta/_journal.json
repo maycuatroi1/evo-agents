@@ -43,6 +43,13 @@
       "when": 1795715483112,
       "tag": "0005_agentic_runtime",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795718028264,
+      "tag": "0006_enterprise_graph",
+      "breakpoints": true
     }
   ]
 }

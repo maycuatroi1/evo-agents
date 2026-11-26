@@ -19,6 +19,11 @@
     {"method": "GET", "path": "/v1/projects/{project}/dlp-policy"},
     {"method": "GET", "path": "/v1/x/docs/{project}/documents/{slug}"},
     {"method": "PUT", "path": "/v1/x/docs/{project}/documents/{slug}"},
+    {"method": "POST", "path": "/v1/chats"},
+    {"method": "GET", "path": "/v1/chats/{chat_id}"},
+    {"method": "PUT", "path": "/v1/chats/{chat_id}/people/{login}"},
+    {"method": "DELETE", "path": "/v1/chats/{chat_id}/people/{login}"},
+    {"method": "POST", "path": "/v1/kg/{project}/tools/{tool}"},
     {"method": "GET", "path": "/v1/health"}
   ]
 }

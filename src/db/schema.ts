@@ -49,6 +49,10 @@ export const spaces = pgTable("spaces", {
   brainSyncedHash: text("brain_synced_hash"),
   brainSyncedVersion: integer("brain_synced_version"),
   brainSyncedAt: timestamp("brain_synced_at", { withTimezone: true }),
+  /** The hub group chat whose members are the space's members: `chat:<id>` is the audience of its graph documents. */
+  hubChatId: integer("hub_chat_id"),
+  /** When the space's typed documents were last written to the enterprise graph. */
+  graphSyncedAt: timestamp("graph_synced_at", { withTimezone: true }),
   createdAt: createdAt(),
 });
 
@@ -311,6 +315,27 @@ export const hubDeliveries = pgTable(
     receivedAt: timestamp("received_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("hub_deliveries_received").on(t.receivedAt)],
+);
+
+// The typed documents the app wrote to the enterprise graph (the docs feature of the shared hub project), one row per
+// slug: what it declared, so a sync writes only what changed and the Graph screen knows which links a node declared.
+// `space_id` is null for a document of the whole enterprise (a team member).
+export const kgDocs = pgTable(
+  "kg_docs",
+  {
+    slug: text("slug").primaryKey(),
+    spaceId: uuid("space_id").references(() => spaces.id, { onDelete: "cascade" }),
+    kind: text("kind").notNull(),
+    /** The app row it renders: a campaign, version, review signature, member or the space itself. */
+    entityId: text("entity_id").notNull(),
+    links: jsonb("links").$type<Record<string, string[]>>().notNull().default({}),
+    level: text("level").notNull(),
+    audience: jsonb("audience").$type<string[]>().notNull().default([]),
+    hash: text("hash").notNull(),
+    version: integer("version").notNull(),
+    syncedAt: timestamp("synced_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("kg_docs_space").on(t.spaceId)],
 );
 
 export const spacesRelations = relations(spaces, ({ many }) => ({

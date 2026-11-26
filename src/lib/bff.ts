@@ -8,6 +8,8 @@ const ALLOWED: { path: RegExp; methods?: ReadonlySet<string> }[] = [
   { path: /^\/v1\/me\/chat-agents$/ },
   { path: /^\/v1\/projects\/[a-z0-9][a-z0-9-]*\/(task-runs|runs|dlp\/inspect|dlp-policy|outputs)(\/|$)/ },
   { path: /^\/v1\/projects\/[a-z0-9][a-z0-9-]*\/agents(\/[a-z0-9][a-z0-9-]*)?$/, methods: SAFE_METHODS },
+  // The Graph screen's reads of the enterprise graph, as the signed-in person: the read tools only, never kg_propose.
+  { path: /^\/v1\/kg\/[a-z0-9][a-z0-9-]*\/tools\/kg_(search|context|node|path)$/, methods: new Set(["POST"]) },
 ];
 
 export type Verdict = { ok: true; path: string } | { ok: false; status: number; error: string };
