@@ -32,7 +32,11 @@ export interface TranslatorState {
   lastMessageId: string | null;
   /** Tool calls started and not given a result yet. */
   tools: Record<string, { name: string }>;
-  usage: { inputTokens: number; outputTokens: number; costUsd: number; model: string | null };
+  /** The run's usage from its usage_update events. `costUsd` is the cost they reported (deltas added, each session's
+   * latest running total counted once); `costReported` says whether any reported a cost at all. */
+  usage: { inputTokens: number; outputTokens: number; costUsd: number; model: string | null; costReported?: boolean };
+  /** The latest running total of each session that reports its cost so far (Claude Code), by session id. */
+  sessionCost?: Record<string, number>;
 }
 
 export const FINAL_RUN_STATES = ["done", "failed", "lost", "cancelled"] as const;
@@ -41,6 +45,24 @@ export const isFinal = (s: unknown): s is FinalRunState => FINAL_RUN_STATES.incl
 
 export function freshTranslator(): TranslatorState {
   return { started: false, ended: false, open: null, lastMessageId: null, tools: {}, usage: { inputTokens: 0, outputTokens: 0, costUsd: 0, model: null } };
+}
+
+/** What one usage report adds to its run's cost, in USD; null when it reports no cost. Claude Code reports the
+ * session's cost so far with its turn (the body names the session or carries `numTurns`), so the report adds its step
+ * from the session's last total; opencode reports each step's own cost, which adds as it is. The hub's own ledger
+ * (`spend` of GET .../runs/{id}) takes the run's share of a session the run went on in, and wins where it is read. */
+function costStep(body: Record<string, unknown>, st: TranslatorState): number | null {
+  const cost = obj(body.cost);
+  const amount = typeof cost.amount === "number" && Number.isFinite(cost.amount) ? cost.amount : null;
+  if (amount === null) return null;
+  const total = typeof body.session_id === "string" || typeof body.numTurns === "number" || body.models !== undefined;
+  if (!total) return amount;
+  const key = typeof body.session_id === "string" ? body.session_id : "";
+  const seen = (st.sessionCost ??= {});
+  const before = seen[key] ?? 0;
+  seen[key] = amount;
+  // A total under the one before opens a process that started again from 0: all of it is new.
+  return amount >= before ? amount - before : amount;
 }
 
 export const subagentRunId = (runId: number) => `hub-run-${runId}`;
@@ -201,18 +223,23 @@ export function translate(ev: AcpEvent, ctx: RunContext, st: TranslatorState): O
       break;
 
     case "usage_update": {
+      // A worker's usage report (evo_agents/worker/runtimes/common.py::usage_update): `usage` holds the tokens and
+      // `cost` is `{ amount, currency: "USD" }`, absent when the runtime reported none.
       const usage = obj(body.usage);
-      const inputTokens = num(usage.input_tokens);
-      const outputTokens = num(usage.output_tokens);
-      const costUsd = num(usage.total_cost_usd ?? usage.cost_usd ?? body.cost_usd);
+      const inputTokens = num(usage.input_tokens ?? usage.input);
+      const outputTokens = num(usage.output_tokens ?? usage.output);
+      const costUsd = costStep(body, st);
       st.usage.inputTokens += inputTokens;
       st.usage.outputTokens += outputTokens;
-      st.usage.costUsd += costUsd;
+      if (costUsd !== null) {
+        st.usage.costUsd = Math.round((st.usage.costUsd + costUsd) * 1e6) / 1e6;
+        st.usage.costReported = true;
+      }
       st.usage.model = str(body.model) ?? st.usage.model;
       out.push({
         type: EventType.CUSTOM,
         name: "evo.usage",
-        value: { agent: ctx.agent, runId: ctx.runId, model: str(body.model) ?? null, inputTokens, outputTokens, costUsd },
+        value: { agent: ctx.agent, runId: ctx.runId, model: str(body.model) ?? null, inputTokens, outputTokens, costUsd: costUsd ?? 0, costReported: costUsd !== null },
         subagentRunId: sub,
       });
       break;

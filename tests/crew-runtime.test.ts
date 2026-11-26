@@ -6,9 +6,9 @@ import { GATES, type GateResult } from "@/lib/review/gates";
 import { planCampaign, validatePlan, readyTasks, downstream } from "@/lib/crew/plan";
 import { crewOf, profilePatch, syncCrew } from "@/lib/crew/profiles";
 import { CrewPresetSchema } from "@/lib/crew/roles";
-import { CrewRuntime, initialCrewInternal, initialCrewState, spentOf, type CampaignFacts, type CrewInternal, type CrewState } from "@/lib/crew/runtime";
+import { CrewRuntime, TRACE_TRIES, initialCrewInternal, initialCrewState, spentOf, type CampaignFacts, type CrewInternal, type CrewState } from "@/lib/crew/runtime";
 import { freshTranslator } from "@/lib/agui/translate";
-import { agentDetail, crewTimeline, foldCrewEvents } from "@/lib/crew/timeline";
+import { agentDetail, crewSummary, crewTimeline, foldCrewEvents } from "@/lib/crew/timeline";
 
 // The crew runtime against a thread in memory and a hub that is a fake: no request leaves the test.
 
@@ -39,6 +39,8 @@ interface FakeRun {
   state: string;
   output: string | null;
   events: { seq: number; at: string; kind: string; body: Record<string, unknown> }[];
+  /** The hub's ledger of what the run spent (Run `spend.cost_usd`); null before its first usage report. */
+  spendUsd: number | null;
 }
 
 /** The hub's routes the crew calls, in memory. */
@@ -53,6 +55,8 @@ class FakeHub {
   pageSize = Infinity; // events of one page of GET .../events
   /** The hub takes a message for a run only while it is queued or held: here, when this says so. */
   takesMessages = false;
+  /** How many more GET .../tool-stats answer 503. */
+  traceFailures = 0;
 
   call = async (path: string, init: RequestInit): Promise<Response> => {
     const method = init.method ?? "GET";
@@ -71,7 +75,7 @@ class FakeHub {
       await new Promise((r) => setTimeout(r, 5));
       this.inFlight -= 1;
       const id = this.next++;
-      const run: FakeRun = { id, task: 800 + id, body, state: "running", output: null, events: [{ seq: 1, at: "2026-11-20T10:00:00Z", kind: "state", body: { from: "queued", to: "running" } }] };
+      const run: FakeRun = { id, task: 800 + id, body, state: "running", output: null, spendUsd: null, events: [{ seq: 1, at: "2026-11-20T10:00:00Z", kind: "state", body: { from: "queued", to: "running" } }] };
       this.runs.set(id, run);
       return Response.json({ task_id: run.task, run_id: id, attempt: 1, state: "queued", output: null });
     }
@@ -97,6 +101,10 @@ class FakeHub {
     }
     m = path.match(/^\/v1\/projects\/lumen-studio\/runs\/(\d+)\/tool-stats$/);
     if (m) {
+      if (this.traceFailures > 0) {
+        this.traceFailures -= 1;
+        return Response.json({ error: "unavailable" }, { status: 503 });
+      }
       const run = this.runs.get(Number(m[1]))!;
       const ended = run.state !== "running";
       return Response.json({ run_id: run.id, tools: ended ? [{ "gen_ai.tool.name": "Read", calls: 3, errors: 1, duration_ms: 40 }] : [] });
@@ -108,11 +116,17 @@ class FakeHub {
     }
     m = path.match(/^\/v1\/projects\/lumen-studio\/runs\/(\d+)$/);
     if (m) {
+      // GET /v1/projects/{p}/runs/{id}: `spend` is the hub's ledger (runs/models/spend.py RunSpend), up to date while
+      // the run goes on; `usage` is what the worker reported with the run's end.
+      const run = this.runs.get(Number(m[1]))!;
+      const ended = run.state !== "running";
       return Response.json({
-        id: Number(m[1]),
-        usage: { input_tokens: 1000, output_tokens: 200, gateway: { total_cost_usd: 0.25 } },
+        id: run.id,
+        state: run.state,
+        usage: ended ? { input_tokens: 1000, output_tokens: 200 } : null,
+        spend: run.spendUsd === null ? null : { cost_usd: run.spendUsd, reported_usd: run.spendUsd, estimated_usd: null, models: [], sessions: 1 },
         started_at: "2026-11-20T10:00:00Z",
-        finished_at: "2026-11-20T10:01:30Z",
+        finished_at: ended ? "2026-11-20T10:01:30Z" : null,
       });
     }
     return Response.json({ error: "no route" }, { status: 404 });
@@ -128,6 +142,7 @@ class FakeHub {
     );
     run.state = state;
     run.output = state === "done" ? output : null;
+    run.spendUsd ??= 0.25;
   }
 
   running(): FakeRun[] {
@@ -355,10 +370,11 @@ describe("the crew runtime", () => {
     expect(t.mem.log.filter((e) => e.type === EventType.SUBAGENT_ERROR).map((e) => (e as { code?: string }).code)).toEqual(["cancelled", "cancelled"]);
     expect(t.mem.log.at(-1)).toMatchObject({ type: EventType.RUN_FINISHED, outcome: { type: "cancelled" } });
     expect(t.mem.state().tasks["brand-review"]!.status).toBe("stopped");
-    // The cancelled runs' late events add nothing to the thread.
+    // The cancelled runs' late events add nothing to the thread; only their trace reaches their agents' state.
     const n = t.mem.log.length;
     await t.runtime.sync();
-    expect(t.mem.log.length).toBe(n);
+    expect(types(t.mem.log.slice(n)).every((x) => x === EventType.STATE_DELTA)).toBe(true);
+    expect(t.mem.state().agents.brand_guardian!.traced).toEqual([2]);
 
     const { status } = await t.runtime.resume();
     expect(status).toBe("running");
@@ -392,7 +408,10 @@ describe("the crew runtime", () => {
     expect(s.agents.visual).toMatchObject({ costUsd: 0.5, durationMs: 180_000 });
     expect(s.agents.visual!.runs).toHaveLength(2);
     expect(s.tasks.brief).toMatchObject({ costUsd: 0.25, durationMs: 90_000, output: "output of run 1", brain: { passed: true } });
-    expect(spentOf({ usage: { total_cost_usd: 0.1 }, leased_at: "2026-11-20T10:00:00Z", finished_at: "2026-11-20T10:00:10Z" }, freshTranslator())).toEqual({ costUsd: 0.1, durationMs: 10_000, tokens: null });
+    expect(spentOf({ usage: { total_cost_usd: 0.1 }, leased_at: "2026-11-20T10:00:00Z", finished_at: "2026-11-20T10:00:10Z" }, freshTranslator())).toEqual({ costUsd: 0.1, known: true, durationMs: 10_000, tokens: null });
+    // The hub's ledger wins over what the worker reported with the end; nothing reported is not a known 0.
+    expect(spentOf({ spend: { cost_usd: 0.3 }, usage: { total_cost_usd: 0.9 } }, freshTranslator())).toMatchObject({ costUsd: 0.3, known: true });
+    expect(spentOf({ spend: null, usage: null }, freshTranslator())).toMatchObject({ costUsd: 0, known: false });
   });
 
   it("ends a run in the thread only once its last page of events is read", async () => {
@@ -424,10 +443,10 @@ describe("the crew runtime", () => {
 });
 
 describe("the crew's cost cap, messages and trace", () => {
-  it("stops the crew when what it spent reaches the run's cap, and a resume starts a new budget", async () => {
+  it("stops the crew when what it spent reaches the campaign's cap, and a resume does not reset it", async () => {
     const t = setup({ capUsd: 0.6 });
     await t.runtime.start();
-    expect(t.mem.state().crew).toMatchObject({ capUsd: 0.6, spentUsd: 0 });
+    expect(t.mem.state().crew).toMatchObject({ capUsd: 0.6, spentUsd: 0, costKnown: false });
     t.hub.finish(1);
     await t.runtime.sync();
     t.hub.finish(2);
@@ -437,21 +456,59 @@ describe("the crew's cost cap, messages and trace", () => {
     expect(t.mem.state().crew).toMatchObject({ status: "stopped", stopReason: "cost_cap", spentUsd: 0.75 });
     expect(t.mem.log.find((e) => e.type === EventType.RUN_ERROR)).toMatchObject({ code: "cost_cap", message: expect.stringContaining("0.60 USD") });
     expect(t.hub.dispatchedTasks()).toEqual(["brief", "brand-review", "compliance-review"]);
-    await t.runtime.resume();
-    expect(t.mem.state().crew).toMatchObject({ status: "running", spentUsd: 0, stopReason: null });
-    expect(t.hub.dispatchedTasks().length).toBeGreaterThan(3);
+    await expect(t.runtime.resume()).rejects.toMatchObject({ status: 409 });
+    expect(t.mem.state().crew).toMatchObject({ status: "stopped", spentUsd: 0.75, stopReason: "cost_cap" });
+    expect(t.hub.dispatchedTasks()).toHaveLength(3);
+    expect(crewSummary(t.mem.state())).toMatchObject({ action: null, costKnown: true });
     lifecycle(t.mem.log);
   });
 
-  it("counts a run's usage against the cap as it comes and cancels what runs once it is reached", async () => {
+  it("carries what the crew spent across a stop and a resume", async () => {
+    const t = setup({ capUsd: 2 });
+    await t.runtime.start();
+    t.hub.finish(1);
+    await t.runtime.sync();
+    await t.runtime.stop();
+    expect(t.mem.state().crew.spentUsd).toBe(0.25);
+    await t.runtime.resume();
+    expect(t.mem.state().crew).toMatchObject({ status: "running", spentUsd: 0.25, stopReason: null });
+  });
+
+  it("counts a running run's spend from the hub's ledger against the cap and cancels what runs once it is reached", async () => {
     const t = setup({ capUsd: 0.5 });
     await t.runtime.start();
     const run = t.hub.runs.get(1)!;
-    run.events.push({ seq: run.events.length + 1, at: "2026-11-20T10:00:10Z", kind: "usage_update", body: { usage: { total_cost_usd: 0.7 } } });
+    // A Claude Code usage report as the worker sends it (evo_agents/worker/runtimes/common.py::usage_update), and the
+    // hub's ledger of the run (its own share of the session).
+    run.events.push({
+      seq: run.events.length + 1,
+      at: "2026-11-20T10:00:10Z",
+      kind: "usage_update",
+      body: { usage: { input_tokens: 900, output_tokens: 120 }, cost: { amount: 0.9, currency: "USD" }, numTurns: 1, durationMs: 9000, session_id: "s-1" },
+    });
+    run.spendUsd = 0.7;
     await t.runtime.sync();
-    expect(t.mem.state().crew).toMatchObject({ status: "stopped", stopReason: "cost_cap", spentUsd: 0.7 });
+    expect(t.mem.state().crew).toMatchObject({ status: "stopped", stopReason: "cost_cap", spentUsd: 0.7, costKnown: true });
+    expect(t.mem.state().agents.lead).toMatchObject({ costUsd: 0.7 });
     expect(t.hub.calls.filter((c) => c.path.endsWith("/cancel")).map((c) => c.path)).toEqual(["/v1/projects/lumen-studio/runs/1/cancel"]);
+    // The cancelled run's final spend and trace are read on the next sync.
+    run.spendUsd = 0.72;
+    await t.runtime.sync();
+    expect(t.mem.state().crew.spentUsd).toBe(0.72);
+    expect(t.mem.state().agents.lead).toMatchObject({ costUsd: 0.72, traced: [1] });
     lifecycle(t.mem.log);
+  });
+
+  it("counts the cost the usage events report when the hub's run gives no spend", async () => {
+    const t = setup({ capUsd: 0.5 });
+    await t.runtime.start();
+    const run = t.hub.runs.get(1)!;
+    // opencode reports each step's own cost.
+    for (const amount of [0.2, 0.35]) {
+      run.events.push({ seq: run.events.length + 1, at: "2026-11-20T10:00:10Z", kind: "usage_update", body: { usage: { input: 10, output: 5 }, cost: { amount, currency: "USD" }, reason: "stop" } });
+    }
+    await t.runtime.sync();
+    expect(t.mem.state().crew).toMatchObject({ status: "stopped", stopReason: "cost_cap", spentUsd: 0.55, costKnown: true });
   });
 
   it("puts a person's message in the thread and in the agent's next prompt, through DLP", async () => {
@@ -501,6 +558,34 @@ describe("the crew's cost cap, messages and trace", () => {
     expect(lead.tools).toEqual({ Read: { calls: 3, errors: 1 } });
     expect(lead.traced).toEqual([1]);
     expect(t.mem.state().agents.visual!.tools).toEqual({ Read: { calls: 6, errors: 2 } });
+  });
+
+  it("reads a trace that failed again on the next syncs, and marks the counts partial until it is in", async () => {
+    const t = setup();
+    await t.runtime.start();
+    t.hub.traceFailures = 1;
+    t.hub.finish(1);
+    await t.runtime.sync();
+    const initial = initialCrewState({ id: "c-1", title: "Spring", sop: "key-visual" }, crew);
+    const fold = () => foldCrewEvents([{ type: EventType.STATE_SNAPSHOT, snapshot: initial }, ...t.mem.log]);
+    expect(t.mem.state().agents.lead!.traced).toBeUndefined();
+    expect(agentDetail(fold(), "lead", Date.now())!.toolsPartial).toBe(true);
+    await t.runtime.sync();
+    expect(t.mem.state().agents.lead).toMatchObject({ tools: { Read: { calls: 3, errors: 1 } }, traced: [1] });
+    expect(agentDetail(fold(), "lead", Date.now())!.toolsPartial).toBe(false);
+  });
+
+  it("gives up on a trace after a few failed tries, and the counts stay partial", async () => {
+    const t = setup();
+    await t.runtime.start();
+    t.hub.traceFailures = TRACE_TRIES;
+    t.hub.finish(1);
+    for (let n = 0; n < TRACE_TRIES + 1; n++) await t.runtime.sync();
+    const calls = t.hub.calls.filter((c) => c.path === "/v1/projects/lumen-studio/runs/1/tool-stats").length;
+    expect(calls).toBe(TRACE_TRIES);
+    expect(t.mem.state().agents.lead!.traced).toBeUndefined();
+    const initial = initialCrewState({ id: "c-1", title: "Spring", sop: "key-visual" }, crew);
+    expect(agentDetail(foldCrewEvents([{ type: EventType.STATE_SNAPSHOT, snapshot: initial }, ...t.mem.log]), "lead", Date.now())!.toolsPartial).toBe(true);
   });
 
   it("gives the crew screen its figures from the thread's log", async () => {

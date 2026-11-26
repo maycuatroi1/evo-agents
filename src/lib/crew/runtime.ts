@@ -68,10 +68,13 @@ export type CrewState = {
     status: CrewStatus;
     runId: string | null;
     runs: number;
-    /** The most the current run of the crew may spend, in USD; null: no cap. */
+    /** The most the crew may spend on the campaign, in USD, over all its runs and resumes; null: no cap. */
     capUsd?: number | null;
-    /** What the current run spent so far: the usage its hub runs reported, then each ended run's own cost. */
+    /** What the crew spent on the campaign so far, over all its runs and resumes: each hub run's spend as the hub's
+     * ledger keeps it while the run goes on (else the cost its usage events reported), then its final figure. */
     spentUsd?: number;
+    /** Whether any hub run of the crew reported a cost: until one does, `spentUsd` 0 means unknown, not free. */
+    costKnown?: boolean;
     /** Why the runtime stopped the crew itself. */
     stopReason?: "cost_cap" | null;
   };
@@ -83,7 +86,26 @@ export type CrewState = {
   notes?: CrewNote[];
 };
 
-export type RunTrack = { cursor: number; tr: TranslatorState; task: string; taskId: string; agent: string; title: string; finished: boolean };
+export type RunTrack = {
+  cursor: number;
+  tr: TranslatorState;
+  task: string;
+  taskId: string;
+  agent: string;
+  title: string;
+  finished: boolean;
+  /** The USD this run added to the crew's spend so far (and to its task's and agent's once `booked`). */
+  counted?: number;
+  /** Whether `counted` went to its task and agent: done when the run ends; later figures add their change. */
+  booked?: boolean;
+  /** The hub's trace and final spend of an ended run: still to read ("pending", tried `traceTries` times), read, or
+   * given up after TRACE_TRIES failures. */
+  trace?: "pending" | "done" | "failed";
+  traceTries?: number;
+};
+
+/** How many syncs try to read an ended run's trace before its agent's tool counts stay as the thread saw them. */
+export const TRACE_TRIES = 3;
 
 export type CrewInternal = {
   runs: Record<string, RunTrack>;
@@ -110,7 +132,8 @@ export interface CrewDeps {
   project: string;
   crew: CrewMember[];
   facts: CampaignFacts;
-  /** The cost cap of each run of the crew, in USD (the preset's crew.json `runCapUsd`); none: no cap. */
+  /** The cost cap of the crew on a campaign, in USD (the preset's crew.json `runCapUsd`), over all its runs and
+   * resumes; none: no cap. */
   capUsd?: number | null;
   now?: () => number;
   newRunId?: () => string;
@@ -139,7 +162,7 @@ export function initialCrewState(campaign: { id: string; title: string; sop: str
   }
   return {
     campaign,
-    crew: { status: "idle", runId: null, runs: 0, capUsd: null, spentUsd: 0, stopReason: null },
+    crew: { status: "idle", runId: null, runs: 0, capUsd: null, spentUsd: 0, costKnown: false, stopReason: null },
     agents,
     tasks,
     order: plan.map((t) => t.key),
@@ -259,12 +282,18 @@ export class CrewRuntime {
       // What a stop or a failure left goes again.
       for (const t of Object.values(s.tasks)) if (t.status === "stopped" || t.status === "failed") Object.assign(t, { status: "pending", error: null });
 
+      // The cap bounds the campaign's spend: a resume goes on with what the crew spent before it.
+      const cap = this.d.capUsd ?? null;
+      const spentBefore = s.crew.spentUsd ?? 0;
+      if (verdict === "continue" && cap !== null && spentBefore >= cap) {
+        throw new CrewError(409, `the crew spent ${usd(spentBefore)} of the campaign's ${usd(cap)} cap`);
+      }
       const runId = input.runId ?? this.newRunId();
       const first = s.crew.status === "idle";
       s.crew.runId = runId;
       s.crew.runs += 1;
-      s.crew.capUsd = this.d.capUsd ?? null;
-      s.crew.spentUsd = 0;
+      s.crew.capUsd = cap;
+      s.crew.spentUsd = spentBefore;
       s.crew.stopReason = null;
       events.push(this.ev({ type: EventType.RUN_STARTED, threadId: c.id, runId }));
       if (verdict === "cancelled") {
@@ -351,11 +380,11 @@ export class CrewRuntime {
     const cap = s.crew.capUsd ?? null;
     const spent = s.crew.spentUsd ?? 0;
     if (cap !== null && spent >= cap) {
-      // The cap of the run is reached: what runs stops, nothing more is dispatched; a resume is a new run.
+      // The campaign's cap is reached: what runs stops, nothing more is dispatched, and a resume is refused.
       after.cancel.push(...this.halt(c, events));
       s.crew.status = "stopped";
       s.crew.stopReason = "cost_cap";
-      events.push(this.ev({ type: EventType.RUN_ERROR, message: `the run spent ${usd(spent)} of its ${usd(cap)} cap`, code: "cost_cap" }));
+      events.push(this.ev({ type: EventType.RUN_ERROR, message: `the crew spent ${usd(spent)} of the campaign's ${usd(cap)} cap`, code: "cost_cap" }));
       return;
     }
     const tasks = Object.values(s.tasks);
@@ -408,6 +437,10 @@ export class CrewRuntime {
     for (const [id, r] of Object.entries(i.runs)) {
       if (r.finished) continue;
       r.finished = true;
+      // What it spent so far goes to its task and agent; the hub's trace and final spend are read on the next syncs.
+      book(s, r);
+      r.trace = "pending";
+      r.traceTries = 0;
       events.push(...endRun(ctxOf(Number(id), r), r.tr, "cancelled", { message: "the crew was stopped" }).map((e) => this.ev(e)));
       cancel.push(Number(id));
     }
@@ -526,7 +559,11 @@ export class CrewRuntime {
   async sync(): Promise<void> {
     const cur = await this.d.store.read();
     const runs = Object.entries(cur.internal.runs).filter(([, r]) => !r.finished);
-    await Promise.all(runs.map(([id, r]) => this.syncRun(Number(id), r).catch(() => {})));
+    const late = Object.entries(cur.internal.runs).filter(([, r]) => r.finished && r.trace === "pending");
+    await Promise.all([
+      ...runs.map(([id, r]) => this.syncRun(Number(id), r).catch(() => {})),
+      ...late.map(([id]) => this.syncLate(Number(id)).catch(() => {})),
+    ]);
     await this.advance();
   }
 
@@ -556,7 +593,8 @@ export class CrewRuntime {
     const taskState = retried ? "lost" : isFinal(task.state) ? task.state : isFinal(runState) ? runState : null;
     // A run ends in the thread only once all its events are read: the next sync reads the pages this one left.
     const ended = more ? null : (taskState as FinalRunState | null);
-    const run = ended ? await this.getJson(`/v1/projects/${p}/runs/${runId}`).catch(() => ({})) : null;
+    // The run itself on every sync: its `spend` is the hub's ledger of what it spent, kept up to date while it runs.
+    const run = await this.getJson(`/v1/projects/${p}/runs/${runId}`).catch(() => null);
     // The hub's trace of the run: its tool calls, counted once it ended.
     const traced = ended ? await this.getJson(`/v1/projects/${p}/runs/${runId}/tool-stats`).catch(() => null) : null;
     const brain = ended === "done" ? await this.d.facts.brain() : null;
@@ -580,19 +618,21 @@ export class CrewRuntime {
         agent.inputTokens += track.tr.usage.inputTokens - before.inputTokens;
         agent.outputTokens += track.tr.usage.outputTokens - before.outputTokens;
       }
-      // The run's usage as it comes counts against the cap at once; its own cost replaces it when it ends.
-      s.crew.spentUsd = round6((s.crew.spentUsd ?? 0) + track.tr.usage.costUsd - before.costUsd);
+      // What the run spent so far counts against the cap at once: the hub's ledger, else its usage events; a run the
+      // hub did not answer for keeps the figure it had.
+      const spent = run ? spentOf(run, track.tr) : null;
+      count(s, track, spent ?? { costUsd: Math.max(track.counted ?? 0, track.tr.usage.costUsd), known: Boolean(track.tr.usage.costReported) });
       if (ended) {
         track.finished = true;
         events.push(...endRun(ctx, track.tr, ended, ended === "done" ? { result: { output: clip(output, 2000) } } : {}).map((e) => this.ev(e, `hub:${runId}:end`)));
         const t = s.tasks[track.task]!;
-        const spent = spentOf(obj(run), track.tr);
-        t.costUsd += spent.costUsd;
-        t.durationMs += spent.durationMs;
-        s.crew.spentUsd = round6((s.crew.spentUsd ?? 0) + spent.costUsd - track.tr.usage.costUsd);
+        book(s, track);
+        // A trace the hub did not give is read again on the next syncs; until then the counts are the thread's.
         if (agent && traced) addTrace(agent, runId, traced);
-        if (agent) {
-          agent.costUsd += spent.costUsd;
+        track.trace = traced ? "done" : "pending";
+        track.traceTries = traced ? 0 : 1;
+        if (spent) t.durationMs += spent.durationMs;
+        if (agent && spent) {
           agent.durationMs += spent.durationMs;
           // The run's own usage wins over the sum of its usage events, when it has one.
           if (spent.tokens) {
@@ -622,6 +662,36 @@ export class CrewRuntime {
             events.push(this.ev({ type: EventType.STEP_FINISHED, stepName: t.key }));
           }
         }
+      }
+      this.settle(c, events, after);
+      return { events, state: s, internal: i, result: after };
+    });
+    await this.after(after);
+  }
+
+  /** An ended run whose trace is still to read (its fetch failed, or the crew cancelled it): its trace, and the hub's
+   * final figure of what it spent. After TRACE_TRIES failed tries its agent's tool counts stay the thread's. */
+  private async syncLate(runId: number): Promise<void> {
+    const p = enc(this.d.project);
+    const [traced, run] = await Promise.all([
+      this.getJson(`/v1/projects/${p}/runs/${runId}/tool-stats`).catch(() => null),
+      this.getJson(`/v1/projects/${p}/runs/${runId}`).catch(() => null),
+    ]);
+    const after = await this.d.store.write((c) => {
+      const { state: s, internal: i } = c;
+      const events: Emitted[] = [];
+      const after = nothing();
+      const track = i.runs[String(runId)];
+      if (!track || track.trace !== "pending") return { events, result: after };
+      if (run) count(s, track, spentOf(run, track.tr));
+      const role = s.tasks[track.task]?.role;
+      const agent = role ? s.agents[role] : undefined;
+      if (traced) {
+        if (agent) addTrace(agent, runId, traced);
+        track.trace = "done";
+      } else {
+        track.traceTries = (track.traceTries ?? 0) + 1;
+        if (track.traceTries >= TRACE_TRIES) track.trace = "failed";
       }
       this.settle(c, events, after);
       return { events, state: s, internal: i, result: after };
@@ -759,16 +829,49 @@ function brainResult(check: ReturnType<typeof checkBrain>) {
   return { passed: check.passed, banned: check.banned.map((b) => b.term), failed: check.standards.filter((x) => !x.passed).map((x) => x.label) };
 }
 
-/** What a hub run spent, from GET .../runs/{id}: its usage's cost (the gateway's when it went through one) and the
- * time from its start to its end; the run's usage events when it has no usage of its own. */
-export function spentOf(run: Record<string, unknown>, tr: TranslatorState): { costUsd: number; durationMs: number; tokens: { input: number; output: number } | null } {
+/** What a hub run spent, from GET .../runs/{id}: its `spend.cost_usd`, the hub's ledger of the run's own usage reports
+ * kept while it runs; else the cost its worker reported with its end (`usage`, the gateway's when it went through one);
+ * else what its usage events reported. `known`: one of them reported a cost. Its time runs from its start to its end. */
+export function spentOf(
+  run: Record<string, unknown>,
+  tr: TranslatorState,
+): { costUsd: number; known: boolean; durationMs: number; tokens: { input: number; output: number } | null } {
   const usage = obj(run.usage);
   const gateway = obj(usage.gateway);
-  const cost = num(usage.total_cost_usd) || num(gateway.total_cost_usd) || num(usage.cost_usd) || tr.usage.costUsd;
+  const ledger = obj(run.spend).cost_usd;
+  const reported = [ledger, usage.total_cost_usd, gateway.total_cost_usd, usage.cost_usd].find((v) => typeof v === "number" && Number.isFinite(v)) as number | undefined;
+  const known = reported !== undefined || Boolean(tr.usage.costReported);
+  const cost = reported ?? tr.usage.costUsd;
   const end = Date.parse(String(run.finished_at ?? run.ended_at ?? ""));
   const begin = Date.parse(String(run.started_at ?? run.leased_at ?? run.created_at ?? ""));
   const durationMs = num(run.duration_ms) || (num(run.seconds) ? num(run.seconds) * 1000 : Number.isFinite(end) && Number.isFinite(begin) && end >= begin ? end - begin : 0);
   const input = num(usage.input_tokens) || num(gateway.input_tokens);
   const output = num(usage.output_tokens) || num(gateway.output_tokens);
-  return { costUsd: Math.round(cost * 1e6) / 1e6, durationMs, tokens: input || output ? { input, output } : null };
+  return { costUsd: Math.round(cost * 1e6) / 1e6, known, durationMs, tokens: input || output ? { input, output } : null };
+}
+
+/** A run's latest figure of what it spent: its change goes to the crew's spend, and to its task's and agent's once
+ * booked. */
+function count(s: CrewState, track: RunTrack, spent: { costUsd: number; known: boolean }) {
+  const change = spent.costUsd - (track.counted ?? 0);
+  track.counted = spent.costUsd;
+  if (spent.known) s.crew.costKnown = true;
+  if (!change) return;
+  s.crew.spentUsd = round6((s.crew.spentUsd ?? 0) + change);
+  if (!track.booked) return;
+  const t = s.tasks[track.task];
+  if (t) t.costUsd = round6(t.costUsd + change);
+  const agent = t ? s.agents[t.role] : undefined;
+  if (agent) agent.costUsd = round6(agent.costUsd + change);
+}
+
+/** An ended run's spend goes to its task and agent, once. */
+function book(s: CrewState, track: RunTrack) {
+  if (track.booked) return;
+  track.booked = true;
+  const t = s.tasks[track.task];
+  if (!t) return;
+  t.costUsd = round6(t.costUsd + (track.counted ?? 0));
+  const agent = s.agents[t.role];
+  if (agent) agent.costUsd = round6(agent.costUsd + (track.counted ?? 0));
 }

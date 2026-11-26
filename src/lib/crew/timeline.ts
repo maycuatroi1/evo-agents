@@ -577,6 +577,8 @@ export interface AgentDetail {
   status: LaneStatus;
   /** The tools it called: the hub's trace of its ended runs, and the calls its running runs made so far. */
   tools: { name: string; calls: number; errors: number }[];
+  /** Some ended run's trace is not in (yet): its calls count as the thread saw them, which can miss some. */
+  toolsPartial: boolean;
   allowed: CeilingAxis[];
   locked: CeilingAxis[];
   subagents: { id: string; name: string; running: boolean; progress: Progress; toolCalls: number }[];
@@ -612,6 +614,7 @@ export function agentDetail(f: CrewFold, role: CrewRole, now: number): AgentDeta
     }
   }
   const live = runs.filter((r) => r.end === null);
+  const toolsPartial = runs.some((r) => r.end !== null && !traced.has(r.hubRunId));
   const ceiling: CeilingAxis[] = AXES.map((axis) => ({ axis, allow: a.ceiling[axis] ?? [] }));
   return {
     role,
@@ -623,6 +626,7 @@ export function agentDetail(f: CrewFold, role: CrewRole, now: number): AgentDeta
     allowed: ceiling.filter((c) => c.allow === "all" || c.allow.length > 0),
     locked: ceiling.filter((c) => c.allow !== "all" && c.allow.length === 0),
     subagents: runs.flatMap((r) => r.children.map((c) => ({ id: `${r.id}-${c.id}`, name: c.name, running: c.end === null && r.end === null, progress: c.progress, toolCalls: c.toolCalls }))),
+    toolsPartial,
     toolCalls: [...tools.values()].reduce((n, t) => n + t.calls, 0),
     costUsd: round6(a.costUsd + live.reduce((n, r) => n + r.usageUsd, 0)),
     durationMs: a.durationMs + live.reduce((n, r) => n + Math.max(0, now - r.start), 0),
@@ -641,11 +645,14 @@ export interface CrewSummary {
   waiting: number;
   stopReason: "cost_cap" | null;
   spentUsd: number;
+  /** Whether a run reported a cost: until one does, a spend of 0 is unknown. */
+  costKnown: boolean;
   capUsd: number | null;
   /** Spent of the cap, 0 to 1; null without a cap. */
   share: number | null;
   interrupts: Interrupt[];
-  /** What the toolbar's button does: start the first run, stop what runs or waits, resume after a stop or a failure. */
+  /** What the toolbar's button does: start the first run, stop what runs or waits, resume after a stop or a failure
+   * (none once the crew spent the campaign's cap: the runtime refuses that resume). */
   action: "start" | "stop" | "resume" | null;
 }
 
@@ -663,10 +670,11 @@ export function crewSummary(s: CrewState | null): CrewSummary | null {
     waiting,
     stopReason: s.crew.stopReason ?? null,
     spentUsd: spent,
+    costKnown: Boolean(s.crew.costKnown) || spent > 0,
     capUsd: cap,
     share: cap ? clamp(spent / cap) : null,
     interrupts: s.interrupts,
-    action: st === "idle" ? "start" : st === "running" || st === "waiting" ? "stop" : st === "stopped" || st === "failed" ? "resume" : null,
+    action: st === "idle" ? "start" : st === "running" || st === "waiting" ? "stop" : (st === "stopped" || st === "failed") && !(cap !== null && spent >= cap) ? "resume" : null,
   };
 }
 

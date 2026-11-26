@@ -235,13 +235,17 @@ describe("the crew summary", () => {
     expect(crewSummary(f.state)).toMatchObject({ status: "running", working: 1, spentUsd: 0.55, capUsd: 10, action: "stop" });
     expect(crewSummary(f.state)!.share).toBeCloseTo(0.055);
     const s = base();
-    expect(crewSummary(s)).toMatchObject({ action: "start", share: 0 });
+    // Nothing reported yet: the spend is not known, not 0.
+    expect(crewSummary(s)).toMatchObject({ action: "start", share: 0, costKnown: false });
     s.crew.status = "stopped";
+    s.crew.spentUsd = 4;
+    expect(crewSummary(s)).toMatchObject({ action: "resume", costKnown: true });
+    // The cap bounds the campaign: once it is spent there is nothing to resume.
     s.crew.stopReason = "cost_cap";
     s.crew.spentUsd = 12;
-    expect(crewSummary(s)).toMatchObject({ action: "resume", share: 1, stopReason: "cost_cap" });
+    expect(crewSummary(s)).toMatchObject({ action: null, share: 1, stopReason: "cost_cap" });
     s.crew.capUsd = null;
-    expect(crewSummary(s)!.share).toBeNull();
+    expect(crewSummary(s)).toMatchObject({ share: null, action: "resume" });
     s.crew.status = "done";
     expect(crewSummary(s)!.action).toBeNull();
   });

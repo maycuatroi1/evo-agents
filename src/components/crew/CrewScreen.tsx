@@ -203,19 +203,22 @@ function StatusChip({ t, s }: { t: Translate; s: CrewSummary }) {
 }
 
 function CostMeter({ t, s }: { t: Translate; s: CrewSummary }) {
-  const spent = usd(s.spentUsd);
+  // Until a run reports a cost, 0 is not a real figure: say it is not known.
+  const spent = s.costKnown ? usd(s.spentUsd) : t("crew.cost.unknown");
   const share = s.share ?? 0;
   const bar = share >= 1 ? "bg-bad" : share >= 0.8 ? "bg-warn" : "bg-ink-2";
   return (
     <div className="flex w-[170px] flex-col gap-1">
       <div className="flex justify-between font-mono text-[11px] text-ink-3">
         <span>{t("crew.cost").toUpperCase()}</span>
-        <span className="text-ink-2">{s.capUsd === null ? t("crew.cost.noCap", { spent }) : t("crew.cost.of", { spent, cap: usd(s.capUsd) })}</span>
+        <span className="text-ink-2">
+          {!s.costKnown && s.capUsd === null ? spent : s.capUsd === null ? t("crew.cost.noCap", { spent }) : t("crew.cost.of", { spent, cap: usd(s.capUsd) })}
+        </span>
       </div>
       {s.capUsd !== null && (
         <div
           role="meter"
-          aria-label={t("crew.cost.label", { spent, cap: usd(s.capUsd) })}
+          aria-label={s.costKnown ? t("crew.cost.label", { spent, cap: usd(s.capUsd) }) : t("crew.cost.unknownOf", { cap: usd(s.capUsd) })}
           aria-valuemin={0}
           aria-valuemax={s.capUsd}
           aria-valuenow={Math.min(s.spentUsd, s.capUsd)}

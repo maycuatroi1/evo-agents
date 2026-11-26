@@ -80,6 +80,7 @@ export function AgentPanel({
         ) : (
           <p className="m-0 text-[13px] text-ink-3">{t("crew.agent.noTools")}</p>
         )}
+        {detail.toolsPartial && <p className="m-0 mt-1.5 text-xs text-ink-3">{t("crew.agent.toolsPartial")}</p>}
       </div>
 
       <div>
