@@ -79,14 +79,14 @@ export function Composer({ campaign, project, step, locked }: { campaign: string
           type="button"
           disabled={busy || locked || !inspection || inspection.blocked}
           onClick={send}
-          className="rounded-full bg-accent px-3 py-1 text-sm text-white disabled:opacity-40"
+          className="rounded-full bg-accent px-3 py-1 text-sm text-on-accent disabled:opacity-40"
         >
           Send
         </button>
       </div>
       {inspection && (
         <div className="mt-3 text-sm" aria-live="polite">
-          <p className={inspection.blocked ? "font-medium text-red-600" : "text-muted"}>
+          <p className={inspection.blocked ? "font-medium text-bad" : "text-muted"}>
             {inspection.blocked
               ? "Blocked: the policy stops this text. Remove the fields below to send it."
               : inspection.mode === "off"
@@ -115,7 +115,7 @@ export function Composer({ campaign, project, step, locked }: { campaign: string
           {sent.generation.url && <p className="break-all text-xs text-muted">{sent.generation.url}</p>}
         </div>
       )}
-      {error && <p role="alert" className="mt-2 text-sm text-red-600">{error}</p>}
+      {error && <p role="alert" className="mt-2 text-sm text-bad">{error}</p>}
     </section>
   );
 }

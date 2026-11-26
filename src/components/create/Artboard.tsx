@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { FORMATS, type FormatKey } from "@/lib/create/flow";
 import { BP, SAFE_MARGIN, headOf, outsideSafeArea, pinAt, timecode, undoTarget } from "@/lib/create/proofing";
-import { SegmentedControl } from "../SegmentedControl";
+import { ChoiceGroup } from "../ui/ChoiceGroup";
 import { api } from "./api";
 import type { PinRow, VersionRow } from "./types";
 
@@ -62,7 +62,7 @@ export function Artboard({ campaign, formats, versions, pins, onChange }: Props)
   return (
     <section aria-label="Artboard" className="mt-4 rounded-[var(--radius-card)] border border-line bg-surface p-4">
       <div className="flex flex-wrap items-center gap-3">
-        <SegmentedControl label="Format" value={format} options={options} onChange={setFormat} />
+        <ChoiceGroup label="Format" value={format} options={options} onChange={setFormat} />
         {spec.ratio && (
           <label className="text-sm">
             <input type="checkbox" checked={grid} onChange={(e) => setGrid(e.target.checked)} className="mr-1" />
@@ -92,7 +92,7 @@ export function Artboard({ campaign, formats, versions, pins, onChange }: Props)
           {grid && (
             <div
               aria-hidden
-              className="pointer-events-none absolute border-2 border-dashed border-red-400/70"
+              className="pointer-events-none absolute border-2 border-dashed border-bad"
               style={{ inset: `${SAFE_MARGIN * 100}%` }}
             />
           )}
@@ -102,8 +102,8 @@ export function Artboard({ campaign, formats, versions, pins, onChange }: Props)
               <span
                 key={p.id}
                 title={p.body}
-                className={`absolute -translate-x-1/2 -translate-y-1/2 rounded-full px-2 text-xs text-white ${
-                  outsideSafeArea({ x: p.x!, y: p.y! }) ? "bg-red-600" : "bg-accent"
+                className={`absolute -translate-x-1/2 -translate-y-1/2 rounded-full px-2 text-xs ${
+                  outsideSafeArea({ x: p.x!, y: p.y! }) ? "bg-bad-fill text-on-bad" : "bg-accent text-on-accent"
                 }`}
                 style={{ left: `${(p.x! / BP) * 100}%`, top: `${(p.y! / BP) * 100}%` }}
               >
@@ -112,7 +112,7 @@ export function Artboard({ campaign, formats, versions, pins, onChange }: Props)
             ))}
           {pinDraft && (
             <span
-              className="absolute h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-amber-500"
+              className="absolute h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-warn"
               style={{ left: `${(pinDraft.x / BP) * 100}%`, top: `${(pinDraft.y / BP) * 100}%` }}
             />
           )}
@@ -130,7 +130,7 @@ export function Artboard({ campaign, formats, versions, pins, onChange }: Props)
             </label>
           )}
           <input value={pinBody} onChange={(e) => setPinBody(e.target.value)} placeholder="Comment" aria-label="Pin comment" className="min-w-0 flex-1 rounded-lg border border-line px-2 py-1" />
-          <button type="button" disabled={!pinBody.trim()} onClick={addPin} className="rounded-full bg-accent px-3 py-1 text-white disabled:opacity-40">
+          <button type="button" disabled={!pinBody.trim()} onClick={addPin} className="rounded-full bg-accent px-3 py-1 text-on-accent disabled:opacity-40">
             Pin
           </button>
         </div>
@@ -159,7 +159,7 @@ export function Artboard({ campaign, formats, versions, pins, onChange }: Props)
           Save as new version
         </button>
       </div>
-      {error && <p role="alert" className="mt-2 text-sm text-red-600">{error}</p>}
+      {error && <p role="alert" className="mt-2 text-sm text-bad">{error}</p>}
     </section>
   );
 }

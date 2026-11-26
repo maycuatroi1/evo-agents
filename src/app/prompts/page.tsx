@@ -4,5 +4,5 @@ import { SpacePage } from "@/components/studio/SpacePage";
 export const dynamic = "force-dynamic";
 
 export default function Page() {
-  return <SpacePage title="P.O.P prompts" render={(spaces) => <PopLibrary spaces={spaces} />} />;
+  return <SpacePage title="page.prompts" render={(spaces) => <PopLibrary spaces={spaces} />} />;
 }

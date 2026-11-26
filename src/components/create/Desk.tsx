@@ -64,7 +64,7 @@ export function Desk({ id }: { id: string }) {
                 role="tab"
                 aria-selected={s.key === step}
                 onClick={() => setStep(s.key)}
-                className={`rounded-full px-3 py-1 text-sm ${s.key === step ? "bg-accent text-white" : "border border-line bg-surface"}`}
+                className={`rounded-full px-3 py-1 text-sm ${s.key === step ? "bg-accent text-on-accent" : "border border-line bg-surface"}`}
               >
                 {i + 1}. {s.label}
                 {locked ? " (locked)" : ""}
@@ -77,7 +77,7 @@ export function Desk({ id }: { id: string }) {
         <div>
           <p className="text-sm text-muted">{CREATE_STEPS.find((s) => s.key === step)?.hint}</p>
           {gate.locked && (
-            <p role="status" className="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-700">
+            <p role="status" className="mt-3 rounded-lg bg-bad-soft p-3 text-sm text-bad">
               Locked: {gate.reason}.
             </p>
           )}
@@ -91,7 +91,7 @@ export function Desk({ id }: { id: string }) {
           />
           {step === "angle" && <Scorecard scores={scores} onChange={setScores} />}
           <div className="mt-3 flex items-center gap-3">
-            <button type="button" disabled={gate.locked} onClick={save} className="rounded-full bg-accent px-4 py-1.5 text-white disabled:opacity-40">
+            <button type="button" disabled={gate.locked} onClick={save} className="rounded-full bg-accent px-4 py-1.5 text-on-accent disabled:opacity-40">
               Save step
             </button>
             <span className="text-sm text-muted" aria-live="polite">

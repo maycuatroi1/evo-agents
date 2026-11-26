@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { AppShell } from "@/components/AppShell";
+import { Frame } from "@/components/frame/Frame";
 import { Desk } from "@/components/create/Desk";
 import { currentSession } from "@/lib/session";
 
@@ -9,8 +9,10 @@ export default async function DeskPage({ params }: { params: Promise<{ id: strin
   const session = await currentSession();
   if (!session) redirect("/");
   return (
-    <AppShell login={session.login}>
-      <Desk id={(await params).id} />
-    </AppShell>
+    <Frame>
+      <div className="mx-auto w-full max-w-[1440px]">
+        <Desk id={(await params).id} />
+      </div>
+    </Frame>
   );
 }

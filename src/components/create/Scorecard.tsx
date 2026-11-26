@@ -21,7 +21,7 @@ export function Scorecard({ scores, onChange }: { scores: Record<string, number>
                   role="radio"
                   aria-checked={scores[c.key] === n}
                   onClick={() => onChange({ ...scores, [c.key]: n })}
-                  className={`h-8 w-8 rounded-full text-sm ${scores[c.key] === n ? "bg-accent text-white" : "border border-line"}`}
+                  className={`h-8 w-8 rounded-full text-sm ${scores[c.key] === n ? "bg-accent text-on-accent" : "border border-line"}`}
                 >
                   {n}
                 </button>
@@ -30,7 +30,7 @@ export function Scorecard({ scores, onChange }: { scores: Record<string, number>
           </li>
         ))}
       </ul>
-      <p className={`mt-3 text-sm font-medium ${total !== null && total >= PASS_MARK ? "text-green-700" : "text-red-600"}`} aria-live="polite">
+      <p className={`mt-3 text-sm font-medium ${total !== null && total >= PASS_MARK ? "text-ok" : "text-bad"}`} aria-live="polite">
         {total === null
           ? `${sum}/${MAX_SCORE} so far: score every criterion`
           : total >= PASS_MARK

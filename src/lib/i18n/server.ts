@@ -1,0 +1,12 @@
+import { cookies } from "next/headers";
+import { currentSession } from "../session";
+import { PREFS_COOKIE, readPrefs, type Prefs } from "../prefs";
+import { translator, type Translate } from "./index";
+
+/** The signed-in person's theme and language as the server renders the page, and the matching translator. */
+export async function serverPrefs(): Promise<Prefs & { login: string | null; t: Translate }> {
+  const [jar, session] = await Promise.all([cookies(), currentSession()]);
+  const login = session?.login ?? null;
+  const prefs = readPrefs(jar.get(PREFS_COOKIE)?.value, login);
+  return { ...prefs, login, t: translator(prefs.locale) };
+}
