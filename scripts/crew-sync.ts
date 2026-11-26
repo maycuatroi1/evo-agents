@@ -1,10 +1,10 @@
 import path from "node:path";
-import { crewOf, syncCrew } from "../src/lib/crew/profiles";
+import { crewOf, curatorOf, syncCrew } from "../src/lib/crew/profiles";
 import { hubFetch } from "../src/lib/hub";
 import { loadPreset } from "../src/lib/presets/loader";
 
 // pnpm crew:sync <preset> [--dry-run]: create or update, on each brand's hub project, the six agent profiles of its
-// crew (runs_on hub, each with its permission ceiling). HUB_URL names the hub; EVO_HUB_TOKEN is a token of an admin of
+// crew and the Curator's (runs_on hub, each with its permission ceiling). HUB_URL names the hub; EVO_HUB_TOKEN is a token of an admin of
 // the projects, read from the environment and never printed. A brand with no hubProject is skipped.
 const args = process.argv.slice(2);
 const dry = args.includes("--dry-run");
@@ -18,13 +18,14 @@ if (!name || (!dry && (!hubUrl || !token))) {
 const preset = await loadPreset(path.resolve("presets", name));
 let failed = 0;
 for (const brand of preset.brands) {
-  const crew = crewOf({ slug: brand.slug, name: brand.name }, preset.crew ?? undefined);
+  const space = { slug: brand.slug, name: brand.name };
+  const crew = [...crewOf(space, preset.crew ?? undefined), curatorOf(space, preset.crew ?? undefined)];
   if (!brand.hubProject) {
     console.log(`${brand.slug}: no hubProject, skipped`);
     continue;
   }
   if (dry) {
-    for (const m of crew) console.log(`${brand.slug}: would sync @${m.handle} (${m.role}) on ${brand.hubProject}`);
+    for (const m of crew) console.log(`${brand.slug}: would sync @${m.handle} on ${brand.hubProject}`);
     continue;
   }
   try {

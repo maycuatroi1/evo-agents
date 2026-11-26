@@ -69,6 +69,17 @@ export const ROLE_DEFAULTS: Record<CrewRole, RoleDefault> = {
   },
 };
 
+/** The Curator, the crew's seventh agent: it reads the space's history, never writes the work, and its hub profile
+ * runs the replays of its proposals (src/lib/curator). */
+export const CURATOR_DEFAULT: RoleDefault = {
+  slug: "curator",
+  name: "Curator",
+  description: "Reads the space's thread history, finds what reviewers keep returning and replays a fix on that work.",
+  instructions:
+    "You curate a creative crew. Judge a proposed change of the brand's guidance against work reviewers returned: say for each item whether the guidance would have caught the problem before review, and report the counts you are asked for.",
+  tools: ["read"],
+};
+
 const RoleOverride = z.object({
   name: z.string().min(1).max(80).optional(),
   description: z.string().max(1000).optional(),

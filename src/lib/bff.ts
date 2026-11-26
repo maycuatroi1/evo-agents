@@ -2,12 +2,14 @@ import { SAFE_METHODS, sameOrigin } from "./same-origin";
 
 // What the browser may reach on the hub through the BFF. The hub's own auth, admin and worker routes stay closed.
 // `runs` covers a run, its events (`/events`, `/stream`), its trace (`/tool-stats`), its cancel and its messages; a
-// crew's agent profiles are read only, since the operations command (`pnpm crew:sync`) is what writes them.
+// crew's agent profiles are read only, since the operations command (`pnpm crew:sync`) is what writes them. The
+// Curator's history (its search, sessions and clusters) is read only too.
 const ALLOWED: { path: RegExp; methods?: ReadonlySet<string> }[] = [
   { path: /^\/v1\/chats(\/|$)/ },
   { path: /^\/v1\/me\/chat-agents$/ },
   { path: /^\/v1\/projects\/[a-z0-9][a-z0-9-]*\/(task-runs|runs|dlp\/inspect|dlp-policy|outputs)(\/|$)/ },
   { path: /^\/v1\/projects\/[a-z0-9][a-z0-9-]*\/agents(\/[a-z0-9][a-z0-9-]*)?$/, methods: SAFE_METHODS },
+  { path: /^\/v1\/projects\/[a-z0-9][a-z0-9-]*\/curator\/history(\/(search|sessions|clusters))?$/, methods: SAFE_METHODS },
 ];
 
 export type Verdict = { ok: true; path: string } | { ok: false; status: number; error: string };
