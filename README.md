@@ -6,8 +6,10 @@ hub only through the endpoints listed in `contracts/hub-seam.json`.
 
 ## What is here
 
-Next.js App Router (TypeScript, Tailwind) with a Light Studio shell: two-level sidebar toggled by Cmd+B (Ctrl+B),
-floating segmented control, laid out for 1440 px and 840 px.
+Next.js App Router (TypeScript, Tailwind) with the agentic design system: a vertical rail (Home, Threads, Crew, Video,
+Curator, Graph, Library), dark theme by default and a light one, Vietnamese by default and English, both remembered per
+person; laid out for 1440, 840 and 390 px. Colour tokens live in `src/lib/design/tokens.ts`, the catalogs in
+`src/lib/i18n/`, the shared blocks in `src/components/ui/`.
 
 - `src/app/api/auth/*`: enterprise sign-in (OpenID Connect, or `WORKSPACE_SSO=dev` with `NODE_ENV` development or test), then the Same-Origin
   BFF trades the person for a hub session at `POST /v1/auth/app-session`. The hub token stays in a sealed httpOnly cookie.
@@ -39,11 +41,24 @@ Execute.
   (`POST /v1/projects/{p}/dlp/inspect`). "Check DLP" shows the rule kinds it masks or blocks and the masked text;
   "Send" (`POST /api/campaigns/[id]/dispatch`) inspects again on the server, answers 422 with the findings on a
   block, and otherwise sends the masked text to a hub task run (`POST /v1/projects/{p}/task-runs`, as the signed-in
-  person) or to an AI connector. A space with no hub project sends nothing.
-- **AI connectors** (`src/lib/ai`): ChatGPT, Claude, Perplexity (text), Midjourney, Firefly (image), Kling, Runway
-  (video), ElevenLabs (voice). A connector is live when `AI_GATEWAY_URL` and its key `AI_KEY_<ID>` are set, and posts
-  `{provider, capability, prompt}` to `<AI_GATEWAY_URL>/v1/generate`, which answers `{text, url}`. Without them it runs
-  in sandbox mode: a deterministic stand-in that calls nothing.
+  person) or to a media connector, as a governed call. A space with no hub project sends nothing.
+- **Connectors** (`src/lib/connectors`, the admin's Connectors screen at `/connectors`). One registry by capability.
+  Language models (OpenAI, Claude, Gemini, DeepSeek, Qwen, Kimi, GLM) run through the hub's model gateway: the app
+  reads the hub's model catalog and the models a project may run (`GET /v1/model-catalog`,
+  `GET /v1/projects/{p}/runnable-models`), the provider accounts and their keys stay on the hub
+  (`evo-agents hub provider-account`), and the Routing table writes each crew agent's model allowlist. Image, video,
+  voice and the aggregators are adapters in the app, one per provider API: Adobe Firefly, OpenAI gpt-image, Google
+  Imagen and Gemini image, FLUX, Google Veo, Runway, Kling, Luma, ElevenLabs, FPT.AI TTS, Viettel AI TTS, fal.ai and
+  Replicate. Their keys are sealed with AES-256-GCM under `CONNECTOR_MASTER_KEY`, never sent to a page and never
+  logged. Each connector carries its processing region, prompt retention and training terms, IP indemnity, and IT,
+  Legal (and, for DeepSeek, Qwen, Kimi and GLM, region) approvals with a review-by date: with a key and no approval
+  every call is refused. A connector is on per brand space, with a monthly cap per connector and per agent task; a
+  cap or a provider error moves the call to the route's fallback, and the reason goes into the campaign thread's
+  events. For language models the caps are soft: a model past its cap is tried after the others, and still runs
+  when no other model of the route is left. Every call is inspected by the project's DLP policy first. Long jobs (video, long voice) are polled by the
+  worker or called back by the provider, the result is uploaded to the bucket as an asset, and progress goes into
+  the thread's AG-UI stream. Without a key a connector runs in sandbox mode: a deterministic stand-in that calls
+  nothing.
 - **Artboard.** Translate and Execute show the SOP's formats (KV 16:9, Social 4:5, Storyboard 9:16, PR copy), a 15%
   legal safe grid, review pins at (x, y) in basis points of the artboard or at a time of the storyboard video, and
   versions. Undo marks the head version of a format reverted; nothing is deleted.
@@ -66,21 +81,38 @@ Execute.
   version opens the next round and puts an approved or returned campaign back in review. The DLP gate reads the
   hub's last inspection of the live versions' text: a signature, or "Run the DLP check", asks the hub again, and a
   view of the page asks nothing.
-- **Curator** (`/curator`, `src/lib/curator`): capture the pins and return reasons since the last approved cycle,
-  group the repeats into a proposed update (banned terms, layer-5 lines, template appendices), replay it on the
-  returned deliverables, and let a Creative Director approve it into the brain and the next template versions. The
-  replay is a hub task run of the space's project after the DLP inspection (the hub has no route that takes an outside
-  test set into its own Curator replays); a space with no hub project replays in a local sandbox.
+- **Curator** (`/curator`, `src/lib/curator`): a crew agent (profile `<space>-curator`, made by `pnpm crew:sync`)
+  that reads the space's history each cycle: review pins, return reasons, and the crew threads' events (people's
+  messages to agents, brain checks that flagged an output, DLP blocks, outputs the approval sent back). It groups what
+  repeats into findings with a count, the agents involved and up to three quotes. Each quote goes through the hub
+  project's DLP inspection and links back to its thread, and the hub's history search
+  (`/v1/projects/{p}/curator/history/search`) adds hits from the project's runs and chats. The proposal is a diff of
+  the brand brain (banned terms, layer 5), the next P.O.P template versions and the agents' instructions on the hub.
+  It replays on the returned deliverables, as a hub task run under the Curator's profile after the DLP inspection, or
+  in a local sandbox when the space has no hub project, and shows the numbers before and after. A Creative Director
+  approves, rejects, or asks for another fix (agents' instructions next, then templates alone). The approval writes
+  the brain, the templates and the agents' instructions in one transaction: a hub refusal puts back what it changed
+  and nothing is written. The undo takes back what the approval wrote and keeps any edit made since. "Kept as is" per
+  agent over 14 days comes from the threads: outputs the approval kept against outputs a redo sent back.
 - **Executive dashboard** (`/dashboard`, `src/lib/dashboard`): time to first concept, first-round approval, template
   reuse and the outsourcing saving estimated from the preset's `costs.json`, each this week against the space's first
   week; the same per team; SLA readiness from `/api/health`; the hub's DLP block counts.
+- **Video** (`/video`, `src/lib/video`, `src/components/video`): the cut of a campaign with the crew. Chat ("tell the
+  crew what to change, at which second"), a preview in 9:16, 1:1 or 16:9, and a timeline of shots, captions,
+  voice-over and a music bed ducked under the voice, with a playhead, seek by shot and notes pinned by second. The
+  shot panel shows the agent and connector that made a shot, its prompt as the DLP policy masked it, and its
+  versions. The Visual agent generates, extends and replaces shots through a video connector and the Producer reads
+  the captions through the voice connector, each prompt after the hub's DLP inspection. Export MP4 hands the cut to
+  the `render` service (`render/server.ts`, ffmpeg), which reads and writes the bucket on presigned URLs; the MP4
+  becomes a new asset of the space.
 - **Events**: `GET /api/spaces/[slug]/events` streams the hub's webhook events of the space's own hub project, with
   their ids only.
 
 ## Deploying in a VPC
 
-`Dockerfile` builds the app (Next.js standalone) and a `tools` image that runs `pnpm migrate` and the preset seed.
-`deploy/docker-compose.vpc.yml` runs them with PostgreSQL and MinIO; `docs/ops-handover.md` is the operator's guide.
+`Dockerfile` builds the app (Next.js standalone), a `tools` image that runs `pnpm migrate` and the preset seed, and a
+`render` image (Node and a digest-pinned static ffmpeg) for the MP4 export. `deploy/docker-compose.vpc.yml` runs them
+with PostgreSQL and MinIO; `docs/ops-handover.md` is the operator's guide.
 
 ## Contract with the hub
 

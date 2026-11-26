@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { config } from "@/lib/config";
 import { exchangeAppSession } from "@/lib/hub";
-import { COOKIE, cookieOptions, packSession } from "@/lib/session";
+import { COOKIE, cookieOptions, packSession, redirectTo } from "@/lib/session";
 import { identify } from "@/lib/sso";
 
 export async function GET(req: Request) {
@@ -15,7 +15,7 @@ export async function GET(req: Request) {
   try {
     const who = await identify(cfg, code);
     const hub = await exchangeAppSession({ hubUrl: cfg.hubUrl, appName: cfg.appName, appSecret: cfg.appSecret }, who);
-    const res = NextResponse.redirect(new URL("/", req.url));
+    const res = redirectTo("/");
     res.cookies.set(
       COOKIE,
       packSession(cfg.sessionKey, { token: hub.token, login: hub.login, admin: hub.admin, expiresAt: hub.expires_at }),

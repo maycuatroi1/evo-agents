@@ -1,0 +1,26 @@
+# The node kinds and relations the creative workspace declares in its typed documents (src/lib/kg/typed.ts).
+# The enterprise's hub project needs them in its ontology.yaml: the hub takes a document's `type` only when the
+# ontology adds that kind, and a link only when it knows the relation (docs/kg.md of evo-agents, Typed documents).
+# No kind here is a hub kind: a person is a TeamMember, since Person is the hub's own.
+node_kinds:
+  - BrandSpace
+  - Campaign
+  - Artifact
+  - Insight
+  - Audience
+  - BrainRule
+  - Approval
+  - TeamMember
+  - Agent
+  - Research
+relations:
+  - {name: in_space, domain: [Campaign, Insight, Audience, BrainRule, Agent, Research, TeamMember], range: [BrandSpace]}
+  - {name: targets, domain: [Campaign], range: [Audience]}
+  - {name: uses, domain: [Campaign], range: [Insight]}
+  - {name: derived_from, domain: [Insight], range: [Research]}
+  - {name: created_by, domain: [Campaign], range: [TeamMember]}
+  - {name: artifact_of, domain: [Artifact], range: [Campaign]}
+  - {name: made_by, domain: [Artifact], range: [TeamMember]}
+  - {name: approves, domain: [Approval], range: [Campaign]}
+  - {name: signed_by, domain: [Approval], range: [TeamMember]}
+  - {name: enforced_by, domain: [BrainRule], range: [Agent]}

@@ -24,6 +24,6 @@ export function SpaceSelect({ spaces, value, onChange }: { spaces: SpaceOption[]
 }
 
 export const card = "rounded-[var(--radius-card)] border border-line bg-surface p-4";
-export const button = "rounded-lg bg-accent px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50";
+export const button = "rounded-lg bg-accent px-3 py-1.5 text-sm font-medium text-on-accent disabled:opacity-50";
 export const ghost = "rounded-lg border border-line px-3 py-1.5 text-sm disabled:opacity-50";
 export const field = "w-full rounded-lg border border-line bg-surface px-2 py-1 text-sm";

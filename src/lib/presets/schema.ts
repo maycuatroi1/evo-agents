@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { StandardSchema } from "../brain/check";
 import { SOP_KEYS } from "../create/flow";
+import type { CrewPreset } from "../crew/roles";
 
 const slug = z.string().regex(/^[a-z0-9][a-z0-9-]{0,59}$/);
 
@@ -59,4 +60,6 @@ export interface Preset {
   teams: Team[];
   prompts: PopPrompt[];
   costs: Costs | null;
+  /** crew.json: the six agents of each brand space's crew; null: the role defaults. */
+  crew: CrewPreset | null;
 }

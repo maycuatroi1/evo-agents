@@ -2,6 +2,7 @@ import { relations, sql } from "drizzle-orm";
 import {
   bigint,
   boolean,
+  doublePrecision,
   index,
   integer,
   jsonb,
@@ -14,8 +15,10 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import type { StandardKind } from "../lib/brain/check";
-import type { CuratorStep, CycleStatus, Pattern, Proposal, Replay, Signal, TestItem } from "../lib/curator/loop";
+import type { Applied, CuratorStep, CycleStatus, Pattern, Proposal, ReadStats, Replay, Signal, TestItem } from "../lib/curator/loop";
 import type { DlpCheck } from "../lib/review/dlp-check";
+import type { Approval } from "../lib/connectors/governance";
+import type { RouteTarget } from "../lib/connectors/registry";
 
 // Every table below the brand space carries space_id: access is granted per space through space_members, so a
 // person sees the campaigns, assets and knowledge of the spaces they belong to and of no other.
@@ -49,6 +52,10 @@ export const spaces = pgTable("spaces", {
   brainSyncedHash: text("brain_synced_hash"),
   brainSyncedVersion: integer("brain_synced_version"),
   brainSyncedAt: timestamp("brain_synced_at", { withTimezone: true }),
+  /** The hub group chat whose members are the space's members: `chat:<id>` is the audience of its graph documents. */
+  hubChatId: integer("hub_chat_id"),
+  /** When the space's typed documents were last written to the enterprise graph. */
+  graphSyncedAt: timestamp("graph_synced_at", { withTimezone: true }),
   createdAt: createdAt(),
 });
 
@@ -256,16 +263,255 @@ export const curatorCycles = pgTable(
     proposal: jsonb("proposal").$type<Proposal | null>(),
     testSet: jsonb("test_set").$type<TestItem[]>().notNull().default([]),
     replay: jsonb("replay").$type<Replay | null>(),
+    /** What the capture read of the thread history. */
+    read: jsonb("read").$type<ReadStats | null>(),
+    /** What the approval wrote, which the undo takes back. */
+    applied: jsonb("applied").$type<Applied | null>(),
     createdBy: uuid("created_by").notNull().references(() => members.id),
     decidedBy: uuid("decided_by").references(() => members.id),
     createdAt: createdAt(),
     decidedAt: timestamp("decided_at", { withTimezone: true }),
+    revertedBy: uuid("reverted_by").references(() => members.id),
+    revertedAt: timestamp("reverted_at", { withTimezone: true }),
   },
   (t) => [
     index("curator_cycles_space").on(t.spaceId),
     // One open cycle per space: two captures at once would apply the same notes twice.
     uniqueIndex("curator_cycles_one_open").on(t.spaceId).where(sql`${t.status} = 'open'`),
   ],
+);
+
+// The agentic runtime: one thread per campaign, its AG-UI events kept in order for audit and replay. `last_seq` is
+// given out under the thread's row lock, so the events of a thread commit in seq order with none missing below.
+export const threads = pgTable("threads", {
+  id: id(),
+  campaignId: uuid("campaign_id").notNull().unique().references(() => campaigns.id, { onDelete: "cascade" }),
+  spaceId: uuid("space_id").notNull().references(() => spaces.id, { onDelete: "cascade" }),
+  /** The campaign's shared state, as STATE_SNAPSHOT sends it and each STATE_DELTA moves it. */
+  state: jsonb("state").$type<Record<string, unknown>>().notNull().default({}),
+  /** What the runtime keeps to itself: the cursor and translator of each hub run it reads. */
+  internal: jsonb("internal").$type<Record<string, unknown>>().notNull().default({}),
+  lastSeq: integer("last_seq").notNull().default(0),
+  /** When a replica last read the hub's runs for this thread: one reads at a time, whoever watches. */
+  syncedAt: timestamp("synced_at", { withTimezone: true }),
+  createdAt: createdAt(),
+});
+
+export const threadEvents = pgTable(
+  "thread_events",
+  {
+    threadId: uuid("thread_id").notNull().references(() => threads.id, { onDelete: "cascade" }),
+    seq: integer("seq").notNull(),
+    type: text("type").notNull(),
+    event: jsonb("event").$type<Record<string, unknown>>().notNull(),
+    /** Where it came from: `hub:<run>:<seq>` for a translated hub run event, `app` for the runtime's own. */
+    source: text("source").notNull().default("app"),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.threadId, t.seq] })],
+);
+
+// The hub's Outbound Webhook deliveries: the id dedupes the hub's retries across every replica, and a NOTIFY carries
+// the id to each replica's listener, which fans it out to its own browsers.
+export const hubDeliveries = pgTable(
+  "hub_deliveries",
+  {
+    id: text("id").primaryKey(),
+    event: text("event").notNull(),
+    project: text("project").notNull(),
+    createdAt: text("created_at").notNull(),
+    data: jsonb("data").$type<Record<string, unknown>>().notNull().default({}),
+    receivedAt: timestamp("received_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("hub_deliveries_received").on(t.receivedAt)],
+);
+
+// The outside AI connectors (src/lib/connectors): what IT security and Legal decided about each, its key sealed under
+// CONNECTOR_MASTER_KEY, the brand spaces it is on for, the Routing table, every call with its DLP result and cost,
+// and the background jobs of the long ones (video, long voice).
+export const connectorSettings = pgTable("connector_settings", {
+  connector: text("connector").primaryKey(),
+  region: text("region"),
+  retainsPrompts: text("retains_prompts"),
+  trainsOnData: text("trains_on_data"),
+  ipIndemnity: text("ip_indemnity"),
+  itApproval: jsonb("it_approval").$type<Approval | null>(),
+  legalApproval: jsonb("legal_approval").$type<Approval | null>(),
+  regionApproval: jsonb("region_approval").$type<Approval | null>(),
+  /** YYYY-MM-DD. */
+  reviewBy: text("review_by"),
+  monthlyCapUsd: doublePrecision("monthly_cap_usd"),
+  disabled: boolean("disabled").notNull().default(false),
+  updatedBy: text("updated_by"),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** A connector's credential, AES-256-GCM sealed: never selected into a page or an answer, only opened for a call. */
+export const connectorKeys = pgTable("connector_keys", {
+  connector: text("connector").primaryKey(),
+  box: text("box").notNull(),
+  masterId: text("master_id").notNull(),
+  addedBy: text("added_by").notNull(),
+  addedAt: createdAt(),
+  rotatedAt: timestamp("rotated_at", { withTimezone: true }),
+});
+
+export const connectorSpaces = pgTable(
+  "connector_spaces",
+  {
+    connector: text("connector").notNull(),
+    spaceId: uuid("space_id").notNull().references(() => spaces.id, { onDelete: "cascade" }),
+    enabled: boolean("enabled").notNull().default(true),
+  },
+  (t) => [primaryKey({ columns: [t.connector, t.spaceId] })],
+);
+
+export const connectorRoutes = pgTable("connector_routes", {
+  slot: text("slot").primaryKey(),
+  primary: jsonb("primary").$type<RouteTarget | null>(),
+  fallback: jsonb("fallback").$type<RouteTarget | null>(),
+  maxLevel: text("max_level").notNull().default("internal"),
+  monthlyCapUsd: doublePrecision("monthly_cap_usd"),
+  updatedBy: text("updated_by"),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const connectorCalls = pgTable(
+  "connector_calls",
+  {
+    id: id(),
+    connector: text("connector").notNull(),
+    model: text("model").notNull(),
+    slot: text("slot"),
+    spaceId: uuid("space_id").notNull().references(() => spaces.id, { onDelete: "cascade" }),
+    campaignId: uuid("campaign_id").references(() => campaigns.id, { onDelete: "set null" }),
+    /** ok, sandbox, pending, blocked (by DLP), refused (by the gate), error. */
+    status: text("status").notNull(),
+    mode: text("mode"),
+    dlpMode: text("dlp_mode"),
+    dlpFindings: jsonb("dlp_findings").$type<{ kind: string; count: number }[]>().notNull().default([]),
+    /** The start of the text that left, as the DLP policy cleared it: masked where it masked. */
+    excerpt: text("excerpt"),
+    costUsd: doublePrecision("cost_usd").notNull().default(0),
+    durationMs: integer("duration_ms"),
+    reason: text("reason"),
+    message: text("message"),
+    /** connector:model of the primary this call fell back from. */
+    fallbackFrom: text("fallback_from"),
+    assetIds: jsonb("asset_ids").$type<string[]>().notNull().default([]),
+    createdBy: text("created_by").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("connector_calls_connector").on(t.connector, t.createdAt),
+    index("connector_calls_space").on(t.spaceId, t.createdAt),
+    index("connector_calls_slot").on(t.slot, t.createdAt),
+  ],
+);
+
+export const connectorJobs = pgTable(
+  "connector_jobs",
+  {
+    id: id(),
+    callId: uuid("call_id").notNull().references(() => connectorCalls.id, { onDelete: "cascade" }),
+    connector: text("connector").notNull(),
+    model: text("model").notNull(),
+    request: jsonb("request").$type<Record<string, unknown>>().notNull(),
+    handle: text("handle"),
+    /** queued, running, done, failed. */
+    status: text("status").notNull().default("queued"),
+    progress: doublePrecision("progress"),
+    attempts: integer("attempts").notNull().default(0),
+    nextPollAt: timestamp("next_poll_at", { withTimezone: true }).notNull().defaultNow(),
+    leaseUntil: timestamp("lease_until", { withTimezone: true }),
+    /** Set by each claim: a worker's write lands only while the job is still its own. */
+    leaseToken: uuid("lease_token"),
+    /** SHA-256 of the token in the provider's callback URL. */
+    webhookTokenHash: text("webhook_token_hash"),
+    error: text("error"),
+    spaceId: uuid("space_id").notNull().references(() => spaces.id, { onDelete: "cascade" }),
+    campaignId: uuid("campaign_id").references(() => campaigns.id, { onDelete: "set null" }),
+    /** Null once the member is removed: the job then fails, its media has no one to belong to. */
+    createdBy: uuid("created_by").references(() => members.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("connector_jobs_due").on(t.status, t.nextPollAt)],
+);
+
+// The Video screen: one cut per campaign, its timeline kept whole as JSON (shots with their versions, voice-over and
+// music) and moved under its row lock; `revision` counts the changes, so a render names the cut it was made from.
+export const videoCuts = pgTable("video_cuts", {
+  id: id(),
+  campaignId: uuid("campaign_id").notNull().unique().references(() => campaigns.id, { onDelete: "cascade" }),
+  spaceId: uuid("space_id").notNull().references(() => spaces.id, { onDelete: "cascade" }),
+  aspect: text("aspect").notNull().default("9:16"),
+  timeline: jsonb("timeline").$type<Record<string, unknown>>().notNull(),
+  revision: integer("revision").notNull().default(0),
+  createdBy: uuid("created_by").notNull().references(() => members.id),
+  createdAt: createdAt(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** A note pinned at a second of the cut, by a person or by the crew. */
+export const videoPins = pgTable(
+  "video_pins",
+  {
+    id: id(),
+    cutId: uuid("cut_id").notNull().references(() => videoCuts.id, { onDelete: "cascade" }),
+    timeMs: integer("time_ms").notNull(),
+    body: text("body").notNull(),
+    /** The agent that pinned it; null for a person. */
+    agent: text("agent"),
+    resolved: boolean("resolved").notNull().default(false),
+    createdBy: uuid("created_by").references(() => members.id),
+    createdAt: createdAt(),
+  },
+  (t) => [index("video_pins_cut").on(t.cutId)],
+);
+
+export const renderStatus = pgEnum("render_status", ["queued", "running", "done", "failed"]);
+
+/** An MP4 export of a cut: the render service makes it from presigned addresses, and the result is a new asset. */
+export const renderJobs = pgTable(
+  "render_jobs",
+  {
+    id: id(),
+    cutId: uuid("cut_id").notNull().references(() => videoCuts.id, { onDelete: "cascade" }),
+    spaceId: uuid("space_id").notNull().references(() => spaces.id, { onDelete: "cascade" }),
+    aspect: text("aspect").notNull(),
+    revision: integer("revision").notNull(),
+    status: renderStatus("status").notNull().default("queued"),
+    progress: integer("progress").notNull().default(0),
+    assetId: uuid("asset_id").notNull().references(() => assets.id),
+    error: text("error"),
+    createdBy: uuid("created_by").notNull().references(() => members.id),
+    createdAt: createdAt(),
+    startedAt: timestamp("started_at", { withTimezone: true }),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+  },
+  (t) => [index("render_jobs_cut").on(t.cutId)],
+);
+
+// The typed documents the app wrote to the enterprise graph (the docs feature of the shared hub project), one row per
+// slug: what it declared, so a sync writes only what changed and the Graph screen knows which links a node declared.
+// `space_id` is null for a document of the whole enterprise (a team member).
+export const kgDocs = pgTable(
+  "kg_docs",
+  {
+    slug: text("slug").primaryKey(),
+    spaceId: uuid("space_id").references(() => spaces.id, { onDelete: "cascade" }),
+    kind: text("kind").notNull(),
+    /** The app row it renders: a campaign, version, review signature, member or the space itself. */
+    entityId: text("entity_id").notNull(),
+    links: jsonb("links").$type<Record<string, string[]>>().notNull().default({}),
+    level: text("level").notNull(),
+    audience: jsonb("audience").$type<string[]>().notNull().default([]),
+    hash: text("hash").notNull(),
+    version: integer("version").notNull(),
+    syncedAt: timestamp("synced_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("kg_docs_space").on(t.spaceId)],
 );
 
 export const spacesRelations = relations(spaces, ({ many }) => ({

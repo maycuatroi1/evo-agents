@@ -1,8 +1,6 @@
-import { BrainAdmin } from "@/components/studio/BrainAdmin";
-import { SpacePage } from "@/components/studio/SpacePage";
+import { permanentRedirect } from "next/navigation";
 
-export const dynamic = "force-dynamic";
-
+// Moved into the Library.
 export default function Page() {
-  return <SpacePage title="Brand brain" render={(spaces) => <BrainAdmin spaces={spaces} />} />;
+  permanentRedirect("/library/brain");
 }

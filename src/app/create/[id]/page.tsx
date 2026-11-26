@@ -1,16 +1,21 @@
 import { redirect } from "next/navigation";
-import { AppShell } from "@/components/AppShell";
-import { Desk } from "@/components/create/Desk";
+import { Frame } from "@/components/frame/Frame";
+import { Desk } from "@/components/thread/Desk";
+import { threadGroups } from "@/components/thread/groups";
+import { db } from "@/db/client";
+import { serverPrefs } from "@/lib/i18n/server";
 import { currentSession } from "@/lib/session";
+import { inboxOf } from "@/lib/thread/inbox";
 
 export const dynamic = "force-dynamic";
 
 export default async function DeskPage({ params }: { params: Promise<{ id: string }> }) {
   const session = await currentSession();
   if (!session) redirect("/");
+  const [{ id }, inbox, { t }] = await Promise.all([params, inboxOf(db(), session.login), serverPrefs()]);
   return (
-    <AppShell login={session.login}>
-      <Desk id={(await params).id} />
-    </AppShell>
+    <Frame bleed>
+      <Desk campaign={id} mode="desk" groups={threadGroups(t, inbox.threads)} />
+    </Frame>
   );
 }
