@@ -1,20 +1,25 @@
 import { describe, expect, it, vi } from "vitest";
-import { CONNECTORS, connector, keyEnv } from "@/lib/ai/connectors";
+import { CONNECTORS, connector } from "@/lib/ai/connectors";
+import { ADAPTER_CONNECTOR_IDS } from "@/lib/connectors/registry";
 
-describe("AI connectors", () => {
-  it("cover language, design, video and voice tools", () => {
+// The earlier connector interface, now a sandbox view of the registry's media connectors.
+describe("AI connectors (the earlier interface)", () => {
+  it("list the registry's media connectors, no text connector and no Midjourney", () => {
+    expect(CONNECTORS.map((c) => c.id)).toEqual(ADAPTER_CONNECTOR_IDS);
     const by = (cap: string) => CONNECTORS.filter((c) => c.capability === cap).map((c) => c.id);
-    expect(by("text")).toEqual(["chatgpt", "claude", "perplexity"]);
-    expect(by("image")).toEqual(["midjourney", "firefly"]);
-    expect(by("video")).toEqual(["kling", "runway"]);
-    expect(by("voice")).toEqual(["elevenlabs"]);
+    expect(by("text")).toEqual([]);
+    expect(by("image")).toEqual(expect.arrayContaining(["firefly", "gptimage", "imagen", "flux"]));
+    expect(by("video")).toEqual(expect.arrayContaining(["veo", "runway", "kling", "luma"]));
+    expect(by("voice")).toEqual(expect.arrayContaining(["elevenlabs", "fptai", "viettel"]));
+    expect(CONNECTORS.some((c) => /midjourney/i.test(`${c.id} ${c.label}`))).toBe(false);
     expect(connector("nope", {})).toBeNull();
+    expect(connector("chatgpt", {})).toBeNull();
   });
 
-  it("run in sandbox mode without a gateway and a key, and call nothing", async () => {
+  it("run in sandbox mode whatever the environment holds, and call nothing", async () => {
     const fetchSpy = vi.fn();
-    for (const env of [{}, { AI_GATEWAY_URL: "https://gw.lumenops.example" }, { [keyEnv("claude")]: "k" }]) {
-      const c = connector("claude", env, fetchSpy as unknown as typeof fetch)!;
+    for (const env of [{}, { AI_GATEWAY_URL: "https://gw.lumenops.example", AI_KEY_RUNWAY: "fake-key" }]) {
+      const c = connector("runway", env, fetchSpy as unknown as typeof fetch)!;
       expect(c.mode).toBe("sandbox");
       expect((await c.generate("Spring launch")).mode).toBe("sandbox");
     }
@@ -22,35 +27,15 @@ describe("AI connectors", () => {
   });
 
   it("give the same sandbox output for the same prompt, and another for another", async () => {
-    const c = connector("midjourney", {})!;
+    const c = connector("firefly")!;
     const a = await c.generate("A calm morning banking scene");
     const b = await c.generate("A calm morning banking scene");
     const other = await c.generate("A busy evening street");
     expect(a).toEqual(b);
     expect(other.url).not.toEqual(a.url);
-    expect(a.url).toMatch(/^sandbox:\/\/midjourney\/[0-9a-f]{12}\.png$/);
-    expect((await connector("chatgpt", {})!.generate("x")).url).toBeNull();
-    expect((await connector("elevenlabs", {})!.generate("x")).url).toMatch(/\.mp3$/);
-  });
-
-  it("go live through the adapter gateway with the connector's key", async () => {
-    const fetchSpy = vi.fn(async () => Response.json({ text: "done", url: "https://cdn.lumenops.example/a.png" }));
-    const env = { AI_GATEWAY_URL: "https://gw.lumenops.example/", [keyEnv("firefly")]: "fk" };
-    const c = connector("firefly", env, fetchSpy as unknown as typeof fetch)!;
-    expect(c.mode).toBe("live");
-    const out = await c.generate("prompt");
-    expect(out).toMatchObject({ mode: "live", text: "done", url: "https://cdn.lumenops.example/a.png" });
-    const [url, init] = fetchSpy.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toBe("https://gw.lumenops.example/v1/generate");
-    expect((init.headers as Record<string, string>).Authorization).toBe("Bearer fk");
-    expect(JSON.parse(init.body as string)).toEqual({ provider: "firefly", capability: "image", prompt: "prompt" });
-  });
-
-  it("drop a live URL that is not https, and raise a refusal", async () => {
-    const env = { AI_GATEWAY_URL: "https://gw", [keyEnv("runway")]: "k" };
-    const odd = vi.fn(async () => Response.json({ text: "t", url: "javascript:alert(1)" }));
-    expect((await connector("runway", env, odd as unknown as typeof fetch)!.generate("p")).url).toBeNull();
-    const refused = vi.fn(async () => new Response("", { status: 429 }));
-    await expect(connector("runway", env, refused as unknown as typeof fetch)!.generate("p")).rejects.toThrow(/429/);
+    expect(a).toMatchObject({ connector: "firefly", capability: "image", mode: "sandbox" });
+    expect(a.url).toMatch(/^sandbox:\/\/firefly\/[0-9a-f]{12}\.png$/);
+    expect((await connector("kling")!.generate("x")).url).toMatch(/\.mp4$/);
+    expect((await connector("elevenlabs")!.generate("x")).url).toMatch(/\.mp3$/);
   });
 });

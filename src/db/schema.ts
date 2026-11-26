@@ -2,6 +2,7 @@ import { relations, sql } from "drizzle-orm";
 import {
   bigint,
   boolean,
+  doublePrecision,
   index,
   integer,
   jsonb,
@@ -16,6 +17,8 @@ import {
 import type { StandardKind } from "../lib/brain/check";
 import type { CuratorStep, CycleStatus, Pattern, Proposal, Replay, Signal, TestItem } from "../lib/curator/loop";
 import type { DlpCheck } from "../lib/review/dlp-check";
+import type { Approval } from "../lib/connectors/governance";
+import type { RouteTarget } from "../lib/connectors/registry";
 
 // Every table below the brand space carries space_id: access is granted per space through space_members, so a
 // person sees the campaigns, assets and knowledge of the spaces they belong to and of no other.
@@ -311,6 +314,116 @@ export const hubDeliveries = pgTable(
     receivedAt: timestamp("received_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("hub_deliveries_received").on(t.receivedAt)],
+);
+
+// The outside AI connectors (src/lib/connectors): what IT security and Legal decided about each, its key sealed under
+// CONNECTOR_MASTER_KEY, the brand spaces it is on for, the Routing table, every call with its DLP result and cost,
+// and the background jobs of the long ones (video, long voice).
+export const connectorSettings = pgTable("connector_settings", {
+  connector: text("connector").primaryKey(),
+  region: text("region"),
+  retainsPrompts: text("retains_prompts"),
+  trainsOnData: text("trains_on_data"),
+  ipIndemnity: text("ip_indemnity"),
+  itApproval: jsonb("it_approval").$type<Approval | null>(),
+  legalApproval: jsonb("legal_approval").$type<Approval | null>(),
+  regionApproval: jsonb("region_approval").$type<Approval | null>(),
+  /** YYYY-MM-DD. */
+  reviewBy: text("review_by"),
+  monthlyCapUsd: doublePrecision("monthly_cap_usd"),
+  disabled: boolean("disabled").notNull().default(false),
+  updatedBy: text("updated_by"),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** A connector's credential, AES-256-GCM sealed: never selected into a page or an answer, only opened for a call. */
+export const connectorKeys = pgTable("connector_keys", {
+  connector: text("connector").primaryKey(),
+  box: text("box").notNull(),
+  masterId: text("master_id").notNull(),
+  addedBy: text("added_by").notNull(),
+  addedAt: createdAt(),
+  rotatedAt: timestamp("rotated_at", { withTimezone: true }),
+});
+
+export const connectorSpaces = pgTable(
+  "connector_spaces",
+  {
+    connector: text("connector").notNull(),
+    spaceId: uuid("space_id").notNull().references(() => spaces.id, { onDelete: "cascade" }),
+    enabled: boolean("enabled").notNull().default(true),
+  },
+  (t) => [primaryKey({ columns: [t.connector, t.spaceId] })],
+);
+
+export const connectorRoutes = pgTable("connector_routes", {
+  slot: text("slot").primaryKey(),
+  primary: jsonb("primary").$type<RouteTarget | null>(),
+  fallback: jsonb("fallback").$type<RouteTarget | null>(),
+  maxLevel: text("max_level").notNull().default("internal"),
+  monthlyCapUsd: doublePrecision("monthly_cap_usd"),
+  updatedBy: text("updated_by"),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const connectorCalls = pgTable(
+  "connector_calls",
+  {
+    id: id(),
+    connector: text("connector").notNull(),
+    model: text("model").notNull(),
+    slot: text("slot"),
+    spaceId: uuid("space_id").notNull().references(() => spaces.id, { onDelete: "cascade" }),
+    campaignId: uuid("campaign_id").references(() => campaigns.id, { onDelete: "set null" }),
+    /** ok, sandbox, pending, blocked (by DLP), refused (by the gate), error. */
+    status: text("status").notNull(),
+    mode: text("mode"),
+    dlpMode: text("dlp_mode"),
+    dlpFindings: jsonb("dlp_findings").$type<{ kind: string; count: number }[]>().notNull().default([]),
+    /** The start of the text that left, as the DLP policy cleared it: masked where it masked. */
+    excerpt: text("excerpt"),
+    costUsd: doublePrecision("cost_usd").notNull().default(0),
+    durationMs: integer("duration_ms"),
+    reason: text("reason"),
+    message: text("message"),
+    /** connector:model of the primary this call fell back from. */
+    fallbackFrom: text("fallback_from"),
+    assetIds: jsonb("asset_ids").$type<string[]>().notNull().default([]),
+    createdBy: text("created_by").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("connector_calls_connector").on(t.connector, t.createdAt),
+    index("connector_calls_space").on(t.spaceId, t.createdAt),
+    index("connector_calls_slot").on(t.slot, t.createdAt),
+  ],
+);
+
+export const connectorJobs = pgTable(
+  "connector_jobs",
+  {
+    id: id(),
+    callId: uuid("call_id").notNull().references(() => connectorCalls.id, { onDelete: "cascade" }),
+    connector: text("connector").notNull(),
+    model: text("model").notNull(),
+    request: jsonb("request").$type<Record<string, unknown>>().notNull(),
+    handle: text("handle"),
+    /** queued, running, done, failed. */
+    status: text("status").notNull().default("queued"),
+    progress: doublePrecision("progress"),
+    attempts: integer("attempts").notNull().default(0),
+    nextPollAt: timestamp("next_poll_at", { withTimezone: true }).notNull().defaultNow(),
+    leaseUntil: timestamp("lease_until", { withTimezone: true }),
+    /** SHA-256 of the token in the provider's callback URL. */
+    webhookTokenHash: text("webhook_token_hash"),
+    error: text("error"),
+    spaceId: uuid("space_id").notNull().references(() => spaces.id, { onDelete: "cascade" }),
+    campaignId: uuid("campaign_id").references(() => campaigns.id, { onDelete: "set null" }),
+    createdBy: uuid("created_by").notNull().references(() => members.id),
+    createdAt: createdAt(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("connector_jobs_due").on(t.status, t.nextPollAt)],
 );
 
 export const spacesRelations = relations(spaces, ({ many }) => ({

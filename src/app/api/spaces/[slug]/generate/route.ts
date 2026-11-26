@@ -1,0 +1,57 @@
+import { NextResponse } from "next/server";
+import { and, eq } from "drizzle-orm";
+import { z } from "zod";
+import { db } from "@/db/client";
+import { campaigns } from "@/db/schema";
+import { guardSpaceRow } from "@/lib/guard";
+import { bucket } from "@/lib/dam/bucket";
+import { callAnswer, failure, hubAs, memberIdOf } from "@/lib/connectors/http-api";
+import { serviceDeps } from "@/lib/connectors/jobs";
+import { DATA_LEVELS, slotById } from "@/lib/connectors/registry";
+import { governedCall } from "@/lib/connectors/service";
+
+const Body = z.object({
+  slot: z.string().min(1).max(60),
+  prompt: z.string().trim().min(1).max(4000),
+  level: z.enum(DATA_LEVELS).default("internal"),
+  campaign: z.string().uuid().optional(),
+  aspectRatio: z.enum(["16:9", "9:16", "1:1", "4:5"]).optional(),
+  durationS: z.number().int().min(1).max(60).optional(),
+  voice: z.string().min(1).max(80).optional(),
+  imageUrl: z.string().url().startsWith("https://").max(2000).optional(),
+});
+
+// An agent's media call through its route: DLP inspection, the gate, the primary or its fallback, the result as an
+// asset of the space. A long job answers 202 with its id; its progress goes to the campaign thread.
+export async function POST(req: Request, ctx: { params: Promise<{ slug: string }> }) {
+  const guard = await guardSpaceRow(req, (await ctx.params).slug, "member");
+  if (!guard.ok) return guard.response;
+  const parsed = Body.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) return NextResponse.json({ error: "bad request" }, { status: 400 });
+  const { slot, prompt, level, campaign, ...request } = parsed.data;
+  const s = slotById(slot);
+  if (!s || s.capability === "language") return NextResponse.json({ error: "a language task runs on the hub" }, { status: 400 });
+  const d = db();
+  if (campaign) {
+    const [row] = await d.select({ id: campaigns.id }).from(campaigns).where(and(eq(campaigns.id, campaign), eq(campaigns.spaceId, guard.space.id)));
+    if (!row) return NextResponse.json({ error: "no such campaign" }, { status: 404 });
+  }
+  const memberId = await memberIdOf(d, guard.session.login);
+  if (!memberId) return NextResponse.json({ error: "no member" }, { status: 409 });
+  try {
+    const out = await governedCall(serviceDeps(d, bucket, hubAs(guard.session.token)), {
+      slot,
+      spaceId: guard.space.id,
+      hubProject: guard.space.hubProject,
+      campaignId: campaign ?? null,
+      prompt,
+      level,
+      request,
+      login: guard.session.login,
+      memberId,
+    });
+    return callAnswer(out);
+  } catch (e) {
+    return failure(e);
+  }
+}

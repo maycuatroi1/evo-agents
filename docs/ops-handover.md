@@ -37,7 +37,10 @@ none.
    | `S3_PUBLIC_ENDPOINT` | the address of MinIO's port 9000 that both browsers and the app container reach, for example `https://media.lumenops.example` behind the customer's load balancer |
    | `MINIO_BIND`, `APP_BIND`, `APP_PORT` | the interfaces the two published ports listen on (default `127.0.0.1`) |
    | `PRESET` | the preset directory under `presets/` to seed, for a first install |
-   | `AI_GATEWAY_URL`, `AI_KEY_<ID>` | optional: the AI connectors' gateway; without them the connectors run in sandbox mode |
+   | `CONNECTOR_MASTER_KEY` | the master key that seals the connectors' provider keys: `openssl rand -base64 32`. Keep a copy with the database backups: without it the sealed keys cannot be opened. Without it set, every connector runs in sandbox mode |
+   | `CONNECTOR_MASTER_KEY_PREVIOUS` | only during a rotation: the old master key, until every key is sealed again (rotate each key on the Connectors screen) |
+   | `CONNECTOR_WEBHOOK_BASE` | optional: the https origin providers call back on when a long job ends; without it the worker polls them |
+   | `CONNECTOR_WORKER` | `off` on a replica that should not run the long-job worker |
 
 4. Check the file and start:
 

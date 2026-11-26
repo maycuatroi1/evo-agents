@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
-import { NAV, activeNav, type NavId } from "@/lib/design/nav";
+import { activeNav, navFor, type NavId } from "@/lib/design/nav";
 import { useT } from "../ui/PrefsProvider";
 
 const ICONS: Record<Exclude<NavId, "home">, ReactNode> = {
@@ -35,6 +35,13 @@ const ICONS: Record<Exclude<NavId, "home">, ReactNode> = {
       <path d="m9 6.6 6.1 1.6M7 9l1.4 7M11.4 17.3l4.9-5.8" />
     </>
   ),
+  connectors: (
+    <>
+      <path d="M9 2v5M15 2v5" />
+      <path d="M6 7h12v4a6 6 0 0 1-12 0z" />
+      <path d="M12 17v5" />
+    </>
+  ),
   library: (
     <>
       <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
@@ -43,8 +50,9 @@ const ICONS: Record<Exclude<NavId, "home">, ReactNode> = {
   ),
 };
 
-/** The vertical rail of the frame; under 768 px it lies across the top. Each item names itself on hover and focus. */
-export function Rail() {
+/** The vertical rail of the frame; under 768 px it lies across the top. Each item names itself on hover and focus.
+ * Admin items (Connectors) show to the hub's admins only. */
+export function Rail({ admin = false }: { admin?: boolean }) {
   const t = useT();
   const active = activeNav(usePathname() ?? "/");
   return (
@@ -53,7 +61,7 @@ export function Rail() {
       className="flex shrink-0 items-center gap-1.5 overflow-x-auto border-b border-line bg-panel px-3 py-2 md:sticky md:top-0 md:h-dvh md:w-14 md:flex-col md:overflow-visible md:border-b-0 md:border-r md:px-0 md:py-3"
     >
       <ul className="m-0 flex list-none items-center gap-1.5 p-0 md:flex-col">
-        {NAV.map((item) => {
+        {navFor(admin).map((item) => {
           const label = t(item.labelKey);
           const current = item.id === active;
           if (item.id === "home") {

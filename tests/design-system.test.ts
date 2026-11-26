@@ -5,7 +5,7 @@ import { AgentName, AgentShape } from "@/components/ui/AgentMark";
 import { ArtifactFrame } from "@/components/ui/ArtifactFrame";
 import { AGENTS, AGENT_SHAPES } from "@/lib/design/agents";
 import { appendToken, insertToken, triggerAt } from "@/lib/design/composer";
-import { NAV, activeNav } from "@/lib/design/nav";
+import { NAV, activeNav, navFor } from "@/lib/design/nav";
 import { DEFAULT_THEME, TOKENS } from "@/lib/design/tokens";
 import { hasPrefs, prefsKey, readPrefs, writePrefs } from "@/lib/prefs";
 
@@ -35,8 +35,15 @@ describe("agent identity", () => {
 });
 
 describe("the frame navigation", () => {
-  it("lists Home, Threads, Crew, Video, Curator, Graph and Library in that order", () => {
-    expect(NAV.map((n) => n.id)).toEqual(["home", "threads", "crew", "video", "curator", "graph", "library"]);
+  it("lists Home, Threads, Crew, Video, Curator, Graph, Connectors and Library in that order", () => {
+    expect(NAV.map((n) => n.id)).toEqual(["home", "threads", "crew", "video", "curator", "graph", "connectors", "library"]);
+  });
+
+  it("shows Connectors to admins only", () => {
+    expect(navFor(true).map((n) => n.id)).toContain("connectors");
+    expect(navFor(false).map((n) => n.id)).not.toContain("connectors");
+    expect(navFor(false).length).toBe(NAV.length - 1);
+    expect(activeNav("/connectors")).toBe("connectors");
   });
 
   it("marks the section of a page", () => {

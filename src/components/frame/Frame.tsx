@@ -9,12 +9,13 @@ function initials(login: string): string {
 }
 
 /**
- * The frame of every signed-in screen: the vertical rail (Home, Threads, Crew, Video, Curator, Graph, Library),
+ * The frame of every signed-in screen: the vertical rail (Home, Threads, Crew, Video, Curator, Graph, Connectors for
+ * admins, Library),
  * a header with the theme and language and the person, and the screen itself. `bleed` drops the padding for
  * screens that lay out their own columns.
  */
 export async function Frame({ children, header, bleed = false }: { children: ReactNode; header?: ReactNode; bleed?: boolean }) {
-  const { t, login } = await serverPrefs();
+  const { t, login, admin } = await serverPrefs();
   return (
     <div className="flex min-h-dvh flex-col md:flex-row">
       <a
@@ -23,7 +24,7 @@ export async function Frame({ children, header, bleed = false }: { children: Rea
       >
         {t("frame.skip")}
       </a>
-      <Rail />
+      <Rail admin={admin} />
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex min-h-14 flex-wrap items-center gap-x-4 gap-y-2 border-b border-line bg-panel px-4 py-2.5 md:px-[18px]">
           <div className="flex min-w-0 flex-1 items-center gap-3">{header ?? <span className="hidden font-semibold sm:inline">{t("app.name")}</span>}</div>

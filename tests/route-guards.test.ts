@@ -48,6 +48,16 @@ describe("routes check the session first", () => {
     ["spaces/[slug]/dashboard", () => import("@/app/api/spaces/[slug]/dashboard/route").then((m) => m.GET(get(), ctx({ slug: "lumen" })))],
     ["spaces/[slug]/events", () => import("@/app/api/spaces/[slug]/events/route").then((m) => m.GET(get(), ctx({ slug: "lumen" })))],
     ["versions/[id]/pins", () => import("@/app/api/versions/[id]/pins/route").then((m) => m.POST(post(), ctx({ id })))],
+    ["connectors", () => import("@/app/api/connectors/route").then((m) => m.GET(get()))],
+    ["connectors/[id] PATCH", () => import("@/app/api/connectors/[id]/route").then((m) => m.PATCH(post(), ctx({ id: "runway" })))],
+    ["connectors/[id]/key PUT", () => import("@/app/api/connectors/[id]/key/route").then((m) => m.PUT(post(), ctx({ id: "runway" })))],
+    ["connectors/[id]/key DELETE", () => import("@/app/api/connectors/[id]/key/route").then((m) => m.DELETE(post(), ctx({ id: "runway" })))],
+    ["connectors/[id]/spaces", () => import("@/app/api/connectors/[id]/spaces/route").then((m) => m.PUT(post(), ctx({ id: "runway" })))],
+    ["connectors/[id]/test", () => import("@/app/api/connectors/[id]/test/route").then((m) => m.POST(post(), ctx({ id: "runway" })))],
+    ["connectors/routing", () => import("@/app/api/connectors/routing/route").then((m) => m.PUT(post()))],
+    ["connectors/routing/apply", () => import("@/app/api/connectors/routing/apply/route").then((m) => m.POST(post()))],
+    ["connectors/jobs/[id]", () => import("@/app/api/connectors/jobs/[id]/route").then((m) => m.GET(get(), ctx({ id })))],
+    ["spaces/[slug]/generate", () => import("@/app/api/spaces/[slug]/generate/route").then((m) => m.POST(post(), ctx({ slug: "lumen" })))],
   ])("%s answers 401 without reading the database", async (_name, call) => {
     const res = await call();
     expect(res.status).toBe(401);
