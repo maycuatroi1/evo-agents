@@ -84,7 +84,7 @@ export interface ServiceDeps {
 }
 
 export interface CallInput {
-  /** A route's task, or a target of its own (an admin's test call). */
+  /** A route's task, or a target of its own (an admin's test call); both, a model picked for the route's task. */
   slot?: string;
   target?: RouteTarget;
   spaceId: string;
@@ -181,8 +181,13 @@ export function levelOf(declared: DataLevel, inspection: Inspection): DataLevel 
 export async function governedCall(deps: ServiceDeps, input: CallInput): Promise<CallResult> {
   const now = deps.now ?? (() => new Date());
   const { store } = deps;
-  const route: Route = input.slot
-    ? await store.route(input.slot)
+  // A slot with a target of its own is a model the person picked for that task: the route's ceiling and cap hold, the
+  // route's models do not, and there is no fallback.
+  const saved = input.slot ? await store.route(input.slot) : null;
+  const route: Route = saved
+    ? input.target
+      ? { ...saved, primary: input.target, fallback: null }
+      : saved
     : { slot: "test", primary: input.target ?? null, fallback: null, maxLevel: "secret", monthlyCapUsd: null };
   const firstTarget = route.primary ?? input.target ?? null;
 

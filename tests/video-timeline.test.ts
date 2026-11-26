@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { AGUIEvent } from "@ag-ui/core";
+import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { Pool } from "pg";
@@ -8,11 +9,17 @@ import * as schema from "@/db/schema";
 import { loadCampaign } from "@/lib/create/store";
 import { messagesFrom } from "@/lib/agui/messages";
 import { eventsOf, type ThreadRecord, type ThreadStore } from "@/lib/agui/store";
-import { connector, type Connector } from "@/lib/ai/connectors";
+import type { Adapter } from "@/lib/connectors/adapters";
+import { blankGovernance } from "@/lib/connectors/governance";
+import { applyStep } from "@/lib/connectors/jobs";
+import { adapterConnector, defaultRoute } from "@/lib/connectors/registry";
+import type { CallRecord, ConnectorStore, ServiceDeps } from "@/lib/connectors/service";
+import { pgConnectorStore } from "@/lib/connectors/store";
+import type { Campaign } from "@/lib/create/store";
 import type { HubCall, Inspection } from "@/lib/dlp";
 import { translator } from "@/lib/i18n";
-import { storyboardShots, videoOps } from "@/lib/video/agent";
-import { askCrew } from "@/lib/video/service";
+import { VIDEO_SLOTS, connectorsOf, storyboardShots, videoOps, type VideoCall, type VideoDeps } from "@/lib/video/agent";
+import { askCrew, videoCaller } from "@/lib/video/service";
 import { changeCut, ensureCut, pinsOf } from "@/lib/video/store";
 import { videoView } from "@/lib/video/view";
 import { parseVideoCommand, timeOf } from "@/lib/video/commands";
@@ -24,6 +31,7 @@ import {
   addShot,
   captions,
   clampPlayhead,
+  currentVersion,
   duckAmount,
   duckExpression,
   emptyTimeline,
@@ -31,6 +39,7 @@ import {
   moveShot,
   musicDbAt,
   musicEnvelope,
+  pendingJobs,
   pickVersion,
   pinPercent,
   placedVoice,
@@ -217,47 +226,101 @@ function fakeHub(decide: (text: string) => Inspection) {
   return { hub, calls };
 }
 
-function spyConnectors() {
-  const sent: { id: string; text: string }[] = [];
-  const pick = (id: string): Connector | null => {
-    const c = connector(id, {});
-    if (!c) return null;
-    return {
-      ...c,
-      async generate(text: string) {
-        sent.push({ id, text });
-        return c.generate(text);
-      },
-    };
+/** An approval as the Connectors screen records it. */
+const ok = { by: "it.lead", at: "2026-11-01T00:00:00Z" };
+
+/** The connector tables in memory, as `governedCall` reads them: every connector on for the space, no key and no
+ * approval unless given; the voice route takes the space's own level (an admin raised it from public). */
+function memConnectors(o: { keys?: string[]; approved?: string[]; off?: string[] } = {}) {
+  const records: CallRecord[] = [];
+  const jobs: { id: string; callId: string; handle: string }[] = [];
+  const store: ConnectorStore = {
+    governance: async (c) => ({ ...blankGovernance(c), ...(o.approved?.includes(c) ? { itApproval: ok, legalApproval: ok } : {}) }),
+    hasKey: async (c) => !!o.keys?.includes(c),
+    credentials: async (c) => (o.keys?.includes(c) ? { apiKey: `fake-${c}` } : null),
+    spaceEnabled: async (c) => !o.off?.includes(c),
+    route: async (slot) => ({ ...defaultRoute(slot), ...(slot === VIDEO_SLOTS.voice ? { maxLevel: "internal" as const } : {}) }),
+    connectorSpent: async () => 0,
+    slotSpent: async () => 0,
+    record: async (call) => {
+      records.push(call);
+      return `call-${records.length}`;
+    },
+    enqueue: async (job) => {
+      const id = randomUUID();
+      jobs.push({ id, callId: job.callId, handle: job.handle });
+      return { jobId: id, webhookUrl: null };
+    },
+    started: async (jobId, handle) => {
+      const j = jobs.find((x) => x.id === jobId);
+      if (j) j.handle = handle;
+    },
+    settle: async () => true,
   };
-  return { pick, sent };
+  return { store, records, jobs };
+}
+
+/** Service deps on a store, with fake adapters: no request leaves the test. */
+function serviceOn(store: ConnectorStore, adapters: Record<string, Adapter> = {}, ingest: ServiceDeps["ingest"] = async () => []): ServiceDeps {
+  return {
+    store,
+    hub: null,
+    http: (async () => {
+      throw new Error("no network in tests");
+    }) as typeof fetch,
+    adapters,
+    ingest,
+    emit: async () => undefined,
+  };
+}
+
+/** Video's governed call on `deps`, recording what Video asked for. */
+function spyCall(deps: ServiceDeps) {
+  const asked: VideoCall[] = [];
+  const call = videoCaller(deps, { campaign: { id: "c1", spaceId: "sp1", hubProject: "lumen-studio" } as Campaign, login: "lead", memberId: "m1" });
+  return {
+    asked,
+    call: (v: VideoCall) => {
+      asked.push(v);
+      return call(v);
+    },
+  };
 }
 
 const clean = (text: string): Inspection => ({ mode: "redact", blocked: false, text, findings: [] });
 let seq = 0;
-const deps = (hub: HubCall, pick: (id: string) => Connector | null) => ({ hub, project: "lumen-studio", connector: pick, newId: () => `id-${++seq}`, now: () => new Date("2026-11-27T00:00:00Z") });
+const deps = (hub: HubCall, call: VideoDeps["call"]): VideoDeps => ({ hub, project: "lumen-studio", call, newId: () => `id-${++seq}`, now: () => new Date("2026-11-27T00:00:00Z") });
+const routed = (slot: string) => defaultRoute(slot).primary!.connector;
 
-describe("the crew's operations through connectors, after DLP", () => {
-  it("generates a shot with the masked prompt, through a video connector", async () => {
+describe("the crew's operations through governed connectors, after DLP", () => {
+  it("generates a shot with the masked prompt, through the video route's connector", async () => {
     const { hub, calls } = fakeHub((text) => ({ mode: "redact", blocked: false, text: text.replace("CIF 123456", "[REDACTED:cif]"), findings: [{ kind: "cif", count: 1 }] }));
-    const { pick, sent } = spyConnectors();
-    const r = await videoOps(deps(hub, pick)).generate(emptyTimeline(), { brief: "Customer CIF 123456 at the counter", aspect: "9:16" });
+    const { store, records } = memConnectors();
+    const spy = spyCall(serviceOn(store));
+    const r = await videoOps(deps(hub, spy.call)).generate(emptyTimeline(), { brief: "Customer CIF 123456 at the counter", aspect: "9:16" });
+    // Inspected once, by Video: the governed call takes the inspection and has no hub of its own here.
+    expect(calls).toHaveLength(1);
     expect(calls[0]).toMatch(/^\/v1\/projects\/lumen-studio\/dlp\/inspect /);
-    expect(sent).toHaveLength(1);
-    expect(["kling", "runway"]).toContain(sent[0]!.id);
-    expect(sent[0]!.text).not.toContain("123456");
+    expect(spy.asked).toHaveLength(1);
+    expect(spy.asked[0]!.prompt).not.toContain("123456");
+    const via = routed(VIDEO_SLOTS.video);
+    expect(connectorsOf("video").map((c) => c.id)).toContain(via);
+    expect(records).toMatchObject([{ connector: via, slot: VIDEO_SLOTS.video, status: "sandbox", dlpFindings: [{ kind: "cif", count: 1 }] }]);
+    expect(records[0]!.excerpt).not.toContain("123456");
     const shot = r.timeline.shots[0]!;
-    expect(shot.versions[0]).toMatchObject({ op: "generate", agent: "visual", mode: "sandbox", findings: [{ kind: "cif", count: 1 }] });
+    expect(shot.versions[0]).toMatchObject({ op: "generate", agent: "visual", connector: via, mode: "sandbox", media: { kind: "sandbox" }, findings: [{ kind: "cif", count: 1 }] });
     expect(shot.versions[0]!.prompt).toContain("[REDACTED:cif]");
-    expect(r.lines.map((l) => l.tool)).toEqual(["dlp.inspect", `${sent[0]!.id}.generate`]);
+    expect(r.lines.map((l) => l.tool)).toEqual(["dlp.inspect", `${via}.generate`]);
   });
 
   it("sends nothing to the connector when the policy blocks the prompt", async () => {
     const { hub } = fakeHub((text) => ({ mode: "block", blocked: true, text, findings: [{ kind: "account_number", count: 1 }] }));
-    const { pick, sent } = spyConnectors();
+    const { store, records } = memConnectors();
+    const spy = spyCall(serviceOn(store));
     const t = cut(3000);
-    const r = await videoOps(deps(hub, pick)).replace(t, { shotId: "s1", instruction: "show account 0123456789012" });
-    expect(sent).toEqual([]);
+    const r = await videoOps(deps(hub, spy.call)).replace(t, { shotId: "s1", instruction: "show account 0123456789012" });
+    expect(spy.asked).toEqual([]);
+    expect(records).toEqual([]);
     expect(r.timeline).toBe(t);
     expect(r.apply(t)).toBe(t);
     expect(r.blocked).toHaveLength(1);
@@ -266,12 +329,14 @@ describe("the crew's operations through connectors, after DLP", () => {
 
   it("extends and replaces a shot as new versions, applied to the cut as it is by then", async () => {
     const { hub } = fakeHub(clean);
-    const { pick } = spyConnectors();
-    const ops = videoOps(deps(hub, pick));
+    const { store, records } = memConnectors();
+    const ops = videoOps(deps(hub, spyCall(serviceOn(store)).call));
     const t = cut(3000, 2000);
     const ext = await ops.extend(t, { shotId: "s1", ms: 1500 });
     expect(ext.timeline.shots[0]!.durationMs).toBe(4500);
     expect(ext.timeline.shots[0]!.versions.map((v) => v.op)).toEqual(["generate", "extend"]);
+    // A remake stays on the shot's own connector, under the route's ceiling and cap.
+    expect(records[0]).toMatchObject({ connector: "kling", slot: VIDEO_SLOTS.video });
     // someone edited the other shot's caption meanwhile: the extension lands without undoing it
     const fresh = { ...t, shots: t.shots.map((s) => (s.id === "s2" ? { ...s, caption: "edited" } : s)) };
     const saved = ext.apply(fresh);
@@ -283,21 +348,86 @@ describe("the crew's operations through connectors, after DLP", () => {
     expect(rep.timeline.shots[1]!.versions[1]).toMatchObject({ op: "replace", note: "warmer light" });
   });
 
-  it("reads the captions through the voice connector and ducks the music under them", async () => {
+  it("reads the captions through the voice route and ducks the music under them", async () => {
     const { hub } = fakeHub(clean);
-    const { pick, sent } = spyConnectors();
-    const r = await videoOps(deps(hub, pick)).voice(cut(3000, 3000), { shotIds: null, voice: "warm" });
-    expect(sent.map((s) => s.id)).toEqual(["elevenlabs", "elevenlabs"]);
+    const { store, records } = memConnectors();
+    const r = await videoOps(deps(hub, spyCall(serviceOn(store)).call)).voice(cut(3000, 3000), { shotIds: null, voice: "warm" });
+    const via = routed(VIDEO_SLOTS.voice);
+    expect(records.map((x) => [x.connector, x.slot])).toEqual([
+      [via, VIDEO_SLOTS.voice],
+      [via, VIDEO_SLOTS.voice],
+    ]);
     expect(r.agent).toBe("producer");
     expect(r.timeline.voice).toHaveLength(2);
-    expect(r.lines.map((l) => l.tool)).toEqual(["dlp.inspect", "elevenlabs.tts", "dlp.inspect", "elevenlabs.tts", "audio.duck"]);
+    expect(r.lines.map((l) => l.tool)).toEqual(["dlp.inspect", `${via}.tts`, "dlp.inspect", `${via}.tts`, "audio.duck"]);
     expect(speechSegments(r.timeline)).toHaveLength(2);
   });
 
   it("refuses a connector that does not make the capability", async () => {
     const { hub } = fakeHub(clean);
-    const { pick } = spyConnectors();
-    await expect(videoOps(deps(hub, pick)).generate(emptyTimeline(), { brief: "x", aspect: "1:1", connector: "elevenlabs" })).rejects.toMatchObject({ status: 400 });
+    const { store } = memConnectors();
+    const voiceOnly = connectorsOf("voice")[0]!.id;
+    await expect(videoOps(deps(hub, spyCall(serviceOn(store)).call)).generate(emptyTimeline(), { brief: "x", aspect: "1:1", connector: voiceOnly })).rejects.toMatchObject({ status: 400 });
+  });
+
+  it("says in the chat why the gate refused, and changes nothing on the cut", async () => {
+    const { hub } = fakeHub(clean);
+    // Both of the route's models have a key and neither is approved yet.
+    const route = defaultRoute(VIDEO_SLOTS.video);
+    const { store, records } = memConnectors({ keys: [route.primary!.connector, route.fallback!.connector] });
+    const { store: thread, log } = memThread();
+    const before = cut(3000);
+    const out = await askCrew(
+      {
+        db: null as never,
+        campaign: { id: "c1", spaceId: "sp1", hubProject: "lumen-studio" } as Campaign,
+        cut: { id: "cut1", timeline: before, aspect: "9:16", revision: 4 } as never,
+        memberId: "m1",
+        person: "lead",
+        hub,
+        call: spyCall(serviceOn(store)).call,
+        thread: thread as never,
+        t: translator("en"),
+      },
+      { op: "generate", brief: "a lantern at dusk", text: "add a lantern shot" },
+    );
+    expect(out).toMatchObject({ refused: 1, pending: 0, shotId: null });
+    expect(out.cut.revision).toBe(4);
+    expect(records).toMatchObject([{ status: "refused", reason: "not_approved" }]);
+    const chat = videoChat(messagesFrom(log));
+    const reply = chat.find((m) => m.role === "agent")!;
+    expect(reply.text).toMatch(/^The connector gate refused the call, nothing changed on the cut: .*not approved/);
+    expect(reply.lines.map((l) => [l.tool, l.tone])).toEqual([
+      ["dlp.inspect", "ok"],
+      [`${route.primary!.connector}.generate`, "bad"],
+    ]);
+    expect(reply.lines[1]!.result).toMatch(/^refused: .*not approved/);
+    // The same refusal in Vietnamese.
+    const vi = translator("vi");
+    expect(vi("video.tool.refused")).not.toBe("refused");
+  });
+
+  it("fills the shot with the asset a live connector answered at once", async () => {
+    const { hub } = fakeHub(clean);
+    const via = routed(VIDEO_SLOTS.video);
+    const { store, records } = memConnectors({ keys: [via], approved: [via] });
+    const assetId = randomUUID();
+    const submitted: string[] = [];
+    const adapter: Adapter = {
+      id: "veo",
+      submit: async (req) => {
+        submitted.push(req.prompt);
+        return { state: "done", outputs: [{ kind: "url", url: "https://cdn.provider.example/v.mp4", contentType: "video/mp4" }], usage: { units: 3, costUsd: 1.2 } };
+      },
+    };
+    const model = adapterConnector(via)!.models.find((m) => m.id === defaultRoute(VIDEO_SLOTS.video).primary!.model)!;
+    const r = await videoOps(deps(hub, spyCall(serviceOn(store, { [model.adapter]: adapter }, async () => [assetId])).call)).generate(emptyTimeline(), { brief: "a lantern", aspect: "9:16" });
+    expect(submitted).toHaveLength(1);
+    expect(r.pending).toBe(0);
+    expect(r.timeline.shots[0]!.versions[0]).toMatchObject({ connector: via, mode: "live", media: { kind: "asset", assetId } });
+    expect(r.lines[1]).toMatchObject({ tool: `${via}.generate`, result: "live", tone: "ok" });
+    // A long connector's call is recorded pending with its job first, then settled in place with what it made.
+    expect(records).toMatchObject([{ connector: via, status: "pending", mode: "live" }]);
   });
 });
 
@@ -360,6 +490,8 @@ describe.skipIf(!admin)("the crew on a cut, on PostgreSQL", () => {
   const db = () => drizzle(pool, { schema });
   let campaignId = "";
   let member = "";
+  /** One video connector the space keeps off: the screen shows it refused. */
+  const off = connectorsOf("video").at(-1)!.id;
 
   beforeAll(async () => {
     adminPool = new Pool({ connectionString: admin, max: 1 });
@@ -376,6 +508,11 @@ describe.skipIf(!admin)("the crew on a cut, on PostgreSQL", () => {
       .values({ campaignId: c!.id, format: "storyboard", version: 1, body: "Opening: city at dawn | Summer is here\nProduct: close-up of the card | Tap to pay\nEnd: logo lock-up", createdBy: m!.id });
     campaignId = c!.id;
     member = m!.id;
+    // An admin turned the video and voice connectors on for the space and let the voice route take its level.
+    const all = [...connectorsOf("video"), ...connectorsOf("voice")];
+    await db().insert(schema.connectorSpaces).values(all.map((x) => ({ connector: x.id, spaceId: sp!.id, enabled: x.id !== off })));
+    const voice = defaultRoute(VIDEO_SLOTS.voice);
+    await db().insert(schema.connectorRoutes).values({ slot: VIDEO_SLOTS.voice, primary: voice.primary, fallback: voice.fallback, maxLevel: "internal", monthlyCapUsd: voice.monthlyCapUsd });
   }, 60_000);
 
   afterAll(async () => {
@@ -387,14 +524,15 @@ describe.skipIf(!admin)("the crew on a cut, on PostgreSQL", () => {
   it("builds the cut from the storyboard, voices it, pins a note, and the screen reads it all back", async () => {
     const campaign = (await loadCampaign(db(), campaignId))!;
     const { hub, calls } = fakeHub(clean);
-    const { pick, sent } = spyConnectors();
     const { store, log } = memThread();
     const t = translator("en");
-    const ctx = async () => ({ db: db(), campaign, cut: await ensureCut(db(), campaign, member), memberId: member, person: "lead", hub, connector: pick, thread: store as never, t });
+    const call = videoCaller(serviceOn(pgConnectorStore(db())), { campaign, login: "lead", memberId: member });
+    const ctx = async () => ({ db: db(), campaign, cut: await ensureCut(db(), campaign, member), memberId: member, person: "lead", hub, call, thread: store as never, t });
+    const made = () => db().select().from(schema.connectorCalls).where(eq(schema.connectorCalls.campaignId, campaignId));
 
     const built = await askCrew(await ctx(), { op: "build", text: "dựng từ storyboard" });
     expect(built.cut.revision).toBe(1);
-    expect(sent).toHaveLength(3);
+    expect((await made()).map((r) => [r.connector, r.slot, r.status])).toEqual(Array(3).fill([routed(VIDEO_SLOTS.video), VIDEO_SLOTS.video, "sandbox"]));
     expect(calls.every((c) => c.startsWith("/v1/projects/lumen-hub/dlp/inspect "))).toBe(true);
 
     // an edit lands while the crew voices the cut: both are kept
@@ -409,7 +547,10 @@ describe.skipIf(!admin)("the crew on a cut, on PostgreSQL", () => {
     expect(view.cut.timeline.voice).toHaveLength(2);
     expect(view.pins.map((p) => [p.timeMs, p.body])).toEqual([[2500, "logo too small"]]);
     expect((await pinsOf(db(), built.cut.id)).length).toBe(1);
-    expect(view.connectors.map((c) => c.id).sort()).toEqual(["elevenlabs", "kling", "runway"]);
+    // The registry's connectors, each as the gate takes it for the space now: no key is sandbox, off is refused.
+    expect(view.connectors.map((c) => c.id)).toEqual([...connectorsOf("video"), ...connectorsOf("voice")].map((c) => c.id));
+    for (const c of view.connectors) expect([c.id, c.mode]).toEqual([c.id, c.id === off ? "refused" : "sandbox"]);
+    expect(view.connectors.find((c) => c.id === off)!.reason).toMatch(/not on for this brand space/);
     expect(view.renderReady).toBe(false);
 
     const chat = videoChat(messagesFrom(log));
@@ -418,5 +559,72 @@ describe.skipIf(!admin)("the crew on a cut, on PostgreSQL", () => {
       "Voice-over ready: 2 lines, music ducked under them.",
       "Pinned at 00:02.5. The crew will pick it up on the next pass.",
     ]);
+  });
+
+  it("leaves a shot generating on a long job, then fills it in when the job settles", async () => {
+    const campaign = (await loadCampaign(db(), campaignId))!;
+    const { hub } = fakeHub(clean);
+    const { store: thread, log } = memThread();
+    const via = routed(VIDEO_SLOTS.video);
+    const target = defaultRoute(VIDEO_SLOTS.video).primary!;
+    const adapterId = adapterConnector(via)!.models.find((m) => m.id === target.model)!.adapter;
+    // The routed connector has a key and both approvals; its provider takes the job and answers later.
+    const pg = pgConnectorStore(db());
+    const store: ConnectorStore = {
+      ...pg,
+      hasKey: async (c) => c === via || pg.hasKey(c),
+      credentials: async (c) => (c === via ? { apiKey: "fake-key" } : pg.credentials(c)),
+      governance: async (c) => (c === via ? { ...blankGovernance(c), itApproval: ok, legalApproval: ok } : pg.governance(c)),
+    };
+    const adapter: Adapter = { id: adapterId, submit: async () => ({ state: "pending", handle: "operations/op-1", progress: 0.1 }) };
+    const ingest: ServiceDeps["ingest"] = async (outputs, into) =>
+      (
+        await db()
+          .insert(schema.assets)
+          .values(outputs.map((_, i) => ({ spaceId: into.spaceId, objectKey: `k/${randomUUID()}`, name: `${into.name}-${i}`, contentType: "video/mp4", size: 1, status: "ready" as const, createdBy: into.memberId })))
+          .returning({ id: schema.assets.id })
+      ).map((r) => r.id);
+    const service = serviceOn(store, { [adapterId]: adapter }, ingest);
+    const call = videoCaller(service, { campaign, login: "lead", memberId: member });
+    const cutRow = await ensureCut(db(), campaign, member);
+
+    const out = await askCrew({ db: db(), campaign, cut: cutRow, memberId: member, person: "lead", hub, call, thread: thread as never, t: translator("en") }, { op: "generate", brief: "a lantern at dusk" });
+    expect(out).toMatchObject({ pending: 1, refused: 0 });
+    let view = await videoView(db(), campaign, null, store);
+    const shot = view.cut.timeline.shots.find((s) => s.id === out.shotId)!;
+    const v = shot.versions[0]!;
+    expect(v).toMatchObject({ connector: via, mode: "live", media: { kind: "job" } });
+    const jobId = (v.media as { jobId: string }).jobId;
+    expect(view.connectors.find((c) => c.id === via)!.mode).toBe("live");
+    const reply = videoChat(messagesFrom(log)).find((m) => m.role === "agent")!;
+    expect(reply.text).toMatch(/still generating/);
+    expect(reply.lines.at(-1)).toMatchObject({ tool: `${via}.generate`, result: "live, generating", tone: "warn" });
+
+    // Read again before the job ends: still generating, nothing saved.
+    const revision = view.cut.revision;
+    view = await videoView(db(), campaign, null, store);
+    expect(view.cut.revision).toBe(revision);
+
+    // The worker hears from the provider: the job ends with a clip, stored as an asset of the space.
+    const [job] = await db().select().from(schema.connectorJobs).where(eq(schema.connectorJobs.id, jobId));
+    expect(job).toMatchObject({ status: "running", handle: "operations/op-1", campaignId });
+    await applyStep(service, db(), job!, { state: "done", outputs: [{ kind: "url", url: "https://cdn.provider.example/v.mp4", contentType: "video/mp4" }], usage: { units: 3, costUsd: 1.2 } });
+    const [ended] = await db().select().from(schema.connectorCalls).where(eq(schema.connectorCalls.id, job!.callId));
+    expect(ended!.status).toBe("ok");
+
+    view = await videoView(db(), campaign, null, store);
+    const filled = currentVersion(view.cut.timeline.shots.find((s) => s.id === out.shotId)!);
+    expect(filled).toMatchObject({ connector: via, mode: "live", media: { kind: "asset", assetId: ended!.assetIds[0] } });
+    expect(pendingJobs(view.cut.timeline)).toEqual([]);
+
+    // Another shot whose job fails for good: the route's fallback (no key, so sandbox) takes over and the shot follows it.
+    const again = await askCrew({ db: db(), campaign, cut: await ensureCut(db(), campaign, member), memberId: member, person: "lead", hub, call, thread: thread as never, t: translator("en") }, { op: "generate", brief: "a lantern at night" });
+    const cut2 = (await videoView(db(), campaign, null, store)).cut.timeline;
+    const lost = currentVersion(cut2.shots.find((s) => s.id === again.shotId)!).media as { jobId: string };
+    const [job2] = await db().select().from(schema.connectorJobs).where(eq(schema.connectorJobs.id, lost.jobId));
+    await applyStep(service, db(), job2!, { state: "failed", error: "the provider rejected the prompt", retryable: false });
+    const fallback = defaultRoute(VIDEO_SLOTS.video).fallback!.connector;
+    view = await videoView(db(), campaign, null, store);
+    expect(currentVersion(view.cut.timeline.shots.find((s) => s.id === again.shotId)!)).toMatchObject({ connector: fallback, mode: "sandbox", media: { kind: "sandbox" } });
   });
 });

@@ -31,12 +31,15 @@ export const DEFAULT_RAMP_MS = 250;
 
 const Https = z.string().url().max(4000).refine((u) => u.startsWith("https://"), "https only");
 
-/** Where a clip's media is: a deterministic stand-in of a sandbox connector, an asset in the bucket, or the https
- * address a live connector answered with. The app never holds the bytes of any of them. */
+/** Where a clip's media is: a deterministic stand-in of a sandbox connector, an asset in the bucket, the https
+ * address a live connector answered with, a provider's long job still running (filled in with its asset when the job
+ * settles), or a job that failed with nothing in its place. The app never holds the bytes of any of them. */
 export const Media = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("sandbox"), ref: z.string().min(1).max(300) }),
   z.object({ kind: z.literal("asset"), assetId: z.string().uuid() }),
   z.object({ kind: z.literal("url"), url: Https }),
+  z.object({ kind: z.literal("job"), jobId: z.string().uuid() }),
+  z.object({ kind: z.literal("failed"), error: z.string().max(300) }),
 ]);
 export type Media = z.infer<typeof Media>;
 
@@ -365,6 +368,38 @@ export function setMusic(t: Timeline, music: Partial<Music>): Timeline {
 
 function mapShot(t: Timeline, shotId: string, fn: (s: Shot) => Shot): Timeline {
   return { ...t, shots: t.shots.map((s) => (s.id === shotId ? fn(s) : s)) };
+}
+
+// ---- long jobs ----------------------------------------------------------------------------------------------------
+
+/** What a settled job puts in place of its media: the asset or stand-in it made, and the connector and mode that made
+ * it when a fallback took over. */
+export interface Settled {
+  media: Media;
+  connector?: string;
+  mode?: "sandbox" | "live";
+}
+
+/** The provider jobs the cut still waits on, in its shots' versions and its voice-over. */
+export function pendingJobs(t: Timeline): string[] {
+  const ids = new Set<string>();
+  for (const s of t.shots) for (const v of s.versions) if (v.media.kind === "job") ids.add(v.media.jobId);
+  for (const v of t.voice) if (v.media.kind === "job") ids.add(v.media.jobId);
+  return [...ids];
+}
+
+/** The cut with each settled job's media filled in; the same timeline when none of its jobs settled. */
+export function fillJobs(t: Timeline, settled: ReadonlyMap<string, Settled>): Timeline {
+  let changed = false;
+  const fill = <V extends { media: Media; connector: string; mode: "sandbox" | "live" }>(v: V): V => {
+    const done = v.media.kind === "job" ? settled.get(v.media.jobId) : undefined;
+    if (!done) return v;
+    changed = true;
+    return { ...v, media: done.media, connector: done.connector ?? v.connector, mode: done.mode ?? v.mode };
+  };
+  const shots = t.shots.map((s) => ({ ...s, versions: s.versions.map(fill) }));
+  const voice = t.voice.map(fill);
+  return changed ? { ...t, shots, voice } : t;
 }
 
 // ---- pins ---------------------------------------------------------------------------------------------------------

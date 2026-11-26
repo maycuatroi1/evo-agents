@@ -19,7 +19,8 @@ import { OPEN, pgConnectorStore, tokenHash } from "./store";
 // callback lands on /api/webhooks/connectors/{job} with the job's token: it only moves the job's next poll to now, the
 // result is always read from the provider's API with the key, never from the callback's body. Every write of a
 // worker holds its claim's lease token, so a claim that ran out cannot end the job a second time. A job that fails
-// for good, or runs past its deadline, falls back to the route's other model, with the inspection the call already had.
+// for good, or runs past its deadline, falls back to the route's other model, with the inspection the call already had,
+// and keeps where the work went on (`next`), so what waited on the failed job can follow it.
 
 /** The largest download of each kind of media. */
 export const MAX_MEDIA: Record<"image" | "audio" | "video", number> = { image: 64 * 1024 ** 2, audio: 256 * 1024 ** 2, video: 512 * 1024 ** 2 };
@@ -225,9 +226,14 @@ export async function applyStep(deps: ServiceDeps, db: Db, job: JobRow, step: St
   await tell({ job: job.id, connector: job.connector, model: job.model, status: "failed", progress: null, error });
   const stored = job.request as unknown as StoredRequest;
   if (!stored.slot || !c || !job.createdBy) return;
+  // Said before the fallback runs: what waits on this job keeps waiting instead of reading it as the end.
+  await db
+    .update(connectorJobs)
+    .set({ request: sql`${connectorJobs.request} || ${JSON.stringify({ fallingBack: true })}::jsonb` })
+    .where(eq(connectorJobs.id, job.id));
   const level = (DATA_LEVELS as readonly string[]).includes(stored.level ?? "") ? (stored.level as DataLevel) : "internal";
   const req = requestOf(job);
-  await governedCall(deps, {
+  const next = await governedCall(deps, {
     slot: stored.slot,
     spaceId: job.spaceId,
     hubProject: null,
@@ -241,6 +247,26 @@ export async function applyStep(deps: ServiceDeps, db: Db, job: JobRow, step: St
     inspected: { mode: stored.dlp?.mode ?? "redact", blocked: false, text: req.prompt, findings: stored.dlp?.findings ?? [] } as Inspection,
     failed: { target: { connector: job.connector, model: job.model }, reason: "error", message: error },
   });
+  // Where the work went on: what waits on this job (a shot of the Video cut) follows it to the fallback's job or result.
+  const after: FallbackNext =
+    next.status === "blocked" || next.status === "refused"
+      ? { status: next.status, jobId: null, connector: null, mode: null, assetIds: [], url: null, message: next.status === "refused" ? next.message.slice(0, 300) : "blocked by the DLP policy" }
+      : { status: next.status, jobId: next.jobId, connector: next.target.connector, mode: next.mode, assetIds: next.assetIds, url: next.url, message: null };
+  await db
+    .update(connectorJobs)
+    .set({ request: sql`${connectorJobs.request} || ${JSON.stringify({ next: after })}::jsonb` })
+    .where(eq(connectorJobs.id, job.id));
+}
+
+/** What a failed job's fallback did, kept on the failed job's request as `next`. */
+export interface FallbackNext {
+  status: "ok" | "sandbox" | "pending" | "blocked" | "refused";
+  jobId: string | null;
+  connector: string | null;
+  mode: "live" | "sandbox" | null;
+  assetIds: string[];
+  url: string | null;
+  message: string | null;
 }
 
 /** Poll one claimed job. */

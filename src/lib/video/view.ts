@@ -3,26 +3,56 @@ import { eq } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { spaces } from "@/db/schema";
 import { snapshotOf, threadOf } from "../agui/store";
-import { CONNECTORS, connector } from "../ai/connectors";
+import { SPACE_LEVEL } from "../connectors/registry";
+import { verdictFor, type ConnectorStore } from "../connectors/service";
+import { pgConnectorStore } from "../connectors/store";
 import { loadBrain } from "../brain/store";
 import { scanBanned } from "../brain/check";
 import type { Campaign } from "../create/store";
 import { HubError } from "../hub";
 import { RenderUnavailable, rendersOf, type RenderClient } from "../render/jobs";
+import { connectorsOf, VIDEO_SLOTS, type MediaCapability } from "./agent";
+import { settleCut } from "./jobs";
 import { cutOf, pinsOf } from "./store";
 import { videoChat } from "./thread";
 import { TimelineError, emptyTimeline, readTimeline } from "./timeline";
 
-// What the Video screen reads in one request: the cut, its pins, the crew's chat on it, the exports, the connectors
-// as this environment runs them, and the captions the brand brain flags.
+// What the Video screen reads in one request: the cut (with the provider jobs it waited on filled in once they
+// settled), its pins, the crew's chat on it, the exports, the registry's video and voice connectors with the mode the
+// gate gives each for this space now, and the captions the brand brain flags.
 
 export type CaptionFlag = { term: string; reason: string | null };
 
-export async function videoView(db: Db, campaign: Campaign, client: RenderClient | null) {
-  const cut = await cutOf(db, campaign.id);
+export interface VideoConnectorView {
+  id: string;
+  label: string;
+  capability: MediaCapability;
+  model: string;
+  /** sandbox without a key, live with one and approved, refused when the gate says no (and why). */
+  mode: "sandbox" | "live" | "refused";
+  reason: string | null;
+}
+
+/** Each video and voice connector of the registry as the gate would take a call of the space on it now, under the
+ * route of its task (ceiling and cap). */
+export async function videoConnectors(store: ConnectorStore, spaceId: string, now = new Date()): Promise<VideoConnectorView[]> {
+  const out: VideoConnectorView[] = [];
+  for (const capability of ["video", "voice"] as const) {
+    const route = await store.route(VIDEO_SLOTS[capability]);
+    for (const c of connectorsOf(capability)) {
+      const v = await verdictFor(store, { connector: c.id, model: c.model }, { spaceId, level: SPACE_LEVEL, prompt: "" }, route, now);
+      out.push({ id: c.id, label: c.label, capability, model: c.model, mode: v.ok ? v.mode : "refused", reason: v.ok ? null : v.message });
+    }
+  }
+  return out;
+}
+
+export async function videoView(db: Db, campaign: Campaign, client: RenderClient | null, store: ConnectorStore = pgConnectorStore(db)) {
+  const found = await cutOf(db, campaign.id);
+  const cut = found ? await settleCut(db, found) : null;
   const timeline = cut ? readTimeline(cut.timeline) : emptyTimeline();
   const thread = await threadOf(db, campaign.id);
-  const [pins, renders, chat, brain] = await Promise.all([
+  const [pins, renders, chat, brain, connectors] = await Promise.all([
     cut ? pinsOf(db, cut.id) : [],
     cut ? rendersOf(db, cut.id, client) : [],
     thread ? snapshotOf(db, thread.id).then((s) => videoChat(s.messages)) : [],
@@ -31,6 +61,7 @@ export async function videoView(db: Db, campaign: Campaign, client: RenderClient
       .from(spaces)
       .where(eq(spaces.id, campaign.spaceId))
       .then(([s]) => (s ? loadBrain(db, s) : null)),
+    videoConnectors(store, campaign.spaceId),
   ]);
   const flags: Record<string, CaptionFlag[]> = {};
   if (brain) {
@@ -54,12 +85,7 @@ export async function videoView(db: Db, campaign: Campaign, client: RenderClient
       error: r.error,
       createdAt: r.createdAt,
     })),
-    connectors: CONNECTORS.filter((c) => c.capability === "video" || c.capability === "voice").map((c) => ({
-      id: c.id,
-      label: c.label,
-      capability: c.capability,
-      mode: connector(c.id)?.mode ?? "sandbox",
-    })),
+    connectors,
     flags,
     renderReady: client !== null,
   };

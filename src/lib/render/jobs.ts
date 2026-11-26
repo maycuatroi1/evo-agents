@@ -115,11 +115,11 @@ export function renderBucket(): Bucket {
 }
 
 /** Media of the space as an address the render service reads: an asset presigned for 2 hours, a live connector's
- * https address as it is, nothing for a sandbox stand-in. */
+ * https address as it is, nothing for a sandbox stand-in or a job still running. */
 export function mediaResolver(db: Db, spaceId: string, b: Bucket): MediaUrl {
   return async (m) => {
     if (m.kind === "url") return m.url;
-    if (m.kind === "sandbox") return null;
+    if (m.kind === "sandbox" || m.kind === "job" || m.kind === "failed") return null;
     const [a] = await db
       .select({ key: assets.objectKey })
       .from(assets)
