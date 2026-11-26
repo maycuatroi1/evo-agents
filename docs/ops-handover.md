@@ -30,6 +30,7 @@ none.
    | Key | Value |
    | --- | --- |
    | `HUB_URL`, `HUB_APP_NAME`, `HUB_APP_SECRET`, `HUB_WEBHOOK_SECRET` | the hub and the two secrets from step 1 |
+   | `EVO_HUB_TOKEN` | the workspace's ops identity: a token of an admin of the enterprise's hub projects. Only it creates a brand space's graph audience chat and takes people out of it, so without it a person removed from a space keeps reading the space's graph until `pnpm kg:sync` runs with it |
    | `SESSION_KEY` | a long random string: `openssl rand -base64 48` |
    | `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `OIDC_REDIRECT_URI` | from step 2 |
    | `POSTGRES_PASSWORD`, `MINIO_ROOT_PASSWORD` | required, new random values: `openssl rand -hex 24` (the database password goes into a URL, so keep it to letters and digits). Without them `postgres` and `minio` refuse to start; MinIO wants 8 characters or more |

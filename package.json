@@ -13,12 +13,14 @@
     "db:generate": "drizzle-kit generate",
     "migrate": "tsx scripts/migrate.ts",
     "seed": "tsx scripts/seed.ts",
-    "crew:sync": "tsx scripts/crew-sync.ts"
+    "crew:sync": "tsx scripts/crew-sync.ts",
+    "kg:sync": "tsx scripts/kg-sync.ts"
   },
   "dependencies": {
     "@ag-ui/core": "^1.0.5",
     "@aws-sdk/client-s3": "^3.1175.0",
     "@aws-sdk/s3-request-presigner": "^3.1175.0",
+    "@xyflow/react": "^12.12.1",
     "drizzle-orm": "^0.45.4",
     "next": "^15.5.29",
     "pg": "^8.23.1",

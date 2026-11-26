@@ -50,6 +50,13 @@
       "when": 1795718173120,
       "tag": "0006_curator_history",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1795720640772,
+      "tag": "0007_enterprise_graph",
+      "breakpoints": true
     }
   ]
 }

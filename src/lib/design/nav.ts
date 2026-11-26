@@ -19,7 +19,7 @@ export const NAV: readonly NavItem[] = [
   { id: "crew", labelKey: "nav.crew", href: "/crew", match: ["/crew"] },
   { id: "video", labelKey: "nav.video", href: null, match: ["/video"] },
   { id: "curator", labelKey: "nav.curator", href: "/curator", match: ["/curator"] },
-  { id: "graph", labelKey: "nav.graph", href: null, match: ["/graph"] },
+  { id: "graph", labelKey: "nav.graph", href: "/graph", match: ["/graph"] },
   { id: "library", labelKey: "nav.library", href: "/library", match: ["/library", "/brand-brain", "/prompts", "/dashboard", "/review"] },
 ];
 
