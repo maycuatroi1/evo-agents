@@ -21,9 +21,10 @@ async function timed(name: string, check: () => Promise<unknown>): Promise<Probe
   }
 }
 
-const SERVICES = ["database", "hub", "media bucket"] as const;
+const SERVICES = ["database", "hub", "media bucket", "render"] as const;
 
-/** The services the workspace needs: its settings, its database, the hub and the media bucket. With a setting
+/** The services the workspace needs: its settings, its database, the hub, the media bucket and the render service
+ * that exports the Video screen's MP4 (down when the deployment names none). With a setting
  * missing, nothing else can be reached: every probe reports down instead of the readiness check failing. */
 export async function probeAll(): Promise<Probe[]> {
   let cfg: ReturnType<typeof config>;
@@ -40,5 +41,10 @@ export async function probeAll(): Promise<Probe[]> {
       if (!res.ok) throw new Error(String(res.status));
     }),
     timed("media bucket", () => makeS3(cfg.s3).send(new HeadBucketCommand({ Bucket: cfg.s3.bucket }))),
+    timed("render", async () => {
+      if (!cfg.render) throw new Error("no render service");
+      const res = await fetch(`${cfg.render.url}/health`, { cache: "no-store", signal: AbortSignal.timeout(3000) });
+      if (!res.ok) throw new Error(String(res.status));
+    }),
   ]);
 }

@@ -18,7 +18,7 @@ describe("the health route with a setting missing", () => {
     const { GET } = await import("@/app/api/health/route");
     const res = await GET(new Request("https://app.test/api/health"));
     expect(res.status).toBe(503);
-    expect(await res.json()).toEqual({ ok: false, configuration: false, database: false, hub: false, "media bucket": false });
+    expect(await res.json()).toEqual({ ok: false, configuration: false, database: false, hub: false, "media bucket": false, render: false });
   });
 
   it("still answers the liveness check", async () => {

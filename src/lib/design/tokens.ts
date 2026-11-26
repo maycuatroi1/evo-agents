@@ -29,6 +29,8 @@ export const TOKENS = {
   panel: { role: "surface", dark: "#14161B", light: "#FFFFFF" },
   "panel-2": { role: "surface", dark: "#1B1E25", light: "#F6F5F1" },
   hover: { role: "surface", dark: "#22262E", light: "#E8E7E1" },
+  /** The backdrop of a preview frame (the Video screen's stage). */
+  stage: { role: "surface", dark: "#08090B", light: "#E4E2DC" },
 
   "signal-soft": { role: "tint", dark: "rgba(204,255,77,0.10)", light: "#EEF9CF" },
   "warn-soft": { role: "tint", dark: "rgba(255,181,71,0.10)", light: "#FCF1DF" },

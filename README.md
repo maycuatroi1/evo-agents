@@ -76,13 +76,22 @@ Execute.
 - **Executive dashboard** (`/dashboard`, `src/lib/dashboard`): time to first concept, first-round approval, template
   reuse and the outsourcing saving estimated from the preset's `costs.json`, each this week against the space's first
   week; the same per team; SLA readiness from `/api/health`; the hub's DLP block counts.
+- **Video** (`/video`, `src/lib/video`, `src/components/video`): the cut of a campaign with the crew. Chat ("tell the
+  crew what to change, at which second"), a preview in 9:16, 1:1 or 16:9, and a timeline of shots, captions,
+  voice-over and a music bed ducked under the voice, with a playhead, seek by shot and notes pinned by second. The
+  shot panel shows the agent and connector that made a shot, its prompt as the DLP policy masked it, and its
+  versions. The Visual agent generates, extends and replaces shots through a video connector and the Producer reads
+  the captions through the voice connector, each prompt after the hub's DLP inspection. Export MP4 hands the cut to
+  the `render` service (`render/server.ts`, ffmpeg), which reads and writes the bucket on presigned URLs; the MP4
+  becomes a new asset of the space.
 - **Events**: `GET /api/spaces/[slug]/events` streams the hub's webhook events of the space's own hub project, with
   their ids only.
 
 ## Deploying in a VPC
 
-`Dockerfile` builds the app (Next.js standalone) and a `tools` image that runs `pnpm migrate` and the preset seed.
-`deploy/docker-compose.vpc.yml` runs them with PostgreSQL and MinIO; `docs/ops-handover.md` is the operator's guide.
+`Dockerfile` builds the app (Next.js standalone), a `tools` image that runs `pnpm migrate` and the preset seed, and a
+`render` image (Node and a digest-pinned static ffmpeg) for the MP4 export. `deploy/docker-compose.vpc.yml` runs them
+with PostgreSQL and MinIO; `docs/ops-handover.md` is the operator's guide.
 
 ## Contract with the hub
 
