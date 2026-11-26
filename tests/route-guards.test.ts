@@ -37,6 +37,7 @@ describe("routes check the session first", () => {
     ["campaigns/[id]/thread/stream", () => import("@/app/api/campaigns/[id]/thread/stream/route").then((m) => m.GET(get(), ctx({ id })))],
     ["campaigns/[id]/thread/runs", () => import("@/app/api/campaigns/[id]/thread/runs/route").then((m) => m.POST(post(), ctx({ id })))],
     ["campaigns/[id]/thread/crew", () => import("@/app/api/campaigns/[id]/thread/crew/route").then((m) => m.POST(post(), ctx({ id })))],
+    ["campaigns/[id]/thread/messages", () => import("@/app/api/campaigns/[id]/thread/messages/route").then((m) => m.POST(post(), ctx({ id })))],
     ["spaces/[slug]/brain", () => import("@/app/api/spaces/[slug]/brain/route").then((m) => m.PUT(post(), ctx({ slug: "lumen" })))],
     ["spaces/[slug]/brain/check", () => import("@/app/api/spaces/[slug]/brain/check/route").then((m) => m.POST(post(), ctx({ slug: "lumen" })))],
     ["spaces/[slug]/brain/sync", () => import("@/app/api/spaces/[slug]/brain/sync/route").then((m) => m.POST(post(), ctx({ slug: "lumen" })))],

@@ -97,6 +97,8 @@ const Roles = z.partialRecord(z.enum(CREW_ROLES), RoleOverride);
 export const CrewPresetSchema = z.object({
   /** The models the crew's profiles allow, the first one the hub runtime's; none: the profile allows every model. */
   models: z.array(z.string().min(1)).default([]),
+  /** The most one run of the crew may spend, in USD, the usage of its hub runs added up; none: no cap. */
+  runCapUsd: z.number().positive().max(100000).optional(),
   roles: Roles.default({}),
   brands: z.record(z.string(), z.object({ roles: Roles.default({}) })).default({}),
 });
