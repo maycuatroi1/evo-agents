@@ -8,6 +8,7 @@ import { crewOf, profilePatch, syncCrew } from "@/lib/crew/profiles";
 import { CrewPresetSchema } from "@/lib/crew/roles";
 import { CrewRuntime, initialCrewInternal, initialCrewState, spentOf, type CampaignFacts, type CrewInternal, type CrewState } from "@/lib/crew/runtime";
 import { freshTranslator } from "@/lib/agui/translate";
+import { agentDetail, crewTimeline, foldCrewEvents } from "@/lib/crew/timeline";
 
 // The crew runtime against a thread in memory and a hub that is a fake: no request leaves the test.
 
@@ -50,6 +51,8 @@ class FakeHub {
   block = (text: string) => text.includes("BLOCK-ME");
   hold: Promise<void> | null = null;
   pageSize = Infinity; // events of one page of GET .../events
+  /** The hub takes a message for a run only while it is queued or held: here, when this says so. */
+  takesMessages = false;
 
   call = async (path: string, init: RequestInit): Promise<Response> => {
     const method = init.method ?? "GET";
@@ -92,6 +95,17 @@ class FakeHub {
       run.events.push({ seq: run.events.length + 1, at: "2026-11-20T10:05:00Z", kind: "state", body: { from: "running", to: "cancelled" } });
       return Response.json({ ok: true });
     }
+    m = path.match(/^\/v1\/projects\/lumen-studio\/runs\/(\d+)\/tool-stats$/);
+    if (m) {
+      const run = this.runs.get(Number(m[1]))!;
+      const ended = run.state !== "running";
+      return Response.json({ run_id: run.id, tools: ended ? [{ "gen_ai.tool.name": "Read", calls: 3, errors: 1, duration_ms: 40 }] : [] });
+    }
+    m = path.match(/^\/v1\/projects\/lumen-studio\/runs\/(\d+)\/messages$/);
+    if (m && method === "POST") {
+      if (!this.takesMessages) return Response.json({ error: "the run is not queued or held" }, { status: 409 });
+      return Response.json({ ok: true }, { status: 201 });
+    }
     m = path.match(/^\/v1\/projects\/lumen-studio\/runs\/(\d+)$/);
     if (m) {
       return Response.json({
@@ -128,7 +142,7 @@ class FakeHub {
 const crew = crewOf({ slug: "lumen", name: "Lumen" });
 const passing: GateResult[] = GATES.map((g) => ({ key: g.key, label: g.label, passed: true, detail: "ok" }));
 
-function setup(opts: { angle?: number | null; sop?: string; brief?: string } = {}) {
+function setup(opts: { angle?: number | null; sop?: string; brief?: string; capUsd?: number } = {}) {
   const hub = new FakeHub();
   const facts = {
     angle: (opts.angle === undefined ? 31 : opts.angle) as number | null,
@@ -142,7 +156,7 @@ function setup(opts: { angle?: number | null; sop?: string; brief?: string } = {
   };
   const mem = memStore(initialCrewState({ id: "c-1", title: "Spring", sop: opts.sop ?? "key-visual" }, crew), initialCrewInternal());
   let n = 0;
-  const runtime = new CrewRuntime({ store: mem.store, hub: hub.call, project: "lumen-studio", crew, facts: campaignFacts, now: () => 1_700_000_000_000, newRunId: () => `run-${++n}` });
+  const runtime = new CrewRuntime({ store: mem.store, hub: hub.call, project: "lumen-studio", crew, capUsd: opts.capUsd, facts: campaignFacts, now: () => 1_700_000_000_000, newRunId: () => `run-${++n}` });
   return { hub, facts, mem, runtime };
 }
 
@@ -406,5 +420,100 @@ describe("the crew runtime", () => {
     expect(text.map((e) => (e as { delta: string }).delta)).toEqual(["the working brief"]);
     expect(t.mem.log.filter((e) => e.type === EventType.SUBAGENT_STARTED && e.subagentRunId === "hub-run-1")).toHaveLength(1);
     expect(t.mem.log.filter((e) => e.type === EventType.SUBAGENT_FINISHED && e.subagentRunId === "hub-run-1")).toHaveLength(1);
+  });
+});
+
+describe("the crew's cost cap, messages and trace", () => {
+  it("stops the crew when what it spent reaches the run's cap, and a resume starts a new budget", async () => {
+    const t = setup({ capUsd: 0.6 });
+    await t.runtime.start();
+    expect(t.mem.state().crew).toMatchObject({ capUsd: 0.6, spentUsd: 0 });
+    t.hub.finish(1);
+    await t.runtime.sync();
+    t.hub.finish(2);
+    t.hub.finish(3);
+    await t.runtime.sync();
+    // Three runs of 0.25 USD each: the third crosses the cap.
+    expect(t.mem.state().crew).toMatchObject({ status: "stopped", stopReason: "cost_cap", spentUsd: 0.75 });
+    expect(t.mem.log.find((e) => e.type === EventType.RUN_ERROR)).toMatchObject({ code: "cost_cap", message: expect.stringContaining("0.60 USD") });
+    expect(t.hub.dispatchedTasks()).toEqual(["brief", "brand-review", "compliance-review"]);
+    await t.runtime.resume();
+    expect(t.mem.state().crew).toMatchObject({ status: "running", spentUsd: 0, stopReason: null });
+    expect(t.hub.dispatchedTasks().length).toBeGreaterThan(3);
+    lifecycle(t.mem.log);
+  });
+
+  it("counts a run's usage against the cap as it comes and cancels what runs once it is reached", async () => {
+    const t = setup({ capUsd: 0.5 });
+    await t.runtime.start();
+    const run = t.hub.runs.get(1)!;
+    run.events.push({ seq: run.events.length + 1, at: "2026-11-20T10:00:10Z", kind: "usage_update", body: { usage: { total_cost_usd: 0.7 } } });
+    await t.runtime.sync();
+    expect(t.mem.state().crew).toMatchObject({ status: "stopped", stopReason: "cost_cap", spentUsd: 0.7 });
+    expect(t.hub.calls.filter((c) => c.path.endsWith("/cancel")).map((c) => c.path)).toEqual(["/v1/projects/lumen-studio/runs/1/cancel"]);
+    lifecycle(t.mem.log);
+  });
+
+  it("puts a person's message in the thread and in the agent's next prompt, through DLP", async () => {
+    const t = setup();
+    await t.runtime.start();
+    const out = await t.runtime.message({ to: "copywriter", from: "linh", text: "Keep it short. Card 4111 1111 1111 1111." });
+    expect(out.delivered).toBeNull();
+    const start = t.mem.log.find((e) => e.type === EventType.TEXT_MESSAGE_START && e.role === "user")!;
+    expect(start).toMatchObject({ name: "linh", metadata: { evo: { to: "lumen-copywriter", role: "copywriter" } } });
+    expect(t.mem.state().notes).toMatchObject([{ to: "copywriter", from: "linh", delivered: null }]);
+    await drain(t);
+    const copy = t.hub.calls.find((c) => c.path.endsWith("/task-runs") && (c.body as { input: { task: string } }).input.task === "copy")!;
+    const prompt = (copy.body as { task: string }).task;
+    expect(prompt).toContain("## Messages from the team");
+    expect(prompt).toContain("linh: Keep it short.");
+    // The prompt leaves as DLP cleared it.
+    expect(prompt).not.toContain("4111");
+    expect(t.mem.state().notes![0]!.delivered).toBe("prompt");
+    // Delivered once: the next prompt of the same agent does not carry it again.
+    const other = t.hub.calls.filter((c) => c.path.endsWith("/task-runs") && (c.body as { input: { role: string } }).input.role === "brand_guardian");
+    expect(other.every((c) => !(c.body as { task: string }).task.includes("Keep it short"))).toBe(true);
+    lifecycle(t.mem.log);
+  });
+
+  it("hands a message to the agent's hub run when the hub takes one, and refuses what DLP blocks", async () => {
+    const t = setup();
+    await t.runtime.start();
+    t.hub.takesMessages = true;
+    const out = await t.runtime.message({ to: "lead", from: "linh", text: "Card 4111 1111 1111 1111 is the test card." });
+    expect(out.delivered).toBe("live");
+    const sent = t.hub.calls.find((c) => c.path === "/v1/projects/lumen-studio/runs/1/messages")!;
+    expect(sent.body).toEqual({ text: "Card [card] is the test card." });
+    expect(t.mem.state().notes![0]!.delivered).toBe("live");
+    t.hub.takesMessages = false;
+    expect((await t.runtime.message({ to: "lead", from: "linh", text: "and one more" })).delivered).toBeNull();
+    const n = t.mem.log.length;
+    await expect(t.runtime.message({ to: "lead", from: "linh", text: "BLOCK-ME" })).rejects.toMatchObject({ status: 422 });
+    expect(t.mem.log.length).toBe(n);
+  });
+
+  it("adds the hub's trace of each ended run to its agent once", async () => {
+    const t = setup();
+    await t.runtime.start();
+    await drain(t);
+    await t.runtime.sync();
+    const lead = t.mem.state().agents.lead!;
+    expect(lead.tools).toEqual({ Read: { calls: 3, errors: 1 } });
+    expect(lead.traced).toEqual([1]);
+    expect(t.mem.state().agents.visual!.tools).toEqual({ Read: { calls: 6, errors: 2 } });
+  });
+
+  it("gives the crew screen its figures from the thread's log", async () => {
+    const t = setup();
+    const initial = initialCrewState({ id: "c-1", title: "Spring", sop: "key-visual" }, crew);
+    await t.runtime.start();
+    await drain(t);
+    const f = foldCrewEvents([{ type: EventType.STATE_SNAPSHOT, snapshot: initial }, ...t.mem.log]);
+    expect(f.state).toEqual(t.mem.state());
+    const tl = crewTimeline(f, Date.parse("2026-11-20T12:00:00Z"));
+    const bars = tl.lanes.flatMap((l) => l.bars);
+    expect(bars.filter((b) => b.kind === "done").map((b) => b.task).sort()).toEqual(Object.keys(t.mem.state().tasks).sort());
+    const lead = agentDetail(f, "lead", Date.now())!;
+    expect(lead).toMatchObject({ costUsd: 0.25, durationMs: 90_000, toolCalls: 3 });
   });
 });

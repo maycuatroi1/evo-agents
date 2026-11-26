@@ -3,7 +3,7 @@ import { EventSchema } from "@ag-ui/core/schemas";
 import { describe, expect, it } from "vitest";
 import { messagesFrom } from "@/lib/agui/messages";
 import { applyPatch, diff } from "@/lib/agui/patch";
-import { endRun, freshTranslator, subagentRunId, translate, type AcpEvent, type RunContext } from "@/lib/agui/translate";
+import { endRun, freshTranslator, parentToolCallOf, subagentRunId, translate, type AcpEvent, type RunContext } from "@/lib/agui/translate";
 
 // A hub run's ACP events, as GET .../runs/{id}/events gives them, translated to AG-UI 1.0 events.
 
@@ -155,5 +155,28 @@ describe("state as JSON Patch", () => {
     ]);
     expect(out).toEqual({ a: [1, 9, 2, 3], b: {}, d: { c: 1 }, e: 1 });
     expect(() => applyPatch(structuredClone(doc), [{ op: "test", path: "/b/c", value: 2 }])).toThrow();
+  });
+});
+
+describe("a Claude Code subagent's events", () => {
+  it("carry the Agent call that started them, as the run's events name it", () => {
+    const st = freshTranslator();
+    const meta = { _meta: { parentToolCallId: "agent-1" } };
+    const out = [
+      { seq: 1, at, kind: "tool_call", body: { toolCallId: "agent-1", title: "Agent", status: "pending", rawInput: { description: "Variant 1" } } },
+      { seq: 2, at, kind: "agent_message_chunk", body: { content: { type: "text", text: "inside" }, ...meta } },
+      { seq: 3, at, kind: "tool_call", body: { toolCallId: "g1", title: "Generate", status: "pending", ...meta } },
+      { seq: 4, at, kind: "agent_message_chunk", body: { content: { type: "text", text: "outside" } } },
+    ].flatMap((e) => translate(e, ctx, st));
+    for (const e of out) expect(EventSchema.safeParse(e).success, e.type).toBe(true);
+    const sub = subagentRunId(ctx.runId);
+    const agentCall = out.find((e) => e.type === EventType.TOOL_CALL_START && e.toolCallName === "Agent")!;
+    expect(parentToolCallOf(agentCall)).toBeNull();
+    expect((agentCall as { toolCallId: string }).toolCallId).toBe(`${sub}-agent-1`);
+    const inner = out.filter((e) => parentToolCallOf(e) === `${sub}-agent-1`).map((e) => e.type);
+    expect(inner).toEqual([EventType.TEXT_MESSAGE_START, EventType.TEXT_MESSAGE_CONTENT, EventType.TOOL_CALL_START, EventType.TOOL_CALL_ARGS, EventType.TOOL_CALL_END]);
+    expect(out.filter((e) => e.type === EventType.SUBAGENT_STARTED).every((e) => parentToolCallOf(e) === null)).toBe(true);
+    const outside = out.find((e) => e.type === EventType.TEXT_MESSAGE_CONTENT && (e as { delta: string }).delta === "outside")!;
+    expect(parentToolCallOf(outside)).toBeNull();
   });
 });

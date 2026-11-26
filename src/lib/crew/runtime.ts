@@ -3,7 +3,7 @@ import type { Emitted, ThreadRecord, ThreadStore } from "../agui/store";
 import { beginRun, endRun, freshTranslator, interrupt, isFinal, translate, type AcpEvent, type FinalRunState, type RunContext, type TranslatorState } from "../agui/translate";
 import { checkBrain, type BannedTerm, type Standard } from "../brain/check";
 import { MAX_SCORE, PASS_MARK } from "../create/flow";
-import { dispatchInspected, type HubCall } from "../dlp";
+import { dispatchInspected, inspectText, type HubCall } from "../dlp";
 import type { Inspection } from "../dlp-kinds";
 import { HubError } from "../hub";
 import type { GateResult } from "../review/gates";
@@ -52,16 +52,35 @@ export type AgentState = {
   durationMs: number;
   inputTokens: number;
   outputTokens: number;
+  /** The tool calls of its ended runs, as the hub's trace counts them (GET .../runs/{id}/tool-stats). */
+  tools?: Record<string, { calls: number; errors: number }>;
+  /** The runs whose trace is in `tools`. */
+  traced?: number[];
 };
+
+/** A message a person left for one agent of the crew: handed to its hub run when one can take it, otherwise added to
+ * the prompt of its next task. */
+export type CrewNote = { id: string; to: CrewRole; from: string; text: string; at: number; delivered: "live" | "prompt" | null };
 
 export type CrewState = {
   campaign: { id: string; title: string; sop: string };
-  crew: { status: CrewStatus; runId: string | null; runs: number };
+  crew: {
+    status: CrewStatus;
+    runId: string | null;
+    runs: number;
+    /** The most the current run of the crew may spend, in USD; null: no cap. */
+    capUsd?: number | null;
+    /** What the current run spent so far: the usage its hub runs reported, then each ended run's own cost. */
+    spentUsd?: number;
+    /** Why the runtime stopped the crew itself. */
+    stopReason?: "cost_cap" | null;
+  };
   agents: Partial<Record<CrewRole, AgentState>>;
   tasks: Record<string, TaskState>;
   order: string[];
   gates: { angle: { total: number | null; passed: boolean } | null; review: GateResult[] | null };
   interrupts: Interrupt[];
+  notes?: CrewNote[];
 };
 
 export type RunTrack = { cursor: number; tr: TranslatorState; task: string; taskId: string; agent: string; title: string; finished: boolean };
@@ -91,6 +110,8 @@ export interface CrewDeps {
   project: string;
   crew: CrewMember[];
   facts: CampaignFacts;
+  /** The cost cap of each run of the crew, in USD (the preset's crew.json `runCapUsd`); none: no cap. */
+  capUsd?: number | null;
   now?: () => number;
   newRunId?: () => string;
 }
@@ -118,12 +139,13 @@ export function initialCrewState(campaign: { id: string; title: string; sop: str
   }
   return {
     campaign,
-    crew: { status: "idle", runId: null, runs: 0 },
+    crew: { status: "idle", runId: null, runs: 0, capUsd: null, spentUsd: 0, stopReason: null },
     agents,
     tasks,
     order: plan.map((t) => t.key),
     gates: { angle: null, review: null },
     interrupts: [],
+    notes: [],
   };
 }
 
@@ -241,6 +263,9 @@ export class CrewRuntime {
       const first = s.crew.status === "idle";
       s.crew.runId = runId;
       s.crew.runs += 1;
+      s.crew.capUsd = this.d.capUsd ?? null;
+      s.crew.spentUsd = 0;
+      s.crew.stopReason = null;
       events.push(this.ev({ type: EventType.RUN_STARTED, threadId: c.id, runId }));
       if (verdict === "cancelled") {
         s.crew.status = "stopped";
@@ -322,9 +347,19 @@ export class CrewRuntime {
   private settle(c: Rec, events: Emitted[], after: After) {
     const { state: s, internal: i } = c;
     if (s.crew.status !== "running") return;
+    const runId = s.crew.runId!;
+    const cap = s.crew.capUsd ?? null;
+    const spent = s.crew.spentUsd ?? 0;
+    if (cap !== null && spent >= cap) {
+      // The cap of the run is reached: what runs stops, nothing more is dispatched; a resume is a new run.
+      after.cancel.push(...this.halt(c, events));
+      s.crew.status = "stopped";
+      s.crew.stopReason = "cost_cap";
+      events.push(this.ev({ type: EventType.RUN_ERROR, message: `the run spent ${usd(spent)} of its ${usd(cap)} cap`, code: "cost_cap" }));
+      return;
+    }
     const tasks = Object.values(s.tasks);
     const failed = tasks.filter((t) => t.status === "failed");
-    const runId = s.crew.runId!;
     if (failed.length) {
       after.cancel.push(...this.halt(c, events));
       s.crew.status = "failed";
@@ -392,7 +427,7 @@ export class CrewRuntime {
 
   // ---- dispatching ----------------------------------------------------------------------------------------------
 
-  private prompt(s: CrewState, t: TaskState, brief: string): string {
+  private prompt(s: CrewState, t: TaskState, brief: string, notes: CrewNote[]): string {
     const earlier = t.dependsOn
       .map((k) => s.tasks[k])
       .filter((d): d is TaskState => Boolean(d?.output))
@@ -402,6 +437,7 @@ export class CrewRuntime {
       t.format ? `Format: ${t.format}.` : "",
       `## Brief\n${clip(brief, 8000)}`,
       earlier.length ? `## What the crew did before\n${earlier.join("\n\n")}` : "",
+      notes.length ? `## Messages from the team\n${notes.map((n) => `- ${n.from}: ${clip(n.text, 2000)}`).join("\n")}` : "",
     ]
       .filter(Boolean)
       .join("\n\n");
@@ -413,7 +449,8 @@ export class CrewRuntime {
     const t = cur.state.tasks[key]!;
     const member = this.member(t.role);
     const [brief, brain] = await Promise.all([this.d.facts.brief(), this.d.facts.brain()]);
-    const text = this.prompt(cur.state, t, brief);
+    const notes = notesFor(cur.state, t.role);
+    const text = this.prompt(cur.state, t, brief, notes);
     const check = checkBrain(text, brain);
     const runId = cur.state.crew.runId;
     type Sent = { task_id: string | number; run_id: number; attempt?: number; state?: string };
@@ -467,6 +504,7 @@ export class CrewRuntime {
         events.push(this.ev({ type: EventType.STEP_FINISHED, stepName: key }));
       } else {
         const run = res.answer.run_id;
+        for (const n of s.notes ?? []) if (notes.some((x) => x.id === n.id) && !n.delivered) n.delivered = "prompt";
         task.status = "running";
         task.hubTaskId = String(res.answer.task_id);
         task.hubRunId = run;
@@ -519,6 +557,8 @@ export class CrewRuntime {
     // A run ends in the thread only once all its events are read: the next sync reads the pages this one left.
     const ended = more ? null : (taskState as FinalRunState | null);
     const run = ended ? await this.getJson(`/v1/projects/${p}/runs/${runId}`).catch(() => ({})) : null;
+    // The hub's trace of the run: its tool calls, counted once it ended.
+    const traced = ended ? await this.getJson(`/v1/projects/${p}/runs/${runId}/tool-stats`).catch(() => null) : null;
     const brain = ended === "done" ? await this.d.facts.brain() : null;
     const output = typeof task.output === "string" ? task.output : task.output == null ? "" : JSON.stringify(task.output);
 
@@ -540,6 +580,8 @@ export class CrewRuntime {
         agent.inputTokens += track.tr.usage.inputTokens - before.inputTokens;
         agent.outputTokens += track.tr.usage.outputTokens - before.outputTokens;
       }
+      // The run's usage as it comes counts against the cap at once; its own cost replaces it when it ends.
+      s.crew.spentUsd = round6((s.crew.spentUsd ?? 0) + track.tr.usage.costUsd - before.costUsd);
       if (ended) {
         track.finished = true;
         events.push(...endRun(ctx, track.tr, ended, ended === "done" ? { result: { output: clip(output, 2000) } } : {}).map((e) => this.ev(e, `hub:${runId}:end`)));
@@ -547,6 +589,8 @@ export class CrewRuntime {
         const spent = spentOf(obj(run), track.tr);
         t.costUsd += spent.costUsd;
         t.durationMs += spent.durationMs;
+        s.crew.spentUsd = round6((s.crew.spentUsd ?? 0) + spent.costUsd - track.tr.usage.costUsd);
+        if (agent && traced) addTrace(agent, runId, traced);
         if (agent) {
           agent.costUsd += spent.costUsd;
           agent.durationMs += spent.durationMs;
@@ -617,6 +661,47 @@ export class CrewRuntime {
     });
   }
 
+  // ---- messages -------------------------------------------------------------------------------------------------
+
+  /** A person's message to one agent: in the thread at once, then to the agent's hub run if one can take it (the hub
+   * takes a message for a run that is queued or held), otherwise in the prompt of the agent's next task. The DLP
+   * policy reads it first, since either way it leaves for a model. */
+  async message(input: { to: CrewRole; from: string; text: string }): Promise<{ id: string; delivered: "live" | null }> {
+    const member = this.member(input.to);
+    const inspection = await inspectText(this.d.hub, this.d.project, input.text);
+    if (inspection.blocked) {
+      const kinds = inspection.findings.map((f) => f.kind).join(", ") || "blocked";
+      throw new CrewError(422, `the DLP policy blocks this message (${kinds}): take the confidential data out and send it again`);
+    }
+    const id = `note-${this.newRunId()}`;
+    const live = await this.d.store.write((c) => {
+      const { state: s, internal: i } = c;
+      const messageId = `user-${id}`;
+      const metadata = { evo: { to: member.handle, role: input.to } };
+      const events: Emitted[] = [
+        this.ev({ type: EventType.TEXT_MESSAGE_START, messageId, role: "user", name: input.from, metadata }),
+        this.ev({ type: EventType.TEXT_MESSAGE_CONTENT, messageId, delta: input.text }),
+        this.ev({ type: EventType.TEXT_MESSAGE_END, messageId }),
+      ];
+      (s.notes ??= []).push({ id, to: input.to, from: input.from, text: input.text, at: this.now(), delivered: null });
+      if (s.notes.length > 200) s.notes.splice(0, s.notes.length - 200);
+      const run = Object.entries(i.runs).find(([, r]) => !r.finished && r.agent === member.handle);
+      return { events, state: s, internal: i, result: run ? Number(run[0]) : null };
+    });
+    if (live === null) return { id, delivered: null };
+    const res = await this.d
+      .hub(`/v1/projects/${enc(this.d.project)}/runs/${live}/messages`, { method: "POST", headers: json, body: JSON.stringify({ text: inspection.text }) })
+      .catch(() => null);
+    // 409: the run is past the point where its agent reads messages; 403: someone else started it. The note waits.
+    if (!res?.ok) return { id, delivered: null };
+    await this.d.store.write((c) => {
+      const note = c.state.notes?.find((n) => n.id === id);
+      if (note && !note.delivered) note.delivered = "live";
+      return { state: c.state, result: null };
+    });
+    return { id, delivered: "live" };
+  }
+
   // ---- stopping -------------------------------------------------------------------------------------------------
 
   /** Stop the whole crew: its hub runs are cancelled, the run ends cancelled; `resume` starts the stopped tasks again. */
@@ -637,6 +722,29 @@ export class CrewRuntime {
     await Promise.all(out.cancel.map((id) => this.cancelRun(id).catch(() => {})));
     return { status: out.status, cancelled: out.cancel };
   }
+}
+
+/** The notes an agent has not had yet, the last ten. */
+function notesFor(s: CrewState, role: CrewRole): CrewNote[] {
+  return (s.notes ?? []).filter((n) => n.to === role && !n.delivered).slice(-10);
+}
+
+const round6 = (n: number) => Math.round(n * 1e6) / 1e6;
+const usd = (n: number) => `${n.toFixed(2)} USD`;
+
+/** Add a run's tool-stats answer to its agent's counts, once per run. */
+export function addTrace(agent: AgentState, runId: number, stats: Record<string, unknown>) {
+  if (agent.traced?.includes(runId)) return;
+  const tools = (agent.tools ??= {});
+  for (const raw of Array.isArray(stats.tools) ? stats.tools : []) {
+    const t = obj(raw);
+    const name = typeof t["gen_ai.tool.name"] === "string" ? (t["gen_ai.tool.name"] as string) : typeof t.name === "string" ? t.name : null;
+    if (!name) continue;
+    const cur = (tools[name] ??= { calls: 0, errors: 0 });
+    cur.calls += num(t.calls);
+    cur.errors += num(t.errors);
+  }
+  (agent.traced ??= []).push(runId);
 }
 
 function reset(t: TaskState) {

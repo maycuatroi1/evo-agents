@@ -247,7 +247,27 @@ export function translate(ev: AcpEvent, ctx: RunContext, st: TranslatorState): O
       out.push({ type: EventType.CUSTOM, name: "evo.acp", value: { kind: ev.kind, body }, subagentRunId: sub });
   }
   if (Number.isFinite(timestamp)) for (const e of out) e.timestamp ??= timestamp;
+  const parent = str(obj(body._meta)[PARENT_TOOL_CALL]);
+  if (parent) {
+    // An event of a Claude Code subagent names the Agent call that started it: the call's id as this run's events
+    // carry it, so a reader puts the event on the subagent's row (src/lib/crew/timeline.ts).
+    const parentToolCallId = `${sub}-${parent}`;
+    for (const e of out) {
+      // SUBAGENT_STARTED is the run's own; a message's end closes the message before this event, not this one.
+      if (e.type === EventType.SUBAGENT_STARTED || e.type === EventType.TEXT_MESSAGE_END || e.type === EventType.REASONING_MESSAGE_END || e.type === EventType.REASONING_END) continue;
+      const meta = obj(e.metadata);
+      e.metadata = { ...meta, evo: { ...obj(meta.evo), parentToolCallId } };
+    }
+  }
   return out;
+}
+
+/** The key of a hub event body's `_meta` that names the Agent call whose subagent the event is of (docs/workers.md). */
+export const PARENT_TOOL_CALL = "parentToolCallId";
+
+/** The Agent call an AG-UI event of a hub run belongs to, as `translate` marks it; null for the run's main agent. */
+export function parentToolCallOf(e: { metadata?: unknown }): string | null {
+  return str(obj(obj(e.metadata).evo).parentToolCallId) ?? null;
 }
 
 function result(ev: AcpEvent, toolCallId: string, body: Record<string, unknown>, st: TranslatorState, sub: string): Out {

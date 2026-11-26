@@ -1,8 +1,8 @@
 import { SAFE_METHODS, sameOrigin } from "./same-origin";
 
 // What the browser may reach on the hub through the BFF. The hub's own auth, admin and worker routes stay closed.
-// `runs` covers a run, its events (`/events`, `/stream`) and its cancel; a crew's agent profiles are read only, since
-// the operations command (`pnpm crew:sync`) is what writes them.
+// `runs` covers a run, its events (`/events`, `/stream`), its trace (`/tool-stats`), its cancel and its messages; a
+// crew's agent profiles are read only, since the operations command (`pnpm crew:sync`) is what writes them.
 const ALLOWED: { path: RegExp; methods?: ReadonlySet<string> }[] = [
   { path: /^\/v1\/chats(\/|$)/ },
   { path: /^\/v1\/me\/chat-agents$/ },
