@@ -16,19 +16,19 @@ export interface NavItem {
 export const NAV: readonly NavItem[] = [
   { id: "home", labelKey: "nav.home", href: "/", match: ["/"] },
   { id: "threads", labelKey: "nav.threads", href: "/create", match: ["/create"] },
-  { id: "crew", labelKey: "nav.crew", href: null, match: ["/crew"] },
+  { id: "crew", labelKey: "nav.crew", href: "/crew", match: ["/crew"] },
   { id: "video", labelKey: "nav.video", href: "/video", match: ["/video"] },
   { id: "curator", labelKey: "nav.curator", href: "/curator", match: ["/curator"] },
-  { id: "graph", labelKey: "nav.graph", href: null, match: ["/graph"] },
+  { id: "graph", labelKey: "nav.graph", href: "/graph", match: ["/graph"] },
   { id: "library", labelKey: "nav.library", href: "/library", match: ["/library", "/brand-brain", "/prompts", "/dashboard", "/review"] },
 ];
 
-/** The pages of the Library section, the existing studio pages until later steps rebuild them. */
+/** The pages of the Library section: the brand brain, the P.O.P prompts, the dashboard and the Assets store. */
 export const LIBRARY = [
-  { href: "/brand-brain", titleKey: "page.brandBrain", bodyKey: "library.brandBrain" },
-  { href: "/prompts", titleKey: "page.prompts", bodyKey: "library.prompts" },
-  { href: "/dashboard", titleKey: "page.dashboard", bodyKey: "library.dashboard" },
-  { href: "/review", titleKey: "page.review", bodyKey: "library.review" },
+  { href: "/library/brain", titleKey: "page.brandBrain", bodyKey: "library.brandBrain" },
+  { href: "/library/prompts", titleKey: "page.prompts", bodyKey: "library.prompts" },
+  { href: "/library/dashboard", titleKey: "page.dashboard", bodyKey: "library.dashboard" },
+  { href: "/library/assets", titleKey: "page.assets", bodyKey: "library.assets" },
 ] as const satisfies readonly { href: string; titleKey: MessageKey; bodyKey: MessageKey }[];
 
 export function activeNav(pathname: string): NavId | null {

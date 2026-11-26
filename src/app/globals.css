@@ -25,6 +25,8 @@
   --color-ok: var(--ok);
   --color-bad: var(--bad);
   --color-bad-soft: var(--bad-soft);
+  --color-ok-soft: var(--ok-soft);
+  --color-a-cur: var(--a-cur);
   --color-bad-fill: var(--bad-fill);
   --color-on-bad: var(--on-bad);
   --color-focus: var(--focus);

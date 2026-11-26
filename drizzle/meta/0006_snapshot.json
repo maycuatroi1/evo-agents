@@ -1,5 +1,5 @@
 {
-  "id": "2b53ee19-2b05-487b-b18b-ec09c115a13a",
+  "id": "f35a888b-7ae7-46f1-9b50-b127f6afbd52",
   "prevId": "757ff44f-8b35-48e6-85f7-d8e11f77675e",
   "version": "7",
   "dialect": "postgresql",
@@ -445,6 +445,18 @@
           "primaryKey": false,
           "notNull": false
         },
+        "read": {
+          "name": "read",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "applied": {
+          "name": "applied",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_by": {
           "name": "created_by",
           "type": "uuid",
@@ -466,6 +478,18 @@
         },
         "decided_at": {
           "name": "decided_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reverted_by": {
+          "name": "reverted_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reverted_at": {
+          "name": "reverted_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
@@ -537,6 +561,19 @@
           "tableTo": "members",
           "columnsFrom": [
             "decided_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "curator_cycles_reverted_by_members_id_fk": {
+          "name": "curator_cycles_reverted_by_members_id_fk",
+          "tableFrom": "curator_cycles",
+          "tableTo": "members",
+          "columnsFrom": [
+            "reverted_by"
           ],
           "columnsTo": [
             "id"
@@ -1186,171 +1223,6 @@
           "tableTo": "members",
           "columnsFrom": [
             "member_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.render_jobs": {
-      "name": "render_jobs",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "cut_id": {
-          "name": "cut_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "space_id": {
-          "name": "space_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "aspect": {
-          "name": "aspect",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "revision": {
-          "name": "revision",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "status": {
-          "name": "status",
-          "type": "render_status",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'queued'"
-        },
-        "progress": {
-          "name": "progress",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "asset_id": {
-          "name": "asset_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "error": {
-          "name": "error",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "started_at": {
-          "name": "started_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "finished_at": {
-          "name": "finished_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "render_jobs_cut": {
-          "name": "render_jobs_cut",
-          "columns": [
-            {
-              "expression": "cut_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "render_jobs_cut_id_video_cuts_id_fk": {
-          "name": "render_jobs_cut_id_video_cuts_id_fk",
-          "tableFrom": "render_jobs",
-          "tableTo": "video_cuts",
-          "columnsFrom": [
-            "cut_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "render_jobs_space_id_spaces_id_fk": {
-          "name": "render_jobs_space_id_spaces_id_fk",
-          "tableFrom": "render_jobs",
-          "tableTo": "spaces",
-          "columnsFrom": [
-            "space_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "render_jobs_asset_id_assets_id_fk": {
-          "name": "render_jobs_asset_id_assets_id_fk",
-          "tableFrom": "render_jobs",
-          "tableTo": "assets",
-          "columnsFrom": [
-            "asset_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "render_jobs_created_by_members_id_fk": {
-          "name": "render_jobs_created_by_members_id_fk",
-          "tableFrom": "render_jobs",
-          "tableTo": "members",
-          "columnsFrom": [
-            "created_by"
           ],
           "columnsTo": [
             "id"
@@ -2037,233 +1909,6 @@
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
-    },
-    "public.video_cuts": {
-      "name": "video_cuts",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "campaign_id": {
-          "name": "campaign_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "space_id": {
-          "name": "space_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "aspect": {
-          "name": "aspect",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'9:16'"
-        },
-        "timeline": {
-          "name": "timeline",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "revision": {
-          "name": "revision",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "video_cuts_campaign_id_campaigns_id_fk": {
-          "name": "video_cuts_campaign_id_campaigns_id_fk",
-          "tableFrom": "video_cuts",
-          "tableTo": "campaigns",
-          "columnsFrom": [
-            "campaign_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "video_cuts_space_id_spaces_id_fk": {
-          "name": "video_cuts_space_id_spaces_id_fk",
-          "tableFrom": "video_cuts",
-          "tableTo": "spaces",
-          "columnsFrom": [
-            "space_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "video_cuts_created_by_members_id_fk": {
-          "name": "video_cuts_created_by_members_id_fk",
-          "tableFrom": "video_cuts",
-          "tableTo": "members",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "video_cuts_campaign_id_unique": {
-          "name": "video_cuts_campaign_id_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "campaign_id"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.video_pins": {
-      "name": "video_pins",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "cut_id": {
-          "name": "cut_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "time_ms": {
-          "name": "time_ms",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "body": {
-          "name": "body",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "agent": {
-          "name": "agent",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "resolved": {
-          "name": "resolved",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "video_pins_cut": {
-          "name": "video_pins_cut",
-          "columns": [
-            {
-              "expression": "cut_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "video_pins_cut_id_video_cuts_id_fk": {
-          "name": "video_pins_cut_id_video_cuts_id_fk",
-          "tableFrom": "video_pins",
-          "tableTo": "video_cuts",
-          "columnsFrom": [
-            "cut_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "video_pins_created_by_members_id_fk": {
-          "name": "video_pins_created_by_members_id_fk",
-          "tableFrom": "video_pins",
-          "tableTo": "members",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
     }
   },
   "enums": {
@@ -2311,16 +1956,6 @@
       "values": [
         "frame",
         "timecode"
-      ]
-    },
-    "public.render_status": {
-      "name": "render_status",
-      "schema": "public",
-      "values": [
-        "queued",
-        "running",
-        "done",
-        "failed"
       ]
     },
     "public.space_role": {

@@ -31,10 +31,14 @@ function crewPreset(presetId: string | null): Promise<CrewPreset | null> {
   return p;
 }
 
-export async function crewOfSpace(db: Db, spaceId: string): Promise<{ crew: CrewMember[]; space: { id: string; slug: string; name: string } }> {
+export async function crewOfSpace(
+  db: Db,
+  spaceId: string,
+): Promise<{ crew: CrewMember[]; capUsd: number | null; space: { id: string; slug: string; name: string } }> {
   const [space] = await db.select({ id: spaces.id, slug: spaces.slug, name: spaces.name, presetId: spaces.presetId }).from(spaces).where(eq(spaces.id, spaceId));
   if (!space) throw new Error(`no space ${spaceId}`);
-  return { crew: crewOf(space, (await crewPreset(space.presetId)) ?? undefined), space };
+  const preset = await crewPreset(space.presetId);
+  return { crew: crewOf(space, preset ?? undefined), capUsd: preset?.runCapUsd ?? null, space };
 }
 
 /** The brief the prompts carry: the first steps of the C.R.E.A.T.E flow, as text. */
@@ -71,7 +75,7 @@ export function campaignFacts(db: Db, campaign: Campaign, hub: HubCall): Campaig
 
 /** The campaign's thread, made on first use, and its runtime as the caller. */
 export async function crewRuntimeFor(db: Db, campaign: Campaign, hub: HubCall) {
-  const { crew } = await crewOfSpace(db, campaign.spaceId);
+  const { crew, capUsd } = await crewOfSpace(db, campaign.spaceId);
   const thread = await ensureThread(
     db,
     { id: campaign.id, spaceId: campaign.spaceId },
@@ -79,7 +83,7 @@ export async function crewRuntimeFor(db: Db, campaign: Campaign, hub: HubCall) {
     initialCrewInternal,
   );
   const store = pgThreadStore<CrewState, CrewInternal>(db, thread.id);
-  const runtime = new CrewRuntime({ store, hub, project: campaign.hubProject ?? "", crew, facts: campaignFacts(db, campaign, hub) });
+  const runtime = new CrewRuntime({ store, hub, project: campaign.hubProject ?? "", crew, capUsd, facts: campaignFacts(db, campaign, hub) });
   return { threadId: thread.id, runtime, store };
 }
 

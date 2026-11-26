@@ -14,7 +14,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import type { StandardKind } from "../lib/brain/check";
-import type { CuratorStep, CycleStatus, Pattern, Proposal, Replay, Signal, TestItem } from "../lib/curator/loop";
+import type { Applied, CuratorStep, CycleStatus, Pattern, Proposal, ReadStats, Replay, Signal, TestItem } from "../lib/curator/loop";
 import type { DlpCheck } from "../lib/review/dlp-check";
 
 // Every table below the brand space carries space_id: access is granted per space through space_members, so a
@@ -49,6 +49,10 @@ export const spaces = pgTable("spaces", {
   brainSyncedHash: text("brain_synced_hash"),
   brainSyncedVersion: integer("brain_synced_version"),
   brainSyncedAt: timestamp("brain_synced_at", { withTimezone: true }),
+  /** The hub group chat whose members are the space's members: `chat:<id>` is the audience of its graph documents. */
+  hubChatId: integer("hub_chat_id"),
+  /** When the space's typed documents were last written to the enterprise graph. */
+  graphSyncedAt: timestamp("graph_synced_at", { withTimezone: true }),
   createdAt: createdAt(),
 });
 
@@ -256,10 +260,16 @@ export const curatorCycles = pgTable(
     proposal: jsonb("proposal").$type<Proposal | null>(),
     testSet: jsonb("test_set").$type<TestItem[]>().notNull().default([]),
     replay: jsonb("replay").$type<Replay | null>(),
+    /** What the capture read of the thread history. */
+    read: jsonb("read").$type<ReadStats | null>(),
+    /** What the approval wrote, which the undo takes back. */
+    applied: jsonb("applied").$type<Applied | null>(),
     createdBy: uuid("created_by").notNull().references(() => members.id),
     decidedBy: uuid("decided_by").references(() => members.id),
     createdAt: createdAt(),
     decidedAt: timestamp("decided_at", { withTimezone: true }),
+    revertedBy: uuid("reverted_by").references(() => members.id),
+    revertedAt: timestamp("reverted_at", { withTimezone: true }),
   },
   (t) => [
     index("curator_cycles_space").on(t.spaceId),
@@ -365,6 +375,27 @@ export const renderJobs = pgTable(
     finishedAt: timestamp("finished_at", { withTimezone: true }),
   },
   (t) => [index("render_jobs_cut").on(t.cutId)],
+);
+
+// The typed documents the app wrote to the enterprise graph (the docs feature of the shared hub project), one row per
+// slug: what it declared, so a sync writes only what changed and the Graph screen knows which links a node declared.
+// `space_id` is null for a document of the whole enterprise (a team member).
+export const kgDocs = pgTable(
+  "kg_docs",
+  {
+    slug: text("slug").primaryKey(),
+    spaceId: uuid("space_id").references(() => spaces.id, { onDelete: "cascade" }),
+    kind: text("kind").notNull(),
+    /** The app row it renders: a campaign, version, review signature, member or the space itself. */
+    entityId: text("entity_id").notNull(),
+    links: jsonb("links").$type<Record<string, string[]>>().notNull().default({}),
+    level: text("level").notNull(),
+    audience: jsonb("audience").$type<string[]>().notNull().default([]),
+    hash: text("hash").notNull(),
+    version: integer("version").notNull(),
+    syncedAt: timestamp("synced_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("kg_docs_space").on(t.spaceId)],
 );
 
 export const spacesRelations = relations(spaces, ({ many }) => ({

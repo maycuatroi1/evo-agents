@@ -31,6 +31,7 @@ none.
    | Key | Value |
    | --- | --- |
    | `HUB_URL`, `HUB_APP_NAME`, `HUB_APP_SECRET`, `HUB_WEBHOOK_SECRET` | the hub and the two secrets from step 1 |
+   | `EVO_HUB_TOKEN` | the workspace's ops identity: a token of an admin of the enterprise's hub projects. Only it creates a brand space's graph audience chat and takes people out of it, so without it a person removed from a space keeps reading the space's graph until `pnpm kg:sync` runs with it |
    | `SESSION_KEY` | a long random string: `openssl rand -base64 48` |
    | `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `OIDC_REDIRECT_URI` | from step 2 |
    | `POSTGRES_PASSWORD`, `MINIO_ROOT_PASSWORD` | required, new random values: `openssl rand -hex 24` (the database password goes into a URL, so keep it to letters and digits). Without them `postgres` and `minio` refuse to start; MinIO wants 8 characters or more |
@@ -54,6 +55,9 @@ none.
 5. Map each brand space to its hub project (`spaces.hub_project`) and add the members with their roles
    (`space_members`). A space with no hub project sends nothing to the hub: no DLP inspection, so no dispatch; its
    Curator replays run in the local sandbox and its brain does not sync.
+   A Curator approval writes its lines into the crew's agent instructions on the hub as the Creative Director, and
+   the hub lets only an admin of the project edit an agent: make the Creative Directors admins of the brand's hub
+   project, or the approval applies the brain and the templates and names the agents an admin still has to update.
 
 ## Upgrade
 

@@ -5,11 +5,13 @@ import { db } from "@/db/client";
 import { isUniqueViolation } from "@/db/errors";
 import { campaigns, reviewHistory } from "@/db/schema";
 import { memberId } from "@/lib/create/store";
+import { crewRuntimeFor } from "@/lib/crew/campaign";
 import { guardCampaign } from "@/lib/guard";
 import { hubAs } from "@/lib/hub-as";
 import { allPassed } from "@/lib/review/gates";
 import { sign } from "@/lib/review/signoff";
 import { reviewOf } from "@/lib/review/store";
+import { displayName, recordDesk, signers, signoffEvents, type DeskStore } from "@/lib/thread/record";
 
 const Body = z.object({
   decision: z.enum(["approved", "changes_requested"]),
@@ -22,7 +24,8 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
   const guard = await guardCampaign(req, (await ctx.params).id, "viewer");
   if (!guard.ok) return guard.response;
   const review = await reviewOf(db(), guard.campaign, hubAs(guard.session.token));
-  return NextResponse.json({ ...review, role: guard.role, gatesPassed: allPassed(review.gates) });
+  const people = await signers(db(), review.signoff.signed.map((x) => x.actorId), guard.session.login);
+  return NextResponse.json({ ...review, ...people, role: guard.role, gatesPassed: allPassed(review.gates) });
 }
 
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
@@ -56,5 +59,25 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     if (isUniqueViolation(e)) return NextResponse.json({ error: "someone signed this level first: reload" }, { status: 409 });
     throw e;
   }
+  await threadSigned(guard.campaign, guard.session, { tier: s.tier, decision: s.decision, note: s.note, status, by: await displayName(db(), guard.session.login) });
   return NextResponse.json({ signature: s, status }, { status: 201 });
+}
+
+/** The signature in the campaign thread; the CMO's approval also answers the crew's final approval when it waits. */
+async function threadSigned(
+  campaign: Parameters<typeof crewRuntimeFor>[1],
+  session: { token: string },
+  s: { tier: string; decision: string; note?: string | null; status: string; by: string },
+) {
+  try {
+    const { runtime, store } = await crewRuntimeFor(db(), campaign, hubAs(session.token));
+    await recordDesk(store as unknown as DeskStore, (cur) => signoffEvents(cur, s));
+    if (s.status !== "approved") return;
+    const pending = (await store.read()).state.interrupts;
+    if (pending.length === 1 && pending[0]!.reason === "approval") {
+      await runtime.start({ resume: [{ interruptId: pending[0]!.id, status: "resolved", payload: { approved: true, ...(s.note ? { note: s.note } : {}) } }] });
+    }
+  } catch (e) {
+    console.warn("the sign-off could not write to the campaign thread:", e instanceof Error ? e.message : e);
+  }
 }

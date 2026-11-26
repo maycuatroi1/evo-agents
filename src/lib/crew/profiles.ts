@@ -1,13 +1,22 @@
 import type { HubCall } from "../dlp";
 import { HubError } from "../hub";
-import { AXES, CREW_ROLES, ROLE_DEFAULTS, type CrewPreset, type CrewRole, type Permissions } from "./roles";
+import { AXES, CREW_ROLES, CURATOR_DEFAULT, ROLE_DEFAULTS, type CrewPreset, type CrewRole, type Permissions } from "./roles";
 
 // A brand space's crew as agent profiles on the hub: six profiles of the space's hub project, `runs_on: hub`, each
 // with its permission ceiling. `syncCrew` creates the missing ones and updates the ones that differ (PATCH with
 // `if_version`, so an admin's edit in between is never overwritten blindly): the operations command
 // `pnpm crew:sync <preset>` runs it for every brand space of a preset.
 
-export interface CrewMember {
+/** A hub agent profile of the space: a crew member, or the Curator. */
+export interface HubAgent {
+  handle: string;
+  name: string;
+  description: string;
+  instructions: string;
+  permissions: Permissions;
+}
+
+export interface CrewMember extends HubAgent {
   role: CrewRole;
   handle: string;
   name: string;
@@ -39,7 +48,7 @@ export function crewOf(space: { slug: string; name: string }, preset?: CrewPrese
     };
     return {
       role,
-      handle: `${space.slug}-${base.slug}`.slice(0, 63),
+      handle: handleOf(space.slug, base.slug),
       name: over.name ?? base.name,
       description: over.description ?? base.description,
       instructions: [base.instructions, `You work for the brand ${space.name}.`, over.instructions].filter(Boolean).join("\n\n"),
@@ -48,13 +57,37 @@ export function crewOf(space: { slug: string; name: string }, preset?: CrewPrese
   });
 }
 
+/** The hub handle of a space's agent: `<space>-<slug>`. */
+export const handleOf = (space: string, slug: string) => `${space}-${slug}`.slice(0, 63);
+
+/** The Curator's hub profile of a space: read only, like the reviewers of the crew. */
+export function curatorOf(space: { slug: string; name: string }, preset?: CrewPreset): HubAgent {
+  const models = preset?.models ?? [];
+  return {
+    handle: handleOf(space.slug, CURATOR_DEFAULT.slug),
+    name: CURATOR_DEFAULT.name,
+    description: CURATOR_DEFAULT.description,
+    instructions: [CURATOR_DEFAULT.instructions, `You work for the brand ${space.name}.`].join("\n\n"),
+    permissions: {
+      credential: closed,
+      tool: { mode: "allowlist", allow: CURATOR_DEFAULT.tools },
+      skill: closed,
+      worker: closed,
+      project: closed,
+      model: models.length ? { mode: "allowlist", allow: models } : all,
+      runtime: all,
+      environment: all,
+    },
+  };
+}
+
 /** The ceiling as the crew screen shows it: each axis, `all` or what it allows. */
 export function ceilingOf(p: Permissions): Record<string, string[] | "all"> {
   return Object.fromEntries(AXES.map((a) => [a, p[a].mode === "all" ? "all" : p[a].allow]));
 }
 
 /** The body of POST .../agents for a member. */
-export function profileBody(m: CrewMember) {
+export function profileBody(m: HubAgent) {
   return {
     handle: m.handle,
     name: m.name,
@@ -65,7 +98,7 @@ export function profileBody(m: CrewMember) {
   };
 }
 
-interface HubProfile {
+export interface HubProfile {
   handle: string;
   name: string;
   description: string;
@@ -86,7 +119,7 @@ function sameAxis(a: { mode: string; allow?: string[] } | undefined, b: { mode: 
 }
 
 /** What differs between the hub's profile and the member, as the PATCH body sends it; null when nothing does. */
-export function profilePatch(hub: HubProfile, m: CrewMember): Record<string, unknown> | null {
+export function profilePatch(hub: HubProfile, m: HubAgent): Record<string, unknown> | null {
   const body = profileBody(m);
   const patch: Record<string, unknown> = {};
   for (const k of ["name", "description", "instructions", "runs_on"] as const) if (hub[k] !== body[k]) patch[k] = body[k];
@@ -99,7 +132,7 @@ export type SyncAction = "created" | "updated" | "unchanged";
 const json = { "Content-Type": "application/json" };
 
 /** Create or update a space's crew on its hub project. Needs an admin of the project: the hub answers 403 otherwise. */
-export async function syncCrew(hub: HubCall, project: string, crew: CrewMember[]): Promise<{ handle: string; action: SyncAction }[]> {
+export async function syncCrew(hub: HubCall, project: string, crew: HubAgent[]): Promise<{ handle: string; action: SyncAction }[]> {
   const p = encodeURIComponent(project);
   const out: { handle: string; action: SyncAction }[] = [];
   for (const m of crew) {
