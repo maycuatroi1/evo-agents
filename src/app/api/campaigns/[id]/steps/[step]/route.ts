@@ -1,13 +1,18 @@
+import { and, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/db/client";
+import { creativeSteps } from "@/db/schema";
 import { STEP_KEYS, gateOf, scoreTotal } from "@/lib/create/flow";
 import { angleTotal, saveStep } from "@/lib/create/store";
 import { guardCampaign } from "@/lib/guard";
+import { deskStoreFor } from "@/lib/thread/campaign";
+import { displayName, recordSafely, stepSavedEvents } from "@/lib/thread/record";
 
 const Body = z.object({ payload: z.record(z.string(), z.unknown()) });
 
 // Saving a step is where the 28/35 gate holds: Translate and Execute refuse a save (423) while the Angle is under it.
+// A saved step moves the campaign thread to it (a STEP event) and shows the angle's options, choice and scorecard.
 export async function PUT(req: Request, ctx: { params: Promise<{ id: string; step: string }> }) {
   const { id, step: raw } = await ctx.params;
   const guard = await guardCampaign(req, id, "member");
@@ -22,6 +27,14 @@ export async function PUT(req: Request, ctx: { params: Promise<{ id: string; ste
   const gate = gateOf(step.data, await angleTotal(d, id));
   if (gate.locked) return NextResponse.json({ error: gate.reason }, { status: 423 });
   const score = step.data === "angle" ? scoreTotal(parsed.data.payload.scores as Record<string, unknown>) : null;
+  const [before] = await d
+    .select({ payload: creativeSteps.payload })
+    .from(creativeSteps)
+    .where(and(eq(creativeSteps.campaignId, id), eq(creativeSteps.step, step.data)));
   await saveStep(d, id, step.data, parsed.data.payload, score);
+  const by = await displayName(d, guard.session.login);
+  await recordSafely(deskStoreFor(d, guard.campaign, guard.session.token), (cur, desk) =>
+    stepSavedEvents(cur, desk, step.data, before?.payload ?? null, parsed.data.payload, by),
+  );
   return NextResponse.json({ ok: true, score });
 }
