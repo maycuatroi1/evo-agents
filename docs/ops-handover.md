@@ -50,6 +50,9 @@ none.
 5. Map each brand space to its hub project (`spaces.hub_project`) and add the members with their roles
    (`space_members`). A space with no hub project sends nothing to the hub: no DLP inspection, so no dispatch; its
    Curator replays run in the local sandbox and its brain does not sync.
+   A Curator approval writes its lines into the crew's agent instructions on the hub as the Creative Director, and
+   the hub lets only an admin of the project edit an agent: make the Creative Directors admins of the brand's hub
+   project, or the approval applies the brain and the templates and names the agents an admin still has to update.
 
 ## Upgrade
 

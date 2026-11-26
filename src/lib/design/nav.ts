@@ -16,7 +16,7 @@ export interface NavItem {
 export const NAV: readonly NavItem[] = [
   { id: "home", labelKey: "nav.home", href: "/", match: ["/"] },
   { id: "threads", labelKey: "nav.threads", href: "/create", match: ["/create"] },
-  { id: "crew", labelKey: "nav.crew", href: null, match: ["/crew"] },
+  { id: "crew", labelKey: "nav.crew", href: "/crew", match: ["/crew"] },
   { id: "video", labelKey: "nav.video", href: null, match: ["/video"] },
   { id: "curator", labelKey: "nav.curator", href: "/curator", match: ["/curator"] },
   { id: "graph", labelKey: "nav.graph", href: null, match: ["/graph"] },
