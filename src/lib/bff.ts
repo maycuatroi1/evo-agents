@@ -1,8 +1,9 @@
 import { SAFE_METHODS, sameOrigin } from "./same-origin";
 
 // What the browser may reach on the hub through the BFF. The hub's own auth, admin and worker routes stay closed.
-// `runs` covers a run, its events (`/events`, `/stream`) and its cancel; a crew's agent profiles are read only, since
-// the operations command (`pnpm crew:sync`) is what writes them.
+// `runs` covers a run, its events (`/events`, `/stream`), its trace (`/tool-stats`), its cancel and its messages; a
+// crew's agent profiles are read only, since the operations command (`pnpm crew:sync`) is what writes them. The
+// Curator's history (its search, sessions and clusters) is read only too.
 const ALLOWED: { path: RegExp; methods?: ReadonlySet<string> }[] = [
   { path: /^\/v1\/chats(\/|$)/ },
   { path: /^\/v1\/me\/chat-agents$/ },
@@ -10,6 +11,7 @@ const ALLOWED: { path: RegExp; methods?: ReadonlySet<string> }[] = [
   { path: /^\/v1\/projects\/[a-z0-9][a-z0-9-]*\/agents(\/[a-z0-9][a-z0-9-]*)?$/, methods: SAFE_METHODS },
   // The Graph screen's reads of the enterprise graph, as the signed-in person: the read tools only, never kg_propose.
   { path: /^\/v1\/kg\/[a-z0-9][a-z0-9-]*\/tools\/kg_(search|context|node|path)$/, methods: new Set(["POST"]) },
+  { path: /^\/v1\/projects\/[a-z0-9][a-z0-9-]*\/curator\/history(\/(search|sessions|clusters))?$/, methods: SAFE_METHODS },
 ];
 
 export type Verdict = { ok: true; path: string } | { ok: false; status: number; error: string };

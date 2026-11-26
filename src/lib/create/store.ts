@@ -61,7 +61,7 @@ export async function versionsOf(db: Db, campaignId: string) {
     .orderBy(asc(deliverableVersions.version));
 }
 
-/** Everything the desk shows of one campaign: its steps, the versions of its deliverables and their pins. */
+/** Everything the desk shows of one campaign: its steps, the versions of its deliverables, their pins and authors. */
 export async function campaignView(db: Db, campaign: Campaign) {
   const steps = await db
     .select({ step: creativeSteps.step, payload: creativeSteps.payload, score: creativeSteps.score })
@@ -87,5 +87,11 @@ export async function campaignView(db: Db, campaign: Campaign) {
         .where(inArray(reviewPins.versionId, versions.map((v) => v.id)))
         .orderBy(asc(reviewPins.createdAt))
     : [];
-  return { campaign, steps, versions, pins };
+  const authors = [...new Set(versions.map((v) => v.createdBy))];
+  const people = authors.length
+    ? Object.fromEntries(
+        (await db.select({ id: members.id, name: members.displayName }).from(members).where(inArray(members.id, authors))).map((m) => [m.id, m.name]),
+      )
+    : {};
+  return { campaign, steps, versions, pins, people };
 }

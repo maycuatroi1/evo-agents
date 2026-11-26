@@ -1,8 +1,6 @@
-import { PopLibrary } from "@/components/studio/PopLibrary";
-import { SpacePage } from "@/components/studio/SpacePage";
+import { permanentRedirect } from "next/navigation";
 
-export const dynamic = "force-dynamic";
-
+// Moved into the Library.
 export default function Page() {
-  return <SpacePage title="page.prompts" render={(spaces) => <PopLibrary spaces={spaces} />} />;
+  permanentRedirect("/library/prompts");
 }

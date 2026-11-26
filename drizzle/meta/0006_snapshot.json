@@ -1,5 +1,5 @@
 {
-  "id": "34e61d8d-316e-42c3-b1b8-d8361e70971c",
+  "id": "f35a888b-7ae7-46f1-9b50-b127f6afbd52",
   "prevId": "757ff44f-8b35-48e6-85f7-d8e11f77675e",
   "version": "7",
   "dialect": "postgresql",
@@ -445,6 +445,18 @@
           "primaryKey": false,
           "notNull": false
         },
+        "read": {
+          "name": "read",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "applied": {
+          "name": "applied",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_by": {
           "name": "created_by",
           "type": "uuid",
@@ -466,6 +478,18 @@
         },
         "decided_at": {
           "name": "decided_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reverted_by": {
+          "name": "reverted_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reverted_at": {
+          "name": "reverted_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
@@ -537,6 +561,19 @@
           "tableTo": "members",
           "columnsFrom": [
             "decided_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "curator_cycles_reverted_by_members_id_fk": {
+          "name": "curator_cycles_reverted_by_members_id_fk",
+          "tableFrom": "curator_cycles",
+          "tableTo": "members",
+          "columnsFrom": [
+            "reverted_by"
           ],
           "columnsTo": [
             "id"
@@ -751,112 +788,6 @@
         }
       },
       "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.kg_docs": {
-      "name": "kg_docs",
-      "schema": "",
-      "columns": {
-        "slug": {
-          "name": "slug",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "space_id": {
-          "name": "space_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "entity_id": {
-          "name": "entity_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "links": {
-          "name": "links",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'::jsonb"
-        },
-        "level": {
-          "name": "level",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "audience": {
-          "name": "audience",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
-        },
-        "hash": {
-          "name": "hash",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "version": {
-          "name": "version",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "synced_at": {
-          "name": "synced_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "kg_docs_space": {
-          "name": "kg_docs_space",
-          "columns": [
-            {
-              "expression": "space_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "kg_docs_space_id_spaces_id_fk": {
-          "name": "kg_docs_space_id_spaces_id_fk",
-          "tableFrom": "kg_docs",
-          "tableTo": "spaces",
-          "columnsFrom": [
-            "space_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
@@ -1703,18 +1634,6 @@
         },
         "brain_synced_at": {
           "name": "brain_synced_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "hub_chat_id": {
-          "name": "hub_chat_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "graph_synced_at": {
-          "name": "graph_synced_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false

@@ -14,7 +14,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import type { StandardKind } from "../lib/brain/check";
-import type { CuratorStep, CycleStatus, Pattern, Proposal, Replay, Signal, TestItem } from "../lib/curator/loop";
+import type { Applied, CuratorStep, CycleStatus, Pattern, Proposal, ReadStats, Replay, Signal, TestItem } from "../lib/curator/loop";
 import type { DlpCheck } from "../lib/review/dlp-check";
 
 // Every table below the brand space carries space_id: access is granted per space through space_members, so a
@@ -260,10 +260,16 @@ export const curatorCycles = pgTable(
     proposal: jsonb("proposal").$type<Proposal | null>(),
     testSet: jsonb("test_set").$type<TestItem[]>().notNull().default([]),
     replay: jsonb("replay").$type<Replay | null>(),
+    /** What the capture read of the thread history. */
+    read: jsonb("read").$type<ReadStats | null>(),
+    /** What the approval wrote, which the undo takes back. */
+    applied: jsonb("applied").$type<Applied | null>(),
     createdBy: uuid("created_by").notNull().references(() => members.id),
     decidedBy: uuid("decided_by").references(() => members.id),
     createdAt: createdAt(),
     decidedAt: timestamp("decided_at", { withTimezone: true }),
+    revertedBy: uuid("reverted_by").references(() => members.id),
+    revertedAt: timestamp("reverted_at", { withTimezone: true }),
   },
   (t) => [
     index("curator_cycles_space").on(t.spaceId),
