@@ -47,6 +47,7 @@ describe("routes check the session first", () => {
     ["spaces/[slug]/curator", () => import("@/app/api/spaces/[slug]/curator/route").then((m) => m.POST(post(), ctx({ slug: "lumen" })))],
     ["curator/[id]", () => import("@/app/api/curator/[id]/route").then((m) => m.POST(post(), ctx({ id })))],
     ["spaces/[slug]/dashboard", () => import("@/app/api/spaces/[slug]/dashboard/route").then((m) => m.GET(get(), ctx({ slug: "lumen" })))],
+    ["spaces/[slug]/assets", () => import("@/app/api/spaces/[slug]/assets/route").then((m) => m.GET(get(), ctx({ slug: "lumen" })))],
     ["spaces/[slug]/events", () => import("@/app/api/spaces/[slug]/events/route").then((m) => m.GET(get(), ctx({ slug: "lumen" })))],
     ["versions/[id]/pins", () => import("@/app/api/versions/[id]/pins/route").then((m) => m.POST(post(), ctx({ id })))],
   ])("%s answers 401 without reading the database", async (_name, call) => {

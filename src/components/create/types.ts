@@ -13,6 +13,8 @@ export interface VersionRow {
   assetId: string | null;
   note: string | null;
   reverted: boolean;
+  createdBy: string;
+  createdAt: string;
 }
 export interface PinRow {
   id: string;
@@ -23,10 +25,13 @@ export interface PinRow {
   timeMs: number | null;
   body: string;
   author: string;
+  resolved: number;
 }
 export interface View {
-  campaign: { id: string; title: string; sop: string; space: string; hubProject: string | null };
+  campaign: { id: string; title: string; sop: string; status: string; space: string; hubProject: string | null };
   steps: StepRow[];
   versions: VersionRow[];
   pins: PinRow[];
+  /** Version author id to display name. */
+  people: Record<string, string>;
 }
