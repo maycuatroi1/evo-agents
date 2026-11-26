@@ -68,11 +68,19 @@ Execute.
   version opens the next round and puts an approved or returned campaign back in review. The DLP gate reads the
   hub's last inspection of the live versions' text: a signature, or "Run the DLP check", asks the hub again, and a
   view of the page asks nothing.
-- **Curator** (`/curator`, `src/lib/curator`): capture the pins and return reasons since the last approved cycle,
-  group the repeats into a proposed update (banned terms, layer-5 lines, template appendices), replay it on the
-  returned deliverables, and let a Creative Director approve it into the brain and the next template versions. The
-  replay is a hub task run of the space's project after the DLP inspection (the hub has no route that takes an outside
-  test set into its own Curator replays); a space with no hub project replays in a local sandbox.
+- **Curator** (`/curator`, `src/lib/curator`): a crew agent (profile `<space>-curator`, made by `pnpm crew:sync`)
+  that reads the space's history each cycle: review pins, return reasons, and the crew threads' events (people's
+  messages to agents, brain checks that flagged an output, DLP blocks, outputs the approval sent back). It groups what
+  repeats into findings with a count, the agents involved and up to three quotes. Each quote goes through the hub
+  project's DLP inspection and links back to its thread, and the hub's history search
+  (`/v1/projects/{p}/curator/history/search`) adds hits from the project's runs and chats. The proposal is a diff of
+  the brand brain (banned terms, layer 5), the next P.O.P template versions and the agents' instructions on the hub.
+  It replays on the returned deliverables, as a hub task run under the Curator's profile after the DLP inspection, or
+  in a local sandbox when the space has no hub project, and shows the numbers before and after. A Creative Director
+  approves, rejects, or asks for another fix (agents' instructions next, then templates alone). The approval writes
+  the brain, the templates and the agents' instructions in one transaction: a hub refusal puts back what it changed
+  and nothing is written. The undo takes back what the approval wrote and keeps any edit made since. "Kept as is" per
+  agent over 14 days comes from the threads: outputs the approval kept against outputs a redo sent back.
 - **Executive dashboard** (`/dashboard`, `src/lib/dashboard`): time to first concept, first-round approval, template
   reuse and the outsourcing saving estimated from the preset's `costs.json`, each this week against the space's first
   week; the same per team; SLA readiness from `/api/health`; the hub's DLP block counts.
