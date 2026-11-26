@@ -54,7 +54,8 @@ Execute.
   Legal (and, for DeepSeek, Qwen, Kimi and GLM, region) approvals with a review-by date: with a key and no approval
   every call is refused. A connector is on per brand space, with a monthly cap per connector and per agent task; a
   cap or a provider error moves the call to the route's fallback, and the reason goes into the campaign thread's
-  events. Every call is inspected by the project's DLP policy first. Long jobs (video, long voice) are polled by the
+  events. For language models the caps are soft: a model past its cap is tried after the others, and still runs
+  when no other model of the route is left. Every call is inspected by the project's DLP policy first. Long jobs (video, long voice) are polled by the
   worker or called back by the provider, the result is uploaded to the bucket as an asset, and progress goes into
   the thread's AG-UI stream. Without a key a connector runs in sandbox mode: a deterministic stand-in that calls
   nothing.

@@ -646,7 +646,8 @@ export class CrewRuntime {
             const next = task.run_id as number;
             t.hubRunId = next;
             if (agent && !agent.runs.includes(next)) agent.runs.push(next);
-            const nt: RunTrack = { ...track, cursor: 0, tr: freshTranslator(), finished: false };
+            // A fresh track: the lost run's spend stays counted and booked on its own track, never carried over.
+            const nt: RunTrack = { cursor: 0, tr: freshTranslator(), task: track.task, taskId: track.taskId, agent: track.agent, title: track.title, finished: false };
             i.runs[String(next)] = nt;
             events.push(...beginRun(ctxOf(next, nt), nt.tr).map((e) => this.ev(e, `hub:${next}:0`)));
           } else if (ended === "done") {

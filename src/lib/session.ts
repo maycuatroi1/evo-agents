@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import { NextResponse } from "next/server";
 import { config } from "./config";
 import { seal, unseal } from "./seal";
 
@@ -9,6 +10,13 @@ export interface Session {
   login: string;
   admin: boolean;
   expiresAt: string;
+}
+
+/** A redirect sent as given, a path of the app or an absolute URL: req.url names the address the server binds
+ * (0.0.0.0:3000 in the image, or the host behind a proxy), not the one the browser used, so nothing is resolved
+ * against it. */
+export function redirectTo(location: string): NextResponse {
+  return new NextResponse(null, { status: 307, headers: { Location: location } });
 }
 
 export function packSession(secret: string, session: Session): string {

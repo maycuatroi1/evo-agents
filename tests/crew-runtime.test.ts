@@ -81,7 +81,8 @@ class FakeHub {
     }
     let m = path.match(/^\/v1\/projects\/lumen-studio\/task-runs\/(\d+)$/);
     if (m) {
-      const run = [...this.runs.values()].find((r) => r.task === Number(m![1]))!;
+      // The task's latest attempt: a run the worker lost is followed by the next one (see retry).
+      const run = [...this.runs.values()].filter((r) => r.task === Number(m![1])).at(-1)!;
       return Response.json({ task_id: run.task, run_id: run.id, attempt: 1, state: run.state, output: run.output });
     }
     m = path.match(/^\/v1\/projects\/lumen-studio\/runs\/(\d+)\/events\?after=(\d+)$/);
@@ -143,6 +144,14 @@ class FakeHub {
     run.state = state;
     run.output = state === "done" ? output : null;
     run.spendUsd ??= 0.25;
+  }
+
+  /** The worker lost run `id`: the hub queues the task's next attempt as a new run. */
+  retry(id: number): FakeRun {
+    const lost = this.runs.get(id)!;
+    const next: FakeRun = { ...lost, id: this.next++, state: "running", output: null, spendUsd: null, events: [{ seq: 1, at: "2026-11-20T10:02:00Z", kind: "state", body: { from: "queued", to: "running" } }] };
+    this.runs.set(next.id, next);
+    return next;
   }
 
   running(): FakeRun[] {
@@ -497,6 +506,24 @@ describe("the crew's cost cap, messages and trace", () => {
     expect(t.mem.state().crew.spentUsd).toBe(0.72);
     expect(t.mem.state().agents.lead).toMatchObject({ costUsd: 0.72, traced: [1] });
     lifecycle(t.mem.log);
+  });
+
+  it("follows a run the hub retried without carrying the lost run's spend over", async () => {
+    const t = setup({ capUsd: 2 });
+    await t.runtime.start();
+    t.hub.runs.get(1)!.spendUsd = 0.3;
+    await t.runtime.sync();
+    expect(t.mem.state().crew.spentUsd).toBe(0.3);
+    const next = t.hub.retry(1);
+    await t.runtime.sync();
+    expect(t.mem.state().tasks.brief).toMatchObject({ status: "running", hubRunId: next.id, costUsd: 0.3 });
+    expect(t.mem.state().crew.spentUsd).toBe(0.3);
+    t.hub.finish(next.id);
+    await t.runtime.sync();
+    // The lost run's 0.30 USD and the next attempt's 0.25 USD, each counted once.
+    expect(t.mem.state().crew.spentUsd).toBe(0.55);
+    expect(t.mem.state().tasks.brief).toMatchObject({ status: "done", costUsd: 0.55 });
+    expect(t.mem.state().agents.lead).toMatchObject({ costUsd: 0.55 });
   });
 
   it("counts the cost the usage events report when the hub's run gives no spend", async () => {

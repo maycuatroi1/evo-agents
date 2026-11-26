@@ -4,7 +4,7 @@ import { loadConfig } from "@/lib/config";
 import { sign, verify } from "@/lib/hmac";
 import { EventBus } from "@/lib/events";
 import { exchangeAppSession } from "@/lib/hub";
-import { packSession, readSession } from "@/lib/session";
+import { packSession, readSession, redirectTo } from "@/lib/session";
 import { toIdentity } from "@/lib/sso";
 import { streamPath } from "@/lib/stream";
 import { receiveWebhook } from "@/lib/webhook";
@@ -152,5 +152,14 @@ describe("config", () => {
   });
   it("names the missing variable and never its value", () => {
     expect(() => loadConfig({ ...base, SESSION_KEY: "", WORKSPACE_SSO: "dev", NODE_ENV: "test" })).toThrow(/SESSION_KEY/);
+  });
+});
+
+describe("sign-in redirects", () => {
+  it("send the path as given, never resolved against the server's bind address", () => {
+    const res = redirectTo("/");
+    expect(res.status).toBe(307);
+    expect(res.headers.get("location")).toBe("/");
+    expect(redirectTo("https://idp.test/authorize?state=s").headers.get("location")).toBe("https://idp.test/authorize?state=s");
   });
 });

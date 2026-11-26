@@ -225,7 +225,7 @@ export function ffmpegArgs(spec: RenderSpec, workdir: string, fontfile: string):
       const path = `${workdir}/caption-${i}.txt`;
       files.push({ path, content: text });
       draws.push(
-        `drawtext=fontfile=${quoted(fontfile)}:textfile=${quoted(path)}:fontsize=${size}:fontcolor=white:line_spacing=${Math.round(size * 0.25)}` +
+        `drawtext=fontfile=${quoted(fontfile)}:textfile=${quoted(path)}:expansion=none:fontsize=${size}:fontcolor=white:line_spacing=${Math.round(size * 0.25)}` +
           `:box=1:boxcolor=black@0.55:boxborderw=${Math.round(size * 0.5)}:x=(w-text_w)/2:y=h*0.80-text_h/2` +
           `:enable='between(t,${fix(at / 1000)},${fix((at + s.durationMs) / 1000)})'`,
       );

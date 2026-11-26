@@ -83,6 +83,15 @@ describe("the render spec", () => {
     expect(plan.args).toEqual(expect.arrayContaining(["-c:v", "libx264", "-movflags", "+faststart", "-progress", "pipe:1"]));
   });
 
+  it("draws a caption with % as written, with drawtext's expansion off", () => {
+    const s = spec();
+    s.shots[0]!.caption = "Sale 50% off";
+    const plan = ffmpegArgs(s, "/work/job-1", "/fonts/DejaVuSans.ttf");
+    const graph = plan.args[plan.args.indexOf("-filter_complex") + 1]!;
+    expect(graph).toContain("textfile='/work/job-1/caption-0.txt':expansion=none:");
+    expect(plan.files).toEqual([{ path: "/work/job-1/caption-0.txt", content: "Sale 50% off" }]);
+  });
+
   it("wraps long captions and reads ffmpeg's progress", () => {
     expect(wrapCaption("one two three four five six", 9).split("\n").every((l) => l.length <= 9)).toBe(true);
     expect(parseProgress("frame=10\nout_time_us=1750000\nprogress=continue\n", 3500)).toBe(50);
