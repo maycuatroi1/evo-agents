@@ -69,7 +69,28 @@ export function ShotPanel({
           <Chip tone={v.mode === "live" ? "ok" : "neutral"} mono>
             {v.mode === "live" ? t("video.mode.live") : t("video.mode.sandbox")}
           </Chip>
+          {v.media.kind === "job" && (
+            <Chip tone="warn" mono>
+              {t("video.shot.generating")}
+            </Chip>
+          )}
+          {v.media.kind === "failed" && (
+            <span title={v.media.error}>
+              <Chip tone="bad" mono>
+                {t("video.shot.failed")}
+              </Chip>
+            </span>
+          )}
         </dd>
+        {conn && conn.mode !== v.mode && (
+          <>
+            <dt className="sr-only">{t("video.shot.connector")}</dt>
+            <dd className="col-start-2 m-0 text-xs text-muted" title={conn.reason ?? undefined}>
+              {t("video.shot.connectorNow", { connector: conn.label, mode: t(`video.mode.${conn.mode}`) })}
+              {conn.reason ? `: ${conn.reason}` : ""}
+            </dd>
+          </>
+        )}
         <dt className="text-muted">{t("video.shot.length")}</dt>
         <dd className="m-0 font-mono">{(shot.durationMs / 1000).toFixed(1)} s</dd>
       </dl>

@@ -39,10 +39,13 @@ none.
    | `S3_PUBLIC_ENDPOINT` | the address of MinIO's port 9000 that both browsers and the app container reach, for example `https://media.lumenops.example` behind the customer's load balancer |
    | `MINIO_BIND`, `APP_BIND`, `APP_PORT` | the interfaces the two published ports listen on (default `127.0.0.1`) |
    | `PRESET` | the preset directory under `presets/` to seed, for a first install |
+   | `CONNECTOR_MASTER_KEY` | the master key that seals the connectors' provider keys: `openssl rand -base64 32`. Keep it in a secret manager, never with the database backups or in the same place: a backup together with its key gives away every provider key. Without it no key can be added. A connector with no stored key runs in sandbox mode; a connector whose key was sealed under a master key that is not set (or not this one) is not run in sandbox mode: its calls fail with "the key does not open" and go to the route's fallback, and its long jobs fail |
+   | `CONNECTOR_MASTER_KEY_PREVIOUS` | only during a rotation: the old master key, until every key is sealed again (rotate each key on the Connectors screen) |
+   | `CONNECTOR_WEBHOOK_BASE` | optional: the https origin providers call back on when a long job ends; a callback only makes the worker poll the job now, the result is always read from the provider with the key. Without it the worker polls on its own schedule |
+   | `CONNECTOR_WORKER` | `off` on a replica that should not run the long-job worker |
    | `RENDER_TOKEN` | required for MP4 export, a new random value of 16 characters or more (`openssl rand -hex 24`). The app and the render service both read it; without it `render` refuses to start and the Video screen's Export button stays off |
    | `RENDER_CONCURRENCY`, `RENDER_MAX_QUEUED`, `RENDER_TIMEOUT_MS` | optional: exports cut at once (1 or 2, default 1), exports that may wait (default 4; past it Export answers "queue full"), and the longest an export may run (default 900000 ms) |
    | `RENDER_MEDIA_HOSTS` | optional: the hosts the render service may read media from and write to, comma-separated (default `minio:9000`). Add the hosts of live video and voice connectors whose clips are played from their own addresses |
-   | `AI_GATEWAY_URL`, `AI_KEY_<ID>` | optional: the AI connectors' gateway; without them the connectors run in sandbox mode |
 
 4. Check the file and start:
 

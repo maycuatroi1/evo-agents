@@ -2,7 +2,7 @@
 
 import { useId } from "react";
 import { useT } from "@/components/ui/PrefsProvider";
-import { captions, layout, musicEnvelope, pinPercent, placedVoice, timecode, totalMs, type Timeline } from "@/lib/video/timeline";
+import { captions, currentVersion, layout, musicEnvelope, pinPercent, placedVoice, timecode, totalMs, type Timeline } from "@/lib/video/timeline";
 import type { VideoPin } from "./types";
 
 const pct = (ms: number, end: number) => (end ? (ms / end) * 100 : 0);
@@ -105,8 +105,8 @@ export function VideoTimeline({
               type="button"
               onClick={() => onSelect(s.id, s.startMs)}
               aria-pressed={selected === s.id}
-              aria-label={t("video.shot.select", { n: s.index + 1, title: s.title, time: timecode(s.startMs) })}
-              className={`absolute inset-y-1 overflow-hidden rounded-md border px-1.5 text-left text-[11px] font-semibold text-white ${selected === s.id ? "border-signal ring-2 ring-signal" : "border-transparent"}`}
+              aria-label={`${t("video.shot.select", { n: s.index + 1, title: s.title, time: timecode(s.startMs) })}${currentVersion(s).media.kind === "job" ? `, ${t("video.shot.generating")}` : currentVersion(s).media.kind === "failed" ? `, ${t("video.shot.failed")}` : ""}`}
+              className={`absolute inset-y-1 overflow-hidden rounded-md border px-1.5 text-left text-[11px] font-semibold text-white ${selected === s.id ? "border-signal ring-2 ring-signal" : "border-transparent"} ${currentVersion(s).media.kind === "job" ? "motion-safe:animate-pulse" : ""} ${currentVersion(s).media.kind === "failed" ? "outline outline-1 outline-dashed outline-bad" : ""}`}
               style={{ left: `calc(${pct(s.startMs, end)}% + 1px)`, width: `calc(${pct(s.durationMs, end)}% - 2px)`, background: s.tone }}
             >
               <span className="block truncate">

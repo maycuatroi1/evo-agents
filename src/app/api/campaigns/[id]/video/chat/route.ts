@@ -1,14 +1,15 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/db/client";
-import { connector } from "@/lib/ai/connectors";
+import { serviceDeps } from "@/lib/connectors/jobs";
 import { crewRuntimeFor } from "@/lib/crew/campaign";
 import { memberId } from "@/lib/create/store";
+import { bucket } from "@/lib/dam/bucket";
 import { guardCampaign } from "@/lib/guard";
 import { hubAs } from "@/lib/hub-as";
 import { serverPrefs } from "@/lib/i18n/server";
 import { parseVideoCommand } from "@/lib/video/commands";
-import { askCrew, type CrewRequest } from "@/lib/video/service";
+import { askCrew, videoCaller, type CrewRequest } from "@/lib/video/service";
 import { ensureCut } from "@/lib/video/store";
 import { MAX_EXTEND_MS, MAX_TOTAL_MS, readTimeline } from "@/lib/video/timeline";
 import { videoError } from "@/lib/video/view";
@@ -17,7 +18,8 @@ export const dynamic = "force-dynamic";
 
 // A message to the crew on the Video screen: free text ("tell the crew what to change, at which second"), read by
 // parseVideoCommand, or a request the shot panel makes (regenerate, extend). Every prompt goes through the space's
-// DLP policy on the hub before a connector sees it; the exchange is written to the campaign's thread.
+// DLP policy on the hub before a connector sees it, and every call is a governed one (route, approvals, the space's
+// switch, caps, sandbox without a key, the call log); the exchange is written to the campaign's thread.
 
 const ShotId = z.string().min(1).max(60);
 const Connector = z.string().min(1).max(40).optional();
@@ -50,10 +52,20 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   const request: CrewRequest = parsed.data.request ?? parseVideoCommand(parsed.data.text!, readTimeline(cut.timeline), parsed.data.playheadMs);
   try {
     const out = await askCrew(
-      { db: d, campaign: guard.campaign, cut, memberId: me, person: guard.session.login, hub, connector: (id) => connector(id), thread: store as never, t },
+      {
+        db: d,
+        campaign: guard.campaign,
+        cut,
+        memberId: me,
+        person: guard.session.login,
+        hub,
+        call: videoCaller(serviceDeps(d, bucket, hub), { campaign: guard.campaign, login: guard.session.login, memberId: me }),
+        thread: store as never,
+        t,
+      },
       { ...request, ...(parsed.data.text?.trim() ? { text: parsed.data.text } : {}) },
     );
-    return NextResponse.json({ op: request.op, revision: out.cut.revision, shotId: out.shotId, blocked: out.blocked, pinId: out.pinId });
+    return NextResponse.json({ op: request.op, revision: out.cut.revision, shotId: out.shotId, blocked: out.blocked, refused: out.refused, pending: out.pending, pinId: out.pinId });
   } catch (x) {
     return videoError(x);
   }

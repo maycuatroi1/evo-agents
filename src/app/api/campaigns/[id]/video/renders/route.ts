@@ -4,6 +4,7 @@ import { db } from "@/db/client";
 import { memberId } from "@/lib/create/store";
 import { guardCampaign } from "@/lib/guard";
 import { configuredClient, enqueueRender } from "@/lib/render/jobs";
+import { settleCut } from "@/lib/video/jobs";
 import { cutOf, isAspect } from "@/lib/video/store";
 import { ASPECTS } from "@/lib/video/timeline";
 import { videoError } from "@/lib/video/view";
@@ -25,7 +26,9 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   const d = db();
   const me = await memberId(d, guard.session.login);
   if (!me) return NextResponse.json({ error: "not a member" }, { status: 403 });
-  const cut = await cutOf(d, guard.campaign.id);
+  // The jobs that settled since the cut was last read are filled in first; a shot still generating renders as its stand-in.
+  const found = await cutOf(d, guard.campaign.id);
+  const cut = found ? await settleCut(d, found) : null;
   if (!cut) return NextResponse.json({ error: "the cut has no shot to export" }, { status: 422 });
   const aspect = parsed.data.aspect ?? (isAspect(cut.aspect) ? cut.aspect : "9:16");
   try {

@@ -1,5 +1,6 @@
 import type { ChatItem } from "@/lib/video/thread";
 import type { Timeline } from "@/lib/video/timeline";
+import type { VideoConnectorView } from "@/lib/video/view";
 
 // What GET /api/campaigns/[id]/video answers, as the browser reads it (dates are strings on the wire).
 
@@ -23,12 +24,9 @@ export interface VideoRender {
   createdAt: string;
 }
 
-export interface VideoConnector {
-  id: string;
-  label: string;
-  capability: string;
-  mode: "sandbox" | "live";
-}
+
+/** A video or voice connector of the registry, with the mode the gate gives it for the space now. */
+export type VideoConnector = VideoConnectorView;
 
 export interface VideoViewData {
   campaign: { id: string; title: string; sop: string; space: string; hubProject: boolean };

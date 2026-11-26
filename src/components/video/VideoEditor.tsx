@@ -5,7 +5,7 @@ import { ChoiceGroup } from "@/components/ui/ChoiceGroup";
 import { useT } from "@/components/ui/PrefsProvider";
 import { WaitingCard } from "@/components/ui/WaitingCard";
 import { api } from "@/components/create/api";
-import { ASPECTS, captions, clampPlayhead, currentVersion, layout, shotIndexAt, stepShot, timecode, totalMs, type Aspect } from "@/lib/video/timeline";
+import { ASPECTS, captions, clampPlayhead, currentVersion, layout, pendingJobs, shotIndexAt, stepShot, timecode, totalMs, type Aspect } from "@/lib/video/timeline";
 import { ShotPanel } from "./ShotPanel";
 import { VideoChat } from "./VideoChat";
 import { VideoTimeline } from "./VideoTimeline";
@@ -52,13 +52,15 @@ export function VideoEditor({ id }: { id: string }) {
     void load();
   }, [load]);
 
-  // Poll while an export is open; the callback updates the row on the server.
+  // Poll while an export is open (the callback updates the row on the server), or while a shot or a voice-over line
+  // waits on a provider's job (the cut takes the job's asset when it settles).
   const exporting = view?.renders.some(open) ?? false;
+  const generating = view ? pendingJobs(view.cut.timeline).length > 0 : false;
   useEffect(() => {
-    if (!exporting) return;
-    const timer = setTimeout(() => void load(), 2500);
+    if (!exporting && !generating) return;
+    const timer = setTimeout(() => void load(), exporting ? 2500 : 5000);
     return () => clearTimeout(timer);
-  }, [exporting, view, load]);
+  }, [exporting, generating, view, load]);
 
   const timeline = view?.cut.timeline;
   const end = timeline ? totalMs(timeline) : 0;
@@ -107,8 +109,17 @@ export function VideoEditor({ id }: { id: string }) {
     [timeline, playhead],
   );
 
-  // A clip of a live connector plays in sync with the playhead.
-  const clipUrl = playingShot && currentVersion(playingShot).media.kind === "url" ? (currentVersion(playingShot).media as { url: string }).url : null;
+  // A clip of a live connector plays in sync with the playhead: its https address, or its asset's link from the bucket.
+  const playingMedia = playingShot ? currentVersion(playingShot).media : null;
+  const playingAsset = playingMedia?.kind === "asset" ? playingMedia.assetId : null;
+  const [assetUrls, setAssetUrls] = useState<Record<string, string>>({});
+  useEffect(() => {
+    if (!playingAsset || assetUrls[playingAsset]) return;
+    api<{ url: string }>(`/api/dam/assets/${playingAsset}/url`)
+      .then((r) => setAssetUrls((m) => ({ ...m, [playingAsset]: r.url })))
+      .catch(() => undefined);
+  }, [playingAsset, assetUrls]);
+  const clipUrl = playingMedia?.kind === "url" ? playingMedia.url : playingAsset ? (assetUrls[playingAsset] ?? null) : null;
   useEffect(() => {
     const el = video.current;
     if (!el || !playingShot) return;
@@ -235,7 +246,13 @@ export function VideoEditor({ id }: { id: string }) {
               <video ref={video} key={clipUrl} src={clipUrl} muted playsInline preload="auto" className="absolute inset-0 h-full w-full object-cover" aria-label={playingShot?.title} />
             ) : playingShot ? (
               <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 p-4 text-center text-white">
-                <span className="font-mono text-[11px] opacity-70">{t("video.preview.standIn", { connector: currentVersion(playingShot).connector })}</span>
+                <span className={`font-mono text-[11px] opacity-70 ${playingMedia?.kind === "job" ? "motion-safe:animate-pulse" : ""}`} role={playingMedia?.kind === "job" ? "status" : undefined}>
+                  {playingMedia?.kind === "job"
+                    ? t("video.preview.generating", { connector: currentVersion(playingShot).connector })
+                    : playingMedia?.kind === "failed"
+                      ? t("video.preview.failed", { connector: currentVersion(playingShot).connector, error: playingMedia.error })
+                      : t("video.preview.standIn", { connector: currentVersion(playingShot).connector })}
+                </span>
                 <span className="text-sm font-semibold">{playingShot.title}</span>
               </div>
             ) : (

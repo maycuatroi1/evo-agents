@@ -9,6 +9,10 @@ const ALLOWED: { path: RegExp; methods?: ReadonlySet<string> }[] = [
   { path: /^\/v1\/me\/chat-agents$/ },
   { path: /^\/v1\/projects\/[a-z0-9][a-z0-9-]*\/(task-runs|runs|dlp\/inspect|dlp-policy|outputs)(\/|$)/ },
   { path: /^\/v1\/projects\/[a-z0-9][a-z0-9-]*\/agents(\/[a-z0-9][a-z0-9-]*)?$/, methods: SAFE_METHODS },
+  // The language connectors: the hub's model catalog and the models a project may run, read only. Provider
+  // accounts and their keys stay on the hub (`evo-agents hub provider-account`).
+  { path: /^\/v1\/model-catalog$/, methods: SAFE_METHODS },
+  { path: /^\/v1\/projects\/[a-z0-9][a-z0-9-]*\/runnable-models$/, methods: SAFE_METHODS },
   // The Graph screen's reads of the enterprise graph, as the signed-in person: the read tools only, never kg_propose.
   { path: /^\/v1\/kg\/[a-z0-9][a-z0-9-]*\/tools\/kg_(search|context|node|path)$/, methods: new Set(["POST"]) },
   { path: /^\/v1\/projects\/[a-z0-9][a-z0-9-]*\/curator\/history(\/(search|sessions|clusters))?$/, methods: SAFE_METHODS },

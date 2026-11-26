@@ -41,11 +41,23 @@ Execute.
   (`POST /v1/projects/{p}/dlp/inspect`). "Check DLP" shows the rule kinds it masks or blocks and the masked text;
   "Send" (`POST /api/campaigns/[id]/dispatch`) inspects again on the server, answers 422 with the findings on a
   block, and otherwise sends the masked text to a hub task run (`POST /v1/projects/{p}/task-runs`, as the signed-in
-  person) or to an AI connector. A space with no hub project sends nothing.
-- **AI connectors** (`src/lib/ai`): ChatGPT, Claude, Perplexity (text), Midjourney, Firefly (image), Kling, Runway
-  (video), ElevenLabs (voice). A connector is live when `AI_GATEWAY_URL` and its key `AI_KEY_<ID>` are set, and posts
-  `{provider, capability, prompt}` to `<AI_GATEWAY_URL>/v1/generate`, which answers `{text, url}`. Without them it runs
-  in sandbox mode: a deterministic stand-in that calls nothing.
+  person) or to a media connector, as a governed call. A space with no hub project sends nothing.
+- **Connectors** (`src/lib/connectors`, the admin's Connectors screen at `/connectors`). One registry by capability.
+  Language models (OpenAI, Claude, Gemini, DeepSeek, Qwen, Kimi, GLM) run through the hub's model gateway: the app
+  reads the hub's model catalog and the models a project may run (`GET /v1/model-catalog`,
+  `GET /v1/projects/{p}/runnable-models`), the provider accounts and their keys stay on the hub
+  (`evo-agents hub provider-account`), and the Routing table writes each crew agent's model allowlist. Image, video,
+  voice and the aggregators are adapters in the app, one per provider API: Adobe Firefly, OpenAI gpt-image, Google
+  Imagen and Gemini image, FLUX, Google Veo, Runway, Kling, Luma, ElevenLabs, FPT.AI TTS, Viettel AI TTS, fal.ai and
+  Replicate. Their keys are sealed with AES-256-GCM under `CONNECTOR_MASTER_KEY`, never sent to a page and never
+  logged. Each connector carries its processing region, prompt retention and training terms, IP indemnity, and IT,
+  Legal (and, for DeepSeek, Qwen, Kimi and GLM, region) approvals with a review-by date: with a key and no approval
+  every call is refused. A connector is on per brand space, with a monthly cap per connector and per agent task; a
+  cap or a provider error moves the call to the route's fallback, and the reason goes into the campaign thread's
+  events. Every call is inspected by the project's DLP policy first. Long jobs (video, long voice) are polled by the
+  worker or called back by the provider, the result is uploaded to the bucket as an asset, and progress goes into
+  the thread's AG-UI stream. Without a key a connector runs in sandbox mode: a deterministic stand-in that calls
+  nothing.
 - **Artboard.** Translate and Execute show the SOP's formats (KV 16:9, Social 4:5, Storyboard 9:16, PR copy), a 15%
   legal safe grid, review pins at (x, y) in basis points of the artboard or at a time of the storyboard video, and
   versions. Undo marks the head version of a format reverted; nothing is deleted.
