@@ -1,8 +1,6 @@
-import { ReviewBoard } from "@/components/studio/ReviewBoard";
-import { SpacePage } from "@/components/studio/SpacePage";
+import { permanentRedirect } from "next/navigation";
 
-export const dynamic = "force-dynamic";
-
+// The sign-off is now on each thread (/create/<id>/approve); the threads list says which ones wait for it.
 export default function Page() {
-  return <SpacePage title="page.review" render={(spaces) => <ReviewBoard spaces={spaces} />} />;
+  permanentRedirect("/create");
 }

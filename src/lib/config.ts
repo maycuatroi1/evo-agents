@@ -10,6 +10,12 @@ export interface Config {
   oidc: { issuer: string; clientId: string; clientSecret: string; redirectUri: string };
   databaseUrl: string;
   s3: { endpoint?: string; region: string; bucket: string; accessKeyId: string; secretAccessKey: string };
+  /** The render service, when the deployment runs one: its address on the internal network, the token both sides
+   * sign with, and the bucket's address as the render service reaches it (presigned addresses carry their host). */
+  render: { url: string; token: string; bucketEndpoint?: string } | null;
+  /** The workspace's ops identity on the hub (EVO_HUB_TOKEN, the token `pnpm crew:sync` and `pnpm kg:sync` use):
+   * it alone creates and changes the spaces' audience chats. Unset, the app leaves them to `pnpm kg:sync`. */
+  opsToken?: string;
 }
 
 function need(env: Record<string, string | undefined>, name: string): string {
@@ -45,6 +51,11 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
       accessKeyId: need(env, "S3_ACCESS_KEY_ID"),
       secretAccessKey: need(env, "S3_SECRET_ACCESS_KEY"),
     },
+    render:
+      env.RENDER_URL && env.RENDER_TOKEN
+        ? { url: env.RENDER_URL.replace(/\/+$/, ""), token: env.RENDER_TOKEN, bucketEndpoint: env.S3_INTERNAL_ENDPOINT || undefined }
+        : null,
+    opsToken: env.EVO_HUB_TOKEN || undefined,
   };
 }
 

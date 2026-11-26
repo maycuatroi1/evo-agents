@@ -29,10 +29,13 @@ export const TOKENS = {
   panel: { role: "surface", dark: "#14161B", light: "#FFFFFF" },
   "panel-2": { role: "surface", dark: "#1B1E25", light: "#F6F5F1" },
   hover: { role: "surface", dark: "#22262E", light: "#E8E7E1" },
+  /** The backdrop of a preview frame (the Video screen's stage). */
+  stage: { role: "surface", dark: "#08090B", light: "#E4E2DC" },
 
   "signal-soft": { role: "tint", dark: "rgba(204,255,77,0.10)", light: "#EEF9CF" },
   "warn-soft": { role: "tint", dark: "rgba(255,181,71,0.10)", light: "#FCF1DF" },
   "bad-soft": { role: "tint", dark: "rgba(255,122,102,0.10)", light: "#FDECEA" },
+  "ok-soft": { role: "tint", dark: "rgba(123,227,160,0.10)", light: "#E6F4EC" },
 
   ink: { role: "text", dark: "#F2F1EC", light: "#121317" },
   "ink-2": { role: "text", dark: "#BDBFC6", light: "#44464D" },
@@ -48,6 +51,8 @@ export const TOKENS = {
   "a-copy": { role: "graphic", dark: "#F5D06B", light: "#996D00" },
   "a-visual": { role: "graphic", dark: "#C9A7FF", light: "#7A4FD6" },
   "a-prod": { role: "graphic", dark: "#6EE7C8", light: "#0B8466" },
+  // The Curator, the crew agent that reviews the others, is drawn in ink: it has no colour of its own.
+  "a-cur": { role: "graphic", dark: "#F2F1EC", light: "#121317" },
   focus: { role: "graphic", dark: "#CCFF4D", light: "#3B6300" },
   field: { role: "graphic", dark: "#80858F", light: "#84817A" },
 

@@ -9,6 +9,7 @@
   --color-panel: var(--panel);
   --color-panel-2: var(--panel-2);
   --color-hover: var(--hover);
+  --color-stage: var(--stage);
   --color-line: var(--line);
   --color-line-2: var(--line-2);
   --color-field: var(--field);
@@ -24,6 +25,8 @@
   --color-ok: var(--ok);
   --color-bad: var(--bad);
   --color-bad-soft: var(--bad-soft);
+  --color-ok-soft: var(--ok-soft);
+  --color-a-cur: var(--a-cur);
   --color-bad-fill: var(--bad-fill);
   --color-on-bad: var(--on-bad);
   --color-focus: var(--focus);

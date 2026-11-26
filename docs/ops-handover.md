@@ -5,7 +5,7 @@ install and upgrade it, what to watch and what to do when something fails.
 
 ## What runs
 
-`deploy/docker-compose.vpc.yml` starts five services:
+`deploy/docker-compose.vpc.yml` starts six services:
 
 | Service | Image | What it does |
 | --- | --- | --- |
@@ -13,6 +13,7 @@ install and upgrade it, what to watch and what to do when something fails.
 | `minio` | `chainguard/minio` | The media bucket (the MinIO server; MinIO's own images are no longer on Docker Hub). Browsers upload and download on presigned URLs, so its port 9000 faces the users' network. Volume `media`. |
 | `bucket` | `chainguard/minio` | Creates the bucket once with `mc`, then exits. |
 | `migrate` | this repo, target `tools` | Applies the SQL under `drizzle/` (`pnpm migrate`), then seeds the preset named by `PRESET` if one is set, then exits. |
+| `render` | this repo, target `render` | The MP4 export of the Video screen: a static ffmpeg 8.0.1 pinned by digest (`mwader/static-ffmpeg:8.0.1@sha256:252705ff88532fa338e7065c21792756552f8fe7c212f84bc503d3c340689594`) behind a queue of `RENDER_CONCURRENCY` jobs (1 or 2). It reads the clips and writes the MP4 straight on the bucket through presigned URLs, then tells the app on `/api/render/callback`, signed with `RENDER_TOKEN`. No published port; limited to `RENDER_CPUS` (default 2), `RENDER_MEMORY` (default 2g) and 256 processes, read-only root, scratch on a tmpfs of `RENDER_SCRATCH` (default 4g). |
 | `app` | this repo, target `app` | The Next.js server on port 3000. Starts after `migrate` and `bucket` succeed. |
 
 The app talks to the hub over HTTPS as each signed-in person (app session), and receives the hub's webhooks at
@@ -30,6 +31,7 @@ none.
    | Key | Value |
    | --- | --- |
    | `HUB_URL`, `HUB_APP_NAME`, `HUB_APP_SECRET`, `HUB_WEBHOOK_SECRET` | the hub and the two secrets from step 1 |
+   | `EVO_HUB_TOKEN` | the workspace's ops identity: a token of an admin of the enterprise's hub projects. Only it creates a brand space's graph audience chat and takes people out of it, so without it a person removed from a space keeps reading the space's graph until `pnpm kg:sync` runs with it |
    | `SESSION_KEY` | a long random string: `openssl rand -base64 48` |
    | `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `OIDC_REDIRECT_URI` | from step 2 |
    | `POSTGRES_PASSWORD`, `MINIO_ROOT_PASSWORD` | required, new random values: `openssl rand -hex 24` (the database password goes into a URL, so keep it to letters and digits). Without them `postgres` and `minio` refuse to start; MinIO wants 8 characters or more |
@@ -41,6 +43,9 @@ none.
    | `CONNECTOR_MASTER_KEY_PREVIOUS` | only during a rotation: the old master key, until every key is sealed again (rotate each key on the Connectors screen) |
    | `CONNECTOR_WEBHOOK_BASE` | optional: the https origin providers call back on when a long job ends; a callback only makes the worker poll the job now, the result is always read from the provider with the key. Without it the worker polls on its own schedule |
    | `CONNECTOR_WORKER` | `off` on a replica that should not run the long-job worker |
+   | `RENDER_TOKEN` | required for MP4 export, a new random value of 16 characters or more (`openssl rand -hex 24`). The app and the render service both read it; without it `render` refuses to start and the Video screen's Export button stays off |
+   | `RENDER_CONCURRENCY`, `RENDER_MAX_QUEUED`, `RENDER_TIMEOUT_MS` | optional: exports cut at once (1 or 2, default 1), exports that may wait (default 4; past it Export answers "queue full"), and the longest an export may run (default 900000 ms) |
+   | `RENDER_MEDIA_HOSTS` | optional: the hosts the render service may read media from and write to, comma-separated (default `minio:9000`). Add the hosts of live video and voice connectors whose clips are played from their own addresses |
 
 4. Check the file and start:
 
@@ -53,6 +58,9 @@ none.
 5. Map each brand space to its hub project (`spaces.hub_project`) and add the members with their roles
    (`space_members`). A space with no hub project sends nothing to the hub: no DLP inspection, so no dispatch; its
    Curator replays run in the local sandbox and its brain does not sync.
+   A Curator approval writes its lines into the crew's agent instructions on the hub as the Creative Director, and
+   the hub lets only an admin of the project edit an agent: make the Creative Directors admins of the brand's hub
+   project, or the approval applies the brain and the templates and names the agents an admin still has to update.
 
 ## Upgrade
 
@@ -98,8 +106,9 @@ order, after `git pull` and before `up`:
 ## Health
 
 - `GET /api/health?live`: the process answers. The container's health check uses it.
-- `GET /api/health`: readiness, `{"ok", "configuration", "database", "hub", "media bucket"}` as booleans; 503 when
-  the database is down. `configuration` false means a required setting is missing from `deploy/.env`; every other
+- `GET /api/health`: readiness, `{"ok", "configuration", "database", "hub", "media bucket", "render"}` as booleans;
+  503 when the database is down. `render` is false when the render service does not answer its `/health` or no
+  `RENDER_TOKEN` is set. `configuration` false means a required setting is missing from `deploy/.env`; every other
   probe then reports down. The executive dashboard shows the same probes as SLA readiness, with their latency.
 
 ## Backups
@@ -120,6 +129,9 @@ Keep at least one daily copy of each for 30 days.
 | Brain sync answers "unavailable" naming `PUT /v1/x/docs/{project}/documents/{slug}` | The hub refuses app-session writes on this core-plugin route (its Origin check), or the docs feature is off for the project. The brain stays in the workspace; sync works again once the hub accepts it. |
 | A Curator replay stays "waiting for its report" | The hub task run has not ended, or its agent wrote no `{"arm_a", "arm_b", "total"}` line. Look up the task in the hub; reject the cycle and start again if it failed. |
 | Dashboard shows "The hub did not give the counts" | `GET /v1/projects/{p}/dlp-policy` refused the person: give them reader access to the project. |
+| Export MP4 fails with "the render service lost the job" | `render` restarted while the job ran (its queue lives in memory). Export again. |
+| Export MP4 fails with "the MP4 is not in the bucket" or "the bucket refused the upload" | The presigned PUT did not reach MinIO: check that `render` reaches `minio:9000` and that `RENDER_MEDIA_HOSTS` names it. |
+| Export MP4 fails with "ffmpeg stopped" | Over `RENDER_TIMEOUT_MS` or out of memory: raise `RENDER_MEMORY` or `RENDER_TIMEOUT_MS`, or keep `RENDER_CONCURRENCY` at 1. |
 | Uploads fail in the browser | `S3_PUBLIC_ENDPOINT` is not reachable from the browser, or the bucket's CORS does not allow the workspace origin. |
 
 ## Hub routes the app calls

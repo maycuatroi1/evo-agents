@@ -27,12 +27,14 @@
         "./src/*"
       ]
     },
-    "allowJs": true
+    "allowJs": true,
+    "allowImportingTsExtensions": true
   },
   "include": [
     "**/*.mts",
     "drizzle.config.ts",
     "next-env.d.ts",
+    "render",
     "scripts",
     "src",
     "tests",
