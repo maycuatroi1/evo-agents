@@ -1,8 +1,10 @@
-# The workspace inside a customer VPC: PostgreSQL, a MinIO bucket for media, the migrations and seed, and the app.
+# The workspace inside a customer VPC: PostgreSQL, a MinIO bucket for media, the migrations and seed, the app, and the
+# render service that exports MP4s.
 # Settings come from deploy/.env (see docs/ops-handover.md). Every value below has a default so that
 # `docker compose -f deploy/docker-compose.vpc.yml config -q` checks the file without one, except the two passwords:
 # with POSTGRES_PASSWORD or MINIO_ROOT_PASSWORD unset, the database and the bucket refuse to start, so the stack never
-# runs on credentials anybody could guess.
+# runs on credentials anybody could guess. RENDER_TOKEN is the third: without it (16 characters or more) the render
+# service refuses to start and the app reports render as down.
 
 name: creative-workspace
 
@@ -25,6 +27,11 @@ x-app-env: &app-env
   S3_ACCESS_KEY_ID: ${MINIO_ROOT_USER:-workspace}
   S3_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD:-}
   AI_GATEWAY_URL: ${AI_GATEWAY_URL:-}
+  # The render service, and the bucket's address on the stack's own network: the presigned addresses it is handed
+  # are signed for minio:9000, which only it reads (browsers use S3_PUBLIC_ENDPOINT).
+  RENDER_URL: http://render:8080
+  RENDER_TOKEN: ${RENDER_TOKEN:-}
+  S3_INTERNAL_ENDPOINT: http://minio:9000
 
 services:
   postgres:
@@ -96,6 +103,43 @@ services:
       PRESET: ${PRESET:-}
     restart: "no"
 
+  # MP4 export: ffmpeg (a static build pinned by digest in the Dockerfile) behind a queue of RENDER_CONCURRENCY jobs
+  # (1 or 2). It reads the clips and writes the MP4 straight on the bucket through presigned URLs, so no media byte goes
+  # through the app, and reports to the app's callback with an HMAC of RENDER_TOKEN. No port faces any network; the
+  # CPU, memory and process limits keep an export from starving the app.
+  render:
+    build:
+      context: ..
+      target: render
+    restart: unless-stopped
+    depends_on:
+      minio:
+        condition: service_healthy
+    environment:
+      RENDER_TOKEN: ${RENDER_TOKEN:-}
+      RENDER_CONCURRENCY: ${RENDER_CONCURRENCY:-1}
+      RENDER_MAX_QUEUED: ${RENDER_MAX_QUEUED:-4}
+      RENDER_CALLBACK_URL: http://app:3000/api/render/callback
+      RENDER_MEDIA_HOSTS: ${RENDER_MEDIA_HOSTS:-minio:9000}
+      RENDER_TIMEOUT_MS: ${RENDER_TIMEOUT_MS:-900000}
+    cpus: ${RENDER_CPUS:-2}
+    mem_limit: ${RENDER_MEMORY:-2g}
+    memswap_limit: ${RENDER_MEMORY:-2g}
+    pids_limit: 256
+    read_only: true
+    tmpfs:
+      - /work:size=${RENDER_SCRATCH:-4g},uid=100,gid=101,mode=0700
+      - /tmp:size=64m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
   app:
     build:
       context: ..
@@ -106,6 +150,8 @@ services:
         condition: service_completed_successfully
       bucket:
         condition: service_completed_successfully
+      render:
+        condition: service_started
     env_file:
       - path: .env
         required: false

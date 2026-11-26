@@ -4,7 +4,7 @@ import { probeAll } from "@/lib/health";
 export const dynamic = "force-dynamic";
 
 // Liveness with ?live (the process answers), readiness without: 503 when the database is down, since nothing works
-// without it; the hub and the bucket are reported, as booleans only.
+// without it; the hub, the bucket and the render service are reported, as booleans only.
 export async function GET(req: Request) {
   if (new URL(req.url).searchParams.has("live")) return NextResponse.json({ ok: true });
   const probes = await probeAll();

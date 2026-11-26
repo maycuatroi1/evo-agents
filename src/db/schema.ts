@@ -323,6 +323,60 @@ export const hubDeliveries = pgTable(
   (t) => [index("hub_deliveries_received").on(t.receivedAt)],
 );
 
+// The Video screen: one cut per campaign, its timeline kept whole as JSON (shots with their versions, voice-over and
+// music) and moved under its row lock; `revision` counts the changes, so a render names the cut it was made from.
+export const videoCuts = pgTable("video_cuts", {
+  id: id(),
+  campaignId: uuid("campaign_id").notNull().unique().references(() => campaigns.id, { onDelete: "cascade" }),
+  spaceId: uuid("space_id").notNull().references(() => spaces.id, { onDelete: "cascade" }),
+  aspect: text("aspect").notNull().default("9:16"),
+  timeline: jsonb("timeline").$type<Record<string, unknown>>().notNull(),
+  revision: integer("revision").notNull().default(0),
+  createdBy: uuid("created_by").notNull().references(() => members.id),
+  createdAt: createdAt(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** A note pinned at a second of the cut, by a person or by the crew. */
+export const videoPins = pgTable(
+  "video_pins",
+  {
+    id: id(),
+    cutId: uuid("cut_id").notNull().references(() => videoCuts.id, { onDelete: "cascade" }),
+    timeMs: integer("time_ms").notNull(),
+    body: text("body").notNull(),
+    /** The agent that pinned it; null for a person. */
+    agent: text("agent"),
+    resolved: boolean("resolved").notNull().default(false),
+    createdBy: uuid("created_by").references(() => members.id),
+    createdAt: createdAt(),
+  },
+  (t) => [index("video_pins_cut").on(t.cutId)],
+);
+
+export const renderStatus = pgEnum("render_status", ["queued", "running", "done", "failed"]);
+
+/** An MP4 export of a cut: the render service makes it from presigned addresses, and the result is a new asset. */
+export const renderJobs = pgTable(
+  "render_jobs",
+  {
+    id: id(),
+    cutId: uuid("cut_id").notNull().references(() => videoCuts.id, { onDelete: "cascade" }),
+    spaceId: uuid("space_id").notNull().references(() => spaces.id, { onDelete: "cascade" }),
+    aspect: text("aspect").notNull(),
+    revision: integer("revision").notNull(),
+    status: renderStatus("status").notNull().default("queued"),
+    progress: integer("progress").notNull().default(0),
+    assetId: uuid("asset_id").notNull().references(() => assets.id),
+    error: text("error"),
+    createdBy: uuid("created_by").notNull().references(() => members.id),
+    createdAt: createdAt(),
+    startedAt: timestamp("started_at", { withTimezone: true }),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+  },
+  (t) => [index("render_jobs_cut").on(t.cutId)],
+);
+
 // The typed documents the app wrote to the enterprise graph (the docs feature of the shared hub project), one row per
 // slug: what it declared, so a sync writes only what changed and the Graph screen knows which links a node declared.
 // `space_id` is null for a document of the whole enterprise (a team member).
