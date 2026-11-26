@@ -1,31 +1,112 @@
 @import "tailwindcss";
 
-/* Light Studio: Apple HIG light palette, system fonts, 8 px rhythm. */
-@theme {
-  --color-canvas: #f5f5f7;
-  --color-surface: #ffffff;
-  --color-ink: #1d1d1f;
-  --color-muted: #6e6e73;
-  --color-line: #d2d2d7;
-  --color-accent: #0071e3;
-  --color-accent-soft: #e8f1fd;
-  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
+/*
+ * The agentic design system. The colour values live in src/lib/design/tokens.ts, which the root layout writes as
+ * custom properties for the dark (default) and light themes; Tailwind only names them here.
+ */
+@theme inline {
+  --color-bg: var(--bg);
+  --color-panel: var(--panel);
+  --color-panel-2: var(--panel-2);
+  --color-hover: var(--hover);
+  --color-line: var(--line);
+  --color-line-2: var(--line-2);
+  --color-field: var(--field);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-signal: var(--signal);
+  --color-on-signal: var(--on-signal);
+  --color-signal-ink: var(--signal-ink);
+  --color-signal-soft: var(--signal-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-ok: var(--ok);
+  --color-bad: var(--bad);
+  --color-bad-soft: var(--bad-soft);
+  --color-bad-fill: var(--bad-fill);
+  --color-on-bad: var(--on-bad);
+  --color-focus: var(--focus);
+  --color-paper: var(--paper);
+  --color-paper-ink: var(--paper-ink);
+  --color-paper-ink-2: var(--paper-ink-2);
+  --color-paper-line: var(--paper-line);
+  --color-paper-signal: var(--paper-signal);
+  --color-mark: var(--mark);
+
+  /* Names the pages built before this design system still use, mapped onto the new tokens. */
+  --color-canvas: var(--bg);
+  --color-surface: var(--panel);
+  --color-muted: var(--ink-2);
+  --color-accent: var(--signal);
+  --color-accent-soft: var(--signal-soft);
+  --color-on-accent: var(--on-signal);
+
+  --font-sans: var(--font-be-vietnam), system-ui, sans-serif;
+  --font-serif: var(--font-fraunces), Georgia, serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, monospace;
   --radius-card: 14px;
 }
 
-html,
-body {
-  height: 100%;
+/* Base rules sit in the base layer so the utility classes of a component win over them. */
+@layer base {
+  html,
+  body {
+    min-height: 100%;
+  }
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  a {
+    color: var(--signal-ink);
+  }
+  a:hover {
+    color: var(--ink);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+
+  ::placeholder {
+    color: var(--ink-3);
+    opacity: 1;
+  }
 }
 
-body {
-  background: var(--color-canvas);
-  color: var(--color-ink);
-  font-family: var(--font-sans);
-  -webkit-font-smoothing: antialiased;
+/* Form fields keep a 3:1 boundary against every surface (WCAG 1.4.11). */
+:where(input:not([type="checkbox"], [type="radio"], [type="range"]), select, textarea):not(.border-0) {
+  border-color: var(--field);
+}
+:where(input[type="checkbox"], input[type="radio"]) {
+  accent-color: var(--signal);
 }
 
-:focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 2px;
+.sr-only-focusable:not(:focus) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

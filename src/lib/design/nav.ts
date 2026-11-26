@@ -1,0 +1,39 @@
+import type { MessageKey } from "../i18n";
+
+// The vertical navigation of the frame. A screen a later step has not built yet has no href: the rail shows it
+// as coming soon instead of a link to nothing.
+
+export type NavId = "home" | "threads" | "crew" | "video" | "curator" | "graph" | "library";
+
+export interface NavItem {
+  id: NavId;
+  labelKey: MessageKey;
+  href: string | null;
+  /** Path prefixes that belong to this item; "/" matches only the root. */
+  match: readonly string[];
+}
+
+export const NAV: readonly NavItem[] = [
+  { id: "home", labelKey: "nav.home", href: "/", match: ["/"] },
+  { id: "threads", labelKey: "nav.threads", href: "/create", match: ["/create"] },
+  { id: "crew", labelKey: "nav.crew", href: null, match: ["/crew"] },
+  { id: "video", labelKey: "nav.video", href: null, match: ["/video"] },
+  { id: "curator", labelKey: "nav.curator", href: "/curator", match: ["/curator"] },
+  { id: "graph", labelKey: "nav.graph", href: null, match: ["/graph"] },
+  { id: "library", labelKey: "nav.library", href: "/library", match: ["/library", "/brand-brain", "/prompts", "/dashboard", "/review"] },
+];
+
+/** The pages of the Library section, the existing studio pages until later steps rebuild them. */
+export const LIBRARY = [
+  { href: "/brand-brain", titleKey: "page.brandBrain", bodyKey: "library.brandBrain" },
+  { href: "/prompts", titleKey: "page.prompts", bodyKey: "library.prompts" },
+  { href: "/dashboard", titleKey: "page.dashboard", bodyKey: "library.dashboard" },
+  { href: "/review", titleKey: "page.review", bodyKey: "library.review" },
+] as const satisfies readonly { href: string; titleKey: MessageKey; bodyKey: MessageKey }[];
+
+export function activeNav(pathname: string): NavId | null {
+  const hit = NAV.find((item) =>
+    item.match.some((m) => (m === "/" ? pathname === "/" : pathname === m || pathname.startsWith(`${m}/`))),
+  );
+  return hit?.id ?? null;
+}

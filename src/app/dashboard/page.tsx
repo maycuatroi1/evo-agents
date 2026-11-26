@@ -4,5 +4,5 @@ import { SpacePage } from "@/components/studio/SpacePage";
 export const dynamic = "force-dynamic";
 
 export default function Page() {
-  return <SpacePage title="Executive dashboard" render={(spaces) => <Dashboard spaces={spaces} />} />;
+  return <SpacePage title="page.dashboard" render={(spaces) => <Dashboard spaces={spaces} />} />;
 }

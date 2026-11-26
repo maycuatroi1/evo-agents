@@ -91,10 +91,10 @@ export function CampaignList({ spaces }: { spaces: Space[] }) {
               </option>
             ))}
           </select>
-          <button type="submit" className="mt-3 w-full rounded-full bg-accent px-4 py-2 text-white">
+          <button type="submit" className="mt-3 w-full rounded-full bg-accent px-4 py-2 text-on-accent">
             Start
           </button>
-          {error && <p role="alert" className="mt-2 text-sm text-red-600">{error}</p>}
+          {error && <p role="alert" className="mt-2 text-sm text-bad">{error}</p>}
         </form>
       )}
     </div>

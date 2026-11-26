@@ -6,8 +6,10 @@ hub only through the endpoints listed in `contracts/hub-seam.json`.
 
 ## What is here
 
-Next.js App Router (TypeScript, Tailwind) with a Light Studio shell: two-level sidebar toggled by Cmd+B (Ctrl+B),
-floating segmented control, laid out for 1440 px and 840 px.
+Next.js App Router (TypeScript, Tailwind) with the agentic design system: a vertical rail (Home, Threads, Crew, Video,
+Curator, Graph, Library), dark theme by default and a light one, Vietnamese by default and English, both remembered per
+person; laid out for 1440, 840 and 390 px. Colour tokens live in `src/lib/design/tokens.ts`, the catalogs in
+`src/lib/i18n/`, the shared blocks in `src/components/ui/`.
 
 - `src/app/api/auth/*`: enterprise sign-in (OpenID Connect, or `WORKSPACE_SSO=dev` with `NODE_ENV` development or test), then the Same-Origin
   BFF trades the person for a hub session at `POST /v1/auth/app-session`. The hub token stays in a sealed httpOnly cookie.
