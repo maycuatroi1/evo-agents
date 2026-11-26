@@ -268,6 +268,51 @@ export const curatorCycles = pgTable(
   ],
 );
 
+// The agentic runtime: one thread per campaign, its AG-UI events kept in order for audit and replay. `last_seq` is
+// given out under the thread's row lock, so the events of a thread commit in seq order with none missing below.
+export const threads = pgTable("threads", {
+  id: id(),
+  campaignId: uuid("campaign_id").notNull().unique().references(() => campaigns.id, { onDelete: "cascade" }),
+  spaceId: uuid("space_id").notNull().references(() => spaces.id, { onDelete: "cascade" }),
+  /** The campaign's shared state, as STATE_SNAPSHOT sends it and each STATE_DELTA moves it. */
+  state: jsonb("state").$type<Record<string, unknown>>().notNull().default({}),
+  /** What the runtime keeps to itself: the cursor and translator of each hub run it reads. */
+  internal: jsonb("internal").$type<Record<string, unknown>>().notNull().default({}),
+  lastSeq: integer("last_seq").notNull().default(0),
+  /** When a replica last read the hub's runs for this thread: one reads at a time, whoever watches. */
+  syncedAt: timestamp("synced_at", { withTimezone: true }),
+  createdAt: createdAt(),
+});
+
+export const threadEvents = pgTable(
+  "thread_events",
+  {
+    threadId: uuid("thread_id").notNull().references(() => threads.id, { onDelete: "cascade" }),
+    seq: integer("seq").notNull(),
+    type: text("type").notNull(),
+    event: jsonb("event").$type<Record<string, unknown>>().notNull(),
+    /** Where it came from: `hub:<run>:<seq>` for a translated hub run event, `app` for the runtime's own. */
+    source: text("source").notNull().default("app"),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.threadId, t.seq] })],
+);
+
+// The hub's Outbound Webhook deliveries: the id dedupes the hub's retries across every replica, and a NOTIFY carries
+// the id to each replica's listener, which fans it out to its own browsers.
+export const hubDeliveries = pgTable(
+  "hub_deliveries",
+  {
+    id: text("id").primaryKey(),
+    event: text("event").notNull(),
+    project: text("project").notNull(),
+    createdAt: text("created_at").notNull(),
+    data: jsonb("data").$type<Record<string, unknown>>().notNull().default({}),
+    receivedAt: timestamp("received_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("hub_deliveries_received").on(t.receivedAt)],
+);
+
 export const spacesRelations = relations(spaces, ({ many }) => ({
   members: many(spaceMembers),
   campaigns: many(campaigns),

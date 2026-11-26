@@ -1,0 +1,131 @@
+import type { HubCall } from "../dlp";
+import { HubError } from "../hub";
+import { AXES, CREW_ROLES, ROLE_DEFAULTS, type CrewPreset, type CrewRole, type Permissions } from "./roles";
+
+// A brand space's crew as agent profiles on the hub: six profiles of the space's hub project, `runs_on: hub`, each
+// with its permission ceiling. `syncCrew` creates the missing ones and updates the ones that differ (PATCH with
+// `if_version`, so an admin's edit in between is never overwritten blindly): the operations command
+// `pnpm crew:sync <preset>` runs it for every brand space of a preset.
+
+export interface CrewMember {
+  role: CrewRole;
+  handle: string;
+  name: string;
+  description: string;
+  instructions: string;
+  permissions: Permissions;
+}
+
+const closed = { mode: "allowlist" as const, allow: [] as string[] };
+const all = { mode: "all" as const, allow: [] as string[] };
+
+/** The six members of a space's crew, from the role defaults and the preset. */
+export function crewOf(space: { slug: string; name: string }, preset?: CrewPreset): CrewMember[] {
+  return CREW_ROLES.map((role) => {
+    const base = ROLE_DEFAULTS[role];
+    const over = { ...preset?.roles?.[role], ...preset?.brands?.[space.slug]?.roles?.[role] };
+    const tools = over.tools ? base.tools.filter((t) => over.tools!.includes(t)) : base.tools;
+    const models = over.models ?? preset?.models ?? [];
+    const permissions: Permissions = {
+      // A crew agent leases no secret, takes no skill pack, runs on no worker and on no other project.
+      credential: closed,
+      tool: { mode: "allowlist", allow: tools },
+      skill: closed,
+      worker: closed,
+      project: closed,
+      model: models.length ? { mode: "allowlist", allow: models } : all,
+      runtime: all,
+      environment: all,
+    };
+    return {
+      role,
+      handle: `${space.slug}-${base.slug}`.slice(0, 63),
+      name: over.name ?? base.name,
+      description: over.description ?? base.description,
+      instructions: [base.instructions, `You work for the brand ${space.name}.`, over.instructions].filter(Boolean).join("\n\n"),
+      permissions,
+    };
+  });
+}
+
+/** The ceiling as the crew screen shows it: each axis, `all` or what it allows. */
+export function ceilingOf(p: Permissions): Record<string, string[] | "all"> {
+  return Object.fromEntries(AXES.map((a) => [a, p[a].mode === "all" ? "all" : p[a].allow]));
+}
+
+/** The body of POST .../agents for a member. */
+export function profileBody(m: CrewMember) {
+  return {
+    handle: m.handle,
+    name: m.name,
+    description: m.description,
+    instructions: m.instructions,
+    runs_on: "hub" as const,
+    permissions: m.permissions,
+  };
+}
+
+interface HubProfile {
+  handle: string;
+  name: string;
+  description: string;
+  instructions: string;
+  runs_on: string;
+  permissions: Partial<Record<string, { mode: string; allow?: string[] }>>;
+  version: number;
+  deleted_at?: string | null;
+}
+
+function sameAxis(a: { mode: string; allow?: string[] } | undefined, b: { mode: string; allow: string[] }): boolean {
+  const mode = a?.mode ?? "all";
+  if (mode !== b.mode) return false;
+  if (mode === "all") return true;
+  const x = [...(a?.allow ?? [])].sort();
+  const y = [...b.allow].sort();
+  return x.length === y.length && x.every((v, i) => v === y[i]);
+}
+
+/** What differs between the hub's profile and the member, as the PATCH body sends it; null when nothing does. */
+export function profilePatch(hub: HubProfile, m: CrewMember): Record<string, unknown> | null {
+  const body = profileBody(m);
+  const patch: Record<string, unknown> = {};
+  for (const k of ["name", "description", "instructions", "runs_on"] as const) if (hub[k] !== body[k]) patch[k] = body[k];
+  if (!AXES.every((a) => sameAxis(hub.permissions?.[a], m.permissions[a]))) patch.permissions = m.permissions;
+  return Object.keys(patch).length ? patch : null;
+}
+
+export type SyncAction = "created" | "updated" | "unchanged";
+
+const json = { "Content-Type": "application/json" };
+
+/** Create or update a space's crew on its hub project. Needs an admin of the project: the hub answers 403 otherwise. */
+export async function syncCrew(hub: HubCall, project: string, crew: CrewMember[]): Promise<{ handle: string; action: SyncAction }[]> {
+  const p = encodeURIComponent(project);
+  const out: { handle: string; action: SyncAction }[] = [];
+  for (const m of crew) {
+    const h = encodeURIComponent(m.handle);
+    const got = await hub(`/v1/projects/${p}/agents/${h}`, { method: "GET" });
+    if (got.status === 404) {
+      const res = await hub(`/v1/projects/${p}/agents`, { method: "POST", headers: json, body: JSON.stringify(profileBody(m)) });
+      if (!res.ok) throw new HubError(res.status, `the hub refused to create @${m.handle} (${res.status})`);
+      out.push({ handle: m.handle, action: "created" });
+      continue;
+    }
+    if (!got.ok) throw new HubError(got.status, `the hub refused to show @${m.handle} (${got.status})`);
+    const current = (await got.json()) as HubProfile;
+    if (current.deleted_at) throw new HubError(409, `@${m.handle} was deleted on the hub; its handle cannot be taken again`);
+    const patch = profilePatch(current, m);
+    if (!patch) {
+      out.push({ handle: m.handle, action: "unchanged" });
+      continue;
+    }
+    const res = await hub(`/v1/projects/${p}/agents/${h}`, {
+      method: "PATCH",
+      headers: json,
+      body: JSON.stringify({ ...patch, if_version: current.version }),
+    });
+    if (!res.ok) throw new HubError(res.status, `the hub refused to update @${m.handle} (${res.status})`);
+    out.push({ handle: m.handle, action: "updated" });
+  }
+  return out;
+}

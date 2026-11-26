@@ -1,0 +1,392 @@
+import { EventType, type AGUIEvent } from "@ag-ui/core";
+import { EventSchema } from "@ag-ui/core/schemas";
+import { beforeEach, describe, expect, it } from "vitest";
+import { eventsOf, type ThreadRecord, type ThreadStore } from "@/lib/agui/store";
+import { GATES, type GateResult } from "@/lib/review/gates";
+import { planCampaign, validatePlan, readyTasks, downstream } from "@/lib/crew/plan";
+import { crewOf, profilePatch, syncCrew } from "@/lib/crew/profiles";
+import { CrewPresetSchema } from "@/lib/crew/roles";
+import { CrewRuntime, initialCrewInternal, initialCrewState, spentOf, type CampaignFacts, type CrewInternal, type CrewState } from "@/lib/crew/runtime";
+import { freshTranslator } from "@/lib/agui/translate";
+
+// The crew runtime against a thread in memory and a hub that is a fake: no request leaves the test.
+
+function memStore(state: CrewState, internal: CrewInternal) {
+  let rec: ThreadRecord<CrewState, CrewInternal> = { id: "thread-1", seq: 0, state, internal };
+  const log: AGUIEvent[] = [];
+  const store: ThreadStore<CrewState, CrewInternal> = {
+    async read() {
+      return structuredClone(rec);
+    },
+    async write(fn) {
+      await Promise.resolve();
+      const cur = structuredClone(rec);
+      const change = fn(cur);
+      const events = eventsOf(rec.state, change.state, change.events);
+      for (const e of events) log.push(e.event);
+      rec = { id: rec.id, seq: rec.seq + events.length, state: change.state ?? rec.state, internal: change.internal ?? rec.internal };
+      return change.result;
+    },
+  };
+  return { store, log, state: () => rec.state };
+}
+
+interface FakeRun {
+  id: number;
+  task: number;
+  body: Record<string, unknown>;
+  state: string;
+  output: string | null;
+  events: { seq: number; at: string; kind: string; body: Record<string, unknown> }[];
+}
+
+/** The hub's routes the crew calls, in memory. */
+class FakeHub {
+  calls: { method: string; path: string; body: unknown }[] = [];
+  runs = new Map<number, FakeRun>();
+  inFlight = 0;
+  maxInFlight = 0;
+  next = 1;
+  block = (text: string) => text.includes("BLOCK-ME");
+  hold: Promise<void> | null = null;
+
+  call = async (path: string, init: RequestInit): Promise<Response> => {
+    const method = init.method ?? "GET";
+    const body = typeof init.body === "string" && init.body ? JSON.parse(init.body) : undefined;
+    this.calls.push({ method, path, body });
+    const p = "/v1/projects/lumen-studio";
+    if (method === "POST" && path === `${p}/dlp/inspect`) {
+      const text = body.text as string;
+      if (this.block(text)) return Response.json({ mode: "block", blocked: true, text: "", findings: [{ kind: "card", count: 1 }] });
+      return Response.json({ mode: "redact", blocked: false, text: text.replace(/4111 1111 1111 1111/g, "[card]"), findings: [] });
+    }
+    if (method === "POST" && path === `${p}/task-runs`) {
+      this.inFlight += 1;
+      this.maxInFlight = Math.max(this.maxInFlight, this.inFlight);
+      await this.hold;
+      await new Promise((r) => setTimeout(r, 5));
+      this.inFlight -= 1;
+      const id = this.next++;
+      const run: FakeRun = { id, task: 800 + id, body, state: "running", output: null, events: [{ seq: 1, at: "2026-11-20T10:00:00Z", kind: "state", body: { from: "queued", to: "running" } }] };
+      this.runs.set(id, run);
+      return Response.json({ task_id: run.task, run_id: id, attempt: 1, state: "queued", output: null });
+    }
+    let m = path.match(/^\/v1\/projects\/lumen-studio\/task-runs\/(\d+)$/);
+    if (m) {
+      const run = [...this.runs.values()].find((r) => r.task === Number(m![1]))!;
+      return Response.json({ task_id: run.task, run_id: run.id, attempt: 1, state: run.state, output: run.output });
+    }
+    m = path.match(/^\/v1\/projects\/lumen-studio\/runs\/(\d+)\/events\?after=(\d+)$/);
+    if (m) {
+      const run = this.runs.get(Number(m[1]))!;
+      const events = run.events.filter((e) => e.seq > Number(m![2]));
+      return Response.json({ run_id: run.id, state: run.state, last_seq: run.events.length, events, more: false });
+    }
+    m = path.match(/^\/v1\/projects\/lumen-studio\/runs\/(\d+)\/cancel$/);
+    if (m && method === "POST") {
+      const run = this.runs.get(Number(m[1]))!;
+      if (run.state !== "running") return Response.json({ error: "ended" }, { status: 409 });
+      run.state = "cancelled";
+      run.events.push({ seq: run.events.length + 1, at: "2026-11-20T10:05:00Z", kind: "state", body: { from: "running", to: "cancelled" } });
+      return Response.json({ ok: true });
+    }
+    m = path.match(/^\/v1\/projects\/lumen-studio\/runs\/(\d+)$/);
+    if (m) {
+      return Response.json({
+        id: Number(m[1]),
+        usage: { input_tokens: 1000, output_tokens: 200, gateway: { total_cost_usd: 0.25 } },
+        started_at: "2026-11-20T10:00:00Z",
+        finished_at: "2026-11-20T10:01:30Z",
+      });
+    }
+    return Response.json({ error: "no route" }, { status: 404 });
+  };
+
+  /** The agent of a run answers and the run ends. */
+  finish(id: number, output = `output of run ${id}`, state = "done") {
+    const run = this.runs.get(id)!;
+    const n = run.events.length;
+    run.events.push(
+      { seq: n + 1, at: "2026-11-20T10:01:00Z", kind: "agent_message_chunk", body: { content: { type: "text", text: output } } },
+      { seq: n + 2, at: "2026-11-20T10:01:30Z", kind: "state", body: { from: "running", to: state } },
+    );
+    run.state = state;
+    run.output = state === "done" ? output : null;
+  }
+
+  running(): FakeRun[] {
+    return [...this.runs.values()].filter((r) => r.state === "running");
+  }
+
+  dispatchedTasks(): string[] {
+    return this.calls.filter((c) => c.method === "POST" && c.path.endsWith("/task-runs")).map((c) => (c.body as { input: { task: string } }).input.task);
+  }
+}
+
+const crew = crewOf({ slug: "lumen", name: "Lumen" });
+const passing: GateResult[] = GATES.map((g) => ({ key: g.key, label: g.label, passed: true, detail: "ok" }));
+
+function setup(opts: { angle?: number | null; sop?: string; brief?: string } = {}) {
+  const hub = new FakeHub();
+  const facts = {
+    angle: (opts.angle === undefined ? 31 : opts.angle) as number | null,
+    brief: opts.brief ?? "Context: spring launch. Card 4111 1111 1111 1111 in the notes.",
+  };
+  const campaignFacts: CampaignFacts = {
+    angleTotal: async () => facts.angle,
+    brief: async () => facts.brief,
+    brain: async () => ({ banned: [{ term: "cheap" }], standards: [] }),
+    gates: async () => passing,
+  };
+  const mem = memStore(initialCrewState({ id: "c-1", title: "Spring", sop: opts.sop ?? "key-visual" }, crew), initialCrewInternal());
+  let n = 0;
+  const runtime = new CrewRuntime({ store: mem.store, hub: hub.call, project: "lumen-studio", crew, facts: campaignFacts, now: () => 1_700_000_000_000, newRunId: () => `run-${++n}` });
+  return { hub, facts, mem, runtime };
+}
+
+/** Finish every running hub run, read them, repeat until nothing runs. */
+async function drain(t: ReturnType<typeof setup>, rounds = 10) {
+  for (let i = 0; i < rounds && t.hub.running().length; i++) {
+    for (const r of t.hub.running()) t.hub.finish(r.id);
+    await t.runtime.sync();
+  }
+}
+
+function types(log: AGUIEvent[]) {
+  return log.map((e) => e.type);
+}
+
+/** Hub run events only inside a run; every step closed before the run ends. */
+function lifecycle(log: AGUIEvent[]) {
+  let inRun = false;
+  const steps = new Set<string>();
+  for (const e of log) {
+    expect(EventSchema.safeParse(e).success, e.type).toBe(true);
+    if (e.type === EventType.RUN_STARTED) {
+      expect(inRun).toBe(false);
+      inRun = true;
+    } else if (e.type === EventType.RUN_FINISHED || e.type === EventType.RUN_ERROR) {
+      expect(inRun).toBe(true);
+      expect([...steps]).toEqual([]);
+      inRun = false;
+    } else if (e.type === EventType.STEP_STARTED) steps.add(e.stepName);
+    else if (e.type === EventType.STEP_FINISHED) expect(steps.delete(e.stepName)).toBe(true);
+    else if (e.type !== EventType.STATE_DELTA && e.type !== EventType.STATE_SNAPSHOT) expect(inRun, `${e.type} outside a run`).toBe(true);
+  }
+}
+
+describe("the Lead's plan", () => {
+  it("plans the SOP's formats with their dependencies, and refuses a cycle", () => {
+    const plan = planCampaign("integrated-campaign");
+    expect(plan.map((t) => t.key)).toEqual(["brief", "brand-review", "compliance-review", "copy", "visual-kv", "visual-social", "visual-storyboard", "compliance-final", "produce"]);
+    expect(validatePlan(plan)).toBeNull();
+    expect(validatePlan([{ key: "a", dependsOn: ["b"] }, { key: "b", dependsOn: ["a"] }])).toMatch(/cycle/);
+    expect(validatePlan([{ key: "a", dependsOn: ["x"] }])).toMatch(/not planned/);
+    const st = plan.map((t) => ({ ...t, status: t.key === "brief" ? "done" : "pending" }));
+    expect(readyTasks(st).map((t) => t.key)).toEqual(["brand-review", "compliance-review"]);
+    expect([...downstream(plan, ["copy"])].sort()).toEqual(["compliance-final", "copy", "produce"]);
+  });
+});
+
+describe("crew profiles", () => {
+  it("makes six hub profiles that run on the hub, each under its ceiling", () => {
+    expect(crew.map((m) => m.handle)).toEqual(["lumen-lead", "lumen-brand-guardian", "lumen-compliance", "lumen-copywriter", "lumen-visual", "lumen-producer"]);
+    for (const m of crew) {
+      expect(m.permissions.credential).toEqual({ mode: "allowlist", allow: [] });
+      expect(m.permissions.worker).toEqual({ mode: "allowlist", allow: [] });
+      expect(m.permissions.tool.mode).toBe("allowlist");
+    }
+    const preset = CrewPresetSchema.parse({ models: ["m-1"], roles: { visual: { tools: ["read"] } }, brands: { lumen: { roles: { lead: { name: "Chief" } } } } });
+    const custom = crewOf({ slug: "lumen", name: "Lumen" }, preset);
+    expect(custom[0]!.name).toBe("Chief");
+    expect(custom[4]!.permissions.tool.allow).toEqual(["read"]);
+    expect(custom[4]!.permissions.model).toEqual({ mode: "allowlist", allow: ["m-1"] });
+  });
+
+  it("creates the missing ones and patches the changed ones with if_version", async () => {
+    const calls: { method: string; path: string; body?: unknown }[] = [];
+    const hub = async (path: string, init: RequestInit) => {
+      const method = init.method ?? "GET";
+      calls.push({ method, path, body: init.body ? JSON.parse(String(init.body)) : undefined });
+      if (method !== "GET") return Response.json({}, { status: method === "POST" ? 201 : 200 });
+      const handle = path.split("/").at(-1)!;
+      if (handle === "lumen-lead") return Response.json({ error: "no" }, { status: 404 });
+      const m = crew.find((c) => c.handle === handle)!;
+      const same = { handle, name: m.name, description: m.description, instructions: m.instructions, runs_on: "hub", permissions: m.permissions, version: 3 };
+      return Response.json(handle === "lumen-visual" ? { ...same, runs_on: "worker" } : same);
+    };
+    const out = await syncCrew(hub, "lumen-studio", crew);
+    expect(out.map((o) => o.action)).toEqual(["created", "unchanged", "unchanged", "unchanged", "updated", "unchanged"]);
+    expect(calls.find((c) => c.method === "POST")).toMatchObject({ path: "/v1/projects/lumen-studio/agents", body: { handle: "lumen-lead", runs_on: "hub" } });
+    expect(calls.find((c) => c.method === "PATCH")).toMatchObject({ path: "/v1/projects/lumen-studio/agents/lumen-visual", body: { runs_on: "hub", if_version: 3 } });
+    expect(profilePatch({ handle: "x", name: crew[0]!.name, description: crew[0]!.description, instructions: crew[0]!.instructions, runs_on: "hub", permissions: crew[0]!.permissions, version: 1 }, crew[0]!)).toBeNull();
+  });
+});
+
+describe("the crew runtime", () => {
+  let t: ReturnType<typeof setup>;
+  beforeEach(() => {
+    t = setup();
+  });
+
+  it("starts with the Lead's plan and dispatches the brief first, through DLP, under the Lead's profile", async () => {
+    await t.runtime.start();
+    expect(types(t.mem.log).slice(0, 5)).toEqual([EventType.RUN_STARTED, EventType.TOOL_CALL_START, EventType.TOOL_CALL_ARGS, EventType.TOOL_CALL_END, EventType.TOOL_CALL_RESULT]);
+    expect(t.hub.dispatchedTasks()).toEqual(["brief"]);
+    const inspect = t.hub.calls.findIndex((c) => c.path.endsWith("/dlp/inspect"));
+    const post = t.hub.calls.findIndex((c) => c.path.endsWith("/task-runs"));
+    expect(inspect).toBeGreaterThanOrEqual(0);
+    expect(inspect).toBeLessThan(post);
+    const sent = t.hub.calls[post]!.body as { task: string; profile: string; title: string };
+    expect(sent.profile).toBe("lumen-lead");
+    // What leaves is the text the DLP policy cleared, never the campaign's title.
+    expect(sent.task).toContain("[card]");
+    expect(sent.task).not.toContain("4111");
+    expect(sent.title).not.toContain("Spring");
+    const tools = t.mem.log.filter((e) => e.type === EventType.TOOL_CALL_START).map((e) => (e as { toolCallName: string }).toolCallName);
+    expect(tools).toEqual(["plan_tasks", "brain_check", "dlp_inspect"]);
+    expect(t.mem.state().crew.status).toBe("running");
+    expect(t.mem.state().tasks.brief!.status).toBe("running");
+    await expect(t.runtime.start()).rejects.toThrow(/already running/);
+  });
+
+  it("runs independent tasks in parallel and inspects every prompt", async () => {
+    await t.runtime.start();
+    t.hub.finish(1);
+    t.hub.maxInFlight = 0;
+    await t.runtime.sync();
+    expect(t.hub.dispatchedTasks()).toEqual(["brief", "brand-review", "compliance-review"]);
+    expect(t.hub.maxInFlight).toBe(2);
+    await drain(t);
+    const posts = t.hub.calls.filter((c) => c.path.endsWith("/task-runs")).length;
+    const inspections = t.hub.calls.filter((c) => c.path.endsWith("/dlp/inspect")).length;
+    expect(posts).toBe(planCampaign("key-visual").length);
+    expect(inspections).toBe(posts);
+    // The later prompts carry what the tasks before them made.
+    const copy = t.hub.calls.find((c) => c.path.endsWith("/task-runs") && (c.body as { input: { task: string } }).input.task === "copy")!;
+    expect((copy.body as { task: string }).task).toContain("output of run 2");
+  });
+
+  it("ends with the seven approval gates and an approval interrupt; a redo sends the work back, an approval ends it", async () => {
+    await t.runtime.start();
+    await drain(t);
+    const s = t.mem.state();
+    expect(s.crew.status).toBe("waiting");
+    expect(s.interrupts).toHaveLength(1);
+    expect(s.interrupts[0]).toMatchObject({ reason: "approval", responseSchema: { required: ["approved"] } });
+    const gates = t.mem.log.filter((e) => e.type === EventType.TOOL_CALL_START && e.toolCallName === "approval_gate");
+    expect(gates).toHaveLength(7);
+    const finished = t.mem.log.at(-1)!;
+    expect(finished).toMatchObject({ type: EventType.RUN_FINISHED, outcome: { type: "interrupt", interrupts: [{ reason: "approval" }] } });
+
+    await expect(t.runtime.start()).rejects.toThrow(/answer every pending interrupt/);
+    const id = s.interrupts[0]!.id;
+    const before = t.hub.dispatchedTasks().length;
+    await t.runtime.start({ resume: [{ interruptId: id, status: "resolved", payload: { approved: false, redo: ["copy"] } }] });
+    expect(t.hub.dispatchedTasks().slice(before)).toEqual(["copy"]);
+    expect(t.mem.state().tasks.produce!.status).toBe("pending");
+    await drain(t);
+    expect(t.hub.dispatchedTasks().slice(before)).toEqual(["copy", "compliance-final", "produce"]);
+    const again = t.mem.state().interrupts[0]!.id;
+    await t.runtime.start({ resume: [{ interruptId: again, status: "resolved", payload: { approved: true, note: "ship it" } }] });
+    expect(t.mem.state().crew.status).toBe("done");
+    expect(t.mem.log.at(-1)).toMatchObject({ type: EventType.RUN_FINISHED, outcome: { type: "success" }, result: { approved: true, note: "ship it" } });
+    lifecycle(t.mem.log);
+  });
+
+  it("holds production under the 28/35 angle gate until the angle is rescored", async () => {
+    t = setup({ angle: 20 });
+    await t.runtime.start();
+    await drain(t);
+    const s = t.mem.state();
+    expect(s.crew.status).toBe("waiting");
+    expect(s.tasks.copy!.status).toBe("blocked");
+    expect(s.tasks["visual-kv"]!.blocked).toMatchObject({ reason: "angle_gate" });
+    expect(s.gates.angle).toEqual({ total: 20, passed: false });
+    expect(t.hub.dispatchedTasks()).toEqual(["brief", "brand-review", "compliance-review"]);
+    const gate = t.mem.log.find((e) => e.type === EventType.TOOL_CALL_START && e.toolCallName === "angle_gate");
+    expect(gate).toBeDefined();
+    expect(s.interrupts).toEqual([expect.objectContaining({ reason: "angle_gate", message: expect.stringContaining("20/35") })]);
+
+    t.facts.angle = 30;
+    await t.runtime.start({ resume: [{ interruptId: s.interrupts[0]!.id, status: "resolved" }] });
+    expect(t.hub.dispatchedTasks().slice(3).sort()).toEqual(["copy", "visual-kv", "visual-social"]);
+    lifecycle(t.mem.log);
+  });
+
+  it("never dispatches a prompt the DLP policy blocks, and waits for a person", async () => {
+    t = setup({ brief: "BLOCK-ME" });
+    await t.runtime.start();
+    expect(t.hub.dispatchedTasks()).toEqual([]);
+    const s = t.mem.state();
+    expect(s.tasks.brief).toMatchObject({ status: "blocked", blocked: { reason: "dlp_block", message: "card x1" } });
+    expect(s.interrupts[0]).toMatchObject({ reason: "dlp_block" });
+    expect(t.mem.log.at(-1)).toMatchObject({ type: EventType.RUN_FINISHED, outcome: { type: "interrupt" } });
+    // Cancelling the interrupt stops the crew.
+    await t.runtime.start({ resume: [{ interruptId: s.interrupts[0]!.id, status: "cancelled" }] });
+    expect(t.mem.state().crew.status).toBe("stopped");
+    lifecycle(t.mem.log);
+  });
+
+  it("stops the whole crew, cancelling its hub runs, and resumes the stopped tasks", async () => {
+    await t.runtime.start();
+    t.hub.finish(1);
+    await t.runtime.sync();
+    expect(t.hub.running().map((r) => r.id)).toEqual([2, 3]);
+    const out = await t.runtime.stop();
+    expect(out).toEqual({ status: "stopped", cancelled: [2, 3] });
+    expect(t.hub.calls.filter((c) => c.path.endsWith("/cancel")).map((c) => c.path)).toEqual(["/v1/projects/lumen-studio/runs/2/cancel", "/v1/projects/lumen-studio/runs/3/cancel"]);
+    expect(t.mem.log.filter((e) => e.type === EventType.SUBAGENT_ERROR).map((e) => (e as { code?: string }).code)).toEqual(["cancelled", "cancelled"]);
+    expect(t.mem.log.at(-1)).toMatchObject({ type: EventType.RUN_FINISHED, outcome: { type: "cancelled" } });
+    expect(t.mem.state().tasks["brand-review"]!.status).toBe("stopped");
+    // The cancelled runs' late events add nothing to the thread.
+    const n = t.mem.log.length;
+    await t.runtime.sync();
+    expect(t.mem.log.length).toBe(n);
+
+    const { status } = await t.runtime.resume();
+    expect(status).toBe("running");
+    expect(t.hub.dispatchedTasks()).toEqual(["brief", "brand-review", "compliance-review", "brand-review", "compliance-review"]);
+    expect(t.mem.state().tasks.brief!.status).toBe("done");
+    await drain(t);
+    expect(t.mem.state().crew.status).toBe("waiting");
+    lifecycle(t.mem.log);
+  });
+
+  it("fails the run with RUN_ERROR when a task fails, and stops the rest", async () => {
+    await t.runtime.start();
+    t.hub.finish(1);
+    await t.runtime.sync();
+    t.hub.finish(2, "", "failed");
+    await t.runtime.sync();
+    expect(t.mem.state().crew.status).toBe("failed");
+    expect(t.mem.log.find((e) => e.type === EventType.RUN_ERROR)).toMatchObject({ code: "task_failed", message: expect.stringContaining("brand-review") });
+    expect(t.hub.calls.filter((c) => c.path.endsWith("/cancel")).map((c) => c.path)).toEqual(["/v1/projects/lumen-studio/runs/3/cancel"]);
+    await t.runtime.resume();
+    expect(t.hub.dispatchedTasks().slice(3)).toEqual(["brand-review", "compliance-review"]);
+    lifecycle(t.mem.log);
+  });
+
+  it("counts each agent's cost and time from the hub's runs", async () => {
+    await t.runtime.start();
+    await drain(t);
+    const s = t.mem.state();
+    expect(s.agents.lead).toMatchObject({ runs: [1], costUsd: 0.25, durationMs: 90_000, inputTokens: 1000, outputTokens: 200 });
+    // The visual agent ran one task per format of the SOP.
+    expect(s.agents.visual).toMatchObject({ costUsd: 0.5, durationMs: 180_000 });
+    expect(s.agents.visual!.runs).toHaveLength(2);
+    expect(s.tasks.brief).toMatchObject({ costUsd: 0.25, durationMs: 90_000, output: "output of run 1", brain: { passed: true } });
+    expect(spentOf({ usage: { total_cost_usd: 0.1 }, leased_at: "2026-11-20T10:00:00Z", finished_at: "2026-11-20T10:00:10Z" }, freshTranslator())).toEqual({ costUsd: 0.1, durationMs: 10_000, tokens: null });
+  });
+
+  it("translates the hub runs' events into the thread, each event once", async () => {
+    await t.runtime.start();
+    t.hub.finish(1, "the working brief");
+    await t.runtime.sync();
+    await t.runtime.sync();
+    const text = t.mem.log.filter((e) => e.type === EventType.TEXT_MESSAGE_CONTENT && e.subagentRunId === "hub-run-1");
+    expect(text.map((e) => (e as { delta: string }).delta)).toEqual(["the working brief"]);
+    expect(t.mem.log.filter((e) => e.type === EventType.SUBAGENT_STARTED && e.subagentRunId === "hub-run-1")).toHaveLength(1);
+    expect(t.mem.log.filter((e) => e.type === EventType.SUBAGENT_FINISHED && e.subagentRunId === "hub-run-1")).toHaveLength(1);
+  });
+});

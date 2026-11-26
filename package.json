@@ -12,9 +12,11 @@
     "test": "vitest",
     "db:generate": "drizzle-kit generate",
     "migrate": "tsx scripts/migrate.ts",
-    "seed": "tsx scripts/seed.ts"
+    "seed": "tsx scripts/seed.ts",
+    "crew:sync": "tsx scripts/crew-sync.ts"
   },
   "dependencies": {
+    "@ag-ui/core": "^1.0.5",
     "@aws-sdk/client-s3": "^3.1175.0",
     "@aws-sdk/s3-request-presigner": "^3.1175.0",
     "drizzle-orm": "^0.45.4",

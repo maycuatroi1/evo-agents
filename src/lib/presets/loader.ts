@@ -9,6 +9,7 @@ import {
   TeamSchema,
   type Preset,
 } from "./schema";
+import { CrewPresetSchema } from "../crew/roles";
 
 // A preset is a directory of data, the only place a customer's brands, banned terms, teams and P.O.P prompts live:
 //   preset.json          manifest: id, name, version
@@ -16,6 +17,7 @@ import {
 //   teams.json           the specialist teams
 //   pop-prompts/*.json   arrays of versioned P.O.P prompts
 //   costs.json           optional: what an outside agency charges per deliverable format
+//   crew.json            optional: the agents of each brand space's crew (src/lib/crew/roles.ts)
 
 async function readJson<T>(file: string, schema: z.ZodType<T>): Promise<T> {
   const raw = await readFile(file, "utf8");
@@ -46,8 +48,13 @@ export async function loadPreset(dir: string): Promise<Preset> {
     e.code === "ENOENT" ? null : Promise.reject(e),
   );
 
+  const crew = await readJson(path.join(dir, "crew.json"), CrewPresetSchema).catch((e: NodeJS.ErrnoException) =>
+    e.code === "ENOENT" ? null : Promise.reject(e),
+  );
+
   const slugs = new Set(brands.map((b) => b.slug));
   if (slugs.size !== brands.length) throw new Error(`${dir}: two brands share a slug`);
+  for (const b of Object.keys(crew?.brands ?? {})) if (!slugs.has(b)) throw new Error(`${dir}: crew.json names an unknown brand ${b}`);
   const teamSlugs = new Set(teams.map((t) => t.slug));
   const seen = new Set<string>();
   for (const p of prompts) {
@@ -61,5 +68,5 @@ export async function loadPreset(dir: string): Promise<Preset> {
     const codes = new Set(b.standards.map((s) => s.code));
     if (codes.size !== b.standards.length) throw new Error(`${dir}: brand ${b.slug} repeats a standard code`);
   }
-  return { manifest, brands, teams, prompts, costs };
+  return { manifest, brands, teams, prompts, costs, crew };
 }
