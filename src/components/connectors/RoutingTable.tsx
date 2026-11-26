@@ -7,7 +7,8 @@ import { useT } from "@/components/ui/PrefsProvider";
 import type { Overview } from "@/lib/connectors/overview";
 import { ADAPTER_CONNECTORS, connectorById, DATA_LEVELS, ROUTE_SLOTS, servesCapability, type DataLevel, type Route, type RouteSlot, type RouteTarget } from "@/lib/connectors/registry";
 import type { MessageKey } from "@/lib/i18n";
-import { field, statusKey } from "./shared";
+import type { CrewReapplied } from "@/lib/connectors/crew-sync";
+import { crewNote, field, statusKey } from "./shared";
 
 // The Routing table: for each agent's task, the model it calls first, the one it falls back to on an error or a
 // spent cap, the highest data level its prompts may carry, and its monthly cap. Language rows pick from the models
@@ -47,11 +48,12 @@ export function RoutingTable({ data, space, reload }: { data: Overview; space: s
 
   const set = (i: number, patch: Partial<Route>) => setRows(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
 
-  async function run(fn: () => Promise<string>) {
+  async function run(fn: () => Promise<string | { text: string; bad: boolean }>) {
     setBusy(true);
     setMessage(null);
     try {
-      setMessage({ text: await fn(), bad: false });
+      const out = await fn();
+      setMessage(typeof out === "string" ? { text: out, bad: false } : out);
       await reload();
     } catch (e) {
       setMessage({ text: (e as Error).message, bad: true });
@@ -62,18 +64,22 @@ export function RoutingTable({ data, space, reload }: { data: Overview; space: s
 
   const save = () =>
     run(async () => {
-      await api("/api/connectors/routing", { method: "PUT", body: { routes: rows } });
-      return t("conn.routing.saved");
+      const out = await api<{ crew?: CrewReapplied }>("/api/connectors/routing", { method: "PUT", body: { routes: rows } });
+      const note = crewNote(t, out.crew);
+      return { text: [t("conn.routing.saved"), note?.text].filter(Boolean).join(" "), bad: !!note?.bad };
     });
   const apply = () =>
     run(async () => {
-      const out = await api<{ synced: { handle: string; action: string }[]; picked: Record<string, { models: string[]; skipped: { message: string }[] }> }>(
+      const out = await api<{ synced: { handle: string; action: string }[]; picked: Record<string, { models: string[]; skipped: { message: string }[] }>; blocked: { handle: string; message: string }[] }>(
         "/api/connectors/routing/apply",
         { method: "POST", body: { space } },
       );
       const changed = out.synced.filter((s) => s.action !== "unchanged").length;
       const skipped = Object.values(out.picked).flatMap((p) => p.skipped.map((s) => s.message));
-      return [t("conn.routing.applied", { n: changed }), ...skipped].join(". ");
+      const text = [t("conn.routing.applied", { n: changed }), ...skipped].join(". ");
+      if (!out.blocked.length) return text;
+      // A role left with no model to run: not a success, whatever the hub's sync said.
+      return { text: `${text}. ${t("conn.crew.blocked", { list: out.blocked.map((b) => `${b.handle}: ${b.message}`).join("; ") })}`, bad: true };
     });
 
   return (

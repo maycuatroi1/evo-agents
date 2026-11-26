@@ -3,6 +3,8 @@ import { sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db/client";
 import { connectorSettings } from "@/db/schema";
+import { reapplyCrewModels } from "@/lib/connectors/crew-sync";
+import { hubAs } from "@/lib/connectors/http-api";
 import { connectorById, REGIONS } from "@/lib/connectors/registry";
 import { guardAdmin } from "@/lib/connectors/overview";
 
@@ -23,7 +25,8 @@ const Body = z.object({
 const COLUMN = { it: "itApproval", legal: "legalApproval", region: "regionApproval" } as const;
 
 // A connector's governance: the contract's terms, the review date, the cap, the switch, and the IT security, Legal
-// and region approvals, each with who gave it and when.
+// and region approvals, each with who gave it and when. A language connector's change is written into every brand
+// space's crew profiles at once: a revoked model leaves their allowlists now, not at the next Apply.
 export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const guard = await guardAdmin(req);
   if (!guard.ok) return guard.response;
@@ -37,9 +40,11 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
   const set: Record<string, unknown> = { ...fields, updatedBy: guard.session.login, updatedAt: sql`now()` };
   if (approve) set[COLUMN[approve]] = { by: guard.session.login, at: new Date().toISOString() };
   if (revoke) set[COLUMN[revoke]] = null;
-  await db()
+  const d = db();
+  await d
     .insert(connectorSettings)
     .values({ connector: id, ...(set as object) })
     .onConflictDoUpdate({ target: connectorSettings.connector, set });
-  return NextResponse.json({ ok: true });
+  if (c.route !== "hub") return NextResponse.json({ ok: true });
+  return NextResponse.json({ ok: true, crew: await reapplyCrewModels(d, hubAs(guard.session.token)) });
 }

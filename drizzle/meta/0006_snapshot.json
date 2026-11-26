@@ -1,5 +1,5 @@
 {
-  "id": "efd3e0e1-4b1a-42c8-b66d-406574508b06",
+  "id": "5a27955f-989b-4f13-b634-1e34dd016703",
   "prevId": "757ff44f-8b35-48e6-85f7-d8e11f77675e",
   "version": "7",
   "dialect": "postgresql",
@@ -589,6 +589,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "lease_token": {
+          "name": "lease_token",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "webhook_token_hash": {
           "name": "webhook_token_hash",
           "type": "text",
@@ -617,7 +623,7 @@
           "name": "created_by",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "created_at": {
           "name": "created_at",
@@ -707,7 +713,7 @@
           "columnsTo": [
             "id"
           ],
-          "onDelete": "no action",
+          "onDelete": "set null",
           "onUpdate": "no action"
         }
       },

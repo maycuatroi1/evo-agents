@@ -4,7 +4,7 @@ import type { Adapter, Credentials, GenerateRequest, Http, Output } from "./adap
 import { gate, type GateResult, type Governance, type Refusal } from "./governance";
 import { targetKey, type Skip } from "./routing";
 import { sandboxResult } from "./sandbox";
-import { adapterConnector, connectorById, type DataLevel, type Route, type RouteTarget } from "./registry";
+import { adapterConnector, connectorById, highestLevel, type DataLevel, type Route, type RouteTarget } from "./registry";
 
 // The one way an agent, a test call or the composer calls an outside image, video or voice model. In order: the
 // project's DLP policy inspects the prompt (a block stops here, and nothing leaves without an inspection); the route
@@ -63,10 +63,11 @@ export interface ConnectorStore {
   record(call: CallRecord): Promise<string>;
   /** Queue a long job; the URL the provider may call back carries a token whose hash only is kept. */
   enqueue(job: JobInput, webhook: boolean): Promise<{ jobId: string; webhookUrl: string | null }>;
-  /** Give a submitted job its provider handle. */
+  /** Give a submitted job its provider handle: only a job still queued, a job's state never goes back. */
   started(jobId: string, handle: string, progress: number | null): Promise<void>;
-  /** End a long call and its job: what it cost, what it made, or why it failed. */
-  settle(callId: string, jobId: string, end: Pick<CallRecord, "status" | "costUsd" | "durationMs" | "reason" | "message"> & { assetIds?: string[] }): Promise<void>;
+  /** End a long call and its job: what it cost, what it made, or why it failed. Only a job not ended yet and, with
+   * `lease`, only while that claim still holds it; false when the job was not this caller's to end. */
+  settle(callId: string, jobId: string, end: Pick<CallRecord, "status" | "costUsd" | "durationMs" | "reason" | "message"> & { assetIds?: string[] }, lease?: string | null): Promise<boolean>;
 }
 
 export interface ServiceDeps {
@@ -90,7 +91,7 @@ export interface CallInput {
   hubProject: string | null;
   campaignId?: string | null;
   prompt: string;
-  /** The data level the prompt carries, the route's ceiling holds it. */
+  /** The data level the prompt carries, the route's ceiling holds it; the DLP findings can only raise it. */
   level: DataLevel;
   request?: Omit<GenerateRequest, "model" | "prompt" | "webhookUrl">;
   login: string;
@@ -170,6 +171,13 @@ export async function verdictFor(store: ConnectorStore, target: RouteTarget, i: 
   });
 }
 
+/** The level a call is gated at: the caller's, raised to `customer` when the DLP policy found customer data and let
+ * it leave unmasked (mode off). A redacted text left masked, so its findings do not raise it. */
+export function levelOf(declared: DataLevel, inspection: Inspection): DataLevel {
+  const unmasked = inspection.mode !== "redact" && inspection.findings.some((f) => f.count > 0);
+  return unmasked ? highestLevel(declared, "customer") : declared;
+}
+
 export async function governedCall(deps: ServiceDeps, input: CallInput): Promise<CallResult> {
   const now = deps.now ?? (() => new Date());
   const { store } = deps;
@@ -206,12 +214,13 @@ export async function governedCall(deps: ServiceDeps, input: CallInput): Promise
   }
   const prompt = inspection.text;
   const extras = input.request ?? {};
+  const level = levelOf(input.level, inspection);
 
   // 2. The route, primary then fallback, each through the gate; a provider error moves on too.
   const skipped: Skip[] = input.failed ? [input.failed] : [];
   const tried = new Set(input.failed ? [targetKey(input.failed.target)] : []);
   const targets = [route.primary, route.fallback].filter((t): t is RouteTarget => !!t && !tried.has(targetKey(t)));
-  const ev = { spaceId: input.spaceId, level: input.level, prompt, durationS: extras.durationS };
+  const ev = { spaceId: input.spaceId, level, prompt, durationS: extras.durationS };
 
   for (const target of targets) {
     const verdict = await verdictFor(store, target, ev, route, now());
@@ -249,7 +258,7 @@ export async function governedCall(deps: ServiceDeps, input: CallInput): Promise
       // A long job: the call row and the job first, so the provider's callback has somewhere to land.
       callId = await store.record({ ...base(target), status: "pending", mode: "live", costUsd: estimateUsd(target, { prompt, durationS: extras.durationS }), durationMs: null, reason: null, message: null, fallbackFrom: fromKey, assetIds: [] });
       const job = await store.enqueue(
-        { callId, connector: c.id, model: target.model, request: req, handle: "", progress: 0, spaceId: input.spaceId, campaignId: input.campaignId ?? null, memberId: input.memberId, slot: input.slot ?? null, level: input.level, login: input.login, inspection },
+        { callId, connector: c.id, model: target.model, request: req, handle: "", progress: 0, spaceId: input.spaceId, campaignId: input.campaignId ?? null, memberId: input.memberId, slot: input.slot ?? null, level, login: input.login, inspection },
         c.webhook && !!adapter.webhook,
       );
       jobId = job.jobId;
@@ -267,7 +276,7 @@ export async function governedCall(deps: ServiceDeps, input: CallInput): Promise
       if (!jobId) {
         // A provider that went async where the registry expected an answer: follow it as a job all the same.
         callId = await store.record({ ...base(target), status: "pending", mode: "live", costUsd: estimateUsd(target, { prompt, durationS: extras.durationS }), durationMs: null, reason: null, message: null, fallbackFrom: fromKey, assetIds: [] });
-        jobId = (await store.enqueue({ callId, connector: c.id, model: target.model, request: req, handle: step.handle, progress: step.progress, spaceId: input.spaceId, campaignId: input.campaignId ?? null, memberId: input.memberId, slot: input.slot ?? null, level: input.level, login: input.login, inspection }, false)).jobId;
+        jobId = (await store.enqueue({ callId, connector: c.id, model: target.model, request: req, handle: step.handle, progress: step.progress, spaceId: input.spaceId, campaignId: input.campaignId ?? null, memberId: input.memberId, slot: input.slot ?? null, level, login: input.login, inspection }, false)).jobId;
       }
       await store.started(jobId, step.handle, step.progress);
       if (input.campaignId) {
@@ -276,7 +285,13 @@ export async function governedCall(deps: ServiceDeps, input: CallInput): Promise
       return { status: "pending", callId: callId!, jobId, target, mode: "live", inspection, assetIds: [], text: null, url: null, costUsd: 0, fallbackFrom, skipped };
     }
     const assetIds = await deps.ingest(step.outputs, { spaceId: input.spaceId, memberId: input.memberId, name: `${c.id}-${target.model}` });
-    const doneId = await store.record({ ...base(target), status: "ok", mode: "live", costUsd: step.usage.costUsd, durationMs: Date.now() - started, reason: null, message: null, fallbackFrom: fromKey, assetIds });
+    const ok = { status: "ok" as const, costUsd: step.usage.costUsd, durationMs: Date.now() - started, reason: null, message: null };
+    let doneId: string;
+    if (callId && jobId) {
+      // A long job the provider finished at once: its pending call and queued job end here, not left to count.
+      await store.settle(callId, jobId, { ...ok, assetIds });
+      doneId = callId;
+    } else doneId = await store.record({ ...base(target), ...ok, mode: "live", fallbackFrom: fromKey, assetIds });
     return { status: "ok", callId: doneId, jobId, target, mode: "live", inspection, assetIds, text: null, url: null, costUsd: step.usage.costUsd, fallbackFrom, skipped };
   }
 

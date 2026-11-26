@@ -6,11 +6,12 @@ import { Button, buttonClass } from "@/components/ui/Button";
 import { Chip } from "@/components/ui/Chip";
 import { useT } from "@/components/ui/PrefsProvider";
 import { Switch } from "@/components/ui/Switch";
+import type { CrewReapplied } from "@/lib/connectors/crew-sync";
 import type { Approval } from "@/lib/connectors/governance";
 import type { ConnectorView, RecentCall } from "@/lib/connectors/overview";
 import { connectorById, REGIONS } from "@/lib/connectors/registry";
 import type { MessageKey } from "@/lib/i18n";
-import { field, STATUS, statusKey, usd } from "./shared";
+import { crewNote, field, STATUS, statusKey, usd } from "./shared";
 
 // The selected connector: its contract terms and approvals, the brand spaces it is on for, the month's spend, its
 // recent calls with what the DLP policy did, a test call and its key. The key's value is typed here and sent once;
@@ -45,8 +46,9 @@ export function ConnectorDetail({ c, space, hubUrl, reload }: { c: ConnectorView
     setBusy(true);
     setMessage(null);
     try {
-      await run();
-      setMessage({ text: t(done), bad: false });
+      const out = (await run()) as { crew?: CrewReapplied } | null;
+      const note = crewNote(t, out?.crew);
+      setMessage({ text: [t(done), note?.text].filter(Boolean).join(" "), bad: !!note?.bad });
       await reload();
     } catch (e) {
       setMessage({ text: (e as Error).message, bad: true });

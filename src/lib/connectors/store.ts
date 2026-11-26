@@ -11,6 +11,8 @@ import { VaultError, vaultFrom, type Vault } from "./vault";
 // which opens it for one call; nothing here returns it to a page.
 
 export const monthStart = sql`date_trunc('month', now() at time zone 'utc') at time zone 'utc'`;
+/** A job not ended yet. */
+export const OPEN = inArray(connectorJobs.status, ["queued", "running"]);
 const SPENDING = ["ok", "pending"];
 
 export function governanceOf(row: typeof connectorSettings.$inferSelect | undefined, connector: string): Governance {
@@ -130,18 +132,25 @@ export function pgConnectorStore(db: Db, vault: Vault = vaultFrom()): ConnectorS
       return { jobId: id, webhookUrl: base && token ? `${base}/api/webhooks/connectors/${id}?token=${token}` : null };
     },
     async started(jobId, handle, progress) {
-      await db.update(connectorJobs).set({ handle, progress, status: "running", updatedAt: sql`now()` }).where(eq(connectorJobs.id, jobId));
+      await db
+        .update(connectorJobs)
+        .set({ handle, progress, status: "running", updatedAt: sql`now()` })
+        .where(and(eq(connectorJobs.id, jobId), eq(connectorJobs.status, "queued")));
     },
-    async settle(callId, jobId, end) {
-      await db.transaction(async (tx) => {
+    async settle(callId, jobId, end, lease) {
+      return db.transaction(async (tx) => {
+        // The job first: a job already ended, or claimed since by another worker, keeps its end and its call.
+        const ended = await tx
+          .update(connectorJobs)
+          .set({ status: end.status === "ok" ? "done" : "failed", error: end.status === "ok" ? null : end.message, progress: end.status === "ok" ? 1 : null, leaseUntil: null, leaseToken: null, updatedAt: sql`now()` })
+          .where(and(eq(connectorJobs.id, jobId), OPEN, lease ? eq(connectorJobs.leaseToken, lease) : undefined))
+          .returning({ id: connectorJobs.id });
+        if (!ended.length) return false;
         await tx
           .update(connectorCalls)
           .set({ status: end.status, costUsd: end.costUsd, durationMs: end.durationMs, reason: end.reason, message: end.message, ...(end.assetIds ? { assetIds: end.assetIds } : {}) })
           .where(eq(connectorCalls.id, callId));
-        await tx
-          .update(connectorJobs)
-          .set({ status: end.status === "ok" ? "done" : "failed", error: end.status === "ok" ? null : end.message, progress: end.status === "ok" ? 1 : null, leaseUntil: null, updatedAt: sql`now()` })
-          .where(eq(connectorJobs.id, jobId));
+        return true;
       });
     },
   };

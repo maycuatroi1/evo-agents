@@ -96,11 +96,54 @@ describe("crewModels and applyCrewModels", () => {
 
   it("writes the picked models into the crew's model allowlist and keeps the rest", () => {
     const crew: CrewMember[] = crewOf({ slug: "demo", name: "Demo" });
-    const next = applyCrewModels(crew, picked);
+    const { crew: next, blocked } = applyCrewModels(crew, picked);
+    expect(blocked).toEqual([]);
     const lead = next.find((m) => m.role === "lead")!;
     expect(lead.permissions.model).toEqual({ mode: "allowlist", allow: ["cc/claude-sonnet-4-5", "oa/gpt-5"] });
     expect(lead.permissions.tool).toEqual(crew.find((m) => m.role === "lead")!.permissions.tool);
     expect(next.find((m) => m.role === "visual")).toBe(crew.find((m) => m.role === "visual"));
+  });
+});
+
+describe("applyCrewModels after a governance change", () => {
+  const route: Route = { slot: "lead.plan", primary: { connector: "openai", model: "oa/gpt-5" }, fallback: null, maxLevel: "internal", monthlyCapUsd: null };
+  const routes = routesWith([route]);
+  const ok = () => ({ ok: true as const, mode: "live" as const });
+  const revoked = (t: { model: string }) => (t.model === "oa/gpt-5" ? { ok: false as const, reason: "not_approved" as const, message: "OpenAI is not approved (IT security)" } : ok());
+
+  it("takes a revoked model out of a routed role and reports the role, not a plain sync", () => {
+    const crew = crewOf({ slug: "demo", name: "Demo" });
+    const first = applyCrewModels(crew, crewModels(routes, ok));
+    expect(first.crew.find((m) => m.role === "lead")!.permissions.model).toEqual({ mode: "allowlist", allow: ["oa/gpt-5"] });
+    // The approval is taken back: the second apply must not keep the old allowlist.
+    const picked = crewModels(routes, revoked);
+    expect(picked.lead).toMatchObject({ routed: true, models: [] });
+    const second = applyCrewModels(first.crew, picked);
+    expect(second.crew.find((m) => m.role === "lead")!.permissions.model).toEqual({ mode: "allowlist", allow: [] });
+    expect(second.blocked).toEqual([{ role: "lead", handle: "demo-lead", message: "OpenAI is not approved (IT security)" }]);
+  });
+
+  it("tells a role with no route from a role whose routes are all refused", () => {
+    const none = crewModels(routesWith([]), ok);
+    expect(none.lead).toMatchObject({ routed: false, models: [] });
+    const crew = crewOf({ slug: "demo", name: "Demo" });
+    expect(applyCrewModels(crew, none)).toEqual({ crew, blocked: [] });
+  });
+
+  it("strips a refused model from the own allowlist of a role with no route", () => {
+    const crew = crewOf({ slug: "demo", name: "Demo" }).map((m) =>
+      m.role === "copywriter" ? { ...m, permissions: { ...m.permissions, model: { mode: "allowlist" as const, allow: ["oa/gpt-5", "ds/deepseek-chat"] } } } : m,
+    );
+    const { crew: next, blocked } = applyCrewModels(crew, crewModels(routes, revoked));
+    expect(next.find((m) => m.role === "copywriter")!.permissions.model).toEqual({ mode: "allowlist", allow: ["ds/deepseek-chat"] });
+    expect(blocked.map((b) => b.role)).toEqual(["lead"]);
+  });
+
+  it("keeps a model past its cap: still runnable", () => {
+    const capped = () => ({ ok: false as const, reason: "agent_cap" as const, message: "cap" });
+    const { crew: next, blocked } = applyCrewModels(crewOf({ slug: "demo", name: "Demo" }), crewModels(routes, capped));
+    expect(next.find((m) => m.role === "lead")!.permissions.model).toEqual({ mode: "allowlist", allow: ["oa/gpt-5"] });
+    expect(blocked).toEqual([]);
   });
 });
 
@@ -131,6 +174,7 @@ function memoryStore(opts: { governance?: Record<string, Governance>; keys?: str
     },
     settle: async (callId, jobId, end) => {
       settled.push({ callId, jobId, status: end.status });
+      return true;
     },
   };
   return { store, calls, jobs, settled };
@@ -335,6 +379,30 @@ describe("governedCall", () => {
     const r = await governedCall(deps, call({ slot: "visual.video_shot" }));
     expect(settled).toEqual([{ callId: "call-1", jobId: "job-1", status: "error" }]);
     expect(r).toMatchObject({ status: "sandbox", target: { connector: "runway" }, fallbackFrom: { reason: "error" } });
+  });
+
+  it("settles the pending call and the queued job of a long job its provider finishes at once", async () => {
+    const route: Route = { slot: "visual.video_shot", primary: { connector: "veo", model: "veo-3.0-generate-001" }, fallback: null, maxLevel: "internal", monthlyCapUsd: null };
+    const { store, calls, settled } = memoryStore({ keys: ["veo"], governance: { veo: approved("veo") }, routes: [route] });
+    const veo = scripted("veo", { state: "done", outputs: [{ kind: "bytes", bytes: new Uint8Array([1]), contentType: "video/mp4" }], usage: { units: 8, costUsd: 3.2 } });
+    const { deps } = depsOf(store, { veo: veo.adapter });
+    const r = await governedCall(deps, call({ slot: "visual.video_shot" }));
+    expect(r).toMatchObject({ status: "ok", callId: "call-1", jobId: "job-1", assetIds: ["asset-1"] });
+    // One call row, the pending one, ended: no second row next to an orphan.
+    expect(calls.map((c) => c.status)).toEqual(["pending"]);
+    expect(settled).toEqual([{ callId: "call-1", jobId: "job-1", status: "ok" }]);
+  });
+
+  it("raises the level when the DLP policy let customer data out unmasked", async () => {
+    const { store, calls } = memoryStore();
+    const { deps } = depsOf(store, {}, fakeHub((text) => ({ mode: "off", blocked: false, text, findings: [{ kind: "cif", count: 1 }] })).hub);
+    const r = await governedCall(deps, call({ level: "public" }));
+    expect(r.status).toBe("refused");
+    expect(calls).toMatchObject([{ status: "refused", reason: "level" }]);
+    // Masked by the policy: the findings did not leave, the level stays.
+    const masked = memoryStore();
+    const m = depsOf(masked.store, {}, fakeHub((text) => ({ mode: "redact", blocked: false, text, findings: [{ kind: "cif", count: 1 }] })).hub);
+    expect((await governedCall(m.deps, call({ level: "internal" }))).status).toBe("sandbox");
   });
 
   it("skips the target that already failed when a long job falls back", async () => {

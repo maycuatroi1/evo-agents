@@ -7,13 +7,14 @@ import { guardSpaceRow } from "@/lib/guard";
 import { bucket } from "@/lib/dam/bucket";
 import { callAnswer, failure, hubAs, memberIdOf } from "@/lib/connectors/http-api";
 import { serviceDeps } from "@/lib/connectors/jobs";
-import { DATA_LEVELS, slotById } from "@/lib/connectors/registry";
+import { DATA_LEVELS, highestLevel, SPACE_LEVEL, slotById } from "@/lib/connectors/registry";
 import { governedCall } from "@/lib/connectors/service";
 
 const Body = z.object({
   slot: z.string().min(1).max(60),
   prompt: z.string().trim().min(1).max(4000),
-  level: z.enum(DATA_LEVELS).default("internal"),
+  /** A caller may say its prompt carries more than the space level, never less. */
+  level: z.enum(DATA_LEVELS).optional(),
   campaign: z.string().uuid().optional(),
   aspectRatio: z.enum(["16:9", "9:16", "1:1", "4:5"]).optional(),
   durationS: z.number().int().min(1).max(60).optional(),
@@ -45,7 +46,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ slug: string }
       hubProject: guard.space.hubProject,
       campaignId: campaign ?? null,
       prompt,
-      level,
+      level: highestLevel(level ?? SPACE_LEVEL, SPACE_LEVEL),
       request,
       login: guard.session.login,
       memberId,

@@ -414,12 +414,15 @@ export const connectorJobs = pgTable(
     attempts: integer("attempts").notNull().default(0),
     nextPollAt: timestamp("next_poll_at", { withTimezone: true }).notNull().defaultNow(),
     leaseUntil: timestamp("lease_until", { withTimezone: true }),
+    /** Set by each claim: a worker's write lands only while the job is still its own. */
+    leaseToken: uuid("lease_token"),
     /** SHA-256 of the token in the provider's callback URL. */
     webhookTokenHash: text("webhook_token_hash"),
     error: text("error"),
     spaceId: uuid("space_id").notNull().references(() => spaces.id, { onDelete: "cascade" }),
     campaignId: uuid("campaign_id").references(() => campaigns.id, { onDelete: "set null" }),
-    createdBy: uuid("created_by").notNull().references(() => members.id),
+    /** Null once the member is removed: the job then fails, its media has no one to belong to. */
+    createdBy: uuid("created_by").references(() => members.id, { onDelete: "set null" }),
     createdAt: createdAt(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },

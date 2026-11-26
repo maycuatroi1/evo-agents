@@ -220,6 +220,12 @@ export function levelAtMost(level: DataLevel, max: DataLevel): boolean {
   return DATA_LEVELS.indexOf(level) <= DATA_LEVELS.indexOf(max);
 }
 
+/** The higher of the levels. */
+export const highestLevel = (...levels: DataLevel[]): DataLevel => DATA_LEVELS[Math.max(0, ...levels.map((l) => DATA_LEVELS.indexOf(l)))]!;
+
+/** The level every brand space's prompt carries at least: a caller may say higher, never lower. */
+export const SPACE_LEVEL: DataLevel = "internal";
+
 /** What an agent asks a model for: one row of the Routing table. */
 export interface RouteSlot {
   id: string;
