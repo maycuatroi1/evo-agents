@@ -504,17 +504,20 @@ export class CrewRuntime {
     const got: AcpEvent[] = [];
     let cursor = r.cursor;
     let runState: unknown = null;
+    let more = false;
     for (let page = 0; page < 20; page++) {
       const ans = await this.getJson(`/v1/projects/${p}/runs/${runId}/events` + `?after=${cursor}`);
       runState = ans.state;
       const evs = (Array.isArray(ans.events) ? ans.events : []) as AcpEvent[];
       got.push(...evs);
       if (evs.length) cursor = evs[evs.length - 1]!.seq;
-      if (!ans.more || !evs.length) break;
+      more = Boolean(ans.more) && evs.length > 0;
+      if (!more) break;
     }
     const retried = typeof task.run_id === "number" && task.run_id !== runId;
     const taskState = retried ? "lost" : isFinal(task.state) ? task.state : isFinal(runState) ? runState : null;
-    const ended = taskState as FinalRunState | null;
+    // A run ends in the thread only once all its events are read: the next sync reads the pages this one left.
+    const ended = more ? null : (taskState as FinalRunState | null);
     const run = ended ? await this.getJson(`/v1/projects/${p}/runs/${runId}`).catch(() => ({})) : null;
     const brain = ended === "done" ? await this.d.facts.brain() : null;
     const output = typeof task.output === "string" ? task.output : task.output == null ? "" : JSON.stringify(task.output);

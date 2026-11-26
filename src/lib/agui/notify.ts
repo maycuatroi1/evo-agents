@@ -21,6 +21,7 @@ export class PgNotifier {
   constructor(
     private readonly connectionString: string,
     private readonly retryMs = 1000,
+    private readonly maxRetryMs = 30_000,
   ) {}
 
   /** Resolves once the replica listens on every channel subscribed so far. */
@@ -47,9 +48,8 @@ export class PgNotifier {
       this.connecting = null;
       client.end().catch(() => {});
       if (this.closed) return;
-      // Everyone looks again: whatever was notified while the connection was down is in the tables.
-      for (const set of this.listeners.values()) for (const l of set) l("");
-      this.retry = setTimeout(() => void this.ready().catch(() => {}), this.retryMs);
+      this.wake();
+      this.reconnect(this.retryMs);
     };
     client.on("error", lost);
     client.on("end", lost);
@@ -62,6 +62,33 @@ export class PgNotifier {
       client.end().catch(() => {});
       throw e;
     }
+  }
+
+  /** Everyone looks again: whatever was notified while the connection was down is in the tables. */
+  private wake(): void {
+    for (const set of this.listeners.values())
+      for (const l of set) {
+        try {
+          l("");
+        } catch {
+          // one subscriber's failure is its own
+        }
+      }
+  }
+
+  /** Try to listen again after `delayMs`, doubling the delay up to `maxRetryMs` until it works or the notifier
+   * closes; once it listens, everyone looks again for what was sent while it was down. */
+  private reconnect(delayMs: number): void {
+    if (this.closed) return;
+    if (this.retry) clearTimeout(this.retry);
+    this.retry = setTimeout(() => {
+      this.retry = null;
+      if (this.closed) return;
+      this.ready().then(
+        () => this.wake(),
+        () => this.reconnect(Math.min(delayMs * 2, this.maxRetryMs)),
+      );
+    }, delayMs);
   }
 
   /** Call `listener` with each payload sent on `channel` until the returned function is called. */

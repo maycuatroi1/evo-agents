@@ -46,6 +46,8 @@ export function threadStream(o: ThreadStreamOptions): ReadableStream<Uint8Array>
     closed = true;
     for (const c of cleanups.splice(0)) c();
   };
+  // What is set up after the stream stopped (an abort or cancel during an await below) is undone at once.
+  const onStop = (c: () => void) => (closed ? c() : cleanups.push(c));
   return new ReadableStream<Uint8Array>({
     async start(controller) {
       const send = (chunk: string) => {
@@ -96,20 +98,22 @@ export function threadStream(o: ThreadStreamOptions): ReadableStream<Uint8Array>
           ticking = false;
         }
       };
-      cleanups.push(
-        await o.notifier.subscribe(THREAD_CHANNEL, (payload) => {
-          if (payload === "" || payload.startsWith(`${o.threadId}:`)) void pump();
-        }),
-      );
-      if (o.tick) cleanups.push(await o.notifier.subscribe(HUB_CHANNEL, () => void tick()));
-      o.signal?.addEventListener("abort", () => {
+      const aborted = () => {
         stop();
         try {
           controller.close();
         } catch {
           // already closed
         }
-      });
+      };
+      if (o.signal?.aborted) return aborted();
+      o.signal?.addEventListener("abort", aborted);
+      onStop(
+        await o.notifier.subscribe(THREAD_CHANNEL, (payload) => {
+          if (payload === "" || payload.startsWith(`${o.threadId}:`)) void pump();
+        }),
+      );
+      if (o.tick) onStop(await o.notifier.subscribe(HUB_CHANNEL, () => void tick()));
       if (o.after === null) {
         const snap = await snapshotOf(o.db, o.threadId);
         send(frame(snap.seq, { type: EventType.STATE_SNAPSHOT, snapshot: snap.state, timestamp: Date.now() }));
@@ -119,7 +123,8 @@ export function threadStream(o: ThreadStreamOptions): ReadableStream<Uint8Array>
       await pump();
       const poll = setInterval(() => void tick().then(pump), o.pollMs ?? 5000);
       const ping = setInterval(() => send(": ping\n\n"), o.pingMs ?? 15_000);
-      cleanups.push(() => clearInterval(poll), () => clearInterval(ping));
+      onStop(() => clearInterval(poll));
+      onStop(() => clearInterval(ping));
       void tick().then(pump);
     },
     cancel() {

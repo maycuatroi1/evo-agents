@@ -49,6 +49,7 @@ class FakeHub {
   next = 1;
   block = (text: string) => text.includes("BLOCK-ME");
   hold: Promise<void> | null = null;
+  pageSize = Infinity; // events of one page of GET .../events
 
   call = async (path: string, init: RequestInit): Promise<Response> => {
     const method = init.method ?? "GET";
@@ -79,8 +80,9 @@ class FakeHub {
     m = path.match(/^\/v1\/projects\/lumen-studio\/runs\/(\d+)\/events\?after=(\d+)$/);
     if (m) {
       const run = this.runs.get(Number(m[1]))!;
-      const events = run.events.filter((e) => e.seq > Number(m![2]));
-      return Response.json({ run_id: run.id, state: run.state, last_seq: run.events.length, events, more: false });
+      const after = run.events.filter((e) => e.seq > Number(m![2]));
+      const events = after.slice(0, this.pageSize);
+      return Response.json({ run_id: run.id, state: run.state, last_seq: run.events.length, events, more: after.length > events.length });
     }
     m = path.match(/^\/v1\/projects\/lumen-studio\/runs\/(\d+)\/cancel$/);
     if (m && method === "POST") {
@@ -377,6 +379,22 @@ describe("the crew runtime", () => {
     expect(s.agents.visual!.runs).toHaveLength(2);
     expect(s.tasks.brief).toMatchObject({ costUsd: 0.25, durationMs: 90_000, output: "output of run 1", brain: { passed: true } });
     expect(spentOf({ usage: { total_cost_usd: 0.1 }, leased_at: "2026-11-20T10:00:00Z", finished_at: "2026-11-20T10:00:10Z" }, freshTranslator())).toEqual({ costUsd: 0.1, durationMs: 10_000, tokens: null });
+  });
+
+  it("ends a run in the thread only once its last page of events is read", async () => {
+    await t.runtime.start();
+    t.hub.pageSize = 1;
+    const run = t.hub.runs.get(1)!;
+    for (let i = 0; i < 25; i++) run.events.push({ seq: run.events.length + 1, at: "2026-11-20T10:00:30Z", kind: "agent_message_chunk", body: { content: { type: "text", text: `part ${i} ` } } });
+    t.hub.finish(1, "the end");
+    const finished = () => t.mem.log.filter((e) => e.type === EventType.SUBAGENT_FINISHED && e.subagentRunId === "hub-run-1");
+    await t.runtime.sync(); // 20 pages of one event: the run is done, its events are not all read
+    expect(finished()).toHaveLength(0);
+    expect(t.mem.state().tasks.brief!.status).toBe("running");
+    await t.runtime.sync();
+    expect(finished()).toHaveLength(1);
+    const text = t.mem.log.filter((e) => e.type === EventType.TEXT_MESSAGE_CONTENT && e.subagentRunId === "hub-run-1");
+    expect(text.map((e) => (e as { delta: string }).delta).join("")).toBe(Array.from({ length: 25 }, (_, i) => `part ${i} `).join("") + "the end");
   });
 
   it("translates the hub runs' events into the thread, each event once", async () => {

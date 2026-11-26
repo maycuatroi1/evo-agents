@@ -131,6 +131,30 @@ describe.skipIf(!url)("AG-UI thread streams on PostgreSQL", () => {
     await s.cancel();
   });
 
+  it("keeps reconnecting after a failed retry and listens again once the database is back", async () => {
+    const n = new PgNotifier(url!, 20, 40);
+    const target = n as unknown as { connectionString: string; client: { processID?: number } | null };
+    const heard: string[] = [];
+    try {
+      await n.subscribe("agui_reconnect_test", (p) => heard.push(p));
+      // The database goes away: its backend is killed and the next tries cannot connect.
+      target.connectionString = "postgres://nobody@127.0.0.1:1/none";
+      const pid = target.client!.processID;
+      await poolA.query("select pg_terminate_backend($1)", [pid]);
+      await new Promise((res) => setTimeout(res, 150)); // some retries fail meanwhile
+      expect(target.client).toBeNull();
+      target.connectionString = url!;
+      const end = Date.now() + 5000;
+      while (!heard.includes("back")) {
+        if (Date.now() > end) throw new Error("the notifier never listened again");
+        await poolA.query("select pg_notify('agui_reconnect_test', 'back')");
+        await new Promise((res) => setTimeout(res, 20));
+      }
+    } finally {
+      await n.close();
+    }
+  });
+
   it("resumes after Last-Event-ID with no event twice and none missed", async () => {
     const thread = await campaign();
     const store = pgThreadStore(dbA(), thread.id);
