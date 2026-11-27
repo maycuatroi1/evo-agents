@@ -36,7 +36,8 @@ export function crewOf(space: { slug: string; name: string }, preset?: CrewPrese
     const tools = over.tools ? base.tools.filter((t) => over.tools!.includes(t)) : base.tools;
     const models = over.models ?? preset?.models ?? [];
     const permissions: Permissions = {
-      // A crew agent leases no secret, takes no skill pack, runs on no worker and on no other project.
+      // A crew agent leases no secret but the provider accounts of its routed models (set when the Routing table is
+      // applied), takes no skill pack, runs on no worker and on no other project.
       credential: closed,
       tool: { mode: "allowlist", allow: tools },
       skill: closed,

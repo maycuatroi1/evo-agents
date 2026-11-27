@@ -35,6 +35,9 @@ export interface HubLanguage {
 export interface HubModels {
   gateway: "ok" | "error" | "off" | "unknown";
   languages: HubLanguage[];
+  /** `<prefix>/<model>`: the names of the provider accounts that serve it. A crew profile's credential axis must allow
+   * them, or the hub's runtime finds no account its agent may use. */
+  accounts?: Record<string, string[]>;
 }
 
 async function getJson<T>(hub: HubCall, path: string): Promise<T> {
@@ -68,5 +71,9 @@ export async function hubModels(hub: HubCall, project: string | null): Promise<H
     getJson<{ gateway?: string }>(hub, "/v1/health").catch(() => ({ gateway: "unknown" })),
   ]);
   const g = health.gateway;
-  return { gateway: g === "ok" || g === "error" || g === "off" ? g : "unknown", languages: groupLanguages(catalog, runnable) };
+  return {
+    gateway: g === "ok" || g === "error" || g === "off" ? g : "unknown",
+    languages: groupLanguages(catalog, runnable),
+    accounts: Object.fromEntries(runnable.map((m) => [m.model, m.accounts])),
+  };
 }
