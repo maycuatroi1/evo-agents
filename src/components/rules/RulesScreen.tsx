@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/Button";
 import { Chip, ToggleChip, type ChipTone } from "@/components/ui/Chip";
 import { useT } from "@/components/ui/PrefsProvider";
 import type { MessageKey } from "@/lib/i18n";
-import { ruleRefusal, RULE_SCOPES, type Check, type DryRun, type OnViolation, type Role, type RuleAction, type RuleKind, type RuleScope, type RuleStatus, type RuleSubtype } from "@/lib/rules/model";
+import { ruleRefusal, RULE_SCOPES, type Check, type DryOutcome, type DryRun, type OnViolation, type Role, type RuleAction, type RuleKind, type RuleScope, type RuleStatus, type RuleSubtype } from "@/lib/rules/model";
 
 // Brand locks and rules of a space: the library with its filters on the left, and on the right the words anyone adds,
 // Brand Guardian's translation into checks with its dry run on the 20 latest versions, and the Creative Director's
@@ -47,6 +47,14 @@ interface Asset {
   name: string;
   status: string;
 }
+
+// A dry-run tile: green for a pass, an outlined red or amber for a block or a warning, empty when nothing answered.
+const TILE: Record<DryOutcome, string> = {
+  pass: "bg-ok-soft",
+  block: "bg-bad-soft outline-2 -outline-offset-2 outline-bad",
+  warn: "bg-warn-soft outline-2 -outline-offset-2 outline-warn",
+  unchecked: "border border-dashed border-line-2 bg-panel-2",
+};
 
 const KIND: Record<RuleKind, { mark: string; tile: string; key: MessageKey }> = {
   lock: { mark: "L", tile: "bg-signal-soft text-signal-ink", key: "rules.kind.lock" },
@@ -454,7 +462,7 @@ function Guardian({ rule, nameOf, busy, may, onStep, onEdit }: { rule: Rule; nam
                   <li
                     key={it.versionId}
                     title={`${it.campaign}, ${it.format} v${it.version}: ${t(it.outcome === "block" ? "rules.g.tileBlock" : it.outcome === "warn" ? "rules.g.tileWarn" : it.outcome === "unchecked" ? "rules.g.tileUnchecked" : "rules.g.tilePass")}${it.detail ? `, ${it.detail}` : ""}`}
-                    className={`aspect-[4/5] rounded-[4px] bg-panel-2 outline-2 -outline-offset-2 ${it.outcome === "block" ? "bg-bad-soft outline outline-bad" : it.outcome === "warn" ? "bg-warn-soft outline outline-warn" : "border border-line"}`}
+                    className={`aspect-[4/5] rounded-[4px] ${TILE[it.outcome]}`}
                   >
                     <span className="sr-only">
                       {it.campaign} {it.format} v{it.version}: {it.outcome}
