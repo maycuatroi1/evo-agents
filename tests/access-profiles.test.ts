@@ -62,6 +62,7 @@ vi.mock("@/lib/access/store", async (importOriginal) => {
   };
 });
 vi.mock("@/lib/guard", () => ({
+  guardSpaceRow: async () => ({ ok: true, session: h.session, role: "member", space: { id: "s1", slug: "northwind-retail", name: "Northwind Retail", hubProject: null } }),
   guardCampaign: async () => ({
     ok: true,
     session: h.session,
@@ -208,6 +209,8 @@ describe("every server route checks the permission", () => {
     ["campaigns/[id]/video/chat", "connector"],
     ["campaigns/[id]/video/renders", "video"],
     ["connectors/[id]/test", "connector"],
+    ["spaces/[slug]/rules", "rule"],
+    ["rules/[id]", "rule"],
   ])("%s refuses without the %s permission", (route, permission) => {
     const src = readFileSync(join(__dirname, "..", "src", "app", "api", route, "route.ts"), "utf8");
     expect(src).toMatch(new RegExp(`refuseWithout\\(guard\\.session, "${permission}"`));
@@ -273,6 +276,14 @@ describe("every server route checks the permission", () => {
       expect(res.status).toBe(403);
       expect(await res.json()).toMatchObject({ permission: "video" });
       expect(h.audits).toEqual([{ action: "permission.video", result: "bad", target: "Spring card launch: export" }]);
+    });
+
+    it("refuses a new rule the profile turns off, before reading the request", async () => {
+      const { POST } = await import("@/app/api/spaces/[slug]/rules/route");
+      const res = await POST(req("POST", { text: "No red on the logo" }), ctx({ slug: "northwind-retail" }));
+      expect(res.status).toBe(403);
+      expect(await res.json()).toMatchObject({ permission: "rule" });
+      expect(h.audits).toEqual([{ action: "permission.rule", result: "bad", target: "Northwind Retail: add a rule" }]);
     });
 
     it("lets the route on when the profile allows it", async () => {

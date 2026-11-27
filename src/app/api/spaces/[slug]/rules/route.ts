@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/db/client";
+import { refuseWithout } from "@/lib/access/guard";
 import { brandRules } from "@/db/schema";
 import { memberId } from "@/lib/create/store";
 import { guardSpaceRow } from "@/lib/guard";
@@ -33,6 +34,8 @@ export async function GET(req: Request, ctx: { params: Promise<{ slug: string }>
 export async function POST(req: Request, ctx: { params: Promise<{ slug: string }> }) {
   const guard = await guardSpaceRow(req, (await ctx.params).slug, "member");
   if (!guard.ok) return guard.response;
+  const refused = await refuseWithout(guard.session, "rule", `${guard.space.name}: add a rule`);
+  if (refused) return refused;
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "bad request" }, { status: 400 });
   const d = db();
