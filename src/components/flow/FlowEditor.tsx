@@ -217,7 +217,7 @@ export function FlowEditor({ id }: { id: string }) {
               size="sm"
             />
           </div>
-          <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[300px_1fr_320px]">
+          <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] lg:grid-cols-[300px_minmax(0,1fr)_320px]">
             <div className={`${pane_("chat")} min-h-[60vh] flex-col border-line lg:min-h-0 lg:border-r`}>
               <FlowChat
                 items={view.chat}

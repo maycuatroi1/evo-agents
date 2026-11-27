@@ -229,7 +229,8 @@ export function FlowInspector({
           <div className="mt-2 space-y-2">
             {stale && <p className="m-0 text-warn">{t("flow.result.stale")}</p>}
             {result.reused && <p className="m-0 text-ink-3">{t("flow.result.reused")}</p>}
-            {result.connector && (
+            {/* A check or an output passes on what it read: the connector line belongs to the node that made it. */}
+            {result.connector && (isModelKind(node.kind) || node.kind === "compose") && (
               <p className="m-0 font-mono text-ink-2">
                 {result.connector}
                 {result.model ? ` ${result.model}` : ""}

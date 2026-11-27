@@ -5,7 +5,6 @@ import {
   Background,
   Controls,
   Handle,
-  MiniMap,
   Position,
   ReactFlow,
   type Connection,
@@ -18,7 +17,7 @@ import { useMemo } from "react";
 import { Chip } from "@/components/ui/Chip";
 import { usePrefs, useT } from "@/components/ui/PrefsProvider";
 import type { MessageKey } from "@/lib/i18n";
-import { PORT_TYPES, accepts, edgeType, outputOf, type FlowGraph, type FlowNode, type NodeKind } from "@/lib/flow/graph";
+import { PORT_TYPES, accepts, edgeType, outputOf, type FlowGraph, type FlowNode } from "@/lib/flow/graph";
 import type { NodeResult } from "@/lib/flow/run";
 import { KIND_COLOR, KIND_GLYPH, PORT_COLOR, STATUS_TONE, usd, type FlowViewData } from "./types";
 
@@ -183,6 +182,11 @@ export function FlowCanvas({
     return { nodes: [...own, ...extra], edges: [...typed.map((e) => (removed.has(e.id) ? { ...e, style: { ...e.style, opacity: 0.3, strokeDasharray: "2 4" } } : e)), ...dashed] };
   }, [graph, view, proposal, selected, editable, stale, t]);
 
+  // On a phone the whole flow fitted is too small to read: open on its first nodes at a readable zoom instead.
+  const narrow = typeof window !== "undefined" && window.matchMedia("(max-width: 639px)").matches;
+  const least = (v: number[]) => (v.length ? Math.min(...v) : 0);
+  const start = { x: 16 - least(graph.nodes.map((n) => n.x)) * 0.8, y: 16 - least(graph.nodes.map((n) => n.y)) * 0.8, zoom: 0.8 };
+
   function onNodesChange(changes: NodeChange<Node<FlowNodeData>>[]) {
     for (const c of changes) if (c.type === "position" && c.position) onMove(c.id, Math.round(c.position.x), Math.round(c.position.y), !c.dragging);
   }
@@ -200,15 +204,15 @@ export function FlowCanvas({
         onEdgesDelete={(es) => onRemoveEdges(es.filter((e) => !e.id.startsWith("p:")).map((e) => e.id))}
         nodesConnectable={editable}
         deleteKeyCode={editable ? ["Backspace", "Delete"] : null}
-        fitView
-        fitViewOptions={{ padding: 0.2 }}
+        fitView={!narrow}
+        fitViewOptions={{ padding: 0.15, maxZoom: 1, nodes: graph.nodes.length ? graph.nodes.map((n) => ({ id: n.id })) : undefined }}
+        defaultViewport={narrow ? start : undefined}
         minZoom={0.25}
         proOptions={{ hideAttribution: true }}
         colorMode={theme === "light" ? "light" : "dark"}
       >
         <Background gap={24} color="var(--line)" />
         <Controls showInteractive={false} />
-        <MiniMap pannable zoomable className="!hidden md:!block" nodeColor={(n) => KIND_COLOR[(n.data as FlowNodeData).node.kind as NodeKind]} maskColor="rgba(0,0,0,0.25)" />
       </ReactFlow>
       <ul aria-label={t("flow.legend")} className="pointer-events-none absolute left-3 top-3 m-0 hidden list-none flex-wrap gap-x-3 gap-y-1 rounded-[10px] border border-line bg-panel/90 px-3 py-2 text-[11px] text-ink-2 sm:flex">
         {PORT_TYPES.map((p) => (
