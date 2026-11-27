@@ -36,14 +36,20 @@ describe("agent identity", () => {
 
 describe("the frame navigation", () => {
   it("lists Home, Threads, Crew, Video, Curator, Graph, Connectors and Library in that order", () => {
-    expect(NAV.map((n) => n.id)).toEqual(["home", "threads", "crew", "video", "curator", "graph", "rules", "connectors", "library"]);
+    expect(NAV.map((n) => n.id)).toEqual(["home", "threads", "crew", "video", "curator", "graph", "rules", "connectors", "access", "library"]);
   });
 
   it("shows Connectors to admins only", () => {
     expect(navFor(true).map((n) => n.id)).toContain("connectors");
     expect(navFor(false).map((n) => n.id)).not.toContain("connectors");
-    expect(navFor(false).length).toBe(NAV.length - 1);
+    expect(navFor(true).map((n) => n.id)).toContain("access");
+    expect(navFor(false).map((n) => n.id)).not.toContain("access");
+    expect(navFor(false).length).toBe(NAV.length - 2);
+    // An admin of the app runs Access; the connector keys and routing stay with the hub's admins.
+    expect(navFor(true, false).map((n) => n.id)).toContain("access");
+    expect(navFor(true, false).map((n) => n.id)).not.toContain("connectors");
     expect(activeNav("/connectors")).toBe("connectors");
+    expect(activeNav("/access")).toBe("access");
   });
 
   it("marks the section of a page", () => {

@@ -1,5 +1,7 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
+import { db } from "@/db/client";
+import { isDeactivated } from "./access/store";
 import { config } from "./config";
 import { seal, unseal } from "./seal";
 
@@ -32,9 +34,13 @@ export function readSession(secret: string, cookie: string | undefined, now = Da
   return session;
 }
 
+/** The signed-in person, or null: no cookie, an expired one, or a person an admin deactivated since they signed in
+ * (deactivation stops every route at once, not at the cookie's expiry). */
 export async function currentSession(): Promise<Session | null> {
   const jar = await cookies();
-  return readSession(config().sessionKey, jar.get(COOKIE)?.value);
+  const session = readSession(config().sessionKey, jar.get(COOKIE)?.value);
+  if (!session) return null;
+  return (await isDeactivated(db(), session.login)) ? null : session;
 }
 
 export function cookieOptions(expiresAt: string) {

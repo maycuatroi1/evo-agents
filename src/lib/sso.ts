@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import type { Config } from "./config";
+import { groupsOf } from "./access/model";
 import type { Identity } from "./hub";
 
 // Enterprise sign-in. "oidc" is an OpenID Connect authorization-code flow with the provider's userinfo endpoint;
@@ -44,8 +45,23 @@ export function toIdentity(claims: Record<string, unknown>): Identity {
   return name ? { subject, login, name } : { subject, login };
 }
 
-export async function identify(cfg: Config, code: string, f: typeof fetch = fetch): Promise<Identity> {
-  if (cfg.sso === "dev") return toIdentity({ sub: "dev-user", preferred_username: "dev", name: cfg.devUser.name });
+/** What the app keeps of a sign-in besides the identity: the e-mail and the IdP groups (claim `groups`), which map to
+ * roles on the Access screen. Neither is sent to the hub. */
+export interface SignInProfile {
+  email?: string;
+  groups: string[];
+}
+
+export function profileOf(claims: Record<string, unknown>): SignInProfile {
+  const email = typeof claims.email === "string" && claims.email.length <= 254 ? claims.email.trim() : "";
+  return email ? { email, groups: groupsOf(claims) } : { groups: groupsOf(claims) };
+}
+
+export async function identify(cfg: Config, code: string, f: typeof fetch = fetch): Promise<{ who: Identity; profile: SignInProfile }> {
+  if (cfg.sso === "dev") {
+    const claims = { sub: "dev-user", preferred_username: "dev", name: cfg.devUser.name, groups: cfg.devUser.groups };
+    return { who: toIdentity(claims), profile: profileOf(claims) };
+  }
   const d = await discover(cfg.oidc.issuer, f);
   const tokenRes = await f(d.token_endpoint, {
     method: "POST",
@@ -62,5 +78,6 @@ export async function identify(cfg: Config, code: string, f: typeof fetch = fetc
   const { access_token } = (await tokenRes.json()) as { access_token: string };
   const info = await f(d.userinfo_endpoint, { headers: { Authorization: `Bearer ${access_token}` } });
   if (!info.ok) throw new Error(`OIDC userinfo failed (${info.status})`);
-  return toIdentity((await info.json()) as Record<string, unknown>);
+  const claims = (await info.json()) as Record<string, unknown>;
+  return { who: toIdentity(claims), profile: profileOf(claims) };
 }

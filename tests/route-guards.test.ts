@@ -65,6 +65,18 @@ describe("routes check the session first", () => {
     ["connectors/routing/apply", () => import("@/app/api/connectors/routing/apply/route").then((m) => m.POST(post()))],
     ["connectors/jobs/[id]", () => import("@/app/api/connectors/jobs/[id]/route").then((m) => m.GET(get(), ctx({ id })))],
     ["spaces/[slug]/generate", () => import("@/app/api/spaces/[slug]/generate/route").then((m) => m.POST(post(), ctx({ slug: "lumen" })))],
+    ["access/users GET", () => import("@/app/api/access/users/route").then((m) => m.GET(get()))],
+    ["access/users POST", () => import("@/app/api/access/users/route").then((m) => m.POST(post()))],
+    ["access/users/[login] PATCH", () => import("@/app/api/access/users/[login]/route").then((m) => m.PATCH(post(), ctx({ login: "lumen" })))],
+    ["access/users/[login]/deactivate", () => import("@/app/api/access/users/[login]/deactivate/route").then((m) => m.POST(post(), ctx({ login: "lumen" })))],
+    ["access/users/[login]/reactivate", () => import("@/app/api/access/users/[login]/reactivate/route").then((m) => m.POST(post(), ctx({ login: "lumen" })))],
+    ["access/profiles GET", () => import("@/app/api/access/profiles/route").then((m) => m.GET(get()))],
+    ["access/profiles PUT", () => import("@/app/api/access/profiles/route").then((m) => m.PUT(post()))],
+    ["access/groups GET", () => import("@/app/api/access/groups/route").then((m) => m.GET(get()))],
+    ["access/groups POST", () => import("@/app/api/access/groups/route").then((m) => m.POST(post()))],
+    ["access/groups/[id] DELETE", () => import("@/app/api/access/groups/[id]/route").then((m) => m.DELETE(post(), ctx({ id })))],
+    ["access/sync", () => import("@/app/api/access/sync/route").then((m) => m.POST(post()))],
+    ["access/audit", () => import("@/app/api/access/audit/route").then((m) => m.GET(get()))],
   ])("%s answers 401 without reading the database", async (_name, call) => {
     const res = await call();
     expect(res.status).toBe(401);

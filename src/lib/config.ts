@@ -8,8 +8,9 @@ export interface Config {
   webhookSecret: string;
   sso: "oidc" | "dev";
   /** The local dev stand-in's person (WORKSPACE_SSO=dev only): DEV_SSO_NAME, and DEV_SSO_ADMIN=1 to open the admin
-   * screens in this app. It never makes anyone an admin on the hub. */
-  devUser: { name?: string; admin: boolean };
+   * screens in this app, DEV_SSO_GROUPS (comma-separated) for the IdP groups its sign-in carries. It never makes
+   * anyone an admin on the hub. */
+  devUser: { name?: string; admin: boolean; groups: string[] };
   oidc: { issuer: string; clientId: string; clientSecret: string; redirectUri: string };
   databaseUrl: string;
   s3: { endpoint?: string; region: string; bucket: string; accessKeyId: string; secretAccessKey: string };
@@ -40,7 +41,10 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     sessionKey: need(env, "SESSION_KEY"),
     webhookSecret: need(env, "HUB_WEBHOOK_SECRET"),
     sso,
-    devUser: sso === "dev" ? { name: env.DEV_SSO_NAME?.trim() || undefined, admin: env.DEV_SSO_ADMIN === "1" } : { admin: false },
+    devUser:
+      sso === "dev"
+        ? { name: env.DEV_SSO_NAME?.trim() || undefined, admin: env.DEV_SSO_ADMIN === "1", groups: (env.DEV_SSO_GROUPS ?? "").split(",").map((g) => g.trim()).filter(Boolean) }
+        : { admin: false, groups: [] },
     oidc: {
       issuer: oidc("OIDC_ISSUER"),
       clientId: oidc("OIDC_CLIENT_ID"),

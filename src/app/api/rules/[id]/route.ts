@@ -3,6 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import type { Role } from "@/db/access";
 import { db } from "@/db/client";
+import { refuseWithout } from "@/lib/access/guard";
 import { brandRules, spaces } from "@/db/schema";
 import { memberId } from "@/lib/create/store";
 import { guardSpaceRow } from "@/lib/guard";
@@ -48,6 +49,11 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   const guard = await guardSpaceRow(req, found.slug, NEEDED[action]);
   if (!guard.ok) return guard.response;
   const { rule } = found;
+  // The permission profile's rule switch covers writing a rule, not the Creative Director's review of it.
+  if (action !== "approve" && action !== "reject") {
+    const refused = await refuseWithout(guard.session, "rule", `${guard.space.name}: ${action} ${rule.title}`);
+    if (refused) return refused;
+  }
   const why = ruleRefusal(rule, action, guard.role);
   if (why) return NextResponse.json({ error: why }, { status: guard.role === "viewer" ? 403 : 409 });
   const d = db();

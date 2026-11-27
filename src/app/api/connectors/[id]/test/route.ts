@@ -8,6 +8,7 @@ import { serviceDeps } from "@/lib/connectors/jobs";
 import { guardAdmin } from "@/lib/connectors/overview";
 import { adapterConnector } from "@/lib/connectors/registry";
 import { governedCall } from "@/lib/connectors/service";
+import { refuseWithout } from "@/lib/access/guard";
 
 const Body = z.object({ space: z.string().min(1).max(80), model: z.string().min(1).max(120), prompt: z.string().trim().min(1).max(4000) });
 
@@ -15,6 +16,8 @@ const Body = z.object({ space: z.string().min(1).max(80), model: z.string().min(
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const guard = await guardAdmin(req);
   if (!guard.ok) return guard.response;
+  const refused = await refuseWithout(guard.session, "connector", `${(await ctx.params).id}: test`);
+  if (refused) return refused;
   const id = (await ctx.params).id;
   const c = adapterConnector(id);
   if (!c) return NextResponse.json({ error: "a language model is tested on the hub" }, { status: 404 });

@@ -85,6 +85,13 @@
       "when": 1795771580880,
       "tag": "0011_brand_rules",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1795774279744,
+      "tag": "0012_access_admin",
+      "breakpoints": true
     }
   ]
 }

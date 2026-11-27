@@ -34,10 +34,23 @@ export const pinKind = pgEnum("pin_kind", ["frame", "timecode"]);
 export const approvalTier = pgEnum("approval_tier", ["team_lead", "creative_director", "cmo"]);
 export const decision = pgEnum("decision", ["approved", "changes_requested"]);
 
+export const workspaceRole = pgEnum("workspace_role", ["admin", "author", "reader"]);
+export const memberStatus = pgEnum("member_status", ["active", "invited", "deactivated"]);
+
 export const members = pgTable("members", {
   id: id(),
   hubLogin: text("hub_login").notNull().unique(),
   displayName: text("display_name").notNull(),
+  /** The role in the whole workspace, on top of the role in each brand space: a reader writes in no space. */
+  workspaceRole: workspaceRole("workspace_role").notNull().default("author"),
+  status: memberStatus("status").notNull().default("active"),
+  /** "sso" when the role follows the IdP groups at each sign-in, "invite" when an admin set it by hand. */
+  source: text("source").$type<"sso" | "invite">().notNull().default("sso"),
+  email: text("email"),
+  /** The IdP groups of the last sign-in, as the claim gave them. */
+  ssoGroups: jsonb("sso_groups").$type<string[]>().notNull().default([]),
+  lastSignInAt: timestamp("last_sign_in_at", { withTimezone: true }),
+  deactivatedAt: timestamp("deactivated_at", { withTimezone: true }),
   createdAt: createdAt(),
 });
 
@@ -72,6 +85,8 @@ export const spaceMembers = pgTable(
     memberId: uuid("member_id").notNull().references(() => members.id, { onDelete: "cascade" }),
     role: spaceRole("role").notNull().default("member"),
     teamSlug: text("team_slug"),
+    /** Given by an IdP group mapping at sign-in, and taken back at the sign-in that no longer carries the group. */
+    viaSso: boolean("via_sso").notNull().default(false),
   },
   (t) => [primaryKey({ columns: [t.spaceId, t.memberId] })],
 );
@@ -571,3 +586,71 @@ export const spacesRelations = relations(spaces, ({ many }) => ({
   campaigns: many(campaigns),
   assets: many(assets),
 }));
+
+// Access admin (the Access screen). A permission resolves from the person's override, then their workspace role,
+// then the account default, then the built-in default of src/lib/access/model.ts: `subject` is "" for the account,
+// the role for a role, the member's id for a person.
+export const permissionLevel = pgEnum("permission_level", ["account", "role", "user"]);
+
+export const permissionSettings = pgTable(
+  "permission_settings",
+  {
+    level: permissionLevel("level").notNull(),
+    subject: text("subject").notNull(),
+    permission: text("permission").notNull(),
+    allowed: boolean("allowed").notNull(),
+    updatedBy: text("updated_by").notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.level, t.subject, t.permission] })],
+);
+
+/** An IdP group claim mapped to a workspace role and, optionally, a role in one brand space. */
+export const ssoGroupMappings = pgTable(
+  "sso_group_mappings",
+  {
+    id: id(),
+    claim: text("claim").notNull(),
+    workspaceRole: workspaceRole("workspace_role").notNull(),
+    spaceId: uuid("space_id").references(() => spaces.id, { onDelete: "cascade" }),
+    spaceRole: spaceRole("space_role"),
+    createdBy: text("created_by").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("sso_group_mappings_claim_space").on(t.claim, sql`coalesce(${t.spaceId}::text, '')`)],
+);
+
+/** What was moved when a person was deactivated, so a reactivation within 30 days can move it back. */
+export const deactivations = pgTable(
+  "deactivations",
+  {
+    id: id(),
+    memberId: uuid("member_id").notNull().references(() => members.id),
+    heirId: uuid("heir_id").notNull().references(() => members.id),
+    moved: jsonb("moved").$type<{ assets: string[]; campaigns: string[]; cuts: string[] }>().notNull(),
+    keepName: boolean("keep_name").notNull(),
+    formerName: text("former_name").notNull(),
+    undoneAt: timestamp("undone_at", { withTimezone: true }),
+    createdBy: text("created_by").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("deactivations_member").on(t.memberId)],
+);
+
+/** The audit log: rows are only ever added; the migration refuses UPDATE and DELETE on the table. The actor's name is
+ * copied in, so the log reads the same after a person is renamed or deactivated. */
+export const auditLog = pgTable(
+  "audit_log",
+  {
+    id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+    at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+    actorLogin: text("actor_login").notNull(),
+    actorName: text("actor_name").notNull(),
+    category: text("category").$type<"access" | "assets" | "budget" | "connector">().notNull(),
+    action: text("action").notNull(),
+    target: text("target").notNull(),
+    result: text("result").$type<"ok" | "warn" | "bad">().notNull(),
+    detail: jsonb("detail").$type<Record<string, unknown>>().notNull().default({}),
+  },
+  (t) => [index("audit_log_at").on(t.at), index("audit_log_category_at").on(t.category, t.at)],
+);
