@@ -5,6 +5,7 @@ import { ROLE_RANK, type Role } from "@/db/access";
 import { guardWorkspaceAdmin } from "@/lib/access/guard";
 import { bad, body, refused, str } from "@/lib/access/http";
 import { isWorkspaceRole } from "@/lib/access/model";
+import { syncAfter } from "@/lib/access/run-sync";
 import { addMapping, listMappings } from "@/lib/access/store";
 import { config } from "@/lib/config";
 
@@ -37,5 +38,5 @@ export async function POST(req: Request) {
     if ((e as { code?: string }).code === "23505") return bad("this group is already mapped for that space", 409);
     return refused(e);
   }
-  return NextResponse.json({ mappings: await listMappings(db()) }, { status: 201 });
+  return NextResponse.json({ mappings: await listMappings(db()), sync: await syncAfter(db(), guard.actor) }, { status: 201 });
 }

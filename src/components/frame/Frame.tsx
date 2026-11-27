@@ -18,7 +18,7 @@ function initials(name: string): string {
  * columns scrolls each column on its own and the page itself never does.
  */
 export async function Frame({ children, header, bleed = false, fill = false }: { children: ReactNode; header?: ReactNode; bleed?: boolean; fill?: boolean }) {
-  const { t, login, name, admin } = await serverPrefs();
+  const { t, login, name, admin, hubAdmin } = await serverPrefs();
   return (
     <div className={`flex min-h-dvh flex-col md:flex-row ${fill ? "lg:h-dvh lg:overflow-hidden" : ""}`}>
       <a
@@ -27,7 +27,7 @@ export async function Frame({ children, header, bleed = false, fill = false }: {
       >
         {t("frame.skip")}
       </a>
-      <Rail admin={admin} />
+      <Rail admin={admin} hubAdmin={hubAdmin} />
       <div className={`flex min-w-0 flex-1 flex-col ${fill ? "lg:min-h-0" : ""}`}>
         <header className="flex min-h-14 flex-wrap items-center gap-x-4 gap-y-2 border-b border-line bg-panel px-4 py-2.5 md:px-[18px]">
           <div className="flex min-w-0 flex-1 items-center gap-3">{header ?? <span className="hidden font-semibold sm:inline">{t("app.name")}</span>}</div>

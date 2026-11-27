@@ -11,8 +11,9 @@ export interface NavItem {
   href: string | null;
   /** Path prefixes that belong to this item; "/" matches only the root. */
   match: readonly string[];
-  /** Shown to the hub's admins only. */
-  admin?: boolean;
+  /** Shown to admins only: "hub" to the hub's admins (the connector keys and routing), "workspace" to the app's admins
+   * too (the Access screen). */
+  admin?: "hub" | "workspace";
 }
 
 export const NAV: readonly NavItem[] = [
@@ -23,8 +24,8 @@ export const NAV: readonly NavItem[] = [
   { id: "curator", labelKey: "nav.curator", href: "/curator", match: ["/curator"] },
   { id: "graph", labelKey: "nav.graph", href: "/graph", match: ["/graph"] },
   { id: "rules", labelKey: "nav.rules", href: "/rules", match: ["/rules"] },
-  { id: "connectors", labelKey: "nav.connectors", href: "/connectors", match: ["/connectors"], admin: true },
-  { id: "access", labelKey: "nav.access", href: "/access", match: ["/access"], admin: true },
+  { id: "connectors", labelKey: "nav.connectors", href: "/connectors", match: ["/connectors"], admin: "hub" },
+  { id: "access", labelKey: "nav.access", href: "/access", match: ["/access"], admin: "workspace" },
   { id: "library", labelKey: "nav.library", href: "/library", match: ["/library", "/brand-brain", "/prompts", "/dashboard", "/review"] },
 ];
 
@@ -36,9 +37,10 @@ export const LIBRARY = [
   { href: "/library/assets", titleKey: "page.assets", bodyKey: "library.assets" },
 ] as const satisfies readonly { href: string; titleKey: MessageKey; bodyKey: MessageKey }[];
 
-/** The rail's items for this person: the admin items only for an admin. */
-export function navFor(admin: boolean): readonly NavItem[] {
-  return NAV.filter((item) => admin || !item.admin);
+/** The rail's items for this person: the admin items only for an admin of their kind. A hub admin is also an admin
+ * of the app. */
+export function navFor(admin: boolean, hubAdmin = admin): readonly NavItem[] {
+  return NAV.filter((item) => !item.admin || (item.admin === "hub" ? hubAdmin : admin || hubAdmin));
 }
 
 export function activeNav(pathname: string): NavId | null {

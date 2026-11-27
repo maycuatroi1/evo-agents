@@ -182,4 +182,17 @@ describe("syncHubGrants", () => {
     expect(calls).toEqual(["GET /v1/projects/lumen-retail/admin", "PUT /v1/projects/lumen-retail/admin/grants/linh.tran"]);
     expect(h.audits).toEqual([expect.objectContaining({ action: "hub.sync", result: "ok", target: "1 hub projects, 1 grant changes, 0 failed" })]);
   });
+
+  it("keeps out of the log a sign-in's sync that changed nothing, and logs one that did", async () => {
+    const projects = { "lumen-retail": [grant("linh.tran", "writer", "confidential")] };
+    const { hub } = fakeHub(projects, new Set(["lumen-retail"]));
+    h.ops = { hub, login: OPS };
+    h.audits = [];
+    const { IDP, syncAfter } = await import("@/lib/access/run-sync");
+    expect(await syncAfter({} as never, IDP, { quiet: true })).toMatchObject({ result: "ok", changed: 0 });
+    expect(h.audits).toEqual([]);
+    projects["lumen-retail"] = [];
+    expect(await syncAfter({} as never, IDP, { quiet: true })).toMatchObject({ result: "ok", changed: 1 });
+    expect(h.audits).toEqual([expect.objectContaining({ action: "hub.sync", actor: IDP })]);
+  });
 });

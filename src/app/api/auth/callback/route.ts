@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { db } from "@/db/client";
+import { IDP, syncAfter } from "@/lib/access/run-sync";
 import { signIn } from "@/lib/access/store";
 import { config } from "@/lib/config";
 import { exchangeAppSession } from "@/lib/hub";
@@ -18,8 +19,11 @@ export async function GET(req: Request) {
     const { who, profile } = await identify(cfg, code);
     const hub = await exchangeAppSession({ hubUrl: cfg.hubUrl, appName: cfg.appName, appSecret: cfg.appSecret }, who);
     // A deactivated person gets no session cookie; the roles of everyone else follow their IdP groups.
-    const access = await signIn(db(), { login: hub.login, name: who.name, email: profile.email, groups: profile.groups });
+    const d = db();
+    const access = await signIn(d, { login: hub.login, name: who.name, email: profile.email, groups: profile.groups });
     if (!access.ok) return NextResponse.json({ error: "this account is deactivated" }, { status: 403 });
+    // The hub grants follow the roles the groups just gave, so a person new to a space can run its crew at once.
+    await syncAfter(d, IDP, { quiet: true });
     const res = redirectTo("/");
     res.cookies.set(
       COOKIE,

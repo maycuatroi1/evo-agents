@@ -213,6 +213,16 @@ describe("every server route checks the permission", () => {
     expect(src).toMatch(new RegExp(`refuseWithout\\(guard\\.session, "${permission}"`));
   });
 
+  it.each([
+    ["auth/callback", "IDP"],
+    ["spaces/[slug]/members/[login]", "{ login: guard.session.login"],
+    ["access/groups", "guard.actor"],
+    ["access/groups/[id]", "guard.actor"],
+  ])("%s syncs the hub grants after the change", (route, by) => {
+    const src = readFileSync(join(__dirname, "..", "src", "app", "api", route, "route.ts"), "utf8");
+    expect(src).toContain(`syncAfter(${route === "auth/callback" ? "d" : "db()"}, ${by}`);
+  });
+
   describe("with the store's answers faked", () => {
     beforeEach(() => {
       h.session = { token: "t", login: "duc.bui", admin: false, expiresAt: "" };
@@ -333,15 +343,48 @@ describe.skipIf(!admin)("access store on PostgreSQL", () => {
     expect(linh!.workspaceRole).toBe("admin");
     expect(await spacesOf(ids["linh.tran"]!)).toEqual([[ids.retail, "member", false]]);
 
-    // Out of the group: the space the group gave goes, the role stays the last one known.
+    // Out of the group: the space the group gave goes.
     await signIn(db(), { login: "ha.nguyen", groups: [] });
     expect(await spacesOf(ha!.id)).toEqual([]);
-    await setLinhBack();
+
+    // Out of the admin group: the role falls back to the default, and the log says the IdP changed it.
+    await signIn(db(), { login: "linh.tran", groups: [] });
+    const [after] = await db().select().from(schema.members).where(eq(schema.members.hubLogin, "linh.tran"));
+    expect(after!.workspaceRole).toBe("author");
+    const { isWorkspaceAdmin } = await store();
+    expect(await isWorkspaceAdmin(db(), { login: "linh.tran", admin: false })).toBe(false);
+    const [logged] = await db().select().from(schema.auditLog).where(eq(schema.auditLog.target, "linh.tran: admin to author"));
+    expect(logged).toMatchObject({ actorLogin: "idp", action: "user.role" });
   });
 
-  async function setLinhBack() {
-    await db().update(schema.members).set({ workspaceRole: "author" }).where(eq(schema.members.hubLogin, "linh.tran"));
-  }
+  it("keeps a role an admin set by hand at the next sign-in", async () => {
+    const { setRole, signIn } = await store();
+    await signIn(db(), { login: "minh.le", groups: ["lumen-creative-leads"] });
+    await setRole(db(), by, "minh.le", "reader");
+    await signIn(db(), { login: "minh.le", groups: ["lumen-creative-leads"] });
+    const [minh] = await db().select().from(schema.members).where(eq(schema.members.hubLogin, "minh.le"));
+    expect(minh).toMatchObject({ workspaceRole: "reader", source: "invite" });
+  });
+
+  it("applies a mapping added or removed at once to the members who signed in", async () => {
+    const { addMapping, deleteMapping, listMappings, signIn } = await store();
+    await signIn(db(), { login: "quan.pham", name: "Quân Pham", groups: ["lumen-design"] });
+    const [before] = await db().select().from(schema.members).where(eq(schema.members.hubLogin, "quan.pham"));
+    expect(before!.workspaceRole).toBe("author");
+    await addMapping(db(), by, { claim: "lumen-design", workspaceRole: "admin", space: "northwind-pay", spaceRole: "team_lead" });
+    const roleOf = async () => (await db().select().from(schema.members).where(eq(schema.members.hubLogin, "quan.pham")))[0]!.workspaceRole;
+    const spaces = async () => (await db().select().from(schema.spaceMembers).where(eq(schema.spaceMembers.memberId, before!.id))).map((r) => [r.spaceId, r.role]);
+    expect(await roleOf()).toBe("admin");
+    expect(await spaces()).toEqual([[ids.pay, "team_lead"]]);
+    // thao.vo never signed in: no groups known, so the mapping leaves the role alone.
+    const [thao] = await db().select().from(schema.members).where(eq(schema.members.hubLogin, "thao.vo"));
+    expect(thao!.workspaceRole).toBe("reader");
+
+    const mapping = (await listMappings(db())).find((m) => m.claim === "lumen-design")!;
+    await deleteMapping(db(), by, mapping.id);
+    expect(await roleOf()).toBe("author");
+    expect(await spaces()).toEqual([]);
+  });
 
   it("turns an invitation into a member at the first sign-in", async () => {
     const { invite, signIn } = await store();

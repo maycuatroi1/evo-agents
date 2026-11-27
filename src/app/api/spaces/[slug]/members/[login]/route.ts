@@ -4,6 +4,7 @@ import { z } from "zod";
 import { atLeast, ROLE_RANK, type Role } from "@/db/access";
 import { db } from "@/db/client";
 import { members, spaceMembers } from "@/db/schema";
+import { syncAfter } from "@/lib/access/run-sync";
 import { guardSpace } from "@/lib/guard";
 import { setChatMember, type Follow } from "@/lib/kg/audience";
 import { forgetProject } from "@/lib/kg/client";
@@ -63,7 +64,7 @@ export async function PUT(req: Request, ctx: Ctx) {
     .insert(spaceMembers)
     .values({ spaceId: space.id, memberId: member!.id, role: parsed.data.role })
     .onConflictDoUpdate({ target: [spaceMembers.spaceId, spaceMembers.memberId], set: { role: parsed.data.role, viaSso: false } });
-  return NextResponse.json({ ok: true, chat: await follow(slug, login, true) });
+  return NextResponse.json({ ok: true, chat: await follow(slug, login, true), sync: await syncAfter(db(), { login: guard.session.login, name: guard.session.name ?? guard.session.login }) });
 }
 
 /** Remove a person from the space. */
@@ -84,12 +85,13 @@ export async function DELETE(req: Request, ctx: Ctx) {
     .returning({ id: spaceMembers.memberId });
   if (!gone.length) return NextResponse.json({ error: "not a member" }, { status: 404 });
   const chat = await follow(slug, login, false);
+  const sync = await syncAfter(db(), { login: guard.session.login, name: guard.session.name ?? guard.session.login });
   // Out of the space but still in its audience chat: they keep reading its graph, so this is not a success.
   if (chat === "not-revoked") {
     return NextResponse.json(
-      { ok: false, removed: true, chat, access: "not-revoked", error: `${login} left the space but can still read its graph: run pnpm kg:sync` },
+      { ok: false, removed: true, chat, sync, access: "not-revoked", error: `${login} left the space but can still read its graph: run pnpm kg:sync` },
       { status: 502 },
     );
   }
-  return NextResponse.json({ ok: true, removed: true, chat, access: "revoked" });
+  return NextResponse.json({ ok: true, removed: true, chat, sync, access: "revoked" });
 }

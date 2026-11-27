@@ -1,4 +1,4 @@
-import { and, count, desc, eq, gte, ilike, inArray, isNull, lte, ne, or, sql } from "drizzle-orm";
+import { and, count, desc, eq, gte, ilike, inArray, isNotNull, isNull, lte, ne, or, sql } from "drizzle-orm";
 import type { Role } from "@/db/access";
 import type { Db } from "@/db/client";
 import {
@@ -201,6 +201,9 @@ export class AccessError extends Error {
   }
 }
 
+/** The workspace role of a person whose IdP groups map to none: the default of the members table. */
+const DEFAULT_ROLE: WorkspaceRole = "author";
+
 /** Invite a person by hand: their role does not follow an IdP group, and they get access at their first sign-in. */
 export async function invite(db: Db, by: Actor, input: { login: string; email: string; name: string; role: WorkspaceRole }): Promise<void> {
   await db.transaction(async (tx) => {
@@ -217,13 +220,14 @@ async function memberOf(db: Pick<Db, "select">, login: string) {
   return m;
 }
 
-/** Change a person's workspace role. An admin cannot lower their own role, so the workspace keeps an admin. */
+/** Change a person's workspace role by hand: from then on it no longer follows their IdP groups. An admin cannot lower
+ * their own role, so the workspace keeps an admin. */
 export async function setRole(db: Db, by: Actor, login: string, role: WorkspaceRole): Promise<void> {
   if (login === by.login && role !== "admin") throw new AccessError(409, "you cannot lower your own role");
   await db.transaction(async (tx) => {
     const m = await memberOf(tx, login);
-    if (m.workspaceRole === role) return;
-    await tx.update(members).set({ workspaceRole: role }).where(eq(members.id, m.id));
+    if (m.workspaceRole === role && m.source === "invite") return;
+    await tx.update(members).set({ workspaceRole: role, source: "invite" }).where(eq(members.id, m.id));
     await audit(tx, { actor: by, category: "access", action: "user.role", target: `${m.displayName}: ${m.workspaceRole} to ${role}`, result: "ok" });
   });
 }
@@ -344,6 +348,7 @@ export async function addMapping(db: Db, by: Actor, m: GroupMapping): Promise<vo
       spaceId = s.id;
     }
     await tx.insert(ssoGroupMappings).values({ claim: m.claim, workspaceRole: m.workspaceRole, spaceId, spaceRole: m.space ? m.spaceRole : null, createdBy: by.login });
+    await reapplyMappings(tx, by);
     await audit(tx, {
       actor: by,
       category: "access",
@@ -359,12 +364,70 @@ export async function deleteMapping(db: Db, by: Actor, id: string): Promise<void
     const [gone] = await tx.delete(ssoGroupMappings).where(eq(ssoGroupMappings.id, id)).returning({ claim: ssoGroupMappings.claim });
     if (!gone) throw new AccessError(404, "no such mapping");
     await audit(tx, { actor: by, category: "access", action: "group.unmap", target: `groups=${gone.claim}`, result: "ok" });
+    await reapplyMappings(tx, by);
   });
 }
 
-/** At each sign-in: refuse a deactivated person, turn an invitation into a member, and, for a person whose groups are
- * mapped, set the workspace role and the brand-space roles the groups give and take back the ones a group gave
- * before. A role an admin set by hand in a space stays. */
+type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
+type MappingRow = { claim: string; workspaceRole: WorkspaceRole; space: string | null; spaceId: string | null; spaceRole: Role | null };
+
+async function mappingRows(tx: Tx): Promise<MappingRow[]> {
+  return tx
+    .select({ claim: ssoGroupMappings.claim, workspaceRole: ssoGroupMappings.workspaceRole, space: spaces.slug, spaceId: spaces.id, spaceRole: ssoGroupMappings.spaceRole })
+    .from(ssoGroupMappings)
+    .leftJoin(spaces, eq(spaces.id, ssoGroupMappings.spaceId));
+}
+
+/** The workspace role a person gets from their groups: the widest mapped one, or the default when none is mapped,
+ * unless an admin invited them or set their role by hand ("invite"), which no group changes. */
+function roleFrom(source: "sso" | "invite", mapped: WorkspaceRole | null, held: WorkspaceRole | undefined): WorkspaceRole {
+  return source === "sso" ? (mapped ?? DEFAULT_ROLE) : (held ?? DEFAULT_ROLE);
+}
+
+/** Give the brand-space roles the groups map to and take back the ones a group gave before. A role an admin set by
+ * hand in a space stays. */
+async function applySpaces(tx: Tx, memberId: string, mapped: Record<string, Role>, rows: MappingRow[]): Promise<void> {
+  const spaceIds = new Map(rows.filter((r) => r.space && r.spaceId).map((r) => [r.space!, r.spaceId!]));
+  for (const [slug, spaceRole] of Object.entries(mapped)) {
+    const spaceId = spaceIds.get(slug)!;
+    const [existing] = await tx
+      .select({ viaSso: spaceMembers.viaSso })
+      .from(spaceMembers)
+      .where(and(eq(spaceMembers.spaceId, spaceId), eq(spaceMembers.memberId, memberId)));
+    if (existing && !existing.viaSso) continue;
+    await tx
+      .insert(spaceMembers)
+      .values({ spaceId, memberId, role: spaceRole, viaSso: true })
+      .onConflictDoUpdate({ target: [spaceMembers.spaceId, spaceMembers.memberId], set: { role: spaceRole } });
+  }
+  const keep = Object.keys(mapped).map((slug) => spaceIds.get(slug)!);
+  await tx
+    .delete(spaceMembers)
+    .where(
+      and(
+        eq(spaceMembers.memberId, memberId),
+        eq(spaceMembers.viaSso, true),
+        keep.length ? sql`${spaceMembers.spaceId} not in (${sql.join(keep.map((k) => sql`${k}`), sql`, `)})` : undefined,
+      ),
+    );
+}
+
+/** After a mapping changes: apply the mappings again to every active member who signed in, from the groups of their
+ * last sign-in. Who never signed in has no groups known yet: their next sign-in applies them. */
+async function reapplyMappings(tx: Tx, by: Actor): Promise<void> {
+  const rows = await mappingRows(tx);
+  for (const m of await tx.select().from(members).where(and(eq(members.status, "active"), isNotNull(members.lastSignInAt)))) {
+    const mapped = fromGroups(m.ssoGroups, rows);
+    await applySpaces(tx, m.id, mapped.spaces, rows);
+    const role = roleFrom(m.source, mapped.role, m.workspaceRole);
+    if (role === m.workspaceRole) continue;
+    await tx.update(members).set({ workspaceRole: role }).where(eq(members.id, m.id));
+    await audit(tx, { actor: by, category: "access", action: "user.role", target: `${m.displayName}: ${m.workspaceRole} to ${role}`, result: "ok" });
+  }
+}
+
+/** At each sign-in: refuse a deactivated person, turn an invitation into a member, and apply the person's groups:
+ * the workspace role (see roleFrom) and the brand-space roles (see applySpaces). */
 export async function signIn(
   db: Db,
   who: { login: string; name?: string; email?: string; groups: string[] },
@@ -372,45 +435,20 @@ export async function signIn(
   return db.transaction(async (tx) => {
     const [held] = await tx.select().from(members).where(eq(members.hubLogin, who.login));
     if (held?.status === "deactivated") return { ok: false as const, reason: "deactivated" as const };
-    const mappingRows = await tx
-      .select({ claim: ssoGroupMappings.claim, workspaceRole: ssoGroupMappings.workspaceRole, space: spaces.slug, spaceId: spaces.id, spaceRole: ssoGroupMappings.spaceRole })
-      .from(ssoGroupMappings)
-      .leftJoin(spaces, eq(spaces.id, ssoGroupMappings.spaceId));
-    const mapped = fromGroups(who.groups, mappingRows);
-    const role = mapped.role ?? held?.workspaceRole ?? "author";
-    const source = mapped.role ? "sso" : (held?.source ?? "sso");
+    const rows = await mappingRows(tx);
+    const mapped = fromGroups(who.groups, rows);
+    const source = held?.source ?? "sso";
+    const role = roleFrom(source, mapped.role, held?.workspaceRole);
     const name = who.name || held?.displayName || who.login;
     const [m] = await tx
       .insert(members)
       .values({ hubLogin: who.login, displayName: name, email: who.email ?? null, workspaceRole: role, source, ssoGroups: who.groups, lastSignInAt: new Date() })
       .onConflictDoUpdate({
         target: members.hubLogin,
-        set: { displayName: name, workspaceRole: role, source, ssoGroups: who.groups, status: "active", lastSignInAt: new Date(), ...(who.email ? { email: who.email } : {}) },
+        set: { displayName: name, workspaceRole: role, ssoGroups: who.groups, status: "active", lastSignInAt: new Date(), ...(who.email ? { email: who.email } : {}) },
       })
       .returning({ id: members.id });
-    const spaceIds = new Map(mappingRows.filter((r) => r.space && r.spaceId).map((r) => [r.space!, r.spaceId!]));
-    for (const [slug, spaceRole] of Object.entries(mapped.spaces)) {
-      const spaceId = spaceIds.get(slug)!;
-      const [existing] = await tx
-        .select({ viaSso: spaceMembers.viaSso })
-        .from(spaceMembers)
-        .where(and(eq(spaceMembers.spaceId, spaceId), eq(spaceMembers.memberId, m!.id)));
-      if (existing && !existing.viaSso) continue;
-      await tx
-        .insert(spaceMembers)
-        .values({ spaceId, memberId: m!.id, role: spaceRole, viaSso: true })
-        .onConflictDoUpdate({ target: [spaceMembers.spaceId, spaceMembers.memberId], set: { role: spaceRole } });
-    }
-    const keep = Object.keys(mapped.spaces).map((slug) => spaceIds.get(slug)!);
-    await tx
-      .delete(spaceMembers)
-      .where(
-        and(
-          eq(spaceMembers.memberId, m!.id),
-          eq(spaceMembers.viaSso, true),
-          keep.length ? sql`${spaceMembers.spaceId} not in (${sql.join(keep.map((k) => sql`${k}`), sql`, `)})` : undefined,
-        ),
-      );
+    await applySpaces(tx, m!.id, mapped.spaces, rows);
     if (held && (held.workspaceRole !== role || held.status === "invited")) {
       await audit(tx, {
         actor: { login: "idp", name: "IdP sync" },

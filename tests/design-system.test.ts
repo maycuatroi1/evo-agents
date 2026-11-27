@@ -45,6 +45,9 @@ describe("the frame navigation", () => {
     expect(navFor(true).map((n) => n.id)).toContain("access");
     expect(navFor(false).map((n) => n.id)).not.toContain("access");
     expect(navFor(false).length).toBe(NAV.length - 2);
+    // An admin of the app runs Access; the connector keys and routing stay with the hub's admins.
+    expect(navFor(true, false).map((n) => n.id)).toContain("access");
+    expect(navFor(true, false).map((n) => n.id)).not.toContain("connectors");
     expect(activeNav("/connectors")).toBe("connectors");
     expect(activeNav("/access")).toBe("access");
   });
