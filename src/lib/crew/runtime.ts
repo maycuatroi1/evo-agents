@@ -194,6 +194,24 @@ const obj = (v: unknown): Record<string, unknown> => (typeof v === "object" && v
 const num = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) ? v : 0);
 const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n)}\n[cut at ${n} characters]` : s);
 
+/** The hub takes a task of at most 16 KiB in UTF-8 (task_runs.MAX_TASK_BYTES) and answers 422 past it. A task that
+ * reads the outputs of four tasks before it, in Vietnamese (two or three bytes a letter), passed it. One KiB is kept
+ * for what the DLP masks may add. */
+export const MAX_PROMPT_BYTES = 15 * 1024;
+
+/** The prompt `build` makes at the largest scale whose UTF-8 size fits MAX_PROMPT_BYTES; at the smallest, cut by bytes. */
+export function fitPrompt(build: (scale: number) => string, maxBytes = MAX_PROMPT_BYTES): string {
+  const size = (s: string) => Buffer.byteLength(s, "utf8");
+  for (let scale = 1; scale > 0.05; scale *= 0.75) {
+    const text = build(scale);
+    if (size(text) <= maxBytes) return text;
+  }
+  const tail = "\n[cut to fit the hub's task size]";
+  let text = build(0.05);
+  while (size(text) > maxBytes - size(tail)) text = text.slice(0, Math.floor(text.length * 0.9));
+  return text + tail;
+}
+
 /** Every write's outcome: the hub runs to cancel and whether the approval gates are to be read, done outside the lock. */
 interface After {
   cancel: number[];
@@ -461,19 +479,20 @@ export class CrewRuntime {
   // ---- dispatching ----------------------------------------------------------------------------------------------
 
   private prompt(s: CrewState, t: TaskState, brief: string, notes: CrewNote[]): string {
-    const earlier = t.dependsOn
-      .map((k) => s.tasks[k])
-      .filter((d): d is TaskState => Boolean(d?.output))
-      .map((d) => `## ${d.title} (${d.role})\n${clip(d.output!, 4000)}`);
-    return [
-      `Task: ${t.title}.`,
-      t.format ? `Format: ${t.format}.` : "",
-      `## Brief\n${clip(brief, 8000)}`,
-      earlier.length ? `## What the crew did before\n${earlier.join("\n\n")}` : "",
-      notes.length ? `## Messages from the team\n${notes.map((n) => `- ${n.from}: ${clip(n.text, 2000)}`).join("\n")}` : "",
-    ]
-      .filter(Boolean)
-      .join("\n\n");
+    const done = t.dependsOn.map((k) => s.tasks[k]).filter((d): d is TaskState => Boolean(d?.output));
+    return fitPrompt((scale) => {
+      const n = (chars: number) => Math.max(200, Math.floor(chars * scale));
+      const earlier = done.map((d) => `## ${d.title} (${d.role})\n${clip(d.output!, n(4000))}`);
+      return [
+        `Task: ${t.title}.`,
+        t.format ? `Format: ${t.format}.` : "",
+        `## Brief\n${clip(brief, n(8000))}`,
+        earlier.length ? `## What the crew did before\n${earlier.join("\n\n")}` : "",
+        notes.length ? `## Messages from the team\n${notes.map((x) => `- ${x.from}: ${clip(x.text, n(2000))}`).join("\n")}` : "",
+      ]
+        .filter(Boolean)
+        .join("\n\n");
+    });
   }
 
   /** One claimed task: brain check and DLP inspection of its prompt, then its hub task run under its agent's profile. */
