@@ -365,7 +365,7 @@ async function checkNode(g: FlowGraph, node: FlowNode, ins: In[], base: Base, de
   const text = join(subjects.map((x) => x.r.text));
   const target = { id: node.id, campaignId: deps.campaignId, format, body: text, note: join(subjects.map((x) => x.r.prompt)), assetId };
   // Media with no asset in the library: a sandbox stand-in has nothing to look at, but a live one must not pass unseen.
-  const unseen = !assetId && subject.node.kind !== "text" && subject.r.mode !== "sandbox";
+  const unseen = !assetId && !!(subject.r.media ?? subject.r.stills?.[0]) && subject.r.mode !== "sandbox";
   const findings: Finding[] = [];
   for (const rule of rules) {
     const imageChecks = rule.checks.filter((c): c is Extract<Check, { kind: "image" }> => c.kind === "image");

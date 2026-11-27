@@ -253,6 +253,17 @@ describe("runFlow", () => {
     expect(one.nodes.check).toMatchObject({ status: "blocked", findings: [expect.objectContaining({ ruleId: LOOK.id, outcome: "unchecked" })] });
     expect(live.outputs).toHaveLength(0);
 
+    // Copy through two checks carries no image: an image rule has nothing to hold there.
+    const ALL: BrandRule = { ...LOOK, scope: ["all"] };
+    const words = graphOf(
+      [node("text", "copy", 0, { text: COPY }), node("check", "c1", 260), node("check", "c2", 520), node("output", "pr", 780, { format: "pr" })],
+      [["copy", "c1"], ["c1", "c2"], ["c2", "pr"]],
+    );
+    const copyOnly = fakeDeps({ rules: [ALL] });
+    const read = await runFlow(words, {}, copyOnly.deps);
+    expect([read.nodes.c1?.status, read.nodes.c2?.status]).toEqual(["pass", "pass"]);
+    expect(copyOnly.outputs).toHaveLength(1);
+
     const sandbox = fakeDeps({ rules: [LOOK] });
     const two = await runFlow(g, {}, sandbox.deps);
     expect(two.nodes.check).toMatchObject({ status: "pass", findings: [expect.objectContaining({ outcome: "pass", detail: "a sandbox stand-in has no image to check" })] });
