@@ -1,7 +1,7 @@
 import path from "node:path";
 import { asc, eq } from "drizzle-orm";
 import type { Db } from "@/db/client";
-import { creativeSteps, spaces } from "@/db/schema";
+import { creativeSteps, skills, spaces } from "@/db/schema";
 import { claimSync, ensureThread, pgThreadStore } from "../agui/store";
 import { loadBrain } from "../brain/store";
 import { CREATE_STEPS } from "../create/flow";
@@ -9,6 +9,7 @@ import { angleTotal, type Campaign } from "../create/store";
 import type { HubCall } from "../dlp";
 import { loadPreset } from "../presets/loader";
 import { reviewOf } from "../review/store";
+import { skillsByRole } from "../skills/model";
 import { crewOf, type CrewMember } from "./profiles";
 import type { CrewPreset } from "./roles";
 import { HUB_CONNECTOR } from "../budgets/model";
@@ -41,7 +42,8 @@ export async function crewOfSpace(
   const [space] = await db.select({ id: spaces.id, slug: spaces.slug, name: spaces.name, presetId: spaces.presetId }).from(spaces).where(eq(spaces.id, spaceId));
   if (!space) throw new Error(`no space ${spaceId}`);
   const preset = await crewPreset(space.presetId);
-  return { crew: crewOf(space, preset ?? undefined), capUsd: preset?.runCapUsd ?? null, space };
+  const assigned = await db.select({ name: skills.name, status: skills.status, liveVersionId: skills.liveVersionId, agents: skills.agents }).from(skills).where(eq(skills.spaceId, spaceId));
+  return { crew: crewOf(space, preset ?? undefined, skillsByRole(assigned)), capUsd: preset?.runCapUsd ?? null, space };
 }
 
 /** The brief the prompts carry: the first steps of the C.R.E.A.T.E flow, as text. */
