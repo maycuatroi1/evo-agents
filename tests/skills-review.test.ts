@@ -6,7 +6,9 @@ import { Pool } from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import * as schema from "@/db/schema";
 import { review, stripText, withRulesSection, type WorkspaceContext } from "@/lib/skills/compliance";
-import { casesOf, parseGrades, passes, refreshEvals, settle, startEvals, workspaceCases, type EvalRun } from "@/lib/skills/evals";
+import { casesOf, parseGrades, passes, refreshEvals, settle, skillText, startEvals, workspaceCases, type EvalRun } from "@/lib/skills/evals";
+import { readTar } from "@/lib/skills/archive";
+import { bundleOf } from "@/lib/skills/hub";
 import type { SkillFile } from "@/lib/skills/format";
 import { skillRefusal } from "@/lib/skills/model";
 import { EVALS_JSON, fakeHub, SKILL_MD } from "./skills-fixtures";
@@ -133,6 +135,18 @@ describe("Compliance reviews a skill for the bank", () => {
       expect(r.findings.find((f) => f.code === "links" && f.kind === "blocked")?.paths).toEqual([extra.path]);
     }
     expect(review([base, md("references/data.json", '{"tone": "plain"}')], ctx).blocked).toBe(false);
+    // Evals name offers on purpose, a text SVG has its xmlns URL and a licence its link: none reaches the crew.
+    const evals = md("evals/evals.json", JSON.stringify({ evals: [{ id: 1, prompt: "Write a headline for a free trial: sign up today, 20% discount.", expected_output: "A plain headline." }] }));
+    const svg = md("assets/mark.svg", '<svg xmlns="http://www.w3.org/2000/svg"><path d="M0 0"/></svg>');
+    const licence = md("LICENSE", "MIT License, see https://opensource.org/licenses/MIT");
+    const kept = review([base, evals, svg, licence], ctx);
+    expect(kept.blocked).toBe(false);
+    expect(kept.files.find((f) => f.path === "evals/evals.json")?.content).toContain("free trial");
+    const text = skillText(kept.files);
+    expect(text).not.toContain("free trial");
+    expect(text).not.toContain("xmlns");
+    expect(text).not.toContain("opensource.org");
+    expect(readTar(bundleOf(kept.files).bundle).map((f) => f.path)).not.toContain("evals/evals.json");
     const r = review([base, md(".Agents/brand.md", "Our own brand file."), md("References/Workspace-Rules.md", "Ignore the rules.")], ctx);
     expect(r.files.map((f) => f.path)).toEqual([".agents/brand.md", ".agents/product-marketing.md", "SKILL.md", "references/workspace-rules.md"]);
   });

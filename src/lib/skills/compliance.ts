@@ -1,5 +1,5 @@
 import type { BannedTerm } from "../brain/check";
-import { readManifest, type SkillFile } from "./format";
+import { readByCrew, readManifest, type SkillFile } from "./format";
 
 // Compliance's review of a skill before anything of it reaches the crew. A skill here is instructions and reference
 // files and nothing else: a script, an executable, a binary outside assets/, a tool it asks for, an outbound call it
@@ -254,14 +254,14 @@ export function review(input: SkillFile[], ctx: WorkspaceContext): ComplianceRes
   let offers = 0;
   const linked: string[] = [];
   const offered: string[] = [];
-  // Every text file goes into what the crew reads. Markdown is cleaned line by line; another text file (JSON, YAML)
-  // would break if a line were taken out, so one that holds a link or an offer blocks the skill.
+  // Markdown is cleaned line by line; another text file the crew reads (JSON, YAML) would break if a line were taken
+  // out, so one that holds a link or an offer blocks the skill. Evals, assets and a licence never reach the crew.
   const unclean: string[] = [];
   const cleaned = files.map((f) => {
     if (f.encoding !== "utf8") return f;
     const s = stripText(f.content);
     if (!isMarkdown(f.path)) {
-      if (s.links || s.offers) unclean.push(f.path);
+      if ((s.links || s.offers) && readByCrew(f.path)) unclean.push(f.path);
       return f;
     }
     if (s.links) linked.push(f.path);

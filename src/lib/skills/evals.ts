@@ -3,7 +3,7 @@ import { handleOf } from "../crew/profiles";
 import { ROLE_DEFAULTS, type CrewRole } from "../crew/roles";
 import { dispatchInspected, type HubCall } from "../dlp";
 import { HubError } from "../hub";
-import type { EvalCase, SkillFile } from "./format";
+import { readByCrew, type EvalCase, type SkillFile } from "./format";
 
 // The evals a skill passes before it goes live, run on the hub. Each case (the skill's own evals/evals.json and the
 // workspace's cases: its banned terms and the bank's claim rules) is one task run of the space's hub project by the
@@ -80,10 +80,10 @@ export function casesOf(own: EvalCase[], space: string, banned: BannedTerm[]): E
   return [...mine, ...ws].slice(0, MAX_CASES);
 }
 
-/** The skill as a task carries it: SKILL.md first, then its text files, cut at SKILL_TEXT_MAX characters. */
+/** The skill as a task carries it: SKILL.md first, then the text files the crew reads, cut at SKILL_TEXT_MAX characters. */
 export function skillText(files: SkillFile[]): string {
   const text = [...files]
-    .filter((f) => f.encoding === "utf8")
+    .filter((f) => f.encoding === "utf8" && readByCrew(f.path))
     .sort((a, b) => (a.path === "SKILL.md" ? -1 : b.path === "SKILL.md" ? 1 : a.path < b.path ? -1 : 1))
     .map((f) => `=== ${f.path} ===\n${f.content.trim()}`)
     .join("\n\n");

@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import type { HubCall } from "../dlp";
 import { HubError } from "../hub";
 import { packBundle } from "./archive";
-import { fileBytes, type SkillFile } from "./format";
+import { fileBytes, isEvalFile, type SkillFile } from "./format";
 
 // A reviewed skill published as a version of a project skill on the hub, so the crew's hub agents whose skill axis
 // allows its name see it (skills_prompt) and read its files (skill_read). Four calls, as a writer of the project:
@@ -23,8 +23,9 @@ const json = { "Content-Type": "application/json" };
 const defaultPut: PutBlob = (url, body) =>
   fetch(url, { method: "PUT", headers: { "Content-Type": "application/octet-stream", "Content-Length": String(body.length) }, body: new Uint8Array(body) });
 
+/** The bundle of a skill's files without its evals: a hub agent never reads what its answers are graded against. */
 export function bundleOf(files: SkillFile[]): { bundle: Buffer; sha256: string } {
-  const bundle = packBundle(files.map((f) => ({ path: f.path, data: fileBytes(f) })));
+  const bundle = packBundle(files.filter((f) => !isEvalFile(f.path)).map((f) => ({ path: f.path, data: fileBytes(f) })));
   return { bundle, sha256: createHash("sha256").update(bundle).digest("hex") };
 }
 

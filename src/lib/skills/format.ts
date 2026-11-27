@@ -14,6 +14,12 @@ export type Category = (typeof CATEGORIES)[number];
 /** Names the hub leaves out of a bundle, so they never reach a review either. */
 const SKIPPED = new Set(["__pycache__", ".learned", ".DS_Store", ".skillfish.json", ".evo-hub.json", ".git"]);
 
+/** The files of a skill the crew reads as text: not its evals (an answering agent would see what is expected of it),
+ * not its assets, not its licence. Only these go into a task and the hub bundle (evals left out), and Compliance
+ * blocks a link or an offer it cannot clean only in these. */
+export const readByCrew = (path: string) => !/^(evals|assets)\//.test(path) && !/^(LICEN[CS]E|COPYING|NOTICE)(\.[A-Za-z]+)?$/i.test(path);
+export const isEvalFile = (path: string) => path.startsWith("evals/");
+
 /** A file of a skill as the workspace keeps it: text as it is, anything else (an image of assets/) in base64. */
 export interface SkillFile {
   path: string;
