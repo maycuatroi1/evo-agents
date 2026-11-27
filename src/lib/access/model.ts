@@ -118,7 +118,6 @@ export function effectiveSpaceRole(spaceRole: Role | null, workspace: WorkspaceR
 // The hub grants of the members, kept in step with their roles in the app.
 
 export type HubRole = "reader" | "writer" | "admin";
-const HUB_RANK: Record<HubRole, number> = { reader: 0, writer: 1, admin: 2 };
 
 /** The fixed map from a workspace role to a role on the hub project of the spaces: an admin of the app runs the
  * crew's setup (agents, profiles), an author dispatches runs, a reader reads. Nothing else gives a hub role. */
@@ -148,10 +147,11 @@ export function maxLevelFor(role: WorkspaceRole, ladder: readonly string[]): str
   return role === "reader" ? ladder[0]! : ladder[ladder.length - 1]!;
 }
 
-/** What to change on one hub project so each member holds the grant their role maps to. A grant is raised or made
- * whatever its origin, but lowered or taken back only when the ops identity gave it: a grant someone gave by hand on
- * the hub is never cut by the app. The ops identity's own grant is never touched, and nor is anyone the app does not
- * know. Invited people get no grant until they sign in. */
+/** What to change on one hub project so each member holds the grant their role maps to. The app makes a grant where
+ * there is none and changes only the grants the ops identity gave: a grant someone gave by hand on the hub is never
+ * raised, lowered or taken back by the app (raising it would also widen its label, and once the ops identity wrote it
+ * the next sync would count it as its own). The ops identity's own grant is never touched, and nor is anyone the app
+ * does not know. Invited people get no grant until they sign in. */
 export function planGrants(members: readonly SyncMember[], grants: readonly HubGrant[], ladder: readonly string[], opsLogin: string): GrantChange[] {
   const lower = (s: string) => s.toLowerCase();
   const held = new Map(grants.map((g) => [lower(g.login), g]));
@@ -172,7 +172,7 @@ export function planGrants(members: readonly SyncMember[], grants: readonly HubG
     const maxLevel = maxLevelFor(m.role, ladder);
     if (g && g.role === role && g.max_level === maxLevel) {
       out.push({ kind: "keep", login: m.login, reason: "same" });
-    } else if (!g || ours || HUB_RANK[role] > HUB_RANK[g.role]) {
+    } else if (ours) {
       out.push({ kind: "put", login: m.login, role, maxLevel, from: g?.role ?? null });
     } else {
       out.push({ kind: "keep", login: m.login, reason: "not-ours" });

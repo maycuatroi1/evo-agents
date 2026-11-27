@@ -41,7 +41,7 @@ describe("planGrants", () => {
     ]);
   });
 
-  it("never lowers or takes back a grant someone gave by hand, but may raise it", () => {
+  it("never raises, lowers or takes back a grant someone gave by hand", () => {
     const members: SyncMember[] = [
       { login: "minh.le", role: "reader", status: "active" },
       { login: "ha.nguyen", role: "admin", status: "active" },
@@ -50,9 +50,15 @@ describe("planGrants", () => {
     const grants = [grant("minh.le", "admin", "confidential", "root"), grant("ha.nguyen", "writer", "confidential", "root"), grant("khoa.dang", "writer", "confidential", null)];
     expect(planGrants(members, grants, LADDER, OPS)).toEqual([
       { kind: "keep", login: "minh.le", reason: "not-ours" },
-      { kind: "put", login: "ha.nguyen", role: "admin", maxLevel: "confidential", from: "writer" },
+      { kind: "keep", login: "ha.nguyen", reason: "not-ours" },
       { kind: "keep", login: "khoa.dang", reason: "not-ours" },
     ]);
+  });
+
+  it("keeps the label of a hand grant: an author holding reader at public by hand is not lifted to writer at the top", () => {
+    const members: SyncMember[] = [{ login: "linh.tran", role: "author", status: "active" }];
+    const grants = [grant("linh.tran", "reader", "public", "root")];
+    expect(planGrants(members, grants, LADDER, OPS)).toEqual([{ kind: "keep", login: "linh.tran", reason: "not-ours" }]);
   });
 
   it("takes back the grant it gave a deactivated person, gives none to an invitation, and leaves the ops identity and strangers alone", () => {
