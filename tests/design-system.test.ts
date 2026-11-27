@@ -46,6 +46,9 @@ describe("the frame navigation", () => {
     expect(navFor(false).map((n) => n.id)).not.toContain("access");
     expect(navFor(true).map((n) => n.id)).toContain("budgets");
     expect(navFor(false).map((n) => n.id)).not.toContain("budgets");
+    // Budgets follows the budget permission, not the admin role.
+    expect(navFor(false, false, { budget: true }).map((n) => n.id)).toContain("budgets");
+    expect(navFor(true, false, { budget: false }).map((n) => n.id)).not.toContain("budgets");
     expect(navFor(false).length).toBe(NAV.length - 3);
     // An admin of the app runs Access; the connector keys and routing stay with the hub's admins.
     expect(navFor(true, false).map((n) => n.id)).toContain("access");

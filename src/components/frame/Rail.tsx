@@ -81,7 +81,7 @@ const ICONS: Record<Exclude<NavId, "home">, ReactNode> = {
 
 /** The vertical rail of the frame; under 768 px it lies across the top. Each item names itself on hover and focus.
  * Admin items show to admins only: Connectors to the hub's, Budgets and Access to the app's too. */
-export function Rail({ admin = false, hubAdmin = false }: { admin?: boolean; hubAdmin?: boolean }) {
+export function Rail({ admin = false, hubAdmin = false, budget = false }: { admin?: boolean; hubAdmin?: boolean; budget?: boolean }) {
   const t = useT();
   const active = activeNav(usePathname() ?? "/");
   return (
@@ -90,7 +90,7 @@ export function Rail({ admin = false, hubAdmin = false }: { admin?: boolean; hub
       className="flex shrink-0 items-center gap-1.5 overflow-x-auto border-b border-line bg-panel px-3 py-2 md:sticky md:top-0 md:h-dvh md:w-14 md:flex-col md:overflow-visible md:border-b-0 md:border-r md:px-0 md:py-3"
     >
       <ul className="m-0 flex list-none items-center gap-1.5 p-0 md:flex-col">
-        {navFor(admin, hubAdmin).map((item) => {
+        {navFor(admin, hubAdmin, { budget }).map((item) => {
           const label = t(item.labelKey);
           const current = item.id === active;
           if (item.id === "home") {

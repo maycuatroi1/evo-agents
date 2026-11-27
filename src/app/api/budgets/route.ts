@@ -3,7 +3,8 @@ import { db } from "@/db/client";
 import { guardSignedIn, refuseWithout } from "@/lib/access/guard";
 import { bad, body, str } from "@/lib/access/http";
 import { cleanThresholds, isLevel, isPeriod, periodEnd, periodStart, type BudgetLevel, type Period } from "@/lib/budgets/model";
-import { BudgetError, budgetViews, deleteBudget, recentAlerts, saveBudget, subjects } from "@/lib/budgets/store";
+import { BudgetError, budgetViews, deleteBudget, recentAlerts, saveBudget, settleHubRuns, subjects } from "@/lib/budgets/store";
+import { hubAs } from "@/lib/hub-as";
 
 // The Budgets screen: every budget of a period with what it counted, its overrun requests and the recent alerts
 // (GET); set one (PUT) or remove one (DELETE). Each needs the budget permission of the person's profile.
@@ -24,6 +25,8 @@ export async function GET(req: Request) {
   if (!isPeriod(p)) return bad("bad period");
   const d = db();
   const now = new Date();
+  // The composer's open hub runs, read again as the viewer, so their spend is current here.
+  await settleHubRuns(d, hubAs(guard.session.token)).catch(() => undefined);
   const [budgets, alerts, subjectList] = await Promise.all([budgetViews(d, p, now), recentAlerts(d), subjects(d)]);
   return NextResponse.json(
     { period: p, from: periodStart(p, now).toISOString(), to: periodEnd(p, now).toISOString(), budgets, alerts, subjects: subjectList },

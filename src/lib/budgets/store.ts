@@ -15,6 +15,9 @@ import {
   spaces,
 } from "@/db/schema";
 import { audit } from "../access/store";
+import { freshTranslator, isFinal } from "../agui/translate";
+import { spentOf } from "../crew/runtime";
+import type { HubCall } from "../dlp";
 import type { Actor } from "../access/store";
 import { connectorById, defaultRoute, ROUTE_SLOTS, slotById } from "../connectors/registry";
 import { routeOf } from "../connectors/store";
@@ -22,6 +25,7 @@ import {
   applies,
   DEFAULT_THRESHOLDS,
   HUB_CONNECTOR,
+  mergeTotals,
   percentOf,
   periodEnd,
   periodStart,
@@ -33,8 +37,10 @@ import {
   type Budget,
   type BudgetLevel,
   type BudgetState,
+  type LedgerGroup,
   type LedgerKind,
   type LedgerRow,
+  type LedgerTotal,
   type Period,
   type SpendScope,
 } from "./model";
@@ -273,11 +279,46 @@ export interface HubRunEntry {
 }
 
 /** A hub run's latest figure: made on its first, then only its cost and time move. */
-export async function recordHubRun(db: Db, e: HubRunEntry): Promise<void> {
+export async function recordHubRun(db: Db, e: HubRunEntry & { settled?: boolean }): Promise<void> {
   await db
     .insert(hubRunSpend)
     .values(e)
     .onConflictDoUpdate({ target: [hubRunSpend.project, hubRunSpend.runId], set: { costUsd: e.costUsd, updatedAt: sql`now()` } });
+}
+
+// The hub task runs the composer sends.
+
+/** The agent a composer's hub task run is booked to: it runs under the person's own principal, not a crew agent. */
+export const COMPOSER_AGENT = "composer";
+
+/** Book a task run the composer just sent, at no cost yet: settleHubRuns reads what it spent until it ends. */
+export async function recordSentRun(db: Db, e: Omit<HubRunEntry, "agent" | "costUsd">): Promise<void> {
+  await recordHubRun(db, { ...e, agent: COMPOSER_AGENT, costUsd: 0, settled: false });
+}
+
+/** The open composer runs (of a campaign, or all) read again from the hub (GET .../runs/{id}, as the caller): each
+ * keeps the latest figure of what it spent, and one that ended is settled. A run the caller cannot read stays open
+ * for the next reader; the hub's errors never fail the caller's request. */
+export async function settleHubRuns(db: Db, hub: HubCall, campaignId?: string): Promise<void> {
+  const open = await db
+    .select({ project: hubRunSpend.project, runId: hubRunSpend.runId, costUsd: hubRunSpend.costUsd })
+    .from(hubRunSpend)
+    .where(and(eq(hubRunSpend.settled, false), campaignId ? eq(hubRunSpend.campaignId, campaignId) : undefined))
+    .orderBy(hubRunSpend.createdAt)
+    .limit(50);
+  await Promise.all(
+    open.map(async (r) => {
+      const res = await hub(`/v1/projects/${encodeURIComponent(r.project)}/runs/${r.runId}`, { method: "GET" }).catch(() => null);
+      if (!res?.ok) return;
+      const run = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+      if (!run || typeof run !== "object") return;
+      const spent = spentOf(run, freshTranslator());
+      await db
+        .update(hubRunSpend)
+        .set({ costUsd: Math.max(r.costUsd, spent.costUsd), settled: isFinal(run.state), updatedAt: sql`now()` })
+        .where(and(eq(hubRunSpend.project, r.project), eq(hubRunSpend.runId, r.runId)));
+    }),
+  );
 }
 
 // The Budgets screen.
@@ -475,6 +516,9 @@ export async function requestOverrun(
   if (!(await listBudgets(db)).some((b) => b.level === r.level && b.subject === r.subject && b.period === r.period)) {
     throw new BudgetError(404, "no such budget");
   }
+  if (r.campaignId && !(await db.select({ id: campaigns.id }).from(campaigns).where(eq(campaigns.id, r.campaignId))).length) {
+    throw new BudgetError(404, "no such campaign");
+  }
   const made = await db
     .insert(budgetOverruns)
     .values({ ...r, periodStart: periodStart(r.period, now), requestedBy: by.login })
@@ -519,39 +563,39 @@ export async function decideOverrun(db: Db, by: Actor, id: string, approve: bool
 
 // The ledger.
 
+/** The newest rows the ledger screen lists; its totals and the CSV export count every row of the period. */
+export const LEDGER_SHOWN = 2000;
+
 export interface LedgerFilter {
   period: Period;
   at: Date;
   kind?: LedgerKind;
-  limit?: number;
+  /** The newest rows kept; null keeps them all (the CSV export). */
+  limit?: number | null;
 }
 
 /** Every connector call that spent and every hub run of the period, newest first, with the names they go by. */
 export async function ledgerRows(db: Db, f: LedgerFilter): Promise<LedgerRow[]> {
   const from = periodStart(f.period, f.at);
   const to = periodEnd(f.period, f.at);
-  const limit = f.limit ?? 2000;
+  const limit = f.limit === undefined ? LEDGER_SHOWN : f.limit;
+  const callQ = db
+    .select({ c: connectorCalls, campaign: campaigns.title, person: members.displayName })
+    .from(connectorCalls)
+    .leftJoin(campaigns, eq(campaigns.id, connectorCalls.campaignId))
+    .leftJoin(members, eq(members.hubLogin, connectorCalls.createdBy))
+    .where(and(inArray(connectorCalls.status, SPENDING), gte(connectorCalls.createdAt, from), lt(connectorCalls.createdAt, to)))
+    .orderBy(desc(connectorCalls.createdAt));
+  const runQ = db
+    .select({ r: hubRunSpend, campaign: campaigns.title, person: members.displayName })
+    .from(hubRunSpend)
+    .leftJoin(campaigns, eq(campaigns.id, hubRunSpend.campaignId))
+    .leftJoin(members, eq(members.hubLogin, hubRunSpend.login))
+    .where(and(gte(hubRunSpend.createdAt, from), lt(hubRunSpend.createdAt, to)))
+    .orderBy(desc(hubRunSpend.createdAt));
   const [calls, runs] = await Promise.all([
-    f.kind === "run"
-      ? []
-      : db
-          .select({ c: connectorCalls, campaign: campaigns.title, person: members.displayName })
-          .from(connectorCalls)
-          .leftJoin(campaigns, eq(campaigns.id, connectorCalls.campaignId))
-          .leftJoin(members, eq(members.hubLogin, connectorCalls.createdBy))
-          .where(and(inArray(connectorCalls.status, SPENDING), gte(connectorCalls.createdAt, from), lt(connectorCalls.createdAt, to)))
-          .orderBy(desc(connectorCalls.createdAt))
-          .limit(limit),
-    f.kind === "call"
-      ? []
-      : db
-          .select({ r: hubRunSpend, campaign: campaigns.title, person: members.displayName })
-          .from(hubRunSpend)
-          .leftJoin(campaigns, eq(campaigns.id, hubRunSpend.campaignId))
-          .leftJoin(members, eq(members.hubLogin, hubRunSpend.login))
-          .where(and(gte(hubRunSpend.createdAt, from), lt(hubRunSpend.createdAt, to)))
-          .orderBy(desc(hubRunSpend.createdAt))
-          .limit(limit),
+    f.kind === "run" ? [] : limit === null ? callQ : callQ.limit(limit),
+    f.kind === "call" ? [] : limit === null ? runQ : runQ.limit(limit),
   ]);
   const rows: LedgerRow[] = [
     ...calls.map(({ c, campaign, person }) => ({
@@ -583,5 +627,58 @@ export async function ledgerRows(db: Db, f: LedgerFilter): Promise<LedgerRow[]> 
       costUsd: r.costUsd,
     })),
   ];
-  return rows.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0)).slice(0, limit);
+  rows.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
+  return limit === null ? rows : rows.slice(0, limit);
+}
+
+/** The period's spend summed in the database by connector, agent, campaign or person: every call and run counts,
+ * however many the ledger shows. */
+export async function ledgerTotals(db: Db, f: Omit<LedgerFilter, "limit">, by: LedgerGroup): Promise<LedgerTotal[]> {
+  const from = periodStart(f.period, f.at);
+  const to = periodEnd(f.period, f.at);
+  const callKey: [SQL<string | null>, SQL<string | null>] =
+    by === "connector"
+      ? [sql`${connectorCalls.connector}`, sql`${connectorCalls.connector}`]
+      : by === "agent"
+        ? [sql`${connectorCalls.slot}`, sql`${connectorCalls.slot}`]
+        : by === "campaign"
+          ? [sql`${connectorCalls.campaignId}::text`, sql`${campaigns.title}`]
+          : [sql`${connectorCalls.createdBy}`, sql`coalesce(${members.displayName}, ${connectorCalls.createdBy})`];
+  const runKey: [SQL<string | null>, SQL<string | null>] =
+    by === "connector"
+      ? [sql`${HUB_CONNECTOR}`, sql`${HUB_CONNECTOR}`]
+      : by === "agent"
+        ? [sql`${hubRunSpend.agent}`, sql`${hubRunSpend.agent}`]
+        : by === "campaign"
+          ? [sql`${hubRunSpend.campaignId}::text`, sql`${campaigns.title}`]
+          : [sql`${hubRunSpend.login}`, sql`coalesce(${members.displayName}, ${hubRunSpend.login})`];
+  const count = sql<number>`count(*)::int`;
+  const [calls, runs] = await Promise.all([
+    f.kind === "run"
+      ? []
+      : db
+          .select({ key: callKey[0], label: callKey[1], n: count, cost: sql<number>`coalesce(sum(${connectorCalls.costUsd}), 0)::float8` })
+          .from(connectorCalls)
+          .leftJoin(campaigns, eq(campaigns.id, connectorCalls.campaignId))
+          .leftJoin(members, eq(members.hubLogin, connectorCalls.createdBy))
+          .where(and(inArray(connectorCalls.status, SPENDING), gte(connectorCalls.createdAt, from), lt(connectorCalls.createdAt, to)))
+          .groupBy(callKey[0], callKey[1]),
+    f.kind === "call"
+      ? []
+      : db
+          .select({ key: runKey[0], label: runKey[1], n: count, cost: sql<number>`coalesce(sum(${hubRunSpend.costUsd}), 0)::float8` })
+          .from(hubRunSpend)
+          .leftJoin(campaigns, eq(campaigns.id, hubRunSpend.campaignId))
+          .leftJoin(members, eq(members.hubLogin, hubRunSpend.login))
+          .where(and(gte(hubRunSpend.createdAt, from), lt(hubRunSpend.createdAt, to)))
+          .groupBy(runKey[0], runKey[1]),
+  ]);
+  const part = (x: { key: string | null; label: string | null; n: number; cost: number }, run: boolean): LedgerTotal => ({
+    key: x.key ?? "",
+    label: x.label ?? "-",
+    calls: run ? 0 : x.n,
+    runs: run ? x.n : 0,
+    costUsd: Number(x.cost),
+  });
+  return mergeTotals([...calls.map((x) => part(x, false)), ...runs.map((x) => part(x, true))]);
 }

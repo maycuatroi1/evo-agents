@@ -3,11 +3,13 @@ import { db } from "@/db/client";
 import { guardSignedIn, refuseWithout } from "@/lib/access/guard";
 import { bad } from "@/lib/access/http";
 import { audit } from "@/lib/access/store";
-import { GROUPS, groupLedger, isPeriod, ledgerCsv, totalsCsv, type LedgerGroup, type LedgerKind } from "@/lib/budgets/model";
-import { ledgerRows } from "@/lib/budgets/store";
+import { GROUPS, isPeriod, ledgerCsv, totalsCsv, type LedgerGroup, type LedgerKind } from "@/lib/budgets/model";
+import { LEDGER_SHOWN, ledgerRows, ledgerTotals, settleHubRuns } from "@/lib/budgets/store";
+import { hubAs } from "@/lib/hub-as";
 
 // The ledger of a period: every connector call that spent and every hub run, with their totals by connector, agent,
-// campaign and person. `format=csv` exports exactly the rows shown (or one table with `group`), and the export is
+// campaign and person. The screen gets the newest LEDGER_SHOWN rows; the totals are summed in the database over the
+// whole period. `format=csv` exports every row of the period (or one table of totals with `group`), and the export is
 // written to the audit log.
 export async function GET(req: Request) {
   const guard = await guardSignedIn(req);
@@ -22,11 +24,15 @@ export async function GET(req: Request) {
     return bad("bad filter");
   }
   const d = db();
-  const rows = await ledgerRows(d, { period, at: new Date(), kind: (kind as LedgerKind | null) ?? undefined });
+  // The composer's open hub runs, read again as the viewer, so their spend is current here.
+  await settleHubRuns(d, hubAs(guard.session.token)).catch(() => undefined);
+  const f = { period, at: new Date(), kind: (kind as LedgerKind | null) ?? undefined };
   if (p.get("format") !== "csv") {
-    const totals = Object.fromEntries(GROUPS.map((g) => [g, groupLedger(rows, g)]));
+    const [rows, ...byGroup] = await Promise.all([ledgerRows(d, { ...f, limit: LEDGER_SHOWN }), ...GROUPS.map((g) => ledgerTotals(d, f, g))]);
+    const totals = Object.fromEntries(GROUPS.map((g, i) => [g, byGroup[i]]));
     return NextResponse.json({ rows, totals }, { headers: { "Cache-Control": "no-store" } });
   }
+  const rows = group ? [] : await ledgerRows(d, { ...f, limit: null });
   await audit(d, {
     actor: guard.actor,
     category: "budget",
@@ -35,7 +41,7 @@ export async function GET(req: Request) {
     result: "ok",
     detail: { period, kind, group },
   });
-  const csv = group ? totalsCsv(groupLedger(rows, group as LedgerGroup), group as LedgerGroup) : ledgerCsv(rows);
+  const csv = group ? totalsCsv(await ledgerTotals(d, f, group as LedgerGroup), group as LedgerGroup) : ledgerCsv(rows);
   const name = group ? `budget-${period}-by-${group}.csv` : `budget-ledger-${period}.csv`;
   return new NextResponse(csv, {
     headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${name}"`, "Cache-Control": "no-store" },

@@ -520,6 +520,9 @@ describe.skipIf(!admin)("budgets on PostgreSQL", () => {
     const url = new URL(admin!);
     url.pathname = `/${scratch}`;
     h.pool = new Pool({ connectionString: url.toString(), max: 4 });
+    // The scratch database is dropped WITH (FORCE) at the end: a client still closing then hears the server's
+    // termination, which is no failure of the test.
+    h.pool.on("error", () => undefined);
     await migrate(drizzle(h.pool), { migrationsFolder: "drizzle" });
     const [s] = await db().insert(schema.spaces).values({ slug: "northwind-retail", name: "Northwind Retail", hubProject: "lumen-retail" }).returning();
     ids.space = s!.id;
@@ -690,5 +693,66 @@ describe.skipIf(!admin)("budgets on PostgreSQL", () => {
     expect(await csv.text()).toBe("connector,calls,runs,cost_usd\r\nfirefly,1,0,1.000000\r\n");
     const exports = await db().select().from(schema.auditLog).where(eq(schema.auditLog.action, "ledger.export"));
     expect(exports).toHaveLength(1);
+  });
+
+  it("sums the ledger's totals over every row of the period, however many the screen lists", async () => {
+    const { ledgerRows, ledgerTotals, LEDGER_SHOWN } = await store();
+    const many = LEDGER_SHOWN + 100;
+    await db()
+      .insert(schema.connectorCalls)
+      .values(Array.from({ length: many }, () => ({ connector: "firefly", model: "image4_standard", slot: "visual.key_visual", spaceId: ids.space!, campaignId: ids.campaign!, status: "ok", mode: "live", costUsd: 1, createdBy: "linh.tran" })));
+    const f = { period: "month" as const, at: now() };
+    expect(await ledgerRows(db(), f)).toHaveLength(LEDGER_SHOWN);
+    expect(await ledgerRows(db(), { ...f, limit: null })).toHaveLength(many);
+    expect(await ledgerTotals(db(), f, "connector")).toEqual([{ key: "firefly", label: "firefly", calls: many, runs: 0, costUsd: many }]);
+    expect(await ledgerTotals(db(), f, "campaign")).toEqual([{ key: ids.campaign, label: "Spring card launch", calls: many, runs: 0, costUsd: many }]);
+    expect(await ledgerTotals(db(), f, "person")).toEqual([{ key: "linh.tran", label: "Linh Tran", calls: many, runs: 0, costUsd: many }]);
+    expect(await ledgerTotals(db(), { ...f, kind: "run" }, "connector")).toEqual([]);
+
+    const ledgerRoute = await import("@/app/api/budgets/ledger/route");
+    h.session = { token: "t", login: "mai.hoang", admin: false, expiresAt: "" };
+    const shown = (await (await ledgerRoute.GET(req("GET", "/api/budgets/ledger?period=month"))).json()) as { rows: unknown[]; totals: { agent: { calls: number; costUsd: number }[] } };
+    expect(shown.rows).toHaveLength(LEDGER_SHOWN);
+    expect(shown.totals.agent).toEqual([expect.objectContaining({ calls: many, costUsd: many })]);
+    const csv = await (await ledgerRoute.GET(req("GET", "/api/budgets/ledger?period=month&format=csv"))).text();
+    expect(csv.split("\r\n").filter(Boolean)).toHaveLength(many + 1);
+  }, 30_000);
+
+  it("books a composer's hub task run and reads what it spent from the hub until it ends", async () => {
+    const { recordSentRun, settleHubRuns, spentIn, COMPOSER_AGENT } = await store();
+    await recordSentRun(db(), { project: "lumen-retail", runId: 41, spaceId: ids.space!, campaignId: ids.campaign!, title: "Creative desk: execute", login: "linh.tran" });
+    const answers: Record<string, unknown>[] = [{ state: "running", spend: { cost_usd: 0.3 } }, { state: "done", spend: { cost_usd: 0.8 } }];
+    const asked: string[] = [];
+    const hub = async (path: string) => {
+      asked.push(path);
+      const a = answers.shift();
+      return a ? new Response(JSON.stringify(a), { status: 200 }) : new Response("{}", { status: 403 });
+    };
+    const row = async () => (await db().select().from(schema.hubRunSpend))[0]!;
+    expect(await row()).toMatchObject({ agent: COMPOSER_AGENT, costUsd: 0, settled: false });
+    await settleHubRuns(db(), hub, ids.campaign!);
+    expect(await row()).toMatchObject({ costUsd: 0.3, settled: false });
+    await settleHubRuns(db(), hub);
+    expect(await row()).toMatchObject({ costUsd: 0.8, settled: true });
+    await settleHubRuns(db(), hub);
+    expect(asked).toEqual(["/v1/projects/lumen-retail/runs/41", "/v1/projects/lumen-retail/runs/41"]);
+    expect(await spentIn(db(), { level: "connector", subject: "hub", period: "month" }, now())).toBe(0.8);
+    expect(await spentIn(db(), { level: "campaign", subject: ids.campaign!, period: "month" }, now())).toBe(0.8);
+
+    // A run the caller cannot read stays open, at the figure it had.
+    await recordSentRun(db(), { project: "lumen-retail", runId: 42, spaceId: ids.space!, campaignId: ids.campaign!, title: "Creative desk: execute", login: "linh.tran" });
+    await settleHubRuns(db(), hub, ids.campaign!);
+    const [open] = await db().select().from(schema.hubRunSpend).where(eq(schema.hubRunSpend.runId, 42));
+    expect(open).toMatchObject({ costUsd: 0, settled: false });
+  });
+
+  it("answers 404 to an overrun request that names a campaign that does not exist", async () => {
+    const { saveBudget } = await store();
+    const ask = await import("@/app/api/budgets/overruns/route");
+    await saveBudget(db(), boss, { level: "workspace", subject: "", period: "month", limitUsd: 5, thresholds: [100], atLimit: "ask" });
+    h.session = { token: "t", login: "linh.tran", admin: false, expiresAt: "" };
+    const res = await ask.POST(req("POST", "/api/budgets/overruns", { level: "workspace", period: "month", amountUsd: 3, reason: "launch week", campaignId: randomUUID() }));
+    expect(res.status).toBe(404);
+    expect(await db().select().from(schema.budgetOverruns)).toHaveLength(0);
   });
 });

@@ -31,7 +31,9 @@ export function LedgerTab({ period }: { period: Period }) {
     void load();
   }, [load]);
 
-  const shown = (data?.rows ?? []).reduce((n, r) => n + r.costUsd, 0);
+  // The totals count every row of the period; the list holds the newest of them.
+  const total = (data?.totals.connector ?? []).reduce((n, x) => n + x.costUsd, 0);
+  const rowsInPeriod = (data?.totals.connector ?? []).reduce((n, x) => n + x.calls + x.runs, 0);
 
   return (
     <div className="flex flex-col gap-3">
@@ -45,7 +47,7 @@ export function LedgerTab({ period }: { period: Period }) {
         </div>
         <span className="hidden flex-1 sm:block" />
         <Chip mono>
-          {t("bud.shown")} {money(shown, locale, 2)}
+          {t("bud.total")} {money(total, locale, 2)}
         </Chip>
         <a href={`/api/budgets/ledger?${query}&format=csv`} download className={buttonClass("ghost", "md", "min-h-11")}>
           {t("bud.exportCsv")}
@@ -89,6 +91,9 @@ export function LedgerTab({ period }: { period: Period }) {
         </ul>
         {data && data.rows.length === 0 && <p className="m-0 px-4 py-3 text-sm text-ink-2">{t("bud.ledNone")}</p>}
       </div>
+      {data && data.rows.length < rowsInPeriod && (
+        <p className="m-0 text-xs text-ink-2">{t("bud.ledCapped", { n: String(data.rows.length), total: String(rowsInPeriod) })}</p>
+      )}
       <p className="m-0 text-xs text-ink-3">{t("bud.ledNote")}</p>
 
       <section aria-labelledby="bud-totals" className="flex flex-col gap-3">

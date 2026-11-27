@@ -14,6 +14,8 @@ export interface NavItem {
   /** Shown to admins only: "hub" to the hub's admins (the connector keys and routing), "workspace" to the app's admins
    * too (the Access screen). */
   admin?: "hub" | "workspace";
+  /** Shown to whoever holds this permission of the access profiles (the Budgets screen). */
+  permission?: "budget";
 }
 
 export const NAV: readonly NavItem[] = [
@@ -26,7 +28,7 @@ export const NAV: readonly NavItem[] = [
   { id: "graph", labelKey: "nav.graph", href: "/graph", match: ["/graph"] },
   { id: "rules", labelKey: "nav.rules", href: "/rules", match: ["/rules"] },
   { id: "connectors", labelKey: "nav.connectors", href: "/connectors", match: ["/connectors"], admin: "hub" },
-  { id: "budgets", labelKey: "nav.budgets", href: "/budgets", match: ["/budgets"], admin: "workspace" },
+  { id: "budgets", labelKey: "nav.budgets", href: "/budgets", match: ["/budgets"], permission: "budget" },
   { id: "access", labelKey: "nav.access", href: "/access", match: ["/access"], admin: "workspace" },
   { id: "library", labelKey: "nav.library", href: "/library", match: ["/library", "/brand-brain", "/prompts", "/dashboard", "/review"] },
 ];
@@ -40,10 +42,13 @@ export const LIBRARY = [
   { href: "/library/drive", titleKey: "page.drive", bodyKey: "library.drive" },
 ] as const satisfies readonly { href: string; titleKey: MessageKey; bodyKey: MessageKey }[];
 
-/** The rail's items for this person: the admin items only for an admin of their kind. A hub admin is also an admin
- * of the app. */
-export function navFor(admin: boolean, hubAdmin = admin): readonly NavItem[] {
-  return NAV.filter((item) => !item.admin || (item.admin === "hub" ? hubAdmin : admin || hubAdmin));
+/** The rail's items for this person: the admin items only for an admin of their kind, a permission's item only for
+ * who holds it. A hub admin is also an admin of the app. */
+export function navFor(admin: boolean, hubAdmin = admin, holds: { budget?: boolean } = { budget: admin || hubAdmin }): readonly NavItem[] {
+  return NAV.filter(
+    (item) =>
+      (!item.admin || (item.admin === "hub" ? hubAdmin : admin || hubAdmin)) && (!item.permission || Boolean(holds[item.permission])),
+  );
 }
 
 export function activeNav(pathname: string): NavId | null {

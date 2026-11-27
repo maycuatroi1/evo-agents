@@ -12,7 +12,7 @@ import { bucket } from "@/lib/dam/bucket";
 import { memberIdOf } from "@/lib/connectors/http-api";
 import { emitInto, serviceDeps } from "@/lib/connectors/jobs";
 import { HUB_CONNECTOR } from "@/lib/budgets/model";
-import { pgBudgetGate } from "@/lib/budgets/store";
+import { pgBudgetGate, recordSentRun, settleHubRuns } from "@/lib/budgets/store";
 import { governedCall } from "@/lib/connectors/service";
 import { deskStoreFor } from "@/lib/thread/campaign";
 import { blockedEvents, displayName, recordSafely, sentEvents } from "@/lib/thread/record";
@@ -48,7 +48,9 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   const project = campaign.hubProject;
   const hub: HubCall = (path, init) => hubFetch(config().hubUrl, session.token, path, init);
   if (target !== "hub") return viaConnector(hub, target, text, { ...campaign, login: session.login }, format);
-  // A hub task run spends on the hub: the budgets that count the hub's runs answer before it is sent.
+  // A hub task run spends on the hub: the budgets that count the hub's runs answer before it is sent, with what the
+  // campaign's earlier sends spent read from the hub first.
+  await settleHubRuns(db(), hub, campaign.id).catch(() => undefined);
   const budget = await pgBudgetGate(db(), emitInto(db())).check(
     { spaceId: campaign.spaceId, campaignId: campaign.id, login: session.login, connector: HUB_CONNECTOR, agent: null },
     0,
@@ -76,8 +78,12 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
       await recordSafely(store, (cur) => blockedEvents(cur, step, target, out.inspection, by));
       return NextResponse.json({ error: "blocked by the DLP policy", inspection: out.inspection }, { status: 422 });
     }
-    const task = out.result.kind === "task" ? (out.result.task as { task_id?: unknown }) : null;
+    const task = out.result.kind === "task" ? (out.result.task as { task_id?: unknown; run_id?: unknown }) : null;
     const run = typeof task?.task_id === "number" ? task.task_id : null;
+    // The run is booked in the budgets' ledger at once; what it spends is read from the hub on the next sends.
+    if (typeof task?.run_id === "number") {
+      await recordSentRun(db(), { project, runId: task.run_id, spaceId: campaign.spaceId, campaignId: campaign.id, title: `Creative desk: ${step}`, login: session.login }).catch(() => undefined);
+    }
     let ref: string | null = null;
     await recordSafely(store, (cur, desk) => {
       const sent = sentEvents(cur, desk, { step, target, text, inspection: out.inspection, by, run, format });

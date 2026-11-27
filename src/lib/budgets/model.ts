@@ -207,21 +207,30 @@ const round6 = (n: number) => Math.round(n * 1e6) / 1e6;
 
 /** The ledger's rows summed by connector, agent, campaign or person, the most spent first. */
 export function groupLedger(rows: readonly LedgerRow[], by: LedgerGroup): LedgerTotal[] {
+  return mergeTotals(
+    rows.map((r) => {
+      const [key, label] =
+        by === "connector"
+          ? [r.connector, r.connector]
+          : by === "agent"
+            ? [r.agent ?? "", r.agent ?? "-"]
+            : by === "campaign"
+              ? [r.campaignId ?? "", r.campaign ?? "-"]
+              : [r.login ?? "", r.person ?? r.login ?? "-"];
+      return { key, label, calls: r.kind === "call" ? 1 : 0, runs: r.kind === "run" ? 1 : 0, costUsd: r.costUsd };
+    }),
+  );
+}
+
+/** Partial totals (one per row, or one per key of calls and of runs) added up by key, the most spent first. */
+export function mergeTotals(parts: Iterable<LedgerTotal>): LedgerTotal[] {
   const out = new Map<string, LedgerTotal>();
-  for (const r of rows) {
-    const [key, label] =
-      by === "connector"
-        ? [r.connector, r.connector]
-        : by === "agent"
-          ? [r.agent ?? "", r.agent ?? "-"]
-          : by === "campaign"
-            ? [r.campaignId ?? "", r.campaign ?? "-"]
-            : [r.login ?? "", r.person ?? r.login ?? "-"];
-    const cur = out.get(key) ?? { key, label, calls: 0, runs: 0, costUsd: 0 };
-    if (r.kind === "call") cur.calls += 1;
-    else cur.runs += 1;
-    cur.costUsd = round6(cur.costUsd + r.costUsd);
-    out.set(key, cur);
+  for (const p of parts) {
+    const cur = out.get(p.key) ?? { key: p.key, label: p.label, calls: 0, runs: 0, costUsd: 0 };
+    cur.calls += p.calls;
+    cur.runs += p.runs;
+    cur.costUsd = round6(cur.costUsd + p.costUsd);
+    out.set(p.key, cur);
   }
   return [...out.values()].sort((a, b) => b.costUsd - a.costUsd || a.label.localeCompare(b.label));
 }

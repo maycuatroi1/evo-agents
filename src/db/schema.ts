@@ -908,8 +908,11 @@ export const hubRunSpend = pgTable(
     title: text("title").notNull(),
     login: text("login"),
     costUsd: doublePrecision("cost_usd").notNull().default(0),
+    /** False while a run the composer sent goes on: its cost is read from the hub again until it ends. The crew's
+     * runs are kept up to date by the crew itself. */
+    settled: boolean("settled").notNull().default(true),
     createdAt: createdAt(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [primaryKey({ columns: [t.project, t.runId] }), index("hub_run_spend_created").on(t.createdAt)],
+  (t) => [primaryKey({ columns: [t.project, t.runId] }), index("hub_run_spend_created").on(t.createdAt), index("hub_run_spend_open").on(t.campaignId).where(sql`not ${t.settled}`)],
 );
