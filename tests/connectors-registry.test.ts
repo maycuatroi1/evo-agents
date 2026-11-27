@@ -11,8 +11,10 @@ import {
   HUB_CONNECTORS,
   ROUTE_SLOTS,
   servesCapability,
+  speaksVietnamese,
   type Connector,
 } from "@/lib/connectors/registry";
+import { estimateUsd } from "@/lib/connectors/service";
 import { sandboxResult } from "@/lib/connectors/sandbox";
 import { vaultFrom } from "@/lib/connectors/vault";
 
@@ -49,11 +51,12 @@ const deepseek = connectorById("deepseek")!;
 describe("the registry", () => {
   it("covers every capability, with the connectors of the brief", () => {
     const by = (cap: string) => CONNECTORS.filter((c) => c.capability === cap).map((c) => c.id);
-    expect(CAPABILITIES).toEqual(["language", "image", "video", "voice", "aggregator"]);
+    expect(CAPABILITIES).toEqual(["language", "image", "video", "voice", "music", "aggregator"]);
     expect(by("language")).toEqual(["openai", "claude", "gemini", "deepseek", "qwen", "kimi", "glm"]);
     expect(by("image")).toEqual(["firefly", "gptimage", "imagen", "flux"]);
     expect(by("video")).toEqual(["veo", "runway", "kling", "luma"]);
-    expect(by("voice")).toEqual(["elevenlabs", "fptai", "viettel"]);
+    expect(by("voice")).toEqual(["elevenlabs", "geminitts", "fptai", "viettel"]);
+    expect(by("music")).toEqual(["lyria"]);
     expect(by("aggregator")).toEqual(["fal", "replicate"]);
   });
 
@@ -85,10 +88,32 @@ describe("the registry", () => {
     expect(servesCapability(fal, "fal-ai/flux/dev", "image")).toBe(true);
     expect(servesCapability(fal, "fal-ai/flux/dev", "video")).toBe(false);
     expect(servesCapability(fal, "fal-ai/kling-video/v2.1/standard/text-to-video", "video")).toBe(true);
-    expect(servesCapability(connectorById("elevenlabs")!, "eleven_multilingual_v2", "voice")).toBe(true);
+    expect(servesCapability(connectorById("elevenlabs")!, "eleven_v4", "voice")).toBe(true);
+    expect(servesCapability(connectorById("lyria")!, "lyria-3.5", "music")).toBe(true);
+    expect(servesCapability(connectorById("lyria")!, "lyria-3.5", "voice")).toBe(false);
     expect(servesCapability(connectorById("openai")!, "oa/gpt-5", "language")).toBe(true);
     expect(servesCapability(connectorById("openai")!, "oa/gpt-5", "image")).toBe(false);
     expect(servesCapability(firefly, "no-such-model", "image")).toBe(false);
+  });
+
+  it("routes the voice-over to Gemini TTS first and ElevenLabs v4 second, and no default voice model lacks Vietnamese", () => {
+    const r = defaultRoute("producer.voice_over");
+    expect(r.primary).toEqual({ connector: "geminitts", model: "gemini-3.8-flash-tts" });
+    expect(r.fallback).toEqual({ connector: "elevenlabs", model: "eleven_v4" });
+    for (const t of [r.primary!, r.fallback!]) expect(speaksVietnamese(connectorById(t.connector)!, t.model)).toBe(true);
+    expect(speaksVietnamese(connectorById("elevenlabs")!, "eleven_multilingual_v2")).toBe(false);
+    for (const c of ADAPTER_CONNECTORS) if (c.capability === "voice") expect(c.models.some((m) => m.id === "eleven_multilingual_v2")).toBe(false);
+  });
+
+  it("routes music to the Lyria models", () => {
+    const r = defaultRoute("producer.music");
+    expect([r.primary?.model, r.fallback?.model]).toEqual(["lyria-3.5", "lyria-3-clip-preview"]);
+  });
+
+  it("estimates a voice call by its real characters", () => {
+    const target = { connector: "elevenlabs", model: "eleven_v4" };
+    expect(estimateUsd(target, { prompt: "x".repeat(500) })).toBe(0.09);
+    expect(estimateUsd(target, { prompt: "x".repeat(2500) })).toBe(0.45);
   });
 
   it("defaults the media routes to models that serve them", () => {

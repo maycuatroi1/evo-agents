@@ -132,3 +132,9 @@ export async function callBytes(
   }
   return { bytes: new Uint8Array(await res.arrayBuffer()), contentType: contentType || "application/octet-stream" };
 }
+
+/** The usage of a voice call: units are the characters read, the cost is the price per 1,000 of them times the
+ * share of 1,000 actually sent. */
+export function charUsage(chars: number, pricePerKchar: number): Usage {
+  return { units: chars, costUsd: Math.round((chars / 1000) * pricePerKchar * 10_000) / 10_000 };
+}
