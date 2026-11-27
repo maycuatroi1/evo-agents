@@ -273,19 +273,55 @@ describe("video adapters", () => {
 });
 
 describe("voice adapters", () => {
+  it("Gemini TTS: wraps the PCM answer in a WAV, picks the voice by name and prices the real characters", async () => {
+    const pcm = Buffer.from([1, 0, 2, 0, 3, 0]).toString("base64");
+    const { http, seen } = recorder(Response.json({ candidates: [{ content: { parts: [{ inlineData: { data: pcm, mimeType: "audio/L16;codec=pcm;rate=24000" } }] } }] }));
+    const text = "Xin chào các bạn";
+    const s = done(await ADAPTERS["gemini-tts"].submit({ model: "gemini-3.8-flash-tts", prompt: text, voice: "puck" }, ctxOf(http)));
+    expect(seen[0]!.url).toBe("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-tts:generateContent");
+    expect(headersOf(seen[0]!)["x-goog-api-key"]).toBe(FAKE);
+    const body = bodyOf(seen[0]!) as { contents: { parts: { text: string }[] }[]; generationConfig: { responseModalities: string[]; speechConfig: unknown } };
+    expect(body.contents[0]!.parts[0]!.text).toBe(text);
+    expect(body.generationConfig.responseModalities).toEqual(["AUDIO"]);
+    expect(body.generationConfig.speechConfig).toEqual({ voiceConfig: { prebuiltVoiceConfig: { voiceName: "Puck" } } });
+    const out = s.outputs[0]!;
+    expect(out).toMatchObject({ kind: "bytes", contentType: "audio/wav" });
+    const bytes = (out as { bytes: Uint8Array }).bytes;
+    expect(Buffer.from(bytes.slice(0, 4)).toString()).toBe("RIFF");
+    expect(bytes.length).toBe(44 + 6);
+    expect(s.usage).toEqual({ units: 16, costUsd: 0.0003 });
+  });
+
+  it("Gemini TTS: a voice it does not have falls back to Kore, an answer without audio is a failure", async () => {
+    const { http, seen } = recorder(Response.json({ candidates: [{ finishReason: "OTHER" }] }));
+    expect(failed(await ADAPTERS["gemini-tts"].submit({ model: "gemini-3.8-flash-tts", prompt: "x", voice: "warm, female, vi-VN" }, ctxOf(http))).error).toBe("Gemini TTS returned no audio (OTHER)");
+    expect(JSON.stringify(bodyOf(seen[0]!))).toContain('"voiceName":"Kore"');
+  });
+
+  it("Lyria: the clip comes back inline and costs its price per clip", async () => {
+    const { http, seen } = recorder(Response.json({ candidates: [{ content: { parts: [{ text: "ok" }, { inlineData: { data: Buffer.from("ID3").toString("base64"), mimeType: "audio/mpeg" } }] } }] }));
+    const s = done(await ADAPTERS.lyria.submit({ model: "lyria-3.5", prompt: "calm piano bed, 30 seconds" }, ctxOf(http)));
+    expect(seen[0]!.url).toBe("https://generativelanguage.googleapis.com/v1beta/models/lyria-3.5:generateContent");
+    expect(s.outputs[0]).toMatchObject({ kind: "bytes", contentType: "audio/mpeg" });
+    expect(s.usage).toEqual({ units: 1, costUsd: 0.08 });
+    const empty = recorder(Response.json({ candidates: [{ content: { parts: [{ text: "no" }] }, finishReason: "SAFETY" }] }));
+    expect(failed(await ADAPTERS.lyria.submit({ model: "lyria-3-clip-preview", prompt: "x" }, ctxOf(empty.http))).error).toBe("Lyria returned no audio (SAFETY)");
+  });
+
   it("ElevenLabs: the audio comes back in the body", async () => {
     const { http, seen } = recorder(new Response(new Uint8Array([73, 68, 51]), { headers: { "content-type": "audio/mpeg" } }));
-    const s = done(await ADAPTERS.elevenlabs.submit({ model: "eleven_multilingual_v2", prompt: "Xin chao" }, ctxOf(http)));
+    const s = done(await ADAPTERS.elevenlabs.submit({ model: "eleven_v4", prompt: "Xin chao" }, ctxOf(http)));
     expect(seen[0]!.url).toBe("https://api.elevenlabs.io/v1/text-to-speech/21m00Tcm4TlvDq8ikWAM?output_format=mp3_44100_128");
     expect(headersOf(seen[0]!)["xi-api-key"]).toBe(FAKE);
-    expect(bodyOf(seen[0]!)).toEqual({ text: "Xin chao", model_id: "eleven_multilingual_v2" });
+    expect(bodyOf(seen[0]!)).toEqual({ text: "Xin chao", model_id: "eleven_v4" });
     expect(s.outputs[0]).toMatchObject({ kind: "bytes", contentType: "audio/mpeg" });
-    expect(s.usage).toEqual({ units: 1, costUsd: 0.18 });
+    // 8 characters of 1,000 at 0.18 a thousand: the real length, not a whole thousand.
+    expect(s.usage).toEqual({ units: 8, costUsd: 0.0014 });
   });
 
   it("ElevenLabs: a JSON answer is a refusal, with the key stripped from its words", async () => {
     const { http } = recorder(Response.json({ detail: { status: "invalid_api_key" }, message: `key ${FAKE} is not valid` }, { status: 401 }));
-    const s = failed(await ADAPTERS.elevenlabs.submit({ model: "eleven_multilingual_v2", prompt: "x" }, ctxOf(http)));
+    const s = failed(await ADAPTERS.elevenlabs.submit({ model: "eleven_v4", prompt: "x" }, ctxOf(http)));
     expect(s.error).toBe("ElevenLabs answered 401: key [key] is not valid");
     expect(s.error).not.toContain(FAKE);
     expect(s.retryable).toBe(false);

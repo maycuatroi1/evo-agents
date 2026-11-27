@@ -430,7 +430,7 @@ describe("governedCall", () => {
   it("runs an admin's test call on its own target with no route", async () => {
     const { store, calls } = memoryStore();
     const { deps, events } = depsOf(store, {});
-    const r = await governedCall(deps, call({ slot: undefined, campaignId: null, target: { connector: "elevenlabs", model: "eleven_multilingual_v2" } }));
+    const r = await governedCall(deps, call({ slot: undefined, campaignId: null, target: { connector: "elevenlabs", model: "eleven_v4" } }));
     expect(r).toMatchObject({ status: "sandbox", target: { connector: "elevenlabs" } });
     expect(r.status === "sandbox" && r.url).toMatch(/\.mp3$/);
     expect(calls[0]).toMatchObject({ slot: null, campaignId: null });

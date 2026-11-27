@@ -21,7 +21,15 @@ export interface RenderShot {
   durationMs: number;
   source: Source;
   caption: string;
+  /** The source is a still image: it moves (a slow zoom or a pan, by turns) and fades in and out, instead of
+   * standing frozen. A clip is cut as it is. */
+  still?: boolean;
 }
+
+/** The longest fade of a still at either end of its shot, in ms. */
+export const STILL_FADE_MS = 300;
+/** How far a still's zoom or pan travels over its shot: 12% of the frame. */
+export const STILL_TRAVEL = 0.12;
 
 export interface RenderVoice {
   url: string;
@@ -100,7 +108,12 @@ export function validateSpec(raw: unknown, allowHost: (host: string) => boolean 
     else throw new SpecError(`shot ${i + 1} source is an address or a #rrggbb colour`);
     const caption = typeof s.caption === "string" ? s.caption : "";
     if (caption.length > 500) throw new SpecError(`shot ${i + 1} caption runs over 500 characters`);
-    return { durationMs, source, caption };
+    const shot: RenderShot = { durationMs, source, caption };
+    if (s.still !== undefined && s.still !== null) {
+      if (typeof s.still !== "boolean") throw new SpecError(`shot ${i + 1} still is true or false`);
+      if (s.still && "url" in source) shot.still = true;
+    }
+    return shot;
   });
   const total = shots.reduce((a, s) => a + s.durationMs, 0);
   if (total > RENDER_MAX_MS) throw new SpecError(`a cut runs at most ${RENDER_MAX_MS / 1000} s`);
@@ -183,7 +196,8 @@ export interface FfmpegPlan {
 }
 
 /** The ffmpeg command that cuts `spec` into an H.264/AAC MP4 at `workdir`/out.mp4. A shot from an address is scaled
- * to cover the frame and cropped, held on its last frame if it runs short; a shot with a colour is a stand-in of a
+ * to cover the frame and cropped, held on its last frame if it runs short (a still image moves and fades, see
+ * RenderShot.still); a shot with a colour is a stand-in of a
  * sandbox clip. Captions are burned in over their shot; the voice-over lines are mixed at their place and the music
  * bed is lowered under them on the same curve the preview draws. */
 export function ffmpegArgs(spec: RenderSpec, workdir: string, fontfile: string): FfmpegPlan {
@@ -200,7 +214,22 @@ export function ffmpegArgs(spec: RenderSpec, workdir: string, fontfile: string):
   const labels = spec.shots.map((s, i) => {
     const D = fix(s.durationMs / 1000);
     const k = input++;
-    if ("url" in s.source) {
+    if ("url" in s.source && s.still) {
+      // A still: looped into frames, moved by zoompan on a 2x canvas (a smooth move at whole pixels), and faded
+      // through black at both ends. Even shots zoom in slowly, odd shots pan across; the length is the shot's.
+      const frames = Math.max(1, Math.round((s.durationMs / 1000) * RENDER_FPS));
+      const f = fix(Math.min(STILL_FADE_MS, s.durationMs / 4) / 1000);
+      const move =
+        i % 2 === 0
+          ? `z='1+${STILL_TRAVEL}*on/${frames}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'`
+          : `z=${1 + STILL_TRAVEL}:x='(iw-iw/zoom)*on/${frames}':y='ih/2-(ih/zoom/2)'`;
+      args.push(...net, "-loop", "1", "-framerate", String(RENDER_FPS), "-t", D, "-i", s.source.url);
+      graph.push(
+        `[${k}:v]scale=${W * 2}:${H * 2}:force_original_aspect_ratio=increase,crop=${W * 2}:${H * 2},setsar=1,` +
+          `zoompan=${move}:d=1:s=${W}x${H}:fps=${RENDER_FPS},format=yuv420p,trim=duration=${D},setpts=PTS-STARTPTS,` +
+          `fade=t=in:st=0:d=${f},fade=t=out:st=${fix(s.durationMs / 1000 - Number(f))}:d=${f}[v${i}]`,
+      );
+    } else if ("url" in s.source) {
       args.push(...net, "-t", D, "-i", s.source.url);
       graph.push(
         `[${k}:v]scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},setsar=1,fps=${RENDER_FPS},format=yuv420p,` +

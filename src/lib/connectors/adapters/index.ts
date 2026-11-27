@@ -3,7 +3,8 @@ import { fal, replicate } from "./aggregators";
 import { firefly, flux, geminiImage, imagen, openaiImage } from "./image";
 import type { Adapter } from "./types";
 import { kling, luma, runway, veo } from "./video";
-import { elevenlabs, fptTts, viettelTts } from "./voice";
+import { lyria } from "./music";
+import { elevenlabs, fptTts, geminiTts, viettelTts } from "./voice";
 
 export * from "./types";
 
@@ -19,6 +20,8 @@ export const ADAPTERS: Record<AdapterId, Adapter> = {
   kling,
   luma,
   elevenlabs,
+  "gemini-tts": geminiTts,
+  lyria,
   "fpt-tts": fptTts,
   "viettel-tts": viettelTts,
   fal,

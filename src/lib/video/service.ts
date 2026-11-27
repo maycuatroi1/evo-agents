@@ -99,7 +99,7 @@ export async function askCrew(ctx: VideoContext, req: CrewRequest): Promise<Crew
   } else if (req.op === "replace") {
     results = [await ops.replace(timeline, { shotId: req.shotId, instruction: req.instruction, connector: req.connector })];
   } else {
-    results = [await ops.voice(timeline, { shotIds: req.shotIds, voice: req.voice ?? "warm, female, vi-VN", connector: req.connector })];
+    results = [await ops.voice(timeline, { shotIds: req.shotIds, voice: req.voice ?? "Kore", connector: req.connector })];
   }
 
   const blocked = results.reduce((a, r) => a + r.blocked.length, 0);
