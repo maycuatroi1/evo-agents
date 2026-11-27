@@ -56,6 +56,13 @@ const ICONS: Record<Exclude<NavId, "home">, ReactNode> = {
       <path d="M12 17v5" />
     </>
   ),
+  budgets: (
+    <>
+      <rect x="2" y="6" width="20" height="14" rx="2" />
+      <path d="M2 10h20M6 3h12" />
+      <path d="M16 15h2" />
+    </>
+  ),
   access: (
     <>
       <circle cx="9" cy="8" r="4" />
@@ -73,7 +80,7 @@ const ICONS: Record<Exclude<NavId, "home">, ReactNode> = {
 };
 
 /** The vertical rail of the frame; under 768 px it lies across the top. Each item names itself on hover and focus.
- * Admin items show to admins only: Connectors to the hub's, Access to the app's too. */
+ * Admin items show to admins only: Connectors to the hub's, Budgets and Access to the app's too. */
 export function Rail({ admin = false, hubAdmin = false }: { admin?: boolean; hubAdmin?: boolean }) {
   const t = useT();
   const active = activeNav(usePathname() ?? "/");

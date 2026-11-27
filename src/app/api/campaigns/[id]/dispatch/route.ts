@@ -10,7 +10,9 @@ import { guardCampaign } from "@/lib/guard";
 import { HubError, hubFetch } from "@/lib/hub";
 import { bucket } from "@/lib/dam/bucket";
 import { memberIdOf } from "@/lib/connectors/http-api";
-import { serviceDeps } from "@/lib/connectors/jobs";
+import { emitInto, serviceDeps } from "@/lib/connectors/jobs";
+import { HUB_CONNECTOR } from "@/lib/budgets/model";
+import { pgBudgetGate } from "@/lib/budgets/store";
 import { governedCall } from "@/lib/connectors/service";
 import { deskStoreFor } from "@/lib/thread/campaign";
 import { blockedEvents, displayName, recordSafely, sentEvents } from "@/lib/thread/record";
@@ -46,6 +48,12 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   const project = campaign.hubProject;
   const hub: HubCall = (path, init) => hubFetch(config().hubUrl, session.token, path, init);
   if (target !== "hub") return viaConnector(hub, target, text, { ...campaign, login: session.login }, format);
+  // A hub task run spends on the hub: the budgets that count the hub's runs answer before it is sent.
+  const budget = await pgBudgetGate(db(), emitInto(db())).check(
+    { spaceId: campaign.spaceId, campaignId: campaign.id, login: session.login, connector: HUB_CONNECTOR, agent: null },
+    0,
+  );
+  if (!budget.ok) return NextResponse.json({ error: budget.message, budget: { action: budget.action, requestId: budget.requestId } }, { status: 409 });
   const send = async (cleared: string) => {
     const res = await hub(`/v1/projects/${encodeURIComponent(project)}/task-runs`, {
       method: "POST",

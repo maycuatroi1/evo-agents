@@ -57,7 +57,7 @@ export function choose(route: Route, verdict: (t: RouteTarget) => GateResult): {
 }
 
 /** The refusals after which the fallback is tried: a provider error too, once the primary was called and failed. */
-export const FALLS_BACK: ReadonlySet<Refusal> = new Set<Refusal>(["disabled", "space_off", "not_approved", "level", "connector_cap", "agent_cap", "error"]);
+export const FALLS_BACK: ReadonlySet<Refusal> = new Set<Refusal>(["disabled", "space_off", "not_approved", "level", "connector_cap", "agent_cap", "budget", "error"]);
 
 /** A crew role's language models from the Routing table. `routed` says the table names a model for one of its tasks,
  * so an empty `models` means every routed model is refused now, not that the role keeps its own allowlist. */

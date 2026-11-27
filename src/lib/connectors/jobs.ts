@@ -14,6 +14,7 @@ import { governedCall, progressEvent, type ServiceDeps } from "./service";
 import { lockedAssetsOf } from "../rules/store";
 import { GENERATED_RIGHTS, type Provenance } from "../assets/rights";
 import { madeAssetFields, unusableAssets } from "../assets/store";
+import { pgBudgetGate } from "../budgets/store";
 import { OPEN, pgConnectorStore, tokenHash } from "./store";
 
 // The long jobs: video and long voice. A worker in each replica claims the jobs that are due (FOR UPDATE SKIP LOCKED,
@@ -115,7 +116,18 @@ export function emitInto(db: Db) {
 }
 
 export function serviceDeps(db: Db, bucket: () => Bucket, hub: HubCall | null, http: Http = fetch): ServiceDeps {
-  return { store: pgConnectorStore(db), hub, http, adapters: ADAPTERS, ingest: ingestInto(db, bucket, http), emit: emitInto(db), lockedAssets: (spaceId) => lockedAssetsOf(db, spaceId), unusableAssets: (spaceId, ids) => unusableAssets(db, spaceId, ids) };
+  const emit = emitInto(db);
+  return {
+    store: pgConnectorStore(db),
+    hub,
+    http,
+    adapters: ADAPTERS,
+    ingest: ingestInto(db, bucket, http),
+    emit,
+    lockedAssets: (spaceId) => lockedAssetsOf(db, spaceId),
+    unusableAssets: (spaceId, ids) => unusableAssets(db, spaceId, ids),
+    budgets: pgBudgetGate(db, emit),
+  };
 }
 
 type JobRow = typeof connectorJobs.$inferSelect;
@@ -215,6 +227,11 @@ export async function applyStep(deps: ServiceDeps, db: Db, job: JobRow, step: St
         return;
       }
       await tell({ job: job.id, connector: job.connector, model: job.model, status: "done", progress: 1, assets: assetIds });
+      // The job's cost is known now: the thresholds it made a budget reach.
+      const r = job.request as unknown as StoredRequest;
+      await deps.budgets
+        ?.spent({ spaceId: job.spaceId, campaignId: job.campaignId, login: r.login ?? null, connector: job.connector, agent: r.slot ?? null })
+        .catch((e) => console.error("budget alert", e));
       return;
     }
   }

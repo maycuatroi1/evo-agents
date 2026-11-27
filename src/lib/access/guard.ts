@@ -21,6 +21,16 @@ export async function guardWorkspaceAdmin(req: Request): Promise<AccessGuarded> 
   return { ok: true, session, actor: await actorOf(d, session.login, session.name) };
 }
 
+/** Signed in and same-origin on a write: a route then asks `refuseWithout` for the permission it needs. */
+export async function guardSignedIn(req: Request): Promise<AccessGuarded> {
+  const session = await currentSession();
+  if (!session) return { ok: false, response: NextResponse.json({ error: "not signed in" }, { status: 401 }) };
+  if (!SAFE_METHODS.has(req.method) && !sameOrigin(req)) {
+    return { ok: false, response: NextResponse.json({ error: "cross-origin write refused" }, { status: 403 }) };
+  }
+  return { ok: true, session, actor: await actorOf(db(), session.login, session.name) };
+}
+
 const CATEGORY: Record<Permission, AuditCategory> = { connector: "connector", video: "assets", skill: "access", rule: "access", budget: "budget" };
 const DOING: Record<Permission, string> = {
   connector: "permission.connector",

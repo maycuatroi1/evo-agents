@@ -11,7 +11,10 @@ import { loadPreset } from "../presets/loader";
 import { reviewOf } from "../review/store";
 import { crewOf, type CrewMember } from "./profiles";
 import type { CrewPreset } from "./roles";
-import { CrewRuntime, initialCrewInternal, initialCrewState, type CampaignFacts, type CrewInternal, type CrewState } from "./runtime";
+import { HUB_CONNECTOR } from "../budgets/model";
+import { pgBudgetGate, recordHubRun } from "../budgets/store";
+import { emitInto } from "../connectors/jobs";
+import { CrewRuntime, initialCrewInternal, initialCrewState, type CampaignFacts, type CrewBudget, type CrewInternal, type CrewState } from "./runtime";
 
 // The crew runtime of one campaign, wired to the app: its thread on Postgres, the campaign's facts from the
 // workspace's tables, and the hub as the signed-in person.
@@ -73,6 +76,22 @@ export function campaignFacts(db: Db, campaign: Campaign, hub: HubCall): Campaig
   };
 }
 
+/** The budgets the campaign's crew counts against: its hub runs are the "hub" connector's, each agent's by its handle. */
+export function crewBudget(db: Db, campaign: Campaign): CrewBudget {
+  const gate = pgBudgetGate(db, emitInto(db));
+  const scope = (agent: string | null, login: string | null) => ({ spaceId: campaign.spaceId, campaignId: campaign.id, login, connector: HUB_CONNECTOR, agent });
+  return {
+    check: async (by) => {
+      const v = await gate.check(scope(by.agent, by.login), 0);
+      return v.ok ? v : { ok: false, message: v.message };
+    },
+    record: async (run) => {
+      await recordHubRun(db, { project: campaign.hubProject ?? "", runId: run.runId, spaceId: campaign.spaceId, campaignId: campaign.id, agent: run.agent, title: run.title, login: run.login, costUsd: run.costUsd });
+      await gate.spent(scope(run.agent, run.login));
+    },
+  };
+}
+
 /** The campaign's thread, made on first use, and its runtime as the caller. */
 export async function crewRuntimeFor(db: Db, campaign: Campaign, hub: HubCall) {
   const { crew, capUsd } = await crewOfSpace(db, campaign.spaceId);
@@ -83,7 +102,7 @@ export async function crewRuntimeFor(db: Db, campaign: Campaign, hub: HubCall) {
     initialCrewInternal,
   );
   const store = pgThreadStore<CrewState, CrewInternal>(db, thread.id);
-  const runtime = new CrewRuntime({ store, hub, project: campaign.hubProject ?? "", crew, capUsd, facts: campaignFacts(db, campaign, hub) });
+  const runtime = new CrewRuntime({ store, hub, project: campaign.hubProject ?? "", crew, capUsd, budget: crewBudget(db, campaign), facts: campaignFacts(db, campaign, hub) });
   return { threadId: thread.id, runtime, store };
 }
 

@@ -7,6 +7,7 @@ import { sandboxResult } from "./sandbox";
 import { lockedAssetHit, type LockedAsset } from "../rules/model";
 import { redactPrompt, type Provenance } from "../assets/rights";
 import { assetIdInKey } from "../dam/s3";
+import type { BudgetGate } from "../budgets/store";
 import { adapterConnector, connectorById, estimateUsd, highestLevel, levelAtMost, type DataLevel, type Route, type RouteTarget } from "./registry";
 
 // The one way an agent, a test call or the composer calls an outside image, video or voice model. In order: the
@@ -89,6 +90,9 @@ export interface ServiceDeps {
   lockedAssets?(spaceId: string): Promise<LockedAsset[]>;
   /** The input assets whose usage rights ran out: none of them enters a flow. */
   unusableAssets?(spaceId: string, ids: string[]): Promise<{ id: string; name: string; reason: string }[]>;
+  /** The budgets every live call asks first, the connector's and the route's caps among them as two of their levels;
+   * without it the gate holds those two caps alone. */
+  budgets?: BudgetGate;
   now?: () => Date;
 }
 
@@ -159,8 +163,16 @@ export function progressEvent(value: { job: string; connector: string; model: st
   return { type: EventType.CUSTOM, name: "evo.connector_progress", value, timestamp: now } as AGUIEvent;
 }
 
-/** May `target` be called for this input now, and how. */
-export async function verdictFor(store: ConnectorStore, target: RouteTarget, i: { spaceId: string; level: DataLevel; prompt: string; durationS?: number }, route: Route, now: Date): Promise<GateResult> {
+/** May `target` be called for this input now, and how. With `capsAsBudgets` the caps are left to the budgets, which
+ * count them as the connector and agent levels. */
+export async function verdictFor(
+  store: ConnectorStore,
+  target: RouteTarget,
+  i: { spaceId: string; level: DataLevel; prompt: string; durationS?: number },
+  route: Route,
+  now: Date,
+  capsAsBudgets = false,
+): Promise<GateResult> {
   const c = connectorById(target.connector);
   if (!c) return { ok: false, reason: "no_route", message: `no connector ${target.connector}` };
   if (c.route !== "adapter" || !c.models.some((m) => m.id === target.model)) {
@@ -175,14 +187,14 @@ export async function verdictFor(store: ConnectorStore, target: RouteTarget, i: 
   ]);
   return gate({
     connector: c,
-    governance,
+    governance: capsAsBudgets ? { ...governance, monthlyCapUsd: null } : governance,
     hasKey,
     spaceEnabled,
     level: i.level,
     maxLevel: route.maxLevel,
     connectorSpentUsd,
     agentSpentUsd,
-    agentCapUsd: route.monthlyCapUsd,
+    agentCapUsd: capsAsBudgets ? null : route.monthlyCapUsd,
     estimateUsd: estimateUsd(target, i),
     now,
   });
@@ -299,10 +311,19 @@ export async function governedCall(deps: ServiceDeps, input: CallInput): Promise
   const ev = { spaceId: input.spaceId, level, prompt, durationS: extras.durationS };
 
   for (const target of targets) {
-    const verdict = await verdictFor(store, target, ev, route, now());
+    const verdict = await verdictFor(store, target, ev, route, now(), !!deps.budgets);
     if (!verdict.ok) {
       skipped.push({ target, reason: verdict.reason, message: verdict.message });
       continue;
+    }
+    // A live call spends: the budgets that count it answer first, blocked or held for an overrun approval.
+    const scope = { spaceId: input.spaceId, campaignId: input.campaignId ?? null, login: input.login, connector: target.connector, agent: input.slot ?? null };
+    if (verdict.mode === "live" && deps.budgets) {
+      const b = await deps.budgets.check(scope, estimateUsd(target, ev));
+      if (!b.ok) {
+        skipped.push({ target, reason: b.reason, message: b.message });
+        continue;
+      }
     }
     const fallbackFrom = skipped[0] ?? null;
     if (fallbackFrom && input.campaignId) await deps.emit(input.campaignId, [fallbackEvent(input.slot ?? null, fallbackFrom, target, now().getTime())]);
@@ -358,6 +379,7 @@ export async function governedCall(deps: ServiceDeps, input: CallInput): Promise
       if (input.campaignId) {
         await deps.emit(input.campaignId, [progressEvent({ job: jobId, connector: c.id, model: target.model, status: "running", progress: step.progress }, now().getTime())]);
       }
+      await budgetsSpent(deps, scope);
       return { status: "pending", callId: callId!, jobId, target, mode: "live", inspection, assetIds: [], text: null, url: null, costUsd: 0, fallbackFrom, skipped };
     }
     const assetIds = await deps.ingest(step.outputs, { spaceId: input.spaceId, memberId: input.memberId, name: `${c.id}-${target.model}`, provenance: provenanceOf(target, callId) });
@@ -368,6 +390,7 @@ export async function governedCall(deps: ServiceDeps, input: CallInput): Promise
       await store.settle(callId, jobId, { ...ok, assetIds });
       doneId = callId;
     } else doneId = await store.record({ ...base(target), ...ok, mode: "live", fallbackFrom: fromKey, assetIds });
+    await budgetsSpent(deps, scope);
     return { status: "ok", callId: doneId, jobId, target, mode: "live", inspection, assetIds, text: null, url: null, costUsd: step.usage.costUsd, fallbackFrom, skipped };
   }
 
@@ -378,4 +401,13 @@ export async function governedCall(deps: ServiceDeps, input: CallInput): Promise
     : null;
   if (input.campaignId && skipped[0]) await deps.emit(input.campaignId, [fallbackEvent(input.slot ?? null, skipped[skipped.length - 1]!, null, now().getTime())]);
   return { status: "refused", inspection, skipped, callId, message };
+}
+
+/** The thresholds a counted call made a budget reach; an alert that fails never fails the call it follows. */
+async function budgetsSpent(deps: ServiceDeps, scope: Parameters<BudgetGate["spent"]>[0]): Promise<void> {
+  try {
+    await deps.budgets?.spent(scope);
+  } catch (e) {
+    console.error("budget alert", e);
+  }
 }
