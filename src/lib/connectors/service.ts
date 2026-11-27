@@ -130,7 +130,8 @@ export function estimateUsd(target: RouteTarget, req: { prompt: string; duration
   const c = adapterConnector(target.connector);
   const m = c?.models.find((x) => x.id === target.model);
   if (!c || !m) return 0;
-  const units = c.unit === "second" ? (req.durationS ?? 8) : c.unit === "kchar" ? Math.max(1, Math.ceil(req.prompt.length / 1000)) : 1;
+  // A voice is priced by the characters it reads: 40 characters cost 0.04 of a thousand, not a whole one.
+  const units = c.unit === "second" ? (req.durationS ?? 8) : c.unit === "kchar" ? Array.from(req.prompt).length / 1000 : 1;
   return Math.round(units * m.price * 10_000) / 10_000;
 }
 

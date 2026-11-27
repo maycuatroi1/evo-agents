@@ -126,6 +126,7 @@ const GROUP_NOTE: Record<Capability, MessageKey> = {
   image: "conn.group.image",
   video: "conn.group.video",
   voice: "conn.group.voice",
+  music: "conn.group.music",
   aggregator: "conn.group.aggregator",
 };
 

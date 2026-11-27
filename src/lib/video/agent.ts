@@ -93,6 +93,8 @@ const OUTPUT: Record<MediaCapability, ConnectorModel["output"]> = { video: "vide
 /** The registry's connectors with a model of the capability, each with the model Video calls on it: the first. */
 export function connectorsOf(capability: MediaCapability): { id: string; label: string; model: string }[] {
   return ADAPTER_CONNECTORS.flatMap((c) => {
+    // A music connector has audio models too, but it does not read captions aloud.
+    if (capability === "voice" && c.capability === "music") return [];
     const m = c.models.find((x) => x.output === OUTPUT[capability]);
     return m ? [{ id: c.id, label: c.name, model: m.id }] : [];
   });
