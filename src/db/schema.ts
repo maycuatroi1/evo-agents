@@ -294,6 +294,9 @@ export const threads = pgTable("threads", {
   lastSeq: integer("last_seq").notNull().default(0),
   /** When a replica last read the hub's runs for this thread: one reads at a time, whoever watches. */
   syncedAt: timestamp("synced_at", { withTimezone: true }),
+  /** The hub session of whoever last started or resumed the crew, sealed under SESSION_KEY, with its end: the server
+   * follows the crew's hub runs as that person while nobody watches the thread (src/lib/crew/driver.ts). */
+  driver: jsonb("driver").$type<{ box: string; expiresAt: string } | null>(),
   createdAt: createdAt(),
 });
 

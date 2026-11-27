@@ -15,6 +15,7 @@ import type { CrewRole } from "@/lib/crew/roles";
 import { addressOf, agentDetail, crewSummary, crewTimeline, emptyFold, foldCrewEvent, ROLE_AGENT, type ChatItem, type CrewFold, type CrewSummary } from "@/lib/crew/timeline";
 import { AgentPanel } from "./AgentPanel";
 import { CrewBoard } from "./CrewBoard";
+import { streamWhileVisible } from "@/components/ui/visibleStream";
 import { clock, usd } from "./format";
 
 // The Crew screen of one campaign: the conversation with the Lead beside the crew's hourly timeline, and the panel of
@@ -39,26 +40,34 @@ export function CrewScreen({ id, sop, canAct, hubReady }: { id: string; sop: str
 
   useEffect(() => {
     let frame = 0;
-    const source = new EventSource(`/api/campaigns/${encodeURIComponent(id)}/thread/stream?after=0`);
-    source.onopen = () => setConnected(true);
-    source.onerror = () => setConnected(false);
-    source.onmessage = (m) => {
-      try {
-        foldCrewEvent(fold.current, JSON.parse(m.data) as AGUIEvent);
-      } catch {
-        return;
-      }
-      // Many events come at once on a replay: draw once a frame.
-      if (!frame)
-        frame = requestAnimationFrame(() => {
-          frame = 0;
-          setVersion((v) => v + 1);
-          setNow(Date.now());
-        });
-    };
+    let last = 0;
+    // A hidden tab lets go of its stream; shown again, it reads on after the last event it folded.
+    const close = streamWhileVisible(() => {
+      const source = new EventSource(`/api/campaigns/${encodeURIComponent(id)}/thread/stream?after=${last}`);
+      source.onopen = () => setConnected(true);
+      source.onerror = () => setConnected(false);
+      source.onmessage = (m) => {
+        const seq = Number(m.lastEventId) || 0;
+        if (seq && seq <= last) return;
+        try {
+          foldCrewEvent(fold.current, JSON.parse(m.data) as AGUIEvent);
+        } catch {
+          return;
+        }
+        if (seq) last = seq;
+        // Many events come at once on a replay: draw once a frame.
+        if (!frame)
+          frame = requestAnimationFrame(() => {
+            frame = 0;
+            setVersion((v) => v + 1);
+            setNow(Date.now());
+          });
+      };
+      return source;
+    });
     const tick = setInterval(() => setNow(Date.now()), TICK_MS);
     return () => {
-      source.close();
+      close();
       clearInterval(tick);
       if (frame) cancelAnimationFrame(frame);
     };

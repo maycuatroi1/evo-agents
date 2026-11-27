@@ -4,6 +4,7 @@ import { db } from "@/db/client";
 import { crewRuntimeFor } from "@/lib/crew/campaign";
 import { CrewError } from "@/lib/crew/runtime";
 import { guardCampaign } from "@/lib/guard";
+import { forgetDriver, rememberDriver } from "@/lib/crew/driver";
 import { hubAs } from "@/lib/hub-as";
 
 // The whole crew at once: `stop` cancels every hub run it has going and ends the run; `resume` starts the stopped
@@ -18,8 +19,16 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   if (!guard.campaign.hubProject) return NextResponse.json({ error: "this space has no hub project" }, { status: 409 });
   const { threadId, runtime, store } = await crewRuntimeFor(db(), guard.campaign, hubAs(guard.session.token));
   try {
-    if (parsed.data.action === "stop") return NextResponse.json({ threadId, ...(await runtime.stop()) });
-    if (parsed.data.action === "resume") return NextResponse.json({ threadId, ...(await runtime.resume()) });
+    if (parsed.data.action === "stop") {
+      const out = await runtime.stop();
+      await forgetDriver(db(), threadId);
+      return NextResponse.json({ threadId, ...out });
+    }
+    if (parsed.data.action === "resume") {
+      const out = await runtime.resume();
+      await rememberDriver(db(), threadId, guard.session);
+      return NextResponse.json({ threadId, ...out });
+    }
     await runtime.sync();
     return NextResponse.json({ threadId, status: (await store.read()).state.crew.status });
   } catch (e) {

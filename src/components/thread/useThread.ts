@@ -3,6 +3,7 @@
 import { EventType, type AGUIEvent } from "@ag-ui/core";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/components/create/api";
+import { streamWhileVisible } from "@/components/ui/visibleStream";
 import type { View } from "@/components/create/types";
 import { emptyThread, reduceThread, type SignoffSummary, type ThreadView } from "@/lib/thread/timeline";
 import type { Tier } from "@/lib/review/signoff";
@@ -21,27 +22,35 @@ export function useThread(campaign: string) {
   const [changed, setChanged] = useState(0);
   useEffect(() => {
     setView(emptyThread());
-    const source = new EventSource(`/api/campaigns/${campaign}/thread/stream?after=0`);
-    source.onopen = () => setLive(true);
-    source.onerror = () => setLive(false);
-    source.onmessage = (m: MessageEvent<string>) => {
-      let event: AGUIEvent;
-      try {
-        event = JSON.parse(m.data) as AGUIEvent;
-      } catch {
-        return;
-      }
-      const seq = Number(m.lastEventId) || 0;
-      setView((v) => (seq && seq <= v.seq ? v : reduceThread(v, seq, event)));
-      if (
-        (event.type === EventType.TOOL_CALL_START && DESK_TOOLS.has(event.toolCallName)) ||
-        event.type === EventType.STEP_FINISHED ||
-        event.type === EventType.RUN_FINISHED
-      ) {
-        setChanged((n) => n + 1);
-      }
-    };
-    return () => source.close();
+    let last = 0;
+    // A hidden tab lets go of its stream; shown again, it reads on after the last event it has.
+    return streamWhileVisible(
+      () => {
+        const source = new EventSource(`/api/campaigns/${campaign}/thread/stream?after=${last}`);
+        source.onopen = () => setLive(true);
+        source.onerror = () => setLive(false);
+        source.onmessage = (m: MessageEvent<string>) => {
+          let event: AGUIEvent;
+          try {
+            event = JSON.parse(m.data) as AGUIEvent;
+          } catch {
+            return;
+          }
+          const seq = Number(m.lastEventId) || 0;
+          if (seq > last) last = seq;
+          setView((v) => (seq && seq <= v.seq ? v : reduceThread(v, seq, event)));
+          if (
+            (event.type === EventType.TOOL_CALL_START && DESK_TOOLS.has(event.toolCallName)) ||
+            event.type === EventType.STEP_FINISHED ||
+            event.type === EventType.RUN_FINISHED
+          ) {
+            setChanged((n) => n + 1);
+          }
+        };
+        return source;
+      },
+      { onReopen: () => setChanged((n) => n + 1) },
+    );
   }, [campaign]);
   return { view, live, changed };
 }
