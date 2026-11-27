@@ -629,3 +629,17 @@ describe("the crew's cost cap, messages and trace", () => {
     expect(lead).toMatchObject({ costUsd: 0.25, durationMs: 90_000, toolCalls: 3 });
   });
 });
+
+describe("fitPrompt", () => {
+  it("shrinks a prompt of Vietnamese outputs under the hub's task size, and leaves a small one whole", async () => {
+    const { fitPrompt, MAX_PROMPT_BYTES } = await import("@/lib/crew/runtime");
+    const out = "Tuân thủ: cần đối chiếu thể lệ, điều kiện và hạn mức trước khi phát hành. ".repeat(400);
+    const build = (scale: number) => [1, 2, 3, 4].map((i) => `## Bước ${i}\n${out.slice(0, Math.floor(4000 * scale))}`).join("\n\n");
+    expect(Buffer.byteLength(build(1), "utf8")).toBeGreaterThan(16 * 1024);
+    const fitted = fitPrompt(build);
+    expect(Buffer.byteLength(fitted, "utf8")).toBeLessThanOrEqual(MAX_PROMPT_BYTES);
+    expect(fitted).toContain("## Bước 4");
+    expect(fitPrompt(() => "ngắn")).toBe("ngắn");
+    expect(Buffer.byteLength(fitPrompt(() => "ư".repeat(20000)), "utf8")).toBeLessThanOrEqual(MAX_PROMPT_BYTES);
+  });
+});
