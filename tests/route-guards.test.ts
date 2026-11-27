@@ -106,6 +106,12 @@ describe("routes check the session first", () => {
     ["budgets/ledger", () => import("@/app/api/budgets/ledger/route").then((m) => m.GET(get()))],
     ["budgets/overruns", () => import("@/app/api/budgets/overruns/route").then((m) => m.POST(post()))],
     ["budgets/overruns/[id]", () => import("@/app/api/budgets/overruns/[id]/route").then((m) => m.POST(post(), ctx({ id })))],
+    ["spaces/[slug]/skills GET", () => import("@/app/api/spaces/[slug]/skills/route").then((m) => m.GET(get(), ctx({ slug: "lumen" })))],
+    ["spaces/[slug]/skills POST", () => import("@/app/api/spaces/[slug]/skills/route").then((m) => m.POST(post(), ctx({ slug: "lumen" })))],
+    ["spaces/[slug]/skills/drafts POST", () => import("@/app/api/spaces/[slug]/skills/drafts/route").then((m) => m.POST(post(), ctx({ slug: "lumen" })))],
+    ["skills/[id] GET", () => import("@/app/api/skills/[id]/route").then((m) => m.GET(get(), ctx({ id })))],
+    ["skills/[id] POST", () => import("@/app/api/skills/[id]/route").then((m) => m.POST(post(), ctx({ id })))],
+    ["skill-sources/[id] POST", () => import("@/app/api/skill-sources/[id]/route").then((m) => m.POST(post(), ctx({ id })))],
   ])("%s answers 401 without reading the database", async (_name, call) => {
     const res = await call();
     expect(res.status).toBe(401);

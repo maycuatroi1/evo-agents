@@ -22,6 +22,11 @@ import type { RouteTarget } from "../lib/connectors/registry";
 import type { AssetOrigin, Provenance } from "../lib/assets/rights";
 import type { DriveProvider, DriveScope } from "../lib/drive/model";
 import type { AtLimit, BudgetLevel, Period } from "../lib/budgets/model";
+import type { ComplianceResult } from "../lib/skills/compliance";
+import type { EvalRun } from "../lib/skills/evals";
+import type { Category, SkillFile } from "../lib/skills/format";
+import type { SkillStatus, SourceKind, VersionOrigin, VersionStatus } from "../lib/skills/model";
+import type { CrewRole } from "../lib/crew/roles";
 import type { Check, DryOutcome, DryRun, OnViolation, RuleKind, RuleScope, RuleStatus, RuleSubtype, RuleTranslationRun } from "../lib/rules/model";
 
 // Every table below the brand space carries space_id: access is granted per space through space_members, so a
@@ -915,4 +920,75 @@ export const hubRunSpend = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.project, t.runId] }), index("hub_run_spend_created").on(t.createdAt), index("hub_run_spend_open").on(t.campaignId).where(sql`not ${t.settled}`)],
+);
+
+// The crew's skills of a brand space (src/lib/skills). A source is where skills come from: a Git URL pinned to a tag
+// or a commit, an uploaded package, or the workspace's own authoring tab. Each skill keeps its versions; Compliance's
+// review and the evals' results are stored with the version, and the one that went live is the one the hub has.
+export const skillSources = pgTable(
+  "skill_sources",
+  {
+    id: id(),
+    spaceId: uuid("space_id").notNull().references(() => spaces.id, { onDelete: "cascade" }),
+    kind: text("kind").$type<SourceKind>().notNull(),
+    label: text("label").notNull(),
+    url: text("url"),
+    ref: text("ref"),
+    commit: text("commit"),
+    /** The newest release tag above `ref` the last check found, or null. */
+    upstream: jsonb("upstream").$type<{ tag: string; commit: string; checkedAt: string } | null>(),
+    createdBy: uuid("created_by").notNull().references(() => members.id),
+    createdAt: createdAt(),
+  },
+  (t) => [index("skill_sources_space").on(t.spaceId)],
+);
+
+export const skills = pgTable(
+  "skills",
+  {
+    id: id(),
+    spaceId: uuid("space_id").notNull().references(() => spaces.id, { onDelete: "cascade" }),
+    sourceId: uuid("source_id").notNull().references(() => skillSources.id, { onDelete: "cascade" }),
+    /** The folder of the skill in its source: "" for the top. */
+    dir: text("dir").notNull().default(""),
+    name: text("name").notNull(),
+    description: text("description").notNull(),
+    category: text("category").$type<Category>().notNull().default("other"),
+    status: text("status").$type<SkillStatus>().notNull().default("in_review"),
+    liveVersionId: uuid("live_version_id"),
+    agents: jsonb("agents").$type<CrewRole[]>().notNull().default([]),
+    createdAt: createdAt(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("skills_space_name").on(t.spaceId, sql`lower(${t.name})`), index("skills_source").on(t.sourceId)],
+);
+
+export const skillVersions = pgTable(
+  "skill_versions",
+  {
+    id: id(),
+    skillId: uuid("skill_id").notNull().references(() => skills.id, { onDelete: "cascade" }),
+    version: text("version"),
+    origin: text("origin").$type<VersionOrigin>().notNull(),
+    status: text("status").$type<VersionStatus>().notNull(),
+    ref: text("ref"),
+    commit: text("commit"),
+    /** The files as the source gave them. */
+    files: jsonb("files").$type<SkillFile[]>().notNull(),
+    /** The files after Compliance's review: what the evals run and the hub gets. */
+    reviewed: jsonb("reviewed").$type<SkillFile[] | null>(),
+    compliance: jsonb("compliance").$type<Omit<ComplianceResult, "files"> | null>(),
+    evals: jsonb("evals").$type<EvalRun | null>(),
+    trial: jsonb("trial").$type<{ taskId: string | null; state: string; brief: string; agent: CrewRole; output: string | null; error: string | null } | null>(),
+    hub: jsonb("hub").$type<{ version: number; sha256: string } | null>(),
+    note: text("note"),
+    authorId: uuid("author_id").references(() => members.id),
+    diffReviewedBy: uuid("diff_reviewed_by").references(() => members.id),
+    diffReviewedAt: timestamp("diff_reviewed_at", { withTimezone: true }),
+    approvedBy: uuid("approved_by").references(() => members.id),
+    approvedAt: timestamp("approved_at", { withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("skill_versions_skill").on(t.skillId, t.createdAt)],
 );

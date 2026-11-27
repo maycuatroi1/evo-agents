@@ -58,6 +58,12 @@ export function toolEvent(t: Translate, it: Tool): AgentEvent {
       return { ...base, summary: t("event.planned", { n: Array.isArray(a.tasks) ? a.tasks.length : Array.isArray(r.tasks) ? r.tasks.length : 0 }) };
     case "angle_gate":
       return { ...base, result: r.passed === false ? t("event.under") : undefined, resultTone: r.passed === false ? "warn" : "ok" };
+    case "skill_read": {
+      // The hub's tool for a skill's files: the line names the skill and the file the agent read, so a reviewer of
+      // the thread sees which skills an agent used.
+      const file = str(a.file);
+      return { ...base, tool: "skill", summary: t("event.skill", { name: str(a.skill) ?? "?" }), result: file && file !== "SKILL.md" ? file : undefined, resultTone: "neutral" };
+    }
     case "dlp_inspect": {
       const f = findings(t, r.findings);
       return { ...base, summary: f || t("dlp.clean"), result: r.blocked ? t("event.blocked") : undefined, resultTone: r.blocked ? "bad" : "neutral" };

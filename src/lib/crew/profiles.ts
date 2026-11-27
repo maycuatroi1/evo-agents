@@ -28,8 +28,9 @@ export interface CrewMember extends HubAgent {
 const closed = { mode: "allowlist" as const, allow: [] as string[] };
 const all = { mode: "all" as const, allow: [] as string[] };
 
-/** The six members of a space's crew, from the role defaults and the preset. */
-export function crewOf(space: { slug: string; name: string }, preset?: CrewPreset): CrewMember[] {
+/** The six members of a space's crew, from the role defaults and the preset. `skills` names the skills each role may
+ * use: the space's skills that are on, live on the hub and assigned to it (src/lib/skills). */
+export function crewOf(space: { slug: string; name: string }, preset?: CrewPreset, skills?: Partial<Record<CrewRole, string[]>>): CrewMember[] {
   return CREW_ROLES.map((role) => {
     const base = ROLE_DEFAULTS[role];
     const over = { ...preset?.roles?.[role], ...preset?.brands?.[space.slug]?.roles?.[role] };
@@ -37,10 +38,10 @@ export function crewOf(space: { slug: string; name: string }, preset?: CrewPrese
     const models = over.models ?? preset?.models ?? [];
     const permissions: Permissions = {
       // A crew agent leases no secret but the provider accounts of its routed models (set when the Routing table is
-      // applied), takes no skill pack, runs on no worker and on no other project.
+      // applied), takes no skill but the ones assigned to it, runs on no worker and on no other project.
       credential: closed,
       tool: { mode: "allowlist", allow: tools },
-      skill: closed,
+      skill: { mode: "allowlist", allow: [...(skills?.[role] ?? [])].sort() },
       worker: closed,
       project: closed,
       model: models.length ? { mode: "allowlist", allow: models } : all,

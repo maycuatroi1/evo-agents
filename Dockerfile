@@ -24,7 +24,8 @@ CMD ["sh", "-c", "pnpm migrate && if [ -n \"$PRESET\" ]; then pnpm seed \"$PRESE
 FROM node:22-alpine AS app
 WORKDIR /app
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 HOSTNAME=0.0.0.0 PORT=3000
-RUN addgroup -S app && adduser -S app -G app
+# git: a Git source of skills is cloned at its pinned tag or commit (src/lib/skills/git.ts).
+RUN apk add --no-cache git && addgroup -S app && adduser -S app -G app
 COPY --from=build --chown=app:app /src/.next/standalone ./
 COPY --from=build --chown=app:app /src/.next/static ./.next/static
 USER app

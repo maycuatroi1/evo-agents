@@ -113,6 +113,18 @@ Execute.
   the captions through the voice connector, each prompt after the hub's DLP inspection. Export MP4 hands the cut to
   the `render` service (`render/server.ts`, ffmpeg), which reads and writes the bucket on presigned URLs; the MP4
   becomes a new asset of the space.
+- **Skills for the crew** (`/skills`, `src/lib/skills`, `src/components/skills`): Agent Skills the crew may use.
+  A source is a Git repository pinned to a tag or a commit (an https host on `SKILL_GIT_HOSTS`, comma separated;
+  GitHub, GitLab and Codeberg when unset) or an uploaded `.tar.gz` or `.zip` for a network without outbound access.
+  Compliance reviews each skill: it refuses scripts, binaries, outbound tools and credential requests, strips what
+  breaks the workspace rules, and adds `.agents/product-marketing.md`, `.agents/brand.md` and
+  `references/workspace-rules.md` from the brand brain and the rules. The evals run on the hub, graded by
+  `SKILL_GRADER_MODEL` (the hub's default when unset); a skill goes on only when its score reaches
+  `SKILL_EVAL_THRESHOLD` (0.8 when unset). A skill that is on is published to the space's hub project and named in
+  the skill axis of each crew agent it is assigned to. A newer upstream tag stays pinned until its diff is reviewed
+  and its evals pass. The authoring tab drafts a skill (by the Curator, from the review history, or blank), tries it
+  on a brief, sends it to Compliance and the evals, and a Creative Director approves it. The thread names the skill
+  an agent read.
 - **Events**: `GET /api/spaces/[slug]/events` streams the hub's webhook events of the space's own hub project, with
   their ids only.
 
