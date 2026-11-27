@@ -15,7 +15,8 @@ import { AgentEventsSwitch } from "../ui/Switch";
 import { ThreadList, type ThreadGroup } from "../ui/ThreadList";
 import { ArtifactPane, type ArtifactTab } from "./ArtifactPane";
 import { ScoreEditor } from "./cards";
-import { crewStatusLabel, sopLabel, stepLabel } from "./labels";
+import { crewStatusLabel, formatLabel, sopLabel, stepLabel } from "./labels";
+import { PANE_RAIL, PaneHandle, PaneRail, usePane } from "./PaneSplit";
 import { ThreadLog } from "./ThreadLog";
 import { atLeast, signoffSummary, useCampaign, useThread } from "./useThread";
 import { ApprovalCard, DlpBlockCard, GateCard, SendCard, SignoffCard, type Draft } from "./Waiting";
@@ -66,6 +67,8 @@ export function Desk({ campaign, mode, groups }: { campaign: string; mode: "desk
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [tab, setTab] = useState<ArtifactTab | null>(null);
+  // The artifact pane's width and fold, per mode: the Execute pane starts wider.
+  const pane = usePane(mode === "execute" ? "ws.desk.pane.execute" : "ws.desk.pane", mode === "execute" ? 600 : 440);
   const counter = useRef(0);
 
   useEffect(() => {
@@ -206,13 +209,16 @@ export function Desk({ campaign, mode, groups }: { campaign: string; mode: "desk
     );
 
   return (
-    <div className={`grid min-h-[calc(100dvh-57px)] grid-cols-1 ${execute ? "lg:grid-cols-[minmax(0,1fr)_minmax(0,600px)]" : "lg:grid-cols-[248px_minmax(0,1fr)_minmax(0,440px)]"}`}>
+    <div
+      style={{ ["--pane" as string]: `${pane.collapsed ? PANE_RAIL : pane.width}px` }}
+      className={`grid min-h-[calc(100dvh-57px)] grid-cols-1 lg:min-h-0 lg:flex-1 lg:grid-rows-[minmax(0,1fr)] ${execute ? "lg:grid-cols-[minmax(0,1fr)_var(--pane)]" : "lg:grid-cols-[248px_minmax(0,1fr)_var(--pane)]"}`}
+    >
       {!execute && (
-        <div className="hidden border-r border-line lg:block">
+        <div className="hidden border-r border-line lg:block lg:min-h-0 lg:overflow-y-auto">
           <ThreadList groups={groups} current={campaign} newHref="/create" />
         </div>
       )}
-      <section aria-labelledby="desk-title" className="flex min-w-0 flex-col border-line lg:border-r">
+      <section aria-labelledby="desk-title" className="flex min-w-0 flex-col border-line lg:min-h-0 lg:border-r">
         <header className="flex flex-col gap-2 border-b border-line px-4 py-3 md:px-6">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             <h1 id="desk-title" className="m-0 min-w-0 flex-1 truncate text-base font-semibold">
@@ -247,7 +253,7 @@ export function Desk({ campaign, mode, groups }: { campaign: string; mode: "desk
             </Link>
           </div>
         </header>
-        <div className="flex-1 overflow-y-auto px-4 py-5 md:px-6">
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-5 md:px-6">
           <ThreadLog
             view={view}
             events={events}
@@ -341,7 +347,13 @@ export function Desk({ campaign, mode, groups }: { campaign: string; mode: "desk
           />
         </div>
       </section>
-      <div className="min-w-0 px-4 py-5 md:px-6">
+      <div className="relative flex min-w-0 flex-col lg:min-h-0">
+        {pane.collapsed ? (
+          <PaneRail label={t("artifact.expand")} current={current.kind === "step" ? stepLabel(t, current.step) : formatLabel(t, current.format)} onExpand={() => pane.update({ collapsed: false })} />
+        ) : (
+          <PaneHandle width={pane.width} onWidth={(w) => pane.update({ width: w })} onNudge={pane.nudge} onReset={pane.reset} label={t("artifact.resize")} />
+        )}
+        <div className={`min-w-0 px-4 py-5 md:px-6 lg:min-h-0 lg:flex-1 lg:overflow-y-auto ${pane.collapsed ? "lg:hidden" : ""}`}>
         <ArtifactPane
           campaign={campaign}
           formats={formats.length ? formats : FORMATS.map((f) => f.key)}
@@ -356,7 +368,9 @@ export function Desk({ campaign, mode, groups }: { campaign: string; mode: "desk
           tab={current}
           onTab={setTab}
           onChange={() => void reload()}
+          onCollapse={() => pane.update({ collapsed: true })}
         />
+        </div>
       </div>
     </div>
   );

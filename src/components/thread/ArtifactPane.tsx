@@ -13,6 +13,7 @@ import { PaperLabel } from "../ui/ArtifactFrame";
 import { Button } from "../ui/Button";
 import { useT } from "../ui/PrefsProvider";
 import { formatLabel, stepLabel } from "./labels";
+import { PanelIcon, paneButton } from "./PaneSplit";
 
 // The live artifact at the right of the thread: the steps' documents (the brief, research, empathy and the angle)
 // and each format of the SOP once the angle passes, with its versions, its pins (by coordinates on a frame, by
@@ -50,6 +51,8 @@ interface Props {
   tab: ArtifactTab;
   onTab: (tab: ArtifactTab) => void;
   onChange: () => void;
+  /** Fold the pane to a rail (wide screens). */
+  onCollapse?: () => void;
 }
 
 function TabButton({ on, locked, onClick, children, id }: { on: boolean; locked?: boolean; onClick: () => void; children: string; id: string }) {
@@ -95,7 +98,8 @@ export function ArtifactPane(p: Props) {
 
   return (
     <aside aria-label={t("artifact.label")} className="flex min-w-0 flex-col gap-3">
-      <div role="tablist" aria-label={t("artifact.tabs")} onKeyDown={onKey} className="flex items-center gap-1 overflow-x-auto pb-1">
+      <div className="flex items-start gap-1">
+      <div role="tablist" aria-label={t("artifact.tabs")} onKeyDown={onKey} className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto pb-1">
         {tabs.map((x, i) => (
           <TabButton
             key={x.kind === "step" ? x.step : x.format}
@@ -107,6 +111,12 @@ export function ArtifactPane(p: Props) {
             {x.kind === "step" ? stepLabel(t, x.step) : formatLabel(t, x.format)}
           </TabButton>
         ))}
+      </div>
+      {p.onCollapse && (
+        <button type="button" onClick={p.onCollapse} aria-label={t("artifact.collapse")} title={t("artifact.collapse")} aria-expanded className={`${paneButton} hidden lg:inline-flex`}>
+          <PanelIcon open={false} />
+        </button>
+      )}
       </div>
       <div role="tabpanel" aria-labelledby={`${id}-tab-${current}`}>
         {p.tab.kind === "step" ? (

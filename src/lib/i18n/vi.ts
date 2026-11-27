@@ -72,6 +72,9 @@ export const vi = {
   "events.by": "bởi {agent}",
   "waiting.title": "Đang chờ bạn",
   "artifact.label": "Artifact",
+  "artifact.collapse": "Thu gọn panel",
+  "artifact.expand": "Mở rộng panel",
+  "artifact.resize": "Kéo hoặc dùng phím mũi tên để đổi độ rộng panel",
   "artifact.version": "Phiên bản {n}",
 
   "nav.connectors": "Connector",

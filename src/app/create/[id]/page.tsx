@@ -14,7 +14,7 @@ export default async function DeskPage({ params }: { params: Promise<{ id: strin
   if (!session) redirect("/");
   const [{ id }, inbox, { t }] = await Promise.all([params, inboxOf(db(), session.login), serverPrefs()]);
   return (
-    <Frame bleed>
+    <Frame bleed fill>
       <Desk campaign={id} mode="desk" groups={threadGroups(t, inbox.threads)} />
     </Frame>
   );

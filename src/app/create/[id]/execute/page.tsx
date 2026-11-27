@@ -10,7 +10,7 @@ export default async function ExecutePage({ params }: { params: Promise<{ id: st
   const session = await currentSession();
   if (!session) redirect("/");
   return (
-    <Frame bleed>
+    <Frame bleed fill>
       <Desk campaign={(await params).id} mode="execute" groups={[]} />
     </Frame>
   );
