@@ -81,6 +81,14 @@ Execute.
   version opens the next round and puts an approved or returned campaign back in review. The DLP gate reads the
   hub's last inspection of the live versions' text: a signature, or "Run the DLP check", asks the hub again, and a
   view of the page asks nothing.
+- **Brand locks and rules** (`/rules`, `src/lib/rules`): locks (logo, palette, type), rules (safe area, banned
+  content) and banned claims of a space, each written in plain words, Vietnamese or English, with the assets it keeps.
+  Brand Guardian turns the words into checks as a hub task run (`/v1/projects/{p}/task-runs`), or in a sandbox when
+  the space has no hub project, and dry-runs them on the 20 latest versions. A rule binds only once a Creative
+  Director approves it. An active rule's violation fails the banned-terms gate and names the rule, so a violating
+  version cannot pass sign-off; image checks are governed connector calls. A governed call whose prompt, image or
+  input assets carry a locked asset is refused before the DLP step (`locked_asset`). The library filters by kind,
+  scope, block or warn, status and blocks in the last 30 days.
 - **Curator** (`/curator`, `src/lib/curator`): a crew agent (profile `<space>-curator`, made by `pnpm crew:sync`)
   that reads the space's history each cycle: review pins, return reasons, and the crew threads' events (people's
   messages to agents, brain checks that flagged an output, DLP blocks, outputs the approval sent back). It groups what
@@ -105,6 +113,18 @@ Execute.
   the captions through the voice connector, each prompt after the hub's DLP inspection. Export MP4 hands the cut to
   the `render` service (`render/server.ts`, ffmpeg), which reads and writes the bucket on presigned URLs; the MP4
   becomes a new asset of the space.
+- **Skills for the crew** (`/skills`, `src/lib/skills`, `src/components/skills`): Agent Skills the crew may use.
+  A source is a Git repository pinned to a tag or a commit (an https host on `SKILL_GIT_HOSTS`, comma separated;
+  GitHub, GitLab and Codeberg when unset) or an uploaded `.tar.gz` or `.zip` for a network without outbound access.
+  Compliance reviews each skill: it refuses scripts, binaries, outbound tools and credential requests, strips what
+  breaks the workspace rules, and adds `.agents/product-marketing.md`, `.agents/brand.md` and
+  `references/workspace-rules.md` from the brand brain and the rules. The evals run on the hub, graded by
+  `SKILL_GRADER_MODEL` (the hub's default when unset); a skill goes on only when its score reaches
+  `SKILL_EVAL_THRESHOLD` (0.8 when unset). A skill that is on is published to the space's hub project and named in
+  the skill axis of each crew agent it is assigned to. A newer upstream tag stays pinned until its diff is reviewed
+  and its evals pass. The authoring tab drafts a skill (by the Curator, from the review history, or blank), tries it
+  on a brief, sends it to Compliance and the evals, and a Creative Director approves it. The thread names the skill
+  an agent read.
 - **Events**: `GET /api/spaces/[slug]/events` streams the hub's webhook events of the space's own hub project, with
   their ids only.
 

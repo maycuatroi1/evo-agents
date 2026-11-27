@@ -6,15 +6,15 @@
 // each crew agent's profile uses. Every other connector is an adapter in this app, one per provider API, with its key
 // sealed in the app's database.
 
-export const CAPABILITIES = ["language", "image", "video", "voice", "aggregator"] as const;
+export const CAPABILITIES = ["language", "image", "video", "voice", "music", "aggregator"] as const;
 export type Capability = (typeof CAPABILITIES)[number];
 
 /** Where a connector's provider processes the data it is sent. */
 export const REGIONS = ["US", "EU", "SG", "CN", "VN"] as const;
 export type Region = (typeof REGIONS)[number];
 
-/** How a connector is priced, for the cap: per image, per second of video, per 1,000 characters, per call or per
- * second of compute. Language models are priced and capped by the hub. */
+/** How a connector is priced, for the cap: per image, per second of video, per 1,000 characters (counted by the real
+ * length of the text, never rounded up per call), per call or per second of compute. Language models are priced and capped by the hub. */
 export type PriceUnit = "token" | "image" | "second" | "kchar" | "call" | "compute_second";
 
 /** The adapter modules, one per provider API (adapters/index.ts). */
@@ -29,6 +29,8 @@ export const ADAPTER_IDS = [
   "kling",
   "luma",
   "elevenlabs",
+  "gemini-tts",
+  "lyria",
   "fpt-tts",
   "viettel-tts",
   "fal",
@@ -45,6 +47,8 @@ export interface ConnectorModel {
   output: "image" | "video" | "audio";
   /** Estimated USD per unit, the cap's estimate before the call; the call records what it cost. */
   price: number;
+  /** BCP 47 languages a voice model reads aloud; a voice route's default never points at a model without "vi". */
+  languages?: readonly string[];
 }
 
 /** A field of a connector's credential: most take one API key, Adobe takes a client id and secret, Kling an access
@@ -166,17 +170,33 @@ export const CONNECTORS: readonly Connector[] = [
   {
     id: "elevenlabs", name: "ElevenLabs", mark: "EL", capability: "voice", route: "adapter", region: "EU", unit: "kchar", regionGate: false, long: false, webhook: false,
     terms: "https://elevenlabs.io/terms-of-use", keyFields: apiKey,
-    models: [{ id: "eleven_multilingual_v2", label: "Multilingual v2", adapter: "elevenlabs", output: "audio", price: 0.18 }],
+    // eleven_multilingual_v2 has no Vietnamese; eleven_v4 does.
+    models: [{ id: "eleven_v4", label: "Eleven v4", adapter: "elevenlabs", output: "audio", price: 0.18, languages: ["vi", "en"] }],
+  },
+  {
+    id: "geminitts", name: "Gemini TTS", mark: "GT", capability: "voice", route: "adapter", region: "SG", unit: "kchar", regionGate: false, long: false, webhook: false,
+    terms: "https://ai.google.dev/gemini-api/terms", keyFields: apiKey,
+    models: [{ id: "gemini-3.8-flash-tts", label: "Gemini 3.8 Flash TTS", adapter: "gemini-tts", output: "audio", price: 0.02, languages: ["vi", "en"] }],
   },
   {
     id: "fptai", name: "FPT.AI TTS", mark: "FP", capability: "voice", route: "adapter", region: "VN", unit: "kchar", regionGate: false, long: true, webhook: false,
     terms: "https://fpt.ai/terms-of-use", keyFields: apiKey,
-    models: [{ id: "tts-v5", label: "Text to speech v5", adapter: "fpt-tts", output: "audio", price: 0.01 }],
+    models: [{ id: "tts-v5", label: "Text to speech v5", adapter: "fpt-tts", output: "audio", price: 0.01, languages: ["vi"] }],
   },
   {
     id: "viettel", name: "Viettel AI TTS", mark: "VT", capability: "voice", route: "adapter", region: "VN", unit: "kchar", regionGate: false, long: false, webhook: false,
     terms: "https://viettelai.vn/dieu-khoan-su-dung", keyFields: [{ name: "token", label: "API token" }],
-    models: [{ id: "speech_synthesis", label: "Speech synthesis", adapter: "viettel-tts", output: "audio", price: 0.01 }],
+    models: [{ id: "speech_synthesis", label: "Speech synthesis", adapter: "viettel-tts", output: "audio", price: 0.01, languages: ["vi"] }],
+  },
+
+  // Music: Lyria, priced per clip.
+  {
+    id: "lyria", name: "Google Lyria", mark: "LY", capability: "music", route: "adapter", region: "SG", unit: "call", regionGate: false, long: false, webhook: false,
+    terms: "https://ai.google.dev/gemini-api/terms", keyFields: apiKey,
+    models: [
+      { id: "lyria-3.5", label: "Lyria 3.5", adapter: "lyria", output: "audio", price: 0.08 },
+      { id: "lyria-3-clip-preview", label: "Lyria 3 Clip (preview)", adapter: "lyria", output: "audio", price: 0.04 },
+    ],
   },
 
   // Aggregators: one key reaches many models, and the aggregator is one more data processor to approve.
@@ -205,6 +225,16 @@ export function connectorById(id: string): Connector | undefined {
 export function adapterConnector(id: string): AdapterConnector | undefined {
   const c = connectorById(id);
   return c?.route === "adapter" ? c : undefined;
+}
+
+/** What one call is expected to cost, in USD, from the model's list price and the connector's unit. */
+export function estimateUsd(target: RouteTarget, req: { prompt: string; durationS?: number }): number {
+  const c = adapterConnector(target.connector);
+  const m = c?.models.find((x) => x.id === target.model);
+  if (!c || !m) return 0;
+  // A voice is priced by the characters it reads: 40 characters cost 0.04 of a thousand, not a whole one.
+  const units = c.unit === "second" ? (req.durationS ?? 8) : c.unit === "kchar" ? Array.from(req.prompt).length / 1000 : 1;
+  return Math.round(units * m.price * 10_000) / 10_000;
 }
 
 export const ADAPTER_CONNECTORS = CONNECTORS.filter((c): c is AdapterConnector => c.route === "adapter");
@@ -262,6 +292,7 @@ export const ROUTE_SLOTS: readonly RouteSlot[] = [
   { id: "visual.key_visual", agent: "visual", task: "key_visual", capability: "image" },
   { id: "visual.video_shot", agent: "visual", task: "video_shot", capability: "video" },
   { id: "producer.voice_over", agent: "producer", task: "voice_over", capability: "voice" },
+  { id: "producer.music", agent: "producer", task: "music", capability: "music" },
   { id: "graph.answer", agent: "graph", task: "answer", capability: "language" },
   { id: "curator.findings", agent: "curator", task: "findings", capability: "language" },
 ];
@@ -275,11 +306,18 @@ export function slotById(id: string): RouteSlot | undefined {
 export const DEFAULT_ROUTES: Record<string, Omit<Route, "slot">> = {
   "visual.key_visual": { primary: { connector: "firefly", model: "image4_standard" }, fallback: { connector: "gptimage", model: "gpt-image-2" }, maxLevel: "internal", monthlyCapUsd: 800 },
   "visual.video_shot": { primary: { connector: "veo", model: "veo-3.0-generate-001" }, fallback: { connector: "runway", model: "veo3.1_fast" }, maxLevel: "internal", monthlyCapUsd: 1200 },
-  "producer.voice_over": { primary: { connector: "fptai", model: "tts-v5" }, fallback: { connector: "elevenlabs", model: "eleven_multilingual_v2" }, maxLevel: "public", monthlyCapUsd: 150 },
+  "producer.voice_over": { primary: { connector: "geminitts", model: "gemini-3.8-flash-tts" }, fallback: { connector: "elevenlabs", model: "eleven_v4" }, maxLevel: "public", monthlyCapUsd: 150 },
+  "producer.music": { primary: { connector: "lyria", model: "lyria-3.5" }, fallback: { connector: "lyria", model: "lyria-3-clip-preview" }, maxLevel: "public", monthlyCapUsd: 100 },
 };
 
 export function defaultRoute(slot: string): Route {
   return { slot, primary: null, fallback: null, maxLevel: "internal", monthlyCapUsd: null, ...DEFAULT_ROUTES[slot] };
+}
+
+/** Whether a connector's model of `capability` reads Vietnamese: voice models list their languages; other models have
+ * nothing to read. */
+export function speaksVietnamese(c: Connector, model: string): boolean {
+  return c.route === "adapter" && (c.models.find((x) => x.id === model)?.languages ?? []).includes("vi");
 }
 
 /** The capability an adapter model serves a slot with: an aggregator's model counts as what it outputs. */
@@ -287,6 +325,8 @@ export function servesCapability(c: Connector, model: string, capability: RouteS
   if (c.route === "hub") return capability === "language" && model.length > 0;
   const m = c.models.find((x) => x.id === model);
   if (!m) return false;
-  const out = { image: "image", video: "video", voice: "audio", language: null }[capability];
+  const out = { image: "image", video: "video", voice: "audio", music: "audio", language: null }[capability];
+  // Voice and music both output audio: a music connector does not serve a voice slot, nor the reverse.
+  if ((capability === "voice" || capability === "music") && c.capability !== capability && c.capability !== "aggregator") return false;
   return m.output === out;
 }

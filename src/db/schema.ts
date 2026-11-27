@@ -19,6 +19,15 @@ import type { Applied, CuratorStep, CycleStatus, Pattern, Proposal, ReadStats, R
 import type { DlpCheck } from "../lib/review/dlp-check";
 import type { Approval } from "../lib/connectors/governance";
 import type { RouteTarget } from "../lib/connectors/registry";
+import type { AssetOrigin, Provenance } from "../lib/assets/rights";
+import type { DriveProvider, DriveScope } from "../lib/drive/model";
+import type { AtLimit, BudgetLevel, Period } from "../lib/budgets/model";
+import type { ComplianceResult } from "../lib/skills/compliance";
+import type { EvalRun } from "../lib/skills/evals";
+import type { Category, SkillFile } from "../lib/skills/format";
+import type { SkillStatus, SourceKind, VersionOrigin, VersionStatus } from "../lib/skills/model";
+import type { CrewRole } from "../lib/crew/roles";
+import type { Check, DryOutcome, DryRun, OnViolation, RuleKind, RuleScope, RuleStatus, RuleSubtype, RuleTranslationRun } from "../lib/rules/model";
 
 // Every table below the brand space carries space_id: access is granted per space through space_members, so a
 // person sees the campaigns, assets and knowledge of the spaces they belong to and of no other.
@@ -33,10 +42,23 @@ export const pinKind = pgEnum("pin_kind", ["frame", "timecode"]);
 export const approvalTier = pgEnum("approval_tier", ["team_lead", "creative_director", "cmo"]);
 export const decision = pgEnum("decision", ["approved", "changes_requested"]);
 
+export const workspaceRole = pgEnum("workspace_role", ["admin", "author", "reader"]);
+export const memberStatus = pgEnum("member_status", ["active", "invited", "deactivated"]);
+
 export const members = pgTable("members", {
   id: id(),
   hubLogin: text("hub_login").notNull().unique(),
   displayName: text("display_name").notNull(),
+  /** The role in the whole workspace, on top of the role in each brand space: a reader writes in no space. */
+  workspaceRole: workspaceRole("workspace_role").notNull().default("author"),
+  status: memberStatus("status").notNull().default("active"),
+  /** "sso" when the role follows the IdP groups at each sign-in, "invite" when an admin set it by hand. */
+  source: text("source").$type<"sso" | "invite">().notNull().default("sso"),
+  email: text("email"),
+  /** The IdP groups of the last sign-in, as the claim gave them. */
+  ssoGroups: jsonb("sso_groups").$type<string[]>().notNull().default([]),
+  lastSignInAt: timestamp("last_sign_in_at", { withTimezone: true }),
+  deactivatedAt: timestamp("deactivated_at", { withTimezone: true }),
   createdAt: createdAt(),
 });
 
@@ -71,6 +93,8 @@ export const spaceMembers = pgTable(
     memberId: uuid("member_id").notNull().references(() => members.id, { onDelete: "cascade" }),
     role: spaceRole("role").notNull().default("member"),
     teamSlug: text("team_slug"),
+    /** Given by an IdP group mapping at sign-in, and taken back at the sign-in that no longer carries the group. */
+    viaSso: boolean("via_sso").notNull().default(false),
   },
   (t) => [primaryKey({ columns: [t.spaceId, t.memberId] })],
 );
@@ -183,8 +207,44 @@ export const assets = pgTable(
     uploadId: text("upload_id"),
     createdBy: uuid("created_by").notNull().references(() => members.id),
     createdAt: createdAt(),
+    /** Where the file came from: uploaded by a person, made by a connector call, or copied from a company drive. */
+    origin: text("origin").$type<AssetOrigin>().notNull().default("upload"),
+    tags: jsonb("tags").$type<string[]>().notNull().default([]),
+    // The usage rights (src/lib/assets/rights.ts): no licence is no rights set; a licence without an expiry is
+    // perpetual. An asset whose rights are not set or ran out enters no flow and no new version.
+    licence: text("licence"),
+    rightsExpiresAt: timestamp("rights_expires_at", { withTimezone: true }),
+    channels: jsonb("channels").$type<string[]>().notNull().default([]),
+    regions: jsonb("regions").$type<string[]>().notNull().default([]),
+    rightsSetBy: text("rights_set_by"),
+    rightsSetAt: timestamp("rights_set_at", { withTimezone: true }),
+    /** How a generated or imported asset was made: the flow, node, model and redacted prompt, or the source drive. */
+    provenance: jsonb("provenance").$type<Provenance | null>(),
   },
   (t) => [index("assets_space").on(t.spaceId)],
+);
+
+/** A named set of a space's assets; an asset may be in several. */
+export const assetCollections = pgTable(
+  "asset_collections",
+  {
+    id: id(),
+    spaceId: uuid("space_id").notNull().references(() => spaces.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    createdBy: text("created_by").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("asset_collections_space_name").on(t.spaceId, t.name)],
+);
+
+export const assetCollectionItems = pgTable(
+  "asset_collection_items",
+  {
+    collectionId: uuid("collection_id").notNull().references(() => assetCollections.id, { onDelete: "cascade" }),
+    assetId: uuid("asset_id").notNull().references(() => assets.id, { onDelete: "cascade" }),
+    addedAt: timestamp("added_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.collectionId, t.assetId] }), index("asset_collection_items_asset").on(t.assetId)],
 );
 
 export const deliverableVersions = pgTable(
@@ -279,6 +339,54 @@ export const curatorCycles = pgTable(
     // One open cycle per space: two captures at once would apply the same notes twice.
     uniqueIndex("curator_cycles_one_open").on(t.spaceId).where(sql`${t.status} = 'open'`),
   ],
+);
+
+// Brand locks and rules (src/lib/rules/model.ts): the words as written, Brand Guardian's translation into checks and
+// its dry run, and who approved it. Only an active rule binds the review and the connector calls.
+export const brandRules = pgTable(
+  "brand_rules",
+  {
+    id: id(),
+    spaceId: uuid("space_id").notNull().references(() => spaces.id, { onDelete: "cascade" }),
+    kind: text("kind").$type<RuleKind>().notNull(),
+    subtype: text("subtype").$type<RuleSubtype>().notNull(),
+    title: text("title").notNull(),
+    text: text("text").notNull(),
+    scope: jsonb("scope").$type<RuleScope[]>().notNull().default(["all"]),
+    onViolation: text("on_violation").$type<OnViolation>().notNull().default("block"),
+    status: text("status").$type<RuleStatus>().notNull().default("translating"),
+    checks: jsonb("checks").$type<Check[]>().notNull().default([]),
+    assetIds: jsonb("asset_ids").$type<string[]>().notNull().default([]),
+    translation: jsonb("translation").$type<RuleTranslationRun | null>(),
+    dryRun: jsonb("dry_run").$type<DryRun | null>(),
+    createdBy: uuid("created_by").notNull().references(() => members.id),
+    approvedBy: uuid("approved_by").references(() => members.id),
+    approvedAt: timestamp("approved_at", { withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("brand_rules_space").on(t.spaceId)],
+);
+
+// What a rule found on a version, one row per source: `review` is what the review found, kept for the 30-day count;
+// `image` is an image check's verdict, asked as a governed call that runs Brand Guardian on the hub, with its task run
+// while it has not answered.
+export const brandRuleHits = pgTable(
+  "brand_rule_hits",
+  {
+    id: id(),
+    ruleId: uuid("rule_id").notNull().references(() => brandRules.id, { onDelete: "cascade" }),
+    versionId: uuid("version_id").notNull().references(() => deliverableVersions.id, { onDelete: "cascade" }),
+    campaignId: uuid("campaign_id").notNull().references(() => campaigns.id, { onDelete: "cascade" }),
+    source: text("source").$type<"review" | "image">().notNull().default("review"),
+    outcome: text("outcome").$type<DryOutcome>().notNull(),
+    detail: text("detail"),
+    /** An image check's governed call and the hub task run it started. */
+    callId: uuid("call_id"),
+    taskId: text("task_id"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("brand_rule_hits_rule").on(t.ruleId, t.createdAt), uniqueIndex("brand_rule_hits_once").on(t.ruleId, t.versionId, t.source)],
 );
 
 // The agentic runtime: one thread per campaign, its AG-UI events kept in order for audit and replay. `last_seq` is
@@ -522,3 +630,365 @@ export const spacesRelations = relations(spaces, ({ many }) => ({
   campaigns: many(campaigns),
   assets: many(assets),
 }));
+
+// Access admin (the Access screen). A permission resolves from the person's override, then their workspace role,
+// then the account default, then the built-in default of src/lib/access/model.ts: `subject` is "" for the account,
+// the role for a role, the member's id for a person.
+export const permissionLevel = pgEnum("permission_level", ["account", "role", "user"]);
+
+export const permissionSettings = pgTable(
+  "permission_settings",
+  {
+    level: permissionLevel("level").notNull(),
+    subject: text("subject").notNull(),
+    permission: text("permission").notNull(),
+    allowed: boolean("allowed").notNull(),
+    updatedBy: text("updated_by").notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.level, t.subject, t.permission] })],
+);
+
+/** An IdP group claim mapped to a workspace role and, optionally, a role in one brand space. */
+export const ssoGroupMappings = pgTable(
+  "sso_group_mappings",
+  {
+    id: id(),
+    claim: text("claim").notNull(),
+    workspaceRole: workspaceRole("workspace_role").notNull(),
+    spaceId: uuid("space_id").references(() => spaces.id, { onDelete: "cascade" }),
+    spaceRole: spaceRole("space_role"),
+    createdBy: text("created_by").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("sso_group_mappings_claim_space").on(t.claim, sql`coalesce(${t.spaceId}::text, '')`)],
+);
+
+/** What was moved when a person was deactivated, so a reactivation within 30 days can move it back. */
+export const deactivations = pgTable(
+  "deactivations",
+  {
+    id: id(),
+    memberId: uuid("member_id").notNull().references(() => members.id),
+    heirId: uuid("heir_id").notNull().references(() => members.id),
+    moved: jsonb("moved").$type<{ assets: string[]; campaigns: string[]; cuts: string[] }>().notNull(),
+    keepName: boolean("keep_name").notNull(),
+    formerName: text("former_name").notNull(),
+    undoneAt: timestamp("undone_at", { withTimezone: true }),
+    createdBy: text("created_by").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("deactivations_member").on(t.memberId)],
+);
+
+/** The audit log: rows are only ever added; the migration refuses UPDATE and DELETE on the table. The actor's name is
+ * copied in, so the log reads the same after a person is renamed or deactivated. */
+export const auditLog = pgTable(
+  "audit_log",
+  {
+    id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+    at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+    actorLogin: text("actor_login").notNull(),
+    actorName: text("actor_name").notNull(),
+    category: text("category").$type<"access" | "assets" | "budget" | "connector">().notNull(),
+    action: text("action").notNull(),
+    target: text("target").notNull(),
+    result: text("result").$type<"ok" | "warn" | "bad">().notNull(),
+    detail: jsonb("detail").$type<Record<string, unknown>>().notNull().default({}),
+  },
+  (t) => [index("audit_log_at").on(t.at), index("audit_log_category_at").on(t.category, t.at)],
+);
+
+/** A campaign's Flow: the node graph of its canvas. A change counts a revision; a run reads the graph of one. */
+export const flows = pgTable("flows", {
+  id: id(),
+  campaignId: uuid("campaign_id").notNull().unique().references(() => campaigns.id, { onDelete: "cascade" }),
+  spaceId: uuid("space_id").notNull().references(() => spaces.id, { onDelete: "cascade" }),
+  graph: jsonb("graph").$type<Record<string, unknown>>().notNull(),
+  revision: integer("revision").notNull().default(0),
+  createdBy: uuid("created_by").notNull().references(() => members.id),
+  createdAt: createdAt(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** One run of a Flow: each node's result, what the run was expected to cost and what its calls cost. */
+export const flowRuns = pgTable(
+  "flow_runs",
+  {
+    id: id(),
+    flowId: uuid("flow_id").notNull().references(() => flows.id, { onDelete: "cascade" }),
+    revision: integer("revision").notNull(),
+    status: text("status").$type<"running" | "done" | "blocked" | "pending" | "failed">().notNull().default("running"),
+    estimateUsd: doublePrecision("estimate_usd").notNull().default(0),
+    costUsd: doublePrecision("cost_usd").notNull().default(0),
+    nodes: jsonb("nodes").$type<Record<string, unknown>>().notNull().default({}),
+    made: jsonb("made").$type<string[]>().notNull().default([]),
+    startedBy: uuid("started_by").notNull().references(() => members.id),
+    createdAt: createdAt(),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+  },
+  (t) => [index("flow_runs_flow").on(t.flowId, t.createdAt)],
+);
+
+/** What a crew agent proposed on the canvas: shown dashed until the person adds it or drops it. */
+export const flowProposals = pgTable(
+  "flow_proposals",
+  {
+    id: id(),
+    flowId: uuid("flow_id").notNull().references(() => flows.id, { onDelete: "cascade" }),
+    agent: text("agent").notNull(),
+    message: text("message").notNull(),
+    ops: jsonb("ops").$type<Record<string, unknown>>().notNull(),
+    status: text("status").$type<"open" | "accepted" | "dropped">().notNull().default("open"),
+    createdBy: uuid("created_by").notNull().references(() => members.id),
+    decidedBy: uuid("decided_by").references(() => members.id),
+    createdAt: createdAt(),
+    decidedAt: timestamp("decided_at", { withTimezone: true }),
+  },
+  (t) => [index("flow_proposals_flow").on(t.flowId, t.status)],
+);
+
+// The Drive (src/lib/drive): folders of a brand space, optionally of one of its campaigns, holding files whose bytes
+// are assets; each save or restore is a new version, nothing is overwritten. An imported file is a read-only copy of
+// a file of a company drive: an import only ever reads its source.
+export const driveImports = pgTable(
+  "drive_imports",
+  {
+    id: id(),
+    spaceId: uuid("space_id").notNull().references(() => spaces.id, { onDelete: "cascade" }),
+    provider: text("provider").$type<DriveProvider>().notNull(),
+    name: text("name").notNull(),
+    /** Where in the source: a SharePoint site and library, a Google shared drive folder, an S3 bucket and prefix. */
+    scope: jsonb("scope").$type<DriveScope>().notNull(),
+    /** The read-only credential, sealed by the connectors' vault; never sent back to a browser. */
+    credential: jsonb("credential").$type<{ box: string; masterId: string } | null>(),
+    status: text("status").$type<"connected" | "needs_sign_in" | "error">().notNull().default("connected"),
+    everyHours: integer("every_hours").notNull().default(24),
+    lastSyncAt: timestamp("last_sync_at", { withTimezone: true }),
+    lastError: text("last_error"),
+    /** Set while a pass runs: a second pass of the same import, from "Sync now" or another replica, is refused. */
+    runningSince: timestamp("running_since", { withTimezone: true }),
+    items: integer("items").notNull().default(0),
+    createdBy: text("created_by").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("drive_imports_space").on(t.spaceId)],
+);
+
+export const driveFolders = pgTable(
+  "drive_folders",
+  {
+    id: id(),
+    spaceId: uuid("space_id").notNull().references(() => spaces.id, { onDelete: "cascade" }),
+    campaignId: uuid("campaign_id").references(() => campaigns.id, { onDelete: "set null" }),
+    parentId: uuid("parent_id"),
+    name: text("name").notNull(),
+    /** The import that fills it: its files are read-only copies. */
+    importId: uuid("import_id").references(() => driveImports.id, { onDelete: "set null" }),
+    createdBy: text("created_by").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("drive_folders_space").on(t.spaceId),
+    uniqueIndex("drive_folders_name").on(t.spaceId, sql`coalesce(${t.parentId}::text, '')`, t.name),
+  ],
+);
+
+export const driveFiles = pgTable(
+  "drive_files",
+  {
+    id: id(),
+    spaceId: uuid("space_id").notNull().references(() => spaces.id, { onDelete: "cascade" }),
+    folderId: uuid("folder_id").notNull().references(() => driveFolders.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    source: text("source").$type<"upload" | "generated" | DriveProvider>().notNull().default("upload"),
+    importId: uuid("import_id").references(() => driveImports.id, { onDelete: "set null" }),
+    /** The file's id in its source and the tag of the content last copied. */
+    externalId: text("external_id"),
+    externalTag: text("external_tag"),
+    externalPath: text("external_path"),
+    readOnly: boolean("read_only").notNull().default(false),
+    currentVersion: integer("current_version").notNull().default(1),
+    createdBy: uuid("created_by").references(() => members.id),
+    createdAt: createdAt(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("drive_files_folder").on(t.folderId, t.updatedAt),
+    uniqueIndex("drive_files_external").on(t.importId, t.externalId).where(sql`${t.externalId} is not null`),
+  ],
+);
+
+export const driveFileVersions = pgTable(
+  "drive_file_versions",
+  {
+    id: id(),
+    fileId: uuid("file_id").notNull().references(() => driveFiles.id, { onDelete: "cascade" }),
+    version: integer("version").notNull(),
+    assetId: uuid("asset_id").notNull().references(() => assets.id),
+    note: text("note"),
+    /** The version a restore copied. */
+    restoredFrom: integer("restored_from"),
+    createdBy: uuid("created_by").references(() => members.id),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("drive_file_versions_file_version").on(t.fileId, t.version)],
+);
+
+// Budgets (the Budgets screen, src/lib/budgets). A budget is a limit on one level and subject per period; the monthly
+// caps of connectors and routes stay in connector_settings and connector_routes and are the monthly budgets of the
+// connector and agent levels, so a row here for those keeps only their thresholds and their rule at the limit.
+export const budgets = pgTable(
+  "budgets",
+  {
+    id: id(),
+    level: text("level").$type<BudgetLevel>().notNull(),
+    subject: text("subject").notNull(),
+    period: text("period").$type<Period>().notNull(),
+    limitUsd: doublePrecision("limit_usd").notNull(),
+    thresholds: jsonb("thresholds").$type<number[]>().notNull().default([50, 80, 100]),
+    atLimit: text("at_limit").$type<AtLimit>().notNull().default("block"),
+    updatedBy: text("updated_by").notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("budgets_level_subject_period").on(t.level, t.subject, t.period)],
+);
+
+/** A request to spend past a budget's limit in one period: filed by a spend the budget holds, or by a person; an
+ * approval raises the limit by `amount_usd` until the period ends. One open request per budget and period. */
+export const budgetOverruns = pgTable(
+  "budget_overruns",
+  {
+    id: id(),
+    level: text("level").$type<BudgetLevel>().notNull(),
+    subject: text("subject").notNull(),
+    period: text("period").$type<Period>().notNull(),
+    periodStart: timestamp("period_start", { withTimezone: true }).notNull(),
+    amountUsd: doublePrecision("amount_usd").notNull(),
+    reason: text("reason").notNull(),
+    campaignId: uuid("campaign_id").references(() => campaigns.id, { onDelete: "set null" }),
+    requestedBy: text("requested_by").notNull(),
+    status: text("status").$type<"open" | "approved" | "declined">().notNull().default("open"),
+    decidedBy: text("decided_by"),
+    decidedAt: timestamp("decided_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("budget_overruns_budget").on(t.level, t.subject, t.period, t.periodStart),
+    uniqueIndex("budget_overruns_one_open").on(t.level, t.subject, t.period, t.periodStart).where(sql`status = 'open'`),
+  ],
+);
+
+/** A threshold a budget reached in a period: written once, it is the alert of the Budgets screen and of the thread. */
+export const budgetAlerts = pgTable(
+  "budget_alerts",
+  {
+    id: id(),
+    level: text("level").$type<BudgetLevel>().notNull(),
+    subject: text("subject").notNull(),
+    period: text("period").$type<Period>().notNull(),
+    periodStart: timestamp("period_start", { withTimezone: true }).notNull(),
+    threshold: integer("threshold").notNull(),
+    spentUsd: doublePrecision("spent_usd").notNull(),
+    limitUsd: doublePrecision("limit_usd").notNull(),
+    campaignId: uuid("campaign_id").references(() => campaigns.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("budget_alerts_once").on(t.level, t.subject, t.period, t.periodStart, t.threshold),
+    index("budget_alerts_created").on(t.createdAt),
+  ],
+);
+
+/** What each hub run of the crew spent, as the hub's ledger last gave it: the ledger's other half beside
+ * connector_calls. */
+export const hubRunSpend = pgTable(
+  "hub_run_spend",
+  {
+    project: text("project").notNull(),
+    runId: integer("run_id").notNull(),
+    spaceId: uuid("space_id").notNull().references(() => spaces.id, { onDelete: "cascade" }),
+    campaignId: uuid("campaign_id").references(() => campaigns.id, { onDelete: "set null" }),
+    agent: text("agent").notNull(),
+    title: text("title").notNull(),
+    login: text("login"),
+    costUsd: doublePrecision("cost_usd").notNull().default(0),
+    /** False while a run the composer sent goes on: its cost is read from the hub again until it ends. The crew's
+     * runs are kept up to date by the crew itself. */
+    settled: boolean("settled").notNull().default(true),
+    createdAt: createdAt(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.project, t.runId] }), index("hub_run_spend_created").on(t.createdAt), index("hub_run_spend_open").on(t.campaignId).where(sql`not ${t.settled}`)],
+);
+
+// The crew's skills of a brand space (src/lib/skills). A source is where skills come from: a Git URL pinned to a tag
+// or a commit, an uploaded package, or the workspace's own authoring tab. Each skill keeps its versions; Compliance's
+// review and the evals' results are stored with the version, and the one that went live is the one the hub has.
+export const skillSources = pgTable(
+  "skill_sources",
+  {
+    id: id(),
+    spaceId: uuid("space_id").notNull().references(() => spaces.id, { onDelete: "cascade" }),
+    kind: text("kind").$type<SourceKind>().notNull(),
+    label: text("label").notNull(),
+    url: text("url"),
+    ref: text("ref"),
+    commit: text("commit"),
+    /** The newest release tag above `ref` the last check found, or null. */
+    upstream: jsonb("upstream").$type<{ tag: string; commit: string; checkedAt: string } | null>(),
+    createdBy: uuid("created_by").notNull().references(() => members.id),
+    createdAt: createdAt(),
+  },
+  (t) => [index("skill_sources_space").on(t.spaceId)],
+);
+
+export const skills = pgTable(
+  "skills",
+  {
+    id: id(),
+    spaceId: uuid("space_id").notNull().references(() => spaces.id, { onDelete: "cascade" }),
+    sourceId: uuid("source_id").notNull().references(() => skillSources.id, { onDelete: "cascade" }),
+    /** The folder of the skill in its source: "" for the top. */
+    dir: text("dir").notNull().default(""),
+    name: text("name").notNull(),
+    description: text("description").notNull(),
+    category: text("category").$type<Category>().notNull().default("other"),
+    status: text("status").$type<SkillStatus>().notNull().default("in_review"),
+    liveVersionId: uuid("live_version_id"),
+    agents: jsonb("agents").$type<CrewRole[]>().notNull().default([]),
+    createdAt: createdAt(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("skills_space_name").on(t.spaceId, sql`lower(${t.name})`), index("skills_source").on(t.sourceId)],
+);
+
+export const skillVersions = pgTable(
+  "skill_versions",
+  {
+    id: id(),
+    skillId: uuid("skill_id").notNull().references(() => skills.id, { onDelete: "cascade" }),
+    version: text("version"),
+    origin: text("origin").$type<VersionOrigin>().notNull(),
+    status: text("status").$type<VersionStatus>().notNull(),
+    ref: text("ref"),
+    commit: text("commit"),
+    /** The files as the source gave them. */
+    files: jsonb("files").$type<SkillFile[]>().notNull(),
+    /** The files after Compliance's review: what the evals run and the hub gets. */
+    reviewed: jsonb("reviewed").$type<SkillFile[] | null>(),
+    compliance: jsonb("compliance").$type<Omit<ComplianceResult, "files"> | null>(),
+    evals: jsonb("evals").$type<EvalRun | null>(),
+    trial: jsonb("trial").$type<{ taskId: string | null; state: string; brief: string; agent: CrewRole; output: string | null; error: string | null } | null>(),
+    hub: jsonb("hub").$type<{ version: number; sha256: string } | null>(),
+    note: text("note"),
+    authorId: uuid("author_id").references(() => members.id),
+    diffReviewedBy: uuid("diff_reviewed_by").references(() => members.id),
+    diffReviewedAt: timestamp("diff_reviewed_at", { withTimezone: true }),
+    approvedBy: uuid("approved_by").references(() => members.id),
+    approvedAt: timestamp("approved_at", { withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("skill_versions_skill").on(t.skillId, t.createdAt)],
+);

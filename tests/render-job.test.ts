@@ -10,7 +10,7 @@ import * as schema from "@/db/schema";
 import { makeS3, type Bucket } from "@/lib/dam/s3";
 import { sign, verify } from "@/lib/hmac";
 import { RenderQueue, SpecError, clampConcurrency, duckExpression, ffmpegArgs, parseProgress, speechOf, validateSpec, wrapCaption, type JobView, type RenderSpec } from "@/lib/render/engine";
-import { RenderUnavailable, applyReport, buildSpec, enqueueRender, nextJobState, renderClient, rendersOf, type RenderClient } from "@/lib/render/jobs";
+import { RenderUnavailable, applyReport, buildSpec, enqueueRender, isStillUrl, nextJobState, renderClient, rendersOf, type RenderClient } from "@/lib/render/jobs";
 import { addShot, emptyTimeline, type ShotVersion, type Timeline } from "@/lib/video/timeline";
 import { callbackSender, renderHandler, scrub, serviceEnv, type ServiceEnv } from "../render/server";
 
@@ -101,6 +101,40 @@ describe("the render spec", () => {
     expect(plan.files.map((f) => f.content).join(" ")).toBe(s.shots[0]!.caption);
     const graph = plan.args[plan.args.indexOf("-filter_complex") + 1]!;
     expect(graph.match(/drawtext=/g)).toHaveLength(plan.files.length);
+  });
+
+  it("moves a still image: slow zoom, then pan, faded at both ends, over the shot's own length", () => {
+    const s = spec({
+      shots: [
+        { durationMs: 3000, source: { url: "https://bucket.test/media/a.png?sig=1" }, caption: "", still: true },
+        { durationMs: 3000, source: { url: "https://bucket.test/media/b.jpg?sig=1" }, caption: "", still: true },
+        { durationMs: 2000, source: { url: "https://bucket.test/media/c.mp4?sig=1" }, caption: "" },
+      ],
+    });
+    const plan = ffmpegArgs(s, "/work/job-1", "/fonts/DejaVuSans.ttf");
+    const graph = plan.args[plan.args.indexOf("-filter_complex") + 1]!;
+    expect(plan.args.filter((a) => a === "-loop")).toHaveLength(2);
+    expect(graph).toContain("zoompan=z='1+0.12*on/90':x='iw/2-(iw/zoom/2)'");
+    expect(graph).toContain("zoompan=z=1.12:x='(iw-iw/zoom)*on/90'");
+    expect(graph).toContain("fade=t=in:st=0:d=0.3,fade=t=out:st=2.7:d=0.3");
+    expect(graph.match(/zoompan=/g)).toHaveLength(2);
+    expect(plan.durationMs).toBe(8000);
+  });
+
+  it("keeps the still flag only on a shot from an address, and finds stills by extension", () => {
+    const raw = JSON.parse(JSON.stringify(spec({ shots: [{ durationMs: 1000, source: { color: "#112233" }, caption: "", still: true }, { durationMs: 1000, source: { url: "https://bucket.test/m/x.webp?sig=1" }, caption: "", still: true }] })));
+    const v = validateSpec(raw);
+    expect(v.shots[0]!.still).toBeUndefined();
+    expect(v.shots[1]!.still).toBe(true);
+    expect(() => validateSpec({ ...raw, shots: [{ ...raw.shots[1], still: "yes" }] })).toThrow(SpecError);
+    expect(isStillUrl("https://b.test/m/a.PNG?X-Amz-Signature=1")).toBe(true);
+    expect(isStillUrl("https://b.test/m/a.mp4?name=a.png")).toBe(false);
+  });
+
+  it("mixes the music under the narration with the ducking curve", () => {
+    const graph = ffmpegArgs(spec(), "/work/job-1", "/fonts/DejaVuSans.ttf").args.join(" ");
+    expect(graph).toContain("volume='pow(10,(-6+(-8)*(min(clip((t-0.05)/0.25,0,1),clip((1.55-t)/0.25,0,1))))/20)':eval=frame[mus]");
+    expect(graph).toContain("amix=inputs=3:duration=first:normalize=0");
   });
 
   it("wraps long captions and reads ffmpeg's progress", () => {

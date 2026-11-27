@@ -9,6 +9,7 @@ import { callAnswer, failure, hubAs, memberIdOf } from "@/lib/connectors/http-ap
 import { serviceDeps } from "@/lib/connectors/jobs";
 import { DATA_LEVELS, highestLevel, SPACE_LEVEL, slotById } from "@/lib/connectors/registry";
 import { governedCall } from "@/lib/connectors/service";
+import { refuseWithout } from "@/lib/access/guard";
 
 const Body = z.object({
   slot: z.string().min(1).max(60),
@@ -27,6 +28,8 @@ const Body = z.object({
 export async function POST(req: Request, ctx: { params: Promise<{ slug: string }> }) {
   const guard = await guardSpaceRow(req, (await ctx.params).slug, "member");
   if (!guard.ok) return guard.response;
+  const refused = await refuseWithout(guard.session, "connector", `${guard.space.name}: generate`);
+  if (refused) return refused;
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "bad request" }, { status: 400 });
   const { slot, prompt, level, campaign, ...request } = parsed.data;

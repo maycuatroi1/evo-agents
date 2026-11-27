@@ -21,6 +21,14 @@ const ICONS: Record<Exclude<NavId, "home">, ReactNode> = {
       <path d="M7 4v16M17 4v16M2 9h5M2 15h5M17 9h5M17 15h5" />
     </>
   ),
+  flow: (
+    <>
+      <rect x="2" y="3" width="7" height="6" rx="1.5" />
+      <rect x="15" y="9" width="7" height="6" rx="1.5" />
+      <rect x="2" y="15" width="7" height="6" rx="1.5" />
+      <path d="M9 6h2.5a2 2 0 0 1 2 2v2.5a1.5 1.5 0 0 0 1.5 1.5M9 18h2.5a2 2 0 0 0 2-2v-2.5" />
+    </>
+  ),
   curator: (
     <>
       <path d="M21 12a9 9 0 1 1-2.6-6.4L21 8" />
@@ -35,11 +43,38 @@ const ICONS: Record<Exclude<NavId, "home">, ReactNode> = {
       <path d="m9 6.6 6.1 1.6M7 9l1.4 7M11.4 17.3l4.9-5.8" />
     </>
   ),
+  rules: (
+    <>
+      <rect x="4" y="10" width="16" height="11" rx="2" />
+      <path d="M8 10V7a4 4 0 0 1 8 0v3" />
+    </>
+  ),
+  skills: (
+    <>
+      <path d="M12 3 4 7l8 4 8-4z" />
+      <path d="m4 12 8 4 8-4M4 17l8 4 8-4" />
+    </>
+  ),
   connectors: (
     <>
       <path d="M9 2v5M15 2v5" />
       <path d="M6 7h12v4a6 6 0 0 1-12 0z" />
       <path d="M12 17v5" />
+    </>
+  ),
+  budgets: (
+    <>
+      <rect x="2" y="6" width="20" height="14" rx="2" />
+      <path d="M2 10h20M6 3h12" />
+      <path d="M16 15h2" />
+    </>
+  ),
+  access: (
+    <>
+      <circle cx="9" cy="8" r="4" />
+      <path d="M2 21v-2a4 4 0 0 1 4-4h5" />
+      <rect x="15" y="15" width="7" height="6" rx="1" />
+      <path d="M16.5 15v-2a2 2 0 0 1 4 0v2" />
     </>
   ),
   library: (
@@ -51,8 +86,8 @@ const ICONS: Record<Exclude<NavId, "home">, ReactNode> = {
 };
 
 /** The vertical rail of the frame; under 768 px it lies across the top. Each item names itself on hover and focus.
- * Admin items (Connectors) show to the hub's admins only. */
-export function Rail({ admin = false }: { admin?: boolean }) {
+ * Admin items show to admins only: Connectors to the hub's, Budgets and Access to the app's too. */
+export function Rail({ admin = false, hubAdmin = false, budget = false }: { admin?: boolean; hubAdmin?: boolean; budget?: boolean }) {
   const t = useT();
   const active = activeNav(usePathname() ?? "/");
   return (
@@ -61,7 +96,7 @@ export function Rail({ admin = false }: { admin?: boolean }) {
       className="flex shrink-0 items-center gap-1.5 overflow-x-auto border-b border-line bg-panel px-3 py-2 md:sticky md:top-0 md:h-dvh md:w-14 md:flex-col md:overflow-visible md:border-b-0 md:border-r md:px-0 md:py-3"
     >
       <ul className="m-0 flex list-none items-center gap-1.5 p-0 md:flex-col">
-        {navFor(admin).map((item) => {
+        {navFor(admin, hubAdmin, { budget }).map((item) => {
           const label = t(item.labelKey);
           const current = item.id === active;
           if (item.id === "home") {

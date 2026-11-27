@@ -3,6 +3,7 @@ import {
   CompleteMultipartUploadCommand,
   CreateMultipartUploadCommand,
   GetObjectCommand,
+  PutObjectCommand,
   S3Client,
   UploadPartCommand,
 } from "@aws-sdk/client-s3";
@@ -35,6 +36,12 @@ export function planParts(size: number): { partSize: number; partCount: number }
 export function objectKey(spaceId: string, assetId: string, name: string): string {
   const safe = name.normalize("NFKD").replace(/[^A-Za-z0-9._-]+/g, "_").replace(/\.{2,}/g, ".").replace(/^\./, "").slice(-120) || "file";
   return `spaces/${spaceId}/${assetId}/${safe}`;
+}
+
+/** The asset an object key, or a presigned URL of one, names; null for anything else. */
+export function assetIdInKey(keyOrUrl: string | null | undefined): string | null {
+  const m = /spaces\/[0-9a-f-]{36}\/([0-9a-f-]{36})\//.exec(keyOrUrl ?? "");
+  return m ? m[1]! : null;
 }
 
 export interface Bucket {
@@ -91,4 +98,42 @@ export async function abortUpload(b: Bucket, key: string, uploadId: string): Pro
 
 export function presignDownload(b: Bucket, key: string, expiresIn = 900): Promise<string> {
   return getSignedUrl(b.s3, new GetObjectCommand({ Bucket: b.bucket, Key: key }), { expiresIn });
+}
+
+/** Copy a stream into the bucket from the server: one PUT when it fits in one part, else the multipart upload in
+ * parts of DEFAULT_PART, aborted on any failure so no part is left behind. The bytes written. */
+export async function putStream(b: Bucket, key: string, contentType: string, body: AsyncIterable<Uint8Array>, max = MAX_OBJECT): Promise<number> {
+  let buf: Uint8Array[] = [];
+  let held = 0;
+  let total = 0;
+  let uploadId: string | null = null;
+  const parts: { partNumber: number; etag: string }[] = [];
+  const flush = async () => {
+    const chunk = Buffer.concat(buf, held);
+    buf = [];
+    held = 0;
+    uploadId ??= await startUpload(b, key, contentType);
+    const partNumber = parts.length + 1;
+    const out = await b.s3.send(new UploadPartCommand({ Bucket: b.bucket, Key: key, UploadId: uploadId, PartNumber: partNumber, Body: chunk }));
+    parts.push({ partNumber, etag: out.ETag ?? "" });
+  };
+  try {
+    for await (const piece of body) {
+      total += piece.byteLength;
+      if (total > max) throw new RangeError("the file is larger than allowed");
+      buf.push(piece);
+      held += piece.byteLength;
+      if (held >= DEFAULT_PART) await flush();
+    }
+    if (!uploadId) {
+      await b.s3.send(new PutObjectCommand({ Bucket: b.bucket, Key: key, Body: Buffer.concat(buf, held), ContentType: contentType }));
+      return total;
+    }
+    if (held > 0) await flush();
+    await completeUpload(b, key, uploadId, parts);
+    return total;
+  } catch (e) {
+    if (uploadId) await abortUpload(b, key, uploadId).catch(() => undefined);
+    throw e;
+  }
 }

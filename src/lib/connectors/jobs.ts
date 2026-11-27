@@ -11,6 +11,10 @@ import { ADAPTERS } from "./adapters";
 import type { GenerateRequest, Http, Output, Step } from "./adapters/types";
 import { DATA_LEVELS, adapterConnector, type DataLevel } from "./registry";
 import { governedCall, progressEvent, type ServiceDeps } from "./service";
+import { lockedAssetsOf } from "../rules/store";
+import { GENERATED_RIGHTS, type Provenance } from "../assets/rights";
+import { madeAssetFields, unusableAssets } from "../assets/store";
+import { pgBudgetGate } from "../budgets/store";
 import { OPEN, pgConnectorStore, tokenHash } from "./store";
 
 // The long jobs: video and long voice. A worker in each replica claims the jobs that are due (FOR UPDATE SKIP LOCKED,
@@ -51,7 +55,7 @@ export function privateHost(hostname: string): boolean {
   return false;
 }
 
-const EXT: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "video/mp4": "mp4", "audio/mpeg": "mp3", "audio/wav": "wav" };
+const EXT: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "image/svg+xml": "svg", "video/mp4": "mp4", "audio/mpeg": "mp3", "audio/wav": "wav" };
 
 /** Download a provider's media: https only, never a private address, redirects followed by hand onto the same,
  * capped in size by the kind of media expected, and of that kind. */
@@ -85,7 +89,7 @@ export async function fetchMedia(http: Http, url: string, headers: Record<string
 
 /** Put outputs in the media bucket, straight from the provider, as ready assets of the space. */
 export function ingestInto(db: Db, bucket: () => Bucket, http: Http) {
-  return async (outputs: Output[], into: { spaceId: string; memberId: string; name: string }): Promise<string[]> => {
+  return async (outputs: Output[], into: { spaceId: string; memberId: string; name: string; provenance?: Provenance }): Promise<string[]> => {
     const ids: string[] = [];
     for (const [i, out] of outputs.entries()) {
       const media = out.kind === "bytes" ? { bytes: out.bytes, contentType: out.contentType } : await fetchMedia(http, out.url, out.headers, out.contentType);
@@ -95,7 +99,7 @@ export function ingestInto(db: Db, bucket: () => Bucket, http: Http) {
       const key = objectKey(into.spaceId, id, name);
       const b = bucket();
       await b.s3.send(new PutObjectCommand({ Bucket: b.bucket, Key: key, Body: media.bytes, ContentType: contentType }));
-      await db.insert(assets).values({ id, spaceId: into.spaceId, objectKey: key, name, contentType, size: media.bytes.byteLength, status: "ready", createdBy: into.memberId });
+      await db.insert(assets).values({ id, spaceId: into.spaceId, objectKey: key, name, contentType, size: media.bytes.byteLength, status: "ready", createdBy: into.memberId, ...madeAssetFields("generated", GENERATED_RIGHTS, into.provenance ?? null) });
       ids.push(id);
     }
     return ids;
@@ -112,7 +116,18 @@ export function emitInto(db: Db) {
 }
 
 export function serviceDeps(db: Db, bucket: () => Bucket, hub: HubCall | null, http: Http = fetch): ServiceDeps {
-  return { store: pgConnectorStore(db), hub, http, adapters: ADAPTERS, ingest: ingestInto(db, bucket, http), emit: emitInto(db) };
+  const emit = emitInto(db);
+  return {
+    store: pgConnectorStore(db),
+    hub,
+    http,
+    adapters: ADAPTERS,
+    ingest: ingestInto(db, bucket, http),
+    emit,
+    lockedAssets: (spaceId) => lockedAssetsOf(db, spaceId),
+    unusableAssets: (spaceId, ids) => unusableAssets(db, spaceId, ids),
+    budgets: pgBudgetGate(db, emit),
+  };
 }
 
 type JobRow = typeof connectorJobs.$inferSelect;
@@ -122,6 +137,7 @@ interface StoredRequest extends GenerateRequest {
   level?: string;
   login?: string;
   dlp?: { mode: Inspection["mode"]; findings: Inspection["findings"] };
+  provenance?: Provenance;
 }
 
 const requestOf = (job: JobRow): GenerateRequest => {
@@ -198,7 +214,8 @@ export async function applyStep(deps: ServiceDeps, db: Db, job: JobRow, step: St
     if (!mine) return;
     let assetIds: string[] | null = null;
     try {
-      assetIds = await deps.ingest(step.outputs, { spaceId: job.spaceId, memberId: job.createdBy!, name: `${job.connector}-${job.model}`.replace(/[^A-Za-z0-9._-]+/g, "_") });
+      const made = (job.request as unknown as StoredRequest).provenance;
+      assetIds = await deps.ingest(step.outputs, { spaceId: job.spaceId, memberId: job.createdBy!, name: `${job.connector}-${job.model}`.replace(/[^A-Za-z0-9._-]+/g, "_"), provenance: made ? { ...made, callId: job.callId } : undefined });
     } catch (e) {
       step = { state: "failed", error: e instanceof Error ? e.message.slice(0, 160) : "the media could not be stored", retryable: true };
     }
@@ -210,6 +227,11 @@ export async function applyStep(deps: ServiceDeps, db: Db, job: JobRow, step: St
         return;
       }
       await tell({ job: job.id, connector: job.connector, model: job.model, status: "done", progress: 1, assets: assetIds });
+      // The job's cost is known now: the thresholds it made a budget reach.
+      const r = job.request as unknown as StoredRequest;
+      await deps.budgets
+        ?.spent({ spaceId: job.spaceId, campaignId: job.campaignId, login: r.login ?? null, connector: job.connector, agent: r.slot ?? null })
+        .catch((e) => console.error("budget alert", e));
       return;
     }
   }
@@ -243,6 +265,7 @@ export async function applyStep(deps: ServiceDeps, db: Db, job: JobRow, step: St
     request: { aspectRatio: req.aspectRatio, durationS: req.durationS, voice: req.voice, imageUrl: req.imageUrl },
     login: stored.login ?? "worker",
     memberId: job.createdBy,
+    origin: { flow: stored.provenance?.flow ?? null, node: stored.provenance?.node ?? null },
     // The text was inspected by the project's policy when the call was made: the fallback sends the same text.
     inspected: { mode: stored.dlp?.mode ?? "redact", blocked: false, text: req.prompt, findings: stored.dlp?.findings ?? [] } as Inspection,
     failed: { target: { connector: job.connector, model: job.model }, reason: "error", message: error },

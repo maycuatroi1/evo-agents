@@ -31,7 +31,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   const { threadId, runtime, store } = await crewRuntimeFor(db(), guard.campaign, hubAs(guard.session.token));
   if (parsed.data.threadId && parsed.data.threadId !== threadId) return NextResponse.json({ error: "not this campaign's thread" }, { status: 400 });
   try {
-    const out = await runtime.start({ runId: parsed.data.runId, resume: parsed.data.resume });
+    const out = await runtime.start({ runId: parsed.data.runId, resume: parsed.data.resume, by: guard.session.login });
     // The server goes on with the crew as this person while nobody watches the thread (src/lib/crew/driver.ts).
     await rememberDriver(db(), threadId, guard.session);
     // Who started the run is who let the crew's prompts out: the provenance of what its tasks make.

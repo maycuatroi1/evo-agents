@@ -13,6 +13,15 @@ import type { JobStatus, JobView, RenderShot, RenderSpec, RenderVoice } from "./
 // hands it to the render service and keeps the job's row; the MP4 becomes a new asset of the space the moment the
 // service says it is in the bucket. The app moves no media byte: it signs addresses and reads the object's size.
 
+/** An address of an image: its path ends in an image extension (the signature is in the query, not the path). */
+export function isStillUrl(url: string): boolean {
+  try {
+    return /\.(png|jpe?g|webp)$/i.test(new URL(url).pathname);
+  } catch {
+    return false;
+  }
+}
+
 export type MediaUrl = (m: Media) => Promise<string | null>;
 
 /** The spec of a cut: shots with a clip are read from their address, a sandbox shot is its colour stand-in; a voice
@@ -26,7 +35,9 @@ export async function buildSpec(input: { id: string; timeline: Timeline; aspect:
   for (const s of placed) {
     const v = currentVersion(s);
     const url = await input.mediaUrl(v.media);
-    shots.push({ durationMs: s.durationMs, source: url ? { url } : { color: s.tone }, caption: caps.get(s.id) ?? "" });
+    const shot: RenderShot = { durationMs: s.durationMs, source: url ? { url } : { color: s.tone }, caption: caps.get(s.id) ?? "" };
+    if (url && isStillUrl(url)) shot.still = true;
+    shots.push(shot);
   }
   const voice: RenderVoice[] = [];
   for (const v of placedVoice(t)) {

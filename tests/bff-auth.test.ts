@@ -152,11 +152,11 @@ describe("config", () => {
     expect(loadConfig({ ...base, WORKSPACE_SSO: "dev", NODE_ENV: "test" }).sso).toBe("dev");
   });
   it("gives the dev stand-in a name and this app's admin screens, and nothing in oidc", () => {
-    const dev = loadConfig({ ...base, WORKSPACE_SSO: "dev", NODE_ENV: "test", DEV_SSO_NAME: "Nguyễn Anh Bình", DEV_SSO_ADMIN: "1" });
-    expect(dev.devUser).toEqual({ name: "Nguyễn Anh Bình", admin: true });
-    expect(loadConfig({ ...base, WORKSPACE_SSO: "dev", NODE_ENV: "test" }).devUser).toEqual({ name: undefined, admin: false });
+    const dev = loadConfig({ ...base, WORKSPACE_SSO: "dev", NODE_ENV: "test", DEV_SSO_NAME: "Nguyễn Anh Bình", DEV_SSO_ADMIN: "1", DEV_SSO_GROUPS: "lumen-design, lumen-admins," });
+    expect(dev.devUser).toEqual({ name: "Nguyễn Anh Bình", admin: true, groups: ["lumen-design", "lumen-admins"] });
+    expect(loadConfig({ ...base, WORKSPACE_SSO: "dev", NODE_ENV: "test" }).devUser).toEqual({ name: undefined, admin: false, groups: [] });
     const oidc = { ...base, WORKSPACE_SSO: "oidc", OIDC_ISSUER: "https://sso.test", OIDC_CLIENT_ID: "c", OIDC_CLIENT_SECRET: "s", OIDC_REDIRECT_URI: "http://localhost/cb" };
-    expect(loadConfig({ ...oidc, DEV_SSO_NAME: "X", DEV_SSO_ADMIN: "1" }).devUser).toEqual({ admin: false });
+    expect(loadConfig({ ...oidc, DEV_SSO_NAME: "X", DEV_SSO_ADMIN: "1" }).devUser).toEqual({ admin: false, groups: [] });
   });
 
   it("names the missing variable and never its value", () => {

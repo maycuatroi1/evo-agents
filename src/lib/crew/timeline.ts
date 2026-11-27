@@ -643,7 +643,7 @@ export interface CrewSummary {
   status: CrewState["crew"]["status"];
   working: number;
   waiting: number;
-  stopReason: "cost_cap" | null;
+  stopReason: "cost_cap" | "budget" | null;
   spentUsd: number;
   /** Whether a run reported a cost: until one does, a spend of 0 is unknown. */
   costKnown: boolean;
