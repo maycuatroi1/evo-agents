@@ -25,7 +25,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
       return NextResponse.json({ threadId, ...out });
     }
     if (parsed.data.action === "resume") {
-      const out = await runtime.resume();
+      const out = await runtime.resume(guard.session.login);
       await rememberDriver(db(), threadId, guard.session);
       return NextResponse.json({ threadId, ...out });
     }

@@ -21,6 +21,7 @@ import type { Approval } from "../lib/connectors/governance";
 import type { RouteTarget } from "../lib/connectors/registry";
 import type { AssetOrigin, Provenance } from "../lib/assets/rights";
 import type { DriveProvider, DriveScope } from "../lib/drive/model";
+import type { AtLimit, BudgetLevel, Period } from "../lib/budgets/model";
 import type { Check, DryOutcome, DryRun, OnViolation, RuleKind, RuleScope, RuleStatus, RuleSubtype, RuleTranslationRun } from "../lib/rules/model";
 
 // Every table below the brand space carries space_id: access is granted per space through space_members, so a
@@ -827,4 +828,91 @@ export const driveFileVersions = pgTable(
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex("drive_file_versions_file_version").on(t.fileId, t.version)],
+);
+
+// Budgets (the Budgets screen, src/lib/budgets). A budget is a limit on one level and subject per period; the monthly
+// caps of connectors and routes stay in connector_settings and connector_routes and are the monthly budgets of the
+// connector and agent levels, so a row here for those keeps only their thresholds and their rule at the limit.
+export const budgets = pgTable(
+  "budgets",
+  {
+    id: id(),
+    level: text("level").$type<BudgetLevel>().notNull(),
+    subject: text("subject").notNull(),
+    period: text("period").$type<Period>().notNull(),
+    limitUsd: doublePrecision("limit_usd").notNull(),
+    thresholds: jsonb("thresholds").$type<number[]>().notNull().default([50, 80, 100]),
+    atLimit: text("at_limit").$type<AtLimit>().notNull().default("block"),
+    updatedBy: text("updated_by").notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("budgets_level_subject_period").on(t.level, t.subject, t.period)],
+);
+
+/** A request to spend past a budget's limit in one period: filed by a spend the budget holds, or by a person; an
+ * approval raises the limit by `amount_usd` until the period ends. One open request per budget and period. */
+export const budgetOverruns = pgTable(
+  "budget_overruns",
+  {
+    id: id(),
+    level: text("level").$type<BudgetLevel>().notNull(),
+    subject: text("subject").notNull(),
+    period: text("period").$type<Period>().notNull(),
+    periodStart: timestamp("period_start", { withTimezone: true }).notNull(),
+    amountUsd: doublePrecision("amount_usd").notNull(),
+    reason: text("reason").notNull(),
+    campaignId: uuid("campaign_id").references(() => campaigns.id, { onDelete: "set null" }),
+    requestedBy: text("requested_by").notNull(),
+    status: text("status").$type<"open" | "approved" | "declined">().notNull().default("open"),
+    decidedBy: text("decided_by"),
+    decidedAt: timestamp("decided_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("budget_overruns_budget").on(t.level, t.subject, t.period, t.periodStart),
+    uniqueIndex("budget_overruns_one_open").on(t.level, t.subject, t.period, t.periodStart).where(sql`status = 'open'`),
+  ],
+);
+
+/** A threshold a budget reached in a period: written once, it is the alert of the Budgets screen and of the thread. */
+export const budgetAlerts = pgTable(
+  "budget_alerts",
+  {
+    id: id(),
+    level: text("level").$type<BudgetLevel>().notNull(),
+    subject: text("subject").notNull(),
+    period: text("period").$type<Period>().notNull(),
+    periodStart: timestamp("period_start", { withTimezone: true }).notNull(),
+    threshold: integer("threshold").notNull(),
+    spentUsd: doublePrecision("spent_usd").notNull(),
+    limitUsd: doublePrecision("limit_usd").notNull(),
+    campaignId: uuid("campaign_id").references(() => campaigns.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("budget_alerts_once").on(t.level, t.subject, t.period, t.periodStart, t.threshold),
+    index("budget_alerts_created").on(t.createdAt),
+  ],
+);
+
+/** What each hub run of the crew spent, as the hub's ledger last gave it: the ledger's other half beside
+ * connector_calls. */
+export const hubRunSpend = pgTable(
+  "hub_run_spend",
+  {
+    project: text("project").notNull(),
+    runId: integer("run_id").notNull(),
+    spaceId: uuid("space_id").notNull().references(() => spaces.id, { onDelete: "cascade" }),
+    campaignId: uuid("campaign_id").references(() => campaigns.id, { onDelete: "set null" }),
+    agent: text("agent").notNull(),
+    title: text("title").notNull(),
+    login: text("login"),
+    costUsd: doublePrecision("cost_usd").notNull().default(0),
+    /** False while a run the composer sent goes on: its cost is read from the hub again until it ends. The crew's
+     * runs are kept up to date by the crew itself. */
+    settled: boolean("settled").notNull().default(true),
+    createdAt: createdAt(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.project, t.runId] }), index("hub_run_spend_created").on(t.createdAt), index("hub_run_spend_open").on(t.campaignId).where(sql`not ${t.settled}`)],
 );

@@ -199,7 +199,9 @@ function StatusChip({ t, s }: { t: Translate; s: CrewSummary }) {
   const text =
     s.stopReason === "cost_cap" && s.status === "stopped"
       ? t("crew.status.costCap")
-      : s.status === "running" || (s.status === "waiting" && s.working > 0)
+      : s.stopReason === "budget" && s.status === "stopped"
+        ? t("crew.status.budget")
+        : s.status === "running" || (s.status === "waiting" && s.working > 0)
         ? t("crew.status.working", { working: s.working, waiting: s.waiting })
         : t(`crew.status.${s.status}` as MessageKey);
   return (

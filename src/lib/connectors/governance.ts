@@ -75,6 +75,7 @@ export type Refusal =
   | "level"
   | "connector_cap"
   | "agent_cap"
+  | "budget"
   | "no_route"
   | "error";
 

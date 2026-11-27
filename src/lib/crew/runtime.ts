@@ -75,8 +75,10 @@ export type CrewState = {
     spentUsd?: number;
     /** Whether any hub run of the crew reported a cost: until one does, `spentUsd` 0 means unknown, not free. */
     costKnown?: boolean;
-    /** Why the runtime stopped the crew itself. */
-    stopReason?: "cost_cap" | null;
+    /** Why the runtime stopped the crew itself: the campaign's cap, or a budget at its limit. */
+    stopReason?: "cost_cap" | "budget" | null;
+    /** The hub login of who started or resumed the crew last: the person its hub runs are counted against. */
+    startedBy?: string | null;
   };
   agents: Partial<Record<CrewRole, AgentState>>;
   tasks: Record<string, TaskState>;
@@ -135,8 +137,16 @@ export interface CrewDeps {
   /** The cost cap of the crew on a campaign, in USD (the preset's crew.json `runCapUsd`), over all its runs and
    * resumes; none: no cap. */
   capUsd?: number | null;
+  /** The budgets the crew's hub runs count against; none: only the campaign's cap holds. */
+  budget?: CrewBudget;
   now?: () => number;
   newRunId?: () => string;
+}
+
+/** The budgets as the crew sees them: whether its agents may run now (as `login`), and each hub run's latest figure. */
+export interface CrewBudget {
+  check(by: { agent: string | null; login: string | null }): Promise<{ ok: true } | { ok: false; message: string }>;
+  record(run: { runId: number; agent: string; title: string; costUsd: number; login: string | null }): Promise<void>;
 }
 
 export class CrewError extends Error {
@@ -255,7 +265,10 @@ export class CrewRuntime {
   // ---- starting and resuming ------------------------------------------------------------------------------------
 
   /** A new run of the crew: the first, a resume after a stop or a failure, or the answer to the pending interrupts. */
-  async start(input: { runId?: string; resume?: ResumeEntry[] } = {}): Promise<{ runId: string; status: CrewStatus }> {
+  async start(input: { runId?: string; resume?: ResumeEntry[]; by?: string | null } = {}): Promise<{ runId: string; status: CrewStatus }> {
+    // A budget at its limit refuses a run that would go on; answering an interrupt with a stop or an approval spends
+    // nothing and goes through.
+    const budget = this.d.budget ? await this.d.budget.check({ agent: null, login: input.by ?? null }) : ({ ok: true } as const);
     const out = await this.d.store.write((c) => {
       const { state: s, internal: i } = c;
       const events: Emitted[] = [];
@@ -306,6 +319,7 @@ export class CrewRuntime {
       if (verdict === "continue" && cap !== null && spentBefore >= cap) {
         throw new CrewError(409, `the crew spent ${usd(spentBefore)} of the campaign's ${usd(cap)} cap`);
       }
+      if (verdict === "continue" && !budget.ok) throw new CrewError(409, budget.message);
       const runId = input.runId ?? this.newRunId();
       const first = s.crew.status === "idle";
       s.crew.runId = runId;
@@ -313,6 +327,7 @@ export class CrewRuntime {
       s.crew.capUsd = cap;
       s.crew.spentUsd = spentBefore;
       s.crew.stopReason = null;
+      if (input.by !== undefined) s.crew.startedBy = input.by;
       events.push(this.ev({ type: EventType.RUN_STARTED, threadId: c.id, runId }));
       if (verdict === "cancelled") {
         s.crew.status = "stopped";
@@ -336,8 +351,8 @@ export class CrewRuntime {
   }
 
   /** Start again after a stop or a failure. */
-  resume(): Promise<{ runId: string; status: CrewStatus }> {
-    return this.start({});
+  resume(by?: string | null): Promise<{ runId: string; status: CrewStatus }> {
+    return this.start(by === undefined ? {} : { by });
   }
 
   // ---- advancing ------------------------------------------------------------------------------------------------
@@ -349,9 +364,18 @@ export class CrewRuntime {
       if (cur.state.crew.status !== "running") return;
       const ready = readyTasks(Object.values(cur.state.tasks));
       const angle = ready.some((t) => t.needsAngle) ? await this.d.facts.angleTotal() : undefined;
+      const refused = await this.budgetRefusal(cur.state, ready);
       const claimed = await this.d.store.write((c) => {
         const events: Emitted[] = [];
         const after = nothing();
+        if (refused && c.state.crew.status === "running") {
+          // A budget at its limit: what runs stops and nothing more is dispatched, as at the campaign's cap.
+          after.cancel.push(...this.halt(c, events));
+          c.state.crew.status = "stopped";
+          c.state.crew.stopReason = "budget";
+          events.push(this.ev({ type: EventType.RUN_ERROR, message: refused, code: "budget" }));
+          return { events, state: c.state, internal: c.internal, result: { keys: [] as string[], after } };
+        }
         const keys = this.claim(c, angle, events);
         this.settle(c, events, after);
         return { events, state: c.state, internal: c.internal, result: { keys, after } };
@@ -360,6 +384,24 @@ export class CrewRuntime {
       if (!claimed.keys.length) return;
       await Promise.all(claimed.keys.map((k) => this.dispatch(k)));
     }
+  }
+
+  /** Why a budget refuses the agents of the tasks ready now; null when every one may run. */
+  private async budgetRefusal(s: CrewState, ready: TaskState[]): Promise<string | null> {
+    if (!this.d.budget || !ready.length) return null;
+    const login = s.crew.startedBy ?? null;
+    const handles = [...new Set(ready.map((t) => this.d.crew.find((m) => m.role === t.role)?.handle ?? null))];
+    for (const agent of handles) {
+      const v = await this.d.budget.check({ agent, login });
+      if (!v.ok) return v.message;
+    }
+    return null;
+  }
+
+  /** A hub run's latest figure, in the budgets' ledger; a ledger that fails never stops the crew. */
+  private async recordSpend(spend: Parameters<CrewBudget["record"]>[0] | null): Promise<void> {
+    if (!spend || !this.d.budget) return;
+    await this.d.budget.record(spend).catch((e) => console.error("budget ledger", e));
   }
 
   private claim(c: Rec, angle: number | null | undefined, events: Emitted[]): string[] {
@@ -619,6 +661,7 @@ export class CrewRuntime {
     const brain = ended === "done" ? await this.d.facts.brain() : null;
     const output = typeof task.output === "string" ? task.output : task.output == null ? "" : JSON.stringify(task.output);
 
+    let spend: Parameters<CrewBudget["record"]>[0] | null = null;
     const after = await this.d.store.write((c) => {
       const { state: s, internal: i } = c;
       const events: Emitted[] = [];
@@ -641,6 +684,7 @@ export class CrewRuntime {
       // hub did not answer for keeps the figure it had.
       const spent = run ? spentOf(run, track.tr) : null;
       count(s, track, spent ?? { costUsd: Math.max(track.counted ?? 0, track.tr.usage.costUsd), known: Boolean(track.tr.usage.costReported) });
+      spend = { runId, agent: track.agent, title: track.title, costUsd: track.counted ?? 0, login: s.crew.startedBy ?? null };
       if (ended) {
         track.finished = true;
         events.push(...endRun(ctx, track.tr, ended, ended === "done" ? { result: { output: clip(output, 2000) } } : {}).map((e) => this.ev(e, `hub:${runId}:end`)));
@@ -686,6 +730,7 @@ export class CrewRuntime {
       this.settle(c, events, after);
       return { events, state: s, internal: i, result: after };
     });
+    await this.recordSpend(spend);
     await this.after(after);
   }
 
@@ -697,13 +742,17 @@ export class CrewRuntime {
       this.getJson(`/v1/projects/${p}/runs/${runId}/tool-stats`).catch(() => null),
       this.getJson(`/v1/projects/${p}/runs/${runId}`).catch(() => null),
     ]);
+    let spend: Parameters<CrewBudget["record"]>[0] | null = null;
     const after = await this.d.store.write((c) => {
       const { state: s, internal: i } = c;
       const events: Emitted[] = [];
       const after = nothing();
       const track = i.runs[String(runId)];
       if (!track || track.trace !== "pending") return { events, result: after };
-      if (run) count(s, track, spentOf(run, track.tr));
+      if (run) {
+        count(s, track, spentOf(run, track.tr));
+        spend = { runId, agent: track.agent, title: track.title, costUsd: track.counted ?? 0, login: s.crew.startedBy ?? null };
+      }
       const role = s.tasks[track.task]?.role;
       const agent = role ? s.agents[role] : undefined;
       if (traced) {
@@ -716,6 +765,7 @@ export class CrewRuntime {
       this.settle(c, events, after);
       return { events, state: s, internal: i, result: after };
     });
+    await this.recordSpend(spend);
     await this.after(after);
   }
 

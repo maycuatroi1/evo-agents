@@ -100,6 +100,12 @@ describe("routes check the session first", () => {
     ["access/groups/[id] DELETE", () => import("@/app/api/access/groups/[id]/route").then((m) => m.DELETE(post(), ctx({ id })))],
     ["access/sync", () => import("@/app/api/access/sync/route").then((m) => m.POST(post()))],
     ["access/audit", () => import("@/app/api/access/audit/route").then((m) => m.GET(get()))],
+    ["budgets GET", () => import("@/app/api/budgets/route").then((m) => m.GET(get()))],
+    ["budgets PUT", () => import("@/app/api/budgets/route").then((m) => m.PUT(post()))],
+    ["budgets DELETE", () => import("@/app/api/budgets/route").then((m) => m.DELETE(post()))],
+    ["budgets/ledger", () => import("@/app/api/budgets/ledger/route").then((m) => m.GET(get()))],
+    ["budgets/overruns", () => import("@/app/api/budgets/overruns/route").then((m) => m.POST(post()))],
+    ["budgets/overruns/[id]", () => import("@/app/api/budgets/overruns/[id]/route").then((m) => m.POST(post(), ctx({ id })))],
   ])("%s answers 401 without reading the database", async (_name, call) => {
     const res = await call();
     expect(res.status).toBe(401);
