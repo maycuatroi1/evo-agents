@@ -62,7 +62,7 @@ export async function PUT(req: Request, ctx: Ctx) {
   await db()
     .insert(spaceMembers)
     .values({ spaceId: space.id, memberId: member!.id, role: parsed.data.role })
-    .onConflictDoUpdate({ target: [spaceMembers.spaceId, spaceMembers.memberId], set: { role: parsed.data.role } });
+    .onConflictDoUpdate({ target: [spaceMembers.spaceId, spaceMembers.memberId], set: { role: parsed.data.role, viaSso: false } });
   return NextResponse.json({ ok: true, chat: await follow(slug, login, true) });
 }
 

@@ -1,7 +1,8 @@
 import { gte, inArray, sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
-import type { Db } from "@/db/client";
+import { db, type Db } from "@/db/client";
 import { connectorCalls, connectorKeys, connectorRoutes, connectorSettings, connectorSpaces, spaces } from "@/db/schema";
+import { isWorkspaceAdmin } from "../access/store";
 import { SAFE_METHODS, sameOrigin } from "../same-origin";
 import { currentSession, type Session } from "../session";
 import { statusOf, type ConnectorStatus, type Governance } from "./governance";
@@ -17,14 +18,14 @@ import { vaultFrom } from "./vault";
 
 export type AdminGuard = { ok: true; session: Session } | { ok: false; response: NextResponse };
 
-/** Signed in, an admin of the hub, and same-origin on a write. */
+/** Signed in, same-origin on a write, and an admin of the app or of the hub. */
 export async function guardAdmin(req: Request): Promise<AdminGuard> {
   const session = await currentSession();
   if (!session) return { ok: false, response: NextResponse.json({ error: "not signed in" }, { status: 401 }) };
-  if (!session.admin) return { ok: false, response: NextResponse.json({ error: "admins only" }, { status: 403 }) };
   if (!SAFE_METHODS.has(req.method) && !sameOrigin(req)) {
     return { ok: false, response: NextResponse.json({ error: "cross-origin write refused" }, { status: 403 }) };
   }
+  if (!(await isWorkspaceAdmin(db(), session))) return { ok: false, response: NextResponse.json({ error: "admins only" }, { status: 403 }) };
   return { ok: true, session };
 }
 

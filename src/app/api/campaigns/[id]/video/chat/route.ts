@@ -13,6 +13,7 @@ import { askCrew, videoCaller, type CrewRequest } from "@/lib/video/service";
 import { ensureCut } from "@/lib/video/store";
 import { MAX_EXTEND_MS, MAX_TOTAL_MS, readTimeline } from "@/lib/video/timeline";
 import { videoError } from "@/lib/video/view";
+import { refuseWithout } from "@/lib/access/guard";
 
 export const dynamic = "force-dynamic";
 
@@ -39,6 +40,8 @@ const Body = z.object({
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const guard = await guardCampaign(req, (await ctx.params).id, "member");
   if (!guard.ok) return guard.response;
+  const refused = await refuseWithout(guard.session, "connector", `${guard.campaign.title}: video crew`);
+  if (refused) return refused;
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success || (!parsed.data.request && !parsed.data.text?.trim())) return NextResponse.json({ error: "bad request" }, { status: 400 });
   if (!guard.campaign.hubProject) return NextResponse.json({ error: "this space has no hub project: the DLP policy cannot be checked" }, { status: 409 });

@@ -1,4 +1,6 @@
 import { cookies } from "next/headers";
+import { db } from "@/db/client";
+import { isWorkspaceAdmin } from "../access/store";
 import { currentSession } from "../session";
 import { PREFS_COOKIE, readPrefs, type Prefs } from "../prefs";
 import { translator, type Translate } from "./index";
@@ -8,5 +10,6 @@ export async function serverPrefs(): Promise<Prefs & { login: string | null; nam
   const [jar, session] = await Promise.all([cookies(), currentSession()]);
   const login = session?.login ?? null;
   const prefs = readPrefs(jar.get(PREFS_COOKIE)?.value, login);
-  return { ...prefs, login, name: session?.name || login, admin: session?.admin ?? false, t: translator(prefs.locale) };
+  const admin = session ? await isWorkspaceAdmin(db(), session) : false;
+  return { ...prefs, login, name: session?.name || login, admin, t: translator(prefs.locale) };
 }

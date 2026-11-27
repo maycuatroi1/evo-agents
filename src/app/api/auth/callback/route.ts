@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { db } from "@/db/client";
+import { signIn } from "@/lib/access/store";
 import { config } from "@/lib/config";
 import { exchangeAppSession } from "@/lib/hub";
 import { COOKIE, cookieOptions, packSession, redirectTo } from "@/lib/session";
@@ -13,8 +15,11 @@ export async function GET(req: Request) {
   const expected = /(?:^|; )ws_state=([^;]+)/.exec(jar)?.[1];
   if (!code || !state || state !== expected) return NextResponse.json({ error: "bad sign-in state" }, { status: 400 });
   try {
-    const who = await identify(cfg, code);
+    const { who, profile } = await identify(cfg, code);
     const hub = await exchangeAppSession({ hubUrl: cfg.hubUrl, appName: cfg.appName, appSecret: cfg.appSecret }, who);
+    // A deactivated person gets no session cookie; the roles of everyone else follow their IdP groups.
+    const access = await signIn(db(), { login: hub.login, name: who.name, email: profile.email, groups: profile.groups });
+    if (!access.ok) return NextResponse.json({ error: "this account is deactivated" }, { status: 403 });
     const res = redirectTo("/");
     res.cookies.set(
       COOKIE,

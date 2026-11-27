@@ -8,6 +8,7 @@ import { settleCut } from "@/lib/video/jobs";
 import { cutOf, isAspect } from "@/lib/video/store";
 import { ASPECTS } from "@/lib/video/timeline";
 import { videoError } from "@/lib/video/view";
+import { refuseWithout } from "@/lib/access/guard";
 
 export const dynamic = "force-dynamic";
 
@@ -19,6 +20,8 @@ const Body = z.object({ aspect: z.enum(ASPECTS).optional() });
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const guard = await guardCampaign(req, (await ctx.params).id, "member");
   if (!guard.ok) return guard.response;
+  const refused = await refuseWithout(guard.session, "video", `${guard.campaign.title}: export`);
+  if (refused) return refused;
   const parsed = Body.safeParse(await req.json().catch(() => ({})));
   if (!parsed.success) return NextResponse.json({ error: "bad request" }, { status: 400 });
   const client = configuredClient();

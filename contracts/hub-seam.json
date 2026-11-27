@@ -30,6 +30,11 @@
     {"method": "PUT", "path": "/v1/chats/{chat_id}/people/{login}"},
     {"method": "DELETE", "path": "/v1/chats/{chat_id}/people/{login}"},
     {"method": "POST", "path": "/v1/kg/{project}/tools/{tool}"},
+    {"method": "GET", "path": "/v1/projects/{project}/admin"},
+    {"method": "PUT", "path": "/v1/projects/{project}/admin/grants/{login}"},
+    {"method": "DELETE", "path": "/v1/projects/{project}/admin/grants/{login}"},
+    {"method": "PUT", "path": "/v1/admin/projects/{project}/grants/{login}"},
+    {"method": "DELETE", "path": "/v1/admin/projects/{project}/grants/{login}"},
     {"method": "GET", "path": "/v1/health"}
   ]
 }

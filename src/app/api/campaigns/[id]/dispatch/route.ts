@@ -14,6 +14,7 @@ import { serviceDeps } from "@/lib/connectors/jobs";
 import { governedCall } from "@/lib/connectors/service";
 import { deskStoreFor } from "@/lib/thread/campaign";
 import { blockedEvents, displayName, recordSafely, sentEvents } from "@/lib/thread/record";
+import { refuseWithout } from "@/lib/access/guard";
 
 const Body = z.object({
   step: z.enum(STEP_KEYS),
@@ -31,6 +32,8 @@ const Body = z.object({
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const guard = await guardCampaign(req, (await ctx.params).id, "member");
   if (!guard.ok) return guard.response;
+  const refused = await refuseWithout(guard.session, "connector", `${guard.campaign.title}: send`);
+  if (refused) return refused;
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "bad request" }, { status: 400 });
   const { step, target, text, format } = parsed.data;
