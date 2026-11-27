@@ -2,7 +2,6 @@ import { and, desc, eq, gt, inArray, sql } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { assets, brandRuleHits, brandRules, campaigns, deliverableVersions } from "@/db/schema";
 import { governedCall, type ServiceDeps } from "../connectors/service";
-import type { RouteTarget } from "../connectors/registry";
 import { handleOf } from "../crew/profiles";
 import { ROLE_DEFAULTS } from "../crew/roles";
 import { dispatchInspected, type HubCall } from "../dlp";
@@ -47,7 +46,7 @@ export async function rulesOf(db: Db, spaceId: string, now = new Date()) {
       warns: sql<number>`count(*) filter (where ${brandRuleHits.outcome} = 'warn')::int`,
     })
     .from(brandRuleHits)
-    .where(and(inArray(brandRuleHits.ruleId, rows.map((r) => r.id)), gt(brandRuleHits.createdAt, since)))
+    .where(and(eq(brandRuleHits.source, "review"), inArray(brandRuleHits.ruleId, rows.map((r) => r.id)), gt(brandRuleHits.createdAt, since)))
     .groupBy(brandRuleHits.ruleId);
   return rows.map((r) => {
     const c = counts.find((x) => x.ruleId === r.id);
@@ -96,33 +95,60 @@ export async function latestVersionsOf(db: Db, spaceId: string, n = DRY_RUN_SIZE
   return rows;
 }
 
-/** Asks one image check of one version: the answer the governed call gave, never a guess. */
-export type ImageChecker = (rule: BrandRule, check: Extract<Check, { kind: "image" }>, v: RuleTarget & { campaignId: string }) => Promise<ImageVerdict & { callId: string | null }>;
+/** Asks the image checks of one rule on one version as one governed call. It runs Brand Guardian on the hub, so it
+ * answers later: the task run it started, or why it could not start. */
+export type ImageChecker = (rule: BrandRule, checks: Extract<Check, { kind: "image" }>[], v: RuleTarget & { campaignId: string }) => Promise<{ callId: string | null; taskId: string | null; detail: string | null }>;
 
-/** The image verdicts of the rules on the versions: the kept ones, and with `check`, the missing ones asked and kept. */
-export async function imageVerdicts(db: Db, rules: BrandRule[], versions: (RuleTarget & { campaignId: string })[], check?: ImageChecker): Promise<ImageVerdict[]> {
+/** Reads the task run an image check started: running, answered in words, or ended without an answer. */
+export type ImageReader = (taskId: string) => Promise<{ state: "running" } | { state: "done"; text: string | null } | { state: "failed"; error: string }>;
+
+export interface ImageAsk {
+  check: ImageChecker;
+  read: ImageReader;
+}
+
+/** The image verdicts of the rules on the versions, as kept. With `ask` (a signature or an explicit check), a check
+ * still running is read again, and one never asked, or whose run ended without a verdict, is asked; each answer is
+ * kept. A view asks nothing: a check not answered stays unchecked, and an active blocking rule fails closed on it. */
+export async function imageVerdicts(db: Db, rules: BrandRule[], versions: (RuleTarget & { campaignId: string })[], ask?: ImageAsk): Promise<ImageVerdict[]> {
   const withImage = rules.filter((r) => r.checks.some((c) => c.kind === "image"));
   const targets = versions.filter((v) => v.assetId);
   if (withImage.length === 0 || targets.length === 0) return [];
   const kept = await db
-    .select({ ruleId: brandRuleHits.ruleId, versionId: brandRuleHits.versionId, outcome: brandRuleHits.outcome, detail: brandRuleHits.detail })
+    .select({ ruleId: brandRuleHits.ruleId, versionId: brandRuleHits.versionId, outcome: brandRuleHits.outcome, detail: brandRuleHits.detail, taskId: brandRuleHits.taskId })
     .from(brandRuleHits)
-    .where(and(inArray(brandRuleHits.ruleId, withImage.map((r) => r.id)), inArray(brandRuleHits.versionId, targets.map((v) => v.id))));
-  const out: ImageVerdict[] = [...kept];
-  if (!check) return out;
+    .where(and(eq(brandRuleHits.source, "image"), inArray(brandRuleHits.ruleId, withImage.map((r) => r.id)), inArray(brandRuleHits.versionId, targets.map((v) => v.id))));
+  if (!ask) return kept.map((k) => ({ ruleId: k.ruleId, versionId: k.versionId, outcome: k.outcome, detail: k.detail }));
+  const out: ImageVerdict[] = [];
   for (const rule of withImage) {
     for (const v of targets) {
-      if (kept.some((k) => k.ruleId === rule.id && k.versionId === v.id && k.outcome !== "unchecked")) continue;
-      for (const c of rule.checks) {
-        if (c.kind !== "image") continue;
-        const verdict = await check(rule, c, v);
-        out.push(verdict);
-        await db
-          .insert(brandRuleHits)
-          .values({ ruleId: rule.id, versionId: v.id, campaignId: v.campaignId, outcome: verdict.outcome, detail: verdict.detail, callId: verdict.callId })
-          .onConflictDoUpdate({ target: [brandRuleHits.ruleId, brandRuleHits.versionId], set: { outcome: verdict.outcome, detail: verdict.detail, callId: verdict.callId } });
-        if (verdict.outcome !== "pass") break;
+      const k = kept.find((x) => x.ruleId === rule.id && x.versionId === v.id);
+      if (k && k.outcome !== "unchecked") {
+        out.push({ ruleId: rule.id, versionId: v.id, outcome: k.outcome, detail: k.detail });
+        continue;
       }
+      let row: { outcome: ImageVerdict["outcome"]; detail: string | null; taskId: string | null; callId?: string | null } | null = null;
+      if (k?.taskId) {
+        const run = await ask.read(k.taskId);
+        if (run.state === "running") row = { outcome: "unchecked", detail: "Brand Guardian is still checking the image", taskId: k.taskId };
+        else if (run.state === "done") {
+          const answer = readImageAnswer(rule, run.text);
+          // An answer without a verdict is asked again at the next check.
+          row = { ...answer, taskId: answer.outcome === "unchecked" ? null : k.taskId };
+        }
+      }
+      if (!row) {
+        const started = await ask.check(rule, rule.checks.filter((c): c is Extract<Check, { kind: "image" }> => c.kind === "image"), v);
+        row = { outcome: "unchecked", detail: started.detail ?? "Brand Guardian is checking the image", taskId: started.taskId, callId: started.callId };
+      }
+      out.push({ ruleId: rule.id, versionId: v.id, outcome: row.outcome, detail: row.detail });
+      await db
+        .insert(brandRuleHits)
+        .values({ ruleId: rule.id, versionId: v.id, campaignId: v.campaignId, source: "image", outcome: row.outcome, detail: row.detail, taskId: row.taskId, ...(row.callId !== undefined ? { callId: row.callId } : {}) })
+        .onConflictDoUpdate({
+          target: [brandRuleHits.ruleId, brandRuleHits.versionId, brandRuleHits.source],
+          set: { outcome: row.outcome, detail: row.detail, taskId: row.taskId, ...(row.callId !== undefined ? { callId: row.callId } : {}) },
+        });
     }
   }
   return out;
@@ -133,58 +159,99 @@ export async function recordHits(db: Db, hits: { ruleId: string; versionId: stri
   for (const h of hits) {
     await db
       .insert(brandRuleHits)
-      .values(h)
-      .onConflictDoUpdate({ target: [brandRuleHits.ruleId, brandRuleHits.versionId], set: { outcome: h.outcome, detail: h.detail } });
+      .values({ ...h, source: "review" })
+      .onConflictDoUpdate({ target: [brandRuleHits.ruleId, brandRuleHits.versionId, brandRuleHits.source], set: { outcome: h.outcome, detail: h.detail } });
   }
 }
 
-/** The answer of an image check, read from a governed call: a sandbox call passes and says so; a live call that gives
- * no text verdict leaves the check unchecked, a warning that blocks nothing. */
-export function readImageAnswer(rule: BrandRule, result: Awaited<ReturnType<typeof governedCall>>): Pick<ImageVerdict, "outcome" | "detail"> {
-  if (result.status === "sandbox") return { outcome: "pass", detail: "sandbox: no outside model was called" };
-  if (result.status !== "ok" || !result.text) return { outcome: "unchecked", detail: result.status === "refused" ? result.message : `the image check is ${result.status}` };
-  if (/\bFAIL\b/i.test(result.text)) return { outcome: rule.onViolation, detail: result.text.replace(/\s+/g, " ").trim().slice(0, 200) };
-  return /\bPASS\b/i.test(result.text) ? { outcome: "pass", detail: null } : { outcome: "unchecked", detail: "the image check gave no verdict" };
+/** The verdict in Brand Guardian's words: FAIL breaks the rule, PASS keeps it; no words, or neither, is no verdict. */
+export function readImageAnswer(rule: Pick<BrandRule, "onViolation">, text: string | null | undefined): Pick<ImageVerdict, "outcome" | "detail"> {
+  if (!text?.trim()) return { outcome: "unchecked", detail: "the image check gave no answer" };
+  if (/\bFAIL\b/i.test(text)) return { outcome: rule.onViolation, detail: text.replace(/\s+/g, " ").trim().slice(0, 200) };
+  return /\bPASS\b/i.test(text) ? { outcome: "pass", detail: null } : { outcome: "unchecked", detail: "the image check gave no verdict" };
 }
 
-/** Image checks as governed calls: the route's image model, as Brand Guardian's task, with the version's image. */
+/** The prompt of a rule's image checks on a version: what Brand Guardian answers PASS or FAIL. */
+export function imageCheckPrompt(rule: Pick<BrandRule, "title">, checks: { question: string }[], format: string): string {
+  return [
+    `Brand check "${rule.title}" on a ${format}. Look at the image attached as input.image_url and answer each question:`,
+    ...checks.map((c, i) => `${i + 1}. ${c.question}`),
+    "Answer PASS if the image keeps the rule, or FAIL and the reason if it breaks it. Answer in words only: make no image.",
+  ].join("\n");
+}
+
+/** Image checks as governed calls: the brand lock and DLP steps, the route's data ceiling, then Brand Guardian's task
+ * run on the hub with a short-lived link to the version's image. A language model answers; no image is generated and
+ * nothing is added to the library. */
 export function governedImageChecker(
   deps: ServiceDeps,
-  ctx: { spaceId: string; hubProject: string | null; login: string; memberId: string; target: RouteTarget | null; imageUrl: (assetId: string) => Promise<string | null> },
+  ctx: { spaceId: string; spaceSlug: string; hubProject: string | null; login: string; memberId: string; imageUrl: (assetId: string) => Promise<string | null> },
 ): ImageChecker {
-  return async (rule, check, v) => {
+  return async (rule, checks, v) => {
     const imageUrl = v.assetId ? await ctx.imageUrl(v.assetId) : null;
+    if (!imageUrl) return { callId: null, taskId: null, detail: "the version's image is not in the library" };
+    const hub = deps.hub;
+    const project = ctx.hubProject;
     const result = await governedCall(deps, {
       slot: "brand_guardian.brain",
-      target: ctx.target ?? undefined,
       spaceId: ctx.spaceId,
-      hubProject: ctx.hubProject,
+      hubProject: project,
       campaignId: v.campaignId,
-      prompt: `Brand check "${rule.title}" on a ${v.format}: ${check.question} Answer PASS or FAIL, then the reason.`,
+      prompt: imageCheckPrompt(rule, checks, v.format),
       level: "internal",
-      request: imageUrl ? { imageUrl } : undefined,
       login: ctx.login,
       memberId: ctx.memberId,
+      ask: async (cleared, target) => {
+        if (!hub || !project) return { error: "this space has no hub project" };
+        try {
+          const run = await startTaskRun(hub, project, ctx.spaceSlug, { task: cleared, title: `Brand Guardian: image check of "${rule.title}"`, input: { rule: rule.id, version: v.id, image_url: imageUrl, ...(target ? { model: target.model } : {}) } });
+          return { handle: String(run.task_id) };
+        } catch (e) {
+          return { error: e instanceof HubError ? e.message : "the hub could not start Brand Guardian" };
+        }
+      },
     });
-    return { ruleId: rule.id, versionId: v.id, callId: result.callId, ...readImageAnswer(rule, result) };
+    if (result.status === "pending" && result.jobId) return { callId: result.callId, taskId: result.jobId, detail: null };
+    return { callId: result.callId, taskId: null, detail: result.status === "blocked" ? "blocked by the DLP policy" : result.status === "refused" ? result.message : `the image check is ${result.status}` };
   };
+}
+
+/** Reads an image check's task run on the hub. */
+export function hubImageReader(hub: HubCall, project: string): ImageReader {
+  return async (taskId) => {
+    const res = await hub(`/v1/projects/${encodeURIComponent(project)}/task-runs/${encodeURIComponent(taskId)}`, { method: "GET" });
+    if (!res.ok) return res.status === 404 ? { state: "failed", error: "the task run is gone" } : { state: "running" };
+    const body = (await res.json()) as { state?: string; output?: string | null };
+    if (DONE.includes(body.state ?? "")) return { state: "done", text: body.output ?? null };
+    if (ENDED.includes(body.state ?? "")) return { state: "failed", error: `the task run ${body.state}` };
+    return { state: "running" };
+  };
+}
+
+const DONE = ["done", "completed"];
+const ENDED = ["failed", "cancelled", "error"];
+
+/** A task run of the space's hub project, by Brand Guardian's profile of the space, or the project's default before
+ * pnpm crew:sync made one. */
+async function startTaskRun(hub: HubCall, project: string, spaceSlug: string, body: { task: string; title: string; input: Record<string, unknown> }): Promise<{ task_id: number; state: string }> {
+  const run = (profile: string | null) =>
+    hub(`/v1/projects/${encodeURIComponent(project)}/task-runs`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...body, ...(profile ? { profile } : {}) }),
+    });
+  let res = await run(handleOf(spaceSlug, ROLE_DEFAULTS.brand_guardian.slug));
+  if (res.status === 404) res = await run(null);
+  if (!res.ok) throw new HubError(res.status, `the hub refused Brand Guardian's task run (${res.status})`);
+  return (await res.json()) as { task_id: number; state: string };
 }
 
 /** Start Brand Guardian's translation as a task run of the space's hub project, through the DLP inspection; its own
  * profile of the space runs it, or the project's default before pnpm crew:sync made one. */
 export async function startTranslation(hub: HubCall, project: string, spaceSlug: string, rule: { id: string; text: string }, attached: { id: string; name: string }[]): Promise<RuleTranslationRun> {
-  const out = await dispatchInspected(hub, project, translationPrompt(rule.text, attached), async (cleared) => {
-    const run = (profile: string | null) =>
-      hub(`/v1/projects/${encodeURIComponent(project)}/task-runs`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ task: cleared, title: "Brand Guardian: translate a brand rule", ...(profile ? { profile } : {}), input: { rule: rule.id, assets: attached.length } }),
-      });
-    let res = await run(handleOf(spaceSlug, ROLE_DEFAULTS.brand_guardian.slug));
-    if (res.status === 404) res = await run(null);
-    if (!res.ok) throw new HubError(res.status, `the hub refused the translation run (${res.status})`);
-    return (await res.json()) as { task_id: number; state: string };
-  });
+  const out = await dispatchInspected(hub, project, translationPrompt(rule.text, attached), (cleared) =>
+    startTaskRun(hub, project, spaceSlug, { task: cleared, title: "Brand Guardian: translate a brand rule", input: { rule: rule.id, assets: attached.length } }),
+  );
   if (out.status === "blocked") return { mode: "hub", taskId: null, state: "blocked", error: "blocked by the DLP policy" };
   return { mode: "hub", taskId: String(out.result.task_id), state: out.result.state };
 }

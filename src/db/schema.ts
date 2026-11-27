@@ -309,8 +309,9 @@ export const brandRules = pgTable(
   (t) => [index("brand_rules_space").on(t.spaceId)],
 );
 
-// What an active rule found on a version at review, kept for the 30-day count and for the image checks a governed
-// call answered.
+// What a rule found on a version, one row per source: `review` is what the review found, kept for the 30-day count;
+// `image` is an image check's verdict, asked as a governed call that runs Brand Guardian on the hub, with its task run
+// while it has not answered.
 export const brandRuleHits = pgTable(
   "brand_rule_hits",
   {
@@ -318,13 +319,15 @@ export const brandRuleHits = pgTable(
     ruleId: uuid("rule_id").notNull().references(() => brandRules.id, { onDelete: "cascade" }),
     versionId: uuid("version_id").notNull().references(() => deliverableVersions.id, { onDelete: "cascade" }),
     campaignId: uuid("campaign_id").notNull().references(() => campaigns.id, { onDelete: "cascade" }),
+    source: text("source").$type<"review" | "image">().notNull().default("review"),
     outcome: text("outcome").$type<DryOutcome>().notNull(),
     detail: text("detail"),
-    /** An image check's governed call, when one answered. */
+    /** An image check's governed call and the hub task run it started. */
     callId: uuid("call_id"),
+    taskId: text("task_id"),
     createdAt: createdAt(),
   },
-  (t) => [index("brand_rule_hits_rule").on(t.ruleId, t.createdAt), uniqueIndex("brand_rule_hits_once").on(t.ruleId, t.versionId)],
+  (t) => [index("brand_rule_hits_rule").on(t.ruleId, t.createdAt), uniqueIndex("brand_rule_hits_once").on(t.ruleId, t.versionId, t.source)],
 );
 
 // The agentic runtime: one thread per campaign, its AG-UI events kept in order for audit and replay. `last_seq` is

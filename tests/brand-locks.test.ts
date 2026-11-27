@@ -4,12 +4,15 @@ import { blankGovernance, type Governance } from "@/lib/connectors/governance";
 import { connectorById, defaultRoute } from "@/lib/connectors/registry";
 import { governedCall, type CallInput, type CallRecord, type ConnectorStore, type ServiceDeps } from "@/lib/connectors/service";
 import type { Inspection } from "@/lib/dlp";
-import { lockedAssetHit, type BrandRule, type LockedAsset } from "@/lib/rules/model";
+import { checkBrain } from "@/lib/brain/check";
+import { PASS_MARK } from "@/lib/create/flow";
+import { runGates, type GateInput } from "@/lib/review/gates";
+import { evaluateRules, lockedAssetHit, type BrandRule, type LockedAsset } from "@/lib/rules/model";
 import { governedImageChecker, readImageAnswer } from "@/lib/rules/store";
 
 // Brand locks at the connector seam: a prompt or an input that carries a locked asset never leaves, and the image
-// checks of the rules are governed calls like any other. An in-memory store, a fake hub that answers only the DLP
-// inspection, adapters that answer from a script; every key is an obviously fake string.
+// checks of the rules are governed calls that run Brand Guardian on the hub. An in-memory store, a fake hub, adapters
+// that answer from a script; every key is an obviously fake string.
 
 const approval = { by: "reviewer", at: "2026-10-01T00:00:00Z" };
 const approved = (id: string): Governance => ({ ...blankGovernance(id), itApproval: approval, legalApproval: approval, regionApproval: connectorById(id)?.regionGate ? approval : null });
@@ -91,6 +94,17 @@ const call = (extra: Partial<CallInput> = {}): CallInput => ({
   ...extra,
 });
 
+const clean = "Open a Lumen account in minutes: apply now.";
+const readyGates: GateInput = {
+  filledSteps: ["context", "research", "empathy", "angle", "execute"],
+  angleTotal: PASS_MARK,
+  brain: checkBrain(clean, { banned: [], standards: [] }),
+  dlp: { mode: "block", blocked: false, text: clean, findings: [] },
+  formatsNeeded: ["kv"],
+  formatsDelivered: ["kv"],
+  openPins: 0,
+};
+
 const image = (): Step => ({ state: "done", outputs: [{ kind: "bytes", bytes: new Uint8Array([1]), contentType: "image/png" }], usage: { units: 1, costUsd: 0.04 } });
 
 describe("governedCall and brand locks", () => {
@@ -134,10 +148,11 @@ describe("governedCall and brand locks", () => {
     expect(fire.seen).toHaveLength(2);
   });
 
-  it("matches a name only when it is long enough to mean that file", () => {
-    const short = { ...LOGO, name: "a.png", objectKey: "spaces/northwind/assets/x1" };
-    expect(lockedAssetHit("a.png of a lantern", undefined, undefined, [short])).toBeNull();
+  it("matches a name only when it is a file name, so a prompt that speaks of the logo goes out", () => {
+    const named = { ...LOGO, name: "Brand logo", objectKey: "spaces/northwind/assets/x1" };
+    expect(lockedAssetHit("Put the brand logo top right", undefined, undefined, [named])).toBeNull();
     expect(lockedAssetHit("Logo Master", undefined, undefined, [LOGO])).toBeNull();
+    expect(lockedAssetHit("trace northwind-logo-master.svg", undefined, undefined, [LOGO])).toBe(LOGO);
   });
 });
 
@@ -154,33 +169,75 @@ describe("image checks through governedCall", () => {
     checks: [{ kind: "image", label: "Text and logo inside the safe area", question: "Do the text and the logo stay inside the safe area?" }],
     assetIds: [],
   };
-  const check = rule.checks[0] as Extract<BrandRule["checks"][number], { kind: "image" }>;
+  const checks = rule.checks as Extract<BrandRule["checks"][number], { kind: "image" }>[];
   const version = { id: "v-1", campaignId: "campaign-1", format: "kv", body: null, note: null, assetId: "asset-9" };
-  const ctx = (deps: ServiceDeps) =>
-    governedImageChecker(deps, { spaceId: "space-1", hubProject: "lumen-demo", login: "designer", memberId: "member-1", target: { connector: "firefly", model: "image4_standard" }, imageUrl: async (id) => `https://media.lumenops.example/${id}.png` });
 
-  it("asks as Brand Guardian's task, with the version's image, and records the call", async () => {
-    const { store, calls } = memoryStore();
-    const { hub, seen } = fakeHub();
-    const verdict = await ctx(depsOf(store, {}, [], hub))(rule, check, version);
-    expect(verdict).toMatchObject({ ruleId: "rule-safe", versionId: "v-1", outcome: "pass", detail: expect.stringContaining("sandbox"), callId: "call-1" });
-    expect(seen).toEqual(["/v1/projects/lumen-demo/dlp/inspect"]);
-    expect(calls).toMatchObject([{ slot: "brand_guardian.brain", connector: "firefly", status: "sandbox", campaignId: "campaign-1" }]);
-  });
+  /** A hub that inspects, and starts Brand Guardian's task runs (the space's profile is not made yet: 404, then the
+   * project's default). */
+  function guardianHub() {
+    const runs: { path: string; body: Record<string, unknown> }[] = [];
+    const hub = async (path: string, init: RequestInit) => {
+      const body = JSON.parse(String(init.body)) as Record<string, unknown>;
+      if (path.endsWith("/dlp/inspect")) return Response.json({ mode: "redact", blocked: false, text: body.text as string, findings: [] } satisfies Inspection);
+      if (path.endsWith("/task-runs")) {
+        runs.push({ path, body });
+        return body.profile ? new Response(null, { status: 404 }) : Response.json({ task_id: 77, state: "queued" });
+      }
+      throw new Error(`unexpected hub call ${path}`);
+    };
+    return { hub, runs };
+  }
+  const checker = (deps: ServiceDeps) =>
+    governedImageChecker(deps, { spaceId: "space-1", spaceSlug: "northwind", hubProject: "lumen-demo", login: "designer", memberId: "member-1", imageUrl: async (id) => `https://media.lumenops.example/${id}.png` });
 
-  it("sends the image to a live model and leaves the check unchecked when no verdict comes back", async () => {
-    const { store } = memoryStore({ keys: ["firefly"], governance: { firefly: approved("firefly") } });
+  it("runs Brand Guardian on the hub with the version's image, never an image model, and ingests nothing", async () => {
+    const { store, calls } = memoryStore({ keys: ["firefly"], governance: { firefly: approved("firefly") } });
     const fire = scripted(image());
-    const verdict = await ctx(depsOf(store, { firefly: fire.adapter }, []))(rule, check, version);
-    expect(fire.seen[0]).toMatchObject({ imageUrl: "https://media.lumenops.example/asset-9.png", prompt: expect.stringContaining("Answer PASS or FAIL") });
-    expect(verdict.outcome).toBe("unchecked");
+    const ingested: unknown[] = [];
+    const { hub, runs } = guardianHub();
+    const deps = { ...depsOf(store, { firefly: fire.adapter }, [], hub), ingest: async (o: unknown[]) => (ingested.push(...o), []) };
+    const started = await checker(deps)(rule, checks, version);
+    expect(started).toEqual({ callId: "call-1", taskId: "77", detail: null });
+    expect(fire.seen).toHaveLength(0);
+    expect(ingested).toHaveLength(0);
+    expect(runs.at(-1)?.body).toMatchObject({ task: expect.stringContaining("Answer PASS"), input: { rule: "rule-safe", version: "v-1", image_url: "https://media.lumenops.example/asset-9.png" } });
+    expect(calls).toMatchObject([{ slot: "brand_guardian.brain", connector: "hub", status: "pending", mode: "live", costUsd: 0, campaignId: "campaign-1" }]);
   });
 
-  it("reads a FAIL as the rule's outcome and a refusal as unchecked", () => {
-    const base = { callId: "c", jobId: null, target: { connector: "firefly", model: "m" }, mode: "live" as const, inspection: { mode: "redact" as const, blocked: false, text: "", findings: [] }, assetIds: [], url: null, costUsd: 0, fallbackFrom: null, skipped: [] };
-    expect(readImageAnswer(rule, { ...base, status: "ok", text: "FAIL: the headline touches the top edge" })).toEqual({ outcome: "block", detail: "FAIL: the headline touches the top edge" });
-    expect(readImageAnswer({ ...rule, onViolation: "warn" }, { ...base, status: "ok", text: "FAIL" }).outcome).toBe("warn");
-    expect(readImageAnswer(rule, { ...base, status: "ok", text: "PASS" }).outcome).toBe("pass");
-    expect(readImageAnswer(rule, { status: "refused", inspection: null, skipped: [], callId: null, message: "no model is routed for this task" })).toEqual({ outcome: "unchecked", detail: "no model is routed for this task" });
+  it("passes the brand lock and DLP steps first: a check the DLP policy blocks starts nothing", async () => {
+    const { store } = memoryStore();
+    const runs: string[] = [];
+    const hub = async (path: string, init: RequestInit) => {
+      if (path.endsWith("/dlp/inspect")) return Response.json({ mode: "block", blocked: true, text: String(JSON.parse(String(init.body)).text), findings: [{ kind: "national_id", count: 1 }] } satisfies Inspection);
+      runs.push(path);
+      return Response.json({ task_id: 1, state: "queued" });
+    };
+    expect(await checker(depsOf(store, {}, [], hub))(rule, checks, version)).toMatchObject({ taskId: null, detail: "blocked by the DLP policy" });
+    expect(runs).toEqual([]);
+  });
+
+  it("reads Brand Guardian's words: FAIL is the rule's outcome, PASS passes, no words is no verdict", () => {
+    expect(readImageAnswer(rule, "FAIL: the headline touches the top edge")).toEqual({ outcome: "block", detail: "FAIL: the headline touches the top edge" });
+    expect(readImageAnswer({ ...rule, onViolation: "warn" }, "FAIL").outcome).toBe("warn");
+    expect(readImageAnswer(rule, "PASS").outcome).toBe("pass");
+    expect(readImageAnswer(rule, "").outcome).toBe("unchecked");
+    expect(readImageAnswer(rule, "maybe").outcome).toBe("unchecked");
+  });
+
+  it("holds the version when a live image model answers {status: ok, text: null}: unchecked fails the banned gate, naming the rule", async () => {
+    // The live shape of an image model's answer: a finished call with a file and no words.
+    const { store } = memoryStore({ keys: ["firefly"], governance: { firefly: approved("firefly") } });
+    const live = await governedCall(depsOf(store, { firefly: scripted(image()).adapter }, []), call());
+    expect(live).toMatchObject({ status: "ok", text: null });
+    const verdict = { ruleId: rule.id, versionId: version.id, ...readImageAnswer(rule, live.status === "ok" ? live.text : null) };
+    expect(verdict.outcome).toBe("unchecked");
+    const violations = evaluateRules([rule], [version], [verdict]);
+    expect(violations).toMatchObject([{ ruleId: "rule-safe", onViolation: "block", unchecked: true, detail: expect.stringContaining("not checked yet") }]);
+    const banned = runGates({ ...readyGates, brandViolations: violations }).find((g) => g.key === "banned")!;
+    expect(banned).toMatchObject({ passed: false, detail: expect.stringContaining('rule "Safe area 64 px"') });
+    // No verdict kept at all (a view, before anyone asked) holds it the same way; a warning rule only warns.
+    expect(evaluateRules([rule], [version], [])[0]).toMatchObject({ onViolation: "block", unchecked: true });
+    expect(evaluateRules([{ ...rule, onViolation: "warn" }], [version], [])[0]).toMatchObject({ onViolation: "warn" });
+    expect(evaluateRules([rule], [version], [{ ...verdict, outcome: "pass", detail: null }])).toEqual([]);
   });
 });

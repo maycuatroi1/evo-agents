@@ -3,9 +3,11 @@ CREATE TABLE "brand_rule_hits" (
 	"rule_id" uuid NOT NULL,
 	"version_id" uuid NOT NULL,
 	"campaign_id" uuid NOT NULL,
+	"source" text DEFAULT 'review' NOT NULL,
 	"outcome" text NOT NULL,
 	"detail" text,
 	"call_id" uuid,
+	"task_id" text,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
@@ -37,5 +39,5 @@ ALTER TABLE "brand_rules" ADD CONSTRAINT "brand_rules_space_id_spaces_id_fk" FOR
 ALTER TABLE "brand_rules" ADD CONSTRAINT "brand_rules_created_by_members_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."members"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "brand_rules" ADD CONSTRAINT "brand_rules_approved_by_members_id_fk" FOREIGN KEY ("approved_by") REFERENCES "public"."members"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "brand_rule_hits_rule" ON "brand_rule_hits" USING btree ("rule_id","created_at");--> statement-breakpoint
-CREATE UNIQUE INDEX "brand_rule_hits_once" ON "brand_rule_hits" USING btree ("rule_id","version_id");--> statement-breakpoint
+CREATE UNIQUE INDEX "brand_rule_hits_once" ON "brand_rule_hits" USING btree ("rule_id","version_id","source");--> statement-breakpoint
 CREATE INDEX "brand_rules_space" ON "brand_rules" USING btree ("space_id");

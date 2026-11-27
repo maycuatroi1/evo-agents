@@ -8,7 +8,7 @@ import { headOf } from "../create/proofing";
 import { versionsOf, type Campaign } from "../create/store";
 import { inspectText, type HubCall, type Inspection } from "../dlp";
 import { evaluateRules } from "../rules/model";
-import { activeRules, imageVerdicts, recordHits, type ImageChecker } from "../rules/store";
+import { activeRules, imageVerdicts, recordHits, type ImageAsk } from "../rules/store";
 import { runGates } from "./gates";
 import { cachedInspection, missingReason, textHash, type DlpCheck } from "./dlp-check";
 import { campaignStatus, signoffState, type Signature } from "./signoff";
@@ -54,8 +54,9 @@ export function deliverableText(heads: { body: string | null; note: string | nul
 /** The seven gates and the sign-off of a campaign, as they stand now. A view reads the kept DLP inspection while the
  * text is unchanged and asks the hub nothing; `inspect` (a signature or an explicit check) asks the hub again and keeps
  * the answer. With no hub project, or no answer, the DLP gate fails closed. The space's active brand rules check the
- * live versions; `checkImage` asks the image checks not answered yet, through governed calls. */
-export async function reviewOf(db: Db, campaign: Campaign, hub: HubCall | null, opts: { inspect?: boolean; checkImage?: ImageChecker } = {}) {
+ * live versions; `askImages` asks the image checks not answered yet, through governed calls, and reads the ones running;
+ * a check with no verdict yet holds a blocking rule's version. */
+export async function reviewOf(db: Db, campaign: Campaign, hub: HubCall | null, opts: { inspect?: boolean; askImages?: ImageAsk } = {}) {
   const heads = await headsOf(db, campaign.id);
   const steps = await db
     .select({ step: creativeSteps.step, payload: creativeSteps.payload, score: creativeSteps.score })
@@ -87,9 +88,10 @@ export async function reviewOf(db: Db, campaign: Campaign, hub: HubCall | null, 
     : 0;
   const rules = await activeRules(db, campaign.spaceId);
   const targets = heads.map((h) => ({ ...h, campaignId: campaign.id }));
-  const brandViolations = rules.length ? evaluateRules(rules, targets, await imageVerdicts(db, rules, targets, opts.checkImage)) : [];
-  if (opts.inspect && brandViolations.length) {
-    await recordHits(db, brandViolations.map((v) => ({ ruleId: v.ruleId, versionId: v.versionId, campaignId: campaign.id, outcome: v.onViolation, detail: v.detail })));
+  const brandViolations = rules.length ? evaluateRules(rules, targets, await imageVerdicts(db, rules, targets, opts.askImages)) : [];
+  const found = brandViolations.filter((v) => !v.unchecked);
+  if (opts.inspect && found.length) {
+    await recordHits(db, found.map((v) => ({ ruleId: v.ruleId, versionId: v.versionId, campaignId: campaign.id, outcome: v.onViolation, detail: v.detail })));
   }
   const gates = runGates({
     filledSteps: steps.filter((s) => filled(s.payload)).map((s) => s.step),

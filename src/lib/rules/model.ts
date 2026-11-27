@@ -171,6 +171,8 @@ export interface Violation {
   versionId: string;
   format: string;
   detail: string;
+  /** An image check with no verdict yet: it holds the version, and is not counted as a hit. */
+  unchecked?: boolean;
 }
 
 /** The verdict of an image check on a version, as a governed call gave it. */
@@ -189,7 +191,7 @@ export function appliesTo(rule: Pick<BrandRule, "scope">, format: string): boole
 export function checkVersion(rule: BrandRule, v: RuleTarget, images: ImageVerdict[] = []): { outcome: DryOutcome; detail: string | null } {
   const text = [v.body, v.note].filter(Boolean).join("\n");
   const found: string[] = [];
-  let unchecked = false;
+  let unchecked: string | null = null;
   for (const c of rule.checks) {
     if (c.kind === "phrases_absent") {
       for (const p of c.phrases) {
@@ -198,21 +200,25 @@ export function checkVersion(rule: BrandRule, v: RuleTarget, images: ImageVerdic
       }
     } else if (c.kind === "image" && v.assetId) {
       const verdict = images.find((i) => i.ruleId === rule.id && i.versionId === v.id);
-      if (!verdict || verdict.outcome === "unchecked") unchecked = true;
+      if (!verdict || verdict.outcome === "unchecked") unchecked = verdict?.detail ?? "the image check has not answered";
       else if (verdict.outcome !== "pass") found.push(verdict.detail ?? c.label);
     }
   }
   if (found.length) return { outcome: rule.onViolation, detail: found.join(", ") };
-  return unchecked ? { outcome: "unchecked", detail: "the image check gave no verdict" } : { outcome: "pass", detail: null };
+  return unchecked ? { outcome: "unchecked", detail: unchecked } : { outcome: "pass", detail: null };
 }
 
-/** The active rules' violations on the live versions; a draft or pending rule binds nothing. */
+/** The active rules' violations on the live versions; a draft or pending rule binds nothing. An image check with no
+ * verdict yet counts as broken, as a missing DLP inspection does: a blocking rule holds the version until its check
+ * answers, a warning rule warns. */
 export function evaluateRules(rules: BrandRule[], heads: RuleTarget[], images: ImageVerdict[] = []): Violation[] {
   const out: Violation[] = [];
   for (const rule of rules.filter((r) => r.status === "active")) {
     for (const v of heads.filter((h) => appliesTo(rule, h.format))) {
       const { outcome, detail } = checkVersion(rule, v, images);
-      if (outcome === "block" || outcome === "warn") out.push({ ruleId: rule.id, title: rule.title, onViolation: outcome, versionId: v.id, format: v.format, detail: detail ?? "" });
+      if (outcome === "pass") continue;
+      const onViolation = outcome === "unchecked" ? rule.onViolation : outcome;
+      out.push({ ruleId: rule.id, title: rule.title, onViolation, versionId: v.id, format: v.format, detail: outcome === "unchecked" ? `not checked yet: ${detail ?? "no verdict"}` : (detail ?? ""), ...(outcome === "unchecked" ? { unchecked: true } : {}) });
     }
   }
   return out;
@@ -266,6 +272,8 @@ export function nextStatus(action: RuleAction): RuleStatus {
   return { send: "pending", approve: "active", reject: "rejected", retire: "retired", edit: "translating" }[action] as RuleStatus;
 }
 
+const FILE_NAME = /^[^\s/]+\.[a-z0-9]{2,5}$/;
+
 /** An asset a lock keeps: its id, where it is stored and what it is called. */
 export interface LockedAsset {
   id: string;
@@ -276,7 +284,8 @@ export interface LockedAsset {
 }
 
 /** The locked asset a connector call would carry out, in its prompt, its input image or its input assets; null when
- * it carries none. A name matches only when long enough to mean that file. */
+ * it carries none. A name matches only when it is a file name (it has an extension): a prompt that only speaks of
+ * "the brand logo" carries no file. */
 export function lockedAssetHit(prompt: string, request: { imageUrl?: string | null } | undefined, inputAssetIds: string[] | undefined, locked: LockedAsset[]): LockedAsset | null {
   const p = fold(prompt);
   const url = request?.imageUrl ?? "";
@@ -285,7 +294,7 @@ export function lockedAssetHit(prompt: string, request: { imageUrl?: string | nu
     if (url && (url.includes(a.id) || url.includes(a.objectKey))) return a;
     if (p.includes(a.id.toLowerCase()) || p.includes(fold(a.objectKey))) return a;
     const name = fold(a.name).trim();
-    if (name.length >= 6 && (p.includes(name) || fold(url).includes(name))) return a;
+    if (FILE_NAME.test(name) && (p.includes(name) || fold(url).includes(name))) return a;
   }
   return null;
 }

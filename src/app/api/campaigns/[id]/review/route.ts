@@ -11,7 +11,7 @@ import { hubAs } from "@/lib/hub-as";
 import { allPassed } from "@/lib/review/gates";
 import { sign } from "@/lib/review/signoff";
 import { reviewOf } from "@/lib/review/store";
-import { brandImageChecker } from "@/lib/rules/checker";
+import { brandImageAsk } from "@/lib/rules/checker";
 import { displayName, recordDesk, signers, signoffEvents, type DeskStore } from "@/lib/thread/record";
 
 const Body = z.object({
@@ -38,7 +38,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   if (!me) return NextResponse.json({ error: "not a member of this workspace" }, { status: 403 });
   const { campaign } = guard;
   const hub = hubAs(guard.session.token);
-  const review = await reviewOf(db(), campaign, hub, { inspect: true, checkImage: await brandImageChecker(db(), campaign, hub, guard.session.login, me) });
+  const review = await reviewOf(db(), campaign, hub, { inspect: true, askImages: brandImageAsk(db(), { spaceId: campaign.spaceId, spaceSlug: campaign.space, hubProject: campaign.hubProject }, hub, guard.session.login, me) });
   const failing = review.gates.filter((g) => !g.passed);
   const signed = sign(review.signoff, { id: me, role: guard.role }, parsed.data.decision, review.headIds, allPassed(review.gates), parsed.data.note, failing);
   if (!signed.ok) return NextResponse.json({ error: signed.error }, { status: signed.status });
