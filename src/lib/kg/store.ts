@@ -13,6 +13,7 @@ import {
   spaces,
 } from "../../db/schema";
 import type { HubCall } from "../dlp";
+import { importedDocs, importedRows } from "../drive/graph";
 import { ensureAudienceChat, type ChatState, type Ops } from "./audience";
 import { memberDoc, spaceDocs, type MemberRow, type SpaceData, type SpaceRow } from "./creative";
 import { syncDocs, type Known, type SyncResult } from "./sync";
@@ -174,12 +175,29 @@ export type SpaceSync = SyncResult & { space: string; documents: number; skipped
 export async function syncSpaceGraph(db: Db, hub: HubCall, space: GraphSpace): Promise<SpaceSync> {
   if (!space.hubProject) return { status: "done", outcomes: [], space: space.slug, documents: 0, skipped: "no-project" };
   if (!space.chatId) return { status: "done", outcomes: [], space: space.slug, documents: 0, skipped: "no-chat" };
-  const docs = [...spaceDocs(await loadSpaceData(db, space)), ...(await spaceMemberRows(db, space)).map(memberDoc)];
+  const docs = [
+    ...spaceDocs(await loadSpaceData(db, space)),
+    ...importedDocs(space, await importedRows(db, space.id)),
+    ...(await spaceMemberRows(db, space)).map(memberDoc),
+  ];
   const known = await knownDocs(db, docs.map((d) => d.slug));
   const result = await syncDocs(hub, space.hubProject, docs, known, async (doc, outcome) => {
     if (outcome.action === "written") await recordDoc(db, doc, outcome.version, outcome.hash);
   });
   if (result.status === "done") await db.update(spaces).set({ graphSyncedAt: new Date() }).where(eq(spaces.id, space.id));
+  return { ...result, space: space.slug, documents: docs.length };
+}
+
+/** Write the space's imported Drive files only, right after an import copied them: the rest of the space waits for
+ * its own graph sync. Nothing without a hub project or a chat, as for the whole space. */
+export async function syncImportedGraph(db: Db, hub: HubCall, space: GraphSpace): Promise<SpaceSync> {
+  if (!space.hubProject) return { status: "done", outcomes: [], space: space.slug, documents: 0, skipped: "no-project" };
+  if (!space.chatId) return { status: "done", outcomes: [], space: space.slug, documents: 0, skipped: "no-chat" };
+  const docs = importedDocs(space, await importedRows(db, space.id));
+  const known = await knownDocs(db, docs.map((d) => d.slug));
+  const result = await syncDocs(hub, space.hubProject, docs, known, async (doc, outcome) => {
+    if (outcome.action === "written") await recordDoc(db, doc, outcome.version, outcome.hash);
+  });
   return { ...result, space: space.slug, documents: docs.length };
 }
 

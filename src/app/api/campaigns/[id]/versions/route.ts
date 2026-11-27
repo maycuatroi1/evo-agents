@@ -27,6 +27,6 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   if (!parsed.success) return NextResponse.json({ error: "bad request" }, { status: 400 });
   const { from, ...fields } = parsed.data;
   const made = await createVersion(db(), guard.campaign, guard.session, fields, from ?? null);
-  if (!made.ok) return NextResponse.json({ error: made.error }, { status: made.status });
+  if (!made.ok) return NextResponse.json({ error: made.error, ...(made.code ? { code: made.code } : {}) }, { status: made.status });
   return NextResponse.json({ ...made.row, status: made.status }, { status: 201 });
 }

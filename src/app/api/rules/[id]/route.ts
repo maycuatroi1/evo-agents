@@ -11,6 +11,7 @@ import { hubAs } from "@/lib/hub-as";
 import { refresh, translate } from "@/lib/rules/flow";
 import { nextStatus, RULE_ACTIONS, ruleRefusal, type RuleAction } from "@/lib/rules/model";
 import { spaceAssets } from "@/lib/rules/store";
+import { unusableAssets } from "@/lib/assets/store";
 
 // One brand lock or rule. A view reads a hub translation again until Brand Guardian answered. Its author sends the
 // draft for approval; a Creative Director approves it, and only then it binds every flow, sends it back or retires it.
@@ -67,6 +68,8 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     if ((await spaceAssets(d, guard.space.id, assetIds)).length !== assetIds.length) {
       return NextResponse.json({ error: "an attached asset is not in this space" }, { status: 400 });
     }
+    const [expired] = await unusableAssets(d, guard.space.id, assetIds.filter((a) => !rule.assetIds.includes(a)));
+    if (expired) return NextResponse.json({ error: expired.reason, code: "rights_expired" }, { status: 422 });
     const text = parsed.data.text ?? rule.text;
     const [row] = await d
       .update(brandRules)

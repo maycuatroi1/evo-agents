@@ -118,6 +118,7 @@ export function pgConnectorStore(db: Db, vault: Vault = vaultFrom()): ConnectorS
           level: job.level,
           login: job.login,
           dlp: { mode: job.inspection.mode, findings: job.inspection.findings },
+          ...(job.provenance ? { provenance: job.provenance } : {}),
         },
         handle: job.handle || null,
         status: "queued",

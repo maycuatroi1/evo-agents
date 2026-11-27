@@ -5,6 +5,8 @@ import { gate, type GateResult, type Governance, type Refusal } from "./governan
 import { targetKey, type Skip } from "./routing";
 import { sandboxResult } from "./sandbox";
 import { lockedAssetHit, type LockedAsset } from "../rules/model";
+import { redactPrompt, type Provenance } from "../assets/rights";
+import { assetIdInKey } from "../dam/s3";
 import { adapterConnector, connectorById, estimateUsd, highestLevel, levelAtMost, type DataLevel, type Route, type RouteTarget } from "./registry";
 
 // The one way an agent, a test call or the composer calls an outside image, video or voice model. In order: the
@@ -27,7 +29,7 @@ export interface CallRecord {
   excerpt: string | null;
   costUsd: number;
   durationMs: number | null;
-  reason: Refusal | "dlp_block" | "locked_asset" | null;
+  reason: Refusal | "dlp_block" | "locked_asset" | "rights_expired" | null;
   message: string | null;
   fallbackFrom: string | null;
   assetIds: string[];
@@ -49,6 +51,8 @@ export interface JobInput {
   level: DataLevel;
   login: string;
   inspection: Inspection;
+  /** What the assets the job makes record of how they were made. */
+  provenance?: Provenance;
 }
 
 export interface ConnectorStore {
@@ -78,11 +82,13 @@ export interface ServiceDeps {
   http: Http;
   adapters: Record<string, Adapter>;
   /** Put the outputs in the media bucket as assets of the space; their ids. */
-  ingest(outputs: Output[], into: { spaceId: string; memberId: string; name: string }): Promise<string[]>;
+  ingest(outputs: Output[], into: { spaceId: string; memberId: string; name: string; provenance?: Provenance }): Promise<string[]>;
   /** Append AG-UI events to the campaign's thread; none without a campaign. */
   emit(campaignId: string, events: AGUIEvent[]): Promise<void>;
   /** The assets the space's active brand locks keep: none of them leaves in a call. */
   lockedAssets?(spaceId: string): Promise<LockedAsset[]>;
+  /** The input assets whose usage rights ran out: none of them enters a flow. */
+  unusableAssets?(spaceId: string, ids: string[]): Promise<{ id: string; name: string; reason: string }[]>;
   now?: () => Date;
 }
 
@@ -99,6 +105,8 @@ export interface CallInput {
   request?: Omit<GenerateRequest, "model" | "prompt" | "webhookUrl">;
   /** The space's assets the call takes as inputs: a locked one refuses the call. */
   inputAssetIds?: string[];
+  /** The Flow canvas's flow and node the call runs for, kept in the provenance of what it makes. */
+  origin?: { flow?: { id: string; name: string } | null; node?: { id: string; label: string } | null };
   login: string;
   memberId: string;
   /** For a fallback after a long job failed: the inspection the call already had, and the attempt that failed. */
@@ -215,11 +223,23 @@ export async function governedCall(deps: ServiceDeps, input: CallInput): Promise
   let inspection: Inspection | null = input.inspected ?? null;
 
   // 0. Brand locks: a prompt or an input that carries a locked asset never leaves.
-  const locked = deps.lockedAssets ? lockedAssetHit(input.prompt, input.request, input.inputAssetIds, await deps.lockedAssets(input.spaceId)) : null;
+  const lockedList = deps.lockedAssets ? await deps.lockedAssets(input.spaceId) : [];
+  const locked = deps.lockedAssets ? lockedAssetHit(input.prompt, input.request, input.inputAssetIds, lockedList) : null;
   if (locked) {
     const message = `the call carries ${locked.name}, which the brand lock "${locked.ruleTitle}" keeps`;
     const callId = firstTarget
       ? await store.record({ ...base(firstTarget), status: "refused", mode: null, costUsd: 0, durationMs: null, reason: "locked_asset", message, fallbackFrom: null, assetIds: [] })
+      : null;
+    return { status: "refused", inspection: null, skipped: [], callId, message };
+  }
+
+  // 0b. Usage rights: an input asset whose rights ran out enters no flow.
+  const inputs = [...(input.inputAssetIds ?? []), assetIdInKey(input.request?.imageUrl)].filter((id): id is string => !!id);
+  const unusable = deps.unusableAssets && inputs.length ? await deps.unusableAssets(input.spaceId, inputs) : [];
+  if (unusable.length) {
+    const message = unusable.map((u) => u.reason).join("; ");
+    const callId = firstTarget
+      ? await store.record({ ...base(firstTarget), status: "refused", mode: null, costUsd: 0, durationMs: null, reason: "rights_expired", message, fallbackFrom: null, assetIds: [] })
       : null;
     return { status: "refused", inspection: null, skipped: [], callId, message };
   }
@@ -239,6 +259,18 @@ export async function governedCall(deps: ServiceDeps, input: CallInput): Promise
   }
   const prompt = inspection.text;
   const extras = input.request ?? {};
+  // The prompt the provenance keeps is the inspected one, redacted again: no locked name, address or long number.
+  const locks = lockedList.map((a) => a.name);
+  const provenanceOf = (target: RouteTarget, callId: string | null): Provenance => ({
+    connector: target.connector,
+    model: target.model,
+    slot: input.slot ?? null,
+    callId,
+    campaignId: input.campaignId ?? null,
+    flow: input.origin?.flow ?? null,
+    node: input.origin?.node ?? null,
+    prompt: redactPrompt(prompt, { locked: locks }),
+  });
   const level = levelOf(input.level, inspection);
 
   // 2a. A check answered in words: a language model on the hub, under the route's data ceiling; an image or video
@@ -302,7 +334,7 @@ export async function governedCall(deps: ServiceDeps, input: CallInput): Promise
       // A long job: the call row and the job first, so the provider's callback has somewhere to land.
       callId = await store.record({ ...base(target), status: "pending", mode: "live", costUsd: estimateUsd(target, { prompt, durationS: extras.durationS }), durationMs: null, reason: null, message: null, fallbackFrom: fromKey, assetIds: [] });
       const job = await store.enqueue(
-        { callId, connector: c.id, model: target.model, request: req, handle: "", progress: 0, spaceId: input.spaceId, campaignId: input.campaignId ?? null, memberId: input.memberId, slot: input.slot ?? null, level, login: input.login, inspection },
+        { callId, connector: c.id, model: target.model, request: req, handle: "", progress: 0, spaceId: input.spaceId, campaignId: input.campaignId ?? null, memberId: input.memberId, slot: input.slot ?? null, level, login: input.login, inspection, provenance: provenanceOf(target, callId) },
         c.webhook && !!adapter.webhook,
       );
       jobId = job.jobId;
@@ -320,7 +352,7 @@ export async function governedCall(deps: ServiceDeps, input: CallInput): Promise
       if (!jobId) {
         // A provider that went async where the registry expected an answer: follow it as a job all the same.
         callId = await store.record({ ...base(target), status: "pending", mode: "live", costUsd: estimateUsd(target, { prompt, durationS: extras.durationS }), durationMs: null, reason: null, message: null, fallbackFrom: fromKey, assetIds: [] });
-        jobId = (await store.enqueue({ callId, connector: c.id, model: target.model, request: req, handle: step.handle, progress: step.progress, spaceId: input.spaceId, campaignId: input.campaignId ?? null, memberId: input.memberId, slot: input.slot ?? null, level, login: input.login, inspection }, false)).jobId;
+        jobId = (await store.enqueue({ callId, connector: c.id, model: target.model, request: req, handle: step.handle, progress: step.progress, spaceId: input.spaceId, campaignId: input.campaignId ?? null, memberId: input.memberId, slot: input.slot ?? null, level, login: input.login, inspection, provenance: provenanceOf(target, callId) }, false)).jobId;
       }
       await store.started(jobId, step.handle, step.progress);
       if (input.campaignId) {
@@ -328,7 +360,7 @@ export async function governedCall(deps: ServiceDeps, input: CallInput): Promise
       }
       return { status: "pending", callId: callId!, jobId, target, mode: "live", inspection, assetIds: [], text: null, url: null, costUsd: 0, fallbackFrom, skipped };
     }
-    const assetIds = await deps.ingest(step.outputs, { spaceId: input.spaceId, memberId: input.memberId, name: `${c.id}-${target.model}` });
+    const assetIds = await deps.ingest(step.outputs, { spaceId: input.spaceId, memberId: input.memberId, name: `${c.id}-${target.model}`, provenance: provenanceOf(target, callId) });
     const ok = { status: "ok" as const, costUsd: step.usage.costUsd, durationMs: Date.now() - started, reason: null, message: null };
     let doneId: string;
     if (callId && jobId) {
