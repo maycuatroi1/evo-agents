@@ -27,7 +27,7 @@ export async function applyRoutingToSpace(d: Db, hub: HubCall, space: { id: stri
   const routes = routesWith(rows.map((r) => routeOf(r, r.slot)));
   const verdicts = await languageVerdict(store, models, routes, space.id, (role) => languageSpent(d, role));
   const picked = crewModels(routes, verdicts);
-  const applied = applyCrewModels(crew, picked);
+  const applied = applyCrewModels(crew, picked, (model) => models.accounts?.[model] ?? []);
   const synced = await syncCrew(hub, space.hubProject, applied.crew);
   return { synced, picked, blocked: applied.blocked };
 }

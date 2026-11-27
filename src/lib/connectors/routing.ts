@@ -114,7 +114,19 @@ export interface CrewBlocked {
 /** The crew with each role's model allowlist set from the Routing table, and the roles left with no model to run.
  * A routed role gets its runnable models, or an empty allowlist when every routed model is refused (never the old
  * list, which may hold the refused one). A role with no route keeps its own allowlist less the refused models. */
-export function applyCrewModels(crew: CrewMember[], picked: Record<CrewRole, CrewPick>): { crew: CrewMember[]; blocked: CrewBlocked[] } {
+// The provider accounts a profile may lease: those serving the models it may run. The hub's runtime takes a model's
+// account through the agent's credential axis, so a closed axis leaves every hub-routed model with no account.
+function accountsFor(models: string[], accountsOf: (model: string) => string[]): string[] {
+  return [...new Set(models.flatMap(accountsOf))].sort();
+}
+
+const sameList = (a: string[], b: string[]) => a.length === b.length && a.every((x, i) => x === b[i]);
+
+export function applyCrewModels(
+  crew: CrewMember[],
+  picked: Record<CrewRole, CrewPick>,
+  accountsOf: (model: string) => string[] = () => [],
+): { crew: CrewMember[]; blocked: CrewBlocked[] } {
   const refused = refusedModels(picked);
   const blocked: CrewBlocked[] = [];
   const next = crew.map((m) => {
@@ -128,8 +140,10 @@ export function applyCrewModels(crew: CrewMember[], picked: Record<CrewRole, Cre
       const why = p?.routed ? p.skipped.map((s) => s.message).join("; ") : "every model of its own allowlist is refused";
       blocked.push({ role: m.role, handle: m.handle, message: why || "no model may run" });
     }
-    if (current.mode === "allowlist" && current.allow.length === allow.length && current.allow.every((x, i) => x === allow[i])) return m;
-    return { ...m, permissions: { ...m.permissions, model: { mode: "allowlist" as const, allow } } };
+    const credential = { mode: "allowlist" as const, allow: accountsFor(allow, accountsOf) };
+    const cred = m.permissions.credential;
+    if (current.mode === "allowlist" && sameList(current.allow, allow) && cred.mode === "allowlist" && sameList([...cred.allow].sort(), credential.allow)) return m;
+    return { ...m, permissions: { ...m.permissions, model: { mode: "allowlist" as const, allow }, credential } };
   });
   return { crew: next, blocked };
 }

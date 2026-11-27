@@ -103,6 +103,14 @@ describe("crewModels and applyCrewModels", () => {
     expect(lead.permissions.tool).toEqual(crew.find((m) => m.role === "lead")!.permissions.tool);
     expect(next.find((m) => m.role === "visual")).toBe(crew.find((m) => m.role === "visual"));
   });
+
+  it("lets each profile lease the provider accounts of its models, and only those", () => {
+    const crew: CrewMember[] = crewOf({ slug: "demo", name: "Demo" });
+    const served: Record<string, string[]> = { "cc/claude-sonnet-4-5": ["claude-team"], "oa/gpt-5": ["openai-a", "claude-team"] };
+    const { crew: next } = applyCrewModels(crew, picked, (m) => served[m] ?? []);
+    expect(next.find((m) => m.role === "lead")!.permissions.credential).toEqual({ mode: "allowlist", allow: ["claude-team", "openai-a"] });
+    expect(crewOf({ slug: "demo", name: "Demo" })[0]!.permissions.credential).toEqual({ mode: "allowlist", allow: [] });
+  });
 });
 
 describe("applyCrewModels after a governance change", () => {
