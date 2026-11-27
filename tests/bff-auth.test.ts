@@ -41,6 +41,7 @@ describe("app-session exchange", () => {
   it("makes a hub-safe login from the claims", () => {
     expect(toIdentity({ sub: "u1", email: "Mai.Tran@corp.example" })).toEqual({ subject: "u1", login: "Mai-Tran" });
     expect(() => toIdentity({})).toThrow();
+    expect(toIdentity({ sub: "u2", preferred_username: "binh", name: " Nguyễn Anh Bình " })).toEqual({ subject: "u2", login: "binh", name: "Nguyễn Anh Bình" });
   });
 });
 
@@ -150,6 +151,14 @@ describe("config", () => {
     expect(loadConfig({ ...base, WORKSPACE_SSO: "dev", NODE_ENV: "development" }).hubUrl).toBe("https://hub.test");
     expect(loadConfig({ ...base, WORKSPACE_SSO: "dev", NODE_ENV: "test" }).sso).toBe("dev");
   });
+  it("gives the dev stand-in a name and this app's admin screens, and nothing in oidc", () => {
+    const dev = loadConfig({ ...base, WORKSPACE_SSO: "dev", NODE_ENV: "test", DEV_SSO_NAME: "Nguyễn Anh Bình", DEV_SSO_ADMIN: "1" });
+    expect(dev.devUser).toEqual({ name: "Nguyễn Anh Bình", admin: true });
+    expect(loadConfig({ ...base, WORKSPACE_SSO: "dev", NODE_ENV: "test" }).devUser).toEqual({ name: undefined, admin: false });
+    const oidc = { ...base, WORKSPACE_SSO: "oidc", OIDC_ISSUER: "https://sso.test", OIDC_CLIENT_ID: "c", OIDC_CLIENT_SECRET: "s", OIDC_REDIRECT_URI: "http://localhost/cb" };
+    expect(loadConfig({ ...oidc, DEV_SSO_NAME: "X", DEV_SSO_ADMIN: "1" }).devUser).toEqual({ admin: false });
+  });
+
   it("names the missing variable and never its value", () => {
     expect(() => loadConfig({ ...base, SESSION_KEY: "", WORKSPACE_SSO: "dev", NODE_ENV: "test" })).toThrow(/SESSION_KEY/);
   });

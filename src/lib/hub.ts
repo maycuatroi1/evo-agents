@@ -13,6 +13,8 @@ export interface AppSession {
 export interface Identity {
   subject: string;
   login: string;
+  /** The person's full name from the sign-in (OIDC `name`), shown in the app; never sent to the hub. */
+  name?: string;
 }
 
 export class HubError extends Error {

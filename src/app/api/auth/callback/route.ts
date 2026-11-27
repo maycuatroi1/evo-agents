@@ -18,7 +18,13 @@ export async function GET(req: Request) {
     const res = redirectTo("/");
     res.cookies.set(
       COOKIE,
-      packSession(cfg.sessionKey, { token: hub.token, login: hub.login, admin: hub.admin, expiresAt: hub.expires_at }),
+      packSession(cfg.sessionKey, {
+        token: hub.token,
+        login: hub.login,
+        name: who.name,
+        admin: hub.admin || cfg.devUser.admin,
+        expiresAt: hub.expires_at,
+      }),
       cookieOptions(hub.expires_at),
     );
     res.cookies.delete("ws_state");
