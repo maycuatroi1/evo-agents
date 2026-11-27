@@ -208,6 +208,7 @@ describe("every server route checks the permission", () => {
     ["spaces/[slug]/generate", "connector"],
     ["campaigns/[id]/video/chat", "connector"],
     ["campaigns/[id]/video/renders", "video"],
+    ["campaigns/[id]/flow/run", "connector"],
     ["connectors/[id]/test", "connector"],
     ["spaces/[slug]/rules", "rule"],
     ["rules/[id]", "rule"],

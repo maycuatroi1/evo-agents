@@ -654,3 +654,52 @@ export const auditLog = pgTable(
   },
   (t) => [index("audit_log_at").on(t.at), index("audit_log_category_at").on(t.category, t.at)],
 );
+
+/** A campaign's Flow: the node graph of its canvas. A change counts a revision; a run reads the graph of one. */
+export const flows = pgTable("flows", {
+  id: id(),
+  campaignId: uuid("campaign_id").notNull().unique().references(() => campaigns.id, { onDelete: "cascade" }),
+  spaceId: uuid("space_id").notNull().references(() => spaces.id, { onDelete: "cascade" }),
+  graph: jsonb("graph").$type<Record<string, unknown>>().notNull(),
+  revision: integer("revision").notNull().default(0),
+  createdBy: uuid("created_by").notNull().references(() => members.id),
+  createdAt: createdAt(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** One run of a Flow: each node's result, what the run was expected to cost and what its calls cost. */
+export const flowRuns = pgTable(
+  "flow_runs",
+  {
+    id: id(),
+    flowId: uuid("flow_id").notNull().references(() => flows.id, { onDelete: "cascade" }),
+    revision: integer("revision").notNull(),
+    status: text("status").$type<"running" | "done" | "blocked" | "pending" | "failed">().notNull().default("running"),
+    estimateUsd: doublePrecision("estimate_usd").notNull().default(0),
+    costUsd: doublePrecision("cost_usd").notNull().default(0),
+    nodes: jsonb("nodes").$type<Record<string, unknown>>().notNull().default({}),
+    made: jsonb("made").$type<string[]>().notNull().default([]),
+    startedBy: uuid("started_by").notNull().references(() => members.id),
+    createdAt: createdAt(),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+  },
+  (t) => [index("flow_runs_flow").on(t.flowId, t.createdAt)],
+);
+
+/** What a crew agent proposed on the canvas: shown dashed until the person adds it or drops it. */
+export const flowProposals = pgTable(
+  "flow_proposals",
+  {
+    id: id(),
+    flowId: uuid("flow_id").notNull().references(() => flows.id, { onDelete: "cascade" }),
+    agent: text("agent").notNull(),
+    message: text("message").notNull(),
+    ops: jsonb("ops").$type<Record<string, unknown>>().notNull(),
+    status: text("status").$type<"open" | "accepted" | "dropped">().notNull().default("open"),
+    createdBy: uuid("created_by").notNull().references(() => members.id),
+    decidedBy: uuid("decided_by").references(() => members.id),
+    createdAt: createdAt(),
+    decidedAt: timestamp("decided_at", { withTimezone: true }),
+  },
+  (t) => [index("flow_proposals_flow").on(t.flowId, t.status)],
+);

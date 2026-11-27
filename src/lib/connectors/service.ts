@@ -5,7 +5,7 @@ import { gate, type GateResult, type Governance, type Refusal } from "./governan
 import { targetKey, type Skip } from "./routing";
 import { sandboxResult } from "./sandbox";
 import { lockedAssetHit, type LockedAsset } from "../rules/model";
-import { adapterConnector, connectorById, highestLevel, levelAtMost, type DataLevel, type Route, type RouteTarget } from "./registry";
+import { adapterConnector, connectorById, estimateUsd, highestLevel, levelAtMost, type DataLevel, type Route, type RouteTarget } from "./registry";
 
 // The one way an agent, a test call or the composer calls an outside image, video or voice model. In order: the
 // project's DLP policy inspects the prompt (a block stops here, and nothing leaves without an inspection); the route
@@ -136,14 +136,7 @@ export type CallResult =
 
 const excerptOf = (text: string) => text.replace(/\s+/g, " ").trim().slice(0, 160);
 
-export function estimateUsd(target: RouteTarget, req: { prompt: string; durationS?: number }): number {
-  const c = adapterConnector(target.connector);
-  const m = c?.models.find((x) => x.id === target.model);
-  if (!c || !m) return 0;
-  // A voice is priced by the characters it reads: 40 characters cost 0.04 of a thousand, not a whole one.
-  const units = c.unit === "second" ? (req.durationS ?? 8) : c.unit === "kchar" ? Array.from(req.prompt).length / 1000 : 1;
-  return Math.round(units * m.price * 10_000) / 10_000;
-}
+export { estimateUsd };
 
 export function fallbackEvent(slot: string | null, from: Skip, to: RouteTarget | null, now: number): AGUIEvent {
   return {
