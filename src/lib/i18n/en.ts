@@ -73,6 +73,9 @@ export const en: Record<MessageKey, string> = {
   "events.by": "by {agent}",
   "waiting.title": "Waiting on you",
   "artifact.label": "Artifact",
+  "artifact.collapse": "Collapse panel",
+  "artifact.expand": "Expand panel",
+  "artifact.resize": "Drag or use the arrow keys to resize the panel",
   "artifact.version": "Version {n}",
 
   "nav.connectors": "Connectors",
