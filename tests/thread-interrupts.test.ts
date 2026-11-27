@@ -25,6 +25,8 @@ vi.mock("@/lib/guard", () => ({
   }),
 }));
 vi.mock("@/db/client", () => ({ db: () => ({}) }));
+// The person's permission profile allows the send: the gate under test answers after it.
+vi.mock("@/lib/access/guard", () => ({ refuseWithout: async () => null }));
 vi.mock("@/lib/create/store", () => ({
   angleTotal: async () => guard.total,
   saveStep: async () => {

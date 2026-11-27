@@ -314,6 +314,8 @@ describe.skipIf(!admin)("access store on PostgreSQL", () => {
     const url = new URL(admin!);
     url.pathname = `/${scratch}`;
     h.pool = new Pool({ connectionString: url.toString(), max: 4 });
+    // The scratch database is dropped WITH (FORCE) at the end: a connection still closing then ends with an error.
+    h.pool.on("error", () => undefined);
     await migrate(drizzle(h.pool), { migrationsFolder: "drizzle" });
     const [retail] = await db().insert(schema.spaces).values({ slug: "northwind-retail", name: "Northwind Retail", hubProject: "lumen-retail" }).returning();
     const [pay] = await db().insert(schema.spaces).values({ slug: "northwind-pay", name: "Northwind Pay" }).returning();
