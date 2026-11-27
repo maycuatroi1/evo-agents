@@ -19,6 +19,7 @@ import type { Applied, CuratorStep, CycleStatus, Pattern, Proposal, ReadStats, R
 import type { DlpCheck } from "../lib/review/dlp-check";
 import type { Approval } from "../lib/connectors/governance";
 import type { RouteTarget } from "../lib/connectors/registry";
+import type { Check, DryOutcome, DryRun, OnViolation, RuleKind, RuleScope, RuleStatus, RuleSubtype, RuleTranslationRun } from "../lib/rules/model";
 
 // Every table below the brand space carries space_id: access is granted per space through space_members, so a
 // person sees the campaigns, assets and knowledge of the spaces they belong to and of no other.
@@ -279,6 +280,51 @@ export const curatorCycles = pgTable(
     // One open cycle per space: two captures at once would apply the same notes twice.
     uniqueIndex("curator_cycles_one_open").on(t.spaceId).where(sql`${t.status} = 'open'`),
   ],
+);
+
+// Brand locks and rules (src/lib/rules/model.ts): the words as written, Brand Guardian's translation into checks and
+// its dry run, and who approved it. Only an active rule binds the review and the connector calls.
+export const brandRules = pgTable(
+  "brand_rules",
+  {
+    id: id(),
+    spaceId: uuid("space_id").notNull().references(() => spaces.id, { onDelete: "cascade" }),
+    kind: text("kind").$type<RuleKind>().notNull(),
+    subtype: text("subtype").$type<RuleSubtype>().notNull(),
+    title: text("title").notNull(),
+    text: text("text").notNull(),
+    scope: jsonb("scope").$type<RuleScope[]>().notNull().default(["all"]),
+    onViolation: text("on_violation").$type<OnViolation>().notNull().default("block"),
+    status: text("status").$type<RuleStatus>().notNull().default("translating"),
+    checks: jsonb("checks").$type<Check[]>().notNull().default([]),
+    assetIds: jsonb("asset_ids").$type<string[]>().notNull().default([]),
+    translation: jsonb("translation").$type<RuleTranslationRun | null>(),
+    dryRun: jsonb("dry_run").$type<DryRun | null>(),
+    createdBy: uuid("created_by").notNull().references(() => members.id),
+    approvedBy: uuid("approved_by").references(() => members.id),
+    approvedAt: timestamp("approved_at", { withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("brand_rules_space").on(t.spaceId)],
+);
+
+// What an active rule found on a version at review, kept for the 30-day count and for the image checks a governed
+// call answered.
+export const brandRuleHits = pgTable(
+  "brand_rule_hits",
+  {
+    id: id(),
+    ruleId: uuid("rule_id").notNull().references(() => brandRules.id, { onDelete: "cascade" }),
+    versionId: uuid("version_id").notNull().references(() => deliverableVersions.id, { onDelete: "cascade" }),
+    campaignId: uuid("campaign_id").notNull().references(() => campaigns.id, { onDelete: "cascade" }),
+    outcome: text("outcome").$type<DryOutcome>().notNull(),
+    detail: text("detail"),
+    /** An image check's governed call, when one answered. */
+    callId: uuid("call_id"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("brand_rule_hits_rule").on(t.ruleId, t.createdAt), uniqueIndex("brand_rule_hits_once").on(t.ruleId, t.versionId)],
 );
 
 // The agentic runtime: one thread per campaign, its AG-UI events kept in order for audit and replay. `last_seq` is

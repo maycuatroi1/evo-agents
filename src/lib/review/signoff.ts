@@ -61,12 +61,14 @@ export function sign(
   heads: string[],
   gatesPassed: boolean,
   note?: string | null,
+  failing: { label: string; detail: string }[] = [],
 ): { ok: true; signature: Signature } | SignRefusal {
   if (state.status === "approved") return { ok: false, status: 409, error: "already approved at every level" };
   if (state.status === "returned") return { ok: false, status: 409, error: "returned for changes: a new version opens the next round" };
   if (heads.length === 0) return { ok: false, status: 409, error: "no live version to sign" };
   if (!gatesPassed && decision === "approved") {
-    return { ok: false, status: 409, error: "the seven gates must pass before an approval" };
+    const why = failing.map((g) => `${g.label} (${g.detail})`).join("; ");
+    return { ok: false, status: 409, error: `the seven gates must pass before an approval${why ? `: ${why}` : ""}` };
   }
   if (decision === "changes_requested" && !note?.trim()) {
     return { ok: false, status: 409, error: "a request for changes says why" };

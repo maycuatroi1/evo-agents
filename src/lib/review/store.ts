@@ -7,6 +7,8 @@ import { sopOf } from "../create/flow";
 import { headOf } from "../create/proofing";
 import { versionsOf, type Campaign } from "../create/store";
 import { inspectText, type HubCall, type Inspection } from "../dlp";
+import { evaluateRules } from "../rules/model";
+import { activeRules, imageVerdicts, recordHits, type ImageChecker } from "../rules/store";
 import { runGates } from "./gates";
 import { cachedInspection, missingReason, textHash, type DlpCheck } from "./dlp-check";
 import { campaignStatus, signoffState, type Signature } from "./signoff";
@@ -51,8 +53,9 @@ export function deliverableText(heads: { body: string | null; note: string | nul
 
 /** The seven gates and the sign-off of a campaign, as they stand now. A view reads the kept DLP inspection while the
  * text is unchanged and asks the hub nothing; `inspect` (a signature or an explicit check) asks the hub again and keeps
- * the answer. With no hub project, or no answer, the DLP gate fails closed. */
-export async function reviewOf(db: Db, campaign: Campaign, hub: HubCall | null, opts: { inspect?: boolean } = {}) {
+ * the answer. With no hub project, or no answer, the DLP gate fails closed. The space's active brand rules check the
+ * live versions; `checkImage` asks the image checks not answered yet, through governed calls. */
+export async function reviewOf(db: Db, campaign: Campaign, hub: HubCall | null, opts: { inspect?: boolean; checkImage?: ImageChecker } = {}) {
   const heads = await headsOf(db, campaign.id);
   const steps = await db
     .select({ step: creativeSteps.step, payload: creativeSteps.payload, score: creativeSteps.score })
@@ -82,6 +85,12 @@ export async function reviewOf(db: Db, campaign: Campaign, hub: HubCall | null, 
           .where(and(inArray(reviewPins.versionId, heads.map((h) => h.id)), eq(reviewPins.resolved, 0)))
       ).length
     : 0;
+  const rules = await activeRules(db, campaign.spaceId);
+  const targets = heads.map((h) => ({ ...h, campaignId: campaign.id }));
+  const brandViolations = rules.length ? evaluateRules(rules, targets, await imageVerdicts(db, rules, targets, opts.checkImage)) : [];
+  if (opts.inspect && brandViolations.length) {
+    await recordHits(db, brandViolations.map((v) => ({ ruleId: v.ruleId, versionId: v.versionId, campaignId: campaign.id, outcome: v.onViolation, detail: v.detail })));
+  }
   const gates = runGates({
     filledSteps: steps.filter((s) => filled(s.payload)).map((s) => s.step),
     angleTotal: steps.find((s) => s.step === "angle")?.score ?? null,
@@ -91,10 +100,11 @@ export async function reviewOf(db: Db, campaign: Campaign, hub: HubCall | null, 
     formatsNeeded: [...(sopOf(campaign.sop)?.formats ?? [])],
     formatsDelivered: heads.map((h) => h.format),
     openPins,
+    brandViolations,
   });
   const headIds = heads.map((h) => h.id);
   const signoff = signoffState(await signaturesOf(db, campaign.id), headIds);
-  return { heads: heads.map((h) => ({ id: h.id, format: h.format, version: h.version })), headIds, gates, signoff };
+  return { heads: heads.map((h) => ({ id: h.id, format: h.format, version: h.version })), headIds, gates, signoff, brandViolations };
 }
 
 /** Bring the campaign's status in line with the sign-off of its live versions, after they changed. */

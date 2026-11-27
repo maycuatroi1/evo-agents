@@ -4,6 +4,7 @@ import type { Adapter, Credentials, GenerateRequest, Http, Output } from "./adap
 import { gate, type GateResult, type Governance, type Refusal } from "./governance";
 import { targetKey, type Skip } from "./routing";
 import { sandboxResult } from "./sandbox";
+import { lockedAssetHit, type LockedAsset } from "../rules/model";
 import { adapterConnector, connectorById, highestLevel, type DataLevel, type Route, type RouteTarget } from "./registry";
 
 // The one way an agent, a test call or the composer calls an outside image, video or voice model. In order: the
@@ -26,7 +27,7 @@ export interface CallRecord {
   excerpt: string | null;
   costUsd: number;
   durationMs: number | null;
-  reason: Refusal | "dlp_block" | null;
+  reason: Refusal | "dlp_block" | "locked_asset" | null;
   message: string | null;
   fallbackFrom: string | null;
   assetIds: string[];
@@ -80,6 +81,8 @@ export interface ServiceDeps {
   ingest(outputs: Output[], into: { spaceId: string; memberId: string; name: string }): Promise<string[]>;
   /** Append AG-UI events to the campaign's thread; none without a campaign. */
   emit(campaignId: string, events: AGUIEvent[]): Promise<void>;
+  /** The assets the space's active brand locks keep: none of them leaves in a call. */
+  lockedAssets?(spaceId: string): Promise<LockedAsset[]>;
   now?: () => Date;
 }
 
@@ -94,6 +97,8 @@ export interface CallInput {
   /** The data level the prompt carries, the route's ceiling holds it; the DLP findings can only raise it. */
   level: DataLevel;
   request?: Omit<GenerateRequest, "model" | "prompt" | "webhookUrl">;
+  /** The space's assets the call takes as inputs: a locked one refuses the call. */
+  inputAssetIds?: string[];
   login: string;
   memberId: string;
   /** For a fallback after a long job failed: the inspection the call already had, and the attempt that failed. */
@@ -203,8 +208,19 @@ export async function governedCall(deps: ServiceDeps, input: CallInput): Promise
     createdBy: input.login,
   });
 
-  // 1. DLP: nothing leaves without the project's inspection.
   let inspection: Inspection | null = input.inspected ?? null;
+
+  // 0. Brand locks: a prompt or an input that carries a locked asset never leaves.
+  const locked = deps.lockedAssets ? lockedAssetHit(input.prompt, input.request, input.inputAssetIds, await deps.lockedAssets(input.spaceId)) : null;
+  if (locked) {
+    const message = `the call carries ${locked.name}, which the brand lock "${locked.ruleTitle}" keeps`;
+    const callId = firstTarget
+      ? await store.record({ ...base(firstTarget), status: "refused", mode: null, costUsd: 0, durationMs: null, reason: "locked_asset", message, fallbackFrom: null, assetIds: [] })
+      : null;
+    return { status: "refused", inspection: null, skipped: [], callId, message };
+  }
+
+  // 1. DLP: nothing leaves without the project's inspection.
   if (!inspection) {
     if (!input.hubProject || !deps.hub) {
       return { status: "refused", inspection: null, skipped: [], callId: null, message: "this space has no hub project, so nothing can be inspected or sent" };
