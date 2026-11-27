@@ -65,7 +65,7 @@ export const openaiImage: Adapter = {
       );
       const images = (out.data ?? []).map((d) => d.b64_json).filter((b): b is string => !!b);
       if (!images.length) return { state: "failed", error: "OpenAI returned no image", retryable: false };
-      // gpt-image-1: 5 USD per million text input tokens, 40 USD per million image output tokens.
+      // gpt-image models: about 5 USD per million text input tokens, 40 USD per million image output tokens.
       const tokensIn = out.usage?.input_tokens ?? 0;
       const tokensOut = out.usage?.output_tokens ?? 0;
       const cost = tokensIn || tokensOut ? (tokensIn * 5 + tokensOut * 40) / 1_000_000 : priceOf("gptimage", req.model);

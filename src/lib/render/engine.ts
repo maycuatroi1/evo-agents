@@ -219,17 +219,22 @@ export function ffmpegArgs(spec: RenderSpec, workdir: string, fontfile: string):
   const maxChars = Math.max(12, Math.floor((W * 0.84) / (size * 0.55)));
   const draws: string[] = [];
   let at = 0;
+  // Each line is a drawtext of its own: ffmpeg 8 shapes text with HarfBuzz and draws a line break inside one text as
+  // a missing glyph (a box at the end of every wrapped line). The lines stack around 80% of the height.
+  const border = Math.round(size * 0.3);
+  const lineH = Math.round(size * 1.3 + 2 * border);
   spec.shots.forEach((s, i) => {
-    const text = wrapCaption(s.caption, maxChars);
-    if (text) {
-      const path = `${workdir}/caption-${i}.txt`;
-      files.push({ path, content: text });
+    const lines = wrapCaption(s.caption, maxChars).split("\n").filter(Boolean);
+    const top = (lines.length * lineH) / 2;
+    lines.forEach((line, j) => {
+      const path = `${workdir}/caption-${i}-${j}.txt`;
+      files.push({ path, content: line });
       draws.push(
-        `drawtext=fontfile=${quoted(fontfile)}:textfile=${quoted(path)}:expansion=none:fontsize=${size}:fontcolor=white:line_spacing=${Math.round(size * 0.25)}` +
-          `:box=1:boxcolor=black@0.55:boxborderw=${Math.round(size * 0.5)}:x=(w-text_w)/2:y=h*0.80-text_h/2` +
+        `drawtext=fontfile=${quoted(fontfile)}:textfile=${quoted(path)}:expansion=none:fontsize=${size}:fontcolor=white` +
+          `:box=1:boxcolor=black@0.55:boxborderw=${border}:x=(w-text_w)/2:y=h*0.80-${top}+${j * lineH}` +
           `:enable='between(t,${fix(at / 1000)},${fix((at + s.durationMs) / 1000)})'`,
       );
-    }
+    });
     at += s.durationMs;
   });
   graph.push(draws.length ? `[vcat]${draws.join(",")}[vout]` : `[vcat]null[vout]`);

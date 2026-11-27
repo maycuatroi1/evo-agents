@@ -1,11 +1,13 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { and, eq } from "drizzle-orm";
 import { db } from "@/db/client";
+import { assets } from "@/db/schema";
 import { memberId } from "@/lib/create/store";
 import { guardCampaign } from "@/lib/guard";
 import { configuredClient } from "@/lib/render/jobs";
 import { changeCut, ensureCut } from "@/lib/video/store";
-import { ASPECTS, editShot, moveShot, removeShot, setMusic, pickVersion } from "@/lib/video/timeline";
+import { ASPECTS, DEFAULT_SHOT_MS, MAX_SHOT_MS, MIN_SHOT_MS, addShot, editShot, moveShot, removeShot, setMusic, pickVersion } from "@/lib/video/timeline";
 import { videoError, videoView } from "@/lib/video/view";
 
 export const dynamic = "force-dynamic";
@@ -36,6 +38,15 @@ const Edit = z.discriminatedUnion("op", [
     assetId: z.string().uuid().nullable().optional(),
     name: z.string().max(200).optional(),
   }),
+  // An image or clip of the space's library on the timeline as a shot of its own (a still holds for its length).
+  z.object({
+    op: z.literal("place"),
+    assetId: z.string().uuid(),
+    title: z.string().trim().min(1).max(120),
+    caption: z.string().max(500).default(""),
+    durationMs: z.number().int().min(MIN_SHOT_MS).max(MAX_SHOT_MS).default(DEFAULT_SHOT_MS),
+    at: z.number().int().min(0).max(100).optional(),
+  }),
 ]);
 
 export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }> }) {
@@ -48,6 +59,13 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
   if (!me) return NextResponse.json({ error: "not a member" }, { status: 403 });
   const cut = await ensureCut(d, guard.campaign, me);
   const e = parsed.data;
+  if (e.op === "place") {
+    const [a] = await d
+      .select({ type: assets.contentType })
+      .from(assets)
+      .where(and(eq(assets.id, e.assetId), eq(assets.spaceId, guard.campaign.spaceId), eq(assets.status, "ready")));
+    if (!a || !/^(image|video)\//.test(a.type ?? "")) return NextResponse.json({ error: "no image or clip of this space by that id" }, { status: 404 });
+  }
   try {
     const next = await changeCut(d, cut.id, (t) => {
       switch (e.op) {
@@ -63,6 +81,28 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
           return { timeline: removeShot(t, e.shotId) };
         case "move":
           return { timeline: moveShot(t, e.shotId, e.to) };
+        case "place":
+          return {
+            timeline: addShot(t, {
+              id: crypto.randomUUID(),
+              title: e.title,
+              caption: e.caption,
+              brief: e.title,
+              at: e.at,
+              version: {
+                n: 1,
+                op: "asset",
+                agent: "producer",
+                connector: "library",
+                mode: "live",
+                prompt: "",
+                media: { kind: "asset", assetId: e.assetId },
+                durationMs: e.durationMs,
+                findings: [],
+                at: new Date().toISOString(),
+              },
+            }),
+          };
         case "music": {
           const media = e.assetId === undefined ? undefined : e.assetId === null ? null : { kind: "asset" as const, assetId: e.assetId };
           return {

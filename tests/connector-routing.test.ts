@@ -23,7 +23,7 @@ const approved = (id: string, extra: Partial<Governance> = {}): Governance => ({
 });
 
 describe("routeProblem", () => {
-  const base: Route = { slot: "visual.key_visual", primary: { connector: "firefly", model: "image4_standard" }, fallback: { connector: "gptimage", model: "gpt-image-1" }, maxLevel: "internal", monthlyCapUsd: 800 };
+  const base: Route = { slot: "visual.key_visual", primary: { connector: "firefly", model: "image4_standard" }, fallback: { connector: "gptimage", model: "gpt-image-2" }, maxLevel: "internal", monthlyCapUsd: 800 };
   it("accepts a route whose models make the slot's capability", () => {
     expect(routeProblem(base)).toBeNull();
     expect(routeProblem({ ...base, fallback: { connector: "fal", model: "fal-ai/flux/dev" } })).toBeNull();
@@ -306,7 +306,7 @@ describe("governedCall", () => {
     const gpt = scripted("openai-image", image());
     const { deps, events } = depsOf(store, { firefly: fire.adapter, "openai-image": gpt.adapter });
     const r = await governedCall(deps, call());
-    expect(r).toMatchObject({ status: "ok", target: { connector: "gptimage", model: "gpt-image-1" }, fallbackFrom: { reason: "connector_cap" } });
+    expect(r).toMatchObject({ status: "ok", target: { connector: "gptimage", model: "gpt-image-2" }, fallbackFrom: { reason: "connector_cap" } });
     expect(fire.seen).toHaveLength(0);
     expect(calls).toMatchObject([{ status: "ok", connector: "gptimage", fallbackFrom: "firefly:image4_standard" }]);
     expect(events).toHaveLength(1);
@@ -314,7 +314,7 @@ describe("governedCall", () => {
     expect(events[0]!.events[0]).toMatchObject({
       type: "CUSTOM",
       name: "evo.connector_fallback",
-      value: { slot: "visual.key_visual", from: "firefly:image4_standard", to: "gptimage:gpt-image-1", reason: "connector_cap" },
+      value: { slot: "visual.key_visual", from: "firefly:image4_standard", to: "gptimage:gpt-image-2", reason: "connector_cap" },
     });
   });
 

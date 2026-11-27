@@ -14,7 +14,8 @@
     "migrate": "tsx scripts/migrate.ts",
     "seed": "tsx scripts/seed.ts",
     "crew:sync": "tsx scripts/crew-sync.ts",
-    "kg:sync": "tsx scripts/kg-sync.ts"
+    "kg:sync": "tsx scripts/kg-sync.ts",
+    "connector:key": "tsx scripts/connector-key.ts"
   },
   "dependencies": {
     "@ag-ui/core": "^1.0.5",

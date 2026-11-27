@@ -109,14 +109,19 @@ export const CONNECTORS: readonly Connector[] = [
   {
     id: "gptimage", name: "OpenAI gpt-image", mark: "OI", capability: "image", route: "adapter", region: "US", unit: "image", regionGate: false, long: false, webhook: false,
     terms: "https://openai.com/policies/business-terms", keyFields: apiKey,
-    models: [{ id: "gpt-image-1", label: "gpt-image-1", adapter: "openai-image", output: "image", price: 0.07 }],
+    models: [
+      { id: "gpt-image-2", label: "gpt-image-2", adapter: "openai-image", output: "image", price: 0.07 },
+      { id: "gpt-image-1.5", label: "gpt-image-1.5", adapter: "openai-image", output: "image", price: 0.05 },
+    ],
   },
   {
     id: "imagen", name: "Google Imagen", mark: "IM", capability: "image", route: "adapter", region: "SG", unit: "image", regionGate: false, long: false, webhook: false,
     terms: "https://ai.google.dev/gemini-api/terms", keyFields: apiKey,
     models: [
-      { id: "imagen-4.0-generate-001", label: "Imagen 4", adapter: "imagen", output: "image", price: 0.04 },
+      // Gemini API keys of late 2026 reach the Gemini image models; Imagen 4 is left for keys that still have it.
+      { id: "gemini-3.1-flash-image", label: "Gemini 3.1 Flash Image", adapter: "gemini-image", output: "image", price: 0.039 },
       { id: "gemini-2.5-flash-image", label: "Gemini 2.5 Flash Image", adapter: "gemini-image", output: "image", price: 0.039 },
+      { id: "imagen-4.0-generate-001", label: "Imagen 4", adapter: "imagen", output: "image", price: 0.04 },
     ],
   },
   {
@@ -268,7 +273,7 @@ export function slotById(id: string): RouteSlot | undefined {
 /** The Routing table before an admin edits it: the adapter routes the mockup shows, language routes left to pick
  * from the hub's models (they depend on the provider accounts the hub holds). */
 export const DEFAULT_ROUTES: Record<string, Omit<Route, "slot">> = {
-  "visual.key_visual": { primary: { connector: "firefly", model: "image4_standard" }, fallback: { connector: "gptimage", model: "gpt-image-1" }, maxLevel: "internal", monthlyCapUsd: 800 },
+  "visual.key_visual": { primary: { connector: "firefly", model: "image4_standard" }, fallback: { connector: "gptimage", model: "gpt-image-2" }, maxLevel: "internal", monthlyCapUsd: 800 },
   "visual.video_shot": { primary: { connector: "veo", model: "veo-3.0-generate-001" }, fallback: { connector: "runway", model: "veo3.1_fast" }, maxLevel: "internal", monthlyCapUsd: 1200 },
   "producer.voice_over": { primary: { connector: "fptai", model: "tts-v5" }, fallback: { connector: "elevenlabs", model: "eleven_multilingual_v2" }, maxLevel: "public", monthlyCapUsd: 150 },
 };
