@@ -565,6 +565,7 @@ export const en: Record<MessageKey, string> = {
   "event.failed": "failed",
   "event.planned": "{n} tasks",
   "event.sentBy": "sent by {name}",
+  "event.skill": "used the skill {name}",
   "event.under": "under the mark",
   "event.working": "working",
   "gate.passed": "The angle scores {total}/{max}. The production steps are open.",

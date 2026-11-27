@@ -212,8 +212,10 @@ export function withRulesSection(md: string): string {
 }
 
 /** Compliance's review of a skill's files for the workspace. */
-export function review(files: SkillFile[], ctx: WorkspaceContext): ComplianceResult {
+export function review(input: SkillFile[], ctx: WorkspaceContext): ComplianceResult {
   const findings: Finding[] = [];
+  // What a review adds is written again each time: a package's own copy of those files is dropped, never read.
+  const files = input.filter((f) => !f.path.startsWith(".agents/") && f.path !== "references/workspace-rules.md");
   const { manifest } = readManifest(files);
 
   const scripts = files.filter(
@@ -252,17 +254,15 @@ export function review(files: SkillFile[], ctx: WorkspaceContext): ComplianceRes
   let offers = 0;
   const linked: string[] = [];
   const offered: string[] = [];
-  const cleaned = files
-    .filter((f) => !f.path.startsWith(".agents/") && f.path !== "references/workspace-rules.md")
-    .map((f) => {
-      if (f.encoding !== "utf8" || !isMarkdown(f.path)) return f;
-      const s = stripText(f.content);
-      if (s.links) linked.push(f.path);
-      if (s.offers) offered.push(f.path);
-      links += s.links;
-      offers += s.offers;
-      return s.links || s.offers ? { ...f, content: s.text } : f;
-    });
+  const cleaned = files.map((f) => {
+    if (f.encoding !== "utf8" || !isMarkdown(f.path)) return f;
+    const s = stripText(f.content);
+    if (s.links) linked.push(f.path);
+    if (s.offers) offered.push(f.path);
+    links += s.links;
+    offers += s.offers;
+    return s.links || s.offers ? { ...f, content: s.text } : f;
+  });
   findings.push(
     links
       ? { kind: "changed", code: "links", title: "Links removed", detail: `${links} link${links === 1 ? "" : "s"} out of the workspace, kept as words.`, paths: linked }

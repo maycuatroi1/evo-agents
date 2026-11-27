@@ -564,6 +564,7 @@ export const vi = {
   "event.failed": "lỗi",
   "event.planned": "{n} việc",
   "event.sentBy": "{name} duyệt gửi",
+  "event.skill": "dùng kỹ năng {name}",
   "event.under": "dưới ngưỡng",
   "event.working": "đang chạy",
   "gate.passed": "Angle đạt {total}/{max}. Các bước sản xuất đã mở.",

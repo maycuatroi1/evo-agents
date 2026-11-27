@@ -65,6 +65,13 @@ function paxRecords(data: Buffer): Record<string, string> {
 
 /** The regular files of a tar, gzip-compressed or not. With `skipLinks` (a Git tree, whose links are never
  * followed), a symbolic or hard link is left out instead of stopping the read. */
+/** A tar header's checksum: the byte sum with the checksum field read as spaces. */
+function checksumOk(h: Buffer): boolean {
+  let sum = 0;
+  for (let i = 0; i < 512; i++) sum += i >= 148 && i < 156 ? 0x20 : h[i]!;
+  return octal(h, 148, 8) === sum;
+}
+
 export function readTar(input: Buffer, opts: { skipLinks?: boolean } = {}): RawFile[] {
   let tar: Buffer;
   try {
@@ -77,9 +84,11 @@ export function readTar(input: Buffer, opts: { skipLinks?: boolean } = {}): RawF
   let off = 0;
   let longName: string | null = null;
   let pax: Record<string, string> = {};
+  if (tar.length < 512) throw new ArchiveError("not a .tar.gz or .zip package");
   while (off + 512 <= tar.length) {
     const h = tar.subarray(off, off + 512);
     if (h.every((x) => x === 0)) break;
+    if (!checksumOk(h)) throw new ArchiveError(off === 0 ? "not a .tar.gz or .zip package" : "the package is damaged");
     const size = octal(h, 124, 12);
     const type = String.fromCharCode(h[156] || 0x30);
     const mode = octal(h, 100, 8);
