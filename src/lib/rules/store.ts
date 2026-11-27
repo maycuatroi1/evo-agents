@@ -199,6 +199,8 @@ export function governedImageChecker(
       campaignId: v.campaignId,
       prompt: imageCheckPrompt(rule, checks, v.format),
       level: "internal",
+      // The version's image goes out as the check's input: a locked master is refused before it leaves.
+      inputAssetIds: v.assetId ? [v.assetId] : [],
       login: ctx.login,
       memberId: ctx.memberId,
       ask: async (cleared, target) => {

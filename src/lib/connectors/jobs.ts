@@ -52,7 +52,7 @@ export function privateHost(hostname: string): boolean {
   return false;
 }
 
-const EXT: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "video/mp4": "mp4", "audio/mpeg": "mp3", "audio/wav": "wav" };
+const EXT: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "image/svg+xml": "svg", "video/mp4": "mp4", "audio/mpeg": "mp3", "audio/wav": "wav" };
 
 /** Download a provider's media: https only, never a private address, redirects followed by hand onto the same,
  * capped in size by the kind of media expected, and of that kind. */

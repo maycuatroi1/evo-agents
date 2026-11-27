@@ -204,6 +204,16 @@ describe("image checks through governedCall", () => {
     expect(calls).toMatchObject([{ slot: "brand_guardian.brain", connector: "hub", status: "pending", mode: "live", costUsd: 0, campaignId: "campaign-1" }]);
   });
 
+  it("refuses a check whose version image is a locked asset: the master never goes out to Brand Guardian", async () => {
+    const { store } = memoryStore();
+    const { hub, runs } = guardianHub();
+    const started = await checker(depsOf(store, {}, [LOGO], hub))(rule, checks, { ...version, assetId: LOGO.id });
+    expect(started).toMatchObject({ taskId: null, detail: expect.stringContaining('the brand lock "Northwind logo"') });
+    expect(runs).toEqual([]);
+    // Another image of the version goes out as before.
+    expect(await checker(depsOf(memoryStore().store, {}, [LOGO], guardianHub().hub))(rule, checks, version)).toMatchObject({ taskId: "77" });
+  });
+
   it("passes the brand lock and DLP steps first: a check the DLP policy blocks starts nothing", async () => {
     const { store } = memoryStore();
     const runs: string[] = [];

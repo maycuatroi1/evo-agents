@@ -3,7 +3,7 @@ import type { MessageKey } from "../i18n";
 // The vertical navigation of the frame. A screen a later step has not built yet has no href: the rail shows it
 // as coming soon instead of a link to nothing.
 
-export type NavId = "home" | "threads" | "crew" | "video" | "curator" | "graph" | "rules" | "connectors" | "access" | "library";
+export type NavId = "home" | "threads" | "crew" | "video" | "flow" | "curator" | "graph" | "rules" | "connectors" | "access" | "library";
 
 export interface NavItem {
   id: NavId;
@@ -21,6 +21,7 @@ export const NAV: readonly NavItem[] = [
   { id: "threads", labelKey: "nav.threads", href: "/create", match: ["/create"] },
   { id: "crew", labelKey: "nav.crew", href: "/crew", match: ["/crew"] },
   { id: "video", labelKey: "nav.video", href: "/video", match: ["/video"] },
+  { id: "flow", labelKey: "nav.flow", href: "/flow", match: ["/flow"] },
   { id: "curator", labelKey: "nav.curator", href: "/curator", match: ["/curator"] },
   { id: "graph", labelKey: "nav.graph", href: "/graph", match: ["/graph"] },
   { id: "rules", labelKey: "nav.rules", href: "/rules", match: ["/rules"] },

@@ -21,6 +21,14 @@ const ICONS: Record<Exclude<NavId, "home">, ReactNode> = {
       <path d="M7 4v16M17 4v16M2 9h5M2 15h5M17 9h5M17 15h5" />
     </>
   ),
+  flow: (
+    <>
+      <rect x="2" y="3" width="7" height="6" rx="1.5" />
+      <rect x="15" y="9" width="7" height="6" rx="1.5" />
+      <rect x="2" y="15" width="7" height="6" rx="1.5" />
+      <path d="M9 6h2.5a2 2 0 0 1 2 2v2.5a1.5 1.5 0 0 0 1.5 1.5M9 18h2.5a2 2 0 0 0 2-2v-2.5" />
+    </>
+  ),
   curator: (
     <>
       <path d="M21 12a9 9 0 1 1-2.6-6.4L21 8" />
