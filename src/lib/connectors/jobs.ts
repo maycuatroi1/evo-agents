@@ -11,6 +11,7 @@ import { ADAPTERS } from "./adapters";
 import type { GenerateRequest, Http, Output, Step } from "./adapters/types";
 import { DATA_LEVELS, adapterConnector, type DataLevel } from "./registry";
 import { governedCall, progressEvent, type ServiceDeps } from "./service";
+import { lockedAssetsOf } from "../rules/store";
 import { OPEN, pgConnectorStore, tokenHash } from "./store";
 
 // The long jobs: video and long voice. A worker in each replica claims the jobs that are due (FOR UPDATE SKIP LOCKED,
@@ -112,7 +113,7 @@ export function emitInto(db: Db) {
 }
 
 export function serviceDeps(db: Db, bucket: () => Bucket, hub: HubCall | null, http: Http = fetch): ServiceDeps {
-  return { store: pgConnectorStore(db), hub, http, adapters: ADAPTERS, ingest: ingestInto(db, bucket, http), emit: emitInto(db) };
+  return { store: pgConnectorStore(db), hub, http, adapters: ADAPTERS, ingest: ingestInto(db, bucket, http), emit: emitInto(db), lockedAssets: (spaceId) => lockedAssetsOf(db, spaceId) };
 }
 
 type JobRow = typeof connectorJobs.$inferSelect;

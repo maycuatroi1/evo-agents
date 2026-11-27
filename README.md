@@ -81,6 +81,14 @@ Execute.
   version opens the next round and puts an approved or returned campaign back in review. The DLP gate reads the
   hub's last inspection of the live versions' text: a signature, or "Run the DLP check", asks the hub again, and a
   view of the page asks nothing.
+- **Brand locks and rules** (`/rules`, `src/lib/rules`): locks (logo, palette, type), rules (safe area, banned
+  content) and banned claims of a space, each written in plain words, Vietnamese or English, with the assets it keeps.
+  Brand Guardian turns the words into checks as a hub task run (`/v1/projects/{p}/task-runs`), or in a sandbox when
+  the space has no hub project, and dry-runs them on the 20 latest versions. A rule binds only once a Creative
+  Director approves it. An active rule's violation fails the banned-terms gate and names the rule, so a violating
+  version cannot pass sign-off; image checks are governed connector calls. A governed call whose prompt, image or
+  input assets carry a locked asset is refused before the DLP step (`locked_asset`). The library filters by kind,
+  scope, block or warn, status and blocks in the last 30 days.
 - **Curator** (`/curator`, `src/lib/curator`): a crew agent (profile `<space>-curator`, made by `pnpm crew:sync`)
   that reads the space's history each cycle: review pins, return reasons, and the crew threads' events (people's
   messages to agents, brain checks that flagged an output, DLP blocks, outputs the approval sent back). It groups what

@@ -35,6 +35,12 @@ const ICONS: Record<Exclude<NavId, "home">, ReactNode> = {
       <path d="m9 6.6 6.1 1.6M7 9l1.4 7M11.4 17.3l4.9-5.8" />
     </>
   ),
+  rules: (
+    <>
+      <rect x="4" y="10" width="16" height="11" rx="2" />
+      <path d="M8 10V7a4 4 0 0 1 8 0v3" />
+    </>
+  ),
   connectors: (
     <>
       <path d="M9 2v5M15 2v5" />

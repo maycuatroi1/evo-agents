@@ -36,7 +36,7 @@ describe("agent identity", () => {
 
 describe("the frame navigation", () => {
   it("lists Home, Threads, Crew, Video, Curator, Graph, Connectors and Library in that order", () => {
-    expect(NAV.map((n) => n.id)).toEqual(["home", "threads", "crew", "video", "curator", "graph", "connectors", "library"]);
+    expect(NAV.map((n) => n.id)).toEqual(["home", "threads", "crew", "video", "curator", "graph", "rules", "connectors", "library"]);
   });
 
   it("shows Connectors to admins only", () => {

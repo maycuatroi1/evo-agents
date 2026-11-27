@@ -4,7 +4,8 @@ import type { Adapter, Credentials, GenerateRequest, Http, Output } from "./adap
 import { gate, type GateResult, type Governance, type Refusal } from "./governance";
 import { targetKey, type Skip } from "./routing";
 import { sandboxResult } from "./sandbox";
-import { adapterConnector, connectorById, highestLevel, type DataLevel, type Route, type RouteTarget } from "./registry";
+import { lockedAssetHit, type LockedAsset } from "../rules/model";
+import { adapterConnector, connectorById, highestLevel, levelAtMost, type DataLevel, type Route, type RouteTarget } from "./registry";
 
 // The one way an agent, a test call or the composer calls an outside image, video or voice model. In order: the
 // project's DLP policy inspects the prompt (a block stops here, and nothing leaves without an inspection); the route
@@ -26,7 +27,7 @@ export interface CallRecord {
   excerpt: string | null;
   costUsd: number;
   durationMs: number | null;
-  reason: Refusal | "dlp_block" | null;
+  reason: Refusal | "dlp_block" | "locked_asset" | null;
   message: string | null;
   fallbackFrom: string | null;
   assetIds: string[];
@@ -80,6 +81,8 @@ export interface ServiceDeps {
   ingest(outputs: Output[], into: { spaceId: string; memberId: string; name: string }): Promise<string[]>;
   /** Append AG-UI events to the campaign's thread; none without a campaign. */
   emit(campaignId: string, events: AGUIEvent[]): Promise<void>;
+  /** The assets the space's active brand locks keep: none of them leaves in a call. */
+  lockedAssets?(spaceId: string): Promise<LockedAsset[]>;
   now?: () => Date;
 }
 
@@ -94,12 +97,24 @@ export interface CallInput {
   /** The data level the prompt carries, the route's ceiling holds it; the DLP findings can only raise it. */
   level: DataLevel;
   request?: Omit<GenerateRequest, "model" | "prompt" | "webhookUrl">;
+  /** The space's assets the call takes as inputs: a locked one refuses the call. */
+  inputAssetIds?: string[];
   login: string;
   memberId: string;
   /** For a fallback after a long job failed: the inspection the call already had, and the attempt that failed. */
   inspected?: Inspection;
   failed?: Skip;
+  /** A check answered in words, not a file: the call goes to the hub, as `ask` starts it with the inspected prompt. */
+  ask?: HubAsk;
 }
+
+/** Start a check that a language model answers in words, as a task run of the space's hub project (Brand Guardian
+ * reading a version's image): the route's language model when it names one, else the agent's own. The id of the run
+ * comes back, to read its answer later; nothing comes back as a file, so nothing is ingested. */
+export type HubAsk = (cleared: string, target: RouteTarget | null) => Promise<{ handle: string } | { error: string }>;
+
+/** How the call log names a hub check whose route names no language model: the agent's own on the hub. */
+export const HUB_AGENT_TARGET: RouteTarget = { connector: "hub", model: "agent" };
 
 export type CallResult =
   | { status: "blocked"; inspection: Inspection; callId: string | null }
@@ -204,8 +219,19 @@ export async function governedCall(deps: ServiceDeps, input: CallInput): Promise
     createdBy: input.login,
   });
 
-  // 1. DLP: nothing leaves without the project's inspection.
   let inspection: Inspection | null = input.inspected ?? null;
+
+  // 0. Brand locks: a prompt or an input that carries a locked asset never leaves.
+  const locked = deps.lockedAssets ? lockedAssetHit(input.prompt, input.request, input.inputAssetIds, await deps.lockedAssets(input.spaceId)) : null;
+  if (locked) {
+    const message = `the call carries ${locked.name}, which the brand lock "${locked.ruleTitle}" keeps`;
+    const callId = firstTarget
+      ? await store.record({ ...base(firstTarget), status: "refused", mode: null, costUsd: 0, durationMs: null, reason: "locked_asset", message, fallbackFrom: null, assetIds: [] })
+      : null;
+    return { status: "refused", inspection: null, skipped: [], callId, message };
+  }
+
+  // 1. DLP: nothing leaves without the project's inspection.
   if (!inspection) {
     if (!input.hubProject || !deps.hub) {
       return { status: "refused", inspection: null, skipped: [], callId: null, message: "this space has no hub project, so nothing can be inspected or sent" };
@@ -221,6 +247,25 @@ export async function governedCall(deps: ServiceDeps, input: CallInput): Promise
   const prompt = inspection.text;
   const extras = input.request ?? {};
   const level = levelOf(input.level, inspection);
+
+  // 2a. A check answered in words: a language model on the hub, under the route's data ceiling; an image or video
+  // model of the route cannot answer one and is never called for it.
+  if (input.ask) {
+    const lang = [route.primary, route.fallback].find((t): t is RouteTarget => !!t && connectorById(t.connector)?.route === "hub") ?? null;
+    const target = lang ?? HUB_AGENT_TARGET;
+    const refuse = async (reason: Refusal, message: string) => {
+      const callId = await store.record({ ...base(target), status: "refused", mode: null, costUsd: 0, durationMs: null, reason, message, fallbackFrom: null, assetIds: [] });
+      return { status: "refused" as const, inspection, skipped: [{ target, reason, message }], callId, message };
+    };
+    if (!levelAtMost(level, route.maxLevel)) return refuse("level", `this route takes data up to ${route.maxLevel}, the call carries ${level}`);
+    const started = await input.ask(prompt, lang);
+    if ("error" in started) {
+      await store.record({ ...base(target), status: "error", mode: "live", costUsd: 0, durationMs: null, reason: "error", message: started.error, fallbackFrom: null, assetIds: [] });
+      return { status: "refused", inspection, skipped: [{ target, reason: "error", message: started.error }], callId: null, message: started.error };
+    }
+    const callId = await store.record({ ...base(target), status: "pending", mode: "live", costUsd: 0, durationMs: null, reason: null, message: null, fallbackFrom: null, assetIds: [] });
+    return { status: "pending", callId, jobId: started.handle, target, mode: "live", inspection, assetIds: [], text: null, url: null, costUsd: 0, fallbackFrom: null, skipped: [] };
+  }
 
   // 2. The route, primary then fallback, each through the gate; a provider error moves on too.
   const skipped: Skip[] = input.failed ? [input.failed] : [];
