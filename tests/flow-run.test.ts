@@ -229,6 +229,35 @@ describe("runFlow", () => {
     expect(three.made).toEqual(["social"]);
     expect(outputs).toHaveLength(2);
   });
+  it("checks the copy and the image a check reads together, whichever was joined first", async () => {
+    const g = graphOf(
+      [node("text", "copy", 0, { text: "guaranteed returns for all" }), node("rule", "ban", 0, { ruleId: BAN.id }), node("image", "kv", 260, { text: "a lantern festival" }), node("check", "check", 520), node("output", "social", 780, { format: "social" })],
+      [["kv", "check"], ["copy", "check"], ["ban", "check"], ["check", "social"]],
+    );
+    const { deps, outputs } = fakeDeps();
+    const out = await runFlow(g, {}, deps);
+    expect(out.nodes.check).toMatchObject({ status: "blocked", media: { kind: "sandbox" }, findings: [expect.objectContaining({ ruleId: BAN.id, outcome: "block", detail: '"guaranteed returns" x1' })] });
+    expect(out.status).toBe("blocked");
+    expect(outputs).toHaveLength(0);
+  });
+
+  it("holds a live image that is not in the asset library under an image rule, and lets only a sandbox stand-in through", async () => {
+    const g = graphOf(
+      [node("image", "kv", 0, { text: "a lantern festival" }), node("rule", "look", 0, { ruleId: LOOK.id }), node("check", "check", 260), node("output", "social", 520, { format: "social" })],
+      [["kv", "check"], ["look", "check"], ["check", "social"]],
+    );
+    const remote = (v: ModelCall, n: number): CallResult => ({ ...(liveAnswer(v, n, KV_ASSET, 0.04) as Exclude<CallResult, { status: "blocked" | "refused" }>), assetIds: [], url: "https://images.lumenops.example/kv.png" });
+    const live = fakeDeps({ rules: [LOOK], answer: remote });
+    const one = await runFlow(g, {}, live.deps);
+    expect(one.nodes.kv).toMatchObject({ status: "done", media: { kind: "url" } });
+    expect(one.nodes.check).toMatchObject({ status: "blocked", findings: [expect.objectContaining({ ruleId: LOOK.id, outcome: "unchecked" })] });
+    expect(live.outputs).toHaveLength(0);
+
+    const sandbox = fakeDeps({ rules: [LOOK] });
+    const two = await runFlow(g, {}, sandbox.deps);
+    expect(two.nodes.check).toMatchObject({ status: "pass", findings: [expect.objectContaining({ outcome: "pass", detail: "a sandbox stand-in has no image to check" })] });
+    expect(sandbox.outputs).toHaveLength(1);
+  });
 });
 
 describe("runFlow through governedCall", () => {

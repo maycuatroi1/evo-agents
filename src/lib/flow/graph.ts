@@ -140,7 +140,8 @@ export function outputOf(node: FlowNode, g: FlowGraph): PortType | null {
       while (cur && cur.kind === "check" && !seen.has(cur.id)) {
         seen.add(cur.id);
         const ins: FlowNode[] = g.edges.filter((e) => e.to === cur!.id).map((e) => g.nodes.find((n) => n.id === e.from)).filter((n): n is FlowNode => !!n && n.kind !== "rule" && n.kind !== "lock");
-        cur = ins[0];
+        // What it passes on is its media when it reads one, the copy otherwise.
+        cur = ins.find((n) => n.kind !== "text") ?? ins[0];
         if (cur && cur.kind !== "check") return outputOf(cur, g);
       }
       return null;

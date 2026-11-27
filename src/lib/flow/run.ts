@@ -351,15 +351,21 @@ async function modelNode(node: FlowNode, kind: ModelKind, ins: In[], base: Base,
 }
 
 async function checkNode(g: FlowGraph, node: FlowNode, ins: In[], base: Base, deps: FlowRunDeps): Promise<NodeResult> {
-  const subject = ins.find((x) => x.node.kind !== "rule" && x.node.kind !== "lock");
+  // A check reads every input that is not a rule or a lock: the copy and the media together. It passes on the media
+  // when it reads one, the copy otherwise, as outputOf types its edge.
+  const subjects = ins.filter((x) => x.node.kind !== "rule" && x.node.kind !== "lock");
+  const subject = subjects.find((x) => x.node.kind !== "text") ?? subjects[0];
   if (!subject) return { ...base, status: "failed", message: "the check has nothing to check" };
   const format = formatFor(g, node.id);
   const linked = ins.filter((x) => x.node.kind === "rule" || x.node.kind === "lock").map((x) => x.node.config.ruleId);
   // The rules and locks joined to it; none joined: every active rule of the space that applies to the format.
   const rules = (linked.length ? deps.rules.filter((r) => linked.includes(r.id)) : deps.rules).filter((r) => r.status === "active" && appliesTo(r, format));
   const assetId = assetOf(subject.r.media);
-  const text = subject.r.text ?? null;
-  const target = { id: node.id, campaignId: deps.campaignId, format, body: text, note: subject.r.prompt ?? null, assetId };
+  const join = (v: (string | null | undefined)[]) => [...new Set(v.filter((x): x is string => !!x))].join("\n") || null;
+  const text = join(subjects.map((x) => x.r.text));
+  const target = { id: node.id, campaignId: deps.campaignId, format, body: text, note: join(subjects.map((x) => x.r.prompt)), assetId };
+  // Media with no asset in the library: a sandbox stand-in has nothing to look at, but a live one must not pass unseen.
+  const unseen = !assetId && subject.node.kind !== "text" && subject.r.mode !== "sandbox";
   const findings: Finding[] = [];
   for (const rule of rules) {
     const imageChecks = rule.checks.filter((c): c is Extract<Check, { kind: "image" }> => c.kind === "image");
@@ -372,7 +378,8 @@ async function checkNode(g: FlowGraph, node: FlowNode, ins: In[], base: Base, de
         verdicts.push({ ruleId: rule.id, versionId: node.id, outcome: "unchecked", detail: started.detail ?? "Brand Guardian is checking the image" });
       }
     }
-    const { outcome, detail } = checkVersion(rule, target, verdicts);
+    const checked = checkVersion(rule, target, verdicts);
+    const { outcome, detail } = checked.outcome === "pass" && imageChecks.length && unseen ? { outcome: "unchecked" as const, detail: "the image is not in the asset library, so Brand Guardian cannot look at it" } : checked;
     findings.push({ ruleId: rule.id, title: rule.title, outcome, detail: detail ?? (imageChecks.length && !assetId ? "a sandbox stand-in has no image to check" : null), taskId });
   }
   const { status, message } = checkStatus(findings);

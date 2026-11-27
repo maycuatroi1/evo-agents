@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { campaigns, flowProposals, flowRuns, flows, members, spaceMembers, spaces } from "@/db/schema";
 import type { Campaign } from "../create/store";
@@ -87,15 +87,35 @@ export async function runsOf(db: Db, flowId: string, n = 20) {
     .limit(n);
 }
 
-/** Each node's latest result: the last run holds every node it read, kept or made again. */
+/** Each node's latest result: the last finished run holds every node it read, kept or made again. A run still
+ * going holds none yet, so it is passed over. */
 export async function lastResults(db: Db, flowId: string): Promise<{ runId: string | null; nodes: NodeResults }> {
-  const [row] = await db.select({ id: flowRuns.id, nodes: flowRuns.nodes }).from(flowRuns).where(eq(flowRuns.flowId, flowId)).orderBy(desc(flowRuns.createdAt)).limit(1);
+  const [row] = await db
+    .select({ id: flowRuns.id, nodes: flowRuns.nodes })
+    .from(flowRuns)
+    .where(and(eq(flowRuns.flowId, flowId), isNotNull(flowRuns.finishedAt)))
+    .orderBy(desc(flowRuns.createdAt))
+    .limit(1);
   return { runId: row?.id ?? null, nodes: (row?.nodes ?? {}) as unknown as NodeResults };
 }
 
-export async function startRun(db: Db, flow: FlowRow, memberId: string): Promise<string> {
-  const [row] = await db.insert(flowRuns).values({ flowId: flow.id, revision: flow.revision, startedBy: memberId }).returning({ id: flowRuns.id });
-  return row!.id;
+/** How long a run counts as still going: past it, a run that never finished (a process that died) blocks no other. */
+export const RUN_TIMEOUT_MS = 15 * 60_000;
+
+/** Start a run, one at a time per flow: a second while one is going is refused with 409, so two tabs or two people
+ * do not make the same nodes twice. The check and the insert hold the flow's advisory lock together. */
+export async function startRun(db: Db, flow: FlowRow, memberId: string, now = new Date()): Promise<string> {
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`flow-run:${flow.id}`}))`);
+    const [going] = await tx
+      .select({ id: flowRuns.id })
+      .from(flowRuns)
+      .where(and(eq(flowRuns.flowId, flow.id), isNull(flowRuns.finishedAt), gt(flowRuns.createdAt, new Date(now.getTime() - RUN_TIMEOUT_MS))))
+      .limit(1);
+    if (going) throw new FlowError(409, "the flow is running already: wait for that run to end");
+    const [row] = await tx.insert(flowRuns).values({ flowId: flow.id, revision: flow.revision, startedBy: memberId }).returning({ id: flowRuns.id });
+    return row!.id;
+  });
 }
 
 export async function finishRun(db: Db, runId: string, out: RunOutcome): Promise<void> {
@@ -105,9 +125,13 @@ export async function finishRun(db: Db, runId: string, out: RunOutcome): Promise
     .where(eq(flowRuns.id, runId));
 }
 
-/** A run that broke before it ended: failed, with nothing kept. */
-export async function failRun(db: Db, runId: string): Promise<void> {
-  await db.update(flowRuns).set({ status: "failed", finishedAt: new Date() }).where(eq(flowRuns.id, runId));
+/** A run that broke before it ended: failed, carrying the results it started from, so the next run keeps them and
+ * does not pay again for what was made before. */
+export async function failRun(db: Db, runId: string, kept: NodeResults): Promise<void> {
+  await db
+    .update(flowRuns)
+    .set({ status: "failed", nodes: kept as unknown as Record<string, unknown>, finishedAt: new Date() })
+    .where(eq(flowRuns.id, runId));
 }
 
 /** The settled results written back on the last run, so the canvas shows a job that ended without a new run. */

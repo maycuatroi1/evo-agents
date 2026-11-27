@@ -148,13 +148,13 @@ export async function flowRunDeps(d: Db, campaign: Campaign, actor: FlowActor, r
 export async function runOnce(d: Db, campaign: Campaign, flow: FlowRow, actor: FlowActor, thread: ThreadStore<unknown, unknown> | null, t: Translate): Promise<{ runId: string; outcome: RunOutcome }> {
   const rules = await spaceRules(d, campaign.spaceId);
   const deps = await flowRunDeps(d, campaign, actor, rules);
-  const prev = await lastResults(d, flow.id);
   const runId = await startRun(d, flow, actor.memberId);
+  const prev = await lastResults(d, flow.id);
   let outcome: RunOutcome;
   try {
     outcome = await runFlow(readGraph(flow.graph), prev.nodes, deps);
   } catch (e) {
-    await failRun(d, runId);
+    await failRun(d, runId, prev.nodes);
     throw e;
   }
   await finishRun(d, runId, outcome);
