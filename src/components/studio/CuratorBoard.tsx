@@ -12,6 +12,7 @@ import { agentsOf, nextStrategy, type Applied, type CycleAction, type DiffBlock,
 import { agentById, type AgentId } from "@/lib/design/agents";
 import type { MessageKey } from "@/lib/i18n";
 import type { SpaceOption } from "./SpacePage";
+import { streamWhileVisible } from "@/components/ui/visibleStream";
 import { SpaceSelect, useSpace } from "./SpaceSelect";
 
 interface Cycle {
@@ -143,11 +144,17 @@ export function CuratorBoard({ spaces }: { spaces: SpaceOption[] }) {
   // A hub replay that ends, or a Curator proposal of this space's project, refreshes the board.
   useEffect(() => {
     if (!slug) return;
-    const source = new EventSource(`/api/spaces/${slug}/events`);
     const refresh = () => void load();
-    source.addEventListener("task.result", refresh);
-    source.addEventListener("curator.proposal", refresh);
-    return () => source.close();
+    // A hidden tab lets go of its stream; shown again, it reloads what it may have missed.
+    return streamWhileVisible(
+      () => {
+        const source = new EventSource(`/api/spaces/${slug}/events`);
+        source.addEventListener("task.result", refresh);
+        source.addEventListener("curator.proposal", refresh);
+        return source;
+      },
+      { onReopen: refresh },
+    );
   }, [slug, load]);
 
   async function act(run: () => Promise<unknown>, done: MessageKey) {

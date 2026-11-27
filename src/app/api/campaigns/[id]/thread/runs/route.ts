@@ -5,6 +5,7 @@ import { crewRuntimeFor } from "@/lib/crew/campaign";
 import { CrewError } from "@/lib/crew/runtime";
 import { guardCampaign } from "@/lib/guard";
 import { hubAs } from "@/lib/hub-as";
+import { rememberDriver } from "@/lib/crew/driver";
 import { displayName, recordSafely, type DeskStore } from "@/lib/thread/record";
 
 // A run of the campaign's crew, as AG-UI's RunAgentInput asks for one: `resume` answers the interrupts the last run
@@ -31,6 +32,8 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   if (parsed.data.threadId && parsed.data.threadId !== threadId) return NextResponse.json({ error: "not this campaign's thread" }, { status: 400 });
   try {
     const out = await runtime.start({ runId: parsed.data.runId, resume: parsed.data.resume });
+    // The server goes on with the crew as this person while nobody watches the thread (src/lib/crew/driver.ts).
+    await rememberDriver(db(), threadId, guard.session);
     // Who started the run is who let the crew's prompts out: the provenance of what its tasks make.
     const by = await displayName(db(), guard.session.login);
     await recordSafely(async () => store as unknown as DeskStore, (_cur, desk) => {
