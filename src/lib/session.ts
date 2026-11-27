@@ -8,6 +8,8 @@ export const COOKIE = "ws_session";
 export interface Session {
   token: string;
   login: string;
+  /** Shown in the app; the login when the sign-in gave no name (and in sessions sealed before names). */
+  name?: string;
   admin: boolean;
   expiresAt: string;
 }

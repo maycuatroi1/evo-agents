@@ -40,11 +40,12 @@ export function toIdentity(claims: Record<string, unknown>): Identity {
   if (!subject) throw new Error("the sign-in gave no subject");
   const raw = String(claims.preferred_username ?? claims.email ?? subject).split("@")[0] ?? subject;
   const login = raw.replace(/[^A-Za-z0-9-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "member";
-  return { subject, login };
+  const name = typeof claims.name === "string" ? claims.name.trim().slice(0, 80) : "";
+  return name ? { subject, login, name } : { subject, login };
 }
 
 export async function identify(cfg: Config, code: string, f: typeof fetch = fetch): Promise<Identity> {
-  if (cfg.sso === "dev") return toIdentity({ sub: "dev-user", preferred_username: "dev" });
+  if (cfg.sso === "dev") return toIdentity({ sub: "dev-user", preferred_username: "dev", name: cfg.devUser.name });
   const d = await discover(cfg.oidc.issuer, f);
   const tokenRes = await f(d.token_endpoint, {
     method: "POST",

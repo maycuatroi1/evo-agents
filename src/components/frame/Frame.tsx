@@ -3,9 +3,11 @@ import { serverPrefs } from "@/lib/i18n/server";
 import { FrameControls } from "./FrameControls";
 import { Rail } from "./Rail";
 
-function initials(login: string): string {
-  const parts = login.split(/[\s._@-]+/).filter(Boolean);
-  return ((parts[0]?.[0] ?? "") + (parts[1]?.[0] ?? parts[0]?.[1] ?? "")).toUpperCase() || "?";
+// First and last word of the name ("Nguyễn Anh Bình" -> NB), or the first two letters of a one-word login.
+function initials(name: string): string {
+  const parts = name.split(/[\s._@-]+/).filter(Boolean);
+  const last = parts.length > 1 ? parts[parts.length - 1]?.[0] : parts[0]?.[1];
+  return ((parts[0]?.[0] ?? "") + (last ?? "")).toUpperCase() || "?";
 }
 
 /**
@@ -15,7 +17,7 @@ function initials(login: string): string {
  * screens that lay out their own columns.
  */
 export async function Frame({ children, header, bleed = false }: { children: ReactNode; header?: ReactNode; bleed?: boolean }) {
-  const { t, login, admin } = await serverPrefs();
+  const { t, login, name, admin } = await serverPrefs();
   return (
     <div className="flex min-h-dvh flex-col md:flex-row">
       <a
@@ -32,11 +34,11 @@ export async function Frame({ children, header, bleed = false }: { children: Rea
           {login && (
             <span
               role="img"
-              aria-label={t("frame.user", { login })}
-              title={login}
+              aria-label={t("frame.user", { login: name ?? login })}
+              title={name === login ? login : `${name} (${login})`}
               className="flex h-[30px] w-[30px] items-center justify-center rounded-full border border-line-2 bg-panel-2 text-[11px] font-semibold"
             >
-              {initials(login)}
+              {initials(name ?? login)}
             </span>
           )}
         </header>

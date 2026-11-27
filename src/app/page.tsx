@@ -20,7 +20,7 @@ const label = "m-0 font-mono text-[11px] font-medium uppercase tracking-[.08em] 
 // Home: what waits on the person across their threads, what the crew is doing now, the latest artifacts, and the box
 // that starts a new thread.
 export default async function Home() {
-  const { t, login } = await serverPrefs();
+  const { t, login, name } = await serverPrefs();
   if (!login) {
     return (
       <main className="grid min-h-dvh place-items-center p-6">
@@ -48,7 +48,7 @@ export default async function Home() {
         </div>
         <div className="mx-auto flex w-full max-w-[820px] flex-col gap-8 px-4 py-6 md:px-8 md:py-10">
           <div className="flex flex-col gap-3">
-            <h1 className="m-0 font-serif text-[30px] font-medium leading-[1.15] tracking-[-0.01em] md:text-[38px]">{t("home.greeting", { name: login })}</h1>
+            <h1 className="m-0 font-serif text-[30px] font-medium leading-[1.15] tracking-[-0.01em] md:text-[38px]">{t("home.greeting", { name: name ?? login })}</h1>
             <p className="m-0 max-w-prose text-base leading-relaxed text-ink-2">{t("home.summary", { working: inbox.crew.length, waiting: needs.length })}</p>
           </div>
           <AskBox spaces={spaces} />
