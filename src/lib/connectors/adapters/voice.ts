@@ -76,7 +76,7 @@ export const elevenlabs: Adapter = {
   id: "elevenlabs",
   async submit(req, ctx) {
     return step(async () => {
-      const voice = req.voice && /^[A-Za-z0-9]+$/.test(req.voice) ? req.voice : ELEVEN_DEFAULT_VOICE;
+      const voice = req.voice && /^[A-Za-z0-9]{20}$/.test(req.voice) ? req.voice : ELEVEN_DEFAULT_VOICE;
       const audio = await callBytes(ctx, "ElevenLabs", `https://api.elevenlabs.io/v1/text-to-speech/${voice}?output_format=mp3_44100_128`, {
         method: "POST",
         headers: { "Content-Type": "application/json", accept: "audio/mpeg", "xi-api-key": ctx.credentials.apiKey ?? "" },

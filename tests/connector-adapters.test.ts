@@ -319,6 +319,12 @@ describe("voice adapters", () => {
     expect(s.usage).toEqual({ units: 8, costUsd: 0.0014 });
   });
 
+  it("ElevenLabs: a voice name such as Kore is not an id, so the default voice is used", async () => {
+    const { http, seen } = recorder(new Response(new Uint8Array([73]), { headers: { "content-type": "audio/mpeg" } }));
+    done(await ADAPTERS.elevenlabs.submit({ model: "eleven_v4", prompt: "Xin chao", voice: "Kore" }, ctxOf(http)));
+    expect(seen[0]!.url).toContain("/text-to-speech/21m00Tcm4TlvDq8ikWAM?");
+  });
+
   it("ElevenLabs: a JSON answer is a refusal, with the key stripped from its words", async () => {
     const { http } = recorder(Response.json({ detail: { status: "invalid_api_key" }, message: `key ${FAKE} is not valid` }, { status: 401 }));
     const s = failed(await ADAPTERS.elevenlabs.submit({ model: "eleven_v4", prompt: "x" }, ctxOf(http)));
