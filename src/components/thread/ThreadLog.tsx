@@ -9,6 +9,7 @@ import { Button } from "../ui/Button";
 import { EventLine, type AgentEvent } from "../ui/EventLine";
 import { useT } from "../ui/PrefsProvider";
 import { AngleOptionsCard, ScoreCard, type Option } from "./cards";
+import { FoldedMarkdown, Markdown } from "../ui/Markdown";
 import { clock, formatLabel, kindLabel, stepLabel, tierLabel } from "./labels";
 
 type Tool = Extract<ThreadItem, { kind: "tool" }>;
@@ -137,7 +138,7 @@ export function ThreadLog({ view, events, chosen, canEdit, open, onPick, onUseTa
         } else {
           rows.push(
             <Bubble key={it.id} agent={it.agent}>
-              <p className="m-0 mt-1 whitespace-pre-wrap text-sm leading-relaxed">{it.text}</p>
+              <Markdown text={it.text} className="mt-1" />
             </Bubble>,
           );
         }
@@ -178,7 +179,9 @@ export function ThreadLog({ view, events, chosen, canEdit, open, onPick, onUseTa
           const format = taskFormat(task);
           rows.push(
             <Bubble key={it.id} agent={it.agent} meta={title}>
-              <p className="m-0 mt-1 line-clamp-[12] whitespace-pre-wrap text-sm leading-relaxed">{task.output}</p>
+              <div className="mt-1">
+                <FoldedMarkdown text={task.output} />
+              </div>
               {canEdit && open && (
                 <div className="mt-2">
                   <Button size="sm" onClick={() => onUseTask(it.key)}>
