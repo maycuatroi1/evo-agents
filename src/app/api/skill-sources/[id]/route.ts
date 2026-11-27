@@ -10,6 +10,7 @@ import { hubAs } from "@/lib/hub-as";
 import { HubError } from "@/lib/hub";
 import { SourceError, sources } from "@/lib/skills/git";
 import { checkUpstream, fetchUpdate } from "@/lib/skills/store";
+import { currentSession } from "@/lib/session";
 
 // A Git source of skills: look for a newer release tag, or fetch it. Fetching makes a new version of each skill whose
 // files changed, reviewed and evaluated; the live versions stay pinned until each diff is reviewed and passes.
@@ -17,6 +18,7 @@ import { checkUpstream, fetchUpdate } from "@/lib/skills/store";
 const Body = z.object({ action: z.enum(["check", "fetch"]) });
 
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
+  if (!(await currentSession())) return NextResponse.json({ error: "not signed in" }, { status: 401 });
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "bad request" }, { status: 400 });
   const id = (await ctx.params).id;

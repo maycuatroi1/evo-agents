@@ -95,7 +95,7 @@ describe("a skill on and assigned is a name in the agent's skill axis", () => {
   it("names the skill an agent read in the thread", () => {
     for (const locale of ["en", "vi"] as const) {
       const t = translator(locale);
-      const line = toolEvent(t, { kind: "tool", id: "t1", name: "skill_read", agent: "copywriter", args: { skill: "launch-copy", file: "references/voice.md" }, result: "# Voice", done: true, failed: false, at: null });
+      const line = toolEvent(t, { kind: "tool", id: "t1", name: "skill_read", agent: "copy", args: { skill: "launch-copy", file: "references/voice.md" }, result: "# Voice", done: true, failed: false, at: null });
       expect(line.summary).toContain("launch-copy");
       expect(line.result).toBe("references/voice.md");
       expect(line.tool).toBe("skill");

@@ -172,7 +172,7 @@ describe("the evals run on the hub, graded, against the threshold", () => {
   it("refuses to turn on a version under the threshold, an unreviewed update, or a draft by a writer", () => {
     const done = (score: number): EvalRun => ({ state: "done", threshold: 0.8, grader: null, agent: "copywriter", cases: [], gradeTaskId: null, passed: 0, total: 5, score, error: null, startedAt: "", finishedAt: "" });
     const skill = { status: "in_review" as const, liveVersionId: null };
-    const v = { origin: "install" as const, status: "ready" as const, evals: done(0.8), compliance: { blocked: false, findings: [] }, diffReviewedAt: null };
+    const v = { id: "v1", origin: "install" as const, status: "ready" as const, evals: done(0.8), compliance: { blocked: false, findings: [] }, diffReviewedAt: null };
     expect(skillRefusal(skill, v, "enable", "member")).toBeNull();
     expect(skillRefusal(skill, { ...v, evals: done(0.6) }, "enable", "member")).toMatch(/evals passed/);
     expect(skillRefusal(skill, { ...v, origin: "update" }, "enable", "member")).toMatch(/review the diff/);

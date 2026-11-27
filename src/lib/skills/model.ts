@@ -1,13 +1,16 @@
 import { CREW_ROLES, type CrewRole } from "../crew/roles";
 import type { Role } from "../rules/model";
 import type { ComplianceResult } from "./compliance";
-import { passes, type EvalRun } from "./evals";
+import type { EvalRun } from "./evals";
 
 // A skill's life in a brand space. A version comes from an install, an upstream update or a draft of the authoring
 // tab; Compliance reviews it, then the hub runs its evals. An installed version that passes is ready, and a writer
 // with the skill permission turns it on; an upstream update also waits for its diff to be reviewed, and the live
 // version stays pinned until then. A draft that passes waits for a Creative Director. The crew's skill axis allows
 // a skill's name only to the agents it is assigned to, and only while it is on with a live version.
+
+/** Whether an eval run is done and at or above its threshold. */
+export const passes = (run: EvalRun | null | undefined) => !!run && run.state === "done" && run.total > 0 && (run.score ?? 0) >= run.threshold;
 
 export const SKILL_STATUSES = ["in_review", "enabled", "off"] as const;
 export type SkillStatus = (typeof SKILL_STATUSES)[number];

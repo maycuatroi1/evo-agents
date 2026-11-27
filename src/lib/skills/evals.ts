@@ -152,7 +152,7 @@ export function settle(run: EvalRun, grades: Map<string, { pass: boolean; reason
   return { ...run, cases, state: "done", passed, total, score, finishedAt: now.toISOString() };
 }
 
-export const passes = (run: EvalRun | null | undefined) => !!run && run.state === "done" && run.total > 0 && (run.score ?? 0) >= run.threshold;
+export { passes } from "./model";
 
 const DONE = ["done", "completed"];
 const ENDED = ["failed", "cancelled", "error"];

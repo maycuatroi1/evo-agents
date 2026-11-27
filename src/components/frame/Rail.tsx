@@ -49,6 +49,12 @@ const ICONS: Record<Exclude<NavId, "home">, ReactNode> = {
       <path d="M8 10V7a4 4 0 0 1 8 0v3" />
     </>
   ),
+  skills: (
+    <>
+      <path d="M12 3 4 7l8 4 8-4z" />
+      <path d="m4 12 8 4 8-4M4 17l8 4 8-4" />
+    </>
+  ),
   connectors: (
     <>
       <path d="M9 2v5M15 2v5" />

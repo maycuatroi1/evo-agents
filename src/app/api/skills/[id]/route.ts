@@ -16,6 +16,7 @@ import { diffFiles } from "@/lib/skills/diff";
 import { readManifest } from "@/lib/skills/format";
 import { CD_ACTIONS, NEEDED, SKILL_ACTIONS, skillRefusal } from "@/lib/skills/model";
 import { cleanAgents, draftFiles, goLive, refreshTrial, refreshVersion, reviewAndEvaluate, skillWithVersions, startTrial, trialOptions, workspaceContext } from "@/lib/skills/store";
+import { currentSession } from "@/lib/session";
 
 // One skill of a space's library. A view reads the evals and the trial of its newest version again while they run on
 // the hub. A writer with the skill permission turns a version that passed on (an upstream update only after its diff
@@ -65,6 +66,7 @@ function view(found: Loaded, names: Record<string, string>, role: string, crew?:
 const people = (found: Loaded) => namesOf(db(), found.versions.flatMap((v) => [v.authorId, v.approvedBy, v.diffReviewedBy]));
 
 export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }) {
+  if (!(await currentSession())) return NextResponse.json({ error: "not signed in" }, { status: 401 });
   const found = await load((await ctx.params).id);
   if (!found) return NextResponse.json({ error: "no such skill" }, { status: 404 });
   const guard = await guardSpaceRow(req, found.space.slug, "viewer");
@@ -80,6 +82,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
 }
 
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
+  if (!(await currentSession())) return NextResponse.json({ error: "not signed in" }, { status: 401 });
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "bad request" }, { status: 400 });
   const found = await load((await ctx.params).id);

@@ -35,6 +35,9 @@
     {"method": "DELETE", "path": "/v1/projects/{project}/admin/grants/{login}"},
     {"method": "PUT", "path": "/v1/admin/projects/{project}/grants/{login}"},
     {"method": "DELETE", "path": "/v1/admin/projects/{project}/grants/{login}"},
+    {"method": "POST", "path": "/v1/blobs/uploads"},
+    {"method": "POST", "path": "/v1/blobs/commit"},
+    {"method": "POST", "path": "/v1/skills/projects/{project}/{name}/versions"},
     {"method": "GET", "path": "/v1/health"}
   ]
 }
