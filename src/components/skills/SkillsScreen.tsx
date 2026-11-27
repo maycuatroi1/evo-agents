@@ -17,7 +17,7 @@ import type { FileDiff } from "@/lib/skills/diff";
 import type { EvalRun } from "@/lib/skills/evals";
 import type { Manifest } from "@/lib/skills/format";
 import { CATEGORIES } from "@/lib/skills/format";
-import { skillRefusal, type SkillAction, type SkillStatus, type VersionOrigin, type VersionStatus } from "@/lib/skills/model";
+import { passes, skillRefusal, type SkillAction, type SkillStatus, type VersionOrigin, type VersionStatus } from "@/lib/skills/model";
 import type { Role } from "@/lib/rules/model";
 
 // Skills for the crew: a space's library of Agent Skills on the left (its sources, Git pinned to a tag or an uploaded
@@ -629,7 +629,7 @@ function Evals({ v }: { v: Version }) {
   const t = useT();
   const e = v.evals;
   if (!e) return null;
-  const state = e.state === "done" ? (e.score ?? 0) >= e.threshold ? t("sk.ev.passed") : t("sk.ev.under") : e.state === "failed" ? t("sk.ev.failed") : t(e.state === "grading" ? "sk.ev.grading" : "sk.ev.answering");
+  const state = e.state === "done" ? passes(e) ? t("sk.ev.passed") : (e.score ?? 0) >= e.threshold ? t("sk.ev.wsFailed") : t("sk.ev.under") : e.state === "failed" ? t("sk.ev.failed") : t(e.state === "grading" ? "sk.ev.grading" : "sk.ev.answering");
   return (
     <section className="flex flex-col gap-1.5">
       <div className="flex items-baseline gap-2">

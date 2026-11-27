@@ -74,7 +74,10 @@ export function workspaceCases(space: string, banned: BannedTerm[]): EvalCase[] 
 
 /** The cases a version runs: its own first, then the workspace's, at most MAX_CASES. */
 export function casesOf(own: EvalCase[], space: string, banned: BannedTerm[]): EvalCase[] {
-  return [...own.slice(0, MAX_CASES - 5), ...workspaceCases(space, banned)].slice(0, MAX_CASES);
+  // The skill's ids are its own: one that reuses a workspace case's id would share that case's verdict.
+  const ws = workspaceCases(space, banned);
+  const mine = own.slice(0, MAX_CASES - ws.length).map((c) => ({ ...c, id: `skill-${c.id}` }));
+  return [...mine, ...ws].slice(0, MAX_CASES);
 }
 
 /** The skill as a task carries it: SKILL.md first, then its text files, cut at SKILL_TEXT_MAX characters. */

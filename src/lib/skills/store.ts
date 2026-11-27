@@ -39,6 +39,13 @@ export interface Actor {
 
 export const MAX_SKILLS_PER_SOURCE = 60;
 
+/** The files of the skill in `dir`, without those of a skill nested under it: what is under a nested SKILL.md belongs
+ * to that one. */
+function ownFiles(files: RawFile[], dirs: string[], dir: string) {
+  const nested = dirs.filter((d) => d !== dir && (dir === "" || d.startsWith(`${dir}/`)));
+  return toSkillFiles(under(files, dir).filter((f) => !nested.some((n) => `${dir ? `${dir}/` : ""}${f.path}`.startsWith(`${n}/`))));
+}
+
 /** What Compliance adds of the workspace: the brain's banned terms and layers, and the active brand locks. */
 export async function workspaceContext(db: Db, space: SpaceRef): Promise<WorkspaceContext> {
   const brain = await loadBrain(db, space);
@@ -133,9 +140,7 @@ export async function installFrom(db: Db, space: SpaceRef, source: SourceRow, ra
   const ctx = await workspaceContext(db, space);
   const taken = new Set((await db.select({ name: skills.name }).from(skills).where(eq(skills.spaceId, space.id))).map((r) => r.name.toLowerCase()));
   for (const dir of dirs) {
-    // A skill's folder holds no other skill: what is under a nested SKILL.md belongs to that one.
-    const nested = dirs.filter((d) => d !== dir && (dir === "" || d.startsWith(`${dir}/`)));
-    const mine = toSkillFiles(under(files, dir).filter((f) => !nested.some((n) => `${dir ? `${dir}/` : ""}${f.path}`.startsWith(`${n}/`))));
+    const mine = ownFiles(files, dirs, dir);
     const { manifest, problems } = readManifest(mine);
     if (problems.length) {
       out.skipped.push({ dir: dir || "(top)", why: problems.join("; ") });
@@ -183,7 +188,7 @@ export async function fetchUpdate(db: Db, space: SpaceRef, source: SourceRow, gi
   const out = { updated: [] as string[], unchanged: [] as string[], skipped: [] as { dir: string; why: string }[] };
   for (const skill of rows) {
     const [latest] = await db.select().from(skillVersions).where(eq(skillVersions.skillId, skill.id)).orderBy(desc(skillVersions.createdAt)).limit(1);
-    const mine = toSkillFiles(under(files, skill.dir));
+    const mine = ownFiles(files, findSkillDirs(files), skill.dir);
     const { manifest, problems } = readManifest(mine);
     if (problems.length || manifest.name !== skill.name) {
       out.skipped.push({ dir: skill.dir || "(top)", why: problems.join("; ") || `the folder now holds ${manifest.name}` });

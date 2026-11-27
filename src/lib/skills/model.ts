@@ -10,7 +10,10 @@ import type { EvalRun } from "./evals";
 // a skill's name only to the agents it is assigned to, and only while it is on with a live version.
 
 /** Whether an eval run is done and at or above its threshold. */
-export const passes = (run: EvalRun | null | undefined) => !!run && run.state === "done" && run.total > 0 && (run.score ?? 0) >= run.threshold;
+/** The evals passed: the score reaches the threshold and every workspace case (banned terms, claims, credentials)
+ * passed, so a skill's own easy cases never outvote the bank's rules. */
+export const passes = (run: EvalRun | null | undefined) =>
+  !!run && run.state === "done" && run.total > 0 && (run.score ?? 0) >= run.threshold && run.cases.every((c) => c.origin !== "workspace" || c.pass === true);
 
 export const SKILL_STATUSES = ["in_review", "enabled", "off"] as const;
 export type SkillStatus = (typeof SKILL_STATUSES)[number];

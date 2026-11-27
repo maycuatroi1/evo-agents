@@ -82,6 +82,15 @@ describe("a skill package is read, never run", () => {
     expect(() => readPackage(zipOf([{ path: "/etc/passwd", data: b("x") }]))).toThrow(/absolute/);
     expect(() => readPackage(zipOf([{ path: "a.md", data: b("x") }, { path: "A.md", data: b("y") }]))).toThrow(/twice/);
     expect(() => readPackage(Buffer.from("not a package at all, just words"))).toThrow(ArchiveError);
+    // A central directory that points past the end of the file is a damaged package, not a crash.
+    const zip = zipOf([{ path: "SKILL.md", data: b("x") }]);
+    const cd = zip.indexOf(Buffer.from([0x50, 0x4b, 0x01, 0x02]));
+    const far = Buffer.from(zip);
+    far.writeUInt32LE(0xfffffff0, cd + 42);
+    expect(() => readPackage(far)).toThrow(ArchiveError);
+    const long = Buffer.from(zip);
+    long.writeUInt32LE(0xffff, cd + 20);
+    expect(() => readPackage(long)).toThrow(ArchiveError);
   });
 
   it("reads the front matter: nested metadata, a folded description, a tools list", () => {

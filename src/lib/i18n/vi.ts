@@ -1654,6 +1654,7 @@ export const vi = {
   "sk.review": "Kết quả Compliance",
   "sk.evals": "Evals trước khi dùng",
   "sk.ev.passed": "Đạt ngưỡng",
+  "sk.ev.wsFailed": "Một tình huống của không gian không đạt, kỹ năng chưa được bật",
   "sk.ev.under": "Dưới ngưỡng",
   "sk.ev.failed": "Không chạy được evals",
   "sk.ev.answering": "Agent đang trả lời các tình huống",

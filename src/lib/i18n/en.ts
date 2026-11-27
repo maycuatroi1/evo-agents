@@ -1655,6 +1655,7 @@ export const en: Record<MessageKey, string> = {
   "sk.review": "Compliance review",
   "sk.evals": "Evals before it goes live",
   "sk.ev.passed": "Above the threshold",
+  "sk.ev.wsFailed": "A workspace case failed, so the skill stays off",
   "sk.ev.under": "Under the threshold",
   "sk.ev.failed": "The evals could not run",
   "sk.ev.answering": "The agent is answering the cases",

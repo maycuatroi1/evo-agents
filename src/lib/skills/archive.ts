@@ -150,8 +150,9 @@ export function readZip(zip: Buffer): RawFile[] {
     const kind = unixMode & 0o170000;
     if (kind !== 0 && kind !== 0o100000) throw new ArchiveError(`${JSON.stringify(name)} in the package is not a regular file or a directory`);
     if (usize > MAX_UNPACKED) throw new ArchiveError(`${JSON.stringify(name)} is over ${MAX_UNPACKED / 1048576} MiB`);
-    if (zip.readUInt32LE(local) !== 0x04034b50) throw new ArchiveError("the zip's entries are damaged");
+    if (local + 30 > zip.length || zip.readUInt32LE(local) !== 0x04034b50) throw new ArchiveError("the zip's entries are damaged");
     const start = local + 30 + zip.readUInt16LE(local + 26) + zip.readUInt16LE(local + 28);
+    if (start + csize > zip.length) throw new ArchiveError(`${JSON.stringify(name)} in the zip runs past its end`);
     const raw = zip.subarray(start, start + csize);
     let data: Buffer;
     if (method === 0) data = Buffer.from(raw);
