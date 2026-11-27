@@ -7,6 +7,7 @@ import { snapshotOf, threadOf, type ThreadStore } from "../agui/store";
 import { serviceDeps } from "../connectors/jobs";
 import { SPACE_LEVEL, type RouteTarget } from "../connectors/registry";
 import { governedCall, verdictFor, type ConnectorStore } from "../connectors/service";
+import { unusableAssets } from "../assets/store";
 import { pgConnectorStore } from "../connectors/store";
 import type { Campaign } from "../create/store";
 import { createVersion } from "../create/versions";
@@ -130,6 +131,10 @@ export async function flowRunDeps(d: Db, campaign: Campaign, actor: FlowActor, r
     rules,
     images: brandImageAsk(d, { spaceId: campaign.spaceId, spaceSlug: campaign.space, hubProject: campaign.hubProject }, actor.hub, actor.session.login, actor.memberId),
     compose: async (v) => {
+      // An asset whose usage rights ran out enters no flow: not as the base, not as the lock's master.
+      const inputs = [v.base?.kind === "asset" ? v.base.assetId : null, v.logoAssetId ?? null].filter((id): id is string => !!id);
+      const unusable = inputs.length ? await unusableAssets(d, campaign.spaceId, inputs) : [];
+      if (unusable.length) return { kind: "failed", error: unusable.map((u) => u.reason).join("; ") } satisfies Media;
       const base = v.base?.kind === "asset" ? await readAsset(d, campaign.spaceId, v.base.assetId) : null;
       const logo = v.logoAssetId ? await readAsset(d, campaign.spaceId, v.logoAssetId) : null;
       if (v.logoAssetId && !logo) return { kind: "failed", error: "the brand lock's master file could not be read" } satisfies Media;

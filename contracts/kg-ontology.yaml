@@ -14,7 +14,7 @@ node_kinds:
   - Agent
   - Research
 relations:
-  - {name: in_space, domain: [Campaign, Insight, Audience, BrainRule, Agent, Research, TeamMember], range: [BrandSpace]}
+  - {name: in_space, domain: [Campaign, Artifact, Insight, Audience, BrainRule, Agent, Research, TeamMember], range: [BrandSpace]}
   - {name: targets, domain: [Campaign], range: [Audience]}
   - {name: uses, domain: [Campaign], range: [Insight]}
   - {name: derived_from, domain: [Insight], range: [Research]}

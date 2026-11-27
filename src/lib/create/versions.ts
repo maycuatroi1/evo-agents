@@ -8,9 +8,10 @@ import { gateOf, type FormatKey } from "./flow";
 import { nextVersion } from "./proofing";
 import { angleTotal, memberId, versionsOf, type Campaign } from "./store";
 import { settleStatus } from "../review/store";
+import { unusableAssets } from "../assets/store";
 
 // A new version of a deliverable, from the artboard or from a Flow output: the Execute gate holds, the asset is a
-// ready one of the campaign's space, the number is the next one, the sign-off opens a new round and the thread says so.
+// ready one of the campaign's space whose usage rights hold, the number is the next one, the sign-off opens a new round and the thread says so.
 
 export interface VersionFields {
   format: FormatKey;
@@ -21,7 +22,7 @@ export interface VersionFields {
 
 export type VersionMade =
   | { ok: true; row: { id: string; version: number }; status: Awaited<ReturnType<typeof settleStatus>> }
-  | { ok: false; status: number; error: string };
+  | { ok: false; status: number; error: string; code?: "rights_expired" };
 
 export async function createVersion(d: Db, campaign: Campaign, session: { login: string; token: string }, fields: VersionFields, from: string | null = null): Promise<VersionMade> {
   const gate = gateOf("execute", await angleTotal(d, campaign.id));
@@ -34,6 +35,9 @@ export async function createVersion(d: Db, campaign: Campaign, session: { login:
       .from(assets)
       .where(and(eq(assets.id, fields.assetId), eq(assets.spaceId, campaign.spaceId), eq(assets.status, "ready")));
     if (!asset) return { ok: false, status: 404, error: "no such asset in this space" };
+    // An asset whose usage rights ran out makes no new version.
+    const [unusable] = await unusableAssets(d, campaign.spaceId, [asset.id]);
+    if (unusable) return { ok: false, status: 422, error: unusable.reason, code: "rights_expired" };
   }
   // Two saves at once may pick the same number: the unique index refuses the second, which tries once more.
   for (let attempt = 0; ; attempt++) {

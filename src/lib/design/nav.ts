@@ -30,12 +30,13 @@ export const NAV: readonly NavItem[] = [
   { id: "library", labelKey: "nav.library", href: "/library", match: ["/library", "/brand-brain", "/prompts", "/dashboard", "/review"] },
 ];
 
-/** The pages of the Library section: the brand brain, the P.O.P prompts, the dashboard and the Assets store. */
+/** The pages of the Library section: the brand brain, the P.O.P prompts, the dashboard, the Assets board and the Drive. */
 export const LIBRARY = [
   { href: "/library/brain", titleKey: "page.brandBrain", bodyKey: "library.brandBrain" },
   { href: "/library/prompts", titleKey: "page.prompts", bodyKey: "library.prompts" },
   { href: "/library/dashboard", titleKey: "page.dashboard", bodyKey: "library.dashboard" },
   { href: "/library/assets", titleKey: "page.assets", bodyKey: "library.assets" },
+  { href: "/library/drive", titleKey: "page.drive", bodyKey: "library.drive" },
 ] as const satisfies readonly { href: string; titleKey: MessageKey; bodyKey: MessageKey }[];
 
 /** The rail's items for this person: the admin items only for an admin of their kind. A hub admin is also an admin

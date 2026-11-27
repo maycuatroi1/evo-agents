@@ -19,6 +19,8 @@ import type { Applied, CuratorStep, CycleStatus, Pattern, Proposal, ReadStats, R
 import type { DlpCheck } from "../lib/review/dlp-check";
 import type { Approval } from "../lib/connectors/governance";
 import type { RouteTarget } from "../lib/connectors/registry";
+import type { AssetOrigin, Provenance } from "../lib/assets/rights";
+import type { DriveProvider, DriveScope } from "../lib/drive/model";
 import type { Check, DryOutcome, DryRun, OnViolation, RuleKind, RuleScope, RuleStatus, RuleSubtype, RuleTranslationRun } from "../lib/rules/model";
 
 // Every table below the brand space carries space_id: access is granted per space through space_members, so a
@@ -199,8 +201,44 @@ export const assets = pgTable(
     uploadId: text("upload_id"),
     createdBy: uuid("created_by").notNull().references(() => members.id),
     createdAt: createdAt(),
+    /** Where the file came from: uploaded by a person, made by a connector call, or copied from a company drive. */
+    origin: text("origin").$type<AssetOrigin>().notNull().default("upload"),
+    tags: jsonb("tags").$type<string[]>().notNull().default([]),
+    // The usage rights (src/lib/assets/rights.ts): no licence is no rights set; a licence without an expiry is
+    // perpetual. An asset whose rights are not set or ran out enters no flow and no new version.
+    licence: text("licence"),
+    rightsExpiresAt: timestamp("rights_expires_at", { withTimezone: true }),
+    channels: jsonb("channels").$type<string[]>().notNull().default([]),
+    regions: jsonb("regions").$type<string[]>().notNull().default([]),
+    rightsSetBy: text("rights_set_by"),
+    rightsSetAt: timestamp("rights_set_at", { withTimezone: true }),
+    /** How a generated or imported asset was made: the flow, node, model and redacted prompt, or the source drive. */
+    provenance: jsonb("provenance").$type<Provenance | null>(),
   },
   (t) => [index("assets_space").on(t.spaceId)],
+);
+
+/** A named set of a space's assets; an asset may be in several. */
+export const assetCollections = pgTable(
+  "asset_collections",
+  {
+    id: id(),
+    spaceId: uuid("space_id").notNull().references(() => spaces.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    createdBy: text("created_by").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("asset_collections_space_name").on(t.spaceId, t.name)],
+);
+
+export const assetCollectionItems = pgTable(
+  "asset_collection_items",
+  {
+    collectionId: uuid("collection_id").notNull().references(() => assetCollections.id, { onDelete: "cascade" }),
+    assetId: uuid("asset_id").notNull().references(() => assets.id, { onDelete: "cascade" }),
+    addedAt: timestamp("added_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.collectionId, t.assetId] }), index("asset_collection_items_asset").on(t.assetId)],
 );
 
 export const deliverableVersions = pgTable(
@@ -702,4 +740,91 @@ export const flowProposals = pgTable(
     decidedAt: timestamp("decided_at", { withTimezone: true }),
   },
   (t) => [index("flow_proposals_flow").on(t.flowId, t.status)],
+);
+
+// The Drive (src/lib/drive): folders of a brand space, optionally of one of its campaigns, holding files whose bytes
+// are assets; each save or restore is a new version, nothing is overwritten. An imported file is a read-only copy of
+// a file of a company drive: an import only ever reads its source.
+export const driveImports = pgTable(
+  "drive_imports",
+  {
+    id: id(),
+    spaceId: uuid("space_id").notNull().references(() => spaces.id, { onDelete: "cascade" }),
+    provider: text("provider").$type<DriveProvider>().notNull(),
+    name: text("name").notNull(),
+    /** Where in the source: a SharePoint site and library, a Google shared drive folder, an S3 bucket and prefix. */
+    scope: jsonb("scope").$type<DriveScope>().notNull(),
+    /** The read-only credential, sealed by the connectors' vault; never sent back to a browser. */
+    credential: jsonb("credential").$type<{ box: string; masterId: string } | null>(),
+    status: text("status").$type<"connected" | "needs_sign_in" | "error">().notNull().default("connected"),
+    everyHours: integer("every_hours").notNull().default(24),
+    lastSyncAt: timestamp("last_sync_at", { withTimezone: true }),
+    lastError: text("last_error"),
+    /** Set while a pass runs: a second pass of the same import, from "Sync now" or another replica, is refused. */
+    runningSince: timestamp("running_since", { withTimezone: true }),
+    items: integer("items").notNull().default(0),
+    createdBy: text("created_by").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("drive_imports_space").on(t.spaceId)],
+);
+
+export const driveFolders = pgTable(
+  "drive_folders",
+  {
+    id: id(),
+    spaceId: uuid("space_id").notNull().references(() => spaces.id, { onDelete: "cascade" }),
+    campaignId: uuid("campaign_id").references(() => campaigns.id, { onDelete: "set null" }),
+    parentId: uuid("parent_id"),
+    name: text("name").notNull(),
+    /** The import that fills it: its files are read-only copies. */
+    importId: uuid("import_id").references(() => driveImports.id, { onDelete: "set null" }),
+    createdBy: text("created_by").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("drive_folders_space").on(t.spaceId),
+    uniqueIndex("drive_folders_name").on(t.spaceId, sql`coalesce(${t.parentId}::text, '')`, t.name),
+  ],
+);
+
+export const driveFiles = pgTable(
+  "drive_files",
+  {
+    id: id(),
+    spaceId: uuid("space_id").notNull().references(() => spaces.id, { onDelete: "cascade" }),
+    folderId: uuid("folder_id").notNull().references(() => driveFolders.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    source: text("source").$type<"upload" | "generated" | DriveProvider>().notNull().default("upload"),
+    importId: uuid("import_id").references(() => driveImports.id, { onDelete: "set null" }),
+    /** The file's id in its source and the tag of the content last copied. */
+    externalId: text("external_id"),
+    externalTag: text("external_tag"),
+    externalPath: text("external_path"),
+    readOnly: boolean("read_only").notNull().default(false),
+    currentVersion: integer("current_version").notNull().default(1),
+    createdBy: uuid("created_by").references(() => members.id),
+    createdAt: createdAt(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("drive_files_folder").on(t.folderId, t.updatedAt),
+    uniqueIndex("drive_files_external").on(t.importId, t.externalId).where(sql`${t.externalId} is not null`),
+  ],
+);
+
+export const driveFileVersions = pgTable(
+  "drive_file_versions",
+  {
+    id: id(),
+    fileId: uuid("file_id").notNull().references(() => driveFiles.id, { onDelete: "cascade" }),
+    version: integer("version").notNull(),
+    assetId: uuid("asset_id").notNull().references(() => assets.id),
+    note: text("note"),
+    /** The version a restore copied. */
+    restoredFrom: integer("restored_from"),
+    createdBy: uuid("created_by").references(() => members.id),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("drive_file_versions_file_version").on(t.fileId, t.version)],
 );

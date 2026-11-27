@@ -12,6 +12,8 @@ import type { GenerateRequest, Http, Output, Step } from "./adapters/types";
 import { DATA_LEVELS, adapterConnector, type DataLevel } from "./registry";
 import { governedCall, progressEvent, type ServiceDeps } from "./service";
 import { lockedAssetsOf } from "../rules/store";
+import { GENERATED_RIGHTS, type Provenance } from "../assets/rights";
+import { madeAssetFields, unusableAssets } from "../assets/store";
 import { OPEN, pgConnectorStore, tokenHash } from "./store";
 
 // The long jobs: video and long voice. A worker in each replica claims the jobs that are due (FOR UPDATE SKIP LOCKED,
@@ -86,7 +88,7 @@ export async function fetchMedia(http: Http, url: string, headers: Record<string
 
 /** Put outputs in the media bucket, straight from the provider, as ready assets of the space. */
 export function ingestInto(db: Db, bucket: () => Bucket, http: Http) {
-  return async (outputs: Output[], into: { spaceId: string; memberId: string; name: string }): Promise<string[]> => {
+  return async (outputs: Output[], into: { spaceId: string; memberId: string; name: string; provenance?: Provenance }): Promise<string[]> => {
     const ids: string[] = [];
     for (const [i, out] of outputs.entries()) {
       const media = out.kind === "bytes" ? { bytes: out.bytes, contentType: out.contentType } : await fetchMedia(http, out.url, out.headers, out.contentType);
@@ -96,7 +98,7 @@ export function ingestInto(db: Db, bucket: () => Bucket, http: Http) {
       const key = objectKey(into.spaceId, id, name);
       const b = bucket();
       await b.s3.send(new PutObjectCommand({ Bucket: b.bucket, Key: key, Body: media.bytes, ContentType: contentType }));
-      await db.insert(assets).values({ id, spaceId: into.spaceId, objectKey: key, name, contentType, size: media.bytes.byteLength, status: "ready", createdBy: into.memberId });
+      await db.insert(assets).values({ id, spaceId: into.spaceId, objectKey: key, name, contentType, size: media.bytes.byteLength, status: "ready", createdBy: into.memberId, ...madeAssetFields("generated", GENERATED_RIGHTS, into.provenance ?? null) });
       ids.push(id);
     }
     return ids;
@@ -113,7 +115,7 @@ export function emitInto(db: Db) {
 }
 
 export function serviceDeps(db: Db, bucket: () => Bucket, hub: HubCall | null, http: Http = fetch): ServiceDeps {
-  return { store: pgConnectorStore(db), hub, http, adapters: ADAPTERS, ingest: ingestInto(db, bucket, http), emit: emitInto(db), lockedAssets: (spaceId) => lockedAssetsOf(db, spaceId) };
+  return { store: pgConnectorStore(db), hub, http, adapters: ADAPTERS, ingest: ingestInto(db, bucket, http), emit: emitInto(db), lockedAssets: (spaceId) => lockedAssetsOf(db, spaceId), unusableAssets: (spaceId, ids) => unusableAssets(db, spaceId, ids) };
 }
 
 type JobRow = typeof connectorJobs.$inferSelect;
@@ -123,6 +125,7 @@ interface StoredRequest extends GenerateRequest {
   level?: string;
   login?: string;
   dlp?: { mode: Inspection["mode"]; findings: Inspection["findings"] };
+  provenance?: Provenance;
 }
 
 const requestOf = (job: JobRow): GenerateRequest => {
@@ -199,7 +202,8 @@ export async function applyStep(deps: ServiceDeps, db: Db, job: JobRow, step: St
     if (!mine) return;
     let assetIds: string[] | null = null;
     try {
-      assetIds = await deps.ingest(step.outputs, { spaceId: job.spaceId, memberId: job.createdBy!, name: `${job.connector}-${job.model}`.replace(/[^A-Za-z0-9._-]+/g, "_") });
+      const made = (job.request as unknown as StoredRequest).provenance;
+      assetIds = await deps.ingest(step.outputs, { spaceId: job.spaceId, memberId: job.createdBy!, name: `${job.connector}-${job.model}`.replace(/[^A-Za-z0-9._-]+/g, "_"), provenance: made ? { ...made, callId: job.callId } : undefined });
     } catch (e) {
       step = { state: "failed", error: e instanceof Error ? e.message.slice(0, 160) : "the media could not be stored", retryable: true };
     }
@@ -244,6 +248,7 @@ export async function applyStep(deps: ServiceDeps, db: Db, job: JobRow, step: St
     request: { aspectRatio: req.aspectRatio, durationS: req.durationS, voice: req.voice, imageUrl: req.imageUrl },
     login: stored.login ?? "worker",
     memberId: job.createdBy,
+    origin: { flow: stored.provenance?.flow ?? null, node: stored.provenance?.node ?? null },
     // The text was inspected by the project's policy when the call was made: the fallback sends the same text.
     inspected: { mode: stored.dlp?.mode ?? "redact", blocked: false, text: req.prompt, findings: stored.dlp?.findings ?? [] } as Inspection,
     failed: { target: { connector: job.connector, model: job.model }, reason: "error", message: error },

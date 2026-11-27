@@ -8,6 +8,7 @@ import { guardSpaceRow } from "@/lib/guard";
 import { hubAs } from "@/lib/hub-as";
 import { namesOf, translate } from "@/lib/rules/flow";
 import { rulesOf, spaceAssets } from "@/lib/rules/store";
+import { unusableAssets } from "@/lib/assets/store";
 
 // A space's brand locks and rules. Anyone in the space reads them with what they blocked in the last 30 days; any
 // member adds one in plain words, with assets of the space, and Brand Guardian translates it into checks.
@@ -45,6 +46,9 @@ export async function POST(req: Request, ctx: { params: Promise<{ slug: string }
   if ((await spaceAssets(d, guard.space.id, assetIds)).length !== new Set(assetIds).size) {
     return NextResponse.json({ error: "an attached asset is not in this space" }, { status: 400 });
   }
+  // A brand lock keeps an asset in use: one whose usage rights ran out cannot be attached.
+  const [expired] = await unusableAssets(d, guard.space.id, assetIds);
+  if (expired) return NextResponse.json({ error: expired.reason, code: "rights_expired" }, { status: 422 });
   const [row] = await d
     .insert(brandRules)
     .values({ spaceId: guard.space.id, kind: "rule", subtype: "banned_content", title: text.split("\n")[0]!.slice(0, 120), text, assetIds: [...new Set(assetIds)], createdBy: me })
