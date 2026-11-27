@@ -4,6 +4,7 @@ import { and, desc, eq, inArray } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { assets, renderJobs } from "@/db/schema";
 import { config } from "../config";
+import { bucket as appBucket } from "../dam/bucket";
 import { makeS3, objectKey, presignDownload, type Bucket } from "../dam/s3";
 import { FRAME_SIZE, captions, currentVersion, layout, placedVoice, readTimeline, type Aspect, type Media, type Timeline } from "../video/timeline";
 import type { JobStatus, JobView, RenderShot, RenderSpec, RenderVoice } from "./engine";
@@ -173,8 +174,9 @@ async function failJob(db: Db, jobId: string, error: string) {
 }
 
 /** A report from the service, applied under the job's row lock. "done" is believed only when the object is in the
- * bucket: its size is read, and the asset becomes ready with it. */
-export async function applyReport(db: Db, report: JobView, b: Bucket = renderBucket()): Promise<{ changed: boolean }> {
+ * bucket: its size is read, and the asset becomes ready with it. The app reads it on its own address of the bucket:
+ * the render network's one (S3_INTERNAL_ENDPOINT) is for the addresses the service is given and may not resolve here. */
+export async function applyReport(db: Db, report: JobView, b: Bucket = appBucket()): Promise<{ changed: boolean }> {
   if (!/^[0-9a-f-]{36}$/.test(report.id)) return { changed: false };
   let size: number | null = null;
   if (report.status === "done") {

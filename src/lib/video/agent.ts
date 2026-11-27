@@ -279,7 +279,8 @@ class Ops {
     const done: string[] = [];
     let pending = 0;
     for (const s of placed) {
-      const text = [`Voice: ${input.voice}.`, `Read: ${s.caption.trim()}`].join("\n");
+      // What a voice model gets is what it reads aloud: the caption alone, the voice goes as a parameter.
+      const text = s.caption.trim();
       const sent = await this.send("voice", target, text, { voice: input.voice });
       lines.push(dlpLine(sent.inspection, `shot ${s.index + 1} voice-over`));
       const summary = `shot ${s.index + 1}, ${input.voice}`;

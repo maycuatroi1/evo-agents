@@ -3,7 +3,7 @@ import { z } from "zod";
 import { db } from "@/db/client";
 import { CONNECTORS, CONNECTOR_IDS } from "@/lib/ai/catalog";
 import { config } from "@/lib/config";
-import { FORMAT_KEYS, STEP_KEYS, gateOf } from "@/lib/create/flow";
+import { FORMAT_KEYS, STEP_KEYS, aspectOf, gateOf, type FormatKey } from "@/lib/create/flow";
 import { angleTotal } from "@/lib/create/store";
 import { dispatchInspected, type HubCall } from "@/lib/dlp";
 import { guardCampaign } from "@/lib/guard";
@@ -42,7 +42,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   }
   const project = campaign.hubProject;
   const hub: HubCall = (path, init) => hubFetch(config().hubUrl, session.token, path, init);
-  if (target !== "hub") return viaConnector(hub, target, text, { ...campaign, login: session.login });
+  if (target !== "hub") return viaConnector(hub, target, text, { ...campaign, login: session.login }, format);
   const send = async (cleared: string) => {
     const res = await hub(`/v1/projects/${encodeURIComponent(project)}/task-runs`, {
       method: "POST",
@@ -81,7 +81,13 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   }
 }
 
-async function viaConnector(hub: HubCall, target: string, text: string, campaign: { id: string; spaceId: string; hubProject: string | null; login: string }) {
+async function viaConnector(
+  hub: HubCall,
+  target: string,
+  text: string,
+  campaign: { id: string; spaceId: string; hubProject: string | null; login: string },
+  format?: FormatKey,
+) {
   const c = CONNECTORS.find((x) => x.id === target)!;
   const d = db();
   const memberId = await memberIdOf(d, campaign.login);
@@ -94,6 +100,8 @@ async function viaConnector(hub: HubCall, target: string, text: string, campaign
       campaignId: campaign.id,
       prompt: text,
       level: "internal",
+      // The deliverable's shape: a KV is 16:9, a social post 4:5, a storyboard 9:16 (each model takes its nearest).
+      request: aspectOf(format) ? { aspectRatio: aspectOf(format) } : undefined,
       login: campaign.login,
       memberId,
     });

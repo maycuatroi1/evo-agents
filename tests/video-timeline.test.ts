@@ -351,7 +351,13 @@ describe("the crew's operations through governed connectors, after DLP", () => {
   it("reads the captions through the voice route and ducks the music under them", async () => {
     const { hub } = fakeHub(clean);
     const { store, records } = memConnectors();
-    const r = await videoOps(deps(hub, spyCall(serviceOn(store)).call)).voice(cut(3000, 3000), { shotIds: null, voice: "warm" });
+    const spy = spyCall(serviceOn(store));
+    const r = await videoOps(deps(hub, spy.call)).voice(cut(3000, 3000), { shotIds: null, voice: "warm" });
+    // The voice model reads its prompt aloud: the caption alone, the voice as a parameter.
+    expect(spy.asked.map((a) => [a.prompt, a.request?.voice])).toEqual([
+      ["Caption 1", "warm"],
+      ["Caption 2", "warm"],
+    ]);
     const via = routed(VIDEO_SLOTS.voice);
     expect(records.map((x) => [x.connector, x.slot])).toEqual([
       [via, VIDEO_SLOTS.voice],

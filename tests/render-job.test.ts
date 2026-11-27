@@ -73,9 +73,9 @@ describe("the render spec", () => {
     expect(plan.args).toContain("color=c=0x1E2A44:s=1080x1920:r=30");
     expect(plan.args).toContain("https://bucket.test/media/clip.mp4?sig=1");
     expect(graph).toContain("concat=n=2:v=1:a=0");
-    expect(graph).toContain("textfile='/work/job-1/caption-0.txt'");
+    expect(graph).toContain("textfile='/work/job-1/caption-0-0.txt'");
     expect(graph).not.toContain("Mùa hè");
-    expect(plan.files).toEqual([{ path: "/work/job-1/caption-0.txt", content: "Mùa hè rực rỡ" }]);
+    expect(plan.files).toEqual([{ path: "/work/job-1/caption-0-0.txt", content: "Mùa hè rực rỡ" }]);
     expect(graph).toContain("adelay=300:all=1");
     expect(graph).toContain(duckExpression(speechOf(spec().voice), 250));
     expect(graph).toContain("amix=inputs=3:duration=first:normalize=0");
@@ -88,8 +88,19 @@ describe("the render spec", () => {
     s.shots[0]!.caption = "Sale 50% off";
     const plan = ffmpegArgs(s, "/work/job-1", "/fonts/DejaVuSans.ttf");
     const graph = plan.args[plan.args.indexOf("-filter_complex") + 1]!;
-    expect(graph).toContain("textfile='/work/job-1/caption-0.txt':expansion=none:");
-    expect(plan.files).toEqual([{ path: "/work/job-1/caption-0.txt", content: "Sale 50% off" }]);
+    expect(graph).toContain("textfile='/work/job-1/caption-0-0.txt':expansion=none:");
+    expect(plan.files).toEqual([{ path: "/work/job-1/caption-0-0.txt", content: "Sale 50% off" }]);
+  });
+
+  it("draws each line of a wrapped caption on its own, so no line break reaches drawtext", () => {
+    const s = spec();
+    s.shots[0]!.caption = "Cập nhật ứng dụng và xem hướng dẫn thanh toán QR tại các điểm chấp nhận được hỗ trợ trong chuyến đi";
+    const plan = ffmpegArgs(s, "/work/job-1", "/fonts/DejaVuSans.ttf");
+    expect(plan.files.length).toBeGreaterThan(1);
+    expect(plan.files.every((f) => !f.content.includes("\n"))).toBe(true);
+    expect(plan.files.map((f) => f.content).join(" ")).toBe(s.shots[0]!.caption);
+    const graph = plan.args[plan.args.indexOf("-filter_complex") + 1]!;
+    expect(graph.match(/drawtext=/g)).toHaveLength(plan.files.length);
   });
 
   it("wraps long captions and reads ffmpeg's progress", () => {

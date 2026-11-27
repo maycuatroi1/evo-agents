@@ -21,6 +21,12 @@ export const FORMATS = [
 ] as const;
 
 export type FormatKey = (typeof FORMATS)[number]["key"];
+
+/** The aspect ratio a media model is asked for when it makes a deliverable of `format`: none for copy. */
+export function aspectOf(format: FormatKey | undefined): "16:9" | "4:5" | "9:16" | undefined {
+  const ratio = FORMATS.find((f) => f.key === format)?.ratio;
+  return ratio ? (`${ratio[0]}:${ratio[1]}` as "16:9" | "4:5" | "9:16") : undefined;
+}
 export const FORMAT_KEYS = FORMATS.map((f) => f.key) as [FormatKey, ...FormatKey[]];
 
 export const SOPS = [

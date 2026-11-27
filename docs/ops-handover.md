@@ -41,6 +41,10 @@ none.
    | `PRESET` | the preset directory under `presets/` to seed, for a first install |
    | `CONNECTOR_MASTER_KEY` | the master key that seals the connectors' provider keys: `openssl rand -base64 32`. Keep it in a secret manager, never with the database backups or in the same place: a backup together with its key gives away every provider key. Without it no key can be added. A connector with no stored key runs in sandbox mode; a connector whose key was sealed under a master key that is not set (or not this one) is not run in sandbox mode: its calls fail with "the key does not open" and go to the route's fallback, and its long jobs fail |
    | `CONNECTOR_MASTER_KEY_PREVIOUS` | only during a rotation: the old master key, until every key is sealed again (rotate each key on the Connectors screen) |
+
+   A provider key can also be sealed from a secret store without a browser: `pnpm connector:key <connector> --by <login> < key`
+   (stdin is the key, or a JSON object of the fields for a connector that takes several). It never prints the key; the
+   approvals and the brand-space switch stay on the Connectors screen.
    | `CONNECTOR_WEBHOOK_BASE` | optional: the https origin providers call back on when a long job ends; a callback only makes the worker poll the job now, the result is always read from the provider with the key. Without it the worker polls on its own schedule |
    | `CONNECTOR_WORKER` | `off` on a replica that should not run the long-job worker |
    | `RENDER_TOKEN` | required for MP4 export, a new random value of 16 characters or more (`openssl rand -hex 24`). The app and the render service both read it; without it `render` refuses to start and the Video screen's Export button stays off |
