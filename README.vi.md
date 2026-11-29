@@ -105,4 +105,4 @@ Hướng dẫn dành cho agent và chi tiết MCP nằm tại [AGENTS.md](AGENTS
 
 ## Giấy phép
 
-[Apache-2.0](LICENSE).
+[MIT](LICENSE).

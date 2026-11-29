@@ -7,7 +7,7 @@ name = "evo-ak"
 dynamic = ["version"]
 description = "Shared tooling for agent harnesses: harness schema, multi-source knowledge graph, Claude Code plugins"
 readme = "README.md"
-license = "Apache-2.0"
+license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.11"
 authors = [{ name = "maycuatroi" }]
