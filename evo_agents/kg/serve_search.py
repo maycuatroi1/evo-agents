@@ -20,10 +20,12 @@ from evo_agents.kg.search import (
     through_entities,
     with_mentions,
 )
+from evo_agents.kg.serve_text import same_words
 from evo_agents.kg.serve_tool import Tool
 from evo_agents.kg.serve_view import ANSWERS_NOTHING
 from evo_agents.kg.snapshot import SnapshotView
 
+SHARED_STATUS = "parsed"  # the status a kg_search header leaves unsaid: a line names its node's when it is another
 FULL_LINES = 5  # the results kg_search shows whole; those past them show their id alone (kg_node reads one)
 SEARCH_REACH = 2000  # how many candidates kg_search reads, at most, to fill a page the clearance thinned
 REPO_POOL = 12  # with a repo, kg_search ranks this many candidates per result asked, since most are of other repos
@@ -90,6 +92,30 @@ def grouped(refs: list[str], shown: list[tuple[str, list[str]]]) -> list[str]:
     return [line for block in blocks.values() for line in block]
 
 
+def spread_files(results: list[dict]) -> list[dict]:
+    """``results`` with a node of a file one before it lies in moved from the first FULL_LINES to just after them, in
+    its order, so the results shown whole name as many files as they can; the file's line keeps it under it
+    (``grouped``)."""
+    head: list[dict] = []
+    later: list[dict] = []
+    files: set = set()
+    for n in results:
+        where = file_of(n)
+        if len(head) < FULL_LINES and where not in files:
+            head.append(n)
+        else:
+            later.append(n)
+        files.add(where)
+    return head + later
+
+
+def names_step(results: list[dict], query: str) -> bool:
+    """Whether the first result is a plan step ``query`` names by its title: the files it mentions follow it, and
+    are what the reader asks for, so the code its English terms find (``KgSearch._with_terms``) takes no place
+    among them."""
+    return bool(results) and results[0]["kind"] == "PlanStep" and same_words(results[0]["name"] or "", query)
+
+
 def code_where(numbers: list[int]) -> str | None:
     """The lines of a code hit as a result line names them: ``line 12`` or ``lines 12, 40, 88``."""
     if not numbers:
@@ -133,17 +159,16 @@ class KgSearch(Tool):
         if not kinds or "File" in kinds:
             results, code = self._with_code(store, query, results, limit, repo)
         terms = english_terms(query) if not kinds else []
-        if terms:
+        if terms and not names_step(results, query):
             with phase("search"), phase("terms"):  # a part of the search, as its other phases are
                 results = self._with_terms(store, query, terms, results, limit, repo)
+        results = spread_files(results)
         explored = self._explore(store, results, hits, via)
         for reached in via.values():
             self.session.saw(reached["label"])
         listed = {n["id"] for n in results}
         stood = {nid: why for nid, why in stood.items() if nid in listed}
-        lines = self._search_lines(
-            store.build, query, results, via, matched, code, repo, self._stood_names(store, stood)
-        )
+        lines = self._search_lines(query, results, via, matched, code, repo, self._stood_names(store, stood), limit)
         if explored is not None:
             lines.append(MARK.format(rank=explored[0], p=explored[1], ref=readable(results[explored[0] - 1]["id"])))
         return "\n".join(lines), {
@@ -241,7 +266,6 @@ class KgSearch(Tool):
 
     def _search_lines(
         self,
-        build: int,
         query: str,
         results: list[dict],
         via: dict,
@@ -249,26 +273,30 @@ class KgSearch(Tool):
         code: dict[str, list[int]],
         repo: str | None,
         stood: dict[str, str] | None = None,
+        limit: int | None = None,
     ) -> list[str]:
-        """The text of kg_search: a header with the status and the label most results have, and a line for each
-        result, the first FULL_LINES whole and the others by id alone, the nodes of one file under the first of them
-        (``grouped``); ``stood`` names the entities a document stands for."""
+        """The text of kg_search: a header with the label most results have, their status unless it is SHARED_STATUS,
+        the count of results only when it is short of ``limit`` (the build is in the structured result), and a line
+        for each result, the first FULL_LINES whole and the others by id alone, the nodes of one file under the first
+        of them (``grouped``); ``stood`` names the entities a document stands for."""
         stood = stood or {}
         words = len(query_words(query))
-        # No result holds the whole query: the line under the header says so, and the results stay at ``limit``, since
+        # No result holds the whole query: the header says so, and the results stay at ``limit``, since
         # the evidence of a question in plain words is spread over nodes that each hold some of its words.
         partial = words > 1 and bool(matched) and all(m["words"] < words for m in matched.values())
-        shared, mixed = self.text.common_label(results)
+        shared, _ = self.text.common_label(results)
         statuses = Counter(n["status"] for n in results)
         status = statuses.most_common(1)[0][0] if statuses else ""
         assert self.session.project is not None, ANSWERS_NOTHING
         count = len(results)
-        head = f"{count} result{'' if count == 1 else 's'} in {self.session.project.name} build {build}"
-        if statuses:  # what a line does not say is the header's
-            head += f", {'mostly' if len(statuses) > 1 or mixed else 'all'} {status}, label {shared}"
-        lines = [head]
+        parts = [f"{count} result{'' if count == 1 else 's'}"] if limit is None or count < limit else []
+        if statuses and status != SHARED_STATUS:  # what a line does not say is the header's
+            parts.append(f"{'mostly' if len(statuses) > 1 else 'all'} {status}")
         if partial:
-            lines.append(f"no result holds all {words} words of the query")
+            parts.append(f"none holds all {words} words")
+        if statuses:
+            parts.append(f"label {shared}")
+        lines = [", ".join(parts)]
         if repo and not results:
             lines.append(f"nothing of repo {repo!r} matched: kg_status lists the sources, each with its repo")
         shown: list[tuple[str, list[str]]] = []  # (the hit mentioning it or "", its lines, a passage last)
@@ -279,12 +307,11 @@ class KgSearch(Tool):
                 shown.append((source, [f"{mark}[{readable(n['id'])}]"]))
             elif n["id"] in code:
                 where = code_where(code[n["id"]])
-                line = self.text.line(n, shared, where, status) + (" code" if where else " code holds the words")
+                line = self.text.line(n, shared, where, status, query) + ("" if where else " code holds the words")
                 shown.append((source, [mark + line]))
             else:
                 m = matched.get(n["id"])
-                line = mark + self.text.line(n, shared, (m or {}).get("lines"), status)
-                line += f" words={m['words']}/{words}" if m and m["words"] < words else ""
+                line = mark + self.text.line(n, shared, (m or {}).get("lines"), status, query)
                 own = [line + (f" entity {stood[n['id']]}" if n["id"] in stood else "")]
                 shown.append((source, own + ([f"    > {m['snippet']}"] if m and m.get("snippet") else [])))
         return lines + grouped([readable(n["id"]) for n in results], shown)

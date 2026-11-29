@@ -453,7 +453,7 @@ def weight(node_id: str, kind: str, name: str, path: str, named: list[str], want
 
 MENTIONING = ("PlanStep", "Section", "Document")  # text nodes whose mentions name code and documents
 MENTIONED = ("File", "Symbol", "Document", "Section")  # what a reader opens next
-MENTIONS_PER_HIT = 3
+MENTIONS_PER_HIT = 4  # a step named by its title fills the first five with it and four files it names
 
 
 def with_mentions(
