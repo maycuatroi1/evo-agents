@@ -490,3 +490,10 @@ def test_write_outside_floor_for_run_records_run_events(tmp_path):
     assert extra["floor"]["rule"] == "write_outside" and extra["floor"]["agent"] == "dev"
     run.worktree = None
     assert autonomy_hook.floor_for_run(run, {}) is None
+
+
+def test_a_word_too_long_to_name_a_file_does_not_fail_the_floor(tmp_path):
+    floor = floor_of(tmp_path)
+    body = "x" * 400
+    assert floor.check("Bash", {"command": f"gh pr create --body {body}"}) is None
+    assert floor.check("Bash", {"command": f"cat {body}"}) is None
