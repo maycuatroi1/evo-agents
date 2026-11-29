@@ -4,6 +4,8 @@ tools' read rule (``evo_agents.hub.server.kg``, Reading): ``tool_result``, ``unk
 
 from __future__ import annotations
 
+import asyncio
+import logging
 from collections.abc import Callable
 
 from fastapi import HTTPException
@@ -28,6 +30,8 @@ from evo_agents.kg.pacing import pacing
 from evo_agents.kg.serve_view import ToolError
 from evo_agents.kg.tools import SIGNATURES
 from evo_agents.schema.policy import Label
+
+log = logging.getLogger(__name__)
 
 
 def read_sink(access: ProjectAccess, sink: str) -> str:
@@ -146,6 +150,10 @@ async def tool_result(
                     default = await system_traces.default_graph(conn, run_id, access.project_id)
                     if default is not None:  # the graphs its agent uses in its system (uses_kg)
                         arguments, named = {**arguments, "graph": default[0]}, {default[0]: default[1]}
+            found = None  # the rankers of rerank_kg, read in this transaction rather than one of their own
+            if graphs and not whole and tool == "kg_search" and isinstance(arguments.get("query"), str):
+                with phase("db_rankers"):
+                    found = await rankers.project_rankers(conn, access.name, access.project_id, access.rules)
     with phase("branch"):
         arguments, branch = await on_branch(state, access.project_id, arguments) if graphs else (arguments, None)
     if not graphs:
@@ -191,15 +199,13 @@ async def tool_result(
     except GraphUnavailable as exc:
         raise HTTPException(503, str(exc)) from None
     if run_id is not None and narrow is None:
-        with phase("trace"):
-            async with UnitOfWork(state.engine) as conn:
-                graph = arguments.get("graph") if isinstance(arguments, dict) else None
-                await system_traces.record_kg(conn, run_id, tool, graph if isinstance(graph, str) else None, result)
+        graph = arguments.get("graph") if isinstance(arguments, dict) else None
+        _trace_later(state.engine, run_id, tool, graph if isinstance(graph, str) else None, result)
     if whole:
         return result
-    if tool == "kg_search" and isinstance(arguments.get("query"), str):
+    if found is not None:
         with phase("rerank"):
-            result = await rankers.rerank_kg(state, access, arguments["query"], result)  # plugins' rankers
+            result = await rankers.rerank_kg(state, access, arguments["query"], result, found)  # plugins' rankers
     scope = user.scope
     shown = run_audience.revealed(result) if scope is not None else frozenset()
     if scope is not None and shown:  # noted before the result goes back, so a memory the agent writes after reading
@@ -207,6 +213,25 @@ async def tool_result(
             async with UnitOfWork(state.engine) as conn:
                 await run_audience.note(conn, scope.run_id, shown)
     return result
+
+
+_TRACING: set[asyncio.Task] = set()  # the trace writes under way, held so that none is collected before it ends
+
+
+def _trace_later(engine: AsyncEngine, run_id: int, tool: str, graph: str | None, result: dict) -> None:
+    """The span of a kg tool call of run ``run_id`` (``system_traces.record_kg``), written after the result goes
+    back: a trace is read later, so the caller does not wait on its write. A write that fails is logged."""
+
+    async def write() -> None:
+        try:
+            async with UnitOfWork(engine) as conn:
+                await system_traces.record_kg(conn, run_id, tool, graph, result)
+        except Exception:
+            log.exception("kg trace not written", extra={"run_id": run_id, "tool": tool})
+
+    task = asyncio.get_running_loop().create_task(write(), name="kg-trace")
+    _TRACING.add(task)
+    task.add_done_callback(_TRACING.discard)
 
 
 async def _graphs_or_why(engine: AsyncEngine, user: Principal, project: str):

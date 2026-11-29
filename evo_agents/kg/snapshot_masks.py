@@ -18,6 +18,7 @@ from evo_agents.schema.policy import audience_below
 
 _MADE = threading.Lock()  # one thread compiles a snapshot's policies
 WITHIN_HELD = 64  # ceilings a sight keeps the mask of
+SIGHTS_HELD = 64  # readers a snapshot keeps the sight of (``sight``)
 
 
 def policy(x: dict) -> tuple:
@@ -98,6 +99,20 @@ def carried(old, new):
     if found is not None and new.nodes is old.nodes and new.edges is old.edges:
         object.__setattr__(new, "_policies", found)
     return new
+
+
+def sight(snap, reader: frozenset[str]) -> Sight:
+    """The ``Sight`` of ``reader`` on ``snap``, kept on its policies for the next view of the same reader: each call of
+    the hub makes a view of its own, and a reader's masks are the same at each."""
+    policies = of(snap)
+    held: dict[frozenset[str], Sight] = policies.__dict__.setdefault("_sights", {})
+    found = held.get(reader)
+    if found is None:
+        found = Sight(policies, reader)
+        if len(held) >= SIGHTS_HELD:
+            held.clear()
+        held[reader] = found
+    return found
 
 
 class Sight:

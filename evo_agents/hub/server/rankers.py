@@ -199,18 +199,20 @@ def _reordered_text(text: str, count: int, order: Sequence[int]) -> str | None:
     return "\n".join([*lines[:first], *(line for index in order for line in blocks[index])])
 
 
-async def rerank_kg(state: Any, access: Any, query: str, result: dict) -> dict:
+async def rerank_kg(state: Any, access: Any, query: str, result: dict, found: list[Ranker] | None = None) -> dict:
     """``result`` of a ``kg_search`` (``kg.tool_result``) with the results of ``structuredContent``, and the lines of the
     text that show them, in the order the rankers of the project's plugins give them, and ``reranked`` true in
     ``structuredContent``; ``reranked`` false when the project has a ranker and none changed the order, and no
     ``reranked`` when it has none. The hits
-    a sink may not read are those whose label the project's policy does not let it read (``clears``)."""
+    a sink may not read are those whose label the project's policy does not let it read (``clears``). ``found`` is
+    the project's ``project_rankers`` when the caller read them already, in a transaction of its own."""
     data = result.get("structuredContent")
     items = data.get("results") if isinstance(data, dict) else None
     if result.get("isError") or not isinstance(items, list) or data.get("truncated"):
         return result
-    async with state.engine.begin() as conn:
-        found = await project_rankers(conn, access.name, access.project_id, access.rules)
+    if found is None:
+        async with state.engine.begin() as conn:
+            found = await project_rankers(conn, access.name, access.project_id, access.rules)
     if not found:
         return result  # a project without a ranker gets the result as it always did
     data = {**data, "reranked": False}
