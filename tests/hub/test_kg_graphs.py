@@ -341,6 +341,8 @@ def test_the_routes_refuse_a_reader_a_name_taken_and_default(hub):
 
 @needs_pg
 def test_the_hub_tools_and_the_web_search_narrow_by_a_named_graph(hub):
+    from tests.hub.test_kg import untimed
+
     c = hub.client
     assert c.post(graphs_path(), json={"name": "docs-only", "sources": ["docs"]}, headers=hub.wendy).status_code == 201
     try:
@@ -348,8 +350,8 @@ def test_the_hub_tools_and_the_web_search_narrow_by_a_named_graph(hub):
         docs = ids(hub_tool(hub, "kg_search", {"query": "KB-01", "graph": "docs-only"}))
         assert any(i.startswith("deals:") for i in every)
         assert docs and not any(i.startswith("deals:") for i in docs)
-        assert hub_tool(hub, "kg_search", {"query": "KB-01", "graph": "default"}) == hub_tool(
-            hub, "kg_search", {"query": "KB-01"}
+        assert untimed(hub_tool(hub, "kg_search", {"query": "KB-01", "graph": "default"})) == untimed(
+            hub_tool(hub, "kg_search", {"query": "KB-01"})
         )
         unknown = hub_tool(hub, "kg_search", {"query": "KB-01", "graph": "nope"})
         assert unknown.get("isError") and "hub kg graph list" in unknown["content"][0]["text"]

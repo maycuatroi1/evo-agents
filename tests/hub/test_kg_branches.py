@@ -410,13 +410,12 @@ def test_kg_search_names_the_hub_build_and_kg_status_runs_for_a_run(hub, tmp_pat
     assert push(hub, laptop).ok
     second, _ = build(hub, caplog)
     assert second["id"] != 1  # a build's own store numbers it 1; the tools name the hub's id
-    text = tool_ok(hub, "kg_search", {"query": "kiwi"})["content"][0]["text"]
-    assert f"(build {second['id']})" in text, text
-    assert "(build 1)" not in text
+    found = tool_ok(hub, "kg_search", {"query": "kiwi"})["structuredContent"]  # its text leaves the build out
+    assert found["build"] == second["id"], found
     branch = _post(hub, _base(), {"name": "label"})
     assert branch.status_code == 201
-    on_branch = tool_ok(hub, "kg_search", {"query": "kiwi", "branch": "label"})["content"][0]["text"]
-    assert f"(build {second['id']})" in on_branch
+    on_branch = tool_ok(hub, "kg_search", {"query": "kiwi", "branch": "label"})["structuredContent"]
+    assert on_branch["build"] == second["id"]
 
 
 @needs_db

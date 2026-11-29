@@ -336,10 +336,11 @@ def test_what_is_derived_from_two_chats_shows_to_a_member_of_either_with_the_lab
 
 
 def test_a_member_taken_out_of_a_chat_loses_it_at_the_next_read_and_kg_more_stops(hub, monkeypatch):
-    monkeypatch.setattr(serve, "CAP_CHARS", 200)  # every answer is cut, so kg_more has something to continue
+    monkeypatch.setattr(serve, "CAP_CHARS", 120)  # every answer is cut in parts, so kg_more has more than one to give
     cut = rest(hub, "dave", "kg_search", query="kiwi rollout")["structuredContent"]
     assert cut["truncated"] and set(cut["label"]["audience"]) == {f"chat:{hub.one}", GB}
-    assert seen(mcp(hub, "dave", "kg_more", handle=cut["handle"]))  # in the chat: the rest comes
+    more = mcp(hub, "dave", "kg_more", handle=cut["handle"])  # in the chat: the next part comes
+    assert seen(more) and more["structuredContent"]["remaining"] > 0, more
     monkeypatch.undo()
     built = data(rest(hub, "dave", "kg_search", query="kiwi rollout"))["build"]
     done(hub.client.delete(f"/v1/chats/{hub.one}/people/dave", headers=hub.alice), 204)
