@@ -30725,7 +30725,7 @@
     "openapi": "3.1.0",
     "info": {
       "title": "evo-agents hub",
-      "version": "0.75.1"
+      "version": "0.77.1"
     },
     "paths": {
       "/v1/health": {
@@ -37612,7 +37612,7 @@
             "kg"
           ],
           "summary": "Call Tool",
-          "description": "One kg_* tool of ``evo-agents kg serve``, answered from the project's latest successful build.",
+          "description": "One kg_* tool of ``evo-agents kg serve``, answered from the project's latest successful build, with the time\neach phase of it took in its structuredContent (``timing_ms``) and the Server-Timing header\n(``evo_agents.kg.call_timing``).",
           "operationId": "call_tool_v1_kg__project__tools__tool__post",
           "parameters": [
             {
