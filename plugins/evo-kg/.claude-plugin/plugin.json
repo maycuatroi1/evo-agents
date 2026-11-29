@@ -5,6 +5,6 @@
   "description": "Project knowledge graph over MCP, built by evo-agents from the sources a harness declares in knowledge.yaml.",
   "author": {"name": "maycuatroi", "url": "https://github.com/maycuatroi1"},
   "repository": "https://github.com/maycuatroi1/evo-agents",
-  "license": "Apache-2.0",
+  "license": "MIT",
   "keywords": ["knowledge-graph", "harness", "provenance"]
 }

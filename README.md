@@ -105,4 +105,4 @@ Agent instructions and MCP reference live in [AGENTS.md](AGENTS.md) and the [age
 
 ## License
 
-[Apache-2.0](LICENSE).
+[MIT](LICENSE).

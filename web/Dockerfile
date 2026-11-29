@@ -36,7 +36,7 @@ FROM ${NODE_IMAGE}
 LABEL org.opencontainers.image.title="evo-agents-hub-web" \
       org.opencontainers.image.description="evo-agents hub: web interface (Next.js standalone)" \
       org.opencontainers.image.source="https://github.com/maycuatroi1/evo-agents" \
-      org.opencontainers.image.licenses="Apache-2.0"
+      org.opencontainers.image.licenses="MIT"
 # The same address is the run-time default, so the image reaches the api of the compose file as it is; the
 # environment overrides it (deploy/hub/docker-compose.yml sets it).
 ARG EVO_HUB_API_INTERNAL_URL=http://api:8080

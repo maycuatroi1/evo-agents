@@ -65,7 +65,7 @@ FROM ${PYTHON_IMAGE}
 LABEL org.opencontainers.image.title="evo-agents-hub" \
       org.opencontainers.image.description="evo-agents hub: API server and background worker" \
       org.opencontainers.image.source="https://github.com/maycuatroi1/evo-agents" \
-      org.opencontainers.image.licenses="Apache-2.0"
+      org.opencontainers.image.licenses="MIT"
 ENV PATH=/opt/venv/bin:$PATH \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
