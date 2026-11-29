@@ -107,8 +107,8 @@ class RequestContext:
             return
         given = dict(scope["headers"]).get(b"x-request-id", b"").decode("latin-1")
         request_id = given if _REQUEST_ID.fullmatch(given) else uuid.uuid4().hex
-        scope.setdefault("state", {})["request_id"] = request_id
         started = time.perf_counter()
+        scope.setdefault("state", {}).update(request_id=request_id, started=started)  # started: kg call timing
         status = 500  # what the client gets if the app fails before starting a response
         held_by = holder.set(f"{scope['method']} {scope['path']}")
 

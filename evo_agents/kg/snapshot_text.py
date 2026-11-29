@@ -30,6 +30,7 @@ from pathlib import PurePosixPath
 from evo_agents.kg import asked as asked_words
 from evo_agents.kg import search as text_search
 from evo_agents.kg import semantic, snapshot_fts
+from evo_agents.kg.call_timing import phase
 from evo_agents.kg.graph_model import within
 from evo_agents.kg.pacing import paced
 from evo_agents.kg.snapshot_fts import (
@@ -398,12 +399,13 @@ class Ranker:
         if vectors is None:
             return {}
         try:
-            near = vectors.nearest(
-                vector,
-                semantic.SEMANTIC_POOL + len(hits),
-                kinds,
-                lambda aud: self._readable(aud) and bool(self.view.reader),
-            )
+            with phase("vectors"):
+                near = vectors.nearest(
+                    vector,
+                    semantic.SEMANTIC_POOL + len(hits),
+                    kinds,
+                    lambda aud: self._readable(aud) and bool(self.view.reader),
+                )
         except (TypeError, ValueError):
             return {}
         return {node_id: score for node_id, score in near if node_id not in hits and score > 0}

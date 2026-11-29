@@ -3,6 +3,7 @@ visible edges into them, hop by hop, and the documents that mention what it reac
 
 from __future__ import annotations
 
+from evo_agents.kg.call_timing import phase
 from evo_agents.kg.impact import Impact, coverage_line, diff_lines, path_candidates, seed_coverage
 from evo_agents.kg.refs import path_like, readable
 from evo_agents.kg.serve_text import SPAN
@@ -88,7 +89,8 @@ class KgImpact(Tool):
             else:
                 found.missing += 1
         if paths or changes:
-            self._seeds_by_path(store, found, paths, changes)
+            with phase("search"):
+                self._seeds_by_path(store, found, paths, changes)
         unmatched, found.unmatched = found.unmatched, []
         for path in unmatched:  # a path that names no file may be an id, such as one the text showed
             n = self.session.lookup(store, path)
@@ -98,7 +100,8 @@ class KgImpact(Tool):
                 found.unmatched.append(path)
         if not found.seeds and not (found.ambiguous or found.unmatched):
             raise ToolError("nothing visible matches; try kg_search")
-        self._walk_back(store, found)
+        with phase("walk"):
+            self._walk_back(store, found)
         found.docs = {
             d: n
             for d, n in store.nodes(found.mentions).items()

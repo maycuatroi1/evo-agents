@@ -12,6 +12,7 @@ from evo_agents.kg.budget import (
     Room,
     line_size,
 )
+from evo_agents.kg.call_timing import phase
 from evo_agents.kg.refs import readable
 from evo_agents.kg.search import through_entities
 from evo_agents.kg.serve_pack import SEED_EDGES, STATUS_RANK, ContextPack
@@ -35,7 +36,8 @@ class KgContext(ContextPack):
         store = self.store()
         size = Budget(max(500, min(int(budget_tokens), 8000))).bytes
         hops = max(1, min(int(hops), 3))
-        seeds, stood = self._context_seeds(store, query, ids)
+        with phase("search"):
+            seeds, stood = self._context_seeds(store, query, ids)
         if query:
             what = str(query)[:CONTEXT_QUERY_SHOWN]
         else:
@@ -58,7 +60,8 @@ class KgContext(ContextPack):
         walk = ppr.of(store.tuning.walk, store.tuning.entity_code)
         key = (query, tuple(seeds), size, hops)
         before = self._given_before(key)
-        self._context_pack(store, query, room, hops, walk, before)
+        with phase("walk"):
+            self._context_pack(store, query, room, hops, walk, before)
         self._remember(room, key, before)
         shared, label_line = self.text.labels(room.nodes.values())
         lines = [header(len(room.nodes), len(room.edges)), *label_line]
@@ -95,14 +98,16 @@ class KgContext(ContextPack):
             walk = ppr.of(store.tuning.walk, store.tuning.entity_code)
             if walk is not None:  # the first five of the walk's order (evo_agents.kg.ppr), as kg_search lists them
                 scored = store.search_scored(query, limit=max(walk.seeds, 30), deprecated=self.visibility.deprecated)
-                hits = ppr.order(store, scored, walk, self.visibility)[:40]
+                with phase("rank"):
+                    hits = ppr.order(store, scored, walk, self.visibility)[:40]
             else:
                 hits = store.search(query, limit=5, deprecated=self.visibility.deprecated)[:5]
             nodes = store.nodes(hits)
             found = [nodes[h] for h in hits if h in nodes and self.visibility.seen(nodes[h])]
-            found, stood = through_entities(
-                store, found, self.visibility, store.tuning.entity_code, query, store.tuning.entity_words
-            )
+            with phase("entities"):
+                found, stood = through_entities(
+                    store, found, self.visibility, store.tuning.entity_code, query, store.tuning.entity_words
+                )
             seeds = {n["id"]: n for n in found[:5]}
             stood = {sid: why for sid, why in stood.items() if sid in seeds}
         else:
