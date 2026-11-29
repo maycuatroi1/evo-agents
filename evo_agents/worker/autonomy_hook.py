@@ -456,7 +456,10 @@ class Floor:
     def _expand(self, argument: str) -> list[Path]:
         if not glob.has_magic(argument):  # a word that names no file is a pattern or a value: nothing it reads
             path = real(argument, self.worktree)
-            return [path] if path.is_file() else []
+            try:
+                return [path] if path.is_file() else []
+            except OSError:  # a word too long to be a file name (Errno 36) names no file
+                return []
         pattern = os.path.expanduser(argument)
         pattern = pattern if os.path.isabs(pattern) else str(self.worktree / pattern)
         return [real(found, self.worktree) for found in sorted(glob.glob(pattern, include_hidden=True))[:200]]
