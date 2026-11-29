@@ -821,6 +821,7 @@ def graph_tables(metadata: MetaData) -> dict[str, Table]:
         Column("elem_id", Text, nullable=False),
         Column("row", JSONB, nullable=False),
     )
+    Index("kg_provenance_elem_idx", provenance.c.project_id, provenance.c.branch_id, provenance.c.elem_id)  # 0271
     asked = _scoped(
         "kg_asked",
         metadata,

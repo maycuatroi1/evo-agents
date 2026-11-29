@@ -273,6 +273,19 @@ def test_a_trigram_phrase_matches_the_rows_holding_it_as_a_substring(monkeypatch
         assert [n for n, _ in plain.search(query, (1.0, 1.0))] == found[query], query
 
 
+def test_a_substring_read_from_its_trigrams_counts_what_a_scan_counts(monkeypatch):
+    rows = [("aaaaaa", "src/aaaa.py"), ("Lumen-Harbor", "lumen/harbor.md"), ("harb", "x"), ("élan élan", "é.md")]
+    table = Table(rows, trigrams)
+    sought = [b"aaaa", b"harbor", b"lumen", b"rbor.m", "élan".encode(), b"zzzz", b"n-ha"]
+    held = {s: snapshot_fts._substring_rows(table, s) for s in sought}
+    assert held[b"aaaa"][1].tolist()[0] == [3, 1]  # overlaps counted
+    monkeypatch.setattr(snapshot_fts, "SUBSTRING_CANDIDATES", -1)  # every row a candidate: the scan
+    for s in sought:
+        rows_, counts = snapshot_fts._substring_rows(table, s)
+        assert rows_.tolist() == held[s][0].tolist() and counts.tolist() == held[s][1].tolist(), s
+        assert counts.dtype == held[s][1].dtype and counts.shape == held[s][1].shape
+
+
 def test_the_walk_as_a_sparse_product_answers_what_the_loop_answers(monkeypatch):
     rnd = random.Random(5)
     names = [f"lumen-{i}" for i in range(300)]

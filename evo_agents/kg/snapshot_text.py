@@ -176,6 +176,19 @@ class TextIndex:
 
         return snapshot_text_update.updated(self, keyed, frozenset(gone), code, code_gone)
 
+    def own_rows(self, table: str) -> dict[str, list[int]]:
+        """Per node, the numbers of its own rows (``Row.own``) among those of ``table`` ("public" or "audience"),
+        made at its first read and kept."""
+        held = self.__dict__.setdefault("_own_rows", {})
+        found = held.get(table)
+        if found is None:
+            found = {}
+            for n, r in enumerate(self.public_rows if table == "public" else self.audience_rows):
+                if r.own:
+                    found.setdefault(r.node_id, []).append(n)
+            held[table] = found
+        return found
+
     def index_row(self, node_id: str) -> IndexRow:
         r = self.own.get(node_id)
         return (r.kind, r.name.split("\n", 1)[0], r.path) if r else ("", "", "")
@@ -315,8 +328,13 @@ class Ranker:
         if not ids or not query_words:
             return {}
         wanted, out = set(ids), {}
-        for table, rows in ((self.text.public, self.text.public_rows), (self.text.audience, self.text.audience_rows)):
-            held = {n: 0 for n, r in enumerate(rows) if r.own and r.node_id in wanted and self._readable(r.aud)}
+        for name, table, rows in (
+            ("public", self.text.public, self.text.public_rows),
+            ("audience", self.text.audience, self.text.audience_rows),
+        ):
+            own = self.text.own_rows(name)
+            numbers = sorted(n for nid in wanted for n in own.get(nid, ()))
+            held = {n: 0 for n in numbers if self._readable(rows[n].aud)}
             if not held:
                 continue
             for word in query_words:

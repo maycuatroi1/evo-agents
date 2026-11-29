@@ -181,13 +181,37 @@ class Reader:
                 self.nodes[i] = node is not None and self.visibility.seen(node)
         return {i for i in ids if self.nodes.get(i)}
 
-    def edges(self, ids: list[str], walk: Walk) -> list[tuple[str, str, str, float]]:
-        """(src, rel, dst, weight) of the live edges of ``ids``, either way, the reader sees and the walk follows."""
-        return [
-            (e["src"], e["rel"], e["dst"], w)
-            for e in self.store.walk_edges(ids)
-            if e["src"] != e["dst"] and (w := weight(e, walk)) > 0 and self.visibility.seen(e)
-        ]
+    def shows(self, node_id: str) -> bool:
+        """``visible`` of one id."""
+        held = self.nodes.get(node_id)
+        if held is None:
+            node = self.store.node(node_id)
+            held = self.nodes[node_id] = node is not None and self.visibility.seen(node)
+        return held
+
+    def links(self, here: str, walk: Walk) -> list[tuple[str, float]]:
+        """The nodes the walk goes to from ``here`` and the weight of the way there, at most ``walk.fanout``, the
+        heaviest first, then by id: over the live edges of ``here``, either way, that the reader sees and the walk
+        follows, to a node the reader sees, each node by its heaviest such edge. The snapshot keeps the edges of a
+        node in that order (``SnapshotView.walk_links``), so a hub of many edges is read only until ``fanout`` of
+        them are found."""
+        store, seen, shows = self.store, self.visibility.seen, self.shows
+        found: list[tuple[str, float]] = []
+        taken: set[str] = set()
+        numbers, others, weights = store.walk_links(
+            here, (walk.conf_floor, walk.entity_code), lambda e: weight(e, walk)
+        )
+        for number, there, w in zip(numbers, others, weights, strict=True):
+            if there in taken or not shows(there):
+                continue
+            e = store.walk_edge(number)
+            if e is None or not seen(e):
+                continue
+            taken.add(there)
+            found.append((there, w))
+            if len(found) >= walk.fanout:
+                break
+        return found
 
 
 def weight(e: dict, walk: Walk) -> float:
@@ -215,18 +239,9 @@ def subgraph(reader: Reader, seeds: dict[str, float], walk: Walk) -> dict[str, d
         if not frontier:
             break
         read.update(frontier)
-        here_set = set(frontier)
-        by_node: dict[str, dict[str, float]] = {}
-        for src, _rel, dst, w in reader.edges(frontier, walk):
-            for here, there in ((src, dst), (dst, src)):
-                if here in here_set:
-                    links = by_node.setdefault(here, {})
-                    links[there] = max(links.get(there, 0.0), w)
-        shown = reader.visible({t for links in by_node.values() for t in links})
         reached: dict[str, float] = {}
-        for here in sorted(by_node):
-            links = sorted(((t, w) for t, w in by_node[here].items() if t in shown), key=lambda t: (-t[1], t[0]))
-            links = links[: walk.fanout]
+        for here in sorted(set(frontier)):
+            links = reader.links(here, walk)
             for there, w in links:
                 if there not in adj and len(adj) >= walk.max_nodes:
                     continue

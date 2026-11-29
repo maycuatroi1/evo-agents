@@ -526,6 +526,9 @@ async def record(engine, store: BlobStore, project_id: int, build_id: int, diges
             await kg_entity_relay.hold(conn, store, project_id, sha, path, size, kg_entity_relay.REQUESTS_KIND, None)
         await keep_source_files(conn, project_id, build_id, built.files)
         await keep_graph(conn, project_id, build_id, built)
+        # finished once its graph is written: now() is when the transaction began, before keep_graph read every row
+        # of the tables to write what changed, a minute on a large graph, and a reader is told of the build at commit
+        await conn.execute(update(builds).values(finished_at=func.clock_timestamp()).where(builds.c.id == build_id))
         try:  # the Curator configures a new graph from its profile (kg_init); a failure never fails the build
             async with conn.begin_nested():
                 await kg_init_db.on_build(conn, project_id, build_id, built.coverage)

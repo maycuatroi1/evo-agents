@@ -342,7 +342,8 @@ SEARCH_TEXT = """2 result(s) for 'claim a job' in project demo (build 7)
 label of every node unless its line names another: internal
 [app:app/queue.py::Queue.claim] Symbol 'Queue.claim' (parsed) lines 12-30
     > the [worker] claims a job: see [notes](x)
-  mentions [app:docs/queue.md#claiming] Section 'Claiming' (parsed) lines 80-120 of 10-200
+  [::Queue.release] lines 31-40
+  -> [app:docs/queue.md#claiming] Section 'Claiming' (parsed) lines 80-120 of 10-200
 [plan:jobs/step:2] PlanStep 'Claim' (parsed) status=done
 [more: call kg_more with handle 'h1' for the rest]"""
 
@@ -353,12 +354,13 @@ def test_a_kg_result_in_text_names_its_nodes_by_their_readable_ids_and_is_empty_
         nodes
         == [
             ("app:app/queue.py::Queue.claim", "app/queue.py"),
+            ("app:app/queue.py::Queue.release", "app/queue.py"),  # a later symbol of the file, from ``::`` on
             ("app:docs/queue.md#claiming", "docs/queue.md"),
             ("plan:jobs/step:2", None),
         ]
         and not empty
     ), "a snippet, a [more: ...] note and a markdown link name no node"
-    assert facets.kg_paths(SEARCH_TEXT) == (3, ["app/queue.py", "docs/queue.md"])
+    assert facets.kg_paths(SEARCH_TEXT) == (4, ["app/queue.py", "docs/queue.md"])
     with open("tests/kg/fixtures/hooks/post_tool_kg_context_text.json", encoding="utf-8") as handle:
         context = json.load(handle)["tool_response"][0]["text"]
     found, paths = facets.kg_paths(context)
@@ -375,7 +377,7 @@ def test_a_kg_result_in_text_names_its_nodes_by_their_readable_ids_and_is_empty_
         assert facets.kg_nodes(text) == ([], True), text
     assert facets.kg_nodes("context for x: 10 nodes, 3 edges (build 7)") == ([], False), "not 0: not empty"
     wrapped = json.dumps({"content": [{"type": "text", "text": SEARCH_TEXT}]})
-    assert facets.kg_paths(wrapped) == (3, ["app/queue.py", "docs/queue.md"]), "a content item's text is read"
+    assert facets.kg_paths(wrapped) == (4, ["app/queue.py", "docs/queue.md"]), "a content item's text is read"
     assert facets.kg_tokens("abcd") == 2 and facets.kg_tokens("é") == 1 and facets.kg_tokens("") == 0
 
 
@@ -416,10 +418,10 @@ def test_a_kg_search_is_labelled_with_the_files_of_its_results_read_within_its_w
     assert kg["answer"] == {"lookups": 1, "tokens": kg["tokens"]}, "the first file a result named that was read"
     assert (kg["chains"], kg["grep_after"], kg["queries"], kg["clicked"], kg["click_ranks"]) == (1, 0, 1, 1, {"1": 1})
     (label,) = body["kg_labels"]
-    assert label["query"] == "claim a job" and [r["rank"] for r in label["results"]] == [1, 2, 3]
+    assert label["query"] == "claim a job" and [r["rank"] for r in label["results"]] == [1, 2, 3, 4]
     assert label["clicks"] == [
         {"id": "app:app/queue.py::Queue.claim", "path": "app/queue.py", "rank": 1, "how": "bash"},
-        {"id": "app:docs/queue.md#claiming", "path": "docs/queue.md", "rank": 2, "how": "read"},
+        {"id": "app:docs/queue.md#claiming", "path": "docs/queue.md", "rank": 3, "how": "read"},
     ], "the read is the window's last call; the edit after it is outside"
     assert (label["grep_after"], label["after_grep"]) == (False, [])
 

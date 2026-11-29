@@ -93,6 +93,7 @@ NODE_SYMBOL = re.compile(r"^symbol:[^:\s]+:(.+?)::")
 # A node in a kg result's text: ``[source:path]``, ``[source:path::Symbol]``, ``[plan:x/step:1]``; a ``[more: ...]`` or
 # ``[truncated: ...]`` note holds a blank, a markdown ``[link]`` no colon.
 REF = re.compile(r"\[([^\[\]\s:]+:[^\[\]\s]+)\]")
+CONTINUED = re.compile(r"^\s+\[((?:::|#)[^\[\]\s]+)\]")  # a symbol or section of the file the line above names
 SNIPPET = re.compile(r"^\s*> ")  # the words of a document a search matched, which name no node
 NO_RESULTS = re.compile(
     r"^\s*(?:0 result|impact of 0 seed|context for .*: 0 nodes,|no path within|nothing visible matches)"
@@ -219,10 +220,14 @@ def _text_nodes(text: str) -> tuple[list[tuple[str, str | None]], bool]:
     lines = text.splitlines()
     head = next((line for line in lines if line.strip()), "")
     nodes: dict[str, str | None] = {}
+    file = None  # the file of the last node named: kg_search writes a later node of it from ``::`` or ``#`` on
     for line in lines:
         if SNIPPET.match(line):
             continue
-        for ref in REF.findall(line):
+        tail = CONTINUED.match(line)
+        refs = [file + tail.group(1)] if tail and file else REF.findall(line)
+        for ref in refs:
+            file = re.split(r"::|#", ref, maxsplit=1)[0]
             if ref not in nodes:
                 nodes[ref] = _id_path(ref)
     return list(nodes.items()), bool(NO_RESULTS.match(head))

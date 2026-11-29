@@ -286,6 +286,13 @@ def fts_queries(words: list[str]) -> Iterator[str]:
         yield " OR ".join(_quote(t) for t in loose)
 
 
+def any_query(words: list[str], prefix: int = 0) -> str | None:
+    """The FTS5 query that matches any of ``words``, once each, but the stop words: whole, or as a prefix for a word
+    of ``prefix`` letters or more (``redact`` also finds ``redaction``); None when none is left."""
+    loose = dict.fromkeys(w.lower() for w in words if len(w) >= 2 and bare(w) not in BARE_STOP_WORDS)
+    return " OR ".join(_quote(w) + ("*" if prefix and len(w) >= prefix else "") for w in loose) or None
+
+
 def tri_text(text: str) -> str:
     """``text`` as ``node_tri`` holds it and a query reads it: lower case, accents folded (``bare``)."""
     return text.lower() if text.isascii() else bare(text)
@@ -446,7 +453,7 @@ def weight(node_id: str, kind: str, name: str, path: str, named: list[str], want
 
 MENTIONING = ("PlanStep", "Section", "Document")  # text nodes whose mentions name code and documents
 MENTIONED = ("File", "Symbol", "Document", "Section")  # what a reader opens next
-MENTIONS_PER_HIT = 3
+MENTIONS_PER_HIT = 4  # a step named by its title fills the first five with it and four files it names
 
 
 def with_mentions(

@@ -13,7 +13,9 @@ A build writes, for one branch (0 is main):
 - its build, content hash and weight of an asked match to kg_graph_heads, and a notice on the channel ``kg_graph`` (``CHANNEL``) naming the
   project, branch and build, which a reader listens for to load the new snapshot. On main the notice also names the
   rows the build wrote or deleted (``change_note``, plan kg-sound-fast-optimal), so a reader holding the snapshot
-  before it reads only those (``kg_graph_delta``); a notice too large for the channel names none.
+  before it reads only those (``kg_graph_delta``). A note longer than one notice holds goes out in parts, up to
+  NOTE_PARTS of them; a longer one, or none at all, is replaced by the reason the reader is to read every row
+  (``reload_reason``).
 
 kg_memo_entries holds what an extractor made of a row hash (``memo_get``, ``memo_put``), so an item whose row hash
 an earlier build read is not extracted again. The content hash of the head is the build's, so a snapshot read from
@@ -309,7 +311,9 @@ async def write_graph(
     }
     stmt = pg_insert(heads).values(project_id=project_id, branch_id=branch_id, **head)
     await conn.execute(stmt.on_conflict_do_update(index_elements=[heads.c.project_id, heads.c.branch_id], set_=head))
-    await notify(conn, project_id, branch_id, build_id, change_note(base, rows.content_hash, keys))
+    changes = change_note(base, rows.content_hash, keys)
+    reload = reload_reason(base, keys, changes) if branch_id == MAIN else None
+    await notify(conn, project_id, branch_id, build_id, changes, reload)
     return changed
 
 
@@ -356,7 +360,8 @@ async def write_changes(
     await conn.execute(
         update(heads).where(*scope).values(build_id=build_id, content_hash=after.content_hash, updated_at=func.now())
     )
-    await notify(conn, project_id, MAIN, build_id, change_note(base, after.content_hash, keys))
+    changes = change_note(base, after.content_hash, keys)
+    await notify(conn, project_id, MAIN, build_id, changes, reload_reason(base, keys, changes))
     return changed
 
 
@@ -376,15 +381,26 @@ def touched(name: str, old: dict[str, tuple], fresh: dict[str, tuple], changes: 
 
 
 NOTE_BYTES = 7900  # the most a notice's payload holds: Postgres's NOTIFY takes less than 8000 bytes
+PART_BYTES = NOTE_BYTES - 300  # the most of a note one notice carries, beside the notice's own keys
+# notices one note goes out in at most: some 480 KB of compressed keys, a build that touched tens of thousands of rows,
+# whose changes the api still applies in seconds, where a read of every row takes minutes and a second graph's memory
+NOTE_PARTS = 64
+# why a reader is to read every row of a build (``reload_reason``), as the notice names it
+NO_BASE, VECTORS, TOO_LARGE = "no rows before", "vectors changed", "note too large"
 
 
 def change_note(base: str | None, content_hash: str, keys: dict[str, object]) -> str | None:
     """What a build changed of the rows of a graph whose content hash was ``base`` (``touched``, per table), as the
-    text a notice carries (``evo_agents.hub.kg_graph_delta.note_of`` reads it): JSON, compressed, in base 85. None
-    when the rows held before were none, when its vectors changed (a reader then reads the rows whole), or when it
-    does not fit in a notice."""
+    text a notice carries (``evo_agents.hub.kg_graph_delta.note_of`` reads it), in NOTE_PARTS notices at most
+    (``notify``): JSON, compressed, in base 85. None when the rows held before were none, when its vectors changed (a
+    reader then reads the rows whole), or when it is longer than those notices hold (``reload_reason``)."""
     if base is None or keys.get("kg_embeddings"):
         return None
+    text = _note_text(base, content_hash, keys)
+    return text if len(text) <= PART_BYTES * NOTE_PARTS else None
+
+
+def _note_text(base: str, content_hash: str, keys: dict[str, object]) -> str:
     note = {
         "base": base,
         "hash": content_hash,
@@ -395,19 +411,45 @@ def change_note(base: str | None, content_hash: str, keys: dict[str, object]) ->
         "asked": bool(keys.get("kg_asked")),
         "review": bool(keys.get("kg_review_rows")),
     }
-    text = base64.b85encode(zlib.compress(json.dumps(note, separators=(",", ":")).encode(), 9)).decode()
-    return text if len(text) < NOTE_BYTES - 200 else None
+    return base64.b85encode(zlib.compress(json.dumps(note, separators=(",", ":")).encode(), 9)).decode()
+
+
+def reload_reason(base: str | None, keys: dict[str, object], changes: str | None) -> str | None:
+    """Why a build's notice names no change note (``change_note`` gave None), so a reader holding the snapshot before
+    it reads every row: NO_BASE, VECTORS or TOO_LARGE with the note's length; None when it names one."""
+    if changes is not None:
+        return None
+    if base is None:
+        return NO_BASE
+    if keys.get("kg_embeddings"):
+        return VECTORS
+    return f"{TOO_LARGE}: {len(_note_text(base, '', keys))} bytes, past {PART_BYTES * NOTE_PARTS}"
 
 
 async def notify(
-    conn: AsyncConnection, project_id: int, branch_id: int, build_id: int | None, changes: str | None = None
+    conn: AsyncConnection,
+    project_id: int,
+    branch_id: int,
+    build_id: int | None,
+    changes: str | None = None,
+    reload: str | None = None,
 ) -> None:
     """Tell the readers listening on ``CHANNEL`` that the graph of a branch has a new build, and what it changed
-    when that fits (``change_note``); sent at commit, on Postgres or on the event bus (``evo_agents.hub.wake``)."""
+    (``change_note``), in PART_BYTES parts when longer, each a notice naming its ``part`` of ``parts``; or else
+    ``reload``, why a reader is to read every row. Sent at commit, on Postgres or on the event bus
+    (``evo_agents.hub.wake``), which may deliver the parts in any order."""
     note: dict[str, object] = {"project_id": project_id, "branch_id": branch_id, "build_id": build_id}
-    if changes is not None:
-        note["changes"] = changes
-    await wake.notify(conn, CHANNEL, json.dumps(note))
+    if changes is None:
+        if reload is not None:
+            note["reload"] = reload
+        await wake.notify(conn, CHANNEL, json.dumps(note))
+        return
+    if len(changes) <= PART_BYTES:
+        await wake.notify(conn, CHANNEL, json.dumps({**note, "changes": changes}))
+        return
+    parts = [changes[i : i + PART_BYTES] for i in range(0, len(changes), PART_BYTES)]
+    for i, part in enumerate(parts):
+        await wake.notify(conn, CHANNEL, json.dumps({**note, "part": i, "parts": len(parts), "changes": part}))
 
 
 async def _head(conn: AsyncConnection, project_id: int, branch_id: int):

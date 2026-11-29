@@ -5,7 +5,7 @@ A snapshot holds every live node and edge of the build, whatever its label, and 
 (``Snapshot.view``) that filters by the reader's audience and ceiling at read time: a node or edge whose audience is
 not within the reader's is never read, and ``edges_of`` keeps only the edges at most the view's ceiling (level,
 location). The view gives the reads the graph's callers use (``nodes``, ``node``, ``edges_of``, ``edges_into``,
-``count_into``, ``walk_edges``), so ``search.with_mentions``, ``search.through_entities`` and the walk of
+``count_into``, ``walk_links``), so ``search.with_mentions``, ``search.through_entities`` and the walk of
 ``evo_agents.kg.ppr`` run on it.
 
 Nodes are numbered in the order of their ids. Edges are numbered in the order (rel, src, dst, edge id) and partitioned
@@ -269,6 +269,9 @@ def count_units(units) -> tuple[tuple, tuple, tuple, frozenset[str]]:
 _EMPTY = MappingProxyType({})
 
 
+_NO_LINKS = (array("I"), (), array("d"))
+
+
 def _empty():
     """An empty mapping as a field's default: Python 3.11 refuses a mappingproxy as a default, hashable only from
     3.12, so it comes from a factory."""
@@ -490,7 +493,7 @@ class SnapshotView:
         """What the reader reads of the snapshot's policies, a byte per policy (``snapshot_masks``), made again when
         a caller set another ``reader`` since."""
         if self._sight is None or self._sight.reader != self.reader:
-            self._sight = snapshot_masks.Sight(snapshot_masks.of(self.snap), self.reader)
+            self._sight = snapshot_masks.sight(self.snap, self.reader)
         return self._sight
 
     def close(self) -> None:
@@ -644,6 +647,23 @@ class SnapshotView:
 
     def search_scored(self, query: str, *, limit: int = 50, **kw) -> list[tuple[str, float | None]]:
         return self.ranker.search_scored(query, limit=limit, **kw)
+
+    def search_any(
+        self, words: list[str], *, limit: int, kinds: list[str], deprecated: bool = True, prefix: int = 0
+    ) -> list[str]:
+        """Ids of the nodes of ``kinds`` the reader may read that hold any of ``words`` whole, by weighted BM25 best
+        first, at most ``limit``: the any-word stage of ``search_scored`` alone, without its stricter stages, names,
+        asked words, trigrams or vectors, so a query of many words costs one pass of the index."""
+        from evo_agents.kg import search as text_search
+
+        fts_query = text_search.any_query(words, prefix)
+        if fts_query is None:
+            return []
+        ids = [node_id for node_id, _, _ in self.ranker.ranked(fts_query, limit, kinds)]
+        if not deprecated:
+            gone = self.deprecated(ids)
+            ids = [i for i in ids if i not in gone]
+        return ids
 
     def matched(self, ids: list[str], query: str, snippets=frozenset()) -> dict[str, dict]:
         """The word counts of what matched, without its snippet and passage lines (not made from a snapshot yet)."""
@@ -954,15 +974,40 @@ class SnapshotView:
         self._seen = (reader, out)
         return {**out, "items": dict(out["items"]), "audience": set(out["audience"])}
 
-    def walk_edges(self, ids: list[str]):
-        """The edges the walk of ``evo_agents.kg.ppr`` reads for ``ids``: those out of one of them, then those into
-        one, the reader's audience within, whatever the ceiling (``ppr.Reader.edges``)."""
-        sees, policy = self.sight.sees, self.sight.policies.edge
-        for direction in ("out", "in"):
-            for nid in ids:
-                for e in self._numbers(nid, direction):
-                    if sees[policy[e]]:
-                        yield self.read(self.snap.edges[e])
+    def walk_links(self, node_id: str, key, weigh) -> tuple:
+        """The edges of a node, either way, that the walk of ``evo_agents.kg.ppr`` follows: (their numbers, the id of
+        the node at their other end, their weight) of those ``weigh`` (an edge row: its weight) gives a positive
+        weight, not from the node to itself, the heaviest first, then by the id at their other end, then by number.
+        Whatever the reader, who checks each edge and node as it reads them (``ppr.Reader.links``), so a reader stops
+        once it has the edges it follows. ``key`` names ``weigh``: a node's order is made at its first walk and kept
+        on the snapshot, per key."""
+        snap = self.snap
+        i = snap.index.get(node_id)
+        if i is None:
+            return _NO_LINKS
+        by_node = snap.__dict__.setdefault("_walk_links", {}).setdefault(key, {})  # a cache of a frozen snapshot
+        found = by_node.get(i)
+        if found is None:
+            ranked = []
+            src, dst, ids, edges = snap.src, snap.dst, snap.ids, snap.edges
+            for part in snap.partitions.values():
+                for e in (*part.out_of(i), *part.into(i)):
+                    if src[e] != dst[e] and (w := weigh(edges[e])) > 0:
+                        ranked.append((-w, ids[dst[e] if src[e] == i else src[e]], e))
+            ranked.sort()
+            found = by_node[i] = (
+                array("I", (e for _, _, e in ranked)),
+                tuple(there for _, there, _ in ranked),
+                array("d", (-w for w, _, _ in ranked)),
+            )
+        return found
+
+    def walk_edge(self, number: int) -> dict | None:
+        """Edge ``number`` of ``walk_links`` as the reader reads it, whatever the ceiling; None when its audience is
+        not within the reader's."""
+        if not self.sight.sees[self.sight.policies.edge[number]]:
+            return None
+        return self.read(self.snap.edges[number])
 
     # -- the ranking by meaning ------------------------------------------------------------------------------------
 

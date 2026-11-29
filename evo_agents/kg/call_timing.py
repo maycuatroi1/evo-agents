@@ -24,7 +24,8 @@ The phases, in the order a call meets them (each in milliseconds; a phase the ca
   whole run) and ``envelope`` (the MCP result: the label of what it read, the cut for kg_more). Within ``search``:
   ``embed`` (the embedding model's run on the query, ``semantic.query_vector``), ``vectors`` (the nearest vectors)
   ``rank`` (the project's walk, or locate's reading, over the scored hits), ``entities`` (an entity's place given
-  to the documents that mention it) and ``mentions`` (what the hits mention); the rest of ``search`` is the full-text
+  to the documents that mention it), ``mentions`` (what the hits mention) and ``terms`` (the code a Vietnamese
+  query's English terms find, ``evo_agents.kg.glossary``); the rest of ``search`` is the full-text
   retrieval.
 - ``trace``: a run's call recorded in its system's traces; ``rerank``: the project's plugins' rankers;
   ``note``: what a run's call revealed, noted.

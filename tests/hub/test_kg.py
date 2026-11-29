@@ -384,6 +384,12 @@ def tool_ok(hub, tool: str, arguments: dict | None = None, **options) -> dict:
     return result
 
 
+def untimed(result: dict) -> dict:
+    """``result`` without the time each phase of the hub's call took (``call_timing``), which differs per call."""
+    (result.get("structuredContent") or {}).pop("timing_ms", None)
+    return result
+
+
 def sha(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
@@ -834,7 +840,7 @@ def test_kg_tools_answer_from_the_loaded_snapshot_when_the_blob_store_is_down(hu
     before = tool_ok(hub, "kg_search", {"query": "guide"})
 
     hub.s3.stop()
-    assert tool_ok(hub, "kg_search", {"query": "guide"}) == before
+    assert untimed(tool_ok(hub, "kg_search", {"query": "guide"})) == untimed(before)
     # a newer succeeded build whose graph the tables do not hold: not the graph in use, the held one answers
     projects = tables.projects
     ((newer,),) = query(
@@ -1176,7 +1182,7 @@ def test_hub_tools_give_the_local_server_s_answers(hub, tmp_path):
     def same(tool: str, arguments: dict) -> dict:
         here = local.call(tool, dict(arguments))
         there = tool_ok(hub, tool, arguments)
-        assert {k: v for k, v in there["structuredContent"].items() if k != "build"} == {
+        assert {k: v for k, v in there["structuredContent"].items() if k not in ("build", "timing_ms")} == {
             k: v for k, v in here["structuredContent"].items() if k != "build"
         }
         return there

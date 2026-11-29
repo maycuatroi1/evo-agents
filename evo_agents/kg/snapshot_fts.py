@@ -525,6 +525,9 @@ def _substring_rows(table: Table, sought: bytes):
     assert np is not None
     if table.joined is None:
         table.joined = [table._joined(c) for c in range(table.columns)]
+    held = _held_substring(table, sought)
+    if held is not None:
+        return held
     pattern = np.frombuffer(sought, dtype=np.uint8)
     per_column = []
     for whole, starts in table.joined:
@@ -540,6 +543,47 @@ def _substring_rows(table: Table, sought: bytes):
     for c, held in enumerate(per_column):
         counts[:, c] = np.bincount(np.searchsorted(rows, held), minlength=len(rows))
     return rows, counts
+
+
+SUBSTRING_CANDIDATES = 4000  # rows holding every trigram of a text, at most, read one by one rather than scanned
+
+
+def _held_substring(table: Table, sought: bytes):
+    """``_substring_rows`` of a trigram table read from the rows holding every trigram of ``sought`` alone, which
+    every row holding ``sought`` is among; None when it is no such text or too many rows hold them all."""
+    np = _np
+    assert np is not None
+    try:
+        text = sought.decode()
+    except UnicodeDecodeError:
+        return None
+    grams = set(trigrams(text)) if table.tokenize is trigrams and _APART not in text else set()
+    if not grams or any(g != g.lower() for g in grams):
+        return None
+    spans = sorted((table._span(g) for g in grams), key=lambda span: span[1] - span[0])
+    found = table.docs[spans[0][0] : spans[0][1]]
+    for start, end in spans[1:]:
+        if len(found) == 0:
+            break
+        found = np.intersect1d(found, table.docs[start:end], assume_unique=True)
+    if len(found) > SUBSTRING_CANDIDATES:
+        return None
+    rows: list[int] = []
+    counts: list[list[int]] = []
+    for n in np.sort(found).tolist():
+        each = []
+        for whole, starts in table.joined:
+            first = int(starts[n])
+            last = int(starts[n + 1]) - 1 if n + 1 < len(starts) else len(whole)
+            held = whole[first:last].tobytes()
+            count, at = 0, held.find(sought)
+            while at >= 0:
+                count, at = count + 1, held.find(sought, at + 1)
+            each.append(count)
+        if any(each):
+            rows.append(n)
+            counts.append(each)
+    return np.array(rows, dtype=np.int64), np.array(counts, dtype=np.uint32).reshape(len(rows), table.columns)
 
 
 def _candidates(table: Table, tokens: list[str], last: list[str]) -> list[int]:
