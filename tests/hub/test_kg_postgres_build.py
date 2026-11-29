@@ -7,6 +7,7 @@ hear of each build."""
 from __future__ import annotations
 
 import asyncio
+import json
 import struct
 
 import pytest
@@ -140,7 +141,12 @@ def test_a_build_notifies_the_readers_of_kg_graph(hub, tmp_path, caplog):
         found, _ = build(hub, caplog)
         heard = list(listener.notifies(timeout=5, stop_after=1))
     assert [n.channel for n in heard] == [kg_graph_rows.CHANNEL]
-    assert heard[0].payload == f'{{"project_id": {project_id(hub)}, "branch_id": 0, "build_id": {found["id"]}}}'
+    assert json.loads(heard[0].payload) == {  # the first build: no rows before it to apply changes to
+        "project_id": project_id(hub),
+        "branch_id": 0,
+        "build_id": found["id"],
+        "reload": kg_graph_rows.NO_BASE,
+    }
 
 
 def test_the_memo_keeps_the_first_result_of_a_row_hash(hub_db):

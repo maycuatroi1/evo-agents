@@ -6655,3 +6655,21 @@ def test_0270_gives_traces_an_outcome_and_a_handled_mark_and_messages_what_they_
     assert not {"outcome", "outcome_left", "handled_by", "handled_at"} & columns(hub_db, "system_traces")
     assert "repeats_id" not in columns(hub_db, "chat_messages")
     assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0270") :]
+
+
+def test_0271_indexes_the_provenance_rows_by_element_and_going_back_drops_it(hub_db):
+    """0271 adds kg_provenance_elem_idx (project_id, branch_id, elem_id), by which the api reads the provenance rows a
+    build's change note names; going back drops it."""
+
+    def named() -> list[str]:
+        defs = select(PG_INDEXES.c.indexdef).where(PG_INDEXES.c.schemaname == "public")
+        return [d for (d,) in query(hub_db, defs) if "kg_provenance_elem_idx" in d]
+
+    move_to(hub_db, "0270")
+    assert named() == []
+    move_to(hub_db, "0271")
+    (index,) = named()
+    assert index.endswith("ON public.kg_provenance USING btree (project_id, branch_id, elem_id)")
+    move_to(hub_db, "0270", down=True)
+    assert named() == []
+    assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0271") :]

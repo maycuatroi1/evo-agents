@@ -321,6 +321,19 @@ async def held_for(conn: AsyncConnection, project_id: int, build_id: int) -> Hel
     return await load_on(conn, project_id)
 
 
+# why a load reads every row of a project's graph instead of applying a build's changes to the snapshot held (logged as
+# "kg snapshot read whole" with ``reason``); a notice's own reason (``kg_graph_rows.reload_reason``) is logged as it
+# names it, after "notice: "
+FIRST = "first read"  # no snapshot of the project held yet (or one dropped past HELD_PROJECTS)
+DROPPED = "dropped for memory"  # the snapshot held was dropped for memory (``_ease``)
+RECONNECTED = "listener reconnected"  # notices sent while nobody listened are lost, and the head moved meanwhile
+CAUGHT_UP = "newer build, no notice"  # a reader found a newer build and no notice of it came within NOTICE_WAIT
+NO_NOTE = "notice names no changes"  # a notice with no change note and no reason (a writer older than this one)
+UNREADABLE = "notice unreadable"  # a change note ``kg_graph_delta.note_of`` cannot read
+OTHER_BASE = "held is not the build's base"  # the build changed rows of another snapshot than the one held
+OVERTAKEN = "later build wrote meanwhile"  # the head is no longer the build the notice names
+NOT_APPLIED = "changes did not apply"  # ``Snapshot.apply_changes`` raised
+NOTICE_WAIT = 2.0  # seconds a reader that found a newer build waits for its notice before reading every row
 HELD_PROJECTS = 16  # projects whose snapshot the api keeps in memory, the most recently read; another is loaded again
 HELD_BRANCHES = 8  # draft branches whose snapshot the api keeps, the most recently read
 FRESH_WAIT = 5.0  # seconds a read that found a newer build waits for its snapshot before the older one answers
@@ -369,6 +382,9 @@ class SnapshotCoordinator:
         self._dropped: list[weakref.ref[Snapshot]] = []  # the snapshots replaced or dropped, until they are freed
         self._loop: asyncio.AbstractEventLoop | None = None  # the api's, set by the first load
         self._looked = 0.0  # when ``pressed`` last looked at the memory
+        self._evicted: set[int] = set()  # projects whose snapshot ``_ease`` dropped, until one is held again
+        self._awaiting: dict[int, asyncio.Future] = {}  # project: the notice a load that caught up waits for
+        self._parts: dict[int, tuple[object, list[str | None]]] = {}  # project: (build, the parts of its note so far)
         if listener is not None:
             listener.on(CHANNEL, self.notified)
 
@@ -401,7 +417,7 @@ class SnapshotCoordinator:
             return held
         if self._asked.get(project_id) != build_id:
             self._asked[project_id] = build_id
-            task = self._load(project_id)
+            task = self._load(project_id, why=CAUGHT_UP)
             self._tasks.add(task)
             task.add_done_callback(self._done)
         task = self._loading.get(project_id)
@@ -558,29 +574,47 @@ class SnapshotCoordinator:
                 self._watch(dropped)
         return found[1]
 
-    def _load(self, project_id: int, fresh: bool = False, changes: str | None = None) -> asyncio.Task:
+    def _load(self, project_id: int, fresh: bool = False, changes: str | None = None, why: str = FIRST) -> asyncio.Task:
         """The task loading the project's snapshot; ``fresh``: one that reads the tables after this call, queued
         behind a load already running, which may have read them before the build that notified; ``changes``: what
         that build changed (``kg_graph_rows.change_note``), applied to the snapshot held when it is the one the build
-        changed (``_patched``)."""
+        changed (``_patched``); ``why``: what the load reads every row for when it has to (``_build``)."""
         self._loop = asyncio.get_running_loop()
         task = self._loading.get(project_id)
         if task is None or task.done() or fresh:
-            build = self._build(project_id, None if task is None or task.done() else task, changes)
+            build = self._build(project_id, None if task is None or task.done() else task, changes, why)
             task = asyncio.get_running_loop().create_task(build, name=f"kg-snapshot-{project_id}")
             self._loading[project_id] = task
             self._began[project_id] = asyncio.get_running_loop().time()
         return task
 
     async def _build(
-        self, project_id: int, after: asyncio.Task | None = None, changes: str | None = None
+        self, project_id: int, after: asyncio.Task | None = None, changes: str | None = None, why: str = FIRST
     ) -> Held | None:
+        """The project's snapshot after the build that notified, if any: the one held with the build's changes
+        applied, or the head's build named when its rows are those held (``_patched``); else one of every row,
+        logged as "kg snapshot read whole" with the reason. A load for a reader that found a newer build first waits
+        up to NOTICE_WAIT for that build's notice (``notified``): the reader sees the head at its commit, as the
+        listener does, and a load of every row begun before the notice came read the graph whole for a build of a few
+        rows, with a second copy of the graph in memory for minutes."""
         if after is not None:
             await asyncio.gather(after, return_exceptions=True)
         assert self.engine is not None
         try:
-            held = await self._patched(project_id, changes)
+            if why == CAUGHT_UP and changes is None and self._listener is not None and project_id in self._held:
+                changes, why = await self._notice(project_id, why)
+            held, why, path = await self._patched(project_id, changes, why)
             if held is None:
+                old = self._held.get(project_id)
+                log.info(
+                    "kg snapshot read whole",
+                    extra={
+                        "project_id": project_id,
+                        "reason": why,
+                        "held_build_id": None if old is None else old.build_id,
+                        "resident_mb": resident() >> 20,
+                    },
+                )
                 held = await load(self.engine, project_id)
         finally:
             if self._loading.get(project_id) is asyncio.current_task():
@@ -596,6 +630,7 @@ class SnapshotCoordinator:
             extra={
                 "project_id": project_id,
                 "build_id": held.build_id,
+                "path": path,
                 "lingering": self.lingering(),
                 "resident_mb": resident() >> 20,
             },
@@ -603,34 +638,75 @@ class SnapshotCoordinator:
         self._ease()
         return held
 
-    async def _patched(self, project_id: int, changes: str | None) -> Held | None:
-        """The snapshot held with what a build changed applied (``kg_graph_delta``): the rows it touched read, not
-        every row. None, for a load of every row, without ``changes``, when the snapshot held is not the one the build
-        changed, when a later build wrote meanwhile, or when applying them fails."""
-        note = kg_graph_delta.note_of(changes)
+    async def _notice(self, project_id: int, why: str) -> tuple[str | None, str]:
+        """(the changes of the notice ``notified`` hands this load within NOTICE_WAIT, and the reason it names when
+        it names none) or (None, ``why``) when none came."""
+        waiting = asyncio.get_running_loop().create_future()
+        self._awaiting[project_id] = waiting
+        try:
+            return await asyncio.wait_for(waiting, NOTICE_WAIT)
+        except TimeoutError:
+            return None, why
+        finally:
+            if self._awaiting.get(project_id) is waiting:
+                del self._awaiting[project_id]
+
+    async def _patched(self, project_id: int, changes: str | None, why: str) -> tuple[Held | None, str, str]:
+        """(the snapshot held with what a build changed applied (``kg_graph_delta``), the rows it touched read, not
+        every row; the reason a load is to read every row, ``why`` or a more precise one, when that snapshot is None;
+        the path taken: "delta", "unchanged" or "whole"). Without ``changes`` the head may still hold the rows of the
+        snapshot held (a listener reconnected, a notice never came, a skipped build named the head): it is then kept,
+        named the head's build. None, for a load of every row, with no snapshot held, when the snapshot held is not
+        the one the build changed, when a later build wrote meanwhile, or when applying the changes fails."""
         old = self._held.get(project_id)
-        if note is None or old is None or old.snapshot.content_hash != note.base:
-            return None
+        if old is None:
+            return None, DROPPED if project_id in self._evicted else why, "whole"
+        held_hash = getattr(old.snapshot, "content_hash", None)
+        if changes:
+            note = kg_graph_delta.note_of(changes)
+            if note is None:
+                return None, UNREADABLE, "whole"
+            if held_hash != note.base:
+                return None, OTHER_BASE, "whole"
+        elif held_hash is None:
+            return None, why, "whole"
+        else:
+            note = kg_graph_delta.unchanged(held_hash)
         assert self.engine is not None
         start = time.perf_counter()
         try:
             async with self.engine.connect() as conn:
                 found = await kg_graph_delta.read(conn, project_id, note)
             if found is None:
-                return None
+                return None, OVERTAKEN if changes else why, "whole"
+            if not changes and found.build_id == old.build_id:
+                return old, why, "unchanged"
+            read = time.perf_counter()
             with uncollected():
                 snapshot = await asyncio.to_thread(kg_graph_delta.applied, old.snapshot, found)
-        except Exception:
+        except Exception as exc:
             log.warning("kg snapshot changes not applied; reading every row", exc_info=True)
-            return None
-        log.info("kg snapshot changes applied", extra={"project_id": project_id, "s": time.perf_counter() - start})
-        return Held(found.build_id, snapshot)
+            return None, f"{NOT_APPLIED}: {type(exc).__name__}" if changes else why, "whole"
+        log.info(
+            "kg snapshot changes applied",
+            extra={
+                "project_id": project_id,
+                "build_id": found.build_id,
+                "s": round(time.perf_counter() - start, 3),
+                "read_s": round(read - start, 3),
+                "nodes": len(note.nodes),
+                "edges": len(note.edges),
+                "text": len(note.text),
+            },
+        )
+        return Held(found.build_id, snapshot), why, "delta" if changes else "unchanged"
 
     def _keep(self, project_id: int, held: Held) -> None:
         """Hold ``held`` as the project's snapshot, the most recently read, and drop the least recently read ones
         past HELD_PROJECTS: a notification for a dropped project is ignored, and its next read loads it again."""
         old = self._held.pop(project_id, None)
         self._held[project_id] = held  # one assignment: a reader sees the old snapshot or the new one
+        self._evicted.discard(project_id)
         if old is not None and old.snapshot is not held.snapshot:
             self._watch(old.snapshot)
         while len(self._held) > HELD_PROJECTS:
@@ -668,6 +744,7 @@ class SnapshotCoordinator:
             project_id = (resting[:-1] or loading)[0]
             self._watch(self._held.pop(project_id).snapshot)
             self._asked.pop(project_id, None)
+            self._evicted.add(project_id)
             dropped = {"project_id": project_id, "loading": project_id in self._loading}
         else:
             return
@@ -689,10 +766,13 @@ class SnapshotCoordinator:
         return len(self._dropped)
 
     def notified(self, payload: str | None) -> None:
-        """A listener's handler: rebuild the snapshot a notification names, or each held one after a reconnection."""
-        changes = None
+        """A listener's handler: rebuild the snapshot a notification names, or each held one after a reconnection.
+        The parts of a long change note (``kg_graph_rows.notify``) are kept until the last one came; a load waiting for
+        the notice (``_notice``) is handed it instead of one queued behind it."""
+        changes, why = None, RECONNECTED
         if payload is None:
             projects = list(self._held)
+            self._parts.clear()
         else:
             try:
                 note = json.loads(payload)
@@ -700,12 +780,41 @@ class SnapshotCoordinator:
                 return
             if note.get("branch_id", MAIN) != MAIN or note.get("project_id") not in self._held:
                 return  # a project nobody read yet is loaded on its first read
-            projects = [note["project_id"]]
+            project_id = note["project_id"]
+            projects = [project_id]
             changes = note.get("changes")
+            why = f"notice: {note['reload']}" if note.get("reload") else NO_NOTE
+            if "parts" in note:
+                changes = self._joined(project_id, note)
+                if changes is None:
+                    return  # more parts to come
+            waiting = self._awaiting.pop(project_id, None)
+            if waiting is not None and not waiting.done():
+                waiting.set_result((changes, why))
+                return
         for project_id in projects:
-            task = self._load(project_id, fresh=True, changes=changes)
+            task = self._load(project_id, fresh=True, changes=changes, why=why)
             self._tasks.add(task)
             task.add_done_callback(self._done)
+
+    def _joined(self, project_id: int, note: dict) -> str | None:
+        """The change note whose part ``note`` is, once each part of it came; None before. A part of a later build
+        drops those of the one before, which a full read then stands for."""
+        try:
+            part, parts = int(note["part"]), int(note["parts"])
+        except (KeyError, TypeError, ValueError):
+            return None
+        build, got = self._parts.get(project_id, (None, []))
+        if build != note.get("build_id") or len(got) != parts:
+            got = [None] * parts
+            self._parts[project_id] = note.get("build_id"), got
+        if not 0 <= part < parts or not isinstance(note.get("changes"), str):
+            return None
+        got[part] = note["changes"]
+        if any(p is None for p in got):
+            return None
+        del self._parts[project_id]
+        return "".join(p for p in got if p is not None)
 
     def _done(self, task: asyncio.Task) -> None:
         self._tasks.discard(task)

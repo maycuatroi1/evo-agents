@@ -66,6 +66,12 @@ def note_of(changes: str | None) -> Note | None:
         return None
 
 
+def unchanged(content_hash: str) -> Note:
+    """The note of no change to the rows of ``content_hash``: what a reader with no notice reads when the head may
+    still be the snapshot it holds (``read`` answers None once it is not), so it names the head's build and no row."""
+    return Note(content_hash, content_hash, (), (), (), (), False, False)
+
+
 @dataclass(frozen=True)
 class Read:
     """The rows ``read`` read of what a build changed, to be put together in a thread (``applied``)."""
