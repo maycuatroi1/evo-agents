@@ -10,6 +10,7 @@ from evo_agents.kg import locate, ppr, semantic
 from evo_agents.kg import rank as learned
 from evo_agents.kg.call_timing import phase
 from evo_agents.kg.explore import MARK, POOL
+from evo_agents.kg.glossary import english_terms
 from evo_agents.kg.refs import readable
 from evo_agents.kg.search import (
     CODE_LEAD,
@@ -26,6 +27,11 @@ from evo_agents.kg.snapshot import SnapshotView
 FULL_LINES = 5  # the results kg_search shows whole; those past them show their id alone (kg_node reads one)
 SEARCH_REACH = 2000  # how many candidates kg_search reads, at most, to fill a page the clearance thinned
 REPO_POOL = 12  # with a repo, kg_search ranks this many candidates per result asked, since most are of other repos
+TERM_LEAD = 3  # results of the ranking kept before the code a Vietnamese query's English terms find (glossary)
+TERM_SLOTS = 2  # how many of that code kg_search lists there, each of a file not listed before it
+TERM_POOL = 30  # the code search of those terms reads this many candidates (SnapshotView.search_any)
+TERM_KINDS = ["File"]
+TERM_PREFIX = 6  # a word of the code search this long also matches as a prefix: ``redact`` finds ``redaction``
 
 
 def in_repo(node: dict, repo: str | None) -> bool:
@@ -42,6 +48,46 @@ def in_repo(node: dict, repo: str | None) -> bool:
     )
     want = repo.lower()
     return any(isinstance(name, str) and name.lower() == want for name in names)
+
+
+def file_of(node: dict) -> tuple[str | None, str]:
+    """(repo, path) of the file a node is or lies in, by its props; the node's id for a node of no path."""
+    props = node.get("props") or {}
+    key = props.get("key")
+    repo = props.get("repo") or (key[0] if isinstance(key, list) and key and isinstance(key[0], str) else None)
+    path = props.get("path")
+    return repo, path if isinstance(path, str) and path else node["id"]
+
+
+def file_part(ref: str) -> str:
+    """The file a readable id lies in: ``app:a/b.py`` of ``app:a/b.py::Search.run`` and of ``app:a/b.py#setup``,
+    the id itself for a file and any other node."""
+    for sep in ("::", "#"):
+        if sep in ref:
+            return ref.split(sep, 1)[0]
+    return ref
+
+
+def grouped(refs: list[str], shown: list[tuple[str, list[str]]]) -> list[str]:
+    """The lines of each result (``shown``: the readable id of the hit that mentions it, "" for one found by its
+    words, then its lines, in the results' order), those of a symbol or section whose file an earlier result lies in
+    moved under the last line of that file's, its id written from ``::`` or ``#`` on (``  [::Search.run] lines
+    4-9``): the file's path is printed once. A node a hit mentions goes under the hit, wherever that went, even when
+    a file the query's terms found (``KgSearch._with_terms``) took a place between them."""
+    blocks: dict[str, list[str]] = {}
+    current = None  # the block the last hit went to
+    for ref, (source, own) in zip(refs, shown, strict=True):
+        if source and (file_part(source) in blocks or current is not None):
+            blocks[file_part(source) if file_part(source) in blocks else current] += own
+            continue
+        key = file_part(ref)
+        if key not in blocks:
+            blocks[key] = list(own)
+        else:
+            tail = ref[len(key) :] if ref != key else ref
+            blocks[key] += [own[0].replace(f"[{ref}]", f"  [{tail}]", 1), *own[1:]]
+        current = key
+    return [line for block in blocks.values() for line in block]
 
 
 def code_where(numbers: list[int]) -> str | None:
@@ -86,6 +132,10 @@ class KgSearch(Tool):
         code: dict[str, list[int]] = {}
         if not kinds or "File" in kinds:
             results, code = self._with_code(store, query, results, limit, repo)
+        terms = english_terms(query) if not kinds else []
+        if terms:
+            with phase("search"), phase("terms"):  # a part of the search, as its other phases are
+                results = self._with_terms(store, query, terms, results, limit, repo)
         explored = self._explore(store, results, hits, via)
         for reached in via.values():
             self.session.saw(reached["label"])
@@ -103,8 +153,42 @@ class KgSearch(Tool):
             "entities": stood,
             "matched": matched,
             "code": {nid: found_lines for nid, found_lines in code.items() if any(n["id"] == nid for n in results)},
+            "terms": terms,
             "summary": f"{len(results)} results",
         }
+
+    def _with_terms(
+        self, store: SnapshotView, query: str, terms: list[str], results: list[dict], limit: int, repo: str | None
+    ) -> list[dict]:
+        """``results`` with, after their first TERM_LEAD, the TERM_SLOTS visible files (TERM_KINDS) a search of
+        ``query``'s ASCII words and its English ``terms`` (``glossary``) ranks first, each of a file none before it
+        lies in, moved up when ``results`` held it lower, cut at ``limit``. A question asked in Vietnamese finds the documents and plans written in it by its own words, and
+        the code, named and commented in English, by the terms."""
+        lead = results[:TERM_LEAD]
+        files = {file_of(n) for n in lead}
+        words = [w for w in query_words(query) if w.isascii()]  # the English words the query holds already
+        ids = store.search_any(
+            [*words, *terms],
+            limit=TERM_POOL,
+            kinds=TERM_KINDS,
+            deprecated=self.visibility.deprecated,
+            prefix=TERM_PREFIX,
+        )
+        found = store.nodes(ids)
+        extra: list[dict] = []
+        for nid in ids:
+            n = found.get(nid)
+            if n is None or not self.visibility.seen(n) or not in_repo(n, repo) or file_of(n) in files:
+                continue
+            files.add(file_of(n))
+            extra.append(n)
+            if len(extra) == TERM_SLOTS:
+                break
+        if not extra:
+            return results
+        added = {n["id"] for n in extra}
+        rest = [n for n in results[TERM_LEAD:] if n["id"] not in added]
+        return [*lead, *extra, *rest][:limit]
 
     @staticmethod
     def _stood_names(store: SnapshotView, stood: dict[str, list[str]]) -> dict[str, str]:
@@ -166,43 +250,44 @@ class KgSearch(Tool):
         repo: str | None,
         stood: dict[str, str] | None = None,
     ) -> list[str]:
-        """The text of kg_search: a header with the status most results have, the label line, and a line for each
-        result, the first FULL_LINES whole and the others by id alone; ``stood`` names the entities a document stands
-        for."""
+        """The text of kg_search: a header with the status and the label most results have, and a line for each
+        result, the first FULL_LINES whole and the others by id alone, the nodes of one file under the first of them
+        (``grouped``); ``stood`` names the entities a document stands for."""
         stood = stood or {}
         words = len(query_words(query))
         # No result holds the whole query: the line under the header says so, and the results stay at ``limit``, since
         # the evidence of a question in plain words is spread over nodes that each hold some of its words.
         partial = words > 1 and bool(matched) and all(m["words"] < words for m in matched.values())
-        shared, label_line = self.text.labels(results)
+        shared, mixed = self.text.common_label(results)
         statuses = Counter(n["status"] for n in results)
         status = statuses.most_common(1)[0][0] if statuses else ""
         assert self.session.project is not None, ANSWERS_NOTHING
-        head = f"{len(results)} result(s) in project {self.session.project.name} (build {build})"
-        if statuses:
-            head += f", status {status}" + ("" if len(statuses) == 1 else " unless its line names another")
-        lines = [head, *label_line]
+        count = len(results)
+        head = f"{count} result{'' if count == 1 else 's'} in {self.session.project.name} build {build}"
+        if statuses:  # what a line does not say is the header's
+            head += f", {'mostly' if len(statuses) > 1 or mixed else 'all'} {status}, label {shared}"
+        lines = [head]
         if partial:
             lines.append(f"no result holds all {words} words of the query")
         if repo and not results:
             lines.append(f"nothing of repo {repo!r} matched: kg_status lists the sources, each with its repo")
+        shown: list[tuple[str, list[str]]] = []  # (the hit mentioning it or "", its lines, a passage last)
         for rank, n in enumerate(results, 1):
-            mark = "  mentions " if n["id"] in via else ""
+            source = readable(via[n["id"]]["from"]) if n["id"] in via else ""
+            mark = "  -> " if source else ""  # a node the hit above it mentions
             if rank > FULL_LINES:
-                lines.append(f"{mark}[{readable(n['id'])}]")
+                shown.append((source, [f"{mark}[{readable(n['id'])}]"]))
             elif n["id"] in code:
                 where = code_where(code[n["id"]])
-                lines.append(
-                    mark + self.text.line(n, shared, where, status) + (" code" if where else " code holds the words")
-                )
+                line = self.text.line(n, shared, where, status) + (" code" if where else " code holds the words")
+                shown.append((source, [mark + line]))
             else:
                 m = matched.get(n["id"])
                 line = mark + self.text.line(n, shared, (m or {}).get("lines"), status)
                 line += f" words={m['words']}/{words}" if m and m["words"] < words else ""
-                lines.append(line + (f" entity {stood[n['id']]}" if n["id"] in stood else ""))
-                if m and m.get("snippet"):
-                    lines.append(f"    > {m['snippet']}")
-        return lines
+                own = [line + (f" entity {stood[n['id']]}" if n["id"] in stood else "")]
+                shown.append((source, own + ([f"    > {m['snippet']}"] if m and m.get("snippet") else [])))
+        return lines + grouped([readable(n["id"]) for n in results], shown)
 
     def _plain_search(self, store: SnapshotView, query: str, kinds: list | None, limit: int) -> tuple[str, dict]:
         """kg_search by plain BM25: the nodes in its order, no mention, cut or exploring; the passages matched."""

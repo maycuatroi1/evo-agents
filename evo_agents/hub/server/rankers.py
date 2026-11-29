@@ -184,8 +184,11 @@ def _kg_text(node: dict, matched: Any) -> str:
 
 def _reordered_text(text: str, count: int, order: Sequence[int]) -> str | None:
     """``text`` of a kg_search result with the lines of its ``count`` results, each with the snippet lines that follow it,
-    in the order of ``order`` (indexes of the results as they were); None when the text does not hold them."""
+    in the order of ``order`` (indexes of the results as they were); None when the text does not hold them, or holds
+    them grouped by file (a line ``  [...]``, ``serve_search.grouped``), out of the results' order."""
     lines = text.split("\n")
+    if any(line.startswith("  [") for line in lines):
+        return None
     starts = [i for i, line in enumerate(lines) if not line.startswith("    >")]
     if len(starts) < count + 1 or count < 1:
         return None

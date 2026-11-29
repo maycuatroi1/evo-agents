@@ -1119,6 +1119,7 @@ def unnumbered(result: dict) -> dict:
 
 
 def unnumbered_text(text: str) -> str:
+    text = re.sub(r"^(\d+ results? in \S+ build )\d+", r"\1", text)  # kg_search's header
     return re.sub(r"\(build \d+([,)])", r"(build\1", text)
 
 

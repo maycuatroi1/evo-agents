@@ -648,6 +648,23 @@ class SnapshotView:
     def search_scored(self, query: str, *, limit: int = 50, **kw) -> list[tuple[str, float | None]]:
         return self.ranker.search_scored(query, limit=limit, **kw)
 
+    def search_any(
+        self, words: list[str], *, limit: int, kinds: list[str], deprecated: bool = True, prefix: int = 0
+    ) -> list[str]:
+        """Ids of the nodes of ``kinds`` the reader may read that hold any of ``words`` whole, by weighted BM25 best
+        first, at most ``limit``: the any-word stage of ``search_scored`` alone, without its stricter stages, names,
+        asked words, trigrams or vectors, so a query of many words costs one pass of the index."""
+        from evo_agents.kg import search as text_search
+
+        fts_query = text_search.any_query(words, prefix)
+        if fts_query is None:
+            return []
+        ids = [node_id for node_id, _, _ in self.ranker.ranked(fts_query, limit, kinds)]
+        if not deprecated:
+            gone = self.deprecated(ids)
+            ids = [i for i in ids if i not in gone]
+        return ids
+
     def matched(self, ids: list[str], query: str, snippets=frozenset()) -> dict[str, dict]:
         """The word counts of what matched, without its snippet and passage lines (not made from a snapshot yet)."""
         return self.ranker.matched(ids, query)

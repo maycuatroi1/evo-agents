@@ -209,10 +209,12 @@ The text is what an agent's model reads, so it is kept short and readable:
   shows the count of the machine that synced the source, as of the read: `..., 0 behind origin/main then`.
 - The label most nodes of a result share is printed once, under the first line (`label of every node: public,U`);
   a node with another label names it on its line, and a label with an audience ends with it
-  (`internal,U audience chat:5 grant:demo:internal`). `kg_search` prints the status most of its results share once
-  too, on its first line (`10 result(s) in project demo (build 7), status parsed`), and a line names a status only
-  when it is another: `(resolved)`, `(public,U)` or `(resolved, public,U)`, nothing when both are shared. Its lines
-  also leave out the name of a section its anchor spells and the number of a step its id holds.
+  (`internal,U audience chat:5 grant:demo:internal`). `kg_search` prints the status and the label most of its
+  results share in its header instead (`10 results in demo build 7, all parsed, label public,U`; `mostly` when a
+  line names another), and a line names a status only when it is another: `(resolved)`, `(public,U)` or
+  `(resolved, public,U)`, nothing when both are shared. Its lines also leave out the kind an id spells (`::` a
+  symbol, `#` a section, `/step:` a plan step, a bare `repo:path` a file), the name of a section its anchor spells
+  and the number of a step its id holds.
 - `kg_context` keeps its whole text, header, nodes and edges, within `budget_tokens`, counted as UTF-8 bytes / 3,
   and says how many nodes and edges it reached that did not fit (`left_out` in the structured result).
   What fills the budget is chosen, not walked: see "The subgraph of kg_context".
@@ -485,8 +487,15 @@ the build's in-RAM snapshot (`SnapshotView.search`: `evo_agents/kg/snapshot_text
   before any file's second one, so five results name five places with their line ranges. A graph that is not code
   keeps the text order. The weights were tuned on the tune part of `kg bench` only (docs/kg-bench.md, step 4).
 - `kg_search` follows each plan step, section or document in its results with up to three files, symbols or documents
-  it mentions (`  mentions [id]` lines, `mentioned_by` in the structured result), through edges and nodes the sink
-  may see: a search that finds a step or a page of the docs also names the code they point at.
+  it mentions (`  -> [id]` lines under it, `mentioned_by` in the structured result), through edges and nodes the
+  sink may see: a search that finds a step or a page of the docs also names the code they point at.
+- A query in Vietnamese reaches English code (`evo_agents/kg/glossary.py`): `english_terms` gives the English words
+  of software its Vietnamese words and phrases stand for (`hàng đợi` queue, `bí mật` secret), longest phrase first,
+  and when a query has any (`terms` in the structured result) and asks for no kind, up to 2 files that the query's
+  ASCII words and these terms match (`SnapshotView.search_any`, any of the words, a word of 6 letters or more as a
+  prefix too) and no result names take places 4 and 5; the first 3 results and the order of the rest stay the
+  search's own. On the 240 tune questions mapped to `main` this lifted hit@5 from 0.725 to 0.796 (concept-code
+  questions, Vietnamese for an English docstring, 0.294 to 0.627) at about 2 ms more a search (`terms` phase).
 - An entity node (one the entities step stated, docs/kg-strategies.md) never takes a document's place in `kg_search`
   or among the seeds of `kg_context` (`search.through_entities`): an entity the query matches puts up to three
   documents that mention it, through edges and nodes the sink may see, at its rank (those the search ranked itself
@@ -507,7 +516,10 @@ the build's in-RAM snapshot (`SnapshotView.search`: `evo_agents/kg/snapshot_text
   (`SnapshotView.matched`), so a node with an audience is counted and quoted only for a reader within it.
 - The text shows the first 5 results whole (`FULL_LINES`); a result past them, a mentioned one too, shows its id
   alone (`[repo:path]`), with no count and no passage: an agent reads the first few, and kg_node gives the rest. The
-  structured result keeps every node whole.
+  structured result keeps every node whole. A symbol or section of a file an earlier line names goes under that
+  file's lines, its id written from `::` or `#` on (`  [::Search.run] lines 4-9`; the file itself after its symbol
+  keeps its whole id), so a path is printed once; the structured result keeps the ranked order. A hub ranker plugin
+  that reorders the results leaves such a grouped text, and the data with it, in the search's order.
 - `repo` keeps the results to one repo: a source of the project or the git repo it reads (`django` or
   `northwind-django`), any case. The ranking reads 12 candidates per result asked instead of 4, since most are of
   other repos, and drops what a hit mentions in another repo. Nothing matched says so and points at `kg_status`.

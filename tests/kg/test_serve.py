@@ -574,8 +574,10 @@ def test_text_lines_carry_no_uri_and_print_a_shared_label_once(tmp_path, kg_env)
         if name == "kg_node":
             continue  # kg_node gives the URI, below
         assert "uri=" not in text and "https://" not in text, name
-        # Every node of the demo is internal: the label is printed once, under the first line, and on no node line.
-        assert text.splitlines()[1] == "label of every node: internal,U", (name, text[:300])
+        # Every node of the demo is internal: the label is printed once, at the top, and on no node line; kg_search
+        # prints it in its header.
+        top = text.splitlines()[0 if name == "kg_search" else 1]
+        assert top.endswith("label internal,U" if name == "kg_search" else ": internal,U"), (name, text[:300])
         assert ", internal,U)" not in text, name
     card = session.call("kg_node", {"id": SEARCH_PY})["content"][0]["text"]
     assert card.startswith("[app:app/search.py] File (parsed, internal,U)")  # one node: its line names its label
@@ -619,9 +621,9 @@ def test_search_follows_a_step_or_a_section_to_the_code_it_mentions(tmp_path, kg
     session = hub_session(built(tmp_path, kg_env), "agent")
     result = session.call("kg_search", {"query": "Wire the server to search", "limit": 5})
     lines = result["content"][0]["text"].splitlines()
-    assert lines[2].startswith("[plan:demo/step:2] PlanStep 'Server'")  # its words: the step first
-    assert lines[0].endswith(", status parsed")  # the status every result shares, printed once
-    assert lines[3] == "  mentions [app:app/server.py] File"  # then the file its text names
+    assert lines[1].startswith("[plan:demo/step:2] 'Server'")  # its words: the step first, its id spells its kind
+    assert lines[0].endswith(", all parsed, label internal,U")  # the status and label every result shares, once
+    assert lines[2] == "  -> [app:app/server.py]"  # then the file its text names
     data = result["structuredContent"]
     assert [r["id"] for r in data["results"]][:2] == ["plan:demo/step:2", SERVER_PY]
     assert data["mentioned_by"] == {SERVER_PY: "plan:demo/step:2"}
@@ -636,21 +638,43 @@ def test_search_follows_a_step_or_a_section_to_the_code_it_mentions(tmp_path, kg
     assert hidden["mentioned_by"] == {} and all(not r["id"].startswith("app:") for r in hidden["results"])
 
 
+def result_lines(text: list[str]) -> dict[str, str]:
+    """The line of each result of a kg_search text by its readable id, written whole: a node the hit above mentions
+    without its ``-> ``, a symbol or section under its file's line with the file's id before its ``::`` or ``#``."""
+    out: dict[str, str] = {}
+    file = ""
+    for line in text:
+        body = line.strip().removeprefix("-> ")
+        if not body.startswith("["):
+            continue
+        ref = body[1:].split("]", 1)[0]
+        if ref.startswith(("::", "#")):
+            ref, body = file + ref, f"[{file}{body[1:]}"
+        file = re.split(r"::|#", ref, maxsplit=1)[0]
+        out[ref] = body
+    return out
+
+
 def test_search_lines_say_once_what_every_result_shares_and_when_none_holds_the_query(tmp_path, kg_env):
     session = hub_session(built(tmp_path, kg_env), "agent")
-    text = session.call("kg_search", {"query": "Wire the server to search"})["content"][0]["text"].splitlines()
-    assert re.fullmatch(r"10 result\(s\) in project demo \(build \d+\), status parsed", text[0])  # one status shared
-    assert text[2] == "[plan:demo/step:2] PlanStep 'Server' status=pending"  # its number is in its id
-    assert "[app:app/server.py::Server] Symbol lines 4-6 words=1/3" in text  # no status, no label: both shared
-    shown = [line.removeprefix("  mentions ") for line in text[2:] if line.lstrip().startswith(("[", "mentions ["))]
-    assert len(shown) == 10 and all(" " in line for line in shown[:FULL_LINES])
-    assert all(re.fullmatch(r"\[[^\]]+\]", line) for line in shown[FULL_LINES:])  # past the 5th: the id alone
+    result = session.call("kg_search", {"query": "Wire the server to search"})
+    text = result["content"][0]["text"].splitlines()
+    assert re.fullmatch(r"10 results in demo build \d+, all parsed, label internal,U", text[0])  # shared once
+    assert text[1] == "[plan:demo/step:2] 'Server' status=pending"  # its number and kind are in its id
+    server = "lines 4-6 words=1/3"  # no kind, status or label: its id spells the first, the others are shared
+    assert f"[app:app/server.py::Server] {server}" in text or f"  [::Server] {server}" in text
+    ranked = [readable(r["id"]) for r in result["structuredContent"]["results"]]
+    lines = result_lines(text[1:])
+    assert sorted(lines) == sorted(ranked)  # one line a result, whichever block it is in
+    assert len(lines) == 10 and lines[ranked[0]] != f"[{ranked[0]}]"
+    assert all(re.fullmatch(r"\[[^\]]+\]", lines[ref]) for ref in ranked[FULL_LINES:])  # past the 5th: the id alone
     weak = session.call("kg_search", {"query": "server search zebra", "limit": 10})
     lines = weak["content"][0]["text"].splitlines()
-    assert lines[2] == "no result holds all 3 words of the query"
+    assert lines[1] == "no result holds all 3 words of the query"
     assert len(weak["structuredContent"]["results"]) == 10  # none holds the query: still the limit asked
-    listed = [line.removeprefix("  mentions ") for line in lines[3:] if line.lstrip().startswith(("[", "mentions ["))]
-    assert len(listed) == 10 and all(re.fullmatch(r"\[[^\]]+\]", line) for line in listed[FULL_LINES:])
+    listed = result_lines(lines[2:])
+    ranked = [readable(r["id"]) for r in weak["structuredContent"]["results"]]
+    assert len(listed) == 10 and all(re.fullmatch(r"\[[^\]]+\]", listed[ref]) for ref in ranked[FULL_LINES:])
 
     step = {
         "id": "plan:demo/step:3",
@@ -661,12 +685,9 @@ def test_search_lines_say_once_what_every_result_shares_and_when_none_holds_the_
         "props": {"status": "done", "number": 3},
     }
     assert NodeText(session).line(step, "public,U", status="parsed") == (
-        "[plan:demo/step:3] PlanStep 'Wire' (resolved, internal,U) status=done"
+        "[plan:demo/step:3] 'Wire' (resolved, internal,U) status=done"
     )
-    assert (
-        NodeText(session).line(step, "internal,U", status="resolved")
-        == "[plan:demo/step:3] PlanStep 'Wire' status=done"
-    )
+    assert NodeText(session).line(step, "internal,U", status="resolved") == "[plan:demo/step:3] 'Wire' status=done"
     assert (
         NodeText(session).line(step, "internal,U")
         == "[plan:demo/step:3] PlanStep 'Wire' (resolved) status=done number=3"
@@ -678,7 +699,15 @@ def test_search_lines_say_once_what_every_result_shares_and_when_none_holds_the_
         "name": "Set up",
         "props": {"anchor": "set-up"},
     }
-    assert NodeText(session).line(section, "internal,U", status="resolved") == "[app:docs/a.md#set-up] Section"
+    assert NodeText(session).line(section, "internal,U", status="resolved") == "[app:docs/a.md#set-up]"
+
+
+def test_a_search_in_vietnamese_finds_the_code_its_english_terms_name(tmp_path, kg_env):
+    session = hub_session(built(tmp_path, kg_env), "agent")
+    found = session.call("kg_search", {"query": "máy chủ"})["structuredContent"]  # "server", which no node says
+    assert found["terms"] == ["server"] and SERVER_PY in [r["id"] for r in found["results"]][:5]
+    only = session.call("kg_search", {"query": "máy chủ", "kinds": ["PlanStep"]})["structuredContent"]
+    assert {r["kind"] for r in only["results"]} <= {"PlanStep"}  # kinds asked: no code lane
 
 
 def test_search_says_how_many_words_each_result_holds(tmp_path, kg_env):
@@ -810,14 +839,14 @@ def test_results_print_the_lines_of_a_section_and_a_symbol(tmp_path, kg_env):
     session = hub_session(project, "agent")
     found = session.call("kg_search", {"query": "zanzibarquokka", "limit": 3})
     lines = found["content"][0]["text"].splitlines()
-    hit = next(line for line in lines if line.startswith("[app:docs/long.md#long] Section"))
+    hit = next(line for line in lines if line.startswith("[app:docs/long.md#long]"))
     # The hub names a long section's own lines, not the passage that holds the word: its snapshot keeps no passages.
     assert hit.endswith(" lines 1-5"), hit
 
     guide = session.call("kg_search", {"query": "rank_results internally"})["content"][0]["text"]
-    assert "[app:docs/guide.md#details] Section lines 9-12" in guide  # a short one: its own lines; its anchor names it
+    assert "[app:docs/guide.md#details] lines 9-12" in guide  # a short one: its own lines; its id names it
     symbol = session.call("kg_search", {"query": "rank_results"})["content"][0]["text"]
-    assert "[app:app/search.py::rank_results] Symbol lines 1-2" in symbol  # first and last line
+    assert "[app:app/search.py::rank_results] lines 1-2" in symbol  # first and last line
     node = session.call("kg_node", {"id": "app:file:docs/guide.md#details"})["content"][0]["text"]
     assert "lines 9-12" in node.splitlines()[0]
     context = session.call("kg_context", {"query": "rank_results", "budget_tokens": 4000})["content"][0]["text"]
@@ -900,7 +929,7 @@ def test_search_finds_where_a_name_is_written_in_code_templates_and_stylesheets(
     ids = [r["id"] for r in data["results"]]
     assert "app:file:app/views.py" in ids  # where it is read: no edge of the graph says so
     assert data["code"]["app:file:app/views.py"] == [5]
-    assert "[app:app/views.py] File line 5 code" in flag["content"][0]["text"].splitlines()
+    assert "[app:app/views.py] line 5 code" in flag["content"][0]["text"].splitlines()
 
     selector = session.call("kg_search", {"query": "app-course-card"})["structuredContent"]
     assert selector["code"].get("app:file:app/templates/card.html") == [2]  # one word: the dashes are inside it

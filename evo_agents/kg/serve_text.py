@@ -29,14 +29,22 @@ class NodeText:
         its file it is (``lines``): the lines of a section, the first and last line of a symbol, or ``passage``, the
         lines a search matched best, with the node's own after ``of``. Never its URI: kg_node
         gives that. With ``status``, the status the result prints once too (kg_search), the line is briefer: its
-        node's status only when it is another, no name of a section its anchor spells, no number of a step its id
-        holds, and no parentheses when they would hold nothing."""
+        node's status only when it is another, no kind its id spells (``::`` a symbol's, ``#`` a section's, ``/step:`` a
+        plan step's, a bare ``repo:path`` a file's), no name
+        of a section its anchor spells, no number of a step its id holds, and no parentheses when they would hold
+        nothing."""
         ref, props = readable(n["id"]), n["props"]
         brief = status is not None
         named = named_by(ref, n["name"]) or (
             brief and n["kind"] == "Section" and bool(n["name"]) and slugify(n["name"]) == props.get("anchor")
         )
-        head = f"[{ref}] {n['kind']}" + ("" if named else f" {n['name']!r}")
+        spelled = brief and (n["kind"], True) in (
+            ("Symbol", "::" in ref),
+            ("Section", "#" in ref),
+            ("PlanStep", "/step:" in ref),
+            ("File", ref != n["id"] and "::" not in ref and "#" not in ref),
+        )
+        head = f"[{ref}]" + ("" if spelled else f" {n['kind']}") + ("" if named else f" {n['name']!r}")
         extra = [
             f"{key}={props[key]}"
             for key in ("path", "status", "number", *KIND_PROPS.get(n["kind"], ()))
@@ -60,12 +68,19 @@ class NodeText:
     def labels(self, nodes) -> tuple[str | None, list[str]]:
         """The label a result prints once, under its first line: the label of most of ``nodes`` (the first seen of
         those as common). A line names its node's label only when it is another. None and no line without nodes."""
+        shared, mixed = self.common_label(nodes)
+        if shared is None:
+            return None, []
+        unless = " unless its line names another" if mixed else ""
+        return shared, [f"label of every node{unless}: {shared}"]
+
+    def common_label(self, nodes) -> tuple[str | None, bool]:
+        """The label of most of ``nodes`` (the first seen of those as common), and whether another is among them;
+        (None, False) without nodes."""
         counts = Counter(self.session.describe(n["label"]) for n in nodes)
         if not counts:
-            return None, []
-        shared = counts.most_common(1)[0][0]
-        unless = "" if len(counts) == 1 else " unless its line names another"
-        return shared, [f"label of every node{unless}: {shared}"]
+            return None, False
+        return counts.most_common(1)[0][0], len(counts) > 1
 
     def node_json(self, n: dict) -> dict:
         self.session.saw(n["label"])  # every node in a structured result is revealed

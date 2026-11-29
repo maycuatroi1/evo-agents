@@ -229,6 +229,8 @@ def test_ranker_reorders_the_lines_of_a_kg_search_text_with_their_snippets():
         "3 result(s) for 'q'\nno result holds all\n  three\n    > snippet three\n  one\n    > snippet one\n  two"
     )
     assert rankers._reordered_text("1 result", 3, [0, 1, 2]) is None
+    grouped = "2 results\n[app:a.py::f] lines 1-2\n  [::g] lines 3-4"  # a file's nodes under its first: not in order
+    assert rankers._reordered_text(grouped, 2, [1, 0]) is None
 
 
 # kg_search, on the hub: REST tools, /mcp and kg serve --backend hub answer through one function
@@ -314,8 +316,8 @@ def test_ranker_puts_the_results_of_kg_search_in_the_plugins_order_in_data_and_t
         expected[slot] = each
     assert [node["id"] for node in data["results"]] == expected
     lines = found["content"][0]["text"].split("\n")
-    assert lines[:2] == plain["content"][0]["text"].split("\n")[:2]  # the header is the search's own
-    assert [line.split("]")[0].removeprefix("[") for line in lines[2:]] == expected  # the text shows the data's order
+    assert lines[:1] == plain["content"][0]["text"].split("\n")[:1]  # the header is the search's own
+    assert [line.split("]")[0].removeprefix("[") for line in lines[1:]] == expected  # the text shows the data's order
     calls = len(installed.CALLS)
     sql(
         graph.db,
