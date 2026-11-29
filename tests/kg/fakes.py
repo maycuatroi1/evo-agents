@@ -42,6 +42,8 @@ def run(ctx):
             item["label"] = raw["label"]
         if raw.get("path"):  # the file the item is, as a file connector gives it
             item["props"] = {"path": raw["path"]}
+        if raw.get("fragments"):  # fragments as a connector of its own cut them, anchors and all
+            item["fragments"] = raw["fragments"]
         item = finalize_item(item)
         if raw.get("corrupt"):
             item["hash"] = "sha256:" + "0" * 64

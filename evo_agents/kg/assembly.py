@@ -19,6 +19,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field
 
 from evo_agents.kg.graph_model import Graph, edge_id, key_conflicts
+from evo_agents.kg.id_bounds import MAX_ID_BYTES, oversized, sample
 from evo_agents.kg.pipeline import curation
 from evo_agents.schema.policy import Label, PolicyDNF, join_all
 
@@ -75,7 +76,11 @@ class Facts:
 
     def add(self, rec, f: dict) -> None:
         t = f["t"]
-        if t == "node" and self.kinds is not None and f["kind"] not in self.kinds:
+        if t == "node" and oversized(f["id"]):
+            self._oversized(rec, f["id"])
+        elif t == "edge" and (oversized(f["src"]) or oversized(f["dst"])):
+            pass  # its oversized end is left out with an issue, so the edge would dangle
+        elif t == "node" and self.kinds is not None and f["kind"] not in self.kinds:
             self._reject(rec.item_id, f)
         elif t == "node":
             self._node(f)
@@ -92,6 +97,14 @@ class Facts:
             self.stats[rec.source]["issues"] += 1
         elif t == "stats":
             self._stats(rec, f)
+
+    def _oversized(self, rec, node_id: str) -> None:
+        """Leave out a node whose id a key of the hub's tables cannot hold (``id_bounds``), with an issue."""
+        self.issues.append(
+            f"{rec.item_id}: node {sample(node_id)} left out: its id is {oversized(node_id)} bytes, over the"
+            f" {MAX_ID_BYTES} a node id may have"
+        )
+        self.stats[rec.source]["issues"] += 1
 
     def _reject(self, item_id: str, f: dict) -> None:
         if (item_id, f["kind"]) not in self.rejected:

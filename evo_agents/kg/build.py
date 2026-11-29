@@ -31,6 +31,7 @@ from evo_agents.kg.assembly import Facts, assemble
 from evo_agents.kg.corpus import Corpus
 from evo_agents.kg.freshness import add_reads
 from evo_agents.kg.graph_model import SCHEMA_VERSION, Clusters, Graph, label_columns
+from evo_agents.kg.id_bounds import bound_records
 from evo_agents.kg.ids import utc_now
 from evo_agents.kg.memo import Memo
 from evo_agents.kg.packed import Packed
@@ -127,7 +128,7 @@ def run_pipeline(
     if missing:
         return Graph(), {}, missing, []
     identifiers = identifiers_of(project)
-    records = [r for r in corpus.read_state() if r.source in sources]
+    records, bound_warnings = bound_records([r for r in corpus.read_state() if r.source in sources])
     graph = Graph()
     unit_labels = add_units(graph, records, project.policy)
     texts_cache: dict[str, str | None] = {}
@@ -190,7 +191,8 @@ def run_pipeline(
         "errors": facts.errors[:50],
         "warnings": [
             f"source {e['id']}: {e['code']['warning']}" for e in per_source if e.get("code", {}).get("warning")
-        ],
+        ]
+        + bound_warnings[:50],
         "multiple_definitions": multiple_definitions(graph, {i["kind"] for i in identifiers}),
         "search": {"cut": len(cut), "max_chars": text_search.MAX_TEXT_CHARS, "samples": cut[:DEFINITION_SAMPLES]},
     }
