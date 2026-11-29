@@ -661,9 +661,12 @@ def test_search_lines_say_once_what_every_result_shares_and_when_none_holds_the_
     text = result["content"][0]["text"].splitlines()
     assert text[0] == "label internal,U"  # shared once; the limit's count and the status parsed go unsaid
     assert text[1] == "[plan:demo/step:2] 'Server' pending"  # its number and kind are in its id
-    server = "L4-6"  # no kind, status or label: its id spells the first, the others are shared
-    assert f"[app:app/server.py::Server] {server}" in text or f"  [::Server] {server}" in text
+    assert "[app:app/server.py::Server]" in text  # its file is listed above it: after the first five, its id alone
     ranked = [readable(r["id"]) for r in result["structuredContent"]["results"]]
+    assert ranked.index("app:app/server.py::Server") >= FULL_LINES
+    server = next(n for n in result["structuredContent"]["results"] if n["id"].endswith("server.py::Server"))
+    shown = {**server, "label": (1, 0, "U")}  # no kind, status or label: its id spells the first, the others are shared
+    assert NodeText(session).line(shown, "internal,U", status="parsed") == "[app:app/server.py::Server] L4-6"
     lines = result_lines(text[1:])
     assert sorted(lines) == sorted(ranked)  # one line a result, whichever block it is in
     assert len(lines) == 10 and lines[ranked[0]] != f"[{ranked[0]}]"
