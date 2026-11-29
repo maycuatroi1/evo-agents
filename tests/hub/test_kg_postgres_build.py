@@ -424,3 +424,36 @@ def test_an_element_two_chats_reveal_keeps_its_guards_and_a_second_write_changes
         (out,) = view.edges_of("code:J")
         assert out["props"] == {"said": said}
     assert snap.view(frozenset({"chat:7"}), (1, 0)).node(nid) is None
+
+
+def test_a_heading_no_key_holds_is_shortened_and_the_build_succeeds(hub, tmp_path, caplog):
+    """A heading that swallowed a whole page (a draft pasted into one ``<h1>``, 17 000 characters) made a section id
+    no btree index of kg_nodes holds, and every build of its project failed with ``index row requires ... bytes``. A
+    connector that still sends such an anchor has it shortened (``id_bounds.bound_records``): the section, its child
+    and the edge between them land, and no node id is over the bound."""
+    from evo_agents.kg.id_bounds import MAX_ID_BYTES
+    from evo_agents.kg.text import bounded
+
+    title = " ".join(f"word{i}" for i in range(3000))
+    long = title.replace(" ", "-")
+    fragments = [
+        {"anchor": long, "level": 1, "title": title, "text": f"# {title}\n\nBody.\n\n", "span": "lines 1-4"},
+        {
+            "anchor": "child",
+            "level": 2,
+            "title": "Child",
+            "parent": long,
+            "text": "## Child\n\nMore.\n",
+            "span": "lines 5-7",
+        },
+    ]
+    laptop = Machine(tmp_path, "laptop")
+    text = f"# {title}\n\nBody.\n\n## Child\n\nMore.\n"
+    laptop.sync("docs", {"key": "draft", "text": text, "rev": "1", "fragments": fragments}, doc("guide", "Fine."))
+    assert push(hub, laptop).ok
+    found, _ = build(hub, caplog)
+    assert found["nodes"] > 0
+    ids = {row[0] for row in read_back(hub.db, project_id(hub)).nodes}
+    short = f"docs:doc:draft#{bounded(long)}"
+    assert short in ids and "docs:doc:draft#child" in ids
+    assert max(len(i.encode()) for i in ids) <= MAX_ID_BYTES

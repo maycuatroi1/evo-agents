@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import hashlib
 import re
 
+MAX_SLUG = 200  # characters of a heading slug; a longer one keeps its start and a hash of the whole (``bounded``)
 _HEADING = re.compile(r"^(#{1,6})[ \t]+(.+?)[ \t]*#*[ \t]*$")
 _FENCE = re.compile(r"^[ \t]{0,3}(`{3,}|~{3,})")
 
@@ -17,7 +19,17 @@ def slugify(title: str) -> str:
             out.append(ch)
         elif ch.isspace():
             out.append("-")
-    return "".join(out) or "section"
+    return bounded("".join(out) or "section")
+
+
+def bounded(slug: str) -> str:
+    """``slug`` when it has at most ``MAX_SLUG`` characters, else its start and 12 hex digits of its hash. A heading
+    that swallowed a whole page (a draft pasted into one ``<h1>``) still makes an anchor, and so a section node id, that
+    a key of the hub's tables can hold; the hash keeps two such headings apart."""
+    if len(slug) <= MAX_SLUG:
+        return slug
+    digest = hashlib.sha256(slug.encode()).hexdigest()[:12]
+    return slug[: MAX_SLUG - len(digest) - 1].rstrip("-") + "-" + digest
 
 
 def split_markdown(text: str) -> list[dict]:
