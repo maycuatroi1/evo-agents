@@ -45,6 +45,7 @@ import uuid
 from collections import deque
 
 from evo_agents import __version__
+from evo_agents.kg.call_timing import phase
 from evo_agents.kg.freshness import Links
 from evo_agents.kg.refs import UnknownArgument, named_by, readable
 from evo_agents.kg.serve_impact import KgImpact
@@ -85,7 +86,8 @@ class Session(SessionView):
             if name not in self.tools:
                 raise ToolError(f"unknown tool {name!r}")
             tool = self.tools[name](self)
-            text, data = tool.run(**tool.prepare(args or {}))
+            with phase("tool"):
+                text, data = tool.run(**tool.prepare(args or {}))
         except (ToolError, UnknownArgument) as exc:
             return error_result(str(exc))
         except (TypeError, ValueError, OverflowError) as exc:
@@ -97,7 +99,8 @@ class Session(SessionView):
                 store.close()
             self._opened = None
             self.visibility = self.visibility.asking()
-        return self._envelope(text, data, tool.held())
+        with phase("envelope"):
+            return self._envelope(text, data, tool.held())
 
     def answer(self, name: str, **args) -> tuple[str, dict]:
         """The text and structured result of the tool ``name`` with ``args`` as it takes them, without the envelope

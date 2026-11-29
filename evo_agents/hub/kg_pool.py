@@ -10,9 +10,12 @@ import asyncio
 import contextvars
 import functools
 import os
+import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from typing import ParamSpec, TypeVar
+
+from evo_agents.kg import call_timing
 
 P = ParamSpec("P")
 T = TypeVar("T")
@@ -22,6 +25,28 @@ POOL = ThreadPoolExecutor(max_workers=WORKERS, thread_name_prefix="hub-kg")
 
 
 async def run(func: Callable[P, T], /, *args: P.args, **kwargs: P.kwargs) -> T:
-    """``func(*args, **kwargs)`` on the kg pool, in a copy of the current context."""
-    call = functools.partial(contextvars.copy_context().run, func, *args, **kwargs)
-    return await asyncio.get_running_loop().run_in_executor(POOL, call)
+    """``func(*args, **kwargs)`` on the kg pool, in a copy of the current context. Within a call's timing
+    (``evo_agents.kg.call_timing``) it records the wait for a thread (``queue``), the time on it (``thread``) and the
+    wait for the loop to take the answer back (``resume``)."""
+    timed = call_timing.current()
+    if timed is None:
+        call = functools.partial(contextvars.copy_context().run, func, *args, **kwargs)
+        return await asyncio.get_running_loop().run_in_executor(POOL, call)
+    submitted = time.perf_counter()
+    ended = submitted
+
+    def on_thread() -> T:
+        nonlocal ended
+        began = time.perf_counter()
+        timed.add("queue", began - submitted)
+        try:
+            return func(*args, **kwargs)
+        finally:
+            ended = time.perf_counter()
+            timed.add("thread", ended - began)
+
+    try:
+        return await asyncio.get_running_loop().run_in_executor(POOL, contextvars.copy_context().run, on_thread)
+    finally:
+        if ended > submitted:
+            timed.add("resume", time.perf_counter() - ended)

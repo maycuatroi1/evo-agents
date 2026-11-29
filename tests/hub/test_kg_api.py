@@ -437,3 +437,29 @@ def test_a_project_without_a_build(hub):
     for path in ("node", "neighbourhood"):
         response = get(hub, "wendy", f"/v1/kg/{EMPTY}/{path}", id=RUNBOOK)
         assert response.status_code == 404 and "has no graph on the hub yet" in response.json()["message"]
+
+
+def test_a_kg_call_through_the_route_says_where_its_time_went(hub):
+    """kg-hub-serve-latency a1: kg_search, kg_context and kg_impact name the time of each phase in the API process, in
+    their structuredContent and in the Server-Timing header, the pool's queue, the search and the packing apart."""
+    calls = {
+        "kg_search": ({"query": "runbook"}, {"search"}),
+        "kg_context": ({"query": "runbook"}, {"search", "walk"}),
+        "kg_impact": ({"id": RUNBOOK}, {"walk"}),
+    }
+    every = {"pre", "db", "db_access", "db_graphs", "db_audience", "policy", "snapshot", "queue", "thread", "resume"}
+    for name, (arguments, own) in calls.items():
+        response = hub.client.post(
+            f"/v1/kg/{PROJECT}/tools/{name}", json={"arguments": arguments, "sink": AGENT}, headers=hub.wendy
+        )
+        assert response.status_code == 200, response.text
+        result = response.json()
+        assert not result.get("isError"), result
+        timing = result["structuredContent"]["timing_ms"]
+        wanted = every | own | {"tool", "pack", "envelope", "total"}
+        assert wanted <= set(timing), (name, sorted(wanted - set(timing)))
+        assert all(isinstance(v, int | float) and v >= 0 for v in timing.values()), timing
+        assert timing["total"] >= timing["thread"] >= timing["tool"] >= timing["pack"]
+        header = dict(part.strip().split(";dur=") for part in response.headers["Server-Timing"].split(","))
+        assert wanted | {"serialise"} <= set(header), (name, header)
+        assert float(header["total"]) >= timing["total"]

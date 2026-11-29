@@ -119,6 +119,7 @@ from evo_agents.hub.server.security import (
     LOGIN_HINT,
     Principal,
 )
+from evo_agents.kg import call_timing
 from evo_agents.kg.serve import Session, error_result, for_model, wants_data
 from evo_agents.kg.serve_tool import Answered
 from evo_agents.schema import errors, validate
@@ -319,9 +320,11 @@ class HubMcp(MCPServer):
         scope = caller.user.scope
         # an agent's search may explore the ranking (evo_agents.kg.explore); the loop's lookups never do
         explore = name == "kg_search" and (scope is None or scope.kind not in runs.CURATOR_KINDS)
-        return await kg.tool_result(
-            self.hub.state, caller.user, caller.project, name, arguments, caller.sink, explore=explore
-        )
+        with call_timing.timing() as timed:  # the phases reach a client that asks for the data (DATA_META)
+            result = await kg.tool_result(
+                self.hub.state, caller.user, caller.project, name, arguments, caller.sink, explore=explore
+            )
+            return call_timing.attach(result, timed)
 
     # Projects
 

@@ -66,6 +66,7 @@ import asyncio
 import logging
 import os
 import tempfile
+import time
 import uuid
 from pathlib import Path
 from typing import Annotated, Any, Literal
@@ -117,6 +118,7 @@ from evo_agents.hub.server.kg.service.tools import unknown_refs as unknown_refs
 from evo_agents.hub.server.kg.service.tools import visible_nodes as visible_nodes
 from evo_agents.hub.server.kg_audience import reader_audience as reader_audience
 from evo_agents.hub.server.security import CurrentUser
+from evo_agents.kg import call_timing
 from evo_agents.schema.policy import Label, Policy
 
 log = logging.getLogger(__name__)
@@ -334,6 +336,17 @@ async def call_tool(
     body: ToolCall,
     user: CurrentUser,
 ):
-    """One kg_* tool of ``evo-agents kg serve``, answered from the project's latest successful build."""
+    """One kg_* tool of ``evo-agents kg serve``, answered from the project's latest successful build, with the time
+    each phase of it took in its structuredContent (``timing_ms``) and the Server-Timing header
+    (``evo_agents.kg.call_timing``)."""
     sink = kg_run_access.sink(user, body.sink)  # a KG run's token reads as the agents do, whatever it names
-    return JSONResponse(await tool_result(request.app.state, user, project, tool, body.arguments, sink))
+    started = getattr(request.state, "started", None)
+    with call_timing.timing(started) as timed:
+        if started is not None:
+            timed.add("pre", time.perf_counter() - started)
+        result = await tool_result(request.app.state, user, project, tool, body.arguments, sink)
+        result = call_timing.attach(result, timed)
+    began = time.perf_counter()
+    response = JSONResponse(result)
+    response.headers["Server-Timing"] = timed.header(serialise=round((time.perf_counter() - began) * 1000, 3))
+    return response

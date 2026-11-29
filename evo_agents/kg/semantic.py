@@ -41,6 +41,7 @@ from pathlib import Path
 from typing import Protocol
 
 from evo_agents.kg import search as text_search
+from evo_agents.kg.call_timing import phase
 from evo_agents.kg.protocol import canonical_json, sha256
 
 MODES = ("off", "index", "on")
@@ -606,6 +607,7 @@ def query_vector(store, query: str, want: bool | None):
     if found is None or want is False or (want is None and found.mode != "on") or not query.strip():
         return None
     try:
-        return embedder(found.model).query(query_text(query))
+        with phase("embed"):  # the model's run on the query, its first load in the process included
+            return embedder(found.model).query(query_text(query))
     except SemanticUnavailable:
         return None

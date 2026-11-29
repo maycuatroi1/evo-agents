@@ -8,6 +8,7 @@ from collections import Counter
 
 from evo_agents.kg import locate, ppr, semantic
 from evo_agents.kg import rank as learned
+from evo_agents.kg.call_timing import phase
 from evo_agents.kg.explore import MARK, POOL
 from evo_agents.kg.refs import readable
 from evo_agents.kg.search import (
@@ -62,16 +63,19 @@ class KgSearch(Tool):
         repo = repo.strip() if isinstance(repo, str) and repo.strip() else None
         if self.session.plain:
             return self._plain_search(store, query, kinds, limit)
-        hits = self._search_hits(store, query, kinds, limit, repo)
-        stood: dict[str, list[str]] = {}  # a source document -> the matched entities it stands for
-        if not kinds:  # an entity gives its place to the documents that mention it (search.through_entities)
-            hits, stood = through_entities(
-                store, hits, self.visibility, store.tuning.entity_code, query, store.tuning.entity_words
-            )
-            hits = [n for n in hits if in_repo(n, repo)]
-        results, via = with_mentions(
-            store, [n for n in hits if not kinds or n["kind"] in kinds], limit, self.visibility, kinds
-        )
+        with phase("search"):
+            hits = self._search_hits(store, query, kinds, limit, repo)
+            stood: dict[str, list[str]] = {}  # a source document -> the matched entities it stands for
+            if not kinds:  # an entity gives its place to the documents that mention it (search.through_entities)
+                with phase("entities"):
+                    hits, stood = through_entities(
+                        store, hits, self.visibility, store.tuning.entity_code, query, store.tuning.entity_words
+                    )
+                hits = [n for n in hits if in_repo(n, repo)]
+            with phase("mentions"):
+                results, via = with_mentions(
+                    store, [n for n in hits if not kinds or n["kind"] in kinds], limit, self.visibility, kinds
+                )
         if repo:  # what a hit mentions may be of another repo
             results = [n for n in results if in_repo(n, repo)]
             via = {nid: reached for nid, reached in via.items() if any(n["id"] == nid for n in results)}
@@ -142,10 +146,11 @@ class KgSearch(Tool):
             query, limit=max(limit * 4, 30), deprecated=self.visibility.deprecated, vector=vector
         )
         walk = ppr.of(store.tuning.walk, store.tuning.entity_code)
-        if walk is not None:  # the project's walk ranks in place of locate's reading (evo_agents.kg.ppr)
-            ids = ppr.order(store, scored, walk, self.visibility)
-        else:
-            ids = locate.arrange(store, query, scored, ranker=learned.ranker_for(self.session.rank), limit=limit)
+        with phase("rank"):
+            if walk is not None:  # the project's walk ranks in place of locate's reading (evo_agents.kg.ppr)
+                ids = ppr.order(store, scored, walk, self.visibility)
+            else:
+                ids = locate.arrange(store, query, scored, ranker=learned.ranker_for(self.session.rank), limit=limit)
         if ids is None:
             return [i for i, _ in scored][: limit * 12]  # as many as store.search read before
         return ids[: max(limit * 4, 40)]

@@ -1107,9 +1107,11 @@ def plain(result: dict) -> dict:
 
 def unnumbered(result: dict) -> dict:
     """``result`` without the number of the build it read, which the hub gives its snapshot and a build in memory
-    does not share (``tests.kg.built``): the rest of it is the same on the same build."""
+    does not share (``tests.kg.built``), and without the time the hub's call took (``call_timing``): the rest of it
+    is the same on the same build."""
     data = json.loads(json.dumps(result))
     (data.get("structuredContent") or {}).pop("build", None)
+    (data.get("structuredContent") or {}).pop("timing_ms", None)
     for part in data.get("content") or []:
         if isinstance(part.get("text"), str):
             part["text"] = unnumbered_text(part["text"])

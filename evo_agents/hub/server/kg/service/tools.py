@@ -22,6 +22,7 @@ from evo_agents.hub.server.kg_audience import reader_audience
 from evo_agents.hub.server.projects import ProjectAccess, project_access
 from evo_agents.hub.server.security import Principal
 from evo_agents.hub.server.systems.service import traces as system_traces
+from evo_agents.kg.call_timing import phase
 from evo_agents.kg.graph_scope import DEFAULT_GRAPH
 from evo_agents.kg.pacing import pacing
 from evo_agents.kg.serve_view import ToolError
@@ -118,29 +119,35 @@ async def tool_result(
     403 without a grant on it, 503 when no graph can be fetched, 502 for an artifact whose bytes are not the build's.
     A read across projects (``agent_reads``) passes ``narrow``, which lowers the ceiling to what the run's project
     lets in (``cross_labels``), and ``whole`` for the data alone, uncut and not reranked (``kg_graph.WholeSession``)."""
-    async with UnitOfWork(state.engine) as conn:
-        access = await project_access(conn, user, project)
-        member(access)
-        graphs = await built_graphs(conn, access.project_id, GRAPHS_TRIED)
-        why = None if graphs else await no_graph_reason(conn, access.project_id, project)
-        if graphs and audience is None:
-            audience = await reader_audience(conn, user)
-        tuning = await kg_settings.read(conn, access.project_id) if graphs else None
-        named = await named_graph(conn, access.project_id, arguments) if graphs else {}
-        run_id = user.acts_for_run
-        if (
-            graphs
-            and named == {}
-            and narrow is None
-            and run_id is not None
-            and isinstance(arguments, dict)
-            and not _names_graph(arguments)
-            and takes_graph(tool)
-        ):
-            default = await system_traces.default_graph(conn, run_id, access.project_id)
-            if default is not None:  # the graphs its agent uses in its system (uses_kg)
-                arguments, named = {**arguments, "graph": default[0]}, {default[0]: default[1]}
-    arguments, branch = await on_branch(state, access.project_id, arguments) if graphs else (arguments, None)
+    with phase("db"):
+        async with UnitOfWork(state.engine) as conn:
+            with phase("db_access"):
+                access = await project_access(conn, user, project)
+                member(access)
+            with phase("db_graphs"):
+                graphs = await built_graphs(conn, access.project_id, GRAPHS_TRIED)
+                why = None if graphs else await no_graph_reason(conn, access.project_id, project)
+            if graphs and audience is None:
+                with phase("db_audience"):
+                    audience = await reader_audience(conn, user)
+            with phase("db_settings"):
+                tuning = await kg_settings.read(conn, access.project_id) if graphs else None
+                named = await named_graph(conn, access.project_id, arguments) if graphs else {}
+                run_id = user.acts_for_run
+                if (
+                    graphs
+                    and named == {}
+                    and narrow is None
+                    and run_id is not None
+                    and isinstance(arguments, dict)
+                    and not _names_graph(arguments)
+                    and takes_graph(tool)
+                ):
+                    default = await system_traces.default_graph(conn, run_id, access.project_id)
+                    if default is not None:  # the graphs its agent uses in its system (uses_kg)
+                        arguments, named = {**arguments, "graph": default[0]}, {default[0]: default[1]}
+    with phase("branch"):
+        arguments, branch = await on_branch(state, access.project_id, arguments) if graphs else (arguments, None)
     if not graphs:
         return {"content": [{"type": "text", "text": f"error: {why}"}], "isError": True}
     if named is None:
@@ -153,13 +160,15 @@ async def tool_result(
         return {"content": [{"type": "text", "text": branch}], "isError": True}
     rules = access.rules
     assert audience is not None  # read above, as there are graphs
-    ceiling = rules.ceiling(access.max_level, read_sink(access, sink), audience)
-    if narrow is not None:
-        ceiling = narrow(ceiling)
-    if branch is not None:
-        snapshot = branch.view(ceiling.audience if ceiling is not None else frozenset()), graphs[0]
-    else:
-        snapshot = await snapshot_view(state, access.project_id, graphs, ceiling)
+    with phase("policy"):
+        ceiling = rules.ceiling(access.max_level, read_sink(access, sink), audience)
+        if narrow is not None:
+            ceiling = narrow(ceiling)
+    with phase("snapshot"):
+        if branch is not None:
+            snapshot = branch.view(ceiling.audience if ceiling is not None else frozenset()), graphs[0]
+        else:
+            snapshot = await snapshot_view(state, access.project_id, graphs, ceiling)
     try:
         with pacing(busy=requests_waiting):
             result = await kg_pool.run(
@@ -182,18 +191,21 @@ async def tool_result(
     except GraphUnavailable as exc:
         raise HTTPException(503, str(exc)) from None
     if run_id is not None and narrow is None:
-        async with UnitOfWork(state.engine) as conn:
-            graph = arguments.get("graph") if isinstance(arguments, dict) else None
-            await system_traces.record_kg(conn, run_id, tool, graph if isinstance(graph, str) else None, result)
+        with phase("trace"):
+            async with UnitOfWork(state.engine) as conn:
+                graph = arguments.get("graph") if isinstance(arguments, dict) else None
+                await system_traces.record_kg(conn, run_id, tool, graph if isinstance(graph, str) else None, result)
     if whole:
         return result
     if tool == "kg_search" and isinstance(arguments.get("query"), str):
-        result = await rankers.rerank_kg(state, access, arguments["query"], result)  # plugins' rankers (their point)
+        with phase("rerank"):
+            result = await rankers.rerank_kg(state, access, arguments["query"], result)  # plugins' rankers
     scope = user.scope
     shown = run_audience.revealed(result) if scope is not None else frozenset()
     if scope is not None and shown:  # noted before the result goes back, so a memory the agent writes after reading
-        async with UnitOfWork(state.engine) as conn:  # it carries it
-            await run_audience.note(conn, scope.run_id, shown)
+        with phase("note"):  # it carries it
+            async with UnitOfWork(state.engine) as conn:
+                await run_audience.note(conn, scope.run_id, shown)
     return result
 
 
