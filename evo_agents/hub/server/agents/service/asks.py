@@ -36,6 +36,16 @@ run that really ends answers each ask that reached it. A run lost is no end: its
 its chain goes back through ``parent_run_id``, and the run lost answers nothing (``chats.service.runs.chat_run_moved``), since its
 worker may come back for it (``run_reattach``), which cancels that attempt and has the run go on with its waits open. A wait answered already, by its time or by a person, is left as it is.
 Waits that close a cycle, two runs each waiting on the other's end, are broken by the reaper (``wait_cycles``).
+
+The agent that took handed work records its outcome before its final answer (``evo-agents worker agent answer
+--outcome met|not_met [--left TEXT]``, POST /v1/worker/runs/{run}/agent/answer, or the hub runtime's ``agent_answer``
+tool; ``record_answer``): met or not_met, the words of the entry agent's ``work set --outcome``, with what is still to
+do. It is kept on the row of the brief of the run the work was handed to (``repository.handed``: the newest run of the
+session that an ask, a reassignment or an agent's mention made), so a run that goes on in that session records it
+for the same work; 409 for a session no agent handed work. ``delegated_answer`` then opens with the line
+``Outcome: not_met; left: ...``, and the work card shows it beside the run's status (``work_status``). What is left is
+text of the project asked, so it passes ``withheld_answer`` as the answer does: the outcome is said, what is left is
+not.
 """
 
 from __future__ import annotations
@@ -53,7 +63,10 @@ from evo_agents.hub.server.agents.models.asks import (
     ANSWER_IN_THREAD,
     CHAIN_MOST,
     LAST_REPLY_SCAN,
+    NOT_HANDED,
     THREAD_CUT_MARK,
+    AgentAnswered,
+    AgentAnswerIn,
     AgentAsked,
     AgentAskIn,
     Answer,
@@ -62,7 +75,7 @@ from evo_agents.hub.server.agents.repository import asks as repository
 from evo_agents.hub.server.agents.repository.tasking import project_role
 from evo_agents.hub.server.agents.service import tasking as agent_tasking
 from evo_agents.hub.server.base.auditor import Auditor
-from evo_agents.hub.server.base.errors import Unprocessable
+from evo_agents.hub.server.base.errors import Conflict, Unprocessable
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.chats.service.agents import AgentRun, agent_run
 from evo_agents.hub.server.chats.service.posting import insert_message
@@ -100,14 +113,17 @@ async def _refusal(conn: AsyncConnection, run: AgentRun, target: Profile | None,
 
 def question_text(run: AgentRun, project: str, target: Profile, text: str, brief: dict | None = None) -> str:
     """The message that asks agent ``target`` in the origin's direct chat with it: what the asking agent wrote, its
-    brief when it gave one (``system_context.brief_text``), and what its answer should hold."""
+    brief when it gave one (``system_context.brief_text``), what its answer should hold, and how to record its
+    outcome."""
     shown = system_context.brief_text(brief)
     asked = (
         f"@{target.handle}, @{run.profile.handle} of project {project} asks this for {run.principal.login} (run "
         f"#{run.run_id}):\n\n{text.strip()}\n\n"
         + (f"{shown}\n\n" if shown else "")
         + "Your last message of this turn is the answer it gets: what you found or did, the files, outputs and branch "
-        "of your work, and the knowledge graph nodes it rests on (repo:path or repo:path::Symbol)."
+        "of your work, and the knowledge graph nodes it rests on (repo:path or repo:path::Symbol). Before it, record "
+        f"whether you met what is asked: `{system_context.ANSWER_COMMAND} --outcome met`, or `--outcome not_met --left "
+        "TEXT` naming what is still to do."
     )
     return runs.clip(asked, chats.MAX_MESSAGE_BYTES)
 
@@ -293,15 +309,34 @@ async def withheld_from(conn: AsyncConnection, run_id: int, project_id: int) -> 
     return gate.why(await kg_labels.run_label(conn, run_id))
 
 
+def outcome_line(outcome: str | None, left: str | None) -> str | None:
+    """The line that opens an answer with its recorded outcome: ``Outcome: not_met; left: ...``; None for none."""
+    if outcome is None:
+        return None
+    return f"Outcome: {outcome}" + (f"; left: {left}" if left else "")
+
+
+async def handed_outcome(conn: AsyncConnection, run_id: int) -> tuple[str | None, str | None]:
+    """(outcome, left) the agent of run ``run_id`` recorded of the work handed its session; (None, None) for none."""
+    handed = await repository.handed(conn, await _chain(conn, run_id))
+    return (None, None) if handed is None else await repository.outcome(conn, handed)
+
+
 async def delegated_answer(conn: AsyncConnection, run_id: int, state: str, wait_id: int, handle: str) -> Answer:
     """What the asking run gets, and its thread shows, when run ``run_id`` of agent ``handle`` it asked ended in
-    ``state``: its answer and the refs of its work, or why it gave none. The one place where text crosses from the
+    ``state``: its answer, opened by the outcome its agent recorded (``outcome_line``), and the refs of its work, or why
+    it gave none. The one place where text crosses from the
     project asked to the asking run's, so the one that checks it (``withheld_answer``): an answer the asking run's
     project does not let in is left out whole, its refs and its failure too, and both say why."""
     row = await repository.run_end(conn, run_id)
     why = await withheld_answer(conn, run_id, wait_id)
+    outcome, left = await handed_outcome(conn, run_id) if state == "done" else (None, None)
     if why is not None:
-        said = f"run #{run_id} of @{handle}, which you asked, ended {state}, and the hub withheld what it said: {why}"
+        recorded = f" with outcome {outcome}" if outcome else ""  # what it left is its text: withheld
+        said = (
+            f"run #{run_id} of @{handle}, which you asked, ended {state}{recorded}, and the hub withheld what it said: "
+            f"{why}"
+        )
         agent = f"Decision #{wait_id} (wait) woke: {said}. Say so in your reply; asking again gets the same."
         thread = f"@{handle} ended run #{run_id} {state}; its answer was withheld from this run: {why}"
         return Answer(runs.clip(agent, runs.MAX_ANSWER_BYTES), runs.clip(thread, ANSWER_IN_THREAD))
@@ -313,7 +348,9 @@ async def delegated_answer(conn: AsyncConnection, run_id: int, state: str, wait_
         thread = f"@{handle} gave no answer: run #{run_id} ended {state}: {why}"
         return Answer(runs.clip(agent, runs.MAX_ANSWER_BYTES), runs.clip(thread, ANSWER_IN_THREAD))
     reply = await last_reply(conn, run_id)
-    lines = [reply[1].strip() if reply else "(it wrote no message in its thread)"]
+    opening = outcome_line(outcome, left)
+    lines = [opening, ""] if opening else []
+    lines.append(reply[1].strip() if reply else "(it wrote no message in its thread)")
     refs = await _refs(conn, run_id, wait_id)
     lines += ["", *refs] if refs else []
     body = "\n".join(lines)
@@ -346,6 +383,35 @@ async def answer_asker(conn: AsyncConnection, run_id: int, state: str, handle: s
         log.info("asked agent answered", extra={"run_id": run_id, "decision_id": wait.id, "asker": asker})
         woke.append(asker)
     return woke[0] if woke else None
+
+
+# The outcome of handed work
+
+
+async def record_answer(conn: AsyncConnection, sealer, run: AgentRun, body: AgentAnswerIn) -> AgentAnswered:
+    """Record ``body``, the outcome of the work handed the session of chat run ``run``, on the run it was handed to
+    (see the module's docstring), masked as an ask is; 409 when no agent handed work to that session."""
+    handed = await repository.handed(conn, await _chain(conn, run.run_id))
+    if handed is None:
+        raise Conflict(NOT_HANDED.format(run=run.run_id))
+    left = None
+    if body.left is not None:
+        left = await mask_run(conn, sealer, run.run_id, await mask_values(conn, sealer, run.profile.id, body.left))
+    await repository.record_outcome(conn, handed, body.outcome, left)
+    from evo_agents.hub.server.work_cards import service as work_cards  # it reads asks through work_status
+
+    await work_cards.run_moved(conn, handed)
+    log.info("handed work answered", extra={"run_id": run.run_id, "handed": handed, "outcome": body.outcome})
+    return AgentAnswered(run_id=handed, outcome=body.outcome, left=left)
+
+
+async def answer(engine: AsyncEngine, sealer, user, run_id: int, body: AgentAnswerIn) -> AgentAnswered:
+    """``record_answer`` in chat run ``run_id`` the worker of ``user`` holds; 422 for a run of another kind."""
+    async with UnitOfWork(engine) as conn:
+        run = await agent_run(conn, user, run_id)
+        if run.kind != "chat":
+            raise Unprocessable(f"run {run_id} is a {run.kind} run: only a chat run's agent records an outcome")
+        return await record_answer(conn, sealer, run, body)
 
 
 # Forwarding

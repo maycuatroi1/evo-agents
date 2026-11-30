@@ -4969,7 +4969,10 @@
         "noAnswer": "No answer yet",
         "inThread": "Answered in its thread",
         "openThread": "Open thread",
-        "openThreadOf": "Open thread of @{agent}"
+        "openThreadOf": "Open thread of @{agent}",
+        "met": "Met",
+        "notMet": "Not met",
+        "left": "Left:"
       },
       "exception": {
         "title": "Orchestrator: {rule}",

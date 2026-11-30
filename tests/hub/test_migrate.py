@@ -6695,3 +6695,37 @@ def test_0272_gives_active_runs_the_time_of_their_last_event_and_going_back_drop
     move_to(hub_db, "0271", down=True)
     assert "last_event_at" not in columns(hub_db, "runs")
     assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0272") :]
+
+
+def test_0273_gives_ask_briefs_an_outcome_and_what_is_left(hub_db):
+    """0273 adds agent_ask_briefs.outcome (met or not_met) and outcome_left, NULL on the rows before it; going back
+    drops them."""
+    t = hub_tables
+    b = t.agent_ask_briefs
+    move_to(hub_db, "0271")
+    with live.connect(hub_db) as conn:
+        ids = seed(conn)
+        run = {
+            "project_id": ids["project"],
+            "kind": "judge",  # a run on no plan: the schema alone is under test
+            "dispatched_by": ids["user"],
+            "dispatched_via": "machine",
+            "requested_runtime": "claude-code",
+            "runtime": "claude-code",
+            "mode": "headless",
+            "approval": "auto",
+            "timeout_s": 600,
+            "repos": [{"repo": "lumen", "branch": "plan/report"}],
+        }
+        run_id = one(conn, insert(t.runs).values(run).returning(t.runs.c.id))
+        conn.execute(insert(b).values(run_id=run_id, brief={"goal": "find the key"}))
+    move_to(hub_db, "0273")
+    assert query(hub_db, select(b.c.outcome, b.c.outcome_left).where(b.c.run_id == run_id)) == [(None, None)]
+    with live.connect(hub_db) as conn, pytest.raises(errors.CheckViolation):
+        conn.execute(update(b).where(b.c.run_id == run_id).values(outcome="blocked"))
+    with live.connect(hub_db) as conn:
+        conn.execute(update(b).where(b.c.run_id == run_id).values(outcome="not_met", outcome_left="a credential"))
+    assert query(hub_db, select(b.c.outcome, b.c.outcome_left)) == [("not_met", "a credential")]
+    move_to(hub_db, "0271", down=True)
+    assert not {"outcome", "outcome_left"} & columns(hub_db, "agent_ask_briefs")
+    assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0271") + 1 :]

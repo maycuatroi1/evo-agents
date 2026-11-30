@@ -185,7 +185,7 @@ function SubTasks({ asks, chatId }: { asks: WorkAsk[]; chatId: number }) {
                     {ask.brief ? <p className="mt-0.5 line-clamp-2 text-xs whitespace-normal text-muted-foreground sm:hidden">{ask.brief}</p> : null}
                   </TableCell>
                   <TableCell className="align-top">
-                    <AskStatus status={ask.status} />
+                    <AskStatus status={ask.status} outcome={ask.outcome} />
                   </TableCell>
                   <TableCell className="max-w-[18rem] align-top whitespace-normal max-sm:hidden">
                     <span className="line-clamp-2 [overflow-wrap:anywhere]">{ask.brief ?? "-"}</span>

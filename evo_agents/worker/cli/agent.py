@@ -1,5 +1,6 @@
-"""``evo-agents worker agent ask|forward|read``: the agent of a chat run works with the agents and the knowledge of
-other projects (``evo_agents.hub.server.agents.service.asks``, ``evo_agents.hub.server.agents.service.reads``).
+"""``evo-agents worker agent ask|answer|forward|read``: the agent of a chat run works with the agents and the
+knowledge of other projects (``evo_agents.hub.server.agents.service.asks``,
+``evo_agents.hub.server.agents.service.reads``).
 
 - ``agent ask HANDLE TEXT`` asks agent HANDLE, of another project, for work or knowledge of its project
   (``chat_runs.ASK_COMMAND``; POST /v1/worker/runs/{id}/agent/asks). The hub queues the run of HANDLE for the person at
@@ -11,6 +12,10 @@ other projects (``evo_agents.hub.server.agents.service.asks``, ``evo_agents.hub.
   hub refuses without one. ``--priority`` (runs.PRIORITIES, medium unless given) is the priority of the run asked: a
   worker claims its queued runs by it, and a run asked of an agent whose nodes are all busy waits in that queue for a
   free slot.
+- ``agent answer --outcome met|not_met [--left TEXT]`` records, before the final answer, the outcome of the work an
+  ask, a mention or a reassignment handed this run's session, with what is still to do when it is not met (POST
+  /v1/worker/runs/{id}/agent/answer): the answer the asking run gets opens with it, and the work card shows it. The hub
+  refuses it in a session no agent handed work.
 - ``agent forward --run RUN`` posts the last answer of run RUN, of the same trace, verbatim into this run's thread
   (POST /v1/worker/runs/{id}/agent/forwards).
 - ``agent read PROJECT TOOL [TEXT]`` reads the knowledge graph or the memories of another project that the person at
@@ -39,6 +44,8 @@ from evo_agents.worker.home import WorkerStateError
 from evo_agents.worker.run_decisions import note_decision
 
 ROUTE = "agent/asks"
+ANSWER_ROUTE = "agent/answer"
+OUTCOMES = ("met", "not_met")  # evo_agents.hub.server.work_status.OUTCOMES
 FORWARD_ROUTE = "agent/forwards"
 READ_ROUTE = "agent/reads"
 BRIEF = (
@@ -181,6 +188,42 @@ class AgentAsk(AgentCommand):
         return chat_failed(exc)
 
 
+def answer_payload(args) -> dict:
+    """The body of ``agent answer``: the outcome, and what is left when given."""
+    return {"outcome": args.outcome, **({"left": args.left} if args.left else {})}
+
+
+class AgentAnswer(AgentCommand):
+    name = "answer"
+    words = "agent answer"
+    help = "record the outcome of the work another agent handed you, before your final answer"
+    kinds = None  # any run's agent reaches it; ``chat_only`` refuses another kind than chat
+    parser_options = {
+        "description": "When an ask, a mention or a reassignment of another agent handed this session its work: before "
+        "the final answer, record whether it met what was asked (met or not_met), with --left naming what is still to "
+        "do when not met. The answer the asking run gets opens with it, and the work card shows it."
+    }
+    arguments = (
+        Arg("--outcome", choices=OUTCOMES, required=True, help="whether the work met what was asked: met or not_met"),
+        Arg("--left", metavar="TEXT", help="what is still to do when it is not met"),
+    )
+
+    def run(self, ctx: AgentRunContext) -> Result:
+        chat_only(ctx, "records the outcome of handed work")
+        answered = ctx.in_chats(ANSWER_ROUTE, answer_payload(ctx.args))
+        left = f"; left: {answered['left']}" if answered.get("left") else ""
+        return Result(
+            answered,
+            Text(
+                f"Recorded outcome {answered.get('outcome')}{left} on run #{answered.get('run_id')}: now give your "
+                "final answer."
+            ),
+        )
+
+    def failed(self, exc: Exception) -> int | None:
+        return chat_failed(exc)
+
+
 class AgentForward(AgentCommand):
     name = "forward"
     words = "agent forward"
@@ -248,10 +291,11 @@ class AgentRead(AgentCommand):
 
 
 AGENT_ASK = AgentAsk()
+AGENT_ANSWER = AgentAnswer()
 AGENT_FORWARD = AgentForward()
 AGENT_READ = AgentRead()
 AGENT = Group(
     "agent",
-    "inside a chat run: ask an agent of another project, or read that project",
-    [AGENT_ASK, AGENT_FORWARD, AGENT_READ],
+    "inside a chat run: ask an agent of another project, record the outcome of handed work, or read that project",
+    [AGENT_ASK, AGENT_ANSWER, AGENT_FORWARD, AGENT_READ],
 )
