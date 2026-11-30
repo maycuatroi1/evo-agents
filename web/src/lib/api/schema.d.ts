@@ -1342,7 +1342,9 @@ export interface paths {
         put?: never;
         /**
          * Call Tool
-         * @description One kg_* tool of ``evo-agents kg serve``, answered from the project's latest successful build.
+         * @description One kg_* tool of ``evo-agents kg serve``, answered from the project's latest successful build, with the time
+         *     each phase of it took in its structuredContent (``timing_ms``) and the Server-Timing header
+         *     (``evo_agents.kg.call_timing``).
          */
         post: operations["call_tool_v1_kg__project__tools__tool__post"];
         delete?: never;
@@ -4063,6 +4065,46 @@ export interface paths {
         get: operations["count_notifications_v1_me_notifications_count_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/notifications/attention": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Attention Notifications
+         * @description How many decisions need the caller now: those that block a run, and those opened after ``since``.
+         */
+        get: operations["attention_notifications_v1_me_notifications_attention_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/notifications/unread": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Unread Notifications
+         * @description Mark notifications of the caller read before unread again, so they stand out in the Inbox and the bell.
+         */
+        post: operations["unread_notifications_v1_me_notifications_unread_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -16714,6 +16756,14 @@ export interface components {
             size: number;
             /** Sha256 */
             sha256: string;
+        };
+        /** Attention */
+        Attention: {
+            /**
+             * Count
+             * @description decisions that block a run (waiting or parked for the answer) or were opened after `since`: the number the tab title, the favicon and the app badge show
+             */
+            count: number;
         };
         /** AudienceChange */
         AudienceChange: {
@@ -50799,6 +50849,27 @@ export interface components {
              */
             if_revision?: number | null;
         };
+        /** UnreadRequest */
+        UnreadRequest: {
+            /**
+             * Ids
+             * @description the notifications to mark unread again
+             */
+            ids: number[];
+        };
+        /** UnreadResult */
+        UnreadResult: {
+            /**
+             * Marked
+             * @description notifications this request marked unread
+             */
+            marked: number;
+            /**
+             * Unread
+             * @description notifications unread now
+             */
+            unread: number;
+        };
         /**
          * UpdateNowReport
          * @description Where the daemon stands with its owner's Update now (update_now of the heartbeat answer).
@@ -67818,6 +67889,89 @@ export interface operations {
             };
             /** @description Unauthorized */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    attention_notifications_v1_me_notifications_attention_get: {
+        parameters: {
+            query?: {
+                /** @description the last time the caller opened the Inbox: decisions opened after it count */
+                since?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Attention"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unread_notifications_v1_me_notifications_unread_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UnreadRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnreadResult"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

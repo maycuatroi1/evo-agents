@@ -233,6 +233,12 @@ export async function markNotificationsRead(api: ApiClient, target: { ids: numbe
   return call(api.POST("/v1/me/notifications/read", { body, headers }));
 }
 
+/** Mark notifications read before unread again, with the session's CSRF header. */
+export async function markNotificationsUnread(api: ApiClient, ids: number[]) {
+  const headers = await csrfHeaders(api);
+  return call(api.POST("/v1/me/notifications/unread", { body: { ids }, headers }));
+}
+
 /** Answer a decision of a run the member dispatched: an option, words of their own, or both. */
 export async function answerDecision(api: ApiClient, project: string, id: number, body: AnswerRequest): Promise<Decision> {
   const headers = await csrfHeaders(api);

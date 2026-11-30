@@ -11,6 +11,7 @@ import { AppSidebar } from "./app-sidebar";
 import { parseNavGroups } from "./nav";
 import { ShortcutsProvider } from "./shortcuts";
 import { SiteHeader } from "./site-header";
+import { useAttentionBadge } from "./use-attention-badge";
 
 type Props = {
   sidebarOpen: boolean;
@@ -29,6 +30,7 @@ type Props = {
 export function AppShell({ sidebarOpen, navGroups, children }: Props) {
   const t = useTranslations("app");
   const home = usePathname() === "/";
+  useAttentionBadge();
   return (
     <SidebarProvider defaultOpen={sidebarOpen} sheet={home}>
       {/* Outside the palette's provider: the palette lists the shortcuts dialog and the keys of its items. */}

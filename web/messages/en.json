@@ -8092,6 +8092,8 @@
       "openPluginNotice": "Open",
       "markRead": "Mark as read",
       "markReadLabel": "Mark as read: {title}",
+      "markUnread": "Mark unread",
+      "markUnreadLabel": "Mark unread: {title}",
       "showMore": "Show all",
       "showLess": "Show less",
       "repo": "Repo",
@@ -8244,6 +8246,8 @@
     },
     "markedOne": "Notification marked as read",
     "markFailed": "Couldn't mark as read",
+    "markedUnread": "Notification marked unread",
+    "markUnreadFailed": "Couldn't mark unread",
     "openProposals": "{count, plural, one {# proposal waits for an answer} other {# proposals wait for an answer}}",
     "proposal": {
       "title": "Proposal #{id}",
@@ -13221,6 +13225,13 @@
         "sameTime": "Quiet hours end at another time than they start.",
         "timeZone": "Enter an IANA time zone, such as Asia/Tokyo."
       }
+    },
+    "tabCount": {
+      "title": "This browser's tab",
+      "label": "Show count in browser tab",
+      "hint": "Puts the number of decisions that need you in the tab's title, on its icon and on the app badge. Decisions that block a run, or that came after you last opened the Inbox, count; the bell keeps the whole backlog.",
+      "on": "Count shown in the browser tab",
+      "off": "Count hidden from the browser tab"
     },
     "privacy": {
       "title": "Lock screen",

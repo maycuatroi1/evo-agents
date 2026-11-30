@@ -14,6 +14,7 @@ import { type DevicesState, DevicesCard } from "./devices-card";
 import { LockScreenCard, NoticesCard } from "./privacy-card";
 import { ScheduleCard } from "./schedule-card";
 import { type ConfigState, ThisBrowser } from "./this-browser";
+import { TabCountCard } from "./tab-count-card";
 import { TiersCard } from "./tiers-card";
 
 function PageSkeleton() {
@@ -55,6 +56,7 @@ function Settings({ settings, config, devices }: { settings: NotificationSetting
       <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-6">
         <ScheduleCard settings={settings} className="order-3 lg:order-none" />
         <LockScreenCard settings={settings} className="order-4 lg:order-none" />
+        <TabCountCard className="order-4 lg:order-none" />
         <NoticesCard settings={settings} className="order-6 lg:order-none" />
       </div>
     </div>

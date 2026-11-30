@@ -8092,6 +8092,8 @@
       "openPluginNotice": "Mở",
       "markRead": "Đánh dấu đã đọc",
       "markReadLabel": "Đánh dấu đã đọc: {title}",
+      "markUnread": "Đánh dấu chưa đọc",
+      "markUnreadLabel": "Đánh dấu chưa đọc: {title}",
       "showMore": "Xem toàn bộ",
       "showLess": "Thu gọn",
       "repo": "Repo",
@@ -8244,6 +8246,8 @@
     },
     "markedOne": "Đã đánh dấu thông báo là đã đọc",
     "markFailed": "Không đánh dấu đã đọc được",
+    "markedUnread": "Đã đánh dấu thông báo là chưa đọc",
+    "markUnreadFailed": "Không đánh dấu chưa đọc được",
     "openProposals": "{count, plural, other {# đề xuất chờ trả lời}}",
     "proposal": {
       "title": "Đề xuất #{id}",
@@ -13221,6 +13225,13 @@
         "sameTime": "Giờ kết thúc phải khác giờ bắt đầu.",
         "timeZone": "Nhập múi giờ IANA, ví dụ Asia/Tokyo."
       }
+    },
+    "tabCount": {
+      "title": "Tab của trình duyệt này",
+      "label": "Hiện số trên tab trình duyệt",
+      "hint": "Đặt số việc cần bạn lên tiêu đề tab, biểu tượng tab và badge của ứng dụng. Chỉ tính decision đang chặn một run hoặc mở sau lần bạn mở Inbox gần nhất; chuông vẫn giữ tổng tồn đọng.",
+      "on": "Đã hiện số trên tab trình duyệt",
+      "off": "Đã ẩn số khỏi tab trình duyệt"
     },
     "privacy": {
       "title": "Màn hình khoá",

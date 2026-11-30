@@ -1,6 +1,7 @@
 "use client";
 
-import { ArrowRight, Check, ChevronDown, Filter, Layers } from "lucide-react";
+import { ArrowRight, Check, ChevronDown, Filter, Layers, MailOpen } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import { useFormatter, useTimeZone, useTranslations } from "next-intl";
@@ -60,7 +61,9 @@ function MarkRead({
   onClick,
   testId,
   reveal,
+  icon: Icon = Check,
 }: {
+  icon?: LucideIcon;
   label: string;
   busy: boolean;
   onClick: () => void;
@@ -81,7 +84,7 @@ function MarkRead({
       }}
       data-testid={testId}
     >
-      <Check aria-hidden="true" />
+      <Icon aria-hidden="true" />
     </Button>
   );
 }
@@ -109,12 +112,8 @@ function PhoneTime({ at }: { at: string }) {
 }
 
 function Chevron({ open }: { open: boolean }) {
-  return (
-    <ChevronDown
-      className={cn("hidden size-4 shrink-0 text-fg-subtle transition-transform duration-base motion-reduce:transition-none sm:block", open && "rotate-180")}
-      aria-hidden="true"
-    />
-  );
+  const turn = open && "rotate-180";
+  return <ChevronDown className={cn("hidden size-4 shrink-0 text-fg-subtle transition-transform duration-base motion-reduce:transition-none sm:block", turn)} aria-hidden="true" />;
 }
 
 export type RowProps = {
@@ -125,6 +124,7 @@ export type RowProps = {
   onOpenDecision: (id: number) => void;
   onOpenProposal?: (id: number) => void;
   onRead: (id: number) => void;
+  onUnread?: (id: number) => void;
   reading: boolean;
   /** A row inside a run's row, which names the project already. */
   nested?: boolean;
@@ -135,7 +135,7 @@ export type RowProps = {
  * of its reader opens by itself while unread (`opensByItself`). A decision or a proposal no longer open is a link to its
  * sheet, with its state as a pill.
  */
-export function NotificationRow({ notification, href, selected, onOpenDecision, onOpenProposal, onRead, reading, nested = false }: RowProps) {
+export function NotificationRow({ notification, href, selected, onOpenDecision, onOpenProposal, onRead, onUnread, reading, nested = false }: RowProps) {
   const t = useTranslations("inbox.item");
   const ids = useId();
   const unread = notification.read_at === null;
@@ -215,6 +215,15 @@ export function NotificationRow({ notification, href, selected, onOpenDecision, 
               onClick={() => onRead(notification.id)}
               testId="notification-mark-read"
               reveal="row"
+            />
+          ) : onUnread ? (
+            <MarkRead
+              label={t("markUnreadLabel", { title: notification.title })}
+              busy={reading}
+              onClick={() => onUnread(notification.id)}
+              testId="notification-mark-unread"
+              reveal="row"
+              icon={MailOpen}
             />
           ) : null}
           {asked ? null : <Chevron open={open} />}
