@@ -593,6 +593,7 @@ runs.append_constraint(
         ["spawned_wait_id"], ["decisions.id"], ondelete="SET NULL", name="runs_spawned_wait_id_fkey", use_alter=True
     )
 )
+Index("runs_spawned_by_idx", runs.c.spawned_by_run_id, postgresql_where=runs.c.spawned_by_run_id.is_not(None))  # 0275
 notifications, notification_channels, notification_deliveries = tables_decisions.notification_tables(metadata)
 workflow_run_reads = tables_decisions.workflow_read_table(metadata)  # the hub's latest read of a waited run (0236)
 secrets, secret_bindings, credential_leases = tables_credentials.credential_tables(metadata)  # 0011

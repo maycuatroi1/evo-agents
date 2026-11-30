@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import type { ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
@@ -16,6 +17,9 @@ import { RunRouting } from "./run-routing";
 import { RunSessions } from "./run-sessions";
 import { RunSpend } from "./run-spend";
 import { UsageMeter } from "./usage-meter";
+
+/** The Crew card loads when the run page opens its side column, apart from the run (a lazy read of its own). */
+const RunCrew = dynamic(() => import("./run-crew").then((module) => module.RunCrew), { ssr: false });
 
 /**
  * A phone's side cards as flat sections of the page: no frame, shadow or inner gutter, so their titles and rows share
@@ -74,6 +78,7 @@ export function RunSide({
       />
       <UsageMeter run={run} events={events} />
       <RunSpend run={run} />
+      <RunCrew run={run} />
       <RunAccess run={run} owner={owner} />
       {plan && run.session_per_step ? <RunSessions run={run} /> : null}
       <RunResult run={run} />

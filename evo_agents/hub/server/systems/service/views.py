@@ -80,7 +80,7 @@ async def _reads(conn: AsyncConnection, user: Principal, chat_id: int) -> bool:
     return True
 
 
-async def _readable(
+async def readable(
     conn: AsyncConnection, user: Principal, chat_id: int | None, work_chat_id: int | None = None
 ) -> bool:
     """Whether ``user`` reads a trace opened in chat ``chat_id`` (None: anyone who reads the system does) whose work
@@ -99,7 +99,7 @@ async def _kept(conn: AsyncConnection, user: Principal, rows: list) -> list:
     for row in rows:
         chats_of = (row.chat_id, row.work_chat_id)
         if chats_of not in readable:
-            readable[chats_of] = await _readable(conn, user, *chats_of)
+            readable[chats_of] = await readable(conn, user, *chats_of)
         if readable[chats_of]:
             kept.append(row)
     return kept
@@ -211,7 +211,7 @@ async def read_traces(
         conn, access.project_id, slug, MAX_TRACES, before=before, trace_id=trace_id, moved_after=moved_after
     )
     for row in found_rows:
-        if await _readable(conn, user, row.chat_id, row.work_chat_id):
+        if await readable(conn, user, row.chat_id, row.work_chat_id):
             rows.append(row)
         if len(rows) >= limit:
             break
