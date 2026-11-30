@@ -16,6 +16,7 @@ from evo_agents.kg.search import (
     CODE_LEAD,
     SNIPPET_KINDS,
     code_words,
+    history_last,
     query_words,
     through_entities,
     with_mentions,
@@ -27,6 +28,11 @@ from evo_agents.kg.snapshot import SnapshotView
 
 SHARED_STATUS = "parsed"  # the status a kg_search header leaves unsaid: a line names its node's when it is another
 FULL_LINES = 5  # the results kg_search shows whole; those past them show their id alone (kg_node reads one)
+# A chat message shown whole costs some 45 tokens and seldom names what a question about the tree asks for: on the
+# hub's 240 tune questions of evo-agents, 135 of the first five places, 7 answers, every one among the first three
+# messages of its list. The results shown whole hold at most CHAT_LEAD of them; the others follow them.
+CHAT_KINDS = frozenset({"ChatMessage", "ChatThread"})
+CHAT_LEAD = 3
 SEARCH_REACH = 2000  # how many candidates kg_search reads, at most, to fill a page the clearance thinned
 REPO_POOL = 12  # with a repo, kg_search ranks this many candidates per result asked, since most are of other repos
 TERM_LEAD = 3  # results of the ranking kept before the code a Vietnamese query's English terms find (glossary)
@@ -93,16 +99,19 @@ def grouped(refs: list[str], shown: list[tuple[str, list[str]]]) -> list[str]:
 
 
 def spread_files(results: list[dict]) -> list[dict]:
-    """``results`` with a node of a file one before it lies in moved from the first FULL_LINES to just after them, in
-    its order, so the results shown whole name as many files as they can; the file's line keeps it under it
-    (``grouped``)."""
+    """``results`` with a node of a file one before it lies in, and a chat message past the first CHAT_LEAD, moved
+    from the first FULL_LINES to just after them, in its order, so the results shown whole name as many files as they
+    can; the file's line keeps it under it (``grouped``)."""
     head: list[dict] = []
     later: list[dict] = []
     files: set = set()
+    chats = 0
     for n in results:
         where = file_of(n)
-        if len(head) < FULL_LINES and where not in files:
+        chat = n["kind"] in CHAT_KINDS
+        if len(head) < FULL_LINES and where not in files and not (chat and chats >= CHAT_LEAD):
             head.append(n)
+            chats += chat
         else:
             later.append(n)
         files.add(where)
@@ -144,6 +153,7 @@ class KgSearch(Tool):
                         store, hits, self.visibility, store.tuning.entity_code, query, store.tuning.entity_words
                     )
                 hits = [n for n in hits if in_repo(n, repo)]
+                hits = history_last(hits, query)
             with phase("mentions"):
                 results, via = with_mentions(
                     store, [n for n in hits if not kinds or n["kind"] in kinds], limit, self.visibility, kinds

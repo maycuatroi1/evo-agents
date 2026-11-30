@@ -449,6 +449,32 @@ def weight(node_id: str, kind: str, name: str, path: str, named: list[str], want
     return w
 
 
+# -- the history of the work -------------------------------------------------------------------------------------
+
+# A commit or a pull request records work on the tree, not the tree a question asks about: the walk reaches one from
+# every entity and file it names, and its id alone, a whole sha, costs some 20 tokens. On the hub's 240 tune questions
+# of evo-agents they took 254 of the 2,400 places and answered none; listed after every other hit unless the query asks
+# of them, tokens per answer file went from 382 to 361 in a replay of those answers, hit@5 from 0.800 to 0.808.
+HISTORY_KINDS = frozenset({"Commit", "PullRequest"})
+# A query asks of history when it names a commit, a pull request or a merge, or holds a word like a sha.
+_ASKS_HISTORY = re.compile(
+    r"\b(?:commits?|pr|prs|pull|merged?|merges|sha|(?=[0-9a-f]*[a-f])(?=[0-9a-f]*\d)[0-9a-f]{7,40})\b", re.IGNORECASE
+)
+
+
+def asks_history(query: str) -> bool:
+    """Whether ``query`` asks of commits or pull requests (``_ASKS_HISTORY``)."""
+    return bool(_ASKS_HISTORY.search(query))
+
+
+def history_last(hits: list[dict], query: str) -> list[dict]:
+    """``hits`` with the commits and pull requests (HISTORY_KINDS) after every other hit, each part in its order, unless
+    ``query`` asks of them: a page that other hits fill shows none, a thin one still does."""
+    if asks_history(query):
+        return hits
+    return [n for n in hits if n["kind"] not in HISTORY_KINDS] + [n for n in hits if n["kind"] in HISTORY_KINDS]
+
+
 # -- what a hit mentions -----------------------------------------------------------------------------------------
 
 MENTIONING = ("PlanStep", "Section", "Document")  # text nodes whose mentions name code and documents
