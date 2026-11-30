@@ -1342,7 +1342,9 @@ export interface paths {
         put?: never;
         /**
          * Call Tool
-         * @description One kg_* tool of ``evo-agents kg serve``, answered from the project's latest successful build.
+         * @description One kg_* tool of ``evo-agents kg serve``, answered from the project's latest successful build, with the time
+         *     each phase of it took in its structuredContent (``timing_ms``) and the Server-Timing header
+         *     (``evo_agents.kg.call_timing``).
          */
         post: operations["call_tool_v1_kg__project__tools__tool__post"];
         delete?: never;
@@ -11803,6 +11805,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/worker/runs/{run_id}/agent/answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answer
+         * @description Record the outcome (met or not_met, with what is left) of the work an ask, a mention or a reassignment handed
+         *     the session of a chat run this worker holds, before its final answer; 409 for a session no agent handed work.
+         */
+        post: operations["answer_v1_worker_runs__run_id__agent_answer_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/worker/runs/{run_id}/agent/forwards": {
         parameters: {
             query?: never;
@@ -15751,6 +15774,20 @@ export interface components {
              */
             created: boolean;
         };
+        /** AgentAnswerIn */
+        AgentAnswerIn: {
+            /**
+             * Outcome
+             * @description met or not_met: whether the work handed reached what it asked
+             * @enum {string}
+             */
+            outcome: "met" | "not_met";
+            /**
+             * Left
+             * @description what is still to do when it is not met (a merge, a credential, a person's answer)
+             */
+            left?: string | null;
+        };
         /** AgentAnswerWait */
         AgentAnswerWait: {
             /**
@@ -15785,6 +15822,21 @@ export interface components {
              * @description when the agent's run last wrote an event
              */
             last_activity_at: string | null;
+        };
+        /** AgentAnswered */
+        AgentAnswered: {
+            /**
+             * Run Id
+             * @description the run the work was handed to, which holds the outcome
+             */
+            run_id: number;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "met" | "not_met";
+            /** Left */
+            left: string | null;
         };
         /** AgentAskIn */
         AgentAskIn: {
@@ -51370,6 +51422,16 @@ export interface components {
             usd: number;
             /** @description the thread of its question */
             thread: components["schemas"]["WorkThread"] | null;
+            /**
+             * Outcome
+             * @description what the agent that took it recorded of it (agent answer --outcome); null when it recorded none
+             */
+            outcome?: ("met" | "not_met") | null;
+            /**
+             * Left
+             * @description what that agent named as still to do (agent answer --left); null for nothing, and when the project of the work does not let in what the project asked says
+             */
+            left?: string | null;
         };
         /**
          * WorkBrief
@@ -98523,6 +98585,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AgentAsked"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    answer_v1_worker_runs__run_id__agent_answer_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgentAnswerIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentAnswered"];
                 };
             };
             /** @description Unauthorized */

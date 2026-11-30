@@ -28829,6 +28829,32 @@
       ],
       "json": null
     },
+    "worker agent answer": {
+      "positionals": [],
+      "options": [
+        {
+          "flags": [
+            "--outcome"
+          ],
+          "value": "string",
+          "required": true,
+          "repeatable": false,
+          "choices": [
+            "met",
+            "not_met"
+          ]
+        },
+        {
+          "flags": [
+            "--left"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": false
+        }
+      ],
+      "json": null
+    },
     "worker agent ask": {
       "positionals": [
         {
@@ -100012,6 +100038,91 @@
           }
         }
       },
+      "/v1/worker/runs/{run_id}/agent/answer": {
+        "post": {
+          "tags": [
+            "worker protocol"
+          ],
+          "summary": "Answer",
+          "description": "Record the outcome (met or not_met, with what is left) of the work an ask, a mention or a reassignment handed\nthe session of a chat run this worker holds, before its final answer; 409 for a session no agent handed work.",
+          "operationId": "answer_v1_worker_runs__run_id__agent_answer_post",
+          "parameters": [
+            {
+              "name": "run_id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "integer",
+                "maximum": 9223372036854775807,
+                "minimum": 1,
+                "title": "Run Id"
+              }
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentAnswerIn"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/AgentAnswered"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Not Found"
+            },
+            "409": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Conflict"
+            },
+            "422": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unprocessable Entity"
+            }
+          }
+        }
+      },
       "/v1/worker/runs/{run_id}/agent/forwards": {
         "post": {
           "tags": [
@@ -117952,6 +118063,38 @@
           ],
           "title": "AgentAccountWritten"
         },
+        "AgentAnswerIn": {
+          "properties": {
+            "outcome": {
+              "type": "string",
+              "enum": [
+                "met",
+                "not_met"
+              ],
+              "title": "Outcome",
+              "description": "met or not_met: whether the work handed reached what it asked"
+            },
+            "left": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 2000,
+                  "minLength": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Left",
+              "description": "what is still to do when it is not met (a merge, a credential, a person's answer)"
+            }
+          },
+          "type": "object",
+          "required": [
+            "outcome"
+          ],
+          "title": "AgentAnswerIn"
+        },
         "AgentAnswerWait": {
           "properties": {
             "handle": {
@@ -118050,6 +118193,41 @@
             "last_activity_at"
           ],
           "title": "AgentAnswerWait"
+        },
+        "AgentAnswered": {
+          "properties": {
+            "run_id": {
+              "type": "integer",
+              "title": "Run Id",
+              "description": "the run the work was handed to, which holds the outcome"
+            },
+            "outcome": {
+              "type": "string",
+              "enum": [
+                "met",
+                "not_met"
+              ],
+              "title": "Outcome"
+            },
+            "left": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Left"
+            }
+          },
+          "type": "object",
+          "required": [
+            "run_id",
+            "outcome",
+            "left"
+          ],
+          "title": "AgentAnswered"
         },
         "AgentAskIn": {
           "properties": {
@@ -200054,6 +200232,34 @@
                 }
               ],
               "description": "the thread of its question"
+            },
+            "outcome": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "met",
+                    "not_met"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Outcome",
+              "description": "what the agent that took it recorded of it (agent answer --outcome); null when it recorded none"
+            },
+            "left": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Left",
+              "description": "what that agent named as still to do (agent answer --left); null for nothing, and when the project of the work does not let in what the project asked says"
             }
           },
           "type": "object",

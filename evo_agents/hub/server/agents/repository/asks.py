@@ -1,9 +1,12 @@
 """The SQL of an agent's ask of another agent: the marks of the run asked and of the wait it answers, the thread and
-the chain of runs an answer is read from, the refs of the work, and the waits the end of a run answers (``waits``)."""
+the chain of runs an answer is read from, the refs of the work, the waits the end of a run answers (``waits``), and the
+outcome the agent handed the work records (``handed``, ``record_outcome``, ``outcome``)."""
 
 from __future__ import annotations
 
-from sqlalchemy import exists, func, or_, select, update
+from sqlalchemy import exists, func, literal, or_, select, update
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub import tables
@@ -117,3 +120,37 @@ async def carried_outputs(conn: AsyncConnection, message_id: int) -> list[int]:
     k = tables.run_output_links
     carried = select(k.c.output_id).where(k.c.chat_message_id == message_id).order_by(k.c.output_id)
     return list((await conn.execute(carried)).scalars())
+
+
+# The outcome of handed work
+
+
+async def handed(conn: AsyncConnection, run_ids: list[int]) -> int | None:
+    """The newest of runs ``run_ids`` (a chain, newest first) that work was handed to: by an ask or a reassignment (a
+    wait awaits it, or it carries the asking run, or it holds a brief), or by an agent's mention (an agent wrote the
+    message that started it); None when none was."""
+    if not run_ids:
+        return None
+    r, m, d, b = tables.runs, tables.chat_messages, tables.decisions, tables.agent_ask_briefs
+    by_agent = exists().where(m.c.id == r.c.chat_message_id, m.c.author_profile_id.is_not(None))
+    awaited = exists().where(d.c.awaits_run_id == r.c.id)
+    briefed = exists().where(b.c.run_id == r.c.id, b.c.brief != literal({}, JSONB))
+    query = select(r.c.id).where(r.c.id.in_(run_ids), r.c.spawned_by_run_id.is_not(None) | by_agent | awaited | briefed)
+    found = set((await conn.execute(query)).scalars())
+    return next((run_id for run_id in run_ids if run_id in found), None)
+
+
+async def record_outcome(conn: AsyncConnection, run_id: int, outcome: str, left: str | None) -> None:
+    """Keep ``outcome`` and ``left`` on the brief row of run ``run_id``, one with an empty brief when it has none."""
+    b, r = tables.agent_ask_briefs, tables.runs
+    asker = select(r.c.spawned_by_run_id).where(r.c.id == run_id).scalar_subquery()
+    values = {"outcome": outcome, "outcome_left": left}
+    statement = pg_insert(b).values(run_id=run_id, asked_by_run_id=asker, brief={}, **values)
+    await conn.execute(statement.on_conflict_do_update(index_elements=[b.c.run_id], set_=values))
+
+
+async def outcome(conn: AsyncConnection, run_id: int) -> tuple[str | None, str | None]:
+    """(outcome, outcome_left) run ``run_id`` holds; (None, None) for none."""
+    b = tables.agent_ask_briefs
+    row = (await conn.execute(select(b.c.outcome, b.c.outcome_left).where(b.c.run_id == run_id))).one_or_none()
+    return (None, None) if row is None else (row.outcome, row.outcome_left)

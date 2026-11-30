@@ -12,6 +12,8 @@ answers a call of a tool the turn was not offered as one it does not know.
 - ``agent_ask``: ask an agent of another project, with the brief template, the friction and the trace budget of
   ``evo-agents worker agent ask`` (``agent_asks.ask_agent``); the run then parks until the answer wakes it.
 - ``agent_forward``: post the answer of a run it asked verbatim (``agent_asks.forward``).
+- ``agent_answer``: as the agent an ask, a mention or a reassignment handed work, record its outcome (met or not_met,
+  what is left) before the final answer (``agent_asks.record_answer``), as ``evo-agents worker agent answer``.
 - ``escalate``: ask the Orchestrator of its system (``orchestrator.escalate``): a thread in the system's ops chat at
   the hop of the run, and a wait the Orchestrator's answer wakes; the run then parks as for ``agent_ask``.
 - ``orchestrator_answer``, ``orchestrator_reassign``, ``orchestrator_ask_owner``: the Orchestrator's actions in a
@@ -55,7 +57,7 @@ from evo_agents.hub.memory import AGENT_SINK
 from evo_agents.hub.memory_files import memory_type
 from evo_agents.hub.memory_places import HARNESS
 from evo_agents.hub.server import kg, skills, work_cards, work_status_models
-from evo_agents.hub.server.agents.models.asks import AgentAskIn
+from evo_agents.hub.server.agents.models.asks import AgentAnswerIn, AgentAskIn
 from evo_agents.hub.server.agents.service import asks as agent_asks
 from evo_agents.hub.server.blobs import put_bytes
 from evo_agents.hub.server.chats.models.agents import AgentMessageIn
@@ -146,6 +148,16 @@ TOOLS = [
         "Post the last answer of a run this run asked verbatim in the thread.",
         {"run_id": {"type": "integer"}},
         ["run_id"],
+    ),
+    _function(
+        "agent_answer",
+        "When another agent handed you this work (an ask, a mention, a reassignment): before your final answer, record "
+        "whether you met what it asked, with what is still to do when not met; your answer opens with it.",
+        {
+            "outcome": {"type": "string", "enum": list(work_status_models.OUTCOMES)},
+            "left": {"type": "string", "description": "what is still to do when it is not met"},
+        },
+        ["outcome"],
     ),
     _function(
         "escalate",
@@ -473,6 +485,14 @@ async def work_set(turn: Turn, arguments: dict) -> str:
     return f"the work of trace #{card.trace_id} is now: {card.title} (status {card.status})"
 
 
+async def agent_answer(turn: Turn, arguments: dict) -> str:
+    body = AgentAnswerIn(outcome=arguments.get("outcome"), left=arguments.get("left") or None)
+    async with turn.engine.begin() as conn:
+        answered = await agent_asks.record_answer(conn, turn.sealer, await _agent_run(conn, turn), body)
+    shown = agent_asks.outcome_line(answered.outcome, answered.left)
+    return f"recorded on run #{answered.run_id}: {shown}; now give your final answer"
+
+
 async def agent_forward(turn: Turn, arguments: dict) -> str:
     async with turn.engine.begin() as conn:
         run = await _agent_run(conn, turn)
@@ -574,6 +594,7 @@ HANDLERS = {
     "interactive_answer": interactive_answer,
     "agent_ask": agent_ask,
     "agent_forward": agent_forward,
+    "agent_answer": agent_answer,
     "escalate": escalate,
     "orchestrator_answer": orchestrator_answer,
     "orchestrator_reassign": orchestrator_reassign,

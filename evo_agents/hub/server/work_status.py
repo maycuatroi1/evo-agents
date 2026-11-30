@@ -23,10 +23,11 @@ who marked it and when, and a later ``work set --outcome`` clears the mark.
 
 ``briefs`` gives this for many traces at once, ``cards`` the whole card: what the entry agent set (``work set``; the
 first line of the trace's first message is the title until then), the sub-tasks (each ask, escalation and reassignment:
-the agent, the goal of its brief, its status, run, cost and thread), the decisions (the Orchestrator's threads with
-their outcome, and the decisions that ask a person with their answer), the runs, cost and deepest hop against the
-limits of the trace's revision, and the timing. Each takes the same few queries however many traces it reads (the
-limits: one read of each revision of a system among them).
+the agent, the goal of its brief, its status, run, cost and thread, and the outcome its agent recorded with what is
+left, ``agent answer``, what is left withheld as its answer is when the trace's project does not let it in), the
+decisions (the Orchestrator's threads with their outcome, and the decisions that ask a person with their
+answer), the runs, cost and deepest hop against the limits of the trace's revision, and the timing. Each takes the
+same few queries however many traces it reads (the limits: one read of each revision of a system among them).
 """
 
 from __future__ import annotations
@@ -281,21 +282,38 @@ async def briefs(conn: AsyncConnection, trace_ids: list[int]) -> dict[int, WorkB
 # The card
 
 
+async def _left(conn: AsyncConnection, row) -> str | None:
+    """What the run of ask ``row`` named as left, when the trace's project lets in what the run's project says
+    (``agents.service.asks.withheld_from``, as for its answer); None else."""
+    if row.left is None or row.run_project_id == row.project_id:
+        return row.left
+    from evo_agents.hub.server.agents.service.asks import (
+        withheld_from,  # it refreshes the cards this module derives
+    )
+
+    return None if await withheld_from(conn, row.child, row.project_id) is not None else row.left
+
+
 async def _asks(conn: AsyncConnection, trace_ids: list[int]) -> dict[int, list[WorkAsk]]:
-    s, m, r, p, b = (
+    s, m, r, p, b, t = (
         tables.system_spans,
         tables.chat_messages,
         tables.runs,
         tables.agent_profiles,
         tables.agent_ask_briefs,
+        tables.system_traces,
     )
     child = s.c.attributes[CHILD].as_integer()
     query = (
         select(s.c.trace_id, s.c.tool, s.c.agent, s.c.to_node, s.c.status, child.label("child"), r.c.state)
         .add_columns(p.c.handle, b.c.brief["goal"].as_string().label("goal"), m.c.chat_id)
         .add_columns(func.coalesce(m.c.thread_root_id, m.c.id).label("root_id"))
+        .add_columns(
+            b.c.outcome, b.c.outcome_left.label("left"), r.c.project_id.label("run_project_id"), t.c.project_id
+        )
         .select_from(
-            s.outerjoin(r, r.c.id == child)
+            s.join(t, t.c.id == s.c.trace_id)
+            .outerjoin(r, r.c.id == child)
             .outerjoin(p, p.c.id == r.c.profile_id)
             .outerjoin(b, b.c.run_id == r.c.id)
             .outerjoin(m, m.c.id == s.c.message_id)
@@ -317,6 +335,8 @@ async def _asks(conn: AsyncConnection, trace_ids: list[int]) -> dict[int, list[W
             run_id=row.child if made else None,
             usd=float((spent.get(row.child) or {}).get("usd") or 0) if made else 0.0,
             thread=WorkThread(chat_id=row.chat_id, root_id=row.root_id) if row.chat_id is not None else None,
+            outcome=row.outcome if made else None,
+            left=await _left(conn, row) if made else None,
         )
         found.setdefault(row.trace_id, []).append(ask)
     return found
@@ -429,6 +449,6 @@ def card_state(card: WorkCard) -> str:
         mode="json",
         include={"title", "goal", "done_when", "status", "agent", "waiting", "outcome", "left", "handled_by"},
     )
-    shown["asks"] = [(ask.status, ask.run_id) for ask in card.asks]
+    shown["asks"] = [(ask.status, ask.run_id, ask.outcome, ask.left) for ask in card.asks]
     shown["decisions"] = [(d.kind, d.id, d.state, d.outcome) for d in card.decisions]
     return hashlib.sha256(json.dumps(shown, sort_keys=True).encode()).hexdigest()[:32]

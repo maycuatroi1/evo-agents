@@ -4966,7 +4966,10 @@
         "noAnswer": "Chưa có trả lời",
         "inThread": "Đã trả lời trong luồng",
         "openThread": "Mở luồng",
-        "openThreadOf": "Mở luồng của @{agent}"
+        "openThreadOf": "Mở luồng của @{agent}",
+        "met": "Đạt",
+        "notMet": "Chưa đạt",
+        "left": "Còn lại:"
       },
       "exception": {
         "title": "Orchestrator: {rule}",

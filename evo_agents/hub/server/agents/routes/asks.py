@@ -1,4 +1,4 @@
-"""The worker routes of an agent's asks of another agent: POST /v1/worker/runs/{run}/agent/asks and
+"""The worker routes of an agent's asks of another agent: POST /v1/worker/runs/{run}/agent/asks, .../agent/answer and
 .../agent/forwards; ``evo_agents.hub.server.agents.service.asks`` says the rules."""
 
 from __future__ import annotations
@@ -7,7 +7,14 @@ import logging
 
 from fastapi import APIRouter, Request
 
-from evo_agents.hub.server.agents.models.asks import AgentAsked, AgentAskIn, AgentForwarded, AgentForwardIn
+from evo_agents.hub.server.agents.models.asks import (
+    AgentAnswered,
+    AgentAnswerIn,
+    AgentAsked,
+    AgentAskIn,
+    AgentForwarded,
+    AgentForwardIn,
+)
 from evo_agents.hub.server.agents.service import asks as service
 from evo_agents.hub.server.chats.models.agents import REFUSALS
 from evo_agents.hub.server.errors import ErrorBody
@@ -29,6 +36,15 @@ async def ask(request: Request, run_id: RunId, body: AgentAskIn, user: CurrentUs
     """Ask agent ``handle`` of another project, in a chat run this worker holds (see the module's docstring)."""
     asked = await service.ask(request.app.state.engine, request.app.state.sealer, user, run_id, body)
     return asked
+
+
+@worker_router.post(
+    "/runs/{run_id}/agent/answer", response_model=AgentAnswered, responses={**REFUSALS, 422: {"model": ErrorBody}}
+)
+async def answer(request: Request, run_id: RunId, body: AgentAnswerIn, user: CurrentUser) -> AgentAnswered:
+    """Record the outcome (met or not_met, with what is left) of the work an ask, a mention or a reassignment handed
+    the session of a chat run this worker holds, before its final answer; 409 for a session no agent handed work."""
+    return await service.answer(request.app.state.engine, request.app.state.sealer, user, run_id, body)
 
 
 @worker_router.post(

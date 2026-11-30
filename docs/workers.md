@@ -958,6 +958,20 @@ evo-agents worker agent ask fixer "The wait helper retries forever on a closed s
   --done-when "tests/test_wait.py passes ten times in a row" --ref evo-agents:evo_agents/wait.py
 ```
 
+The agent asked records, before its final answer, whether its work met what was asked: `evo-agents worker agent
+answer --outcome met`, or `--outcome not_met --left TEXT` naming what is still to do (a merge, a credential, a
+person's answer). It goes to `POST /v1/worker/runs/{id}/agent/answer` (`{outcome, left}`), and the hub keeps it on
+the brief of the run the work was handed to, `agent_ask_briefs.outcome` and `outcome_left`, with the same words as a
+trace's outcome (`met`, `not_met`). The brief the run gets tells its agent to. The answer the asking run gets then
+opens with `Outcome: not_met; left: ...` (or `Outcome: met`), and the sub-task on the work card shows Met or Not met
+beside a done run; any other state of the run shows as before, and so does a done run that recorded none. Work that
+needs a person goes through `escalate` and the decisions, not an outcome. Only a chat run in a session another agent
+handed work starts (an ask, a mention by an agent, a reassignment or an escalation) records one; any other gets 409,
+and a run of another kind 422. A later ask of the same session clears the outcome with its new brief. `left` is
+masked as the question is and is withheld like the answer: when the project of the agent asked has a label the
+asking side may not read, the answer names the outcome but not what is left (`docs/hub.md`, Agents across projects).
+A run of the hub runtime has the tool `agent_answer` with the same fields.
+
 `evo-agents worker agent forward --run RUN` (`POST /v1/worker/runs/{id}/agent/forwards`, `{run_id}`) posts the last
 answer of run RUN verbatim into this chat run's thread, with the files and interactive answers it carries. The message
 shows as written by RUN's agent and forwarded by this run's (`forwarded_by` in the chat API). Only a run of the same
