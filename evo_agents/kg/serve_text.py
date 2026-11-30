@@ -38,9 +38,9 @@ class NodeText:
         lines a search matched best, with the node's own after ``of``. Never its URI: kg_node
         gives that. With ``status``, the status the result prints once too (kg_search), the line is briefer: its
         node's status only when it is another, no kind its id spells (``::`` a symbol's, ``#`` a section's, ``/step:`` a
-        plan step's, a bare ``repo:path`` a file's), no name
-        of a section its anchor spells, no number of a step its id holds, and no parentheses when they would hold
-        nothing."""
+        plan step's, a bare ``repo:path`` a file's, ``:message:`` a chat message's, ``:thread:`` a thread's), no name
+        of a section its anchor spells, no number of a step its id holds, no number, chat or thread of a message its
+        label or id says (``said``), and no parentheses when they would hold nothing."""
         ref, props = readable(n["id"]), n["props"]
         brief = status is not None
         named = named_by(ref, n["name"]) or (
@@ -57,21 +57,27 @@ class NodeText:
             ("PlanStep", "/step:" in ref),
             ("File", ref != n["id"] and "::" not in ref and "#" not in ref),
             ("Document", ref != n["id"] and "::" not in ref and "#" not in ref),
+            ("ChatMessage", ":message:" in ref),
+            ("ChatThread", ":thread:" in ref),
         )
-        head = f"[{ref}]" + ("" if spelled else f" {n['kind']}") + ("" if named else f" {n['name']!r}")
+        name = n["name"]
+        if brief and n["kind"] in KIND_PROPS and isinstance(name, str):  # '#41 alice ...' of message 41: its id says 41
+            name = name.removeprefix(f"#{ref.rpartition(':')[2]} ")
+        head = f"[{ref}]" + ("" if spelled else f" {n['kind']}") + ("" if named else f" {name!r}")
+        label = self.session.describe(n["label"])
         extra = [
             str(props[key]) if brief and key == "status" else f"{key}={props[key]}"
             for key in ("path", "status", "number", *KIND_PROPS.get(n["kind"], ()))
             if props.get(key) not in (None, "")
             and not (key == "path" and str(props[key]) in ref)
             and not (brief and key == "number" and ref.endswith(f"step:{props[key]}"))
+            and not (brief and key in KIND_PROPS.get(n["kind"], ()) and said(key, props[key], ref, label))
         ]
         where = lines(props)
         if passage:
             where = f"{passage} of {where.split(' ', 1)[1]}" if where.startswith("lines ") else passage
         if where:
             extra.append(BRIEF_LINES.sub("L", where, count=1) if brief else where)
-        label = self.session.describe(n["label"])
         if brief:
             told = [part for part, same in ((n["status"], n["status"] == status), (label, label == shared)) if not same]
             state = f" ({', '.join(told)})" if told else ""
@@ -121,6 +127,14 @@ class NodeText:
     def step(parent: str, e: dict) -> str:
         arrow = f"-{e['rel']}->" if e["src"] == parent else f"<-{e['rel']}-"
         return f"{arrow} ({e['status']})"
+
+
+def said(key: str, value, ref: str, label: str) -> bool:
+    """Whether a brief line says a chat message's ``chat`` or ``thread`` (KIND_PROPS) already: the chat its label's
+    audience names (``audience chat:5``, on the line or once in the header), the thread its own id starts."""
+    if key == "chat":
+        return re.search(rf"\bchat:{re.escape(str(value))}\b", label) is not None
+    return key == "thread" and ref.rpartition(":")[2] == str(value)
 
 
 def same_words(a: str, b: str) -> bool:
