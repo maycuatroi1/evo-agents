@@ -43,13 +43,48 @@ _on: ContextVar[bool] = ContextVar(
 )  # within ``pacing()``; a thread of ``asyncio.to_thread`` gets it
 _between: ContextVar[Callable[[], None] | None] = ContextVar("evo_kg_paced_between", default=None)
 _busy: ContextVar[Callable[[], bool] | None] = ContextVar("evo_kg_paced_busy", default=None)
+_foreground = 0  # reads ``serving`` runs now: CPU work a request waits on, in a thread of the same process
+_serving_lock = threading.Lock()
+
+
+@contextmanager
+def serving():
+    """A read a request waits on (a kg_* call on the hub's kg pool) runs in the block. While one does, every paced
+    thread sleeps BUSY_PAUSE_SECONDS instead of PAUSE_SECONDS, whatever its ``busy`` says: each of the read's numpy
+    calls gives the GIL up and waits for it back, and a paced thread that holds it 2 ms at a time made a 15 ms
+    search take hundreds of milliseconds."""
+    global _foreground
+    with _serving_lock:
+        _foreground += 1
+    try:
+        yield
+    finally:
+        with _serving_lock:
+            _foreground -= 1
+
+
+SWITCH_SECONDS = 0.001  # the api's switch interval (``serve_switching``)
+
+
+def serve_switching() -> None:
+    """Make the interpreter force a switch of threads every SWITCH_SECONDS, not every 5 ms, in a process whose
+    requests wait on CPU work in threads (the api): a read gives the GIL up at each numpy call and each wait of the
+    loop, and while another thread holds it, it gets it back only at the next forced switch, so a read of a few
+    hundred such calls beside a busy thread took a second and more; it took a third of that at 1 ms (plan
+    kg-hub-serve-latency, criterion a2). Once per process, at the api's start."""
+    sys.setswitchinterval(SWITCH_SECONDS)
+
+
+def served() -> bool:
+    """Whether a read ``serving`` wraps runs now."""
+    return _foreground > 0
 
 
 @contextmanager
 def pacing(between: Callable[[], None] | None = None, busy: Callable[[], bool] | None = None):
     """``paced`` and ``paced_sorted`` give the GIL up while the block runs, in the threads it starts too, and call
-    ``between`` each time they took it back. While ``busy()`` is true they sleep BUSY_PAUSE_SECONDS instead of
-    PAUSE_SECONDS, in a thread that is not running an event loop."""
+    ``between`` each time they took it back. While ``busy()`` is true, or a read ``serving`` wraps runs, they sleep
+    BUSY_PAUSE_SECONDS instead of PAUSE_SECONDS, in a thread that is not running an event loop."""
     token, step, wait = _on.set(True), _between.set(between), _busy.set(busy)
     try:
         yield
@@ -74,7 +109,8 @@ def _paced(items: Iterable[T]) -> Iterator[T]:
         yield item
         now = clock()
         if now - last >= YIELD_SECONDS:
-            time.sleep(BUSY_PAUSE_SECONDS if busy is not None and busy() and not _in_loop() else PAUSE_SECONDS)
+            hurry = _foreground > 0 or (busy is not None and busy())
+            time.sleep(BUSY_PAUSE_SECONDS if hurry and not _in_loop() else PAUSE_SECONDS)
             if between is not None:
                 between()
             last = clock()
