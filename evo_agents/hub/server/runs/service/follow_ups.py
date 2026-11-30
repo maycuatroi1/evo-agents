@@ -30,8 +30,9 @@ KEEP_DAYS = runs.FOLLOW_UP_KEEP.days
 
 
 def follows_up(kind: str, state: str) -> bool:
-    """Whether a message to a run of ``kind`` in ``state`` is a follow-up's to weigh, not one for its inbox."""
-    return kind in runs.FOLLOW_UP_KINDS and state in runs.TERMINAL_STATES
+    """Whether a message to a run of ``kind`` in ``state`` is a follow-up's to weigh, not one for its inbox. A cancelled
+    run is not: the message is refused with the reason the run's kind gives (``run_events._check_messageable``)."""
+    return kind in runs.FOLLOW_UP_KINDS and state in runs.FOLLOW_UP_STATES
 
 
 def _refused(run_id: int, reason: str) -> FollowUpRefused:

@@ -21,12 +21,14 @@ if not pg.DSN:
     pytest.skip(pg.SKIP_REASON, allow_module_level=True)
 
 from sqlalchemy import func, insert, select, update
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from evo_agents.hub import tables
 from evo_agents.hub.server.accounts.models.choice import RELOGIN_REASON
 from tests.hub import test_credentials_api as credentials_api
 from tests.hub.live import sql
 from tests.hub.test_credentials_api import (
+    OTHER,
     PLAN,
     POOL,
     PROJECT,
@@ -404,12 +406,14 @@ def test_me_capacity_filters_by_grant(client, hub, hub_db):
     env_secret(client, hub["other"], "theirs", VAR, sample("theirs-"))
     reset = (datetime.now(UTC) + timedelta(hours=3)).isoformat()
     usage = {"status": "allowed", "windows": {"five_hour": {"utilization": 0.92, "resets_at": reset}}}
-    ids = {name: secret_ids(hub_db, name) for name in ("claude-a", "claude-b", "theirs")}
+    ids = {name: secret_ids(hub_db, name) for name in ("claude-a", "claude-b")} | {
+        "theirs": secret_ids(hub_db, "theirs", owner=OTHER)
+    }
     for name, share in (("claude-a", 0.92), ("claude-b", 0.4), ("theirs", 0.99)):
         found = usage | {"windows": {"five_hour": {"utilization": share, "resets_at": reset}}}
         sql(
             hub_db,
-            insert(tables.accounts)
+            pg_insert(tables.accounts)
             .values(secret_id=ids[name], last_usage=found, last_usage_at=datetime.now(UTC))
             .on_conflict_do_update(index_elements=[tables.accounts.c.secret_id], set_={"last_usage": found}),
         )

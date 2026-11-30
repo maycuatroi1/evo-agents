@@ -47,7 +47,7 @@ export function useAttentionBadge(): void {
   const queryClient = useQueryClient();
   const { data, dataUpdatedAt } = useQuery({
     ...attentionQuery(browserApi, readInboxSeen),
-    refetchInterval: () => (document.hidden ? HIDDEN_REFRESH_MS : VISIBLE_REFRESH_MS),
+    refetchInterval: () => (typeof document !== "undefined" && document.hidden ? HIDDEN_REFRESH_MS : VISIBLE_REFRESH_MS), // no document while the server renders
     refetchIntervalInBackground: true,
   });
   const count = enabled ? (data?.count ?? 0) : 0;

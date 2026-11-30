@@ -6730,3 +6730,81 @@ def test_0273_gives_ask_briefs_an_outcome_and_what_is_left(hub_db):
     move_to(hub_db, "0271", down=True)
     assert not {"outcome", "outcome_left"} & columns(hub_db, "agent_ask_briefs")
     assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0271") + 1 :]
+
+
+def _constraint(db, name: str) -> str | None:
+    """The definition of constraint ``name``, or None when no constraint has that name."""
+    found = select(func.pg_get_constraintdef(PG_CONSTRAINT.c.oid, type_=Text)).where(PG_CONSTRAINT.c.conname == name)
+    rows = query(db, found)
+    return rows[0][0] if rows else None
+
+
+def _index_named(db, name: str) -> list[str]:
+    defs = select(PG_INDEXES.c.indexdef).where(PG_INDEXES.c.schemaname == "public")
+    return [d for (d,) in query(db, defs) if f" {name} " in d]
+
+
+def test_0274_adds_cron_offers_and_quiet_fires_and_going_back_counts_a_quiet_fire_started(hub_db):
+    """0274 adds cron_offers and lets cron_fires.outcome be quiet (a NO_REPLY fire); going back makes a quiet fire
+    started, as it was before, and drops the table."""
+    move_to(hub_db, "0273")
+    assert "cron_offers" not in tables(hub_db)
+    assert "'quiet'" not in _constraint(hub_db, "cron_fires_outcome_check")
+    move_to(hub_db, "0274")
+    assert {"chat_id", "root_id", "cron", "state", "job_id", "expires_at"} <= columns(hub_db, "cron_offers")
+    assert "'quiet'" in _constraint(hub_db, "cron_fires_outcome_check")
+    assert "'open'" in _constraint(hub_db, "cron_offers_state_check")
+    move_to(hub_db, "0273", down=True)
+    assert "cron_offers" not in tables(hub_db)
+    assert "'quiet'" not in _constraint(hub_db, "cron_fires_outcome_check")
+    assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0274") :]
+
+
+def test_0275_indexes_runs_by_the_run_that_spawned_them_and_going_back_drops_it(hub_db):
+    move_to(hub_db, "0274")
+    assert _index_named(hub_db, "runs_spawned_by_idx") == []
+    move_to(hub_db, "0275")
+    (index,) = _index_named(hub_db, "runs_spawned_by_idx")
+    assert "(spawned_by_run_id) WHERE (spawned_by_run_id IS NOT NULL)" in index
+    move_to(hub_db, "0274", down=True)
+    assert _index_named(hub_db, "runs_spawned_by_idx") == []
+    assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0275") :]
+
+
+def test_0276_gives_chat_messages_the_run_whose_turn_they_end_and_going_back_drops_it(hub_db):
+    move_to(hub_db, "0275")
+    assert "turn_run_id" not in columns(hub_db, "chat_messages")
+    move_to(hub_db, "0276")
+    assert "turn_run_id" in columns(hub_db, "chat_messages")
+    assert "REFERENCES runs(id) ON DELETE SET NULL" in _constraint(hub_db, "chat_messages_turn_run_id_fkey")
+    (index,) = _index_named(hub_db, "chat_messages_run_idx")
+    assert "(run_id, id)" in index
+    move_to(hub_db, "0275", down=True)
+    assert "turn_run_id" not in columns(hub_db, "chat_messages")
+    assert _index_named(hub_db, "chat_messages_run_idx") == []
+    assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0276") :]
+
+
+def test_0277_gives_runs_a_follow_up_lets_step_runs_resume_and_going_back_drops_it(hub_db):
+    """0277 adds runs.follow_up (reopened or fresh) and lets a step run resume another; going back drops the column
+    and the step runs' resume_of_run_id."""
+    r = hub_tables.runs
+    move_to(hub_db, "0276")
+    assert "'step'" not in _constraint(hub_db, "runs_resume_check")
+    with live.connect(hub_db) as conn:
+        ids = seed(conn)
+        old = one(conn, _author_run(ids))  # its state is not under test
+    move_to(hub_db, "0277")
+    assert "'step'" in _constraint(hub_db, "runs_resume_check")
+    with live.connect(hub_db) as conn:
+        new = one(conn, _author_run(ids, resume_of_run_id=old, follow_up="reopened"))
+    with live.connect(hub_db) as conn, pytest.raises(errors.CheckViolation):
+        conn.execute(update(r).where(r.c.id == new).values(follow_up="later"))
+    assert query(hub_db, select(r.c.resume_of_run_id, r.c.follow_up).where(r.c.id == new)) == [(old, "reopened")]
+    (index,) = _index_named(hub_db, "runs_follow_up_idx")
+    assert "WHERE (follow_up IS NOT NULL)" in index
+    move_to(hub_db, "0276", down=True)
+    assert "follow_up" not in columns(hub_db, "runs")
+    assert "'step'" not in _constraint(hub_db, "runs_resume_check")
+    assert query(hub_db, select(r.c.resume_of_run_id).where(r.c.id == new)) == [(old,)]
+    assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0277") :]

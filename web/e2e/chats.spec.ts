@@ -113,7 +113,10 @@ test("under a mention the thread says at once that the agent got it, then each s
     await expect(asked.getByTestId("message-progress-step")).toHaveCount(1);
   }
   await agentStarts(live, runId);
-  await expect(line).toHaveText(`${handle} is working on it`);
+  // Working, the step line gives way to the run's turn line: who works, for how long and what it does.
+  await expect(asked.getByTestId("message-progress-step")).toHaveCount(0);
+  await expect(asked.getByTestId("turn-line-text")).toContainText(`${handle} working for`);
+  await expect(asked.getByTestId("turn-line").getByRole("status")).toContainText(`${handle} is working on it`);
   await expect(main(page).getByTestId("chat-log").getByTestId("chat-message")).toHaveCount(1);
 
   // A message in the thread while the agent works waits in the inbox of that turn, until the agent takes it.
@@ -132,7 +135,8 @@ test("under a mention the thread says at once that the agent got it, then each s
   await expect(asked.getByTestId("message-progress")).toHaveCount(0);
   await expect(more).toHaveText(`${handle} got it, in the inbox of the running turn`);
   await takeInbox(live, runId);
-  await expect(more).toHaveText(`${handle} is working on it`);
+  const working = thread.getByTestId("chat-message").filter({ hasText: "and the retries?" }).getByTestId("turn-line-text");
+  await expect(working).toContainText(`${handle} working for`);
   await agentAnswers(live, runId, "Retries are bounded too.");
   await expect(thread.getByTestId("message-progress")).toHaveCount(0);
   await expect(asked.locator(`[data-testid="reaction-chip"][data-emoji="${CHECK}"]`)).toHaveAccessibleName(`Check mark: 1, by @${handle}`);

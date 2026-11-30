@@ -478,8 +478,8 @@ def test_the_heartbeat_keeps_the_models_each_runtime_lists(client, hub):
     worker = add_worker(client, hub["owner"], "mac-mini", runtimes={**RUNTIMES, "opencode": listed})
     shown = client.get(f"/v1/workers/{worker['id']}", headers=hub["owner"]).json()
     assert shown["runtimes"] == {
-        "claude-code": {"available": True, "version": "2.1.289", "reason": None, "models": None},
-        "opencode": {**listed, "reason": None},
+        "claude-code": {"available": True, "version": "2.1.289", "reason": None, "models": None, "login": None},
+        "opencode": {**listed, "reason": None, "login": None},
     }
     too_many = [f"provider/model-{number}" for number in range(runs.MAX_RUNTIME_MODELS + 1)]
     for models in (too_many, [""], ["opus\nfast"], ["m" * (runs.MAX_MODEL_CHARS + 1)], "opus"):
@@ -659,7 +659,7 @@ def test_a_heartbeat_records_the_machine_extends_the_lease_and_carries_the_cance
     shown = client.get(f"/v1/workers/{worker['id']}", headers=hub["owner"]).json()
     assert (shown["status"], shown["free_slots"]) == ("online", 0)
     assert shown["runtimes"] == {
-        "claude-code": {"available": True, "version": "2.1.289", "reason": None, "models": None}
+        "claude-code": {"available": True, "version": "2.1.289", "reason": None, "models": None, "login": None}
     }
     assert shown["checkouts"] == {f"{PROJECT}/evo-agents": {"path": "/src/evo-agents", "branch": "main"}}
     for runtimes, checkouts in (

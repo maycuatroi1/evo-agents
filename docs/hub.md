@@ -1739,6 +1739,12 @@ read in one query for the page (`evo_agents/hub/server/chats/service/turns.py`) 
 run's progress. The web draws an ended turn's hub message as one compact line, and a done turn that changed files as
 a chip next to its pull requests; bridges and Telegram carry the message's text as before.
 
+**Retry turn.** A turn that failed or was lost shows Retry turn to the person whose message woke it. `POST
+/v1/chats/{chat}/runs/{run}/retry` (`evo_agents/hub/server/chats/service/retries.py`) hands that message again, as the
+hub handed it first: the run goes on in its session when its cause lets it, else a new session starts on a fitting
+worker. Only the latest run of the session may be retried (409 once another turn ran, or for a run that is not failed
+or lost), only by that person (403), and a turn an agent's message woke is that agent's to send again (409).
+
 **Direct chats.** A person opens a direct chat with one agent with `PUT /v1/chats/direct/{handle}`
 (`evo_agents/hub/server/chats/service/direct.py`): the one they have (200) or one made now (201), with them and the agent in it,
 titled with the agent's name. A person has one direct chat with each agent: the key `chats_direct_key` of (person,
@@ -2468,6 +2474,16 @@ evo-agents hub run chat 42                                    # an author run's 
 evo-agents hub run send 42 "keep the old route until 0.10"    # your reply in that chat
 evo-agents hub run finish 42                                  # end the chat: the run ends done
 ```
+
+**Send follow-up.** A message to a plan, step or author run that ended done or failed (`hub run send`, or Send
+follow-up on the run page and under its diff, where a click on a line number inserts "File: path, Line: N") queues a
+follow-up run of it (`runs.resume_of_run_id`, `runs.follow_up`, migration 0277). The follow-up is reopened on the old
+worker in the old session while that worker beats and the run ended within 7 days (`runs.FOLLOW_UP_KEEP`), and fresh
+on any worker otherwise, with the old run's summary and evidence in its prompt; the reaper sends a reopened one fresh
+once its worker is revoked or offline for 30 minutes (`runs.FOLLOW_UP_OFFLINE`). A reopened plan or author run gets
+its old branch back. A preflight or credentials failure, a run already followed up, or a plan run of the plan that is
+still active (409) refuse it. A done step stays done. `hub run send` says whether the follow-up reopened or started
+fresh, and the run page lists the follow-ups of a run.
 
 A run dispatched without `--model` (and without a profile that allows exactly one model) runs on the model its runtime
 picks, unless the project's policy has the section `routing` on (`evo-agents hub policy`, off by default). Then the hub

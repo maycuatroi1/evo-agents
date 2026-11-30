@@ -1684,7 +1684,7 @@
       "abandon": {
         "titleOne": "Bỏ {plan}?",
         "title": "Bỏ {count} plan?",
-        "description": "Plan chuyển sang Đã xong với trạng thái bị bỏ.",
+        "description": "{count, plural, other {Plan chuyển sang Đã xong với trạng thái bị bỏ.}}",
         "pending": "Đang bỏ",
         "confirm": "{count, plural, one {Bỏ plan} other {Bỏ # plan}}",
         "doneOne": "Đã bỏ {plan}",
@@ -1693,7 +1693,7 @@
       "close": {
         "titleOne": "Đóng {plan}?",
         "title": "Đóng {count} plan?",
-        "description": "Mọi bước đã xong hoặc bỏ khỏi phạm vi; plan chuyển sang Đã xong.",
+        "description": "{count, plural, other {Mọi bước đã xong hoặc bỏ khỏi phạm vi; plan chuyển sang Đã xong.}}",
         "pending": "Đang đóng",
         "confirm": "{count, plural, one {Đóng plan} other {Đóng # plan}}",
         "doneOne": "Đã đóng {plan}",
