@@ -69,6 +69,7 @@ WORKER_CAUSES = (
     "missing_tool",
     "os_permission",
 )
+REFUSED_QUIET_MINUTES = 240  # a refused mention of one agent for one reason opens no new batch this soon after the last
 TAKE_LIMIT = hub_events.MAX_READ  # events one pass reads of a project
 
 # A rule of tier 0: given the connection, the project and an operations event, True when it handled the event, which
@@ -149,7 +150,7 @@ async def cause_of(conn: AsyncConnection, event: hub_events.HubEvent, project_id
         subject = f"worker:{worker_id}" if worker_id is not None else "-"
         return Cause(kind, "queued", subject, run_id=payload.get("run_id"), worker_id=worker_id)
     if kind == hub_events.MENTION_REFUSED:
-        return Cause(kind, "refused", f"agent:{payload.get('profile_id')}")
+        return Cause(kind, str(payload.get("reason") or "refused"), f"agent:{payload.get('profile_id')}")
     if kind == hub_events.WORKER_HEALTH:
         worker_id = payload.get("worker_id")
         wrong = health_causes(payload)
@@ -498,6 +499,21 @@ async def _cursor(conn: AsyncConnection, project_id: int, enabled: bool) -> int 
     return await conn.scalar(locked)
 
 
+async def _repeats(conn: AsyncConnection, project_id: int, config: OpsConfig, cause: Cause) -> bool:
+    """Whether ``cause`` is a refused mention whose key (the agent and the reason) already has a batch that closed, or
+    was handled, within ``REFUSED_QUIET_MINUTES`` (or ``debounce_minutes`` when longer): the same cause makes no new
+    batch. A batch still open takes the item as any other."""
+    if cause.kind != hub_events.MENTION_REFUSED:
+        return False
+    b = tables.ops_batches
+    window = timedelta(minutes=max(REFUSED_QUIET_MINUTES, int(config.debounce_minutes)))
+    query = select(
+        exists().where(b.c.project_id == project_id, b.c.key == cause.key, b.c.opened_at >= func.now() - window)
+        & ~exists().where(b.c.project_id == project_id, b.c.key == cause.key, b.c.state == "open")
+    )
+    return bool(await conn.scalar(query))
+
+
 async def take(conn: AsyncConnection, project_id: int, rules: Sequence[Rule] = ()) -> int:
     """Read the project's events past its queue's cursor and queue the operations events no rule of ``rules`` handled;
     move the cursor past what it read. How many items it queued; nothing while the queue is off."""
@@ -511,7 +527,7 @@ async def take(conn: AsyncConnection, project_id: int, rules: Sequence[Rule] = (
         if event.kind not in hub_events.OPS or await _ruled(conn, project_id, event, rules):
             continue
         cause = await cause_of(conn, event, project_id)
-        if cause is None:
+        if cause is None or await _repeats(conn, project_id, config, cause):
             continue
         await enqueue(conn, project_id, config, event.id, cause)
         queued += 1

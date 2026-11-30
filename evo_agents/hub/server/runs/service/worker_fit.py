@@ -199,6 +199,29 @@ def worker_problems(
     return [why for failed, why in checks if failed] + placed
 
 
+# The reason codes of a refused mention (``mention.refused``): a closed set, one per reason ``worker_problems`` gives,
+# found by the start or a phrase of its text, in the order they are checked; the first no phrase fits is ``placement``.
+REASON_CODES = (
+    ("is offline", "offline"),
+    ("is draining", "draining"),
+    ("takes no ", "no_chat_kind"),
+    ("takes runs dispatched from the web only", "web_only"),
+    ("holds a run of another member", "other_member"),
+    ("has no checkout", "no_checkout"),
+    ("has no runtime", "no_runtime"),
+    ("does not apply agent profiles", "no_profiles"),
+    ("cannot build the agent packs", "packs"),
+    ("feature agent_home", "agent_home"),
+)
+
+
+def problem_code(problem: str) -> str:
+    """The reason code of one of the texts ``worker_problems`` gives: ``offline``, ``draining``, ``no_chat_kind``,
+    ``web_only``, ``other_member``, ``no_checkout``, ``no_runtime``, ``no_profiles``, ``packs``, ``agent_home``, else
+    ``placement`` (not ready, a missing label, an untolerated taint)."""
+    return next((code for phrase, code in REASON_CODES if phrase in problem), "placement")
+
+
 def unfit_worker(row, profile, via: str, kind: str = "chat", runtime: str = "any") -> str | None:
     """The first of ``worker_problems``, or None when worker ``row`` can take the run: a run with no selector and no
     tolerations, as a chat run is."""

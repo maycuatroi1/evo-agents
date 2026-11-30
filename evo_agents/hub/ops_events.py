@@ -120,13 +120,24 @@ async def run_queued_long(
 
 
 async def mention_refused(
-    conn: AsyncConnection, *, project_id: int, profile_id: int, chat_id: int | None, message_id: int | None
+    conn: AsyncConnection,
+    *,
+    project_id: int,
+    profile_id: int,
+    handle: str,
+    reason: str,
+    chat_id: int | None,
+    message_id: int | None,
 ) -> int:
-    """Write ``mention.refused`` for the mention or ask of agent ``profile_id`` that message ``message_id`` of chat
-    ``chat_id`` made, which no node of the agent's pool can take a run of, for a reason a free slot would not end."""
+    """Write ``mention.refused`` for the mention or ask of agent ``profile_id`` (``handle``) that message ``message_id``
+    of chat ``chat_id`` made, which no node of the agent's pool can take a run of, for a reason a free slot would not
+    end: ``reason`` is its code from a closed set (``worker_fit.REASON_CODES``, ``placement``, ``deleted``,
+    ``no_pool``), never the text of the refusal."""
     payload = {
         "v": VERSION,
         "profile_id": profile_id,
+        "handle": handle,
+        "reason": reason,
         "chat_id": chat_id,
         "message_id": message_id,
         "state": "refused",

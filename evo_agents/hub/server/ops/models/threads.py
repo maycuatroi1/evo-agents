@@ -81,6 +81,11 @@ def item_line(row) -> str:
     elif row.worker_id is not None:
         what = f"worker #{row.worker_id} ({row.worker or 'gone'}) reported its health: {row.cause}"
         shown = "evo-agents hub inbox"
+    elif row.kind == "mention.refused" and row.payload:
+        payload = row.payload
+        message = f", message #{payload['message_id']}" if payload.get("message_id") is not None else ""
+        what = f"@{payload.get('handle') or row.subject} refused, reason {row.cause}{message}"
+        shown = "evo-agents hub inbox"
     else:  # plan.stalled names its plan, mention.refused its agent, in the subject alone
         what = f"{row.kind} of {row.subject}: {row.cause}"
         shown = "evo-agents hub inbox"
