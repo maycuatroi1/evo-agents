@@ -251,6 +251,8 @@ async def move_run(
         raise runs.TransitionRefused(f"run {run_id} is no longer {old}: it moved meanwhile")
     if actor == "reaper" and new in reaped_usage.ENDS:  # no report of its worker ends it, nor says what it spent
         await reaped_usage.keep_usage(conn, run_id)
+    elif new in runs.TERMINAL_STATES and columns.get("usage") is not None:  # a total that may hold a lost run's spend
+        await reaped_usage.count_lost_once(conn, run_id)
     await _insert_event(conn, run_id, row.seq, "state", {"from": old, "to": new, "actor": actor, "reason": reason})
     cause, guessed = row.failure_cause, False
     if new == "failed" and row.kind in CAUSED_KINDS and not row.failure_cause:

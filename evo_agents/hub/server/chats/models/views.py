@@ -111,7 +111,8 @@ class ChatProgress(BaseModel):
     step: Literal[chat_runs.PROGRESS_STEPS] = Field(
         description=(
             "waiting: for its worker; claimed: by its worker; checking: access to the run's repos; opening: a repo; "
-            "starting: the agent; working: the agent; inbox: the message waits for the agent's next turn"
+            "starting: the agent; resuming: the agent's worker restarted, and it goes on in its session; working: "
+            "the agent; inbox: the message waits for the agent's next turn"
         )
     )
     worker: str | None = Field(description="the worker the run waits for or runs on")

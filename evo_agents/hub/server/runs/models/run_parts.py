@@ -27,8 +27,8 @@ class ClaimedBudget(RunBudget):
 
 
 class LostAttempt(BaseModel):
-    """The attempt before a plan run that the hub lost on the worker claiming the run, whose agent's session the run
-    may go on in."""
+    """The attempt before a plan, chat, author or step run that the hub lost on the worker claiming the run, whose
+    agent's session the run may go on in."""
 
     run_id: int = Field(description="the lost attempt, whose worktrees the worker may still have")
     session_id: str = Field(description="the session of its agent, as its worker reported it")

@@ -15,9 +15,10 @@ for no reply, only for the answer to a decision of its agent, as a plan run does
 same way. One that asked none ends done with its turn, and the run that goes on in
 its session adopts them the same way.
 
-The next attempt of a plan run the hub lost on this worker (``lost_attempt`` of its claim) goes on in the lost attempt's
-session and worktrees too, once they are all still here (``Conversation.adopt_lost``); its agent is told its process
-was interrupted, and to check each worktree before it goes on (LOST_PROMPT). Otherwise it starts as any attempt does.
+The next attempt of a plan, chat or author run the hub lost on this worker (``lost_attempt`` of its claim) goes on in
+the lost attempt's session and worktrees too, once they are all still here (``Conversation.adopt_lost``); its agent is
+told its process was interrupted, and to check each worktree before it goes on (``lost_prompt``: LOST_PROMPT for a plan
+run, ``chat_runs.LOST_PROMPT`` and ``author.LOST_PROMPT`` for the others). Otherwise it starts as any attempt does.
 """
 
 from __future__ import annotations
@@ -136,6 +137,7 @@ class Conversation:
         *,
         reply_prompt: str = ANSWER_PROMPT,
         resume_prompt: str = RESUME_PROMPT,
+        lost_prompt: str = LOST_PROMPT,
         after_turn: Callable[[], Awaitable[list[dict]]] | None = None,
         prompt_for: Callable[[list[dict]], str] | None = None,
     ):
@@ -150,6 +152,7 @@ class Conversation:
         self.goes_on_lost = False  # adopt_lost took the session and worktrees of the lost attempt
         self.reply_prompt = reply_prompt
         self.resume_prompt = resume_prompt
+        self.lost_prompt = lost_prompt  # what the agent is told when it goes on in a lost attempt's session
         self.after_turn = after_turn or self.wait_for_decisions
         self.prompt_for = prompt_for or (lambda messages: self.reply_prompt)
         self.usages: list[dict | None] = []  # the usage each turn's agent ended with, in order (``sessions``)
@@ -238,7 +241,7 @@ class Conversation:
         self._adopt_pushes(old_id)
         record.update({"resumed_by": run.id, "dir": None, "repos": [], "moved_to": str(directory)})
         run.daemon.home.save_run(record)
-        names = ", ".join(self.directory.workspaces)
+        names = ", ".join(self.directory.workspaces) or "no repo"
         run.note(
             f"Goes on from run #{old_id}, which the hub lost, in its session {self.session_id} and in {directory}, with "
             f"its worktrees of {names}."
@@ -247,10 +250,10 @@ class Conversation:
 
     async def _lost_here(self, cls, old_id: int) -> tuple[dict, Path, list[gitops.Workspace]] | str:
         """The record, directory and worktrees of lost attempt ``old_id`` when this run may go on in them and in its
-        session: the attempt is over here (``finished_at``, and no longer the daemon's), was a plan run of this run's
+        session: the attempt is over here (``finished_at``, and no longer the daemon's), was a run of this run's kind and
         runtime on this machine's host, and nothing went on from it yet; its directory and every worktree in it are
-        still here, each on its branch or detached at that branch's tip (the end of a run leaves its plan's branches,
-        ``RunDirectory.release``), and checked out on it again here; and the runtime ``cls`` finds the record of the
+        still here (a plan run has at least one), each writable one on its branch or detached at that branch's tip (the
+        end of a run leaves its plan's branches, ``RunDirectory.release``), and checked out on it again here; and the runtime ``cls`` finds the record of the
         session (``Adapter.has_session``), in the environment its agent would have there. Else why not."""
         run = self.run
         if run.spec.get("environment"):
@@ -260,8 +263,9 @@ class Conversation:
         record = run.daemon.home.load_run(old_id)
         if record is None:
             return "it did not run on this worker"
-        if record.get("kind") != "plan" or record.get("runtime") != run.runtime:
-            return f"it was not a plan run of {run.runtime}"
+        kind = run.spec.get("kind") or "plan"
+        if record.get("kind") != kind or record.get("runtime") != run.runtime:
+            return f"it was not a {kind} run of {run.runtime}"
         if not record.get("finished_at") or record.get("resumed_by"):
             return "it is not over on this worker, or a run went on from it already"
         directory = Path(record["dir"]) if record.get("dir") else None
@@ -271,15 +275,15 @@ class Conversation:
                 workspaces.append(gitops.Workspace.from_record(item))
             except ValueError:
                 return "its record names a worktree this worker cannot read"
-        if directory is None or not directory.is_dir() or not workspaces:
+        if directory is None or not directory.is_dir() or (kind == "plan" and not workspaces):
             return "its worktrees are not on this worker any more"
         for workspace in workspaces:
             if not workspace.worktree.is_dir():
                 return f"its worktree of {workspace.repo} is not on this worker any more"
         if not cls.has_session(self._env_in(directory), self.lost_session):
             return f"{run.runtime} has no record of its session {self.lost_session} on this worker"
-        for workspace in workspaces:
-            refused = await _on_branch(workspace)
+        for workspace in (item for item in workspaces if not item.read_only):  # one to read stays detached
+            refused = await on_branch(workspace.worktree, workspace.local_branch, workspace.repo)
             if refused is not None:
                 return refused
         return record, directory, workspaces
@@ -324,7 +328,7 @@ class Conversation:
     async def first_turn(self, prompt: str) -> tuple[str, str | None]:
         """The prompt and session of the agent's first turn: ``prompt`` in a new session; for a run that resumes a
         parked one, the owner's messages in that run's session; for one that goes on from a lost attempt
-        (``adopt_lost``), LOST_PROMPT and the owner's messages in the lost attempt's session."""
+        (``adopt_lost``), ``lost_prompt`` and the owner's messages in the lost attempt's session."""
         run = self.run
         if self.resume_of is None and not self.goes_on_lost:
             return prompt, None
@@ -334,7 +338,7 @@ class Conversation:
             run.note("The parked run left no session to go on with: the agent starts a new one.")
             return runs.clip(prompt + ("\n\n" + said if said else ""), runs.MAX_PROMPT_BYTES), None
         if self.goes_on_lost:
-            opening = LOST_PROMPT.format(id=run.id, lost=self.lost_of)
+            opening = self.lost_prompt.format(id=run.id, lost=self.lost_of)
         else:
             opening = self.resume_prompt.format(id=run.id)
         resumed = opening + ("\n\n" + said if said else "")
@@ -507,20 +511,19 @@ class Conversation:
         log.info("run parked", extra={"run_id": run.id, "session_id": self.session_id})
 
 
-async def _on_branch(workspace: gitops.Workspace) -> str | None:
-    """Check worktree ``workspace`` out on its branch again when it is detached at that branch's tip, as the end of a run
-    leaves it, keeping what is not committed; None once it is on its branch, else why it cannot be."""
-    worktree, branch = workspace.worktree, workspace.local_branch
+async def on_branch(worktree: Path, branch: str, repo: str) -> str | None:
+    """Check ``worktree`` of ``repo`` out on ``branch`` again when it is detached at that branch's tip, as the end of a
+    run leaves it, keeping what is not committed; None once it is on its branch, else why it cannot be."""
     try:
         current = await gitops.current_branch(worktree)
         if current == branch:
             return None
         if current is not None:
-            return f"its worktree of {workspace.repo} is on {current}, not {branch}"
+            return f"its worktree of {repo} is on {current}, not {branch}"
         head, tip = await gitops.rev(worktree, "HEAD"), await gitops.rev(worktree, gitops.branch_ref(branch))
         if head is None or head != tip:
-            return f"its worktree of {workspace.repo} is no longer at the tip of {branch}"
+            return f"its worktree of {repo} is no longer at the tip of {branch}"
         await gitops.attach(worktree, branch)
     except (gitops.GitError, OSError) as exc:
-        return f"its worktree of {workspace.repo} was not checked out on {branch} again: {exc}"
+        return f"its worktree of {repo} was not checked out on {branch} again: {exc}"
     return None

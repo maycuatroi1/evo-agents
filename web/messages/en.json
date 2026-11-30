@@ -4669,6 +4669,7 @@
         "checking": "<agent>{handle}</agent> is checking access to the repos",
         "opening": "<agent>{handle}</agent> is opening {repo}",
         "starting": "<agent>{handle}</agent> is starting up",
+        "resuming": "<agent>{handle}</agent>'s worker restarted. It goes on where it stopped.",
         "working": "<agent>{handle}</agent> is working on it"
       },
       "replyDirect": "Reply",

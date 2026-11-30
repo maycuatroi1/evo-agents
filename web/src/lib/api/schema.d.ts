@@ -20992,10 +20992,10 @@ export interface components {
             handle: string;
             /**
              * Step
-             * @description waiting: for its worker; claimed: by its worker; checking: access to the run's repos; opening: a repo; starting: the agent; working: the agent; inbox: the message waits for the agent's next turn
+             * @description waiting: for its worker; claimed: by its worker; checking: access to the run's repos; opening: a repo; starting: the agent; resuming: the agent's worker restarted, and it goes on in its session; working: the agent; inbox: the message waits for the agent's next turn
              * @enum {string}
              */
-            step: "waiting" | "claimed" | "checking" | "opening" | "starting" | "working" | "inbox";
+            step: "waiting" | "claimed" | "checking" | "opening" | "starting" | "resuming" | "working" | "inbox";
             /**
              * Worker
              * @description the worker the run waits for or runs on
@@ -30090,8 +30090,8 @@ export interface components {
         };
         /**
          * LostAttempt
-         * @description The attempt before a plan run that the hub lost on the worker claiming the run, whose agent's session the run
-         *     may go on in.
+         * @description The attempt before a plan, chat, author or step run that the hub lost on the worker claiming the run, whose
+         *     agent's session the run may go on in.
          */
         LostAttempt: {
             /**
