@@ -10,7 +10,7 @@ organisation's avatar, or Google's cached copy of the favicon when the site turn
 they are; any other image becomes a 64 px square PNG. Several providers on one source share one file.
 
 Writes web/public/provider-logos/<file>, web/public/provider-logos/NOTICE.md (the source of every file) and
-web/src/components/accounts/provider-logos.json ({provider id: file}), which provider-mark.tsx reads. A provider of
+web/src/components/data/provider-logos.json ({provider id: file}), which provider-mark.tsx reads. A provider of
 the catalog missing from LOGOS fails tests/hub/test_model_catalog.py: after a new catalog, map the new ids here (None
 when the provider publishes no icon) and run this again. The logos are the marks of their owners, shown only to name
 the provider beside its name.
@@ -31,7 +31,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 CATALOG = ROOT / "evo_agents" / "hub" / "model_catalog.json"
 OUT = ROOT / "web" / "public" / "provider-logos"
-MANIFEST = ROOT / "web" / "src" / "components" / "accounts" / "provider-logos.json"
+MANIFEST = ROOT / "web" / "src" / "components" / "data" / "provider-logos.json"
 
 LOBE_VERSION = "1.100.0"
 LOBE = f"https://registry.npmjs.org/@lobehub/icons-static-svg/-/icons-static-svg-{LOBE_VERSION}.tgz"

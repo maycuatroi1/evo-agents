@@ -7278,7 +7278,9 @@
       "shared": "{owner}/{name} ({variable})",
       "shared_paused": "{owner}/{name} ({variable}), chủ tài khoản đang tạm dừng",
       "shared_cooling": "{owner}/{name} ({variable}), đang nghỉ: quy tắc chọn tài khoản khác tới khi nó được cho mượn lại",
-      "shared_expired": "{owner}/{name} ({variable}), đã hết hạn"
+      "shared_expired": "{owner}/{name} ({variable}), đã hết hạn",
+      "usageNote": "Đã dùng {percent}%, đặt lại sau {duration}",
+      "usageNoteNoReset": "Đã dùng {percent}%"
     },
     "agent": {
       "label": "Agent",
@@ -8433,7 +8435,41 @@
       "minutes": "{value} phút"
     },
     "retry": "Thử lại ngay",
-    "resume": "Tiếp tục"
+    "resume": "Tiếp tục",
+    "capacity": {
+      "title": "Hạn mức",
+      "chip": {
+        "share": "{provider} {percent}%",
+        "cooling": "{provider} đang nghỉ",
+        "reset": "đặt lại sau {duration}"
+      },
+      "label": {
+        "share": "Hạn mức {provider}: đã dùng {percent}%",
+        "cooling": "Hạn mức {provider}: mọi tài khoản đang nghỉ",
+        "reset": "Đặt lại sau {duration}",
+        "more": "{count} pool khác cũng sắp cạn"
+      },
+      "session": "Phiên (5 giờ)",
+      "weekly": "Hằng tuần",
+      "percent": "Đã dùng {percent}%",
+      "notReported": "Chưa có số liệu",
+      "resetsIn": "Đặt lại sau {duration}",
+      "resetsLater": "Đặt lại sau",
+      "cooling": "{count} đang nghỉ",
+      "reportedAgo": "Báo cáo cách đây {minutes} phút",
+      "reportedHours": "Báo cáo cách đây {hours} giờ",
+      "open": "Mở Tài khoản",
+      "duration": {
+        "hoursMinutes": "{hours} giờ {minutes} phút",
+        "hours": "{hours} giờ",
+        "minutes": "{minutes} phút"
+      },
+      "pace": {
+        "ahead": "Nhanh hơn nhịp {points} điểm",
+        "behind": "Chậm hơn nhịp {points} điểm",
+        "on": "Đúng nhịp"
+      }
+    }
   },
   "curator": {
     "metaTitle": "Curator của {project}",

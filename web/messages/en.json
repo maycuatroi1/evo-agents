@@ -7278,7 +7278,9 @@
       "shared": "{owner}/{name} ({variable})",
       "shared_paused": "{owner}/{name} ({variable}), paused by its owner",
       "shared_cooling": "{owner}/{name} ({variable}), cooling down: the rules pick until it is lent again",
-      "shared_expired": "{owner}/{name} ({variable}), expired"
+      "shared_expired": "{owner}/{name} ({variable}), expired",
+      "usageNote": "{percent}% used, resets in {duration}",
+      "usageNoteNoReset": "{percent}% used"
     },
     "agent": {
       "label": "Agent",
@@ -8433,7 +8435,41 @@
       "minutes": "{value} min"
     },
     "retry": "Retry now",
-    "resume": "Resume"
+    "resume": "Resume",
+    "capacity": {
+      "title": "Capacity",
+      "chip": {
+        "share": "{provider} {percent}%",
+        "cooling": "{provider} cooling down",
+        "reset": "resets in {duration}"
+      },
+      "label": {
+        "share": "{provider} capacity: {percent}% used",
+        "cooling": "{provider} capacity: every account is cooling down",
+        "reset": "Resets in {duration}",
+        "more": "{count} more pools are low"
+      },
+      "session": "Session (5 hours)",
+      "weekly": "Weekly",
+      "percent": "{percent}% used",
+      "notReported": "Not reported",
+      "resetsIn": "Resets in {duration}",
+      "resetsLater": "Resets later",
+      "cooling": "{count} cooling",
+      "reportedAgo": "Reported {minutes} min ago",
+      "reportedHours": "Reported {hours} h ago",
+      "open": "Open Accounts",
+      "duration": {
+        "hoursMinutes": "{hours} h {minutes} min",
+        "hours": "{hours} h",
+        "minutes": "{minutes} min"
+      },
+      "pace": {
+        "ahead": "{points} points ahead of pace",
+        "behind": "{points} points behind pace",
+        "on": "On pace"
+      }
+    }
   },
   "curator": {
     "metaTitle": "Curator of {project}",

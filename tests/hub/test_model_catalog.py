@@ -123,7 +123,7 @@ def logo_generator():
 def test_every_provider_of_the_catalog_is_mapped_to_a_logo_or_to_none():
     generator = logo_generator()
     planned = generator.plan([e["id"] for e in model_catalog.providers()], generator.LOGOS)
-    manifest = json.loads((ROOT / "web/src/components/accounts/provider-logos.json").read_text())
+    manifest = json.loads((ROOT / "web/src/components/data/provider-logos.json").read_text())
     assert set(manifest) == set(planned), "the manifest is stale: run scripts/generate_provider_logos.py"
     assert len(manifest) >= 190 and {"openai", "anthropic", "claude", "gemini", "deepseek", "glm"} <= set(manifest)
     for id, file in manifest.items():

@@ -347,7 +347,7 @@ the agent mark, and a share the shared mark, both as text badges next to the acc
 
 The mark (`provider-mark.tsx`) is the provider's logo on a white tile with a border, the same in both themes because
 a brand's logo is drawn for a light ground: a file of `public/provider-logos/`, named by
-`components/accounts/provider-logos.json`, drawn as a lazy `<img>` at 24 px (18 px in the small mark). The files come
+`components/data/provider-logos.json`, drawn as a lazy `<img>` at 24 px (18 px in the small mark). The files come
 from `scripts/generate_provider_logos.py`: Lobe Icons (MIT, the colour variant when there is one), then OmniRoute's
 provider SVGs (MIT), then the icon the provider publishes on its own site (its favicon or app icon as a 64 px PNG, a
 GitHub organisation's avatar); `public/provider-logos/NOTICE.md` names the source of each file. A provider with no

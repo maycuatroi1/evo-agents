@@ -397,3 +397,36 @@ def test_an_oauth_account_shows_its_kind_its_access_tokens_end_and_whether_it_ne
     sql(hub_db, update(a).values(cooldown_reason="usage limit").where(a.c.secret_id == secret_id))
     assert client.get("/v1/accounts/oauth-a", headers=hub["owner"]).json()["state"] == "cooling"
     assert refresh not in json.dumps(accounts(client, hub["owner"])) and access not in json.dumps(shown)
+
+
+def test_me_capacity_filters_by_grant(client, hub, hub_db):
+    three(client, hub["owner"])
+    env_secret(client, hub["other"], "theirs", VAR, sample("theirs-"))
+    reset = (datetime.now(UTC) + timedelta(hours=3)).isoformat()
+    usage = {"status": "allowed", "windows": {"five_hour": {"utilization": 0.92, "resets_at": reset}}}
+    ids = {name: secret_ids(hub_db, name) for name in ("claude-a", "claude-b", "theirs")}
+    for name, share in (("claude-a", 0.92), ("claude-b", 0.4), ("theirs", 0.99)):
+        found = usage | {"windows": {"five_hour": {"utilization": share, "resets_at": reset}}}
+        sql(
+            hub_db,
+            insert(tables.accounts)
+            .values(secret_id=ids[name], last_usage=found, last_usage_at=datetime.now(UTC))
+            .on_conflict_do_update(index_elements=[tables.accounts.c.secret_id], set_={"last_usage": found}),
+        )
+    response = client.get("/v1/me/capacity", headers=hub["owner"])
+    assert response.status_code == 200, response.text
+    assert response.headers["cache-control"] == "no-store"
+    [pool] = response.json()["pools"]
+    assert (pool["id"], pool["provider"], pool["accounts"], pool["ready"], pool["cooling"]) == (
+        f"env:{VAR}",
+        "claude",
+        3,
+        3,
+        0,
+    )
+    assert pool["session"] is None  # claude-c reports none: it has the most room
+    mine = json.dumps(response.json())
+    assert "claude-a" not in mine and "theirs" not in mine
+    other = client.get("/v1/me/capacity", headers=hub["other"]).json()["pools"]
+    assert [(p["accounts"], p["session"]["percent"]) for p in other] == [(1, 99)]
+    assert client.get("/v1/me/capacity", headers=hub["admin"]).json() == {"pools": []}

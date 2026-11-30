@@ -9647,6 +9647,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/capacity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My Capacity
+         * @description The room the caller's model accounts have left, by pool, from the usage the hub stored; the accounts the caller
+         *     owns and those shared with them, never a name.
+         */
+        get: operations["my_capacity_v1_me_capacity_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/worker/runs/{run_id}/rate-limit": {
         parameters: {
             query?: never;
@@ -19596,6 +19617,70 @@ export interface components {
         CanvasWithdrawIn: {
             /** Reason */
             reason: string;
+        };
+        /** Capacity */
+        Capacity: {
+            /**
+             * Pools
+             * @description by provider; none for a caller with no model account
+             */
+            pools: components["schemas"]["CapacityPool"][];
+        };
+        /**
+         * CapacityPool
+         * @description The accounts of one provider that the caller may lease: their own and those shared with them.
+         */
+        CapacityPool: {
+            /**
+             * Id
+             * @description the pool: env:<variable> for a secret, gateway:<provider> for a provider account
+             */
+            id: string;
+            /**
+             * Provider
+             * @description who it signs in to: claude, anthropic, openai, or the catalog id of a gateway
+             */
+            provider: string;
+            /**
+             * Accounts
+             * @description the accounts of the pool the caller may lease, paused ones apart
+             */
+            accounts: number;
+            /**
+             * Ready
+             * @description those a run may take now
+             */
+            ready: number;
+            /**
+             * Cooling
+             * @description those cooling down after a usage limit, or needing a new sign-in
+             */
+            cooling: number;
+            /** @description the five-hour window of the account with the most room */
+            session: components["schemas"]["CapacityWindow"] | null;
+            /** @description the seven-day window of the same account */
+            weekly: components["schemas"]["CapacityWindow"] | null;
+            /**
+             * Reported At
+             * @description when that account's usage was stored; null before any
+             */
+            reported_at: string | null;
+        };
+        /**
+         * CapacityWindow
+         * @description One usage window of the account with the most room in a pool.
+         */
+        CapacityWindow: {
+            /**
+             * Percent
+             * @description whole percent of the window used now, 0 to 100; 0 once its reset has passed
+             */
+            percent: number;
+            /**
+             * Resets At
+             * @description when it resets; null when none is said or it has passed
+             */
+            resets_at: string | null;
         };
         /** CatalogProvider */
         CatalogProvider: {
@@ -89414,6 +89499,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    my_capacity_v1_me_capacity_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Capacity"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
         };

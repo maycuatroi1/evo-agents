@@ -10,7 +10,7 @@ import { useNow } from "@/hooks/use-now";
 import { cn } from "@/lib/utils";
 
 import type { AccountFigures } from "./queries";
-import { isWeekly, resetWhen, usageStatus, type UsageWindowView, usageWindows, weeklyPace, windowLabel } from "./usage-model";
+import { isWeekly, resetWhen, usageStatus, type UsageWindowView, usageWindows, weeklyPace, windowLabel } from "@/components/data/usage-model";
 
 type Format = ReturnType<typeof useFormatter>;
 type T = ReturnType<typeof useTranslations<"accounts.usage">>;
