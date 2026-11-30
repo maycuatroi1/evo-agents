@@ -40,3 +40,20 @@ async def narrowed_and_shared(conn: AsyncConnection, worker_id: int) -> bool:
     narrowed = exists().where(ws.c.worker_id == worker_id)
     query = select(w.c.shared & narrowed).where(w.c.id == worker_id)
     return bool((await conn.execute(query)).scalar_one())
+
+
+async def codex_login_peers(conn: AsyncConnection, worker_id: int, owner_id: int) -> list[str]:
+    """The names of the other live workers of ``owner_id`` whose last heartbeat reported the same Codex login
+    fingerprint (``runtimes.codex.login``) as worker ``worker_id``; [] when it reported none."""
+    w = tables.workers
+    query = select(w.c.id, w.c.name, w.c.runtimes).where(w.c.owner_id == owner_id, w.c.revoked_at.is_(None))
+    logins = {}
+    for row in await conn.execute(query):
+        report = (row.runtimes or {}).get("codex")
+        login = report.get("login") if isinstance(report, dict) else None
+        if isinstance(login, str) and login:
+            logins[row.id] = (row.name, login)
+    mine = logins.get(worker_id)
+    if mine is None:
+        return []
+    return sorted(name for other, (name, login) in logins.items() if other != worker_id and login == mine[1])

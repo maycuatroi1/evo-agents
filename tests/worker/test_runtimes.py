@@ -160,6 +160,7 @@ def test_a_runtime_missing_too_old_or_without_its_sdk_is_unsupported_with_the_re
     tmp_path, monkeypatch, adapter_cls, old, new, package
 ):
     binary = adapter_cls.binary
+    monkeypatch.setenv("CODEX_HOME", str(tmp_path / "codex-home"))  # no login of this machine
     monkeypatch.setenv("PATH", str(tmp_path / "bin"))
     (tmp_path / "bin").mkdir()
     missing = adapter_cls.detect()

@@ -171,6 +171,7 @@ class Detection:
     version: str | None = None
     reason: str | None = None
     models: tuple[str, ...] | None = None
+    login: str | None = None  # a hash that tells two logins apart, never a credential (codex: ``login_fingerprint``)
     # The runtime's --version gave no answer in time: a loaded machine, which says nothing of whether the runtime is
     # there (``steady``). Not part of the report.
     timed_out: bool = False
@@ -182,6 +183,8 @@ class Detection:
         models = clean_models(self.models)
         if models:
             found["models"] = models
+        if self.login:
+            found["login"] = self.login
         return found
 
 

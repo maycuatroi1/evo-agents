@@ -562,3 +562,26 @@ def test_a_machine_with_the_nodes_of_several_agents_has_no_high_finding_for_them
     report = doctor.examine(machine)
     assert nodes.isdisjoint({finding.subject for finding in report.findings})
     assert [finding for finding in report.findings if finding.severity == HIGH] == []
+
+
+def test_codex_login_shared_warns(tmp_path):
+    from evo_agents.hub.server.workers.service.doctor import LOGIN_SHARED, login_shared_finding
+    from evo_agents.worker.runtimes.codex import login_fingerprint
+
+    token = sample("tok-")
+    home = tmp_path / "codex"
+    home.mkdir()
+    auth = {"tokens": {"account_id": "acct-1", "access_token": token}, "last_refresh": "2026-01-01T00:00:00Z"}
+    (home / "auth.json").write_text(json.dumps(auth), encoding="utf-8")
+    first = login_fingerprint(home)
+    assert first and token not in first and "acct-1" not in first
+    assert login_fingerprint(home) == first
+    (home / "auth.json").write_text(json.dumps({**auth, "last_refresh": "2026-02-01T00:00:00Z"}), encoding="utf-8")
+    assert login_fingerprint(home) != first
+    assert login_fingerprint(tmp_path / "none") is None
+
+    assert login_shared_finding([]) is None
+    finding = login_shared_finding(["mac-mini"])
+    assert finding.code == LOGIN_SHARED == "codex-login-shared"
+    assert finding.severity == "medium"
+    assert "mac-mini" in finding.detail and "codex login --device-auth" in finding.detail
