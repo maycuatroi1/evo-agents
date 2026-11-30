@@ -42,6 +42,7 @@ from evo_agents.worker.home import WorkerConfig, WorkerHome
 from evo_agents.worker.run import ANSWER_PROMPT
 from evo_agents.worker.runner import access as access_module
 from evo_agents.worker.runner import sessions
+from evo_agents.worker.runner import step as step_kind
 from evo_agents.worker.runner.conversation import KEEP_GOING_PROMPT
 from evo_agents.worker.selfupdate.updater import SelfUpdate
 from tests.worker import fake_adapter
@@ -1366,6 +1367,57 @@ def test_the_next_attempt_of_a_lost_run_goes_on_in_its_session_and_worktrees_on_
     old, new = machine.home.load_run(first), machine.home.load_run(second)
     assert old["resumed_by"] == second and old["dir"] is None and old["repos"] == [], "the cleanup leaves them alone"
     assert new["dir"] == str(directory) and [item["repo"] for item in new["repos"]] == ["alpha", "beta"]
+    assert not machine.directory(second).exists()
+    assert any(f"Goes on from run #{first}, which the hub lost" in text for text in hub.texts(second))
+
+
+def test_the_next_attempt_of_a_lost_step_run_goes_on_in_its_session_and_worktree_on_the_same_worker(machine):
+    """Step 4 of hub-ideas-from-orca: a run of one step the hub lost mid-turn goes on, as its next attempt on the same
+    worker, in the lost attempt's session and worktree, on the plan's branch again with the agent's edits kept, and
+    pushes the step's work from there."""
+    machine.env["EVO_FAKE_SESSIONS"] = str(machine.tmp / "sessions")
+    reached, go = machine.tmp / "reached", machine.tmp / "go"
+    machine.scenarios(
+        {
+            "1": [
+                {"write": {"a.txt": "half\n"}},
+                {"touch": str(reached)},
+                {"wait_for": str(go)},
+                {"result": {"verify_commands": ["test -f a.txt"], "summary": "Started again and done."}},
+            ],
+            "1/resume": [
+                {"sh": "pwd -P; echo $EVO_RUN_ID; git symbolic-ref --short HEAD; cat a.txt"},
+                {"result": {"verify_commands": ["test -f a.txt"], "summary": "Went on and done."}},
+            ],
+        }
+    )
+    found = {}
+
+    async def run_it(hub: FakeHub, daemon: Daemon):
+        first = hub.queue_step_run(PLAN, "1", "alpha", "feat/alpha")
+        await wait_for(reached.exists, "the agent of the first attempt to start writing")
+        await wait_for(lambda: hub.runs[first].get("session_id"), "the first attempt to report its session")
+        hub.lose(first)
+        await wait_for(lambda: first not in daemon.runs, "the lost attempt to end on the worker")
+        lost = {"run_id": first, "session_id": hub.runs[first]["session_id"]}
+        second = hub.queue_step_run(PLAN, "1", "alpha", "feat/alpha")
+        hub.runs[second]["spec"].update(attempt=2, parent_run_id=first, lost_attempt=lost)  # before the claim
+        assert await hub.wait_state(second, "done", "failed") == "done", (hub.runs[second], hub.texts(second))
+        found.update(first=first, second=second, hub=hub, session=lost["session_id"])
+
+    with_daemon(machine, run_it)
+    first, second, hub = found["first"], found["second"], found["hub"]
+    worktree = machine.directory(first)
+    start, again = machine.starts()
+    assert start["session"] == found["session"] and again["resume"] == found["session"], "the same session"
+    assert again["run"] == second and Path(again["cwd"]) == worktree, "the same worktree"
+    assert again["prompt"].startswith(step_kind.LOST_PROMPT.format(id=second, lost=first))
+    looked = [entry for entry in machine.commands() if entry["run"] == second][0]["stdout"].splitlines()
+    assert looked == [str(worktree.resolve()), str(second), "feat/alpha", "half"], "on its branch again, edits kept"
+    assert machine.origin("alpha", "show", "feat/alpha:a.txt") == "half"
+    old = machine.home.load_run(first)
+    assert old["resumed_by"] == second and old["worktree"] is None, "the cleanup leaves it alone"
+    assert machine.home.load_run(second)["worktree"] == str(worktree)
     assert not machine.directory(second).exists()
     assert any(f"Goes on from run #{first}, which the hub lost" in text for text in hub.texts(second))
 

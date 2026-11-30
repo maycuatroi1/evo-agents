@@ -12,8 +12,9 @@ const WAITING = new Set<ChatProgress["step"]>(["waiting", "inbox"]);
  * How far each agent's run that took a message is (web/DESIGN.md, Chats; docs/hub.md, Group chats): one line per run,
  * under the message, while the run is on its way, said by the hub by rule from the run's state and its worker's notes.
  * The first says the agent got the message and what it waits for (the worker, or the turn that runs); each step of
- * the run's setup replaces it (claimed, checking access, opening a repo, starting the agent), then working. The line
- * goes once the agent answers or the run ends, so nothing shows for a message nobody works on. A waiting line carries
+ * the run's setup replaces it (claimed, checking access, opening a repo, starting the agent, or resuming its session
+ * once its worker restarted), then working. The line goes once the agent answers or the run ends, so nothing shows
+ * for a message nobody works on. A waiting line carries
  * a still neutral dot, a step of work the pulsing running one. Each line is a polite status: a reader of the screen
  * hears each step once, whole.
  */

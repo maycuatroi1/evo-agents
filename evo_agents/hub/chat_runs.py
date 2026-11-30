@@ -16,13 +16,16 @@ session again. In a chat of one person, a message in a thread whose session is t
 Each run of a session is a turn of it, titled by the message that woke it (``turn_title``): the person's, the first
 one the run before left untaken in its inbox (``woken_text``), or the answer or reply that went on from a parked run.
 The first run's title is the session's, which its pull requests take, and the branch names that run (``session_of``).
-A run that failed because the remote declined the push at its end (``GO_ON_AFTER``) is gone on from as one that ended
-done (``goes_on``): its commits wait on the session's branch in the worktree, for the next run to push. After any other
-failure, the next message opens a new session.
+A run that failed because the remote declined the push at its end, or because its turn hit its time cap
+(``GO_ON_AFTER``), is gone on from as one that ended done (``goes_on``): its commits wait on the session's branch in the
+worktree, for the next run to push, and its agent's transcript stays on the worker the next run is pinned to. After any
+other failure, the next message opens a new session. A run the hub lost (its worker stopped extending the lease) is
+tried again on the same worker as the plan run is (``run_specs._lost_attempt``): the next attempt goes on in the lost
+one's session and worktrees, its agent told by LOST_PROMPT to read the thread before it answers again.
 
 Under a message a run took, the thread says by rule how far that run is (``progress_step``, no model asked anything):
 waiting for its worker, then the step of its setup the worker's latest note names (SETUP_FIELD: claimed, checking
-access, opening a repo, starting the agent), then working, or opening a repo its agent asked for; a message left in
+access, opening a repo, starting the agent, or resuming the session of the attempt the hub lost), then working, or opening a repo its agent asked for; a message left in
 the inbox of a run whose agent started waits for the agent's next turn (``taken_step``).
 
 The run's prompt is the hub's (``build_chat_prompt``): the rules, the chat and its members, the run's repos, a bounded
@@ -108,13 +111,15 @@ INBOX_HEAD = re.compile(r"[^\n]* wrote in the thread \(message #([0-9]+)\):\n") 
 SESSION_PATTERN = r"^chat/([1-9][0-9]{0,17})$"
 REPOS_BYTES = 3 * 1024
 # The failure causes (runs.FAILURE_CAUSES) of a chat run whose session the next message goes on in, as after one that
-# ended done: the remote declined the push at its end, and the commits are still on the session's branch.
-GO_ON_AFTER = ("push_declined",)
+# ended done: the remote declined the push at its end, and the commits are still on the session's branch; or the turn
+# hit its time cap, and the session's transcript is on the worker the next run is pinned to.
+GO_ON_AFTER = ("push_declined", "time_cap")
 # What the thread says of a run under the message it took (``progress_step``). A note of the run's worker that names
 # SETUP_FIELD starts a step of its setup: claimed, checking access, opening a repo (its ``repo``, also one the agent
-# asked for), starting the agent, working again once that repo is open.
+# asked for), starting the agent, resuming the session of the attempt the hub lost once its worker restarted, working
+# again once that repo is open.
 SETUP_FIELD = "setup"
-SETUP_STEPS = ("claimed", "checking", "opening", "starting", "working")
+SETUP_STEPS = ("claimed", "checking", "opening", "starting", "resuming", "working")
 PROGRESS_STEPS = ("waiting", *SETUP_STEPS, "inbox")  # waiting: for its worker; inbox: for the agent's next turn
 PREPARING_STATES = ("queued", "leased")  # its agent has not started yet
 
@@ -189,6 +194,15 @@ RESUME_PROMPT = (
     "`evo-agents worker` use it. What was said to you in the thread since your last reply follows. Answer as the rules "
     "of this chat run say: your last message of the turn is your reply in the thread."
 )
+# And when it goes on as the next attempt of a run the hub lost mid-turn (its worker stopped extending the lease).
+LOST_PROMPT = (
+    "Your turn was cut off: the hub lost run #{lost} while you worked, and this chat goes on as run #{id}, in your "
+    "session and worktrees; EVO_RUN_ID names the new run, and the commands of `evo-agents worker` use it. Before you "
+    "answer, read the thread (`evo-agents worker chat read MESSAGE --thread`): you may already have posted a reply, or "
+    "part of one, so do not post it again. Check each worktree (`git status`, `git diff`, the commits not pushed) to "
+    "see how far your work went. Then answer again the message that woke run #{lost}, as the rules of this chat run "
+    "say: your last message of the turn is your reply in the thread."
+)
 
 
 def branch_of(root_run_id: int) -> str:
@@ -228,7 +242,8 @@ def progress_step(state: str, notes: list[dict]) -> tuple[str, str | None, dict 
     """(the step, the repo it opens, the note that started it) of a chat run in ``state`` whose worker's notes since
     the run's last move are ``notes``, oldest first: waiting for its worker while queued; while leased, the step the
     latest note that names one starts (SETUP_FIELD), claimed before any; once its agent started, opening while that
-    note opens a repo the agent asked for, working otherwise. Repo and note are None when no note set the step."""
+    note opens a repo the agent asked for, working otherwise; while leased, resuming once the worker took the session
+    of the attempt the hub lost. Repo and note are None when no note set the step."""
     if state == "queued":
         return "waiting", None, None
     last = next((note for note in reversed(notes) if note.get(SETUP_FIELD) in SETUP_STEPS), None)

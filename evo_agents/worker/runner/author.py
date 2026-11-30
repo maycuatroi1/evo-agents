@@ -22,7 +22,9 @@ turn that ends with a decision the agent asked unanswered still posts its last m
 the owner answered each of those decisions, replied in the chat, or ended it (``transitions.author_wakes``): an answer
 alone does not start a turn while another is open, and the next turn takes every answer and reply there is, in one
 prompt (``author.reply_prompt``). A run that resumes a parked one takes the parked run's open decisions with it
-(``Conversation.adopt``), so after its first turn it waits again for those still unanswered.
+(``Conversation.adopt``), so after its first turn it waits again for those still unanswered. The next attempt of an
+author run the hub lost on this worker goes on in that attempt's session, worktrees and skills the same way, when they
+are all still here (``Conversation.adopt_lost``, ``author.LOST_PROMPT``).
 """
 
 from __future__ import annotations
@@ -65,6 +67,7 @@ class AuthorRun(RunKind):
             self.directory,
             reply_prompt=author.REPLY_PROMPT,
             resume_prompt=author.RESUME_PROMPT,
+            lost_prompt=author.LOST_PROMPT,
             after_turn=self.after_turn,
             prompt_for=author.reply_prompt,
         )
@@ -98,6 +101,8 @@ class AuthorRun(RunKind):
             raise RunFailed("the author run names no repo, not even the project's harness")
         if resume_of is not None:  # the parked run's directory, worktrees and skills, when they are still here
             self.conversation.adopt()
+        else:  # the next attempt of a run the hub lost here goes on in its session, worktrees and skills
+            await self.conversation.adopt_lost(cls)
         bundles = await self.fetch_skills() if self.directory.path is None else []
         named = [entry.get("repo") for entry in repos]
         await access.take_credentials(run, named, clone=named[:1])  # the harness is cloned when this worker lacks it

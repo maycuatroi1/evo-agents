@@ -4667,6 +4667,7 @@
         "checking": "<agent>{handle}</agent> đang kiểm quyền truy cập các repo",
         "opening": "<agent>{handle}</agent> đang mở {repo}",
         "starting": "<agent>{handle}</agent> đang khởi động",
+        "resuming": "Worker của <agent>{handle}</agent> đã khởi động lại. Nó làm tiếp từ chỗ đã dừng.",
         "working": "<agent>{handle}</agent> đang làm"
       },
       "replyDirect": "Trả lời",

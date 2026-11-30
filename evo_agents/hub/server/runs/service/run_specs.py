@@ -329,8 +329,8 @@ async def run_spec(conn: AsyncConnection, run_id: int, features: tuple[str, ...]
             conn, run_id, prompt
         )  # the confirmed answers that match the run, when the policy says
         prompt = await with_index(conn, run_id, prompt)  # the memories of an agent profile, not the project's default
-        if view.kind != "plan":  # the plan's prompt has it first already
-            prompt = autonomy_card.with_card(prompt, autonomy)
+        # the autonomy card; the plan's prompt has it first already
+        prompt = prompt if view.kind == "plan" else autonomy_card.with_card(prompt, autonomy)
     return RunSpec.model_validate(  # routing and autonomy are dicts the model reads
         dict(
             id=view.id,
@@ -419,12 +419,21 @@ async def _curator_spec(conn: AsyncConnection, project_id: int, view: Run) -> Cu
     return None if found is None else CuratorSpec(**found)
 
 
+LOST_KINDS = ("plan", "chat", "author", "step")  # the kinds whose next attempt goes on in a lost one's session
+
+
 async def _lost_attempt(conn: AsyncConnection, view: Run) -> LostAttempt | None:
-    """The attempt before plan run ``view`` when the hub lost it (its worker stopped extending the lease) on the worker
-    that claims ``view`` now, on the same runtime, with its agent's session known: that worker goes on in the session
-    and its worktrees when it still has both. None for any other run, for one with a session for each step, and for one
-    with a budget, whose caps count each attempt's agent from nothing."""
-    if view.kind != "plan" or view.parent_run_id is None or view.session_per_step or view.budget is not None:
+    """The attempt before plan, chat, author or step run ``view`` when the hub lost it (its worker stopped extending the
+    lease) on the worker that claims ``view`` now, on the same runtime, with its agent's session known: that worker
+    goes on in the session and its worktrees when it still has both. None for any other kind, for a plan run with a
+    session for each step, and for a run with a cap set, whose caps count each attempt's agent from nothing (a chat
+    run's empty budget sets none)."""
+    capped = view.budget is not None and any(
+        cap is not None for cap in (view.budget.max_usd, view.budget.max_turns, view.budget.max_seconds)
+    )
+    if view.kind not in LOST_KINDS or view.parent_run_id is None or capped:
+        return None
+    if view.kind == "plan" and view.session_per_step:
         return None
     r, lost = tables.runs, tables.runs.alias("lost_attempt")
     query = (
