@@ -576,3 +576,67 @@ def test_the_engine_lists_the_containers_of_compose_stacks_and_those_a_run_start
         ("c3", "", "/w/run-3", False),
     ]
     assert stacks.RUN_DIR in stacks._DIRECTORY and stacks.WORKING_DIR in stacks._DIRECTORY
+
+
+def test_old_run_keeps_uncommitted_work(tmp_path, monkeypatch):
+    checkout, home, daemon = _stack(tmp_path)
+    old = _run(home, checkout, 1, timedelta(days=8))
+    (old / "README.md").write_text("old and dirty\n", encoding="utf-8")
+    stuck = _run(home, checkout, 2, timedelta(days=9))
+    (stuck / "README.md").write_text("cannot be kept\n", encoding="utf-8")
+    real = daemon_cleanup.gitops.save_wip
+
+    async def save_wip(path, ref, message):
+        if path == stuck:
+            raise daemon_cleanup.gitops.GitError("disk full")
+        return await real(path, ref, message)
+
+    monkeypatch.setattr(daemon_cleanup.gitops, "save_wip", save_wip)
+
+    assert asyncio.run(daemon.cleaner.sweep()) == [1]
+    assert not old.exists()
+    ref = f"{daemon_cleanup.gitops.RECOVERY_REFS}run-1/{old.name}"
+    assert _git(checkout, "show", f"{ref}:README.md") == "old and dirty"
+    assert stuck.is_dir() and "disk full" in home.load_run(2)["recovery_error"]["error"], "kept, with its reason"
+
+
+def test_unpushed_branch_gets_recovery_ref(tmp_path):
+    checkout, home, daemon = _stack(tmp_path)
+    remote = tmp_path / "remote.git"
+    subprocess.run(["git", "init", "--quiet", "--bare", str(remote)], check=True)
+    _git(checkout, "remote", "add", "origin", str(remote))
+    _git(checkout, "push", "--quiet", "origin", "main")
+    pushed, local = _run(home, checkout, 1, timedelta(days=8)), _run(home, checkout, 2, timedelta(days=8))
+    for path in (pushed, local):
+        (path / "new.txt").write_text(path.name, encoding="utf-8")
+        _git(path, "add", ".")
+        _git(path, "commit", "--quiet", "-m", "work")
+    _git(pushed, "push", "--quiet", "origin", "evo-run/1")
+    tip = _git(local, "rev-parse", "HEAD")
+
+    assert asyncio.run(daemon.cleaner.sweep()) == [1, 2]
+    assert _git(checkout, "branch", "--list", "evo-run/*") == ""
+    refs = _git(checkout, "for-each-ref", "--format=%(refname)", daemon_cleanup.gitops.RECOVERY_REFS).splitlines()
+    assert refs == [f"{daemon_cleanup.gitops.RECOVERY_REFS}run-2/{local.name}-commits"], "only the unpushed one"
+    assert _git(checkout, "rev-parse", refs[0]) == tip
+
+
+def test_recovery_restore_makes_branch(tmp_path):
+    from evo_agents.worker import recovery
+    from evo_agents.worker.home import WorkerStateError
+
+    checkout, home, daemon = _stack(tmp_path)
+    path = _run(home, checkout, 1, timedelta(days=8))
+    (path / "README.md").write_text("restore me\n", encoding="utf-8")
+    asyncio.run(daemon.cleaner.sweep())
+
+    (item,) = asyncio.run(recovery.held(home))
+    assert item["run"] == 1
+    made = asyncio.run(recovery.restore(home, 1, "rescued"))
+    assert made["branch"] == "rescued"
+    assert _git(checkout, "show", "rescued:README.md") == "restore me"
+    with pytest.raises(WorkerStateError):
+        asyncio.run(recovery.restore(home, 1, "rescued"))
+    old = datetime.now(UTC) + timedelta(days=61)
+    assert asyncio.run(recovery.expire([home], old)) == [item["ref"]]
+    assert asyncio.run(recovery.held(home)) == []

@@ -48,7 +48,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from evo_agents.worker import gitops, health, run_kinds, stacks
+from evo_agents.worker import gitops, health, recovery, run_kinds, stacks
 from evo_agents.worker.home import WorkerHome, disk_headroom
 from evo_agents.worker.hubapi import HubProblem, Refused
 
@@ -199,6 +199,7 @@ class Cleanup:
             try:
                 await self.sweep_tmp()
                 await self.sweep()
+                await self.expire_recovery()
                 await self.tend_stacks()
                 await self.make_room()
             except Exception:
@@ -311,6 +312,8 @@ class Cleanup:
                     )
             if self.under_target():
                 removed += await self._make_room_in_siblings()
+            if self.under_target():
+                await self._drop_recovery()
             self._settle()
         if removed or self.short_of_room():
             log.info(
@@ -323,6 +326,22 @@ class Cleanup:
                 },
             )
         return removed
+
+    async def expire_recovery(self, now: datetime | None = None) -> list[str]:
+        """Delete the recovery refs of this daemon's home kept for more than 60 days (``recovery.KEEP_RECOVERY``); the
+        refs deleted."""
+        gone = await recovery.expire([self.daemon.home], now)
+        if gone:
+            log.info("recovery refs past their 60 days deleted", extra={"refs": gone})
+        return gone
+
+    async def _drop_recovery(self) -> None:
+        """Last resort under the reserve, with every worktree that may go gone: delete the recovery refs of this home
+        and its siblings', the oldest first, until the drive is back over the reserve and its headroom."""
+        homes = [self.daemon.home, *self._sibling_homes()]
+        gone = await recovery.drop_oldest(homes, lambda: not self.under_target())
+        if gone:
+            log.warning("recovery refs deleted, oldest first, to keep the disk reserve", extra={"refs": gone})
 
     async def _engine_room(self) -> None:
         """While the drive is under the reserve and its headroom: remove the stacks started from worktrees that are
@@ -518,15 +537,14 @@ class Cleanup:
             record = self._still_ended(run_id)  # read again: a run may have resumed or adopted it since
             if record is None:
                 continue
-            if run_id in old:
-                await self.remove_worktree(record)
-                log.info("old worktree removed", extra={"run_id": run_id, "worktree": record.get("worktree")})
-            elif await self._recover(record) and self._still_ended(run_id) is not None:
-                await self.remove_worktree(record)
-                where = record.get("dir") or record.get("worktree")
-                log.info("worktree of merged work removed", extra={"run_id": run_id, "worktree": where})
-            else:
-                continue
+            if not await self._recover(record) or self._still_ended(run_id) is None:
+                continue  # its uncommitted work was not kept: the worktree stays, whatever its age
+            await self.remove_worktree(record)
+            where = record.get("dir") or record.get("worktree")
+            log.info(
+                "old worktree removed" if run_id in old else "worktree of merged work removed",
+                extra={"run_id": run_id, "worktree": where},
+            )
             await asyncio.to_thread(home.remove_run, run_id)
             removed.append(run_id)
         return removed
@@ -605,11 +623,12 @@ class Cleanup:
             try:
                 async with self.daemon.repo_lock(checkout):
                     wip = await gitops.save_wip(path, ref, f"WIP of run {run_id}, kept before its worktree went")
-            except gitops.GitError as exc:
+            except (gitops.GitError, OSError) as exc:
                 log.warning(
-                    "the uncommitted changes of a merged run were not kept: its worktree stays",
+                    "the uncommitted changes of an ended run were not kept: its worktree stays",
                     extra={"run_id": run_id, "worktree": str(path), "error": str(exc)},
                 )
+                self._note_failure(home, run_id, str(path), str(exc))
                 return False
             if wip is not None:
                 home.note_recovery(
@@ -626,11 +645,21 @@ class Cleanup:
                 log.info("uncommitted changes kept", extra={"run_id": run_id, "ref": wip.ref, "wip": wip.wip})
         return True
 
+    def _note_failure(self, home: WorkerHome, run_id: int, worktree: str, error: str) -> None:
+        """Say in the run's record why its worktree stays (``recovery_error``), for ``worker list`` and the next
+        cleanup, which tries again, ``make_room`` among them."""
+        record = home.load_run(run_id)
+        if record is not None and record.get("finished_at"):
+            record["recovery_error"] = {"at": datetime.now(UTC).isoformat(), "worktree": worktree, "error": error[:500]}
+            with contextlib.suppress(OSError):
+                home.save_run(record)
+
     async def remove_worktree(self, record: dict, home: WorkerHome | None = None) -> None:
         """Remove a run's worktree and its evo-run branch; for a plan run, each repo's, then the run's directory. A
         plan run whose worktrees a resumed run took over names none of them any more. The Compose stacks started from
         them go first (``_remove_stacks``). ``home`` is the worker home the run is of, this daemon's when None."""
         home = home or self.daemon.home
+        run_id = record.get("id")
         try:
             await self._remove_stacks(_paths(record))
         except Exception:  # the engine never keeps a worktree
@@ -638,12 +667,12 @@ class Cleanup:
         if run_kinds.of(record.get("kind")).directory:
             for item in record.get("repos") or []:
                 if isinstance(item, dict):
-                    await self._remove_one(item, home)
-            await self._remove_one({"worktree": record.get("dir")}, home)
+                    await self._remove_one(item, home, run_id)
+            await self._remove_one({"worktree": record.get("dir")}, home, run_id)
         else:
-            await self._remove_one(record, home)
+            await self._remove_one(record, home, run_id)
 
-    async def _remove_one(self, item: dict, home: WorkerHome) -> None:
+    async def _remove_one(self, item: dict, home: WorkerHome, run_id: int | None = None) -> None:
         path = Path(item["worktree"]) if item.get("worktree") else None
         checkout = Path(item["checkout"]) if item.get("checkout") else None
         if checkout is not None and checkout.is_dir():
@@ -654,7 +683,44 @@ class Cleanup:
                 await gitops.prune_worktrees(checkout)
                 branch = item.get("local_branch")
                 if isinstance(branch, str) and branch.startswith("evo-run/"):
-                    await gitops.delete_branch(checkout, branch)
+                    if await self._keep_commits(item, checkout, branch, home, run_id):
+                        await gitops.delete_branch(checkout, branch)
         worktrees = home.worktrees_dir.resolve()
         if path is not None and path.exists() and path.resolve().is_relative_to(worktrees):
             await asyncio.to_thread(shutil.rmtree, path, True)
+
+    async def _keep_commits(
+        self, item: dict, checkout: Path, branch: str, home: WorkerHome, run_id: int | None
+    ) -> bool:
+        """Before ``branch`` goes: when it has commits no remote holds, point a recovery ref
+        (``refs/evo-recovery/run-<id>/<folder>-commits``) at its tip and note it in the home's recovery.jsonl. Whether
+        the branch may be deleted: it has nothing unpushed, or the ref is made; not when git could not say or keep it."""
+        try:
+            if not await gitops.unpushed_commits(checkout, branch):
+                return True
+            tip = await gitops.rev(checkout, branch)
+            if tip is None:
+                return True
+            folder = Path(str(item["worktree"])).name if item.get("worktree") else branch.replace("/", "-")
+            ref = f"{gitops.RECOVERY_REFS}run-{int(run_id or 0)}/{folder}-commits"
+            await gitops.keep_ref(checkout, ref, tip)
+        except (gitops.GitError, OSError) as exc:
+            log.warning(
+                "the unpushed commits of a run branch were not kept: the branch stays",
+                extra={"run_id": run_id, "branch": branch, "error": str(exc)},
+            )
+            return False
+        home.note_recovery(
+            {
+                "run": run_id,
+                "repo": item.get("repo"),
+                "branch": branch,
+                "head": tip,
+                "wip": tip,
+                "ref": ref,
+                "kind": recovery.COMMITS,
+                "checkout": str(checkout),
+            }
+        )
+        log.info("unpushed commits kept", extra={"run_id": run_id, "ref": ref, "branch": branch})
+        return True

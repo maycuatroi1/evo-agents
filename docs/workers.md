@@ -2188,10 +2188,22 @@ and a person who looks. At its start and every hour it cleans up (`Daemon.cleanu
 - Before such a worktree goes, what it has that its HEAD lacks (changes, files not tracked) is committed through an
   index of its own on top of HEAD, and the ref `refs/evo-recovery/run-<id>/<folder>` of the repo's checkout points at
   that commit; `recovery.jsonl` gets a line with when, the run, the repo, the branch, HEAD, the WIP commit, the ref and
-  the checkout. `git -C CHECKOUT branch NAME REF` brings it back as a branch. When that commit fails, the run's worktrees stay
-  and wait out the 7 days.
+  the checkout. When that commit fails, the run's worktrees stay, the run's record says why (`recovery_error`) and
+  the next cleanup, `make_room` too, tries again.
 - Every run that ended more than 7 days ago goes too, merged or not, as a net for what the hub never says merged; a
-  parked run's worktrees stay 30 days, for the run that resumes it.
+  parked run's worktrees stay 30 days, for the run that resumes it. They go through the same step: the uncommitted
+  changes are kept on the recovery ref first, and a worktree whose changes could not be kept stays.
+- Before an `evo-run/` branch is deleted with its worktree, the worker counts its commits no remote-tracking branch
+  holds. When there are any, `refs/evo-recovery/run-<id>/<folder>-commits` points at the branch's tip, with a line
+  in `recovery.jsonl` (`kind` `commits`), and only then is the branch deleted; when that ref cannot be made, the branch
+  stays.
+- A recovery ref is deleted 60 days after its line's time (each hourly cleanup). Under the disk reserve, once every
+  worktree that may go is gone, the worker deletes the refs of its home and its sibling homes, the oldest first, and
+  collects the objects, until the drive is back over the reserve and its headroom.
+- `evo-agents worker recovery list` shows what `recovery.jsonl` names whose ref still exists, with `--json` for
+  scripts. `evo-agents worker recovery restore RUN --to BRANCH` makes BRANCH in the checkout from the run's ref (the
+  WIP commit when there is one, which holds the branch's commits too, else the unpushed commits); it refuses an
+  existing branch, and `--repo REPO` picks one repo when a plan run kept several.
 
 Several daemons on one box often share one memory limit (a systemd slice with `MemoryHigh`), and their slots add
 up to more agents than it fits: a run claimed into a cgroup at its limit stalls, its Claude Code does not start within
