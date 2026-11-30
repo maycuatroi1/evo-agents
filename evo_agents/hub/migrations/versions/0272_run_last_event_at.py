@@ -27,11 +27,10 @@ ACTIVE = ("queued", "leased", "running", "interactive", "verifying", "waiting", 
 
 def upgrade() -> None:
     op.add_column("runs", sa.Column("last_event_at", sa.DateTime(timezone=True)))
-    states = ", ".join(f"'{state}'" for state in ACTIVE)
-    op.execute(
-        "UPDATE runs SET last_event_at = (SELECT max(e.at) FROM run_events e WHERE e.run_id = runs.id) "
-        f"WHERE state IN ({states})"
-    )
+    runs = sa.table("runs", sa.column("id"), sa.column("state"), sa.column("last_event_at"))
+    events = sa.table("run_events", sa.column("run_id"), sa.column("at"))
+    last = sa.select(sa.func.max(events.c.at)).where(events.c.run_id == runs.c.id).scalar_subquery()
+    op.execute(runs.update().where(runs.c.state.in_(ACTIVE)).values(last_event_at=last))
 
 
 def downgrade() -> None:
