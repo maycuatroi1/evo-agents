@@ -83,7 +83,7 @@ from typing import Literal, get_args
 from evo_agents.hub.autonomy_card import DECISION_CATEGORIES as DECISION_CATEGORIES
 from evo_agents.hub.autonomy_card import DECISION_CATEGORY_TEXT as DECISION_CATEGORY_TEXT
 from evo_agents.hub.autonomy_card import PROMPTED_DECISION_CATEGORIES as PROMPTED_DECISION_CATEGORIES
-from evo_agents.hub.plans import step_key
+from evo_agents.hub.plans import CLOSED_STEP_STATUSES, step_key
 
 PROTOCOL_HEADER = "X-Evo-Worker-Protocol"  # on every /v1/worker/* request; any other value is answered with 426
 PROTOCOL_VERSION = "1"
@@ -889,11 +889,12 @@ def verify_of(step) -> list[str]:
 
 
 def open_verify(body: dict) -> list[tuple[str, str]]:
-    """(step key, verify command) of every step of the plan ``body`` not done yet, in plan order, each command once:
-    what a plan run's worker checks before its agent starts, naming the step a problem comes from."""
+    """(step key, verify command) of every step of the plan ``body`` not closed yet (neither done nor descoped), in plan
+    order, each command once: what a plan run's worker checks before its agent starts, naming the step a problem comes
+    from."""
     found: list[tuple[str, str]] = []
     for index, step in enumerate(plan_steps(body)):
-        if isinstance(step, dict) and step.get("status") != "done":
+        if isinstance(step, dict) and step.get("status") not in CLOSED_STEP_STATUSES:
             key = step_key(step, index)
             found += [(key, command) for command in verify_of(step) if all(command != had for _, had in found)]
     return found

@@ -114,6 +114,7 @@ def test_preflight_takes_the_verify_of_each_open_step_once_with_its_key():
             {"order": 7, "verify": "make b"},
             {"verify": "make c", "status": "in_progress"},
             {"id": "x"},
+            {"id": 9, "verify": "make d; evidence for a1", "status": "descoped"},
         ]
     }
     assert runs.open_verify(body) == [("4", "make b"), ("3", "make c")]
