@@ -561,10 +561,12 @@ alike. Each row keeps the audience of its node (`label_aud`, `evo_agents/schema/
 index rows of nodes with an audience apart, so they never weigh in the ranking a reader without that audience gets.
 
 The index keeps its postings as compressed sparse rows: per token, the rows holding it (ascending) and the raw count of
-each column, with BM25 computed at query time. With numpy a query of one phrase, or of phrases ORed, runs Block-Max
-WAND over blocks of 512 rows: a block whose upper bound cannot reach the `k`-th score so far is skipped, which gives the
-same top `k` as scoring every row (`snapshot_fts.wand_top_k`). Other queries, and every query without numpy, score all
-rows the standard-library way, in the same order. The Personalized PageRank walk runs as a sparse matrix-vector product
+each column, with BM25 computed at query time. With numpy a query of one phrase, or of phrases ORed, adds each
+phrase's part into one array over the rows, a pass over its postings, and cuts the top `k` from it
+(`snapshot_fts.wand_top_k`); it replaced Block-Max WAND, whose loose bounds on the many-word queries of agents scored
+most blocks anyway, six times slower. Other queries, and every query without numpy, score all rows the
+standard-library way, in the same order. A table keeps the rows of its last 64 costly phrases (several tokens, a
+prefix, a substring), which the stages of one query read again. The Personalized PageRank walk runs as a sparse matrix-vector product
 over the snapshot's CSR edges (`ppr.run_csr`, `evo_agents/kg/snapshot_csr.py`). Who reads each element is compiled
 once per build into numbered policies, and once per reader into one byte per policy (`evo_agents/kg/snapshot_masks.py`),
 so a read looks a byte up per element instead of evaluating its label.

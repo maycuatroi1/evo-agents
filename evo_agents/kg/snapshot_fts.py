@@ -30,6 +30,7 @@ B = 0.75
 _WORD = re.compile(r"[^\W_]+")
 _CODE_WORD = re.compile(r"[\w$-]+")
 _APART = "\x00"  # between the rows of a column read as one text
+_PAST = "\U0010ffff"  # sorts after every character a token holds: a prefix and it bound the tokens it starts
 
 
 @lru_cache(maxsize=1 << 16)
@@ -220,7 +221,7 @@ class Table:
             self._vectorise()
         # a trigram table's texts, joined (``_substrings``): made now, not by the first search that needs them
         self.joined: list[tuple] | None = [self._joined(c) for c in range(columns)] if tokenize is trigrams else None
-        self.bounds: dict[tuple[int, int], tuple] = {}  # per token, what its block-max bounds are made of (``_parts``)
+        self.phrases: dict[tuple[str, bool], tuple] = {}  # the last PHRASES_HELD costly ``_phrase_arrays``
 
     def _vectorise(self) -> None:
         np = _np
@@ -265,10 +266,7 @@ class Table:
     def _prefixed(self, prefix: str) -> tuple[int, int]:
         """The tokens starting with ``prefix``: a run [first, last) of the sorted vocabulary."""
         first = bisect_left(self.vocabulary, prefix)
-        last = first
-        while last < len(self.vocabulary) and self.vocabulary[last].startswith(prefix):
-            last += 1
-        return first, last
+        return first, bisect_left(self.vocabulary, prefix + _PAST, first) if prefix else len(self.vocabulary)
 
     def _held(self, token: str) -> dict[int, tuple]:
         """Each row holding ``token``: how often each of its columns holds it."""
@@ -431,8 +429,8 @@ class Table:
             return matching(tree, [self.hits(p) for p in phrases]) & among
         np = _np
         assert np is not None
-        docs = _tree_docs(tree, [_phrase_arrays(self, p)[0] for p in phrases])
-        return set(np.intersect1d(docs, np.fromiter(among, dtype=np.int64)).tolist())
+        rows = _unique(np.fromiter(among, dtype=np.int64, count=len(among)))
+        return set(_tree_docs(tree, [_both(rows, _phrase_arrays(self, p)[0]) for p in phrases]).tolist())
 
     def search(self, query: str, weights: Sequence[float], keep=None) -> list[tuple[int, float]]:
         """(row, bm25) of the rows matching ``query`` and kept by ``keep`` (a callable of a row, or a mask over the
@@ -453,10 +451,9 @@ def wand_top_k(table: Table, query: str, weights: Sequence[float], k: int, keep=
     ``k``-th best included: exactly the rows of ``table.search`` a sort by score and any tie-break then cut to ``k``
     can keep, each with the same score.
 
-    With numpy a query of one phrase, or of phrases ORed, runs Block-Max WAND: the rows fall into blocks of BLOCK,
-    each phrase's best possible score in each block bounds the block's, and blocks are scored best bound first until
-    no block left can reach the ``k``-th score so far. Any other query, and every query without numpy, scores all
-    the rows it matches."""
+    With numpy a query of one phrase, or of phrases ORed, adds each phrase's score into one array over the table's
+    rows (``_dense``): a pass over the phrases' postings, with no row looked up in them. Any other query, and every
+    query without numpy, scores all the rows it matches."""
     try:
         phrases, tree = parse(query)
     except QueryError:
@@ -466,7 +463,7 @@ def wand_top_k(table: Table, query: str, weights: Sequence[float], k: int, keep=
     if k <= 0 or not phrases:
         return []
     if tree[0] == "p" or (tree[0] == "or" and all(child[0] == "p" for child in tree[1])):
-        return _block_max(table, phrases, weights, k, keep)
+        return _dense(table, phrases, weights, k, keep)
     return _exhaustive(table, phrases, tree, weights, keep, k)
 
 
@@ -477,33 +474,63 @@ try:
 except ImportError:  # the search reads the postings in pure Python
     _np = None
 
-BLOCK = 512  # rows per block of Block-Max WAND
-SLACK = 1e-9  # how much a block's bound is raised before it is compared: its float64 sum rounds too
+KEPT_RUN = 256  # rows a reader's callable ``keep`` is asked of at a time, best first (``_kept_best``)
+
+
+PREFIX_SORT = 16  # a prefix whose postings are more than a 16th of the rows sums them by row instead of sorting
+PHRASES_HELD = 64  # phrases a table keeps the rows of: the stages of one query, and its audience, read them again
 
 
 def _phrase_arrays(table: Table, phrase: Phrase):
-    """(rows ascending, hits per column) of the rows holding ``phrase``, as numpy arrays."""
+    """(rows ascending, hits per column) of the rows holding ``phrase``, as numpy arrays, read only. A phrase whose
+    rows cost more than a slice of the postings (several tokens, or a prefix several tokens start) is kept, the last
+    PHRASES_HELD of them: a query reads each phrase at each of its stages (``search.fts_queries``)."""
     np = _np
     assert np is not None
     tokens = table.tokenize(phrase.text)
-    empty = np.zeros(0, dtype=np.int64), np.zeros((0, table.columns), dtype=np.uint32)
     if not tokens:
-        return empty
+        return np.zeros(0, dtype=np.int64), np.zeros((0, table.columns), dtype=np.uint32)
+    if len(tokens) == 1 and not phrase.prefix:
+        start, end = table._span(tokens[0])
+        return table.docs[start:end].astype(np.int64), table.counts[start:end]
+    held = getattr(table, "phrases", None)
+    key = (phrase.text, phrase.prefix)
+    found = held.get(key) if held is not None else None
+    if found is None:
+        found = _costly_arrays(table, phrase, tokens)
+        for part in found:
+            part.flags.writeable = False
+        if held is not None:
+            while len(held) >= PHRASES_HELD:
+                try:
+                    del held[next(iter(held))]
+                except (KeyError, StopIteration, RuntimeError):  # another thread's search let it go first
+                    break
+            held[key] = found
+    return found
+
+
+def _costly_arrays(table: Table, phrase: Phrase, tokens: list[str]):
+    np = _np
+    assert np is not None
     if len(tokens) > 1 and table.tokenize is trigrams and _APART not in phrase.text.lower():
         return _substring_rows(table, phrase.text.lower().encode())
     if len(tokens) > 1:
         found = table._sequence(tokens, phrase.prefix, phrase.text)
         if not found:
-            return empty
+            return np.zeros(0, dtype=np.int64), np.zeros((0, table.columns), dtype=np.uint32)
         return np.fromiter(found, dtype=np.int64), np.array(list(found.values()), dtype=np.uint32)
-    if phrase.prefix:
-        first, last = table._prefixed(tokens[0])
-        start, end = (table.offsets[first], table.offsets[last]) if last > first else (0, 0)
-    else:
-        start, end = table._span(tokens[0])
-        last = first = 0
+    first, last = table._prefixed(tokens[0])
+    start, end = (table.offsets[first], table.offsets[last]) if last > first else (0, 0)
     docs, counts = table.docs[start:end].astype(np.int64), table.counts[start:end]
-    if phrase.prefix and last - first > 1 and len(docs):
+    if last - first > 1 and len(docs) * PREFIX_SORT > len(table.rows):
+        # postings dense enough that counting them by row beats sorting them: the same rows and sums
+        held = np.flatnonzero(np.bincount(docs, minlength=len(table.rows)))
+        summed = np.empty((len(held), table.columns), dtype=np.uint32)
+        for c in range(table.columns):
+            summed[:, c] = np.bincount(docs, weights=counts[:, c], minlength=len(table.rows))[held]
+        return held, summed
+    if last - first > 1 and len(docs):
         order = np.argsort(docs, kind="stable")
         docs, counts = docs[order], counts[order]
         heads = np.flatnonzero(np.concatenate(([True], docs[1:] != docs[:-1])))
@@ -519,6 +546,19 @@ def _unique(rows):
     return rows[np.concatenate(([True], rows[1:] != rows[:-1]))] if len(rows) else rows
 
 
+def _both(rows, other):
+    """The rows of ``rows`` that ``other`` holds too, both ascending, each once: the smaller looked up in the
+    larger, as ``np.intersect1d`` with ``assume_unique`` gives them but for the dtype, which is the smaller's."""
+    np = _np
+    assert np is not None
+    if len(rows) > len(other):
+        rows, other = other, rows
+    if not len(rows) or not len(other):
+        return rows[:0]
+    at = np.minimum(np.searchsorted(other, rows), len(other) - 1)
+    return rows[other[at] == rows]
+
+
 def _substring_rows(table: Table, sought: bytes):
     """(rows ascending, hits per column) of the rows whose text, case folded, holds ``sought`` (``_substrings``)."""
     np = _np
@@ -529,15 +569,9 @@ def _substring_rows(table: Table, sought: bytes):
     if held is not None:
         return held
     pattern = np.frombuffer(sought, dtype=np.uint8)
-    per_column = []
-    for whole, starts in table.joined:
-        if len(whole) < len(pattern):
-            per_column.append(np.zeros(0, dtype=np.int64))
-            continue
-        at = np.flatnonzero(whole[: len(whole) - len(pattern) + 1] == pattern[0])
-        for j in range(1, len(pattern)):
-            at = at[whole[at + j] == pattern[j]]
-        per_column.append(np.searchsorted(starts, at, side="right") - 1)
+    per_column = [
+        np.searchsorted(starts, _found_at(whole, pattern), side="right") - 1 for whole, starts in table.joined
+    ]
     rows = _unique(np.concatenate(per_column)) if per_column else np.zeros(0, dtype=np.int64)
     counts = np.zeros((len(rows), table.columns), dtype=np.uint32)
     for c, held in enumerate(per_column):
@@ -565,25 +599,36 @@ def _held_substring(table: Table, sought: bytes):
     for start, end in spans[1:]:
         if len(found) == 0:
             break
-        found = np.intersect1d(found, table.docs[start:end], assume_unique=True)
+        found = _both(found, table.docs[start:end])
     if len(found) > SUBSTRING_CANDIDATES:
         return None
-    rows: list[int] = []
-    counts: list[list[int]] = []
-    for n in np.sort(found).tolist():
-        each = []
-        for whole, starts in table.joined:
-            first = int(starts[n])
-            last = int(starts[n + 1]) - 1 if n + 1 < len(starts) else len(whole)
-            held = whole[first:last].tobytes()
-            count, at = 0, held.find(sought)
-            while at >= 0:
-                count, at = count + 1, held.find(sought, at + 1)
-            each.append(count)
-        if any(each):
-            rows.append(n)
-            counts.append(each)
-    return np.array(rows, dtype=np.int64), np.array(counts, dtype=np.uint32).reshape(len(rows), table.columns)
+    found = np.sort(found).astype(np.int64)
+    pattern = np.frombuffer(sought, dtype=np.uint8)
+    counts = np.zeros((len(found), table.columns), dtype=np.uint32)
+    for c, (whole, starts) in enumerate(table.joined):
+        # the candidates' texts, each with the _APART after it, gathered as one: no match crosses an _APART
+        first = starts[found]
+        ends = starts[np.minimum(found + 1, len(starts) - 1)]
+        ends[found + 1 >= len(starts)] = len(whole)
+        sizes = ends - first
+        at = np.cumsum(sizes) - sizes
+        gathered = whole[np.repeat(first - at, sizes) + np.arange(int(sizes.sum()))]
+        rows = np.searchsorted(at, _found_at(gathered, pattern), side="right") - 1
+        counts[:, c] = np.bincount(rows, minlength=len(found))
+    holding = counts.any(axis=1)
+    return found[holding], counts[holding]
+
+
+def _found_at(whole, pattern):
+    """Where ``pattern`` starts in ``whole`` (uint8 arrays), ascending, overlaps included."""
+    np = _np
+    assert np is not None
+    if len(whole) < len(pattern):
+        return np.zeros(0, dtype=np.int64)
+    at = np.flatnonzero(whole[: len(whole) - len(pattern) + 1] == pattern[0])
+    for j in range(1, len(pattern)):
+        at = at[whole[at + j] == pattern[j]]
+    return at
 
 
 def _candidates(table: Table, tokens: list[str], last: list[str]) -> list[int]:
@@ -593,28 +638,10 @@ def _candidates(table: Table, tokens: list[str], last: list[str]) -> list[int]:
     for t in tokens:
         start, end = table._span(t)
         rows = table.docs[start:end]
-        found = rows if found is None else np.intersect1d(found, rows, assume_unique=True)
+        found = rows if found is None else _both(found, rows)
     spans = [table._span(t) for t in last]
     ends = _unique(np.concatenate([table.docs[a:b] for a, b in spans])) if spans else np.zeros(0, dtype=np.int32)
-    return np.intersect1d(found, ends, assume_unique=True).tolist()
-
-
-def _parts(table: Table, phrase: Phrase, docs, counts):
-    """(blocks, most hits per column, least norm) of the blocks holding a phrase's ``docs``: what its bound in each is
-    made of, whatever the weights; kept per token of a phrase of one."""
-    np = _np
-    assert np is not None
-    tokens = table.tokenize(phrase.text)
-    key = table._span(tokens[0]) if len(tokens) == 1 and not phrase.prefix else None
-    held = table.bounds.get(key) if key is not None else None
-    if held is not None:
-        return held
-    blocks = docs // BLOCK
-    heads = np.flatnonzero(np.concatenate(([True], blocks[1:] != blocks[:-1])))
-    held = blocks[heads], np.maximum.reduceat(counts, heads, axis=0), np.minimum.reduceat(table.norm[docs], heads)
-    if key is not None:
-        table.bounds[key] = held
-    return held
+    return _both(found, ends).tolist()
 
 
 def _weighed(counts, weights: Sequence[float]):
@@ -635,7 +662,7 @@ def _tree_docs(tree: tuple, docs: list):
     parts = [_tree_docs(child, docs) for child in tree[1]]
     out = parts[0]
     for part in parts[1:]:
-        out = np.intersect1d(out, part, assume_unique=True) if tree[0] == "and" else np.union1d(out, part)
+        out = _both(out, part) if tree[0] == "and" else _unique(np.concatenate((out, part)))
     return out
 
 
@@ -682,42 +709,43 @@ def _exhaustive(table: Table, phrases, tree, weights, keep, k: int | None) -> li
     return _top(rows, _scores(table, rows, found, idfs, weights), k)
 
 
-def _block_max(table: Table, phrases, weights, k: int, keep) -> list[tuple[int, float]]:
+def _dense(table: Table, phrases, weights, k: int, keep) -> list[tuple[int, float]]:
+    """``_exhaustive`` of phrases ORed: each phrase's part added into an array over the rows, row by row as
+    ``_scores`` adds it, so each row gets the same float64."""
     np = _np
     assert np is not None
     found = [_phrase_arrays(table, p) for p in phrases]
     idfs = [table.idf(len(docs)) for docs, _ in found]
-    bounds = np.zeros((len(table.rows) + BLOCK - 1) // BLOCK)
-    touched = np.zeros(len(bounds), dtype=bool)
-    for phrase, (docs, counts), idf in zip(phrases, found, idfs, strict=True):
+    total = np.zeros(len(table.rows))
+    touched = np.zeros(len(table.rows), dtype=bool)
+    for (docs, counts), idf in zip(found, idfs, strict=True):
         if len(docs):
-            blocks, most, least = _parts(table, phrase, docs, counts)
-            f = _weighed(most, weights)
-            # no row of a block scores above this: f at most the block's most hits, the norm at least its least
-            bounds[blocks] += idf * (f * (K1 + 1)) / (f + least)
-            touched[blocks] = True
-    order = np.flatnonzero(touched)
-    order = order[np.argsort(-bounds[order], kind="stable")]
-    rows_of = [docs // BLOCK for docs, _ in found]
-    kept_rows, kept_scores = [np.zeros(0, dtype=np.int64)], [np.zeros(0)]
-    held, kth, at, step = 0, None, 0, 1
-    while at < len(order):
-        if kth is not None and bounds[order[at]] * (1 + SLACK) < kth:
-            break  # no block left can reach the k-th best score: they come best bound first
-        chosen = np.zeros(len(bounds), dtype=bool)
-        chosen[order[at : at + step]] = True
-        at, step = at + step, step * 2
-        rows = _unique(np.concatenate([docs[chosen[b]] for (docs, _), b in zip(found, rows_of, strict=True)]))
-        rows = _keep_rows(rows, keep)
-        kept_rows.append(rows)
-        kept_scores.append(-_scores(table, rows, found, idfs, weights))
-        held += len(rows)
-        if held >= k:
-            every = np.concatenate(kept_scores)
-            kth = float(np.partition(every, len(every) - k)[len(every) - k])
-    rows, scores = np.concatenate(kept_rows), -np.concatenate(kept_scores)
-    order = np.argsort(rows, kind="stable")
-    return _top(rows[order], scores[order], k)
+            f = _weighed(counts, weights)
+            total[docs] = total[docs] + idf * (f * (K1 + 1)) / (f + table.norm[docs])
+            touched[docs] = True
+    rows = np.flatnonzero(touched)
+    if callable(keep):
+        return _kept_best(rows, -total[rows], k, keep)
+    rows = _keep_rows(rows, keep)
+    return _top(rows, -total[rows], k)
+
+
+def _kept_best(rows, scores, k: int, keep) -> list[tuple[int, float]]:
+    """``_top`` of the rows a callable ``keep`` keeps, which is asked of the rows best first, KEPT_RUN at a time,
+    until ``k`` are kept and no row left can tie the ``k``-th: a reader's audience filter is Python, a row at a time."""
+    np = _np
+    assert np is not None
+    order = np.argsort(scores, kind="stable")
+    held, kth, at = [], None, 0
+    while at < len(order) and (kth is None or scores[order[at]] <= kth):
+        run = order[at : at + max(KEPT_RUN, k)]
+        at += len(run)
+        held.append(run[np.fromiter((bool(keep(n)) for n in rows[run].tolist()), dtype=bool, count=len(run))])
+        kept = np.concatenate(held)
+        if len(kept) >= k:
+            kth = np.partition(scores[kept], k - 1)[k - 1]
+    chosen = np.sort(np.concatenate(held)) if held else np.zeros(0, dtype=np.int64)
+    return _top(rows[chosen], scores[chosen], k)
 
 
 def _updated(table: Table, rows: Sequence[Sequence[str]], old: Sequence[int]) -> Table | None:
@@ -750,7 +778,7 @@ def _updated(table: Table, rows: Sequence[Sequence[str]], old: Sequence[int]) ->
     out.flat, out.fast = None, True
     out._normed()
     out.joined = _joined_updated(out, table, before, fresh) if out.tokenize is trigrams else None
-    out.bounds = {}
+    out.phrases = {}
     return out
 
 
