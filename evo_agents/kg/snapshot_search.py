@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from evo_agents.kg import ppr, semantic
 from evo_agents.kg.refs import readable
-from evo_agents.kg.search import CODE_LEAD, code_words, through_entities, with_mentions
+from evo_agents.kg.search import CODE_LEAD, code_words, history_last, through_entities, with_mentions
 from evo_agents.kg.snapshot import Snapshot, SnapshotView
 from evo_agents.kg.snapshot_text import Ranker
 from evo_agents.kg.visibility import Visibility
@@ -75,6 +75,7 @@ class SnapshotSearch:
                 view, hits, self.visibility, view.tuning.entity_code, query, view.tuning.entity_words
             )
             hits = [n for n in hits if in_repo(n, repo)]
+            hits = history_last(hits, query)  # commits and PRs after the other hits, as kg serve lists them
         results, via = with_mentions(
             view, [n for n in hits if not kinds or n["kind"] in kinds], limit, self.visibility, kinds
         )

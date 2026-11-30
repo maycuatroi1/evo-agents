@@ -165,7 +165,7 @@ def test_a_write_of_a_watched_table_names_its_areas_a_cte_and_a_cascade_included
 
     assert written(insert(tables.guard_terms).values(term="x")) == {"guard"}
     assert written(update(tables.notifications).values(read_at=None)) == {"notifications"}
-    assert written(delete(tables.grants)) == {"notifications", "kg_audience"}
+    assert written(delete(tables.grants)) == {"notifications", "kg_audience", "kg_access", "run_credential"}
     assert written(select(tables.guard_terms)) == set()
     in_cte = update(tables.notifications).values(read_at=None).returning(tables.notifications.c.id).cte("marked")
     assert written(select(in_cte.c.id)) == {"notifications"}
