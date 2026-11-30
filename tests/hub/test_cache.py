@@ -170,6 +170,16 @@ def test_a_write_of_a_watched_table_names_its_areas_a_cte_and_a_cascade_included
     in_cte = update(tables.notifications).values(read_at=None).returning(tables.notifications.c.id).cte("marked")
     assert written(select(in_cte.c.id)) == {"notifications"}
     assert {"guard", "notifications"} <= written(delete(tables.projects))  # their rows go with the project's
+    # the audience watches some tables by the columns it reads, and leaves out the inserts of rows read by key
+    assert "kg_audience" not in written(update(tables.users).values(last_seen_at=None))  # the sign-in's touch
+    assert "kg_audience" not in written(update(tables.chat_members).values(last_read_seq=1))
+    assert "kg_audience" in written(update(tables.chat_members).values(removed_at=None))  # a member taken out
+    assert "kg_audience" in written(update(tables.chat_members))  # sets columns nobody can tell
+    assert "kg_audience" not in written(insert(tables.chat_messages).values(body="x"))
+    assert "kg_audience" in written(insert(tables.chat_members).values(chat_id=1))
+    assert "kg_audience" in written(delete(tables.users))
+    touched = update(tables.users).values(last_seen_at=None).returning(tables.users.c.id).cte("touched")
+    assert "kg_audience" not in written(select(touched.c.id))
 
 
 # Rate limits

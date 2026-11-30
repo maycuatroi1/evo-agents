@@ -1,8 +1,9 @@
-"""The fast paths of a snapshot (plan kg-sound-fast-optimal, criterion a3): the full-text search by Block-Max WAND
-over CSR postings answers what scoring every matching row answers; the walk as a sparse matrix-vector product
-answers what the loop answers; each path has a fallback of the standard library that answers the same; a reader of
-any one of an element's guards reads it; a delta applied to a snapshot gives the snapshot a full read of the rows
-after it gives; and kg_search answers within its budget on a graph the size of the evo-agents one."""
+"""The fast paths of a snapshot (plan kg-sound-fast-optimal, criterion a3): the full-text search over CSR postings,
+phrases ORed scored into one array over the rows, answers what scoring every matching row answers; the walk as a
+sparse matrix-vector product answers what the loop answers; each path has a fallback of the standard library that
+answers the same; a reader of any one of an element's guards reads it; a delta applied to a snapshot gives the
+snapshot a full read of the rows after it gives; and kg_search answers within its budget on a graph the size of the
+evo-agents one."""
 
 from __future__ import annotations
 
@@ -261,13 +262,55 @@ def table() -> Table:
     ["northwind", "lumen ledger", "northwind OR harbor OR cargo", "led*", '"cargo manifest"', "orbit AND quill"],
 )
 @pytest.mark.parametrize("k", [1, 10, 50])
-def test_the_block_max_wand_top_k_is_the_top_k_of_scoring_every_match(table, query, k):
+def test_the_wand_top_k_is_the_top_k_of_scoring_every_match(table, query, k):
     got = wand_top_k(table, query, (10.0, 5.0, 1.0), k)
     assert [n for n, _ in got] == [n for n, _ in best(table, query, k)]
     assert [s for _, s in got] == pytest.approx([s for _, s in best(table, query, k)])
     keep = np.arange(len(table)) % 3 != 0  # a reader's mask, as ``TextIndex.kept`` gives it
     kept = wand_top_k(table, query, (10.0, 5.0, 1.0), k, keep)
     assert [n for n, _ in kept] == [n for n, _ in best(table, query, k, keep)]
+    asked: list[int] = []
+
+    def reader(n: int) -> bool:  # an audience filter, as ``Ranker._audience`` gives it: asked best first
+        asked.append(n)
+        return n % 3 != 0
+
+    assert wand_top_k(table, query, (10.0, 5.0, 1.0), k, reader) == kept
+    assert len(asked) == len(set(asked))
+
+
+@pytest.mark.parametrize("sort", [0, 1 << 30])  # every prefix summed by row, every one sorted
+def test_a_prefix_sums_its_tokens_alike_by_row_and_by_sort(monkeypatch, table, sort):
+    phrase = snapshot_fts.Phrase("le", True)
+    want = snapshot_fts._costly_arrays(table, phrase, ["le"])
+    monkeypatch.setattr(snapshot_fts, "PREFIX_SORT", sort)
+    rows, counts = snapshot_fts._costly_arrays(table, phrase, ["le"])
+    assert len(rows) and rows.tolist() == want[0].tolist() and counts.tolist() == want[1].tolist()
+    assert counts.dtype == want[1].dtype
+
+
+def test_a_phrase_kept_between_queries_is_read_only_and_answers_alike(table):
+    phrase = snapshot_fts.Phrase("lumen led", True)
+    first = snapshot_fts._phrase_arrays(table, phrase)
+    assert snapshot_fts._phrase_arrays(table, phrase) is first
+    assert not first[0].flags.writeable and not first[1].flags.writeable
+    table.phrases.clear()
+    again = snapshot_fts._phrase_arrays(table, phrase)
+    assert again is not first and again[0].tolist() == first[0].tolist() and again[1].tolist() == first[1].tolist()
+
+
+def test_the_kept_phrases_stay_within_their_byte_budget(monkeypatch, table):
+    one = snapshot_fts._phrase_arrays(table, snapshot_fts.Phrase("lumen led", True))
+    size = one[0].nbytes + one[1].nbytes
+    monkeypatch.setattr(snapshot_fts, "PHRASE_BYTES", size * 4)
+    table.phrases.clear()
+    for word in ("lumen", "northwind", "harbor", "cargo", "orbit", "led"):
+        snapshot_fts._phrase_arrays(table, snapshot_fts.Phrase(word, True))
+        assert sum(d.nbytes + c.nbytes for d, c in table.phrases.values()) <= size * 4
+    monkeypatch.setattr(snapshot_fts, "PHRASE_BYTES", 1)
+    table.phrases.clear()
+    snapshot_fts._phrase_arrays(table, snapshot_fts.Phrase("lumen", True))
+    assert not table.phrases
 
 
 FTS_QUERIES = ("northwind", "lumen ledger", "northwind OR harbor", "led*", '"cargo manifest"', "orbit AND quill")

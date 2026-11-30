@@ -1044,6 +1044,11 @@ def test_code_words_read_a_short_query_whole_and_a_long_one_for_identifiers():
     assert code_words("ab 12 the") == []
     text = "x = 1\nLUMEN_FLAG = 2\nprint(LUMEN_FLAG_OLD)\n  lumen_flag()\n"
     assert lines_holding(text, ["LUMEN_FLAG"]) == [2, 4]  # whole words only, case aside
+    # an ASCII text is searched whole; its lines are counted where str.splitlines cuts them, as a text of another
+    # script is read line by line
+    breaks = "a\r\nlumen_flag\rb\x0cc lumen-flag\x1e\n\nLumen_Flag x\vlumen_flag lumen_flag\n"
+    assert lines_holding(breaks, ["lumen_flag"], 5) == [2, 7, 8]
+    assert lines_holding(breaks + "đ", ["lumen_flag"], 5) == [2, 7, 8]
 
 
 def test_the_stored_text_of_a_body_is_its_text_without_the_camel_case_parts_the_index_added():

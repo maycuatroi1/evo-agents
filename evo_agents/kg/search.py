@@ -244,11 +244,35 @@ def lines_holding(text: str, words: list[str], most: int = CODE_LINES) -> list[i
     """The numbers of the first ``most`` lines of ``text`` holding a word of ``words`` whole, as ``code_fts`` cuts
     words (``_``, ``-`` and ``$`` inside one), ignoring case and accents."""
     wanted = [bare(w) for w in words]
+    if text.isascii() and any(wanted):
+        return _ascii_lines_holding(text, [w for w in wanted if w], most)
     patterns = [re.compile(rf"(?<![\w$-]){re.escape(w)}(?![\w$-])") for w in wanted if w]
     found: list[int] = []
     for number, line in enumerate(text.splitlines(), 1):
         read = line.lower() if line.isascii() else bare(line)
         if any(p.search(read) for p in patterns):
+            found.append(number)
+            if len(found) >= most:
+                break
+    return found
+
+
+_RARE_BREAKS = "\x0b\x0c\x1c\x1d\x1e"  # where ``str.splitlines`` cuts an ASCII text, besides \n, \r and \r\n
+
+
+def _ascii_lines_holding(text: str, wanted: list[str], most: int) -> list[int]:
+    """``lines_holding`` of an ASCII text: one search of the whole text, lower-cased, for any of the words, each
+    match's line counted from the breaks before it, instead of a search of each line for each word."""
+    either = re.compile(rf"(?<![\w$-])(?:{'|'.join(re.escape(w) for w in wanted)})(?![\w$-])")
+    rare = [c for c in _RARE_BREAKS if c in text]
+    found: list[int] = []
+    number, at = 1, 0
+    for match in either.finditer(text.lower()):
+        end = match.start()  # a word's first character: no \r\n is cut at either end
+        number += text.count("\n", at, end) + text.count("\r", at, end) - text.count("\r\n", at, end)
+        number += sum(text.count(c, at, end) for c in rare)
+        at = end
+        if not found or found[-1] != number:
             found.append(number)
             if len(found) >= most:
                 break
