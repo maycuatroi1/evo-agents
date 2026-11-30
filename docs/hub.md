@@ -806,7 +806,7 @@ still waits for a slot `plan_stall_minutes` after it was queued, once a run; non
 `plan_stall_minutes` still sets `plan.stalled`). Set it with `evo-agents hub system export SLUG --project P`, an
 `ops.quiet_workers: [42]` line, and `hub system put`. `mention.refused` says a mention or an
 ask found no node that can take its run; one an ops thread's run made writes none, or its refusal would wake it
-again. Each payload holds ids and states only, and tier 0 handles none of them. A trace with no plan takes the plan
+again. Its payload holds ids, the agent's handle and a reason code (`offline`, `draining`, `no_chat_kind`, `web_only`, `other_member`, `no_checkout`, `no_runtime`, `no_profiles`, `packs`, `agent_home`, `placement`, `no_pool`, `deleted`), never free text; the reason is the cause of its item, so a batch is one agent and one reason, and the same agent and reason open no new batch for 4 hours (or `debounce_minutes` when longer) after the last. The other payloads hold ids and states only, and tier 0 handles none of them. A trace with no plan takes the plan
 a brief of an ask in it refs (`plan:<id>`), or the plan of a step a run of it marks with plan_step, at the plan's
 revision then; a trace that has a plan keeps it.
 

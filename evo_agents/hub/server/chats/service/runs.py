@@ -71,7 +71,7 @@ from evo_agents.hub.server.run_state import move_run, notify_queued, write_event
 from evo_agents.hub.server.runs.models.attachment_parts import as_event
 from evo_agents.hub.server.runs.service.dispatch import insert_run
 from evo_agents.hub.server.runs.service.priority import ahead
-from evo_agents.hub.server.runs.service.worker_fit import NO_FREE_SLOT, worker_problems
+from evo_agents.hub.server.runs.service.worker_fit import NO_FREE_SLOT, problem_code, worker_problems
 from evo_agents.hub.server.security import holds
 from evo_agents.hub.server.systems.repository import store as system_store
 from evo_agents.hub.server.systems.service import traces as system_traces
@@ -80,6 +80,18 @@ log = logging.getLogger(__name__)
 
 
 # The worker
+
+
+class Refusal(str):
+    """The text of why no node takes a run of an agent (``pick_worker``), with its reason code (``code``): one of
+    ``worker_fit.REASON_CODES``' codes, ``placement``, ``deleted`` or ``no_pool``."""
+
+    code: str
+
+    def __new__(cls, why: str, code: str):
+        found = super().__new__(cls, why)
+        found.code = code
+        return found
 
 
 async def pick_worker(conn: AsyncConnection, hand: Hand):
@@ -91,7 +103,9 @@ async def pick_worker(conn: AsyncConnection, hand: Hand):
     the first of those by the same order: the run queues for it and starts when it has a slot."""
     home, why = await agent_tasking.work_home(conn, hand.profile)
     if home is None:
-        return None, why
+        if why is None:
+            return None, None
+        return None, Refusal(why, "deleted" if agent_tasking.deleted_refusal(hand.profile) else "no_pool")
     return await _pool_worker(conn, hand, home)
 
 
@@ -103,17 +117,19 @@ async def _pool_worker(conn: AsyncConnection, hand: Hand, home: Home):
     rows = [row for row in rows if row.id in ready]
     if not rows:
         return None, None
-    fit, busy, unfit = [], [], []
+    fit, busy, unfit, codes = [], [], [], []
     for row in rows:
         problems = worker_problems(row, profile, hand.run_via)
         if not problems:
             fit.append(row)
             continue
         unfit.append(f"{row.name} {problems[0]}")
+        codes.append(problem_code(problems[0]))
         if problems == [NO_FREE_SLOT]:
             busy.append(row)
     if not fit and not busy:
-        return None, f"no node of pool {home.pool} can take a run of @{profile.handle} now: {'; '.join(unfit)}"
+        why = f"no node of pool {home.pool} can take a run of @{profile.handle} now: {'; '.join(unfit)}"
+        return None, Refusal(why, codes[0])
     return await _first_node(conn, hand, fit or busy), None
 
 
@@ -425,7 +441,13 @@ async def hand_work(conn: AsyncConnection, hand: Hand) -> tuple[int | None, str 
         if not await ops_queue.ops_run(conn, asker):  # an ops run's own refusal would wake it again, and again
             project_id, chat_id = hand.profile.project_id, hand.chat.chat_id
             await ops_events.mention_refused(
-                conn, project_id=project_id, profile_id=hand.profile.id, chat_id=chat_id, message_id=hand.message_id
+                conn,
+                project_id=project_id,
+                profile_id=hand.profile.id,
+                handle=hand.profile.handle,
+                reason=getattr(why, "code", "placement"),
+                chat_id=chat_id,
+                message_id=hand.message_id,
             )
         return None, why
     try:
