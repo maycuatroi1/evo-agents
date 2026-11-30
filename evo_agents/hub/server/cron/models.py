@@ -8,11 +8,13 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from evo_agents.hub.server.errors import ErrorBody
-from evo_agents.hub.tables_cron import KINDS
+from evo_agents.hub.tables_cron import KINDS, NAME_PATTERN, OFFER_STATES
 
 REVISION_CONFLICT = "revision_conflict"
 Kind = Literal["agent", "plan", "command"]
 assert set(KINDS) == {"agent", "plan", "command"}
+OfferState = Literal["open", "created", "dismissed", "expired"]
+assert set(OFFER_STATES) == {"open", "created", "dismissed", "expired"}
 
 
 class CronFireOut(BaseModel):
@@ -20,9 +22,10 @@ class CronFireOut(BaseModel):
     scheduled_for: datetime = Field(description="the minute it was due; for run now, the moment it was pressed")
     manual: bool = Field(description="someone pressed run now")
     actor: str | None = Field(description="who pressed run now; null for a fire of the schedule")
-    outcome: Literal["started", "busy", "missed", "refused"] | None = Field(
+    outcome: Literal["started", "busy", "missed", "refused", "quiet"] | None = Field(
         description="started a run; busy: the run of a fire before was still queued or running; missed: the hub was "
-        "down at its minute; refused, with the reason; null until the hub handled it"
+        "down at its minute; refused, with the reason; quiet: its run ended with NO_REPLY and posted nothing; null "
+        "until the hub handled it"
     )
     reason: str | None
     run_id: int | None = Field(description="the run it started")
@@ -91,3 +94,65 @@ class CronJobDeleted(BaseModel):
 
 class CronJobConflict(ErrorBody):
     current: CronJobOut | None = Field(None, description="the job as the hub holds it")
+
+
+# A cron job an agent of a chat thread makes or offers (``cron.service.offers``)
+
+
+class CronCreateIn(BaseModel):
+    """The job an agent asks for, of kind agent: the agent is the run's own, its threads go in the run's chat."""
+
+    name: str = Field(min_length=1, max_length=63, pattern=NAME_PATTERN, description="the job's name in the project")
+    cron: str = Field(min_length=1, max_length=200, description="five fields: minute, hour, day of month, month, day")
+    timezone: str = Field("UTC", min_length=1, max_length=64, description="the IANA time zone its cron reads in")
+    prompt: str = Field(min_length=1, max_length=20_000, description="what the agent is told at each fire")
+
+
+class CronCreated(BaseModel):
+    """What the agent's request did: the job made at once (``created``) or offered in the thread (``open``)."""
+
+    state: Literal["created", "open"] = Field(
+        description="created: the job exists, owned by the run's dispatcher; open: an offer waits in the thread for "
+        "a writer to press Create"
+    )
+    offer_id: int
+    project: str
+    name: str
+    message_id: int | None = Field(description="the card's message in the thread")
+    next_fires: list[datetime] = Field(description="the next three fires, in UTC")
+    expires_at: datetime | None = Field(description="when an open offer lapses; null once created")
+
+
+class CronCard(BaseModel):
+    """The card of a cron job an agent made or offered, under the hub's message in the thread."""
+
+    offer_id: int
+    state: OfferState = Field(
+        description="open: proposed, waiting for Create; created: the job exists; dismissed; expired: open past "
+        "expires_at"
+    )
+    project: str
+    name: str
+    cron: str
+    timezone: str
+    prompt: str = Field(description="the prompt as the agent wrote it, shown verbatim; an offer never changes")
+    agent: str | None = Field(description="the handle of the agent the job messages")
+    job: bool = Field(description="the job exists still (created and not deleted since)")
+    owner: str | None = Field(description="the job's owner, whose grant its runs use; null before it exists")
+    paused: bool = Field(description="the job is paused")
+    revision: int | None = Field(description="the job's revision; null before it exists")
+    next_fires: list[datetime] = Field(description="the next three fires in UTC; empty for a paused job")
+    expires_at: datetime
+    decided_by: str | None = Field(description="who pressed Create or Dismiss; null for a job made at once")
+    can_create: bool = Field(description="an open offer the reader may turn into the job: a writer of the project")
+    can_manage: bool = Field(description="the reader may pause, edit or delete the job")
+
+
+class CronOfferDismiss(BaseModel):
+    job: str | None = Field(
+        None,
+        min_length=1,
+        max_length=63,
+        pattern=NAME_PATTERN,
+        description="the job the reader made from the offer through Edit instead, which the card then links to",
+    )

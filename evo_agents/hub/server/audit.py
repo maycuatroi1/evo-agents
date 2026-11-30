@@ -233,6 +233,8 @@ CRON_DELETE = "cron.delete"  # its owner or an admin deleted it with its fires
 CRON_PAUSE = "cron.pause"  # its owner or an admin paused it
 CRON_RESUME = "cron.resume"  # its owner or an admin resumed it
 CRON_RUN = "cron.run"  # its owner or an admin fired it now
+CRON_OFFER = "cron.offer"  # an agent of a chat thread offered a cron job, for a writer to create
+CRON_DISMISS = "cron.dismiss"  # a writer dismissed an agent's offer of a cron job
 # Account pools (evo_agents.hub.server.accounts.service.pools), in the project; the target is "<project> account-pool:<id>", with
 # " secret:<id>" for an account added or removed and " agent:@<handle>" for an agent attached, never a name of an
 # account or a value.

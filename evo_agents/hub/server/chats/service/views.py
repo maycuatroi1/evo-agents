@@ -77,6 +77,7 @@ async def messages_view(
     bridged = await store.bridged_of(conn, ids)
     forwarders = await store.forwarders(conn, shown)
     work = await _work_cards(conn, ids)
+    crons = await _cron_cards(conn, reader.user_id, shown)
     return [
         GroupMessage(
             id=row.id,
@@ -100,9 +101,20 @@ async def messages_view(
             forwarded_by=forwarders.get(row.id),
             repeats=row.repeats_id,
             work=work.get(row.id),
+            cron=crons.get(row.id),
         )
         for row in shown
     ]
+
+
+async def _cron_cards(conn: AsyncConnection, reader_id: int, rows) -> dict:
+    """The cron card each message of the hub in ``rows`` that carries one carries (``cron.service.offers``)."""
+    ids = [row.id for row in rows if row.author_user_id is None and row.author_profile_id is None]
+    if not ids:
+        return {}
+    from evo_agents.hub.server.cron.service.offers import cards as cron_cards  # it posts through the chats service
+
+    return await cron_cards(conn, reader_id, ids)
 
 
 async def _work_cards(conn: AsyncConnection, ids: list[int]) -> dict[int, WorkCard]:

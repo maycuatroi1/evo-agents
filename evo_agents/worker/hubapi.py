@@ -369,7 +369,7 @@ class WorkerHub:
         ``route`` is chat/messages, chat/reactions, chat/mentions, chats, chat/pulls for the daemon's push of a chat run,
         or chat/repos for a repo the daemon opens in a chat run for its agent, or agent/asks for a chat run's agent asking
         an agent of another project (``agent_asks``), or agent/reads for its reads of another project
-        (``agent_reads``)."""
+        (``agent_reads``), or cron-jobs for a cron job it sets up (``cron.service.offers``)."""
         return await self.call("POST", self.run(run_id, *route.split("/")), body)
 
     async def release_branch(self, run_id: int, body: dict) -> dict:

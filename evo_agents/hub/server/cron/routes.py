@@ -14,6 +14,13 @@
 - GET .../cron-jobs/{name}/fires[?limit=N]: its fires, the latest due first.
 - DELETE .../cron-jobs/{name}: deletes it with its fires; its runs stay.
 
+From a chat thread (``cron.service.offers``, 0274):
+
+- POST /v1/worker/runs/{id}/cron-jobs {name, cron, timezone, prompt}: the agent of a chat run makes a job of kind
+  agent (its dispatcher lets their runs reach ``runs``) or offers it in the run's thread; 422 with the reason.
+- POST /v1/chats/{chat}/cron-offers/{offer}/create: a writer makes the offered job exactly as shown, owned by them.
+- POST /v1/chats/{chat}/cron-offers/{offer}/dismiss {job}: dismissed, or linked to the job they made from it.
+
 Every member of the project reads its jobs and their fires. A writer makes jobs, and changes, pauses, resumes, fires and
 deletes their own; an admin of the project pauses, resumes, fires and deletes anyone's, but changes only their own:
 what a job starts runs as its owner. Writes are audited as ``cron.*``.
@@ -27,8 +34,13 @@ from fastapi import APIRouter, Path, Query, Request
 from fastapi.responses import JSONResponse
 
 from evo_agents.hub.server.base.models import ProjectName
+from evo_agents.hub.server.chats.models.agents import REFUSALS as RUN_REFUSALS
+from evo_agents.hub.server.chats.models.members import ChatId
 from evo_agents.hub.server.cron.models import (
     REVISION_CONFLICT,
+    CronCard,
+    CronCreated,
+    CronCreateIn,
     CronFireOut,
     CronJobConflict,
     CronJobDeleted,
@@ -36,13 +48,19 @@ from evo_agents.hub.server.cron.models import (
     CronJobPause,
     CronJobPut,
     CronJobWritten,
+    CronOfferDismiss,
 )
 from evo_agents.hub.server.cron.service import jobs as service
+from evo_agents.hub.server.cron.service import offers
 from evo_agents.hub.server.errors import ErrorBody
+from evo_agents.hub.server.runs.models import MAX_ID, RunId
 from evo_agents.hub.server.security import CurrentUser
 from evo_agents.hub.tables_cron import NAME_PATTERN
 
 router = APIRouter(prefix="/v1/projects", tags=["cron-jobs"], responses={401: {"model": ErrorBody}})
+worker_router = APIRouter(prefix="/v1/worker", tags=["worker protocol"], responses={401: {"model": ErrorBody}})
+chats_router = APIRouter(prefix="/v1/chats", tags=["cron-jobs"], responses={401: {"model": ErrorBody}})
+OfferId = Annotated[int, Path(ge=1, le=MAX_ID, description="the offer's id")]
 Name = Annotated[str, Path(min_length=1, max_length=63, pattern=NAME_PATTERN, description="the job's name")]
 WRITE_REFUSALS: dict[int | str, dict[str, Any]] = {
     403: {"model": ErrorBody},
@@ -133,3 +151,34 @@ async def delete_cron_job(request: Request, project: ProjectName, name: Name, us
     """Delete a cron job with its fires; its runs stay."""
     await service.delete(request.app.state.engine, user, project, name)
     return CronJobDeleted(project=project, deleted=name)
+
+
+# From a chat thread
+
+
+@worker_router.post(
+    "/runs/{run_id}/cron-jobs",
+    response_model=CronCreated,
+    status_code=201,
+    responses={403: {"model": ErrorBody}, **RUN_REFUSALS},
+)
+async def create_from_run(request: Request, run_id: RunId, body: CronCreateIn, user: CurrentUser) -> CronCreated:
+    """The agent of this chat run makes a cron job of kind agent in its chat, or offers it in its thread."""
+    return await offers.create_for_run(request.app.state.engine, user, run_id, body)
+
+
+OFFER_REFUSALS: dict[int | str, dict[str, Any]] = {code: {"model": ErrorBody} for code in (403, 404, 409, 422)}
+
+
+@chats_router.post("/{chat_id}/cron-offers/{offer_id}/create", response_model=CronCard, responses=OFFER_REFUSALS)
+async def accept_offer(request: Request, chat_id: ChatId, offer_id: OfferId, user: CurrentUser) -> CronCard:
+    """Create the offered cron job exactly as the card shows it, owned by the caller."""
+    return await offers.accept(request.app.state.engine, user, chat_id, offer_id)
+
+
+@chats_router.post("/{chat_id}/cron-offers/{offer_id}/dismiss", response_model=CronCard, responses=OFFER_REFUSALS)
+async def dismiss_offer(
+    request: Request, chat_id: ChatId, offer_id: OfferId, body: CronOfferDismiss, user: CurrentUser
+) -> CronCard:
+    """Close the offer: dismissed, or linked to the job the caller made from it through the job dialog."""
+    return await offers.dismiss(request.app.state.engine, user, chat_id, offer_id, body)

@@ -987,6 +987,20 @@ evo-agents worker work set --title "Refund R-17" --goal "a decision on refund R-
 evo-agents worker work set --outcome not_met --left "the refund needs a person's approval"
 ```
 
+### A cron job from a chat
+
+A chat run sets up a recurring message to its own agent, in its own chat, with `evo-agents worker cron create --name
+N --cron C [--timezone Z] --prompt P` (`POST /v1/worker/runs/{id}/cron-jobs`); a run of the hub runtime has the tool
+`cron_create` for the same. The hub checks it as any cron job and refuses with 422 and the reason. It then creates the
+job under the dispatcher's name, or posts an offer that a writer of the project creates or dismisses (`docs/hub.md`,
+Jobs an agent sets up from a chat). A fire's run that has nothing to say ends its answer with `NO_REPLY` and posts
+nothing.
+
+```sh
+evo-agents worker cron create --name lumen-digest --cron '0 9 * * 1-5' --timezone Europe/Berlin \
+  --prompt "Summarise yesterday's failed runs of lumen-api"
+```
+
 ### Escalation
 
 An agent of an agent system asks the system's Orchestrator with `evo-agents worker escalate --question TEXT`

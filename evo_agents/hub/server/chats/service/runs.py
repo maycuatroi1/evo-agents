@@ -575,12 +575,15 @@ async def _principal(conn: AsyncConnection, user_id: int):
 async def agent_reply(conn: AsyncConnection, run_id: int, text: str) -> int:
     """The agent's last message of a turn of chat run ``run_id``, its reply in the thread, kept in the run's log too
     as an author run's chat message is; the seq of that event. An agent taken out of the chat meanwhile keeps it in
-    the log alone."""
+    the log alone, and so does the run of a cron job's fire whose answer ends with NO_REPLY: its fire is quiet
+    (``cron.service.offers.quiet_reply``)."""
+    from evo_agents.hub.server.cron.service.offers import quiet_reply  # the cron package posts through this module
+
     found = await chat_run(conn, run_id)
     profile = await run_profile(conn, run_id)
     chat = await agent_access(conn, found.chat_id, profile, found.dispatcher_id)
     message_id = None
-    if chat is not None:
+    if chat is not None and not await quiet_reply(conn, run_id, text):
         message_id, _ = await post_agent(conn, chat, profile, run_id, text, found.root_id)
     return await write_event(conn, run_id, {"text": text, "chat": "agent", "chat_message_id": message_id})
 

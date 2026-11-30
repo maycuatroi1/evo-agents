@@ -21,6 +21,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from evo_agents.hub import chat_runs, chats
+from evo_agents.hub.server.cron.models import CronCard
 from evo_agents.hub.server.outputs.models import RunOutput
 from evo_agents.hub.server.profile_store import Profile, icon_url
 from evo_agents.hub.server.runs.models.attachment_parts import LinkedAttachment
@@ -174,6 +175,11 @@ class GroupMessage(BaseModel):
         None,
         description="the work card of a trace of an agent system, on the hub's message that carries it in the trace's "
         "root thread; a message_changed event says it changed. Null on every other message",
+    )
+    cron: CronCard | None = Field(
+        None,
+        description="the cron job an agent of the thread made or offered, on the hub's message that carries it; a "
+        "message_changed event says it changed. Null on every other message",
     )
 
 

@@ -5323,7 +5323,8 @@
           "from_answer",
           "forwarded_by",
           "repeats",
-          "work"
+          "work",
+          "cron"
         ],
         "schema": "GroupMessage"
       }
@@ -5402,7 +5403,8 @@
           "from_answer",
           "forwarded_by",
           "repeats",
-          "work"
+          "work",
+          "cron"
         ],
         "schema": "GroupMessage"
       }
@@ -99158,6 +99160,212 @@
           }
         }
       },
+      "/v1/chats/{chat_id}/cron-offers/{offer_id}/create": {
+        "post": {
+          "tags": [
+            "cron-jobs"
+          ],
+          "summary": "Accept Offer",
+          "description": "Create the offered cron job exactly as the card shows it, owned by the caller.",
+          "operationId": "accept_offer_v1_chats__chat_id__cron_offers__offer_id__create_post",
+          "parameters": [
+            {
+              "name": "chat_id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "integer",
+                "maximum": 9223372036854775807,
+                "minimum": 1,
+                "title": "Chat Id"
+              }
+            },
+            {
+              "name": "offer_id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "integer",
+                "maximum": 9223372036854775807,
+                "minimum": 1,
+                "description": "the offer's id",
+                "title": "Offer Id"
+              },
+              "description": "the offer's id"
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/CronCard"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "403": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Forbidden"
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Not Found"
+            },
+            "409": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Conflict"
+            },
+            "422": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unprocessable Entity"
+            }
+          }
+        }
+      },
+      "/v1/chats/{chat_id}/cron-offers/{offer_id}/dismiss": {
+        "post": {
+          "tags": [
+            "cron-jobs"
+          ],
+          "summary": "Dismiss Offer",
+          "description": "Close the offer: dismissed, or linked to the job the caller made from it through the job dialog.",
+          "operationId": "dismiss_offer_v1_chats__chat_id__cron_offers__offer_id__dismiss_post",
+          "parameters": [
+            {
+              "name": "chat_id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "integer",
+                "maximum": 9223372036854775807,
+                "minimum": 1,
+                "title": "Chat Id"
+              }
+            },
+            {
+              "name": "offer_id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "integer",
+                "maximum": 9223372036854775807,
+                "minimum": 1,
+                "description": "the offer's id",
+                "title": "Offer Id"
+              },
+              "description": "the offer's id"
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CronOfferDismiss"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/CronCard"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "403": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Forbidden"
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Not Found"
+            },
+            "409": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Conflict"
+            },
+            "422": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unprocessable Entity"
+            }
+          }
+        }
+      },
       "/v1/chats/{chat_id}/events": {
         "get": {
           "tags": [
@@ -101845,6 +102053,101 @@
                 "application/json": {
                   "schema": {
                     "$ref": "#/components/schemas/WorkCard"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "403": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Forbidden"
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Not Found"
+            },
+            "409": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Conflict"
+            },
+            "422": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unprocessable Entity"
+            }
+          }
+        }
+      },
+      "/v1/worker/runs/{run_id}/cron-jobs": {
+        "post": {
+          "tags": [
+            "worker protocol"
+          ],
+          "summary": "Create From Run",
+          "description": "The agent of this chat run makes a cron job of kind agent in its chat, or offers it in its thread.",
+          "operationId": "create_from_run_v1_worker_runs__run_id__cron_jobs_post",
+          "parameters": [
+            {
+              "name": "run_id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "integer",
+                "maximum": 9223372036854775807,
+                "minimum": 1,
+                "title": "Run Id"
+              }
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CronCreateIn"
+                }
+              }
+            }
+          },
+          "responses": {
+            "201": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/CronCreated"
                   }
                 }
               }
@@ -132347,6 +132650,263 @@
           ],
           "title": "CrmTouchpoint"
         },
+        "CronCard": {
+          "properties": {
+            "offer_id": {
+              "type": "integer",
+              "title": "Offer Id"
+            },
+            "state": {
+              "type": "string",
+              "enum": [
+                "open",
+                "created",
+                "dismissed",
+                "expired"
+              ],
+              "title": "State",
+              "description": "open: proposed, waiting for Create; created: the job exists; dismissed; expired: open past expires_at"
+            },
+            "project": {
+              "type": "string",
+              "title": "Project"
+            },
+            "name": {
+              "type": "string",
+              "title": "Name"
+            },
+            "cron": {
+              "type": "string",
+              "title": "Cron"
+            },
+            "timezone": {
+              "type": "string",
+              "title": "Timezone"
+            },
+            "prompt": {
+              "type": "string",
+              "title": "Prompt",
+              "description": "the prompt as the agent wrote it, shown verbatim; an offer never changes"
+            },
+            "agent": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Agent",
+              "description": "the handle of the agent the job messages"
+            },
+            "job": {
+              "type": "boolean",
+              "title": "Job",
+              "description": "the job exists still (created and not deleted since)"
+            },
+            "owner": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Owner",
+              "description": "the job's owner, whose grant its runs use; null before it exists"
+            },
+            "paused": {
+              "type": "boolean",
+              "title": "Paused",
+              "description": "the job is paused"
+            },
+            "revision": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Revision",
+              "description": "the job's revision; null before it exists"
+            },
+            "next_fires": {
+              "items": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "type": "array",
+              "title": "Next Fires",
+              "description": "the next three fires in UTC; empty for a paused job"
+            },
+            "expires_at": {
+              "type": "string",
+              "format": "date-time",
+              "title": "Expires At"
+            },
+            "decided_by": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Decided By",
+              "description": "who pressed Create or Dismiss; null for a job made at once"
+            },
+            "can_create": {
+              "type": "boolean",
+              "title": "Can Create",
+              "description": "an open offer the reader may turn into the job: a writer of the project"
+            },
+            "can_manage": {
+              "type": "boolean",
+              "title": "Can Manage",
+              "description": "the reader may pause, edit or delete the job"
+            }
+          },
+          "type": "object",
+          "required": [
+            "offer_id",
+            "state",
+            "project",
+            "name",
+            "cron",
+            "timezone",
+            "prompt",
+            "agent",
+            "job",
+            "owner",
+            "paused",
+            "revision",
+            "next_fires",
+            "expires_at",
+            "decided_by",
+            "can_create",
+            "can_manage"
+          ],
+          "title": "CronCard",
+          "description": "The card of a cron job an agent made or offered, under the hub's message in the thread."
+        },
+        "CronCreateIn": {
+          "properties": {
+            "name": {
+              "type": "string",
+              "maxLength": 63,
+              "minLength": 1,
+              "pattern": "^[a-z0-9][a-z0-9-]{0,62}$",
+              "title": "Name",
+              "description": "the job's name in the project"
+            },
+            "cron": {
+              "type": "string",
+              "maxLength": 200,
+              "minLength": 1,
+              "title": "Cron",
+              "description": "five fields: minute, hour, day of month, month, day"
+            },
+            "timezone": {
+              "type": "string",
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Timezone",
+              "description": "the IANA time zone its cron reads in",
+              "default": "UTC"
+            },
+            "prompt": {
+              "type": "string",
+              "maxLength": 20000,
+              "minLength": 1,
+              "title": "Prompt",
+              "description": "what the agent is told at each fire"
+            }
+          },
+          "type": "object",
+          "required": [
+            "name",
+            "cron",
+            "prompt"
+          ],
+          "title": "CronCreateIn",
+          "description": "The job an agent asks for, of kind agent: the agent is the run's own, its threads go in the run's chat."
+        },
+        "CronCreated": {
+          "properties": {
+            "state": {
+              "type": "string",
+              "enum": [
+                "created",
+                "open"
+              ],
+              "title": "State",
+              "description": "created: the job exists, owned by the run's dispatcher; open: an offer waits in the thread for a writer to press Create"
+            },
+            "offer_id": {
+              "type": "integer",
+              "title": "Offer Id"
+            },
+            "project": {
+              "type": "string",
+              "title": "Project"
+            },
+            "name": {
+              "type": "string",
+              "title": "Name"
+            },
+            "message_id": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Message Id",
+              "description": "the card's message in the thread"
+            },
+            "next_fires": {
+              "items": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "type": "array",
+              "title": "Next Fires",
+              "description": "the next three fires, in UTC"
+            },
+            "expires_at": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Expires At",
+              "description": "when an open offer lapses; null once created"
+            }
+          },
+          "type": "object",
+          "required": [
+            "state",
+            "offer_id",
+            "project",
+            "name",
+            "message_id",
+            "next_fires",
+            "expires_at"
+          ],
+          "title": "CronCreated",
+          "description": "What the agent's request did: the job made at once (``created``) or offered in the thread (``open``)."
+        },
         "CronFireOut": {
           "properties": {
             "id": {
@@ -132384,7 +132944,8 @@
                     "started",
                     "busy",
                     "missed",
-                    "refused"
+                    "refused",
+                    "quiet"
                   ]
                 },
                 {
@@ -132392,7 +132953,7 @@
                 }
               ],
               "title": "Outcome",
-              "description": "started a run; busy: the run of a fire before was still queued or running; missed: the hub was down at its minute; refused, with the reason; null until the hub handled it"
+              "description": "started a run; busy: the run of a fire before was still queued or running; missed: the hub was down at its minute; refused, with the reason; quiet: its run ended with NO_REPLY and posted nothing; null until the hub handled it"
             },
             "reason": {
               "anyOf": [
@@ -133184,6 +133745,27 @@
             "changed"
           ],
           "title": "CronJobWritten"
+        },
+        "CronOfferDismiss": {
+          "properties": {
+            "job": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 63,
+                  "minLength": 1,
+                  "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Job",
+              "description": "the job the reader made from the offer through Edit instead, which the card then links to"
+            }
+          },
+          "type": "object",
+          "title": "CronOfferDismiss"
         },
         "CrossRead": {
           "properties": {
@@ -142114,6 +142696,17 @@
                 }
               ],
               "description": "the work card of a trace of an agent system, on the hub's message that carries it in the trace's root thread; a message_changed event says it changed. Null on every other message"
+            },
+            "cron": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/CronCard"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "the cron job an agent of the thread made or offered, on the hub's message that carries it; a message_changed event says it changed. Null on every other message"
             }
           },
           "type": "object",
@@ -163832,6 +164425,17 @@
                 }
               ],
               "description": "the work card of a trace of an agent system, on the hub's message that carries it in the trace's root thread; a message_changed event says it changed. Null on every other message"
+            },
+            "cron": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/CronCard"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "the cron job an agent of the thread made or offered, on the hub's message that carries it; a message_changed event says it changed. Null on every other message"
             },
             "thread": {
               "type": "integer",

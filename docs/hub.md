@@ -1480,7 +1480,8 @@ croniter. The hub refuses with 422 and the reason:
 
 Each fire is one row per job and scheduled minute (`cron_fires_job_id_scheduled_for_key`). Its outcome is
 `started`, `busy` (the run of an earlier fire was still queued or running), `missed` (the hub was down at that
-minute) or `refused`, with a reason and the run it started. The outcome stays empty until the hub handles the fire.
+minute), `refused`, or `quiet` (its run ended with NO_REPLY and posted nothing, below), with a reason and the run it
+started. The outcome stays empty until the hub handles the fire.
 "Run now" records a fire whose scheduled time is the moment of the press, marked `manual` with who pressed it. A run
 that a fire queued carries `runs.cron_job_id`. The hub uses that link to count a job as busy and to sum, in the list,
 what its runs cost in the last 24 hours.
@@ -1488,7 +1489,8 @@ what its runs cost in the last 24 hours.
 In the web app, a project's Cron jobs page (`/p/{project}/cron-jobs`, in the Development cycle of the menu) lists the
 jobs with their schedule in words, next fire, last fire and its run, and cost over 24 hours. A writer makes a job there;
 its owner edits it; its owner or an admin of the project runs it now, pauses, resumes or deletes it. A job's fires open
-in a sheet (`?job=<name>`).
+in a sheet (`?job=<name>`). The job dialog offers the schedules Hourly, Daily, Weekdays and Weekly with one press, and
+Custom cron for any other expression.
 
 ### Firing
 
@@ -1557,6 +1559,41 @@ evo-agents hub cron set nightly-tests --project northwind --cron '30 2 * * *' --
 evo-agents hub cron pause nightly-tests --project northwind --reason 'flaky runner'
 evo-agents hub cron fires standup --project northwind
 ```
+
+### Jobs an agent sets up from a chat
+
+An agent asks for a job in the thread it answers, as `evo-agents worker cron create --name N --cron C [--timezone Z]
+--prompt P` (`POST /v1/worker/runs/{run_id}/cron-jobs`) or the hub tool `cron_create`. The job is of kind `agent`:
+the run's own agent, with its threads in the run's chat. The request meets every check of a job made by hand, and a
+refusal is a 422 with the reason (a cron that does not read, a zone the hub does not know, a schedule finer than
+every 15 minutes, a name taken in the project), so the agent can fix it and ask again. Only a chat run may ask.
+
+What happens next depends on who dispatched the run (`cron_offers`, migration 0274, keeps a row for each card):
+
+- When the dispatcher lets their runs reach `runs` (`GET`/`PUT /v1/autonomy/run-reach`, `docs/credentials.md`) and
+  is a writer of the project, the job is created at once, owned by them, and audited `cron.create` as theirs. The hub
+  posts a "Created cron job" card in the thread: the schedule in words, the next three fires in the reader's time
+  zone, and Pause, Edit and Delete for whoever manages the job.
+- Otherwise the hub posts a "Proposed cron job" card, an offer audited `cron.offer`. The offer shows the prompt
+  verbatim and "Runs as you": the job would run under the grants of whoever creates it. No route edits an offer. A
+  writer of the project in the chat presses Create, which makes exactly that job with them as owner; Edit, which opens
+  the job dialog prefilled and links the job they save there; or Dismiss (`cron.dismiss`). An offer makes one job, a
+  thread holds one open offer at most (a second request is a 409), and an offer expires 7 days after it was made.
+
+| Route | Who |
+| --- | --- |
+| `POST /v1/worker/runs/{run_id}/cron-jobs` `{name, cron, timezone, prompt}` | the worker holding the chat run |
+| `POST /v1/chats/{chat_id}/cron-offers/{offer_id}/create` | a member of the chat who is a writer of the project |
+| `POST /v1/chats/{chat_id}/cron-offers/{offer_id}/dismiss` `{job}` | the same; `job` names the job made through Edit |
+
+A chat message gives its card as `cron` (`CronCard`), and a decision redraws it with a `message_changed` event.
+
+### Quiet fires: NO_REPLY
+
+Many scheduled checks find nothing most of the time. The message of an agent job's fire tells the agent so: when the
+fire finds nothing worth telling, it ends its final answer with `NO_REPLY`. The hub then posts nothing in the thread,
+and records the fire as `quiet`; the Fires sheet shows it as Quiet. An answer that ends with `NO_REPLY` in a run that
+no fire started is posted as usual.
 
 ## Group chats
 

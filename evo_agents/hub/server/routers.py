@@ -370,6 +370,7 @@ def members() -> Routers:
         chat_labels.router,
         chat_bridges.router,
         work_cards.router,  # the work card of a work chat
+        cron_jobs.chats_router,  # a writer answers an agent's offer of a cron job in a thread (0274)
         chat_events.router,
         chat_events.stream_router,
         chat_agents.worker_router,
@@ -380,6 +381,7 @@ def members() -> Routers:
         orchestrator_routes.worker_router,  # the Orchestrator of a system acts in its threads; agents escalate
         ops_routes.worker_router,  # and the Orchestrator of a default system in its ops threads
         work_cards.worker_router,  # the entry agent of a system sets the work of its trace
+        cron_jobs.worker_router,  # a chat run's agent makes or offers a cron job (0274)
         curator_thread_routes.worker_router,  # the agent of a proposal's thread answers it
     )
 
