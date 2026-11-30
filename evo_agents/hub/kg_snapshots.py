@@ -455,6 +455,11 @@ class SnapshotCoordinator:
             await asyncio.wait_for(asyncio.shield(task), FIRST_WAIT if wait is None else wait)
         return await self.current(project_id, build_id) if project_id in self._held else None
 
+    def held_build(self, project_id: int) -> int | None:
+        """The build of the project's snapshot in memory, None when none is held."""
+        held = self._held.get(project_id)
+        return None if held is None else held.build_id
+
     def loading(self, project_id: int) -> float | None:
         """Seconds the load of the project's snapshot has run, None when none runs."""
         if self._loop is None or project_id not in self._began:

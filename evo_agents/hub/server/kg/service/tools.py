@@ -9,7 +9,7 @@ import logging
 from collections.abc import Callable
 
 from fastapi import HTTPException
-from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
+from sqlalchemy.ext.asyncio import AsyncEngine
 
 from evo_agents.hub import kg_branches, kg_named_graphs, kg_pool
 from evo_agents.hub.kg_build import no_graph_reason
@@ -52,13 +52,13 @@ async def readable_graphs(engine: AsyncEngine, user: Principal, project: str):
     return access, graphs, audience
 
 
-async def named_graph(conn: AsyncConnection, project_id: int, arguments) -> dict[str, frozenset[str]] | None:
+async def named_graph(reads: held_reads.Reads, project_id: int, arguments) -> dict[str, frozenset[str]] | None:
     """The named graph a kg tool call's ``graph`` names, to its sources: ``{}`` for none or ``default``, None for a
     name the project has no graph of (``evo_agents.hub.kg_named_graphs``). The session checks the argument's type."""
     graph = arguments.get("graph") if isinstance(arguments, dict) else None
     if not isinstance(graph, str) or graph.strip() in ("", DEFAULT_GRAPH):
         return {}
-    sources = await kg_named_graphs.sources_of(conn, project_id, graph.strip())
+    sources = await kg_named_graphs.sources_of(await reads.conn(), project_id, graph.strip())
     return None if sources is None else {graph.strip(): sources}
 
 
@@ -125,19 +125,19 @@ async def tool_result(
     A read across projects (``agent_reads``) passes ``narrow``, which lowers the ceiling to what the run's project
     lets in (``cross_labels``), and ``whole`` for the data alone, uncut and not reranked (``kg_graph.WholeSession``)."""
     with phase("db"):
-        async with UnitOfWork(state.engine) as conn:
+        async with held_reads.Reads(state.engine) as reads:  # a transaction only for what the process does not hold
             with phase("db_access"):
-                access = await project_access(conn, user, project)
+                access = await held_reads.access(state, reads, user, project)
                 member(access)
             with phase("db_graphs"):
-                graphs = await built_graphs(conn, access.project_id, GRAPHS_TRIED)
-                why = None if graphs else await no_graph_reason(conn, access.project_id, project)
+                graphs = await held_reads.graphs(state, reads, access.project_id, GRAPHS_TRIED)
+                why = None if graphs else await no_graph_reason(await reads.conn(), access.project_id, project)
             if graphs and audience is None:
                 with phase("db_audience"):
-                    audience = await held_reads.audience(state, conn, user)
+                    audience = await held_reads.audience(state, reads, user)
             with phase("db_settings"):
-                tuning = await held_reads.tuning(state, conn, access.project_id) if graphs else None
-                named = await named_graph(conn, access.project_id, arguments) if graphs else {}
+                tuning = await held_reads.tuning(state, reads, access.project_id) if graphs else None
+                named = await named_graph(reads, access.project_id, arguments) if graphs else {}
                 run_id = user.acts_for_run
                 if (
                     graphs
@@ -148,14 +148,14 @@ async def tool_result(
                     and not _names_graph(arguments)
                     and takes_graph(tool)
                 ):
-                    default = await system_traces.default_graph(conn, run_id, access.project_id)
+                    default = await system_traces.default_graph(await reads.conn(), run_id, access.project_id)
                     if default is not None:  # the graphs its agent uses in its system (uses_kg)
                         arguments, named = {**arguments, "graph": default[0]}, {default[0]: default[1]}
             found = None  # the rankers of rerank_kg, read in this transaction rather than one of their own
             if graphs and not whole and tool == "kg_search" and isinstance(arguments.get("query"), str):
                 with phase("db_rankers"):
-                    enabled = await held_reads.plugins(state, conn, access.project_id)
-                    found = await rankers.project_rankers(conn, access.name, access.project_id, access.rules, enabled)
+                    enabled = await held_reads.plugins(state, reads, access.project_id)
+                    found = await rankers.project_rankers(None, access.name, access.project_id, access.rules, enabled)
     with phase("branch"):
         arguments, branch = await on_branch(state, access.project_id, arguments) if graphs else (arguments, None)
     if not graphs:

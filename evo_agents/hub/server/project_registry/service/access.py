@@ -34,7 +34,12 @@ async def project_access(conn: AsyncConnection, user: Principal, name: str) -> P
     project alone, with the grant ``scoped_grant`` leaves it."""
     if not user.reaches(name):
         raise HTTPException(404, not_found(name))
-    row = await repository.access_row(conn, user.user_id, name)
+    return access_from(user, name, await repository.access_row(conn, user.user_id, name))
+
+
+def access_from(user: Principal, name: str, row) -> ProjectAccess:
+    """``project_access`` of ``user`` to project ``name`` from ``row``, its ``repository.access_row`` (None for none),
+    for a caller that read the row already (``kg.service.held_reads.access``) and checked ``user.reaches(name)``."""
     if row is None or (row.role is None and not user.admin):
         raise HTTPException(404, not_found(name))
     role, max_level = scoped_grant(user, row.levels, row.role, row.max_level)
