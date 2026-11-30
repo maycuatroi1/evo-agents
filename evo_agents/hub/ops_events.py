@@ -6,8 +6,8 @@ waits for a slot too long (``run.queued_long``), both found by the pass of ``ops
 of one of its agents is refused for want of a node that can take the run (``mention.refused``).
 
 Each one is written in the transaction that made what it tells of, through ``hub_events.record``, so it exists exactly
-when that was committed. Its payload carries ids and states alone, never a text: no error, no question, no reason. No
-plugin takes these kinds (they are not in ``evo_agents.plugins.protocol.EVENT_KINDS``), and they queue no tick of the
+when that was committed. Its payload carries ids and states alone (``mention.refused`` adds the agent's handle and a
+reason code), never a text: no error, no question, no reason. No plugin takes these kinds (they are not in ``evo_agents.plugins.protocol.EVENT_KINDS``), and they queue no tick of the
 Loop.
 
 A worker belongs to no project, so its health is written once for each project it serves (worker_projects), and only

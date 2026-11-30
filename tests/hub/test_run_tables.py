@@ -1097,8 +1097,21 @@ def options_of(options):
             update_of(tables.runs, PLAN_RUN, resume_of_run_id=PLAN_RUN), errors.CheckViolation, id="resumes-itself"
         ),
         pytest.param(
-            update_of(tables.runs, RUN, resume_of_run_id=PLAN_RUN), errors.CheckViolation, id="step-run-resumes"
-        ),  # of one step
+            update_of(
+                tables.runs,
+                RUN,
+                kind="judge",  # of the merge queue, on no plan (0081)
+                plan_id=None,
+                plan_revision=None,
+                step_key=None,
+                repo=None,
+                branch=None,
+                repos=REPOS,
+                resume_of_run_id=PLAN_RUN,
+            ),
+            errors.CheckViolation,
+            id="judge-run-resumes",
+        ),  # a step run goes on from another since 0277 (a follow-up), a judge run never does
         pytest.param(
             update_of(tables.runs, PLAN_RUN, resume_of_run_id=999999),
             errors.ForeignKeyViolation,
