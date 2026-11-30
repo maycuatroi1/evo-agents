@@ -271,6 +271,7 @@ def members() -> Routers:
         task_dispatch,
     )
     from evo_agents.hub.server.accounts.routes import accounts as account_routes
+    from evo_agents.hub.server.accounts.routes import capacity as account_capacity
     from evo_agents.hub.server.accounts.routes import pools as account_pools
     from evo_agents.hub.server.accounts.routes import views as account_views
     from evo_agents.hub.server.agent_accounts.routes import accounts as agent_accounts
@@ -327,6 +328,7 @@ def members() -> Routers:
         claude_sign_in.router,  # before accounts.router: /v1/accounts/claude-sign-in is no account's name
         account_routes.router,
         account_views.router,
+        account_capacity.router,
         rate_limits.worker_router,
         worker_autonomy.worker_router,
         agent_profiles.router,

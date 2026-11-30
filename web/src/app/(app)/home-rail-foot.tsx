@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 
 import { InboxBell } from "@/components/inbox/inbox-bell";
+import { CapacityChip } from "@/components/live/capacity-chip";
 import { LiveIndicator } from "@/components/live/live-indicator";
 import { preloadPalette, usePalette } from "@/components/palette/palette-context";
 import { shortcutText } from "@/components/shell/shortcuts";
@@ -46,6 +47,7 @@ export function HomeRailFoot() {
             </Kbd>
           ) : null}
         </button>
+        <CapacityChip />
         <LiveIndicator />
         <InboxBell />
         <Button asChild variant="ghost" size="icon-sm" className="shrink-0 max-md:size-11">

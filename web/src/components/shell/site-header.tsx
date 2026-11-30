@@ -8,6 +8,7 @@ import { Fragment } from "react";
 import { adminCrumbs } from "@/components/admin/crumbs";
 import { InboxBell } from "@/components/inbox/inbox-bell";
 import { usePageCrumbLabel } from "@/components/shell/page-crumb";
+import { CapacityChip } from "@/components/live/capacity-chip";
 import { LiveIndicator } from "@/components/live/live-indicator";
 import { PaletteTrigger } from "@/components/palette/palette-trigger";
 import {
@@ -184,6 +185,7 @@ export function SiteHeader() {
       </Breadcrumb>
       <div className="ml-auto flex min-w-0 shrink-0 items-center gap-1">
         <PaletteTrigger />
+        <CapacityChip />
         <LiveIndicator />
         <InboxBell />
       </div>

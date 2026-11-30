@@ -16,6 +16,7 @@ import {
   projectSharedAccounts,
   sharedAccountsQuery,
 } from "./account-model";
+import { AccountUsageNote } from "./account-usage-note";
 import { FieldLabel } from "./field-label";
 import type { RequestedRuntime } from "./queries";
 
@@ -59,6 +60,7 @@ export function AccountField({
   const shared = useQuery(sharedAccountsQuery(browserApi));
   const bound = projectAccounts(accounts.data ?? [], project);
   const lent = projectSharedAccounts(shared.data ?? [], project);
+  const picked = bound.find((account) => account.name === value) ?? lent.find((account) => account.pick === value);
   const info =
     rerunOf !== undefined
       ? t("rerunHint", { id: rerunOf })
@@ -110,6 +112,7 @@ export function AccountField({
           </NativeSelectOptGroup>
         ) : null}
       </NativeSelect>
+      {picked ? <AccountUsageNote account={picked} /> : null}
     </div>
   );
 }
