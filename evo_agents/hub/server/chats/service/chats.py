@@ -111,7 +111,7 @@ async def list_messages(
         page = list(reversed(rows[:limit]))
         reader = await label_reader(conn, user.user_id, [row.label for row in page])
         progress = by_message(await chat_progress(conn, user, chat_id)) if page else None
-        messages = await messages_view(conn, page, reader, progress)
+        messages = await messages_view(conn, page, reader, progress, user)
         view = await chat_view(conn, chat)
         return ChatPage(chat=view, messages=messages, more=len(rows) > limit)
 

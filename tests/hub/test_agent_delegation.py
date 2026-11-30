@@ -368,3 +368,64 @@ def test_the_line_of_a_push_is_known(pull, opened, problem, draft):
         assert chat_runs.is_pull_text(text)
     assert not chat_runs.is_pull_text("Pushed the fix to chat/41 of evo-agents: the export key is read once.")
     assert not chat_runs.is_pull_text(said + "\n\nThe answer: the export service signs them.")
+
+
+LEFT = "the merge of chat/7 into main, which needs a maintainer of lumen-kb"
+
+
+def test_ask_outcome_recorded(client, hub, hub_db):
+    """a7: the agent asked records its outcome with what is left on the brief of its run, the asking run's answer
+    opens with it, and a session no agent handed work is refused."""
+    kb_project(client, hub, hub_db)
+    studio = chat_worker(client, hub["owner"], "studio")
+    node = kb_node(client, hub["owner"], hub_db)
+    chat = created(client, hub["owner"])
+    _, spec = started(client, hub, studio, chat)
+    parent = spec["id"]
+    refused = in_chats(client, studio, parent, "agent/answer", {"outcome": "met"})
+    assert refused.status_code == 409, refused.text
+
+    asked = ask(client, studio, parent)
+    child = asked["run_id"]
+    assert claim(client, node)["id"] == child
+    moved(client, node, child, "running", session_id="sess-kb")
+    blocked = in_chats(client, node, child, "agent/answer", {"outcome": "blocked"})
+    assert blocked.status_code == 422, blocked.text
+    answered = in_chats(client, node, child, "agent/answer", {"outcome": "not_met", "left": LEFT})
+    assert answered.status_code == 200, answered.text
+    assert answered.json() == {"run_id": child, "outcome": "not_met", "left": LEFT}
+    b = tables.agent_ask_briefs
+    stored = sql(hub_db, select(b.c.outcome, b.c.outcome_left, b.c.asked_by_run_id).where(b.c.run_id == child))
+    assert stored == [("not_met", LEFT, parent)]
+    reply(client, node, child, "The export service signs them; it reads the key in kb/export/keys.py::load_key.")
+    ended(client, node, child)
+
+    d = tables.decisions
+    (answer,) = sql(hub_db, select(d.c.answer_text).where(d.c.id == asked["decision_id"]))[0]
+    opening, reply_at = answer.index(f"Outcome: not_met; left: {LEFT}"), answer.index("load_key")
+    assert opening < reply_at
+
+
+def test_ask_outcome_left_withheld_across_labels(client, hub, hub_db):
+    """a7: what is left passes the label check the answer passes: the asking run of a project that may not read the
+    project asked learns the outcome, never what is left."""
+    from tests.hub.test_cross_project_reads import ABOVE, kb_above
+
+    kb_above(client, hub, hub_db, default="customer")
+    studio = chat_worker(client, hub["owner"], "studio")
+    node = kb_node(client, hub["owner"], hub_db)
+    chat = created(client, hub["owner"])
+    _, spec = started(client, hub, studio, chat)
+    asked = ask(client, studio, spec["id"])
+    child = asked["run_id"]
+    assert claim(client, node)["id"] == child
+    moved(client, node, child, "running", session_id="sess-kb")
+    left = "Northwind's signing key must be rotated by a person first"
+    assert in_chats(client, node, child, "agent/answer", {"outcome": "not_met", "left": left}).status_code == 200
+    reply(client, node, child, "Northwind's export key is read in kb/export/keys.py::load_key.")
+    ended(client, node, child)
+
+    d = tables.decisions
+    (answer,) = sql(hub_db, select(d.c.answer_text).where(d.c.id == asked["decision_id"]))[0]
+    assert f"run #{child} of @{KB_AGENT}, which you asked, ended done with outcome not_met" in answer
+    assert ABOVE in answer and "Northwind" not in answer and "rotated" not in answer

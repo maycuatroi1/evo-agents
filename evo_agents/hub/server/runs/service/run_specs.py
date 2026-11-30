@@ -324,13 +324,15 @@ async def run_spec(conn: AsyncConnection, run_id: int, features: tuple[str, ...]
     from evo_agents.hub.server.context_answers import with_answers
     from evo_agents.hub.server.memories.service.upkeep import with_index  # it reads memories through their package
 
+    if view.follow_up == "fresh" and view.resume_of_run_id is not None:
+        prompt = await _follow_up_brief(conn, view.resume_of_run_id) + "\n\n" + prompt
     if view.kind != "command":  # a command run has no agent to read a prompt
         prompt = await with_answers(
             conn, run_id, prompt
         )  # the confirmed answers that match the run, when the policy says
         prompt = await with_index(conn, run_id, prompt)  # the memories of an agent profile, not the project's default
-        if view.kind != "plan":  # the plan's prompt has it first already
-            prompt = autonomy_card.with_card(prompt, autonomy)
+        # the autonomy card; the plan's prompt has it first already
+        prompt = prompt if view.kind == "plan" else autonomy_card.with_card(prompt, autonomy)
     return RunSpec.model_validate(  # routing and autonomy are dicts the model reads
         dict(
             id=view.id,
@@ -343,8 +345,10 @@ async def run_spec(conn: AsyncConnection, run_id: int, features: tuple[str, ...]
             attempt=view.attempt,
             max_attempts=view.max_attempts,
             parent_run_id=view.parent_run_id,
-            resume_of_run_id=view.resume_of_run_id,
+            # a fresh follow-up adopts nothing of the run it follows: its worker may never have run it
+            resume_of_run_id=None if view.follow_up == "fresh" else view.resume_of_run_id,
             session_id=view.session_id,
+            follow_up=view.follow_up,
             lost_attempt=await _lost_attempt(conn, view),
             runtime=view.runtime,
             model=view.model,
@@ -419,12 +423,45 @@ async def _curator_spec(conn: AsyncConnection, project_id: int, view: Run) -> Cu
     return None if found is None else CuratorSpec(**found)
 
 
+FOLLOW_UP_EVIDENCE_CHARS = 6000  # of the evidence of the run a fresh follow-up goes on from, in its prompt
+
+
+async def _follow_up_brief(conn: AsyncConnection, old_id: int) -> str:
+    """What the prompt of a fresh follow-up opens with: how run ``old_id``, which it goes on from, ended, its commit
+    and the summary and evidence it reported; the owner's message comes after the prompt (the worker's
+    ``conversation.fresh_follow_up``)."""
+    r = tables.runs
+    query = select(r.c.state, r.c.error, r.c.commit_sha, r.c.branch, r.c.evidence).where(r.c.id == old_id)
+    old = (await conn.execute(query)).one()
+    lines = [
+        f"This run is a follow-up of run #{old_id}, which ended {old.state}: its owner sent it a message after it "
+        "ended. It goes on in a new session and new worktrees, from the branches as that run left them on origin. Do "
+        "what the owner's message at the end asks; the steps the plan holds as done stay done."
+    ]
+    if old.error:
+        lines.append(f"Why run #{old_id} failed: {runs.clip(old.error, 1000)}")
+    if old.commit_sha:
+        lines.append(f"Its last commit: {old.commit_sha}" + (f" on {old.branch}" if old.branch else ""))
+    if old.evidence:
+        lines.append(f"What run #{old_id} reported:\n\n{runs.clip(old.evidence, FOLLOW_UP_EVIDENCE_CHARS)}")
+    return "\n\n".join(lines)
+
+
+LOST_KINDS = ("plan", "chat", "author", "step")  # the kinds whose next attempt goes on in a lost one's session
+
+
 async def _lost_attempt(conn: AsyncConnection, view: Run) -> LostAttempt | None:
-    """The attempt before plan run ``view`` when the hub lost it (its worker stopped extending the lease) on the worker
-    that claims ``view`` now, on the same runtime, with its agent's session known: that worker goes on in the session
-    and its worktrees when it still has both. None for any other run, for one with a session for each step, and for one
-    with a budget, whose caps count each attempt's agent from nothing."""
-    if view.kind != "plan" or view.parent_run_id is None or view.session_per_step or view.budget is not None:
+    """The attempt before plan, chat, author or step run ``view`` when the hub lost it (its worker stopped extending the
+    lease) on the worker that claims ``view`` now, on the same runtime, with its agent's session known: that worker
+    goes on in the session and its worktrees when it still has both. None for any other kind, for a plan run with a
+    session for each step, and for a run with a cap set, whose caps count each attempt's agent from nothing (a chat
+    run's empty budget sets none)."""
+    capped = view.budget is not None and any(
+        cap is not None for cap in (view.budget.max_usd, view.budget.max_turns, view.budget.max_seconds)
+    )
+    if view.kind not in LOST_KINDS or view.parent_run_id is None or capped:
+        return None
+    if view.kind == "plan" and view.session_per_step:
         return None
     r, lost = tables.runs, tables.runs.alias("lost_attempt")
     query = (

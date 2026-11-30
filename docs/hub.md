@@ -1480,7 +1480,8 @@ croniter. The hub refuses with 422 and the reason:
 
 Each fire is one row per job and scheduled minute (`cron_fires_job_id_scheduled_for_key`). Its outcome is
 `started`, `busy` (the run of an earlier fire was still queued or running), `missed` (the hub was down at that
-minute) or `refused`, with a reason and the run it started. The outcome stays empty until the hub handles the fire.
+minute), `refused`, or `quiet` (its run ended with NO_REPLY and posted nothing, below), with a reason and the run it
+started. The outcome stays empty until the hub handles the fire.
 "Run now" records a fire whose scheduled time is the moment of the press, marked `manual` with who pressed it. A run
 that a fire queued carries `runs.cron_job_id`. The hub uses that link to count a job as busy and to sum, in the list,
 what its runs cost in the last 24 hours.
@@ -1488,7 +1489,8 @@ what its runs cost in the last 24 hours.
 In the web app, a project's Cron jobs page (`/p/{project}/cron-jobs`, in the Development cycle of the menu) lists the
 jobs with their schedule in words, next fire, last fire and its run, and cost over 24 hours. A writer makes a job there;
 its owner edits it; its owner or an admin of the project runs it now, pauses, resumes or deletes it. A job's fires open
-in a sheet (`?job=<name>`).
+in a sheet (`?job=<name>`). The job dialog offers the schedules Hourly, Daily, Weekdays and Weekly with one press, and
+Custom cron for any other expression.
 
 ### Firing
 
@@ -1557,6 +1559,41 @@ evo-agents hub cron set nightly-tests --project northwind --cron '30 2 * * *' --
 evo-agents hub cron pause nightly-tests --project northwind --reason 'flaky runner'
 evo-agents hub cron fires standup --project northwind
 ```
+
+### Jobs an agent sets up from a chat
+
+An agent asks for a job in the thread it answers, as `evo-agents worker cron create --name N --cron C [--timezone Z]
+--prompt P` (`POST /v1/worker/runs/{run_id}/cron-jobs`) or the hub tool `cron_create`. The job is of kind `agent`:
+the run's own agent, with its threads in the run's chat. The request meets every check of a job made by hand, and a
+refusal is a 422 with the reason (a cron that does not read, a zone the hub does not know, a schedule finer than
+every 15 minutes, a name taken in the project), so the agent can fix it and ask again. Only a chat run may ask.
+
+What happens next depends on who dispatched the run (`cron_offers`, migration 0274, keeps a row for each card):
+
+- When the dispatcher lets their runs reach `runs` (`GET`/`PUT /v1/autonomy/run-reach`, `docs/credentials.md`) and
+  is a writer of the project, the job is created at once, owned by them, and audited `cron.create` as theirs. The hub
+  posts a "Created cron job" card in the thread: the schedule in words, the next three fires in the reader's time
+  zone, and Pause, Edit and Delete for whoever manages the job.
+- Otherwise the hub posts a "Proposed cron job" card, an offer audited `cron.offer`. The offer shows the prompt
+  verbatim and "Runs as you": the job would run under the grants of whoever creates it. No route edits an offer. A
+  writer of the project in the chat presses Create, which makes exactly that job with them as owner; Edit, which opens
+  the job dialog prefilled and links the job they save there; or Dismiss (`cron.dismiss`). An offer makes one job, a
+  thread holds one open offer at most (a second request is a 409), and an offer expires 7 days after it was made.
+
+| Route | Who |
+| --- | --- |
+| `POST /v1/worker/runs/{run_id}/cron-jobs` `{name, cron, timezone, prompt}` | the worker holding the chat run |
+| `POST /v1/chats/{chat_id}/cron-offers/{offer_id}/create` | a member of the chat who is a writer of the project |
+| `POST /v1/chats/{chat_id}/cron-offers/{offer_id}/dismiss` `{job}` | the same; `job` names the job made through Edit |
+
+A chat message gives its card as `cron` (`CronCard`), and a decision redraws it with a `message_changed` event.
+
+### Quiet fires: NO_REPLY
+
+Many scheduled checks find nothing most of the time. The message of an agent job's fire tells the agent so: when the
+fire finds nothing worth telling, it ends its final answer with `NO_REPLY`. The hub then posts nothing in the thread,
+and records the fire as `quiet`; the Fires sheet shows it as Quiet. An answer that ends with `NO_REPLY` in a run that
+no fire started is posted as usual.
 
 ## Group chats
 
@@ -1689,7 +1726,24 @@ reads the chat as before. `GET .../events` and `GET .../stream` take `progress=t
 `progress`, the whole chat's, and the stream sends an event named `progress` (`{"progress": [...]}`, with no id, so
 `Last-Event-ID` and the chat's numbering do not change) once it opens and each time it changes. The hub wakes the
 chat's streams with `pg_notify` alone, never an event, when a chat run moves, when its worker sends a note that names a
-step, and when the worker takes its inbox. A stream without the parameter is as before.
+step, when the worker takes its inbox, and on its agent's tool calls, at most once each 5 seconds a run. A stream
+without the parameter is as before.
+
+**Turns.** An entry at `working` also carries `started_at`, which the web's turn line counts from ("@reviewer working
+for 2m 10s: running tests"), and `activity` (`intent` and `object`), read by rule from the latest tool call among the
+run's last events (`evo_agents/hub/chat_runs.py`, `activity`), with no model asked. A message carries `turn` (`run_id`,
+`handle`, `state`, `started_at`, `finished_at`, `calls`, `errors`, `diffstat`, `error`) when it is the last message a
+chat run wrote in the chat, or the hub's message that says a chat run failed, was lost or was stopped (the hub writes
+that last one when a person stops a run that holds a worker); the message names that run in `turn_run_id`. Turns are
+read in one query for the page (`evo_agents/hub/server/chats/service/turns.py`) and shown to the readers who see the
+run's progress. The web draws an ended turn's hub message as one compact line, and a done turn that changed files as
+a chip next to its pull requests; bridges and Telegram carry the message's text as before.
+
+**Retry turn.** A turn that failed or was lost shows Retry turn to the person whose message woke it. `POST
+/v1/chats/{chat}/runs/{run}/retry` (`evo_agents/hub/server/chats/service/retries.py`) hands that message again, as the
+hub handed it first: the run goes on in its session when its cause lets it, else a new session starts on a fitting
+worker. Only the latest run of the session may be retried (409 once another turn ran, or for a run that is not failed
+or lost), only by that person (403), and a turn an agent's message woke is that agent's to send again (409).
 
 **Direct chats.** A person opens a direct chat with one agent with `PUT /v1/chats/direct/{handle}`
 (`evo_agents/hub/server/chats/service/direct.py`): the one they have (200) or one made now (201), with them and the agent in it,
@@ -1783,9 +1837,10 @@ reply or post hands no work and is refused nothing: it is a name in the agent's 
 **Reactions.** A reaction is one emoji of one person or agent on a message, once each; a message carries at most 20
 different ones, and the hub counts them by emoji (`count`, who put each, and whether the reader did). The reactions of
 an agent are set by rule, never by a model: `chats.repository.store.status_reaction` puts the eyes when a worker claims a run of the
-agent, a check mark when it is done and a cross when it failed or was cancelled, on the message that started the run,
-and the check mark or the cross takes the eyes off. A lost run tried again keeps its eyes. The web shows emoji in
-reaction chips only (`web/DESIGN.md`).
+agent, a check mark when it is done, a cross when it failed and a neutral stop sign when it was cancelled, on the
+message that started the run, and each of those takes the eyes off. A lost run tried again keeps its eyes; when the
+reaper fails its last attempt (cause `lease_lost`), the eyes come off, nothing replaces them, and the hub answers in
+the thread "Run #N of @x was lost: its worker went away". The web shows emoji in reaction chips only (`web/DESIGN.md`).
 
 **Events.** Each change is an event of the chat, numbered by it: a message, a reaction put or taken off, a member added
 or removed, the image set or taken off (`image_changed`, with the image's URL now and who changed it). A message is
@@ -2420,6 +2475,16 @@ evo-agents hub run send 42 "keep the old route until 0.10"    # your reply in th
 evo-agents hub run finish 42                                  # end the chat: the run ends done
 ```
 
+**Send follow-up.** A message to a plan, step or author run that ended done or failed (`hub run send`, or Send
+follow-up on the run page and under its diff, where a click on a line number inserts "File: path, Line: N") queues a
+follow-up run of it (`runs.resume_of_run_id`, `runs.follow_up`, migration 0277). The follow-up is reopened on the old
+worker in the old session while that worker beats and the run ended within 7 days (`runs.FOLLOW_UP_KEEP`), and fresh
+on any worker otherwise, with the old run's summary and evidence in its prompt; the reaper sends a reopened one fresh
+once its worker is revoked or offline for 30 minutes (`runs.FOLLOW_UP_OFFLINE`). A reopened plan or author run gets
+its old branch back. A preflight or credentials failure, a run already followed up, or a plan run of the plan that is
+still active (409) refuse it. A done step stays done. `hub run send` says whether the follow-up reopened or started
+fresh, and the run page lists the follow-ups of a run.
+
 A run dispatched without `--model` (and without a profile that allows exactly one model) runs on the model its runtime
 picks, unless the project's policy has the section `routing` on (`evo-agents hub policy`, off by default). Then the hub
 applies the project's Token strategy to a step, plan, author, task, chat or question run on claude-code, opencode,
@@ -2589,6 +2654,7 @@ evo-agents hub decision show 7                                # the question, it
 evo-agents hub decision answer 7 --option postgres            # or --text "...", or both; --text - reads stdin
 evo-agents hub notifications --unread                         # yours, open decisions and proposals first, then newest
 evo-agents hub notifications --read all                       # or --read 12,14
+evo-agents hub notifications --mark-unread 12,14              # read ones back to unread
 ```
 
 `decision list` and `decision show` read the decisions of the plans you may read (`GET
@@ -2605,7 +2671,10 @@ new run that the answer names. `notifications` lists your own (`GET /v1/me/notif
 with `--limit` and `--offset` (the API also takes `?handler=ops|person`, Agent systems), and says how many are
 unread and how many decisions and proposals wait for an answer (`GET /v1/me/notifications/count`). `--read all`, or
 `--read` with ids, marks them read (`POST /v1/me/notifications/read`) and lists none, so it takes none of the filters;
-answering a decision reads its notification too. Each of these prints the hub's answer with `--json`, `notifications
+`--mark-unread 12,14` turns read notifications unread again (`POST /v1/me/notifications/unread`) the same way, and the web
+asks `GET /v1/me/notifications/attention?since=` for the number its tab title, favicon and app badge show: the open
+decisions that block a waiting or parked run, plus those opened after the last visit to the Inbox. Answering a decision
+reads its notification too. Each of these prints the hub's answer with `--json`, `notifications
 --read` its count of read and unread.
 
 What waits on you across every hub this machine is signed in to, and every project you read, comes in one call:
@@ -2621,10 +2690,10 @@ evo-agents hub inbox --show https://hub.example/inbox?decision=582   # or 582, d
 directories), or EVO_HUB_TOKEN with EVO_HUB_URL alone inside a run. Per hub it lists the open decisions of every
 project you read (a credential request says to answer with `--secret`), the runs in review, waiting or parked on no
 decision, failed or lost in the last `--since` hours (72) and not run again by a later run of their plan, step or chain,
-and running with no event for `--stale` minutes (30); failed runs of one project, kind and person with the same cause
-fold into one line. Then the unread notices that ask for an act (a failed run, a mention, a paused breaker, a baseline
-or proposal to review, a pm escalation) and the Curator's proposals that wait; notices that only report (merges,
-pushes, files, briefs) are counted. A decision of category wait is the hub's to answer and listed with `--waits` only.
+and running with no event for `--stale` minutes (`runs.QUIET_MINUTES`, 30, read from the run's `last_event_at`);
+failed runs of one project, kind and person with the same cause fold into one line. Then the unread notices that ask
+for an act (a failed run, a mention, a paused breaker, a baseline or proposal to review, a pm escalation) and the
+Curator's proposals that wait; notices that only report (merges, pushes, files, briefs) are counted. A decision of category wait is the hub's to answer and listed with `--waits` only.
 Yours come first, then those asked of others. Each item ends with the command that acts on it, with
 `EVO_HUB_HOME=<dir>` in front for a hub other than the one a bare `evo-agents hub` uses. `hub inbox --show REF` finds a
 decision or run without its project, on a link's hub when given a link, and prints the decision, its run, the leases

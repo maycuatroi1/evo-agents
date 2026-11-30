@@ -21,7 +21,8 @@ const PREVIEW_ROWS = 4;
 
 type Shown = Extract<NormalItem, { type: "group" | "delegation" | "agent" | "ask" | "user" }>;
 
-function GroupLine({ group, active }: { group: ToolGroup; active: boolean }) {
+/** One group of tool calls as the trace names it: what it did, its failures, and how long it took or takes. */
+export function GroupLine({ group, active }: { group: ToolGroup; active: boolean }) {
   const t = useTranslations("runs.detail.trace.group");
   const label = useGroupLabel();
   const short = useTraceDuration();
@@ -50,7 +51,7 @@ function GroupLine({ group, active }: { group: ToolGroup; active: boolean }) {
 }
 
 /** A handing of work to subagents: how many, and their names. */
-function DelegationLine({ item, active }: { item: Delegation; active: boolean }) {
+export function DelegationLine({ item, active }: { item: Delegation; active: boolean }) {
   const t = useTranslations("runs.detail.trace.delegation");
   const running = active && item.calls.some(({ tool }) => callRunning(tool));
   const names = item.calls.map(({ tool }) => tool.description ?? tool.arg ?? tool.title ?? "").filter(Boolean);

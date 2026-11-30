@@ -18,6 +18,8 @@ import { type ChatSummary, listTime, type ListTime, summaryFace } from "@/lib/ch
 import { EARLIER_SHOWN, GROUPS_SHOWN, homeRail, lastActive, RAIL_SECTIONS, type RailSection, railTitle } from "@/lib/home-rail";
 import { cn } from "@/lib/utils";
 
+import { useRunLiveness } from "@/components/status/liveness";
+
 import { AgentPicker } from "./agent-picker";
 import { ChatAvatar } from "./chat-avatar";
 import { useMinuteClock } from "./chat-row";
@@ -89,7 +91,12 @@ function TaskRow({ chat, section, href, active, onOpen }: { chat: ChatSummary; s
   const title = railTitle(work.title);
   const unread = work.status === "done" ? 0 : chat.unread;
   const lineId = useId();
-  const line = `${statusText(work.status)}: ${section === "needsYou" && work.left ? work.left : waitingLine(work)}`;
+  // A task whose run at work went quiet says so in the attention tone (components/status/liveness.ts).
+  const liveness = useRunLiveness({ state: work.status === "running" && work.last_event_at ? "running" : work.status, last_event_at: work.last_event_at });
+  const quiet = liveness?.kind === "quiet" ? Math.floor(liveness.ms / 60_000) : null;
+  const tStatus = useTranslations("status");
+  const said = quiet !== null ? tStatus("quiet", { hours: Math.floor(quiet / 60), minutes: quiet % 60 }) : null;
+  const line = `${statusText(work.status)}: ${said ?? (section === "needsYou" && work.left ? work.left : waitingLine(work))}`;
   return (
     <li>
       <Link
@@ -115,7 +122,12 @@ function TaskRow({ chat, section, href, active, onOpen }: { chat: ChatSummary; s
             </span>
             <When at={lastActive(chat)} />
           </span>
-          <span id={lineId} className="truncate text-xs leading-4 text-muted-foreground" data-testid="home-task-line">
+          <span
+            id={lineId}
+            className={cn("truncate text-xs leading-4", said ? "text-attention" : "text-muted-foreground")}
+            data-testid="home-task-line"
+            data-quiet={said ? "true" : undefined}
+          >
             {line}
           </span>
         </span>

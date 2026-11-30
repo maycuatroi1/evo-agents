@@ -12,6 +12,8 @@ answers a call of a tool the turn was not offered as one it does not know.
 - ``agent_ask``: ask an agent of another project, with the brief template, the friction and the trace budget of
   ``evo-agents worker agent ask`` (``agent_asks.ask_agent``); the run then parks until the answer wakes it.
 - ``agent_forward``: post the answer of a run it asked verbatim (``agent_asks.forward``).
+- ``agent_answer``: as the agent an ask, a mention or a reassignment handed work, record its outcome (met or not_met,
+  what is left) before the final answer (``agent_asks.record_answer``), as ``evo-agents worker agent answer``.
 - ``escalate``: ask the Orchestrator of its system (``orchestrator.escalate``): a thread in the system's ops chat at
   the hop of the run, and a wait the Orchestrator's answer wakes; the run then parks as for ``agent_ask``.
 - ``orchestrator_answer``, ``orchestrator_reassign``, ``orchestrator_ask_owner``: the Orchestrator's actions in a
@@ -20,6 +22,9 @@ answers a call of a tool the turn was not offered as one it does not know.
 - ``work_set``: as the entry agent of its system, name the work of its trace (title, goal, done-when) and record its
   outcome (met or not_met, what is left), which the work card shows (``work_cards.set_work``), as ``evo-agents worker
   work set``.
+- ``cron_create``: a cron job of kind agent that messages this agent in this chat, made at once when the run's
+  dispatcher lets their runs reach ``runs``, else offered in the thread for a writer to create
+  (``cron.service.offers.create``), as ``evo-agents worker cron create``.
 - ``memory_write``: a memory of the project, under the rules of ``memories.put``.
 - ``skill_read``: the SKILL.md of a skill the turn lists, or one file of it, read from its latest bundle in the blob
   store (``skills.read_bundle``), at most MAX_SKILL_FILE bytes. The turn lists the skills the run's owner reads, the
@@ -55,11 +60,13 @@ from evo_agents.hub.memory import AGENT_SINK
 from evo_agents.hub.memory_files import memory_type
 from evo_agents.hub.memory_places import HARNESS
 from evo_agents.hub.server import kg, skills, work_cards, work_status_models
-from evo_agents.hub.server.agents.models.asks import AgentAskIn
+from evo_agents.hub.server.agents.models.asks import AgentAnswerIn, AgentAskIn
 from evo_agents.hub.server.agents.service import asks as agent_asks
 from evo_agents.hub.server.blobs import put_bytes
 from evo_agents.hub.server.chats.models.agents import AgentMessageIn
 from evo_agents.hub.server.chats.service import agents as chat_agents
+from evo_agents.hub.server.cron.models import CronCreateIn
+from evo_agents.hub.server.cron.service import offers as cron_offers
 from evo_agents.hub.server.mcp_run import hub_principal
 from evo_agents.hub.server.memories import routes as memories
 from evo_agents.hub.server.memories.models import Written
@@ -148,6 +155,16 @@ TOOLS = [
         ["run_id"],
     ),
     _function(
+        "agent_answer",
+        "When another agent handed you this work (an ask, a mention, a reassignment): before your final answer, record "
+        "whether you met what it asked, with what is still to do when not met; your answer opens with it.",
+        {
+            "outcome": {"type": "string", "enum": list(work_status_models.OUTCOMES)},
+            "left": {"type": "string", "description": "what is still to do when it is not met"},
+        },
+        ["outcome"],
+    ),
+    _function(
         "escalate",
         "Hand the question to the Orchestrator of this agent's system; its answer wakes this run in a later turn.",
         {"question": _TEXT, **_BRIEF},
@@ -224,6 +241,15 @@ TOOLS = [
             "left": {"type": "string", "description": "what is still to do when the done-when is not met"},
         },
         [],
+    ),
+    _function(
+        "cron_create",
+        "Set up a recurring job that messages you in this chat on a schedule: a name (lowercase, digits, hyphens), "
+        "five cron fields (at most every 15 minutes), an IANA time zone and the prompt you will get at each fire. "
+        "It is created at once, or offered in the thread for a writer to create. End a fire's answer with NO_REPLY "
+        "when there is nothing to report.",
+        {"name": _TEXT, "cron": _TEXT, "timezone": _TEXT, "prompt": _TEXT},
+        ["name", "cron", "prompt"],
     ),
     _function(
         "memory_write",
@@ -473,6 +499,28 @@ async def work_set(turn: Turn, arguments: dict) -> str:
     return f"the work of trace #{card.trace_id} is now: {card.title} (status {card.status})"
 
 
+async def agent_answer(turn: Turn, arguments: dict) -> str:
+    body = AgentAnswerIn(outcome=arguments.get("outcome"), left=arguments.get("left") or None)
+    async with turn.engine.begin() as conn:
+        answered = await agent_asks.record_answer(conn, turn.sealer, await _agent_run(conn, turn), body)
+    shown = agent_asks.outcome_line(answered.outcome, answered.left)
+    return f"recorded on run #{answered.run_id}: {shown}; now give your final answer"
+
+
+async def cron_create(turn: Turn, arguments: dict) -> str:
+    wanted = {key: arguments[key] for key in ("name", "cron", "timezone", "prompt") if arguments.get(key)}
+    try:
+        body = CronCreateIn(**wanted)
+    except ValidationError as exc:
+        return f"refused: {exc.errors()[0]['loc'][-1]}: {exc.errors()[0]['msg']}"
+    async with turn.engine.begin() as conn:
+        made = await cron_offers.create(conn, await _agent_run(conn, turn), body)
+    fires = ", ".join(f"{at:%Y-%m-%d %H:%M} UTC" for at in made.next_fires)
+    if made.state == "created":
+        return f"created cron job {made.name} of project {made.project}; next fires {fires}"
+    return f"offered cron job {made.name} in the thread for a writer to create; it lapses at {made.expires_at:%Y-%m-%d}"
+
+
 async def agent_forward(turn: Turn, arguments: dict) -> str:
     async with turn.engine.begin() as conn:
         run = await _agent_run(conn, turn)
@@ -574,12 +622,14 @@ HANDLERS = {
     "interactive_answer": interactive_answer,
     "agent_ask": agent_ask,
     "agent_forward": agent_forward,
+    "agent_answer": agent_answer,
     "escalate": escalate,
     "orchestrator_answer": orchestrator_answer,
     "orchestrator_reassign": orchestrator_reassign,
     "orchestrator_ask_owner": orchestrator_ask_owner,
     "ops_action": ops_action,
     "work_set": work_set,
+    "cron_create": cron_create,
     "memory_write": memory_write,
     SKILL_READ: skill_read,
 }

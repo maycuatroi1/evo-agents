@@ -294,5 +294,6 @@ async def message_view(conn: AsyncConnection, chat: ChatAccess, row, user: Princ
     """Message ``row`` as ``user`` reads it, with the progress of the runs it handed work to
     (``chats.service.progress``)."""
     progress = by_message(await chat_progress(conn, user, chat.chat_id))
-    (view,) = await messages_view(conn, [row], await label_reader(conn, chat.user_id, [row.label]), progress)
+    reader = await label_reader(conn, chat.user_id, [row.label])
+    (view,) = await messages_view(conn, [row], reader, progress, user)
     return view

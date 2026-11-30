@@ -7,7 +7,9 @@ import { createContext, type ReactNode, useCallback, useContext, useId, useMemo,
 import type { DataListRow } from "@/components/data/data-list";
 import { CellMain, DataTable, dataTableColumns } from "@/components/data/data-table";
 import { Identifier, NAME_LINK, RunRef } from "@/components/data/identifier";
+import { ModelChip } from "@/components/data/model-chip";
 import { planHref, stepHref } from "@/components/plans/links";
+import { useRunLiveness } from "@/components/status/liveness";
 import { StatusBadge } from "@/components/status/status-badge";
 import { workerHref } from "@/components/workers/queries";
 import { useRuntimeName } from "@/lib/runtimes";
@@ -34,6 +36,7 @@ const NARROW_HIDDEN: Record<RunsTableVariant, Record<string, string>> = {
   project: {
     worker: "hidden sm:table-cell",
     runtime: "hidden lg:table-cell",
+    model: "hidden xl:table-cell",
     started: "hidden md:table-cell",
     duration: "hidden sm:table-cell",
     attempt: "hidden xl:table-cell",
@@ -41,12 +44,14 @@ const NARROW_HIDDEN: Record<RunsTableVariant, Record<string, string>> = {
   step: {
     dispatcher: "hidden md:table-cell",
     runtime: "hidden 2xl:table-cell",
+    model: "hidden 2xl:table-cell",
     started: "hidden md:table-cell",
     duration: "hidden sm:table-cell",
     attempt: "hidden 2xl:table-cell",
   },
   worker: {
     runtime: "hidden lg:table-cell",
+    model: "hidden xl:table-cell",
     started: "hidden md:table-cell",
     duration: "hidden sm:table-cell",
     attempt: "hidden xl:table-cell",
@@ -55,9 +60,9 @@ const NARROW_HIDDEN: Record<RunsTableVariant, Record<string, string>> = {
 
 /** Which columns each variant shows, in order. */
 const COLUMNS: Record<RunsTableVariant, string[]> = {
-  project: ["run", "step", "state", "cost", "worker", "runtime", "started", "duration", "attempt"],
-  step: ["run", "state", "cost", "worker", "dispatcher", "runtime", "started", "duration", "attempt"],
-  worker: ["run", "step", "state", "cost", "runtime", "started", "duration", "attempt"],
+  project: ["run", "step", "state", "cost", "worker", "runtime", "model", "started", "duration", "attempt"],
+  step: ["run", "state", "cost", "worker", "dispatcher", "runtime", "model", "started", "duration", "attempt"],
+  worker: ["run", "step", "state", "cost", "runtime", "model", "started", "duration", "attempt"],
 };
 
 /**
@@ -133,6 +138,12 @@ function StepCell({ run, showProject }: { run: Run; showProject: boolean }) {
   );
 }
 
+/** A run's state, or "No event for 34m" while it runs and its worker says nothing (status/liveness.ts). */
+function RunState({ run }: { run: Run }) {
+  const liveness = useRunLiveness(run);
+  return <StatusBadge kind="run" status={run.state} quiet={liveness?.kind === "quiet" ? liveness : null} />;
+}
+
 function WorkerCell({ run, viewer }: { run: Run; viewer: Viewer | null }) {
   const t = useTranslations("runs");
   if (run.kind === "local") return <Identifier value={run.machine ?? t("local.noWorker")} />;
@@ -162,7 +173,7 @@ function useMobileRun(variant: RunsTableVariant, grouped: boolean) {
       title: run.session_title ?? run.title ?? t("untitled"),
       href: runHref(run.project, run.id),
       tags: <ChatRunKindBadge />,
-      status: <StatusBadge kind="run" status={run.state} />,
+      status: <RunState run={run} />,
       meta: t.rich("mobile.meta", { id: run.id, detail, ref: (chunks: ReactNode) => <span className="font-mono tabular-nums">{chunks}</span> }),
       metaText: t("mobile.metaText", { id: run.id, detail }),
       danger: failure !== null,
@@ -198,7 +209,7 @@ function useMobileRun(variant: RunsTableVariant, grouped: boolean) {
       title: variant === "step" ? t("mobile.runTitle", { id: run.id }) : plan && !local ? (run.title ?? run.plan_id) : (run.title ?? t("untitled")),
       href: runHref(run.project, run.id),
       tags: local ? <LocalRunKindBadge /> : run.kind === "author" ? <AuthorRunKindBadge /> : chat ? <ChatRunKindBadge /> : task ? <TaskRunKindBadge /> : plan ? <PlanRunKindBadge /> : null,
-      status: <StatusBadge kind="run" status={run.state} />,
+      status: <RunState run={run} />,
       meta: t.rich("mobile.meta", { id: run.id, detail, ref: (chunks: ReactNode) => <span className="font-mono tabular-nums">{chunks}</span> }),
       metaText: t("mobile.metaText", { id: run.id, detail }),
       danger: failure !== null,
@@ -274,7 +285,7 @@ export function RunsTable({
         const run = info.row.original;
         return (
           <div className="flex flex-col items-start gap-1">
-            <StatusBadge kind="run" status={run.state} />
+            <RunState run={run} />
             <PlanProgressLine run={run} />
           </div>
         );
@@ -300,6 +311,11 @@ export function RunsTable({
       id: "runtime",
       header: () => t("columns.runtime"),
       cell: (info) => <span className="whitespace-nowrap">{tRuntime(info.row.original.runtime)}</span>,
+    });
+    const model = helper.display({
+      id: "model",
+      header: () => t("columns.model"),
+      cell: (info) => <ModelChip run={info.row.original} />,
     });
     const started = helper.display({
       id: "started",
@@ -329,7 +345,7 @@ export function RunsTable({
         );
       },
     });
-    const all = { run, step, state, cost, worker, dispatcher, runtime, started, duration, attempt };
+    const all = { run, step, state, cost, worker, dispatcher, runtime, model, started, duration, attempt };
     return helper.columns(COLUMNS[variant].map((id) => all[id as keyof typeof all]));
   }, [t, tRuntime, variant, viewer]);
 

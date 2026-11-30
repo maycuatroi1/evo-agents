@@ -18,16 +18,20 @@ type Choice = "now" | "stop";
 /**
  * What the run's owner may do about a wait (web/DESIGN.md, The wait panel): Go on now and Stop waiting, two secondary
  * buttons, since nobody needs to answer. Either opens a confirmation in place with a note for the agent, optional, and
- * sends the wait's option `now` or `stop` with it; no field for an answer of one's own is open before.
+ * sends the wait's option `now` or `stop` with it; no field for an answer of one's own is open before. In a chat
+ * thread (`inThread`), Stop waiting reads Cancel wait, and the way back from its confirmation Keep waiting.
  */
 export function WaitActions({
   decision,
   flush = false,
+  inThread = false,
   onAnswered,
   onConflict,
 }: {
   decision: Decision;
   flush?: boolean;
+  /** Under an agent's message in a chat thread: the stop option reads Cancel wait. */
+  inThread?: boolean;
   onAnswered?: (decision: Decision) => void;
   onConflict?: (decision: Decision) => void;
 }) {
@@ -55,7 +59,7 @@ export function WaitActions({
   if (choice === null) {
     return (
       <div className={footer} data-testid="wait-actions">
-        <p className="text-[13px] leading-[18px] text-pretty text-muted-foreground">{t("note")}</p>
+        <p className="text-[13px] leading-[18px] text-pretty text-muted-foreground">{inThread ? t("noteThread") : t("note")}</p>
         <div className="flex flex-wrap gap-2">
           <Button type="button" variant="secondary" onClick={() => setChoice("now")} data-testid="wait-go-on">
             <AlarmClock aria-hidden="true" />
@@ -63,7 +67,7 @@ export function WaitActions({
           </Button>
           <Button type="button" variant="secondary" onClick={() => setChoice("stop")} data-testid="wait-stop">
             <CircleStop aria-hidden="true" />
-            {t("stop")}
+            {inThread ? t("cancelWait") : t("stop")}
           </Button>
         </div>
       </div>
@@ -110,10 +114,10 @@ export function WaitActions({
       </div>
       <div className="flex flex-wrap justify-end gap-2">
         <Button type="button" variant="ghost" onClick={() => setChoice(null)} disabled={answer.isPending} data-testid="wait-cancel">
-          {t("cancel")}
+          {inThread && choice === "stop" ? t("keepWaiting") : t("cancel")}
         </Button>
         <Button type="submit" variant="secondary" busy={answer.isPending} data-testid="wait-send">
-          {choice === "now" ? t("wake") : t("stopSend")}
+          {choice === "now" ? t("wake") : inThread ? t("cancelWait") : t("stopSend")}
         </Button>
       </div>
     </form>

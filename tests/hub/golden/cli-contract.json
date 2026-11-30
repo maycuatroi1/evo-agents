@@ -3716,6 +3716,8 @@
           "max_attempts",
           "parent_run_id",
           "resume_of_run_id",
+          "follow_up",
+          "follow_up_run_id",
           "state",
           "lease_expires_at",
           "session_id",
@@ -3777,7 +3779,8 @@
           "model_used",
           "routing",
           "spawned_by_run_id",
-          "priority"
+          "priority",
+          "last_event_at"
         ],
         "schema": "Run"
       }
@@ -5323,7 +5326,9 @@
           "from_answer",
           "forwarded_by",
           "repeats",
-          "work"
+          "work",
+          "cron",
+          "turn"
         ],
         "schema": "GroupMessage"
       }
@@ -5402,7 +5407,9 @@
           "from_answer",
           "forwarded_by",
           "repeats",
-          "work"
+          "work",
+          "cron",
+          "turn"
         ],
         "schema": "GroupMessage"
       }
@@ -16343,6 +16350,14 @@
         },
         {
           "flags": [
+            "--mark-unread"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
             "--json"
           ],
           "value": null,
@@ -16367,6 +16382,14 @@
               "unread"
             ],
             "schema": "ReadResult"
+          },
+          "--mark-unread": {
+            "kind": "object",
+            "keys": [
+              "marked",
+              "unread"
+            ],
+            "schema": "UnreadResult"
           }
         }
       }
@@ -22124,6 +22147,8 @@
           "max_attempts",
           "parent_run_id",
           "resume_of_run_id",
+          "follow_up",
+          "follow_up_run_id",
           "state",
           "lease_expires_at",
           "session_id",
@@ -22185,7 +22210,8 @@
           "model_used",
           "routing",
           "spawned_by_run_id",
-          "priority"
+          "priority",
+          "last_event_at"
         ],
         "schema": "Run"
       }
@@ -22244,6 +22270,8 @@
           "max_attempts",
           "parent_run_id",
           "resume_of_run_id",
+          "follow_up",
+          "follow_up_run_id",
           "state",
           "lease_expires_at",
           "session_id",
@@ -22305,7 +22333,8 @@
           "model_used",
           "routing",
           "spawned_by_run_id",
-          "priority"
+          "priority",
+          "last_event_at"
         ],
         "schema": "Run"
       }
@@ -22423,6 +22452,8 @@
           "max_attempts",
           "parent_run_id",
           "resume_of_run_id",
+          "follow_up",
+          "follow_up_run_id",
           "state",
           "lease_expires_at",
           "session_id",
@@ -22484,7 +22515,8 @@
           "model_used",
           "routing",
           "spawned_by_run_id",
-          "priority"
+          "priority",
+          "last_event_at"
         ],
         "schema": "Run"
       }
@@ -22543,6 +22575,8 @@
           "max_attempts",
           "parent_run_id",
           "resume_of_run_id",
+          "follow_up",
+          "follow_up_run_id",
           "state",
           "lease_expires_at",
           "session_id",
@@ -22604,7 +22638,8 @@
           "model_used",
           "routing",
           "spawned_by_run_id",
-          "priority"
+          "priority",
+          "last_event_at"
         ],
         "schema": "Run"
       }
@@ -22898,6 +22933,8 @@
           "max_attempts",
           "parent_run_id",
           "resume_of_run_id",
+          "follow_up",
+          "follow_up_run_id",
           "state",
           "lease_expires_at",
           "session_id",
@@ -22959,7 +22996,8 @@
           "model_used",
           "routing",
           "spawned_by_run_id",
-          "priority"
+          "priority",
+          "last_event_at"
         ],
         "schema": "Run"
       }
@@ -23018,6 +23056,8 @@
           "max_attempts",
           "parent_run_id",
           "resume_of_run_id",
+          "follow_up",
+          "follow_up_run_id",
           "state",
           "lease_expires_at",
           "session_id",
@@ -23079,7 +23119,8 @@
           "model_used",
           "routing",
           "spawned_by_run_id",
-          "priority"
+          "priority",
+          "last_event_at"
         ],
         "schema": "Run"
       }
@@ -23138,6 +23179,8 @@
           "max_attempts",
           "parent_run_id",
           "resume_of_run_id",
+          "follow_up",
+          "follow_up_run_id",
           "state",
           "lease_expires_at",
           "session_id",
@@ -23199,7 +23242,8 @@
           "model_used",
           "routing",
           "spawned_by_run_id",
-          "priority"
+          "priority",
+          "last_event_at"
         ],
         "schema": "Run"
       }
@@ -23642,6 +23686,8 @@
           "max_attempts",
           "parent_run_id",
           "resume_of_run_id",
+          "follow_up",
+          "follow_up_run_id",
           "state",
           "lease_expires_at",
           "session_id",
@@ -23703,7 +23749,8 @@
           "model_used",
           "routing",
           "spawned_by_run_id",
-          "priority"
+          "priority",
+          "last_event_at"
         ],
         "schema": "Run",
         "with": {
@@ -23791,6 +23838,8 @@
           "max_attempts",
           "parent_run_id",
           "resume_of_run_id",
+          "follow_up",
+          "follow_up_run_id",
           "state",
           "lease_expires_at",
           "session_id",
@@ -23852,7 +23901,8 @@
           "model_used",
           "routing",
           "spawned_by_run_id",
-          "priority"
+          "priority",
+          "last_event_at"
         ],
         "schema": "Run"
       }
@@ -23935,6 +23985,8 @@
           "max_attempts",
           "parent_run_id",
           "resume_of_run_id",
+          "follow_up",
+          "follow_up_run_id",
           "state",
           "lease_expires_at",
           "session_id",
@@ -23996,7 +24048,8 @@
           "model_used",
           "routing",
           "spawned_by_run_id",
-          "priority"
+          "priority",
+          "last_event_at"
         ],
         "schema": "Run"
       }
@@ -24054,7 +24107,8 @@
           "sent_by",
           "created_at",
           "delivered_at",
-          "attachments"
+          "attachments",
+          "follow_up"
         ],
         "schema": "Message"
       }
@@ -24113,6 +24167,8 @@
           "max_attempts",
           "parent_run_id",
           "resume_of_run_id",
+          "follow_up",
+          "follow_up_run_id",
           "state",
           "lease_expires_at",
           "session_id",
@@ -24174,7 +24230,8 @@
           "model_used",
           "routing",
           "spawned_by_run_id",
-          "priority"
+          "priority",
+          "last_event_at"
         ],
         "schema": "Run"
       }
@@ -24233,6 +24290,8 @@
           "max_attempts",
           "parent_run_id",
           "resume_of_run_id",
+          "follow_up",
+          "follow_up_run_id",
           "state",
           "lease_expires_at",
           "session_id",
@@ -24294,7 +24353,8 @@
           "model_used",
           "routing",
           "spawned_by_run_id",
-          "priority"
+          "priority",
+          "last_event_at"
         ],
         "schema": "Run"
       }
@@ -28825,6 +28885,32 @@
             "default",
             "kg"
           ]
+        }
+      ],
+      "json": null
+    },
+    "worker agent answer": {
+      "positionals": [],
+      "options": [
+        {
+          "flags": [
+            "--outcome"
+          ],
+          "value": "string",
+          "required": true,
+          "repeatable": false,
+          "choices": [
+            "met",
+            "not_met"
+          ]
+        },
+        {
+          "flags": [
+            "--left"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": false
         }
       ],
       "json": null
@@ -53278,6 +53364,121 @@
             },
             "401": {
               "description": "Unauthorized",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/v1/me/notifications/attention": {
+        "get": {
+          "tags": [
+            "notifications"
+          ],
+          "summary": "Attention Notifications",
+          "description": "How many decisions need the caller now: those that block a run, and those opened after ``since``.",
+          "operationId": "attention_notifications_v1_me_notifications_attention_get",
+          "parameters": [
+            {
+              "name": "since",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "the last time the caller opened the Inbox: decisions opened after it count",
+                "title": "Since"
+              },
+              "description": "the last time the caller opened the Inbox: decisions opened after it count"
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Attention"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/v1/me/notifications/unread": {
+        "post": {
+          "tags": [
+            "notifications"
+          ],
+          "summary": "Unread Notifications",
+          "description": "Mark notifications of the caller read before unread again, so they stand out in the Inbox and the bell.",
+          "operationId": "unread_notifications_v1_me_notifications_unread_post",
+          "requestBody": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnreadRequest"
+                }
+              }
+            },
+            "required": true
+          },
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/UnreadResult"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "Unauthorized",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "Unprocessable Entity",
               "content": {
                 "application/json": {
                   "schema": {
@@ -86665,6 +86866,38 @@
           }
         }
       },
+      "/v1/me/capacity": {
+        "get": {
+          "tags": [
+            "accounts"
+          ],
+          "summary": "My Capacity",
+          "description": "The room the caller's model accounts have left, by pool, from the usage the hub stored; the accounts the caller\nowns and those shared with them, never a name.",
+          "operationId": "my_capacity_v1_me_capacity_get",
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Capacity"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "Unauthorized",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
       "/v1/worker/runs/{run_id}/rate-limit": {
         "post": {
           "tags": [
@@ -92347,6 +92580,107 @@
           }
         }
       },
+      "/v1/projects/{project}/runs/{run_id}/crew": {
+        "get": {
+          "tags": [
+            "agents"
+          ],
+          "summary": "Show Crew",
+          "description": "Who asked this run, the runs it asked with their outcome, its trace and the Orchestrator's open threads about\nit. Read lazily by the run page, apart from the run itself.",
+          "operationId": "show_crew_v1_projects__project__runs__run_id__crew_get",
+          "parameters": [
+            {
+              "name": "project",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,99}$",
+                "title": "Project"
+              }
+            },
+            {
+              "name": "run_id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "integer",
+                "maximum": 9223372036854775807,
+                "minimum": 1,
+                "title": "Run Id"
+              }
+            },
+            {
+              "name": "X-Evo-Sink",
+              "in": "header",
+              "required": false,
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "X-Evo-Sink"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/RunCrew"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "403": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Forbidden"
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Not Found"
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
       "/v1/projects/{project}/agent-types": {
         "get": {
           "tags": [
@@ -93413,7 +93747,7 @@
             "worker protocol"
           ],
           "summary": "Wait",
-          "description": "Wait, in a plan run this worker holds, for a time or an event of the hub: a decision of category wait the hub\nanswers when either comes.",
+          "description": "Wait, in a plan or chat run this worker holds, for a time or an event of the hub: a decision of category wait the hub\nanswers when either comes.",
           "operationId": "wait_v1_worker_runs__run_id__waits_post",
           "parameters": [
             {
@@ -97271,6 +97605,102 @@
           }
         }
       },
+      "/v1/chats/{chat_id}/runs/{run_id}/retry": {
+        "post": {
+          "tags": [
+            "chats"
+          ],
+          "summary": "Retry Turn",
+          "description": "Run a turn of an agent that failed or was lost again, on exactly the message that woke it, for the person\nwhose message that was (``chats.service.retries``).",
+          "operationId": "retry_turn_v1_chats__chat_id__runs__run_id__retry_post",
+          "parameters": [
+            {
+              "name": "chat_id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "integer",
+                "maximum": 9223372036854775807,
+                "minimum": 1,
+                "title": "Chat Id"
+              }
+            },
+            {
+              "name": "run_id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "integer",
+                "maximum": 9223372036854775807,
+                "minimum": 1,
+                "title": "Run Id"
+              }
+            }
+          ],
+          "responses": {
+            "201": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/TurnRetry"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "403": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Forbidden"
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Not Found"
+            },
+            "409": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Conflict"
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
       "/v1/chats/{chat_id}/messages/{message_id}/reactions": {
         "post": {
           "tags": [
@@ -99158,6 +99588,212 @@
           }
         }
       },
+      "/v1/chats/{chat_id}/cron-offers/{offer_id}/create": {
+        "post": {
+          "tags": [
+            "cron-jobs"
+          ],
+          "summary": "Accept Offer",
+          "description": "Create the offered cron job exactly as the card shows it, owned by the caller.",
+          "operationId": "accept_offer_v1_chats__chat_id__cron_offers__offer_id__create_post",
+          "parameters": [
+            {
+              "name": "chat_id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "integer",
+                "maximum": 9223372036854775807,
+                "minimum": 1,
+                "title": "Chat Id"
+              }
+            },
+            {
+              "name": "offer_id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "integer",
+                "maximum": 9223372036854775807,
+                "minimum": 1,
+                "description": "the offer's id",
+                "title": "Offer Id"
+              },
+              "description": "the offer's id"
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/CronCard"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "403": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Forbidden"
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Not Found"
+            },
+            "409": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Conflict"
+            },
+            "422": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unprocessable Entity"
+            }
+          }
+        }
+      },
+      "/v1/chats/{chat_id}/cron-offers/{offer_id}/dismiss": {
+        "post": {
+          "tags": [
+            "cron-jobs"
+          ],
+          "summary": "Dismiss Offer",
+          "description": "Close the offer: dismissed, or linked to the job the caller made from it through the job dialog.",
+          "operationId": "dismiss_offer_v1_chats__chat_id__cron_offers__offer_id__dismiss_post",
+          "parameters": [
+            {
+              "name": "chat_id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "integer",
+                "maximum": 9223372036854775807,
+                "minimum": 1,
+                "title": "Chat Id"
+              }
+            },
+            {
+              "name": "offer_id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "integer",
+                "maximum": 9223372036854775807,
+                "minimum": 1,
+                "description": "the offer's id",
+                "title": "Offer Id"
+              },
+              "description": "the offer's id"
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CronOfferDismiss"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/CronCard"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "403": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Forbidden"
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Not Found"
+            },
+            "409": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Conflict"
+            },
+            "422": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unprocessable Entity"
+            }
+          }
+        }
+      },
       "/v1/chats/{chat_id}/events": {
         "get": {
           "tags": [
@@ -99965,6 +100601,91 @@
                 "application/json": {
                   "schema": {
                     "$ref": "#/components/schemas/AgentAsked"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Not Found"
+            },
+            "409": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Conflict"
+            },
+            "422": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unprocessable Entity"
+            }
+          }
+        }
+      },
+      "/v1/worker/runs/{run_id}/agent/answer": {
+        "post": {
+          "tags": [
+            "worker protocol"
+          ],
+          "summary": "Answer",
+          "description": "Record the outcome (met or not_met, with what is left) of the work an ask, a mention or a reassignment handed\nthe session of a chat run this worker holds, before its final answer; 409 for a session no agent handed work.",
+          "operationId": "answer_v1_worker_runs__run_id__agent_answer_post",
+          "parameters": [
+            {
+              "name": "run_id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "integer",
+                "maximum": 9223372036854775807,
+                "minimum": 1,
+                "title": "Run Id"
+              }
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentAnswerIn"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/AgentAnswered"
                   }
                 }
               }
@@ -101845,6 +102566,101 @@
                 "application/json": {
                   "schema": {
                     "$ref": "#/components/schemas/WorkCard"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "403": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Forbidden"
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Not Found"
+            },
+            "409": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Conflict"
+            },
+            "422": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unprocessable Entity"
+            }
+          }
+        }
+      },
+      "/v1/worker/runs/{run_id}/cron-jobs": {
+        "post": {
+          "tags": [
+            "worker protocol"
+          ],
+          "summary": "Create From Run",
+          "description": "The agent of this chat run makes a cron job of kind agent in its chat, or offers it in its thread.",
+          "operationId": "create_from_run_v1_worker_runs__run_id__cron_jobs_post",
+          "parameters": [
+            {
+              "name": "run_id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "integer",
+                "maximum": 9223372036854775807,
+                "minimum": 1,
+                "title": "Run Id"
+              }
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CronCreateIn"
+                }
+              }
+            }
+          },
+          "responses": {
+            "201": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/CronCreated"
                   }
                 }
               }
@@ -117952,6 +118768,38 @@
           ],
           "title": "AgentAccountWritten"
         },
+        "AgentAnswerIn": {
+          "properties": {
+            "outcome": {
+              "type": "string",
+              "enum": [
+                "met",
+                "not_met"
+              ],
+              "title": "Outcome",
+              "description": "met or not_met: whether the work handed reached what it asked"
+            },
+            "left": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 2000,
+                  "minLength": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Left",
+              "description": "what is still to do when it is not met (a merge, a credential, a person's answer)"
+            }
+          },
+          "type": "object",
+          "required": [
+            "outcome"
+          ],
+          "title": "AgentAnswerIn"
+        },
         "AgentAnswerWait": {
           "properties": {
             "handle": {
@@ -118050,6 +118898,41 @@
             "last_activity_at"
           ],
           "title": "AgentAnswerWait"
+        },
+        "AgentAnswered": {
+          "properties": {
+            "run_id": {
+              "type": "integer",
+              "title": "Run Id",
+              "description": "the run the work was handed to, which holds the outcome"
+            },
+            "outcome": {
+              "type": "string",
+              "enum": [
+                "met",
+                "not_met"
+              ],
+              "title": "Outcome"
+            },
+            "left": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Left"
+            }
+          },
+          "type": "object",
+          "required": [
+            "run_id",
+            "outcome",
+            "left"
+          ],
+          "title": "AgentAnswered"
         },
         "AgentAskIn": {
           "properties": {
@@ -120253,6 +121136,20 @@
             "sha256"
           ],
           "title": "Attachment"
+        },
+        "Attention": {
+          "properties": {
+            "count": {
+              "type": "integer",
+              "title": "Count",
+              "description": "decisions that block a run (waiting or parked for the answer) or were opened after `since`: the number the tab title, the favicon and the app badge show"
+            }
+          },
+          "type": "object",
+          "required": [
+            "count"
+          ],
+          "title": "Attention"
         },
         "AudienceChange": {
           "properties": {
@@ -127048,6 +127945,129 @@
           ],
           "title": "CanvasWithdrawIn"
         },
+        "Capacity": {
+          "properties": {
+            "pools": {
+              "items": {
+                "$ref": "#/components/schemas/CapacityPool"
+              },
+              "type": "array",
+              "title": "Pools",
+              "description": "by provider; none for a caller with no model account"
+            }
+          },
+          "type": "object",
+          "required": [
+            "pools"
+          ],
+          "title": "Capacity"
+        },
+        "CapacityPool": {
+          "properties": {
+            "id": {
+              "type": "string",
+              "title": "Id",
+              "description": "the pool: env:<variable> for a secret, gateway:<provider> for a provider account"
+            },
+            "provider": {
+              "type": "string",
+              "title": "Provider",
+              "description": "who it signs in to: claude, anthropic, openai, or the catalog id of a gateway"
+            },
+            "accounts": {
+              "type": "integer",
+              "title": "Accounts",
+              "description": "the accounts of the pool the caller may lease, paused ones apart"
+            },
+            "ready": {
+              "type": "integer",
+              "title": "Ready",
+              "description": "those a run may take now"
+            },
+            "cooling": {
+              "type": "integer",
+              "title": "Cooling",
+              "description": "those cooling down after a usage limit, or needing a new sign-in"
+            },
+            "session": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/CapacityWindow"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "the five-hour window of the account with the most room"
+            },
+            "weekly": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/CapacityWindow"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "the seven-day window of the same account"
+            },
+            "reported_at": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Reported At",
+              "description": "when that account's usage was stored; null before any"
+            }
+          },
+          "type": "object",
+          "required": [
+            "id",
+            "provider",
+            "accounts",
+            "ready",
+            "cooling",
+            "session",
+            "weekly",
+            "reported_at"
+          ],
+          "title": "CapacityPool",
+          "description": "The accounts of one provider that the caller may lease: their own and those shared with them."
+        },
+        "CapacityWindow": {
+          "properties": {
+            "percent": {
+              "type": "integer",
+              "title": "Percent",
+              "description": "whole percent of the window used now, 0 to 100; 0 once its reset has passed"
+            },
+            "resets_at": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Resets At",
+              "description": "when it resets; null when none is said or it has passed"
+            }
+          },
+          "type": "object",
+          "required": [
+            "percent",
+            "resets_at"
+          ],
+          "title": "CapacityWindow",
+          "description": "One usage window of the account with the most room in a pool."
+        },
         "CatalogProvider": {
           "properties": {
             "id": {
@@ -128895,6 +129915,46 @@
           ],
           "title": "Chat"
         },
+        "ChatActivity": {
+          "properties": {
+            "intent": {
+              "type": "string",
+              "enum": [
+                "explore",
+                "edit",
+                "test",
+                "check",
+                "git",
+                "github",
+                "hub",
+                "run",
+                "delegate",
+                "think",
+                "tool"
+              ],
+              "title": "Intent",
+              "description": "explore: reads or searches; edit: changes files; test: runs tests; check: runs a linter or a type checker; git; github: runs gh; hub: runs a hub command; run: runs another command; delegate: hands work to a subagent; think; tool: calls another tool"
+            },
+            "object": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Object",
+              "description": "what it works on: a file's name, the command it runs, the tool it calls; clipped"
+            }
+          },
+          "type": "object",
+          "required": [
+            "intent"
+          ],
+          "title": "ChatActivity",
+          "description": "What the agent of a chat run does now, said by rule from its latest tool call (``chat_runs.activity``), with no\nmodel asked anything."
+        },
         "ChatAgent": {
           "properties": {
             "handle": {
@@ -129889,11 +130949,12 @@
                 "checking",
                 "opening",
                 "starting",
+                "resuming",
                 "working",
                 "inbox"
               ],
               "title": "Step",
-              "description": "waiting: for its worker; claimed: by its worker; checking: access to the run's repos; opening: a repo; starting: the agent; working: the agent; inbox: the message waits for the agent's next turn"
+              "description": "waiting: for its worker; claimed: by its worker; checking: access to the run's repos; opening: a repo; starting: the agent; resuming: the agent's worker restarted, and it goes on in its session; working: the agent; inbox: the message waits for the agent's next turn"
             },
             "worker": {
               "anyOf": [
@@ -129924,6 +130985,43 @@
               "format": "date-time",
               "title": "Since",
               "description": "when the step began"
+            },
+            "last_event_at": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Last Event At",
+              "description": "when the run last wrote an event; null before its first (runs.QUIET_MINUTES)"
+            },
+            "started_at": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Started At",
+              "description": "when its agent started; null before"
+            },
+            "activity": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ChatActivity"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "what its agent does now, from its latest tool call; null before its first, or at no step working"
             }
           },
           "type": "object",
@@ -130392,6 +131490,109 @@
             "last_message"
           ],
           "title": "ChatSummary"
+        },
+        "ChatTurn": {
+          "properties": {
+            "run_id": {
+              "type": "integer",
+              "title": "Run Id"
+            },
+            "handle": {
+              "type": "string",
+              "title": "Handle",
+              "description": "the agent's, @ left out"
+            },
+            "state": {
+              "type": "string",
+              "enum": [
+                "queued",
+                "leased",
+                "running",
+                "interactive",
+                "verifying",
+                "waiting",
+                "review",
+                "parked",
+                "done",
+                "failed",
+                "lost",
+                "cancelled"
+              ],
+              "title": "State",
+              "description": "the run's; lost also for a run the hub lost on its last attempt"
+            },
+            "started_at": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Started At",
+              "description": "when its agent started; null when it never did"
+            },
+            "finished_at": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Finished At"
+            },
+            "calls": {
+              "type": "integer",
+              "title": "Calls",
+              "description": "its tool calls, counted when it ended; 0 before"
+            },
+            "errors": {
+              "type": "integer",
+              "title": "Errors",
+              "description": "those of its tool calls that failed"
+            },
+            "diffstat": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Diffstat"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "what it changed in its repos; null when it changed nothing"
+            },
+            "error": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Error",
+              "description": "why it failed, the first line, clipped; null unless it failed"
+            }
+          },
+          "type": "object",
+          "required": [
+            "run_id",
+            "handle",
+            "state",
+            "started_at",
+            "finished_at",
+            "calls",
+            "errors",
+            "diffstat"
+          ],
+          "title": "ChatTurn",
+          "description": "One turn of an agent in a chat: the chat run that wrote a message, or that the hub's message says failed, was\nlost or was stopped (``chats.service.turns``)."
         },
         "Checked": {
           "properties": {
@@ -132092,6 +133293,261 @@
           ],
           "title": "Credentials"
         },
+        "CrewAsked": {
+          "properties": {
+            "run_id": {
+              "type": "integer",
+              "title": "Run Id"
+            },
+            "project": {
+              "type": "string",
+              "title": "Project",
+              "description": "the project the run belongs to"
+            },
+            "agent": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Agent",
+              "description": "the handle of its agent; null for a run with no agent profile"
+            },
+            "goal": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Goal",
+              "description": "the goal of its brief; null for none, and when its project's content is withheld"
+            },
+            "state": {
+              "type": "string",
+              "title": "State"
+            },
+            "at": {
+              "type": "string",
+              "format": "date-time",
+              "title": "At",
+              "description": "when it was queued"
+            },
+            "needs_person": {
+              "type": "boolean",
+              "title": "Needs Person",
+              "description": "a decision of it that asks a person is open"
+            },
+            "content_withheld": {
+              "type": "boolean",
+              "title": "Content Withheld",
+              "description": "its project has no grant of the caller, or its label is above what the project of this run lets in: its goal and what is left are left out, its agent, state and outcome stay"
+            },
+            "outcome": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "met",
+                    "not_met"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Outcome",
+              "description": "what its agent recorded (agent answer --outcome); null for none"
+            },
+            "left": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Left",
+              "description": "what it named as still to do; null for nothing, and when withheld"
+            }
+          },
+          "type": "object",
+          "required": [
+            "run_id",
+            "project",
+            "agent",
+            "goal",
+            "state",
+            "at",
+            "needs_person",
+            "content_withheld",
+            "outcome",
+            "left"
+          ],
+          "title": "CrewAsked"
+        },
+        "CrewRun": {
+          "properties": {
+            "run_id": {
+              "type": "integer",
+              "title": "Run Id"
+            },
+            "project": {
+              "type": "string",
+              "title": "Project",
+              "description": "the project the run belongs to"
+            },
+            "agent": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Agent",
+              "description": "the handle of its agent; null for a run with no agent profile"
+            },
+            "goal": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Goal",
+              "description": "the goal of its brief; null for none, and when its project's content is withheld"
+            },
+            "state": {
+              "type": "string",
+              "title": "State"
+            },
+            "at": {
+              "type": "string",
+              "format": "date-time",
+              "title": "At",
+              "description": "when it was queued"
+            },
+            "needs_person": {
+              "type": "boolean",
+              "title": "Needs Person",
+              "description": "a decision of it that asks a person is open"
+            },
+            "content_withheld": {
+              "type": "boolean",
+              "title": "Content Withheld",
+              "description": "its project has no grant of the caller, or its label is above what the project of this run lets in: its goal and what is left are left out, its agent, state and outcome stay"
+            }
+          },
+          "type": "object",
+          "required": [
+            "run_id",
+            "project",
+            "agent",
+            "goal",
+            "state",
+            "at",
+            "needs_person",
+            "content_withheld"
+          ],
+          "title": "CrewRun"
+        },
+        "CrewThread": {
+          "properties": {
+            "id": {
+              "type": "integer",
+              "title": "Id"
+            },
+            "rule": {
+              "type": "string",
+              "title": "Rule"
+            },
+            "question": {
+              "type": "string",
+              "title": "Question",
+              "description": "what the thread is about"
+            },
+            "chat_id": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Chat Id"
+            },
+            "root_id": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Root Id",
+              "description": "the first message of the thread"
+            }
+          },
+          "type": "object",
+          "required": [
+            "id",
+            "rule",
+            "question",
+            "chat_id",
+            "root_id"
+          ],
+          "title": "CrewThread"
+        },
+        "CrewTrace": {
+          "properties": {
+            "id": {
+              "type": "integer",
+              "title": "Id"
+            },
+            "system": {
+              "type": "string",
+              "title": "System",
+              "description": "the slug of the system whose trace it is"
+            },
+            "project": {
+              "type": "string",
+              "title": "Project",
+              "description": "the project of that system"
+            },
+            "work_chat_id": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Work Chat Id",
+              "description": "the work chat of the trace when the caller reads it"
+            }
+          },
+          "type": "object",
+          "required": [
+            "id",
+            "system",
+            "project",
+            "work_chat_id"
+          ],
+          "title": "CrewTrace"
+        },
         "CrmContact": {
           "properties": {
             "login": {
@@ -132347,6 +133803,263 @@
           ],
           "title": "CrmTouchpoint"
         },
+        "CronCard": {
+          "properties": {
+            "offer_id": {
+              "type": "integer",
+              "title": "Offer Id"
+            },
+            "state": {
+              "type": "string",
+              "enum": [
+                "open",
+                "created",
+                "dismissed",
+                "expired"
+              ],
+              "title": "State",
+              "description": "open: proposed, waiting for Create; created: the job exists; dismissed; expired: open past expires_at"
+            },
+            "project": {
+              "type": "string",
+              "title": "Project"
+            },
+            "name": {
+              "type": "string",
+              "title": "Name"
+            },
+            "cron": {
+              "type": "string",
+              "title": "Cron"
+            },
+            "timezone": {
+              "type": "string",
+              "title": "Timezone"
+            },
+            "prompt": {
+              "type": "string",
+              "title": "Prompt",
+              "description": "the prompt as the agent wrote it, shown verbatim; an offer never changes"
+            },
+            "agent": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Agent",
+              "description": "the handle of the agent the job messages"
+            },
+            "job": {
+              "type": "boolean",
+              "title": "Job",
+              "description": "the job exists still (created and not deleted since)"
+            },
+            "owner": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Owner",
+              "description": "the job's owner, whose grant its runs use; null before it exists"
+            },
+            "paused": {
+              "type": "boolean",
+              "title": "Paused",
+              "description": "the job is paused"
+            },
+            "revision": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Revision",
+              "description": "the job's revision; null before it exists"
+            },
+            "next_fires": {
+              "items": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "type": "array",
+              "title": "Next Fires",
+              "description": "the next three fires in UTC; empty for a paused job"
+            },
+            "expires_at": {
+              "type": "string",
+              "format": "date-time",
+              "title": "Expires At"
+            },
+            "decided_by": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Decided By",
+              "description": "who pressed Create or Dismiss; null for a job made at once"
+            },
+            "can_create": {
+              "type": "boolean",
+              "title": "Can Create",
+              "description": "an open offer the reader may turn into the job: a writer of the project"
+            },
+            "can_manage": {
+              "type": "boolean",
+              "title": "Can Manage",
+              "description": "the reader may pause, edit or delete the job"
+            }
+          },
+          "type": "object",
+          "required": [
+            "offer_id",
+            "state",
+            "project",
+            "name",
+            "cron",
+            "timezone",
+            "prompt",
+            "agent",
+            "job",
+            "owner",
+            "paused",
+            "revision",
+            "next_fires",
+            "expires_at",
+            "decided_by",
+            "can_create",
+            "can_manage"
+          ],
+          "title": "CronCard",
+          "description": "The card of a cron job an agent made or offered, under the hub's message in the thread."
+        },
+        "CronCreateIn": {
+          "properties": {
+            "name": {
+              "type": "string",
+              "maxLength": 63,
+              "minLength": 1,
+              "pattern": "^[a-z0-9][a-z0-9-]{0,62}$",
+              "title": "Name",
+              "description": "the job's name in the project"
+            },
+            "cron": {
+              "type": "string",
+              "maxLength": 200,
+              "minLength": 1,
+              "title": "Cron",
+              "description": "five fields: minute, hour, day of month, month, day"
+            },
+            "timezone": {
+              "type": "string",
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Timezone",
+              "description": "the IANA time zone its cron reads in",
+              "default": "UTC"
+            },
+            "prompt": {
+              "type": "string",
+              "maxLength": 20000,
+              "minLength": 1,
+              "title": "Prompt",
+              "description": "what the agent is told at each fire"
+            }
+          },
+          "type": "object",
+          "required": [
+            "name",
+            "cron",
+            "prompt"
+          ],
+          "title": "CronCreateIn",
+          "description": "The job an agent asks for, of kind agent: the agent is the run's own, its threads go in the run's chat."
+        },
+        "CronCreated": {
+          "properties": {
+            "state": {
+              "type": "string",
+              "enum": [
+                "created",
+                "open"
+              ],
+              "title": "State",
+              "description": "created: the job exists, owned by the run's dispatcher; open: an offer waits in the thread for a writer to press Create"
+            },
+            "offer_id": {
+              "type": "integer",
+              "title": "Offer Id"
+            },
+            "project": {
+              "type": "string",
+              "title": "Project"
+            },
+            "name": {
+              "type": "string",
+              "title": "Name"
+            },
+            "message_id": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Message Id",
+              "description": "the card's message in the thread"
+            },
+            "next_fires": {
+              "items": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "type": "array",
+              "title": "Next Fires",
+              "description": "the next three fires, in UTC"
+            },
+            "expires_at": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Expires At",
+              "description": "when an open offer lapses; null once created"
+            }
+          },
+          "type": "object",
+          "required": [
+            "state",
+            "offer_id",
+            "project",
+            "name",
+            "message_id",
+            "next_fires",
+            "expires_at"
+          ],
+          "title": "CronCreated",
+          "description": "What the agent's request did: the job made at once (``created``) or offered in the thread (``open``)."
+        },
         "CronFireOut": {
           "properties": {
             "id": {
@@ -132384,7 +134097,8 @@
                     "started",
                     "busy",
                     "missed",
-                    "refused"
+                    "refused",
+                    "quiet"
                   ]
                 },
                 {
@@ -132392,7 +134106,7 @@
                 }
               ],
               "title": "Outcome",
-              "description": "started a run; busy: the run of a fire before was still queued or running; missed: the hub was down at its minute; refused, with the reason; null until the hub handled it"
+              "description": "started a run; busy: the run of a fire before was still queued or running; missed: the hub was down at its minute; refused, with the reason; quiet: its run ended with NO_REPLY and posted nothing; null until the hub handled it"
             },
             "reason": {
               "anyOf": [
@@ -133184,6 +134898,27 @@
             "changed"
           ],
           "title": "CronJobWritten"
+        },
+        "CronOfferDismiss": {
+          "properties": {
+            "job": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 63,
+                  "minLength": 1,
+                  "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Job",
+              "description": "the job the reader made from the offer through Edit instead, which the card then links to"
+            }
+          },
+          "type": "object",
+          "title": "CronOfferDismiss"
         },
         "CrossRead": {
           "properties": {
@@ -140935,6 +142670,49 @@
           "title": "FindingMark",
           "description": "What the Judge says of a finding of an earlier round."
         },
+        "FollowUp": {
+          "properties": {
+            "outcome": {
+              "type": "string",
+              "enum": [
+                "reopened",
+                "fresh",
+                "refused"
+              ],
+              "title": "Outcome",
+              "description": "reopened: the follow-up goes on in the old run's session and worktrees on its worker; fresh: on any fitting worker, in a new session, with the old run's summary and evidence; refused (in the detail of a 409): there is nothing to go on from"
+            },
+            "reason": {
+              "type": "string",
+              "title": "Reason",
+              "description": "why it goes on so, or why not"
+            },
+            "of_run_id": {
+              "type": "integer",
+              "title": "Of Run Id",
+              "description": "the finished run the message went to"
+            },
+            "worker": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Worker",
+              "description": "the worker a reopened follow-up is pinned to; null otherwise"
+            }
+          },
+          "type": "object",
+          "required": [
+            "outcome",
+            "reason",
+            "of_run_id"
+          ],
+          "title": "FollowUp"
+        },
         "Found": {
           "properties": {
             "read_at": {
@@ -142114,6 +143892,28 @@
                 }
               ],
               "description": "the work card of a trace of an agent system, on the hub's message that carries it in the trace's root thread; a message_changed event says it changed. Null on every other message"
+            },
+            "cron": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/CronCard"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "the cron job an agent of the thread made or offered, on the hub's message that carries it; a message_changed event says it changed. Null on every other message"
+            },
+            "turn": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ChatTurn"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "the turn of a chat run, as the reader may read the run: on the last message the run wrote in the chat, and on the hub's message that says it failed, was lost or was stopped (the thread draws that message as one line). Null on every other message, and in what the worker's and plugins' routes answer"
             }
           },
           "type": "object",
@@ -150868,7 +152668,7 @@
             "session_id"
           ],
           "title": "LostAttempt",
-          "description": "The attempt before a plan run that the hub lost on the worker claiming the run, whose agent's session the run\nmay go on in."
+          "description": "The attempt before a plan, chat, author or step run that the hub lost on the worker claiming the run, whose\nagent's session the run may go on in."
         },
         "MapKept": {
           "properties": {
@@ -155028,7 +156828,7 @@
             "run_id": {
               "type": "integer",
               "title": "Run Id",
-              "description": "the run whose inbox took it: the run messaged, or the run that resumes a parked author run"
+              "description": "the run whose inbox took it: the run messaged, the run that resumes a parked author run, or the follow-up of a run that ended done or failed"
             },
             "seq": {
               "type": "integer",
@@ -155068,6 +156868,17 @@
               "type": "array",
               "title": "Attachments",
               "description": "the files it carries"
+            },
+            "follow_up": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/FollowUp"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "how the follow-up a message to a finished run queued goes on; null for any other message"
             }
           },
           "type": "object",
@@ -161104,6 +162915,18 @@
               ],
               "title": "Model"
             },
+            "model_used": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Model Used",
+              "description": "the model its runtime ran it on, as its worker reported it"
+            },
             "steps_total": {
               "anyOf": [
                 {
@@ -161234,6 +163057,19 @@
               ],
               "title": "Last Activity At",
               "description": "the last sign of life of a local run's session"
+            },
+            "last_event_at": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Last Event At",
+              "description": "when the run last wrote an event; with none for runs.QUIET_MINUTES a live run is quiet"
             }
           },
           "type": "object",
@@ -163832,6 +165668,28 @@
                 }
               ],
               "description": "the work card of a trace of an agent system, on the hub's message that carries it in the trace's root thread; a message_changed event says it changed. Null on every other message"
+            },
+            "cron": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/CronCard"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "the cron job an agent of the thread made or offered, on the hub's message that carries it; a message_changed event says it changed. Null on every other message"
+            },
+            "turn": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ChatTurn"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "the turn of a chat run, as the reader may read the run: on the last message the run wrote in the chat, and on the hub's message that says it failed, was lost or was stopped (the thread draws that message as one line). Null on every other message, and in what the worker's and plugins' routes answer"
             },
             "thread": {
               "type": "integer",
@@ -178938,7 +180796,35 @@
                 }
               ],
               "title": "Resume Of Run Id",
-              "description": "the parked plan run this one goes on from, in its session"
+              "description": "the run this one goes on from: a parked run it resumes in its session, or a finished run it is the follow-up of"
+            },
+            "follow_up": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "reopened",
+                    "fresh"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Follow Up",
+              "description": "a follow-up of a finished run (resume_of_run_id): reopened, on its worker in its session and worktrees, or fresh, on any fitting worker in a new session; null for any other run"
+            },
+            "follow_up_run_id": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Follow Up Run Id",
+              "description": "the latest follow-up a message to this finished run queued; null for none"
             },
             "spawned_by_run_id": {
               "anyOf": [
@@ -179566,6 +181452,19 @@
               ],
               "title": "Last Activity At",
               "description": "the last time a local run's session said anything; null for any other run"
+            },
+            "last_event_at": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Last Event At",
+              "description": "when the run last wrote an event, its worker's or a move of its state; null before its first and for a run that ended before the hub kept it. A run running, leased or verifying with none for runs.QUIET_MINUTES is quiet"
             },
             "principal": {
               "anyOf": [
@@ -180354,6 +182253,56 @@
             "cancel"
           ],
           "title": "RunControl"
+        },
+        "RunCrew": {
+          "properties": {
+            "asked_by": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/CrewRun"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "the run that asked this one; null for none"
+            },
+            "asked": {
+              "items": {
+                "$ref": "#/components/schemas/CrewAsked"
+              },
+              "type": "array",
+              "title": "Asked",
+              "description": "the runs this one asked, the oldest first"
+            },
+            "trace": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/CrewTrace"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "the trace this run is a span of, when the caller reads it"
+            },
+            "orchestrator_threads": {
+              "items": {
+                "$ref": "#/components/schemas/CrewThread"
+              },
+              "type": "array",
+              "title": "Orchestrator Threads",
+              "description": "the open threads of a system's Orchestrator about this run, the newest first"
+            }
+          },
+          "type": "object",
+          "required": [
+            "asked_by",
+            "asked",
+            "trace",
+            "orchestrator_threads"
+          ],
+          "title": "RunCrew"
         },
         "RunDay": {
           "properties": {
@@ -181906,7 +183855,7 @@
                 }
               ],
               "title": "Resume Of Run Id",
-              "description": "the parked plan run this one goes on from: reuse its worktrees and resume its session"
+              "description": "the parked run, or the finished run of a reopened follow-up, this one goes on from: reuse its worktrees and resume its session"
             },
             "session_id": {
               "anyOf": [
@@ -181919,6 +183868,22 @@
               ],
               "title": "Session Id",
               "description": "the agent session to resume; null for a new one"
+            },
+            "follow_up": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "reopened",
+                    "fresh"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Follow Up",
+              "description": "a follow-up of a finished run: reopened, it goes on from resume_of_run_id in its session and worktrees; fresh, it starts anew on its prompt, which opens with what that run reported, then the owner's messages of its inbox; null for any other run"
             },
             "lost_attempt": {
               "anyOf": [
@@ -182649,6 +184614,19 @@
               ],
               "title": "Models",
               "description": "the models the runtime lists on the machine, for a dispatch to suggest; null when it lists none"
+            },
+            "login": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{16,64}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Login",
+              "description": "codex: a hash of its login's account id and last refresh, never the token; two workers of one owner that report the same one share a login (doctor finding codex-login-shared)"
             }
           },
           "type": "object",
@@ -198418,6 +200396,27 @@
           ],
           "title": "TrustedSigner"
         },
+        "TurnRetry": {
+          "properties": {
+            "run_id": {
+              "type": "integer",
+              "title": "Run Id",
+              "description": "the run that takes the message now"
+            },
+            "of_run_id": {
+              "type": "integer",
+              "title": "Of Run Id",
+              "description": "the run whose turn failed"
+            }
+          },
+          "type": "object",
+          "required": [
+            "run_id",
+            "of_run_id"
+          ],
+          "title": "TurnRetry",
+          "description": "A turn of an agent that failed, run again on the message that woke it (``chats.service.retries``)."
+        },
         "Undismissed": {
           "properties": {
             "fingerprint": {
@@ -198601,6 +200600,47 @@
           "type": "object",
           "title": "UnitEdit",
           "description": "The fields to change; a field left out keeps its value, ends_on null clears it."
+        },
+        "UnreadRequest": {
+          "properties": {
+            "ids": {
+              "items": {
+                "type": "integer",
+                "maximum": 9.223372036854776e+18,
+                "minimum": 1.0
+              },
+              "type": "array",
+              "maxItems": 500,
+              "minItems": 1,
+              "title": "Ids",
+              "description": "the notifications to mark unread again"
+            }
+          },
+          "type": "object",
+          "required": [
+            "ids"
+          ],
+          "title": "UnreadRequest"
+        },
+        "UnreadResult": {
+          "properties": {
+            "marked": {
+              "type": "integer",
+              "title": "Marked",
+              "description": "notifications this request marked unread"
+            },
+            "unread": {
+              "type": "integer",
+              "title": "Unread",
+              "description": "notifications unread now"
+            }
+          },
+          "type": "object",
+          "required": [
+            "marked",
+            "unread"
+          ],
+          "title": "UnreadResult"
         },
         "UpdateNowReport": {
           "properties": {
@@ -199273,7 +201313,7 @@
                 }
               ],
               "title": "Step Key",
-              "description": "the step of the plan it is about"
+              "description": "the step of the plan it is about, in a plan run"
             }
           },
           "type": "object",
@@ -200054,6 +202094,34 @@
                 }
               ],
               "description": "the thread of its question"
+            },
+            "outcome": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "met",
+                    "not_met"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Outcome",
+              "description": "what the agent that took it recorded of it (agent answer --outcome); null when it recorded none"
+            },
+            "left": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Left",
+              "description": "what that agent named as still to do (agent answer --left); null for nothing, and when the project of the work does not let in what the project asked says"
             }
           },
           "type": "object",
@@ -200155,6 +202223,19 @@
               ],
               "title": "Left",
               "description": "what the entry agent named as still to do (work set --left); null for nothing"
+            },
+            "last_event_at": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Last Event At",
+              "description": "when the run at work last wrote an event, else when it started, while it is leased, running or verifying; null otherwise (runs.QUIET_MINUTES)"
             }
           },
           "type": "object",
@@ -200255,6 +202336,19 @@
               ],
               "title": "Left",
               "description": "what the entry agent named as still to do (work set --left); null for nothing"
+            },
+            "last_event_at": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Last Event At",
+              "description": "when the run at work last wrote an event, else when it started, while it is leased, running or verifying; null otherwise (runs.QUIET_MINUTES)"
             },
             "chat_id": {
               "anyOf": [

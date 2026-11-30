@@ -15,7 +15,7 @@ import { whoamiQuery } from "@/lib/queries";
 
 import { type Account, accountKeys } from "./queries";
 import { SharedWithYou } from "./shared-with-you";
-import { usageWindows } from "./usage-model";
+import { usageWindows } from "@/components/data/usage-model";
 
 type PrincipalCost = components["schemas"]["PrincipalCost"];
 type CostRow = PrincipalCost & { key: string; account: string };

@@ -9,7 +9,7 @@ import pytest
 pytest.importorskip("sqlalchemy", reason="the usage of reaped runs needs the hub-server extra, evo-ak[hub-server]")
 
 from evo_agents.hub import runtime_metrics
-from evo_agents.hub.server.reaped_usage import usage_of_events
+from evo_agents.hub.server.reaped_usage import less_lost, usage_of_events
 
 MIGRATION = importlib.import_module("evo_agents.hub.migrations.versions.0183_reaped_run_usage")
 
@@ -70,3 +70,18 @@ def test_events_that_say_nothing_give_no_usage_and_a_cost_not_in_usd_is_left_out
     assert usage_of_events("claude-code", [told(None, 3.0, currency="EUR"), told(None, -1.0)]) is None
     assert usage_of_events("lumen/acp", [told({"input_tokens": 7}, 2.0, currency="EUR")]) == {"input_tokens": 7}
     assert usage_of_events("claude-code", [told(None, True)]) is None, "a boolean is no amount"
+
+
+def test_the_next_attempt_in_a_lost_runs_session_keeps_the_cost_of_its_own_turns_alone():
+    """The session's running total less the lost run's cost, for the runtimes whose cost is that total; nothing taken
+    off a per-step cost (opencode), a runtime with no cost (Codex), or a total below the lost run's (a new session)."""
+    lost = {"input_tokens": 9, "total_cost_usd": 0.4}
+    assert less_lost("claude-code", {"input_tokens": 5, "total_cost_usd": 1.0}, lost) == {
+        "input_tokens": 5,
+        "total_cost_usd": pytest.approx(0.6),
+    }
+    assert less_lost("northwind/acp-agent", {"cost": 0.9}, {"cost": 0.25}) == {"cost": pytest.approx(0.65)}
+    assert less_lost("opencode", {"cost": 0.9}, {"cost": 0.25}) is None
+    assert less_lost("codex", {"input_tokens": 3}, {"input_tokens": 2}) is None
+    assert less_lost("claude-code", {"total_cost_usd": 0.1}, lost) is None, "a new session counts from 0"
+    assert less_lost("claude-code", {"total_cost_usd": 1.0}, None) is None

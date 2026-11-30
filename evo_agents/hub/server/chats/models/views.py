@@ -20,10 +20,12 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from evo_agents.hub import chat_runs, chats
+from evo_agents.hub import chat_runs, chats, runs
+from evo_agents.hub.server.cron.models import CronCard
 from evo_agents.hub.server.outputs.models import RunOutput
 from evo_agents.hub.server.profile_store import Profile, icon_url
 from evo_agents.hub.server.runs.models.attachment_parts import LinkedAttachment
+from evo_agents.hub.server.runs.models.reports import Diffstat
 from evo_agents.hub.server.work_status_models import WorkBrief, WorkCard
 
 HUB_NAME = "hub"
@@ -101,6 +103,22 @@ class ChatReaction(BaseModel):
     agents: list[str] = Field(description="the handles of the agents that put it")
 
 
+class ChatActivity(BaseModel):
+    """What the agent of a chat run does now, said by rule from its latest tool call (``chat_runs.activity``), with no
+    model asked anything."""
+
+    intent: Literal[chat_runs.ACTIVITY_INTENTS] = Field(
+        description=(
+            "explore: reads or searches; edit: changes files; test: runs tests; check: runs a linter or a type "
+            "checker; git; github: runs gh; hub: runs a hub command; run: runs another command; delegate: hands work "
+            "to a subagent; think; tool: calls another tool"
+        )
+    )
+    object: str | None = Field(
+        None, description="what it works on: a file's name, the command it runs, the tool it calls; clipped"
+    )
+
+
 class ChatProgress(BaseModel):
     """How far the run of an agent that took a message is, said by rule from the run's state and its worker's notes
     (``chat_progress``): shown while the run is on its way and its session has not answered after the message."""
@@ -111,12 +129,45 @@ class ChatProgress(BaseModel):
     step: Literal[chat_runs.PROGRESS_STEPS] = Field(
         description=(
             "waiting: for its worker; claimed: by its worker; checking: access to the run's repos; opening: a repo; "
-            "starting: the agent; working: the agent; inbox: the message waits for the agent's next turn"
+            "starting: the agent; resuming: the agent's worker restarted, and it goes on in its session; working: "
+            "the agent; inbox: the message waits for the agent's next turn"
         )
     )
     worker: str | None = Field(description="the worker the run waits for or runs on")
     repo: str | None = Field(None, description="the repo it opens, at step opening")
     since: datetime = Field(description="when the step began")
+    last_event_at: datetime | None = Field(
+        None, description="when the run last wrote an event; null before its first (runs.QUIET_MINUTES)"
+    )
+    started_at: datetime | None = Field(None, description="when its agent started; null before")
+    activity: ChatActivity | None = Field(
+        None,
+        description="what its agent does now, from its latest tool call; null before its first, or at no step working",
+    )
+
+
+class ChatTurn(BaseModel):
+    """One turn of an agent in a chat: the chat run that wrote a message, or that the hub's message says failed, was
+    lost or was stopped (``chats.service.turns``)."""
+
+    run_id: int
+    handle: str = Field(description="the agent's, @ left out")
+    state: Literal[runs.RUN_STATES] = Field(
+        description="the run's; lost also for a run the hub lost on its last attempt"
+    )
+    started_at: datetime | None = Field(description="when its agent started; null when it never did")
+    finished_at: datetime | None
+    calls: int = Field(description="its tool calls, counted when it ended; 0 before")
+    errors: int = Field(description="those of its tool calls that failed")
+    diffstat: Diffstat | None = Field(description="what it changed in its repos; null when it changed nothing")
+    error: str | None = Field(None, description="why it failed, the first line, clipped; null unless it failed")
+
+
+class TurnRetry(BaseModel):
+    """A turn of an agent that failed, run again on the message that woke it (``chats.service.retries``)."""
+
+    run_id: int = Field(description="the run that takes the message now")
+    of_run_id: int = Field(description="the run whose turn failed")
 
 
 class GroupMessage(BaseModel):
@@ -174,6 +225,17 @@ class GroupMessage(BaseModel):
         None,
         description="the work card of a trace of an agent system, on the hub's message that carries it in the trace's "
         "root thread; a message_changed event says it changed. Null on every other message",
+    )
+    cron: CronCard | None = Field(
+        None,
+        description="the cron job an agent of the thread made or offered, on the hub's message that carries it; a "
+        "message_changed event says it changed. Null on every other message",
+    )
+    turn: ChatTurn | None = Field(
+        None,
+        description="the turn of a chat run, as the reader may read the run: on the last message the run wrote in the "
+        "chat, and on the hub's message that says it failed, was lost or was stopped (the thread draws that message as "
+        "one line). Null on every other message, and in what the worker's and plugins' routes answer",
     )
 
 

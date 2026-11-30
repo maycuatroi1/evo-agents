@@ -16,6 +16,10 @@ ask gave the run it made (goal, output, bounds, done_when, refs), which heads th
 Revision 0270 gives system_traces the outcome of its work as the entry agent recorded it (``outcome``, met or not_met;
 ``outcome_left``, what is still to do) and the member of its work chat who marked it handled (``handled_by``,
 ``handled_at``), all NULL until set (``evo_agents.hub.server.work_cards``).
+
+Revision 0273 gives agent_ask_briefs the outcome of the work an ask, a mention or a reassignment handed its run, as the
+agent that took it recorded (``outcome``, the same words; ``outcome_left``), NULL until it records one
+(``evo_agents.hub.server.agents.service.asks``); a run handed work with no brief then gets a row with an empty brief.
 """
 
 from __future__ import annotations
@@ -42,7 +46,7 @@ from evo_agents.hub.columns import stamp
 
 SPAN_NAMES = ("invoke_agent", "execute_tool")  # system_context.SPAN_NAMES; a test keeps the two equal
 SPAN_STATUSES = ("running", "ok", "error", "refused")  # system_context.SPAN_STATUSES
-OUTCOMES = ("met", "not_met")  # 0270: work_status.OUTCOMES, what the entry agent records of a trace's work
+OUTCOMES = ("met", "not_met")  # 0270, 0273: work_status.OUTCOMES, what an agent records of the work it took
 
 
 def _in(column: str, values: tuple[str, ...]) -> str:
@@ -146,10 +150,13 @@ def trace_tables(metadata: MetaData) -> tuple[Table, Table, Table]:
         Column("run_id", BigInteger, nullable=False),
         Column("asked_by_run_id", BigInteger),
         Column("brief", JSONB, nullable=False),
+        Column("outcome", Text),  # 0273: met or not_met, as the agent handed the work recorded (``agent answer``)
+        Column("outcome_left", Text),  # 0273: what it named as still to do; NULL: nothing
         stamp("created_at"),
         ForeignKeyConstraint(["run_id"], ["runs.id"], ondelete="CASCADE", name=f"{bname}_run_id_fkey"),
         ForeignKeyConstraint(["asked_by_run_id"], ["runs.id"], ondelete="SET NULL", name=f"{bname}_asked_by_fkey"),
         PrimaryKeyConstraint("run_id", name=f"{bname}_pkey"),
         CheckConstraint("jsonb_typeof(brief) = 'object'", name=f"{bname}_brief_check"),
+        CheckConstraint(_in("outcome", OUTCOMES), name=f"{bname}_outcome_check"),  # 0273
     )
     return traces, spans, briefs

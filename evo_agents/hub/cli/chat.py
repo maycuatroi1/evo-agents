@@ -89,6 +89,8 @@ MESSAGE_KEYS = (
     "forwarded_by",
     "repeats",
     "work",
+    "cron",
+    "turn",
 )
 PAGE_KEYS = ("chat", "messages", "more")
 

@@ -5,7 +5,7 @@ import { useState } from "react";
 import { cn } from "@/lib/utils";
 
 import { inkOn } from "./provider-cards";
-import LOGO_FILES from "./provider-logos.json";
+import LOGO_FILES from "@/components/data/provider-logos.json";
 import type { CatalogProvider } from "./provider-queries";
 
 /** The file under public/provider-logos of each provider of the catalog with a logo (scripts/generate_provider_logos.py). */

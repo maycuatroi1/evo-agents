@@ -40,6 +40,12 @@ class RuntimeReport(BaseModel):
         max_length=runs.MAX_RUNTIME_MODELS,
         description="the models the runtime lists on the machine, for a dispatch to suggest; null when it lists none",
     )
+    login: str | None = Field(
+        None,
+        pattern=r"^[0-9a-f]{16,64}$",
+        description="codex: a hash of its login's account id and last refresh, never the token; two workers of one "
+        "owner that report the same one share a login (doctor finding codex-login-shared)",
+    )
 
 
 class CheckoutReport(BaseModel):

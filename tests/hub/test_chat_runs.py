@@ -37,7 +37,19 @@ from tests.hub import test_credentials_api as credentials_api
 from tests.hub.account_pool_setup import give_account_pool
 from tests.hub.live import ADMIN, bearer, sql
 from tests.hub.test_chats import OPEN_SINKS
-from tests.hub.test_runs import PROJECT, add_worker, claim, expire, moved, recover, report, set_run, worker_clock
+from tests.hub.test_runs import (
+    PROJECT,
+    add_worker,
+    claim,
+    expire,
+    moved,
+    of_run,
+    recover,
+    report,
+    set_run,
+    steady,
+    worker_clock,
+)
 
 app_key = credentials_api.app_key  # a fixture
 MINE = credentials_api.MINE
@@ -64,6 +76,11 @@ def hub(client, github) -> dict:
     """The project of ``test_credentials_api`` (evo-agents on GitHub and three more repos), not restricted, owner its
     admin and someone-else a writer, stranger signed in without a grant; the agents @reviewer and @fixer of the
     project; the headers of each."""
+    return chat_project(client, github)
+
+
+def chat_project(client, github) -> dict:
+    """The project of the ``hub`` fixture, for a module whose own ``hub`` fixture is another."""
     headers = {
         "admin": bearer(live.sign_in(client, github, ADMIN, credentials_api.ADMIN_ID)["token"]),
         "owner": bearer(live.sign_in(client, github, OWNER, credentials_api.OWNER_ID)["token"]),
@@ -412,6 +429,27 @@ def test_a_chat_run_that_fails_says_why_in_the_thread_with_a_cross(client, hub, 
     assert rerun.status_code == 409 and "mention its agent in the chat again" in rerun.json()["message"]
 
 
+def test_retry_turn_reruns_the_waking_message(client, hub, hub_db):
+    """Criterion a5 of hub-ideas-from-orca: Retry turn on a failed chat turn runs the agent again on exactly the
+    message that woke it, for that message's author alone, and only while it is the session's latest turn."""
+    worker = chat_worker(client, hub["owner"], "studio")
+    chat = created(client, hub["owner"], people=(OTHER,))
+    mention, spec = started(client, hub, worker, chat)
+    path = f"/v1/chats/{chat['id']}/runs/{spec['id']}/retry"
+    assert client.post(path, headers=hub["owner"]).status_code == 409, "a running turn is not retried"
+    moved(client, worker, spec["id"], "failed", error="the agent stopped", failure_cause="time_cap")
+    assert client.post(path, headers=hub["other"]).status_code == 403
+    retried = client.post(path, headers=hub["owner"])
+    assert retried.status_code == 201, retried.text
+    assert retried.json()["of_run_id"] == spec["id"]
+    again = claim(client, worker)
+    assert again["id"] == retried.json()["run_id"] != spec["id"]
+    assert (again["kind"], again["chat_message_id"]) == ("chat", mention["id"])
+    assert "please fix the flaky wait test" in again["prompt"]
+    # the first turn is no longer the session's latest: a second retry of it is refused
+    assert client.post(path, headers=hub["owner"]).status_code == 409
+
+
 # Replies in the thread
 
 
@@ -521,7 +559,7 @@ def test_a_chat_run_whose_push_origin_declined_goes_on_in_its_session_and_anothe
 
     # a run of the session that fails of another cause leaves the next message a new session
     moved(client, worker, second, "running", session_id="sess-1")
-    moved(client, worker, second, "failed", error="claude-code stopped at the run's time cap", failure_cause="time_cap")
+    moved(client, worker, second, "failed", error="git fetch of evo-agents failed", failure_cause="checkout")
     fresh = sent(client, hub["owner"], chat["id"], "@reviewer once more", mention["id"])
     run = run_of(client, hub["owner"], fresh["mentions"][0]["run_id"])
     assert (run["resume_of_run_id"], run["session_id"], run["pinned_worker_id"]) == (None, None, worker["id"])
@@ -935,6 +973,93 @@ def test_a_lost_chat_run_is_tried_again_with_its_chat_columns(client, hub, hub_d
     assert retry == [(chat["id"], mention["id"], 1, f"chat/{spec['id']}", spec["id"])]
     assert reactions(client, hub["owner"], chat["id"], mention["id"]) == [(EYES, ["reviewer"])]  # the eyes stay
     assert report(client, worker, spec["id"], "running").status_code == 404
+
+
+def test_the_last_attempt_of_a_lost_chat_run_takes_the_eyes_off_and_the_hub_says_it_was_lost(client, hub, hub_db):
+    worker = chat_worker(client, hub["owner"], "studio")
+    chat = created(client, hub["owner"])
+    mention, spec = started(client, hub, worker, chat)
+    r = tables.runs
+    sql(hub_db, update(r).values(max_attempts=r.c.attempt).where(r.c.id == spec["id"]))
+    expire(hub_db, spec["id"])
+    recover(client)
+    assert sql(hub_db, select(r.c.state, r.c.failure_cause).where(r.c.id == spec["id"])) == [("failed", "lease_lost")]
+    assert reactions(client, hub["owner"], chat["id"], mention["id"]) == []
+    said = thread(client, hub["owner"], chat["id"], mention["id"])[-1]
+    assert (said["author"]["kind"], said["body"]) == (
+        "hub",
+        f"Run #{spec['id']} of @reviewer was lost: its worker went away",
+    )
+
+
+def test_lost_chat_run_resumes_session(client, hub, hub_db):
+    """Criterion a4 of hub-ideas-from-orca: the next attempt of a chat run the hub lost names the lost attempt and its
+    agent's session to the worker that lost it, on the session's branch, with no cap; its worker's note of the session
+    it goes on in shows resuming under the message, not silence; the session's total it reports counts the lost turn's
+    cost once; and another worker's attempt is named nothing."""
+    worker = chat_worker(client, hub["owner"], "studio")
+    chat = created(client, hub["owner"])
+    mention, spec = started(client, hub, worker, chat)
+    first = spec["id"]
+    expire(hub_db, first)
+    assert recover(client)["lost"] == 1
+    set_run(hub_db, first, usage={"total_cost_usd": 0.4})  # what its events told the reaper it spent
+    steady(hub_db, worker)
+    retry = claim(client, worker)
+    assert (retry["kind"], retry["attempt"], retry["parent_run_id"]) == ("chat", 2, first)
+    assert retry["lost_attempt"] == {"run_id": first, "session_id": "sess-1"}
+    assert retry["resume_of_run_id"] is None and retry["session_id"] is None, "not a run that resumes a parked one"
+    assert retry["branch"] == f"chat/{first}"
+    assert {entry["branch"] for entry in retry["repos"]} == {f"chat/{first}"}
+    second = retry["id"]
+    noted(
+        client,
+        worker,
+        second,
+        {"text": f"Run #{second} claimed by worker studio.", "setup": "claimed"},
+        {"text": f"The worker restarted: the agent goes on in the session of run #{first}.", "setup": "resuming"},
+    )
+    assert progress_of(client, hub["owner"], chat["id"], mention["id"]) == [(second, "resuming", "studio", None)]
+    moved(client, worker, second, "running", session_id="sess-1")
+    ended(client, worker, second, usage={"total_cost_usd": 1.0})
+    ((usage,),) = of_run(hub_db, second, "usage")
+    assert usage["total_cost_usd"] == pytest.approx(0.6), "the session's total less the lost turn's cost"
+
+    # the next attempt of a run lost on another worker goes on nowhere: that worker has neither session nor worktrees
+    again = sent(client, hub["owner"], chat["id"], "@reviewer and the docs too")
+    third = claim(client, worker)
+    assert third["chat_message_id"] == again["id"]
+    moved(client, worker, third["id"], "running", session_id="sess-3")
+    other = chat_worker(client, hub["owner"], "laptop")
+    expire(hub_db, third["id"])
+    assert recover(client)["lost"] == 1
+    sql(hub_db, update(tables.runs).values(pinned_worker_id=None).where(tables.runs.c.parent_run_id == third["id"]))
+    steady(hub_db, other)
+    fourth = claim(client, other)
+    assert fourth["parent_run_id"] == third["id"] and fourth["lost_attempt"] is None
+
+
+def test_time_cap_turn_goes_on_in_session(client, hub, hub_db):
+    """Criterion a4 of hub-ideas-from-orca: a chat turn its time cap stopped leaves its transcript on its worker, so the
+    next message of the session goes on in its session there, as after a run done."""
+    worker = chat_worker(client, hub["owner"], "studio")
+    chat = created(client, hub["owner"])
+    mention, spec = started(client, hub, worker, chat)
+    first = spec["id"]
+    error = "claude-code stopped at the run's time cap"
+    moved(client, worker, first, "failed", error=error, failure_cause="time_cap", usage={"total_cost_usd": 0.3})
+    assert chat_runs.goes_on("failed", "time_cap")
+    again = sent(client, hub["owner"], chat["id"], "@reviewer go on, please", mention["id"])
+    second = again["mentions"][0]["run_id"]
+    run = run_of(client, hub["owner"], second)
+    assert (run["resume_of_run_id"], run["pinned_worker_id"], run["session_id"], run["branch"]) == (
+        first,
+        worker["id"],
+        "sess-1",
+        f"chat/{first}",
+    )
+    goes_on = claim(client, worker)
+    assert (goes_on["id"], goes_on["resume_of_run_id"], goes_on["session_id"]) == (second, first, "sess-1")
 
 
 # The repos of a chat run on a daemon of LAZY_CHAT_REPOS (criterion a3 of chat-runs-start-fast)

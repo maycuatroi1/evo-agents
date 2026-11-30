@@ -95,3 +95,4 @@ class ChatRun:
     hop: int
     error: str | None
     dispatched_by: int
+    failure_cause: str | None = None  # why it failed: lease_lost when the reaper failed its last attempt

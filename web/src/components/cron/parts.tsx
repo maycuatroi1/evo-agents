@@ -1,6 +1,6 @@
 "use client";
 
-import { Bot, CircleCheck, CirclePause, CircleX, Clock, Hourglass, ListChecks, type LucideIcon, Terminal, TimerOff } from "lucide-react";
+import { Bot, CircleCheck, CirclePause, CircleX, Clock, Hourglass, ListChecks, type LucideIcon, MessageSquareOff, Terminal, TimerOff } from "lucide-react";
 import Link from "next/link";
 import { useFormatter, useTranslations } from "next-intl";
 
@@ -20,6 +20,7 @@ export const FIRE_LOOKS: Record<FireOutcome | "pending", StatusLook> = {
   busy: { tone: "attention", icon: Hourglass },
   missed: { tone: "neutral", icon: TimerOff },
   refused: { tone: "danger", icon: CircleX },
+  quiet: { tone: "neutral", icon: MessageSquareOff },
   pending: { tone: "neutral", icon: Clock },
 };
 const PAUSED_LOOK: StatusLook = { tone: "attention", icon: CirclePause };

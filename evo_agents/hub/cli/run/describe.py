@@ -134,8 +134,12 @@ def _moves(run: dict) -> list[tuple[str, str]]:
         lines.append(("waiting", f"since {when(run['waiting_since'])} UTC, for the answer to a decision"))
     if run["parked_at"]:
         lines.append(("parked", f"at {when(run['parked_at'])} UTC, for want of an answer"))
-    if run["resume_of_run_id"]:
+    if run.get("follow_up") == "fresh":
+        lines.append(("follows up", f"run #{run['resume_of_run_id']}, fresh, with its evidence"))
+    elif run["resume_of_run_id"]:
         lines.append(("resumes", f"run #{run['resume_of_run_id']}, in its session and worktrees"))
+    if run.get("follow_up_run_id"):
+        lines.append(("followed up", f"by run #{run['follow_up_run_id']}"))
     if run["lease_expires_at"] and run["state"] not in TERMINAL_STATES:
         lines.append(("lease until", f"{when(run['lease_expires_at'])} UTC"))
     asks = [(name, run[f"{name}_requested_at"]) for name in ("cancel", "takeover", "handback")]

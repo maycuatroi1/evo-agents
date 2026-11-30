@@ -155,4 +155,20 @@ describe("the service worker", () => {
     expect(self.clients.claim).toHaveBeenCalled();
     expect(SOURCE).not.toMatch(/addEventListener\(\s*["']fetch["']/);
   });
+
+  it("attention badge: a push of a decision sets the app badge and tells the open tabs; another kind does not", async () => {
+    const open = { ...tab(`${ORIGIN}/inbox`), postMessage: vi.fn() };
+    const { self, dispatch } = startWorker({ windows: [open] });
+    const setAppBadge = vi.fn(async () => undefined);
+    Object.assign(self, { navigator: { setAppBadge } });
+    await dispatch("push", { data: data({ title: "Decision needed", kind: "decision" }) });
+    expect(setAppBadge).toHaveBeenCalled();
+    expect(open.postMessage).toHaveBeenCalledWith({ type: "attention" });
+    expect(self.registration.showNotification).toHaveBeenCalled();
+    setAppBadge.mockClear();
+    open.postMessage.mockClear();
+    await dispatch("push", { data: data({ title: "Run failed", kind: "notice" }) });
+    expect(setAppBadge).not.toHaveBeenCalled();
+    expect(open.postMessage).not.toHaveBeenCalled();
+  });
 });

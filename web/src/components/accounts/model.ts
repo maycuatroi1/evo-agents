@@ -14,7 +14,7 @@ import {
 
 /**
  * The Accounts page's reading of the hub's answers: the projects a policy can be set for, the forms of an account and
- * of a policy with their checks, and which Claude accounts are due for a new token. Usage limits: usage-model.ts.
+ * of a policy with their checks, and which Claude accounts are due for a new token. Usage limits: components/data/usage-model.ts.
  */
 
 export type PolicyRow = AccountPolicyWrite & { project: string; custom: boolean; updated_at: string | null };

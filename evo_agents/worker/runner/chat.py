@@ -23,14 +23,16 @@ own goes back to the run's branch first, moved on to the agent's commits when th
 (``BranchWork.back_on_branch``); one whose work the run's branch cannot take without forcing gets the agent one more
 turn in its session to bring it there (``BranchWork.send_back``), and fails the run with cause branch_mismatch when it
 is still apart. Its agent may ask the owner decisions
-(``evo-agents worker ask``, category ``triage``); a turn that ends with one open leaves the run ``waiting`` for the
-answers or a message in the thread, as an author run does, and a run the hub parks keeps its session and worktrees for
+(``evo-agents worker ask``, category ``triage``) or wait for a time or an event (``evo-agents worker wait``, its
+watches refused by ``wait_guard``); a turn that ends with one open leaves the run ``waiting`` for the answers, the
+wait's wake or a message in the thread, as an author run does, and a run the hub parks keeps its session and worktrees for
 the run that resumes it. A run that asked none ends with its turn: the next turn of the session is another run. The
 worktrees stay on their branch for it, until the cleanup of old runs.
 
 The daemon's notes of the steps of the run's setup name the step each starts (``chat_runs.SETUP_FIELD``: claimed,
-checking, opening with the repo, starting, and working once a repo the agent asked for is open), which the thread
-shows under the message the run took (``evo_agents.hub.server.chats.service.progress``).
+checking, opening with the repo, starting, resuming in place of starting when the run goes on in the session of the
+attempt the hub lost (``Conversation.adopt_lost``, its agent told ``chat_runs.LOST_PROMPT``), and working once a repo
+the agent asked for is open), which the thread shows under the message the run took (``evo_agents.hub.server.chats.service.progress``).
 
 A daemon of ``runs.LAZY_CHAT_REPOS`` gets the first run of a session with the project's harness alone (or no repo),
 and its agent opens each other repo it needs with ``evo-agents worker repo open REPO`` (``chat_runs.OPEN_COMMAND``),
@@ -87,6 +89,7 @@ class ChatRun(RunKind):
             self.directory,
             reply_prompt=chat_runs.REPLY_PROMPT,
             resume_prompt=chat_runs.RESUME_PROMPT,
+            lost_prompt=chat_runs.LOST_PROMPT,
             after_turn=self.after_turn,
         )
         self.branch = str(run.spec.get("branch") or chat_runs.branch_of(run.id))
@@ -106,7 +109,9 @@ class ChatRun(RunKind):
         run, spec = self.run, self.run.spec
         repos = [entry for entry in spec.get("repos") or [] if isinstance(entry, dict)]
         resume_of = self.conversation.resume_of
+        lost_of = self.conversation.lost_of
         goes_on = f", going on in the session of run #{resume_of}" if resume_of else ""
+        goes_on = goes_on or (f", next attempt of run #{lost_of}, which the hub lost" if lost_of else "")
         run.note(
             f"Run #{run.id} claimed by worker {run.daemon.config.name}: a chat run of project {run.project} on "
             f"{self.branch}, {run.runtime}, timeout {run.timeout_s // 60} min of agent time{goes_on}.",
@@ -119,6 +124,11 @@ class ChatRun(RunKind):
             raise RunFailed(f"a chat run works on a branch chat/<run>, not {self.branch}")
         if resume_of is not None:  # the earlier run's directory, worktrees and session, when they are still here
             self.conversation.adopt()
+        elif await self.conversation.adopt_lost(cls):  # the lost attempt's session and worktrees, when still here
+            run.note(
+                f"The worker restarted: the agent goes on in the session of run #{lost_of}, where it stopped.",
+                setup="resuming",
+            )
         named = [entry.get("repo") for entry in repos]
         checked = f"{len(named)} repo(s): {', '.join(map(str, named))}" if named else "the run has no repo"
         run.note(f"Checking access of the run: {checked}.", setup="checking")
@@ -130,7 +140,10 @@ class ChatRun(RunKind):
         await access.check(run, names, path=access.run_path(run), fetched=self.work.adopted(names))
         run.check()
         await self.work.prepare(held)  # its notes of each repo's fetch say it opens that repo (BranchWork.setup)
-        run.note(f"The run's worktrees are ready: starting {run.runtime}.", setup="starting")
+        if self.conversation.goes_on_lost:
+            run.note(f"The run's worktrees are ready: {run.runtime} goes on in its session.", setup="resuming")
+        else:
+            run.note(f"The run's worktrees are ready: starting {run.runtime}.", setup="starting")
         self.opens = True
         try:
             prompt, session_id = await self.conversation.first_turn(await self.prompt())

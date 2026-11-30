@@ -82,7 +82,7 @@ KINDS = {
             asks_in_chat=True,
             parks=True,
         ),
-        Kind("chat", pushes=push_rules.CHAT, answered=False, verbatim=True, talks=True, parks=True),
+        Kind("chat", pushes=push_rules.CHAT, answered=False, verbatim=True, talks=True, waits=True, parks=True),
         Kind("task", pushes=push_rules.TASK, container=True, answered=False, verbatim=True, hub_server=True),
         Kind(
             "replay",

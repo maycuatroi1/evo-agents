@@ -1,5 +1,5 @@
-"""The limits of the answer of an agent asked, and the shapes of an ask, its answer and a forward
-(``evo_agents.hub.server.agents.service.asks`` says the rules)."""
+"""The limits of the answer of an agent asked, and the shapes of an ask, its answer, the outcome its agent records and
+a forward (``evo_agents.hub.server.agents.service.asks`` says the rules)."""
 
 from __future__ import annotations
 
@@ -9,11 +9,16 @@ from pydantic import BaseModel, Field, field_validator
 
 from evo_agents.hub import chats, runs, system_context
 from evo_agents.hub.server.chats.models.agents import Handle
+from evo_agents.hub.server.work_status_models import Outcome
 
 ANSWER_IN_THREAD = 2048  # bytes of the answer the asking run's thread shows; the agent gets it whole
 THREAD_CUT_MARK = "\n[cut by the hub: {omitted} of {total} bytes left out; message #{message} has the whole answer]"
 LAST_REPLY_SCAN = 200  # the last messages of a run last_reply reads to step over the lines of its pushes, one a repo
 CHAIN_MOST = 50  # the runs of a session last_reply goes back through
+NOT_HANDED = (
+    "run {run} was handed no work by an ask, a mention or a reassignment: `agent answer` records the outcome of the "
+    "work another agent handed this run's session"
+)
 
 
 class AgentAskIn(BaseModel):
@@ -82,3 +87,19 @@ class AgentForwardIn(BaseModel):
 class AgentForwarded(BaseModel):
     message_id: int | None = Field(description="the message forwarded into the run's thread; null when refused")
     refusal: str | None = Field(description="why the hub forwarded nothing, as the thread says too")
+
+
+class AgentAnswerIn(BaseModel):
+    outcome: Outcome = Field(description="met or not_met: whether the work handed reached what it asked")
+    left: str | None = Field(
+        None,
+        min_length=1,
+        max_length=system_context.BRIEF_FIELD_CHARS,
+        description="what is still to do when it is not met (a merge, a credential, a person's answer)",
+    )
+
+
+class AgentAnswered(BaseModel):
+    run_id: int = Field(description="the run the work was handed to, which holds the outcome")
+    outcome: Outcome
+    left: str | None

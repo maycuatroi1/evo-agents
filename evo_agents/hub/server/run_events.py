@@ -72,6 +72,7 @@ from evo_agents.hub.server.runs.models.run_events import (
     MAX_EVENTS_PAGE,
     MAX_SEQ,
     RUN_BLOB_KINDS,
+    FollowUpRefused,
     RunFull,
 )
 from evo_agents.hub.server.runs.models.run_events import DiffLink as DiffLink
@@ -231,9 +232,12 @@ class RunStreams:
 
 
 def refused(request: Request, answer):
-    """``answer`` of the service, or the 413 answer of a run past its limit (``RunFull``)."""
+    """``answer`` of the service, the 413 answer of a run past its limit (``RunFull``), or the 409 answer of a
+    follow-up refused (``FollowUpRefused``)."""
     if isinstance(answer, RunFull):
         return error_response(request, 413, answer.message, detail=answer.detail)
+    if isinstance(answer, FollowUpRefused):
+        return error_response(request, 409, answer.message, detail=[{"follow_up": "refused", "reason": answer.reason}])
     return answer
 
 

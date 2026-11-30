@@ -28,6 +28,8 @@ export const notificationKeys = {
   pushConfig: ["push", "config"] as const,
   devices: ["me", "push", "devices"] as const,
   today: ["me", "today"] as const,
+  /** The number the tab title, the favicon and the app badge show; below the Inbox's keys, so a read drops it too. */
+  attention: ["me", "notifications", "attention"] as const,
 };
 
 export const notificationSettingsQuery = (api: ApiSource) =>
@@ -93,3 +95,16 @@ export async function markTodaySeen(api: ApiClient, seenAt: string): Promise<str
   const moved = await call(api.POST("/v1/me/today/seen", { body: { seen_at: seenAt }, headers }));
   return moved.seen_at;
 }
+
+/**
+ * The decisions that need the member now: those that block a waiting or parked run, and those opened after `seen`, the
+ * last time they had the Inbox open (read when the request goes out, so a visit changes the next answer).
+ */
+export const attentionQuery = (api: ApiSource, seen: () => string | null) =>
+  queryOptions({
+    queryKey: notificationKeys.attention,
+    queryFn: ({ signal }) => {
+      const since = seen();
+      return call(api().GET("/v1/me/notifications/attention", { params: { query: since ? { since } : {} }, signal }));
+    },
+  });

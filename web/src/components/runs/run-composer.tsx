@@ -2,8 +2,9 @@
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ArrowUp, CircleCheck } from "lucide-react";
+import Link from "next/link";
 import { useFormatter, useTranslations } from "next-intl";
-import { type FormEvent, useId, useState } from "react";
+import { type FormEvent, type ReactNode, use, useEffect, useId, useRef, useState } from "react";
 
 import { InlineError, type WriteFailure } from "@/components/admin/notice";
 import { AttachButton, AttachmentTray, FileDropFrame, pastedFiles, useFileDrop } from "@/components/data/attachments";
@@ -19,7 +20,8 @@ import { isSendShortcut, useModifierKey } from "@/lib/keyboard";
 import { cn } from "@/lib/utils";
 
 import { useRunFailure } from "./hooks";
-import { MAX_MESSAGE_BYTES, type Run, runKeys, type RunChat, sendRunMessage } from "./queries";
+import { InsertContext } from "./composer-insert";
+import { MAX_MESSAGE_BYTES, type Run, runHref, runKeys, type RunChat, type RunMessage, sendRunMessage } from "./queries";
 import { utf8Bytes } from "./run-model";
 
 /** The byte count shows once a message passes this share of the limit. */
@@ -39,12 +41,20 @@ export function RunComposer({
   run,
   to = null,
   toMainAgent = false,
+  followUp = false,
 }: {
   run: Pick<Run, "project" | "id"> & Partial<Pick<Run, "mode" | "worker" | "state">>;
   to?: string | null;
   /** The box says in words that a message goes to the main agent (the Progress view, which shows no one else's profile). */
   toMainAgent?: boolean;
+  /** The run ended done or failed: the message queues its follow-up (Send follow-up), reopened or fresh. */
+  followUp?: boolean;
 }) {
+  if (followUp) return <FollowUpComposer run={run} />;
+  return <AgentComposer run={run} to={to} toMainAgent={toMainAgent} />;
+}
+
+function AgentComposer({ run, to, toMainAgent }: { run: Pick<Run, "project" | "id"> & Partial<Pick<Run, "mode" | "worker" | "state">>; to: string | null; toMainAgent: boolean }) {
   const t = useTranslations("runs.detail.composer");
   const format = useFormatter();
   const interactive = run.state === "interactive" || run.mode === "interactive";
@@ -61,6 +71,53 @@ export function RunComposer({
           label: to || toMainAgent ? t("labelMain") : t("label"),
           placeholder: to ? t("placeholderMain", { name: to }) : toMainAgent ? t("placeholderToMain") : t("placeholder"),
           hint: to ? `${t("toMain", { name: to })} ${where}` : toMainAgent ? `${t("toMainAgent")} ${where}` : where,
+          send: t("send"),
+          sending: t("sending"),
+          sent: t("sent"),
+          blank: t("blank"),
+          long: t("long", { max: format.number(MAX_MESSAGE_BYTES) }),
+          bytes: (count) => t("bytes", { count: format.number(count), max: format.number(MAX_MESSAGE_BYTES) }),
+          conflict: t("conflict"),
+        }}
+      />
+    </FileDropFrame>
+  );
+}
+
+/**
+ * Send follow-up: the same Composer under a run that ended done or failed. The hub queues a run that goes on from it,
+ * reopened in its session on its worker while that worker keeps the worktrees, else fresh with the run's evidence; the
+ * box then says which, and links the new run.
+ */
+function FollowUpComposer({ run }: { run: Pick<Run, "project" | "id"> }) {
+  const t = useTranslations("runs.detail.followUp");
+  const format = useFormatter();
+  const said = (message: RunMessage) => {
+    const outcome = message.follow_up;
+    const text =
+      outcome?.outcome === "reopened"
+        ? t("sentReopened", { id: message.run_id, worker: outcome.worker ?? "" })
+        : t("sentFresh", { id: message.run_id, reason: outcome?.reason ?? "" });
+    return (
+      <Link href={runHref(run.project, message.run_id)} className="underline-offset-4 hover:underline">
+        {text}
+      </Link>
+    );
+  };
+  return (
+    <FileDropFrame className="rounded-md" data-testid="run-composer-drop">
+      <MessageForm
+        project={run.project}
+        runId={run.id}
+        rows={2}
+        className="pt-2"
+        refresh
+        sentText={said}
+        testIds={{ form: "run-follow-up", text: "run-follow-up-text", send: "run-follow-up-send", sent: "run-follow-up-sent", problem: "run-follow-up-problem", hint: "run-follow-up-hint" }}
+        texts={{
+          label: t("label"),
+          placeholder: t("placeholder"),
+          hint: t("hint"),
           send: t("send"),
           sending: t("sending"),
           sent: t("sent"),
@@ -116,6 +173,7 @@ function MessageForm({
   refresh = false,
   testIds,
   texts,
+  sentText,
 }: {
   project: string;
   runId: number;
@@ -125,6 +183,8 @@ function MessageForm({
   refresh?: boolean;
   testIds: TestIds;
   texts: Texts;
+  /** What the box says once the hub took the message, from its answer; `texts.sent` without it. */
+  sentText?: (message: RunMessage) => ReactNode;
 }) {
   const tFiles = useTranslations("attachments");
   const ids = useId();
@@ -137,6 +197,20 @@ function MessageForm({
   const [problem, setProblem] = useState<"blank" | "long" | "files" | null>(null);
   const [error, setError] = useState<WriteFailure | null>(null);
   const [sent, setSent] = useState(false);
+  const [answer, setAnswer] = useState<RunMessage | null>(null);
+  const field = useRef<HTMLTextAreaElement>(null);
+  // A click on a diff's line number puts "File: path, Line: N" here, on a line of its own (composer-insert.tsx).
+  const register = use(InsertContext)?.register;
+  useEffect(() => {
+    if (!register) return;
+    register((line) => {
+      setText((current) => (current.trim() ? `${current.trimEnd()}\n${line}\n` : `${line}\n`));
+      setProblem(null);
+      setSent(false);
+      field.current?.focus();
+    });
+    return () => register(null);
+  }, [register]);
   const send = useMutation({
     mutationFn: async (message: string) => sendRunMessage(browserApi(), project, runId, message, await files.settled()),
     onError: (cause) => {
@@ -144,7 +218,8 @@ function MessageForm({
       if (isApiError(cause) && cause.kind === "unauthorized") window.location.assign(LOGIN_PATH);
       setError(failure(cause, texts.conflict));
     },
-    onSuccess: () => {
+    onSuccess: (message) => {
+      setAnswer(message);
       setText("");
       files.clear();
       setSent(true);
@@ -180,6 +255,7 @@ function MessageForm({
         </label>
         <textarea
           id={`${ids}-text`}
+          ref={field}
           value={text}
           rows={rows}
           placeholder={texts.placeholder}
@@ -220,7 +296,7 @@ function MessageForm({
             {sent ? (
               <span className="inline-flex items-center gap-1.5">
                 <CircleCheck className="size-3.5 shrink-0" aria-hidden="true" />
-                {texts.sent}
+                {sentText && answer ? sentText(answer) : texts.sent}
               </span>
             ) : null}
           </span>

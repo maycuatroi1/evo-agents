@@ -15,7 +15,7 @@ from evo_agents.hub.cli.base import PROJECT, HubCommand, HubContext
 from evo_agents.hub.cli.run.options import RUN_ID
 from evo_agents.hub.cli.run.resources import Runs
 
-MESSAGE_KEYS = ("id", "run_id", "seq", "text", "sent_by", "created_at", "delivered_at", "attachments")
+MESSAGE_KEYS = ("id", "run_id", "seq", "text", "sent_by", "created_at", "delivered_at", "attachments", "follow_up")
 
 
 def message_body(args: argparse.Namespace) -> dict:
@@ -27,9 +27,21 @@ def message_body(args: argparse.Namespace) -> dict:
 
 
 def sent_text(message: dict, run_id: int) -> str:
-    """What ``send`` says of the message the hub took for run ``run_id``: sent, or queued in a run resuming it."""
+    """What ``send`` says of the message the hub took for run ``run_id``: sent, queued in a run resuming it, or
+    in the follow-up of a run that ended, reopened in its session or started fresh."""
     sent = attach_cli.describe(message.get("attachments"))
     files_said = f" with {sent}" if sent else ""
+    follow_up = message.get("follow_up")
+    if follow_up and follow_up["outcome"] == "reopened":
+        return (
+            f"Run #{run_id} had ended: follow-up run #{message['run_id']} reopened in its session on "
+            f"{follow_up['worker']}, and its agent gets message #{message['id']}{files_said}."
+        )
+    if follow_up:
+        return (
+            f"Run #{run_id} had ended: follow-up run #{message['run_id']} started fresh: {follow_up['reason']}. "
+            f"Its agent gets the run's evidence and message #{message['id']}{files_said}."
+        )
     if message["run_id"] != run_id:
         return (
             f"Run #{run_id} was parked: the reply queued run #{message['run_id']}, which resumes it in its session "

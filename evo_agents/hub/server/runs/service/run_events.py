@@ -5,6 +5,7 @@ UnitOfWork."""
 from __future__ import annotations
 
 import logging
+import time
 from collections.abc import AsyncIterator, Awaitable, Callable
 
 from fastapi import HTTPException
@@ -26,6 +27,7 @@ from evo_agents.hub.server.runs.models.run_events import (
     STREAM_BATCH,
     EventIn,
     EventsAck,
+    FollowUpRefused,
     Inbox,
     InboxMessage,
     Message,
@@ -36,6 +38,7 @@ from evo_agents.hub.server.runs.models.run_events import (
     RunFull,
 )
 from evo_agents.hub.server.runs.repository import run_events as repository
+from evo_agents.hub.server.runs.service import follow_ups
 from evo_agents.hub.server.runs.service.audits import audit_run, run_target
 from evo_agents.hub.server.runs.service.controls import owned_run, web_only_steering
 from evo_agents.hub.server.runs.service.views import readable_run
@@ -44,6 +47,23 @@ from evo_agents.hub.server.security import Principal, still_live
 log = logging.getLogger("evo_agents.hub.server.run_events")
 
 RecordTools = Callable[[AsyncConnection, int], Awaitable[object]]  # tool_stats.record, which the route passes
+
+# A tool call of a chat run's agent changes what its thread says it does (``chat_runs.activity``): the hub wakes the
+# chat's streams on one at most once each CALL_WAKE_SECONDS a run, in this process, as often as a stream polls.
+CALL_WAKE_SECONDS = 5.0
+_CALL_WAKES: dict[int, float] = {}  # run id: when its chat was last woken for a tool call (time.monotonic)
+_CALL_WAKES_MAX = 4096  # runs kept; past it, those woken longer ago than CALL_WAKE_SECONDS go
+
+
+def _call_wake_due(run_id: int, now: float) -> bool:
+    """Whether a tool call of run ``run_id`` at ``now`` wakes its chat, noted as done when it does."""
+    if now - _CALL_WAKES.get(run_id, float("-inf")) < CALL_WAKE_SECONDS:
+        return False
+    if len(_CALL_WAKES) >= _CALL_WAKES_MAX:
+        for stale in [key for key, at in _CALL_WAKES.items() if now - at >= CALL_WAKE_SECONDS]:
+            del _CALL_WAKES[stale]
+    _CALL_WAKES[run_id] = now
+    return True
 
 
 # The worker's side
@@ -113,6 +133,8 @@ async def store_events(
         await spend_store.record_safely(conn, run_id)
     if any(event.kind == "system" and chat_runs.SETUP_FIELD in event.body for event in fresh):
         await wake_run_chat(conn, run_id)  # a step of a chat run's setup: its thread shows it (chat_progress)
+    elif any(event.kind == "tool_call" for event in fresh) and _call_wake_due(run_id, time.monotonic()):
+        await wake_run_chat(conn, run_id)  # what a chat run's agent does now: its thread shows it (chat_progress)
     await notify_events(conn, run_id)
     cut = sum(1 for row in rows if row["truncated"])
     log.debug("run events stored", extra={"run_id": run_id, "stored": len(fresh), "truncated": cut})
@@ -249,11 +271,13 @@ async def _check_messageable(conn: AsyncConnection, run_id: int, state: str, kin
         raise HTTPException(409, f"run {run_id}: you ended its chat, and the run ends done once its worker hears of it")
 
 
-async def _leave(conn: AsyncConnection, user: Principal, run_id: int, body: MessageIn, resumes: bool):
-    """Leave the message in the inbox of run ``run_id``, or of the run that resumes it; (inbox run, id, created_at,
-    seq, files)."""
+async def _leave(
+    conn: AsyncConnection, user: Principal, run_id: int, body: MessageIn, resumes: bool, follow_up: int | None = None
+):
+    """Leave the message in the inbox of run ``run_id``, of the run that resumes it, or of its follow-up
+    ``follow_up``; (inbox run, id, created_at, seq, files)."""
     files = await attachment_store.take(conn, body.attachment_ids, user.user_id, run_id=run_id)
-    inbox_run = run_id
+    inbox_run = run_id if follow_up is None else follow_up
     if resumes:
         # it moves runs through this module
         from evo_agents.hub.server.decisions.service.resume import resume_parked
@@ -271,20 +295,33 @@ async def send_message(
     engine: AsyncEngine, user: Principal, project: str, run_id: int, body: MessageIn
 ) -> Message | RunFull:
     """Leave a message for the run's agent in its inbox; a reply to a parked author run queues the run that resumes
-    it, whose inbox takes the message."""
+    it, and one to a plan, step or author run that ended done or failed queues its follow-up (``follow_ups``), whose
+    inbox takes the message."""
     async with UnitOfWork(engine) as conn:
         access, row = await owned_run(conn, user, project, run_id, "send a message to")
         state, plan_id, key, kind = row[2], row[3], row[4], row[11]
         resumes = kind in ("author", "chat") and state == "parked"
-        await _check_messageable(conn, run_id, state, kind, resumes)
+        follows = follow_ups.follows_up(kind, state)
+        if not follows:
+            await _check_messageable(conn, run_id, state, kind, resumes)
         await web_only_steering(conn, user, run_id, "send its agent a message", "send it from the web", "sent")
-        _, last_seq = await repository.progress(conn, run_id)
-        if last_seq >= runs.MAX_RUN_EVENTS:
-            message = RUN_FULL.format(id=run_id, count=last_seq, limit=runs.MAX_RUN_EVENTS)
-            return RunFull(message, [{"limit": "events_per_run"}])
-        inbox_run, message_id, created_at, seq, files = await _leave(conn, user, run_id, body, resumes)
+        followed = None
+        if follows:
+            answer = await follow_ups.follow_up(conn, run_id, kind, state)
+            if isinstance(answer, FollowUpRefused):
+                return answer
+            followed = answer
+        else:
+            _, last_seq = await repository.progress(conn, run_id)
+            if last_seq >= runs.MAX_RUN_EVENTS:
+                message = RUN_FULL.format(id=run_id, count=last_seq, limit=runs.MAX_RUN_EVENTS)
+                return RunFull(message, [{"limit": "events_per_run"}])
+        follow_up_id = None if followed is None else followed[0]
+        inbox_run, message_id, created_at, seq, files = await _leave(conn, user, run_id, body, resumes, follow_up_id)
         target = f"{run_target(project, plan_id, key, run_id)} message:{message_id}"
-        if inbox_run != run_id:
+        if follow_up_id is not None:
+            target += f" followed up as run:{inbox_run}"
+        elif inbox_run != run_id:
             target += f" resumed as run:{inbox_run}"
         await audit_run(conn, user, access, audit.RUN_MESSAGE, target)
     log.info(
@@ -300,6 +337,7 @@ async def send_message(
         created_at=created_at,
         delivered_at=None,
         attachments=files,
+        follow_up=None if followed is None else followed[1],
     )
 
 

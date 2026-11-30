@@ -1,4 +1,6 @@
-import type { AccountUsage } from "./queries";
+import type { components } from "@/lib/api/schema";
+
+type AccountUsage = components["schemas"]["AccountUsage"];
 
 /**
  * An account's usage limits as the Accounts page draws them (docs/credentials.md, section "Accounts"): one window per

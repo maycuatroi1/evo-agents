@@ -105,6 +105,14 @@ RESUME_PROMPT = (
     "decision, the option chosen and the member's words), or both. Go on from where you stopped, and end your turn "
     "with your message to the member, as before."
 )
+# And when it goes on as the next attempt of an author run the hub lost mid-turn (its worker stopped extending the lease).
+LOST_PROMPT = (
+    "Your turn was cut off: the hub lost author run #{lost} while you worked, and it goes on now as run #{id}, in the "
+    "same session and the same worktrees; EVO_RUN_ID names the new run, and the commands of `evo-agents worker` use "
+    f"it. Read the plan as the hub holds it now with `{READ_COMMAND}`, since you may already have put a version, and "
+    "check the worktrees to see how far your work went. Then go on from where you stopped, and end your turn with "
+    "your message to the member, as before."
+)
 ASK_COMMAND = "evo-agents worker ask"  # the agent's command that asks the member a decision
 ASK_CATEGORIES = ("scope", "architecture")  # the categories of runs.DECISION_CATEGORIES an author run asks in
 

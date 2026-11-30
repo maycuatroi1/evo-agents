@@ -1,6 +1,6 @@
 "use client";
 
-import { Ban, MessageSquareReply, ShieldAlert } from "lucide-react";
+import { Ban, CircleAlert, CircleCheck, MessageSquareReply, ShieldAlert } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useId } from "react";
 
@@ -15,9 +15,26 @@ import { useOpenThread } from "./open-thread";
 
 const CARD = "flex w-full max-w-[46rem] min-w-0 flex-col gap-2 rounded-md border bg-card px-3 py-2.5 shadow-raised";
 
-/** A sub-task's state: its run's as a run's pill, refused or failed before a run in `danger`, anything else as written. */
-export function AskStatus({ status }: { status: string }) {
+/**
+ * A sub-task's state: its run's as a run's pill, refused or failed before a run in `danger`, anything else as written.
+ * A done run whose agent recorded an outcome against its brief (`evo-agents worker agent answer`) shows Met or Not met
+ * beside it; any other state of the run wins, and a done run that recorded none shows as before.
+ */
+export function AskStatus({ status, outcome = null }: { status: string; outcome?: WorkAsk["outcome"] }) {
   const t = useTranslations("chats.work.ask");
+  if (status === "done" && outcome) {
+    return (
+      <span className="inline-flex flex-wrap items-center gap-1">
+        <StatusBadge kind="run" status="done" data-testid="work-ask-status" />
+        <StatusPill
+          look={outcome === "met" ? { tone: "success", icon: CircleCheck } : { tone: "attention", icon: CircleAlert }}
+          label={t(outcome === "met" ? "met" : "notMet")}
+          data-outcome={outcome}
+          data-testid="work-ask-outcome"
+        />
+      </span>
+    );
+  }
   if (status in STATUS_LOOKS.run) return <StatusBadge kind="run" status={status as RunStatus} data-testid="work-ask-status" />;
   if (status === "refused" || status === "error") {
     return <StatusPill look={{ tone: "danger", icon: Ban }} label={t(status)} data-status={status} data-testid="work-ask-status" />;
@@ -41,7 +58,7 @@ export function WorkAskCard({ ask, answer, chat }: { ask: WorkAsk; answer: Group
         <h3 id={`${id}-title`} className="min-w-0 flex-1 text-sm font-medium [overflow-wrap:anywhere]">
           {ask.agent ? t(ask.kind, { from: ask.from_agent, to: ask.agent }) : t("refusedTitle", { from: ask.from_agent })}
         </h3>
-        <AskStatus status={ask.status} />
+        <AskStatus status={ask.status} outcome={ask.outcome} />
       </div>
       {ask.brief ? (
         <p className="text-[13px] leading-[18px] [overflow-wrap:anywhere]" data-testid="work-ask-brief">
@@ -53,6 +70,12 @@ export function WorkAskCard({ ask, answer, chat }: { ask: WorkAsk; answer: Group
         <span className="text-muted-foreground">{t("answer")} </span>
         {answer ? plainMentions(preview(answer.body), chatMentionMarks(chat)) : <span className="text-fg-subtle italic">{ask.status === "done" ? t("inThread") : t("noAnswer")}</span>}
       </p>
+      {ask.status === "done" && ask.outcome === "not_met" && ask.left ? (
+        <p className="text-[13px] leading-[18px] [overflow-wrap:anywhere]" data-testid="work-ask-left">
+          <span className="text-muted-foreground">{t("left")} </span>
+          {ask.left}
+        </p>
+      ) : null}
       {root !== null && openThread ? (
         <Button type="button" variant="outline" size="sm" className="w-fit" onClick={() => openThread(root)} data-testid="work-ask-open">
           <MessageSquareReply aria-hidden="true" />

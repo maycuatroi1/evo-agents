@@ -290,12 +290,15 @@ async def _reaction_event(conn, chat_id: int, kind: str, message_id: int, emoji:
     )
 
 
-async def status_reaction(conn: AsyncConnection, *, message_id: int, profile_id: int, state: str) -> str | None:
+async def status_reaction(
+    conn: AsyncConnection, *, message_id: int, profile_id: int, state: str, lost: bool = False
+) -> str | None:
     """Mark message ``message_id`` with the reaction of agent ``profile_id`` for a run of it that moved to ``state``,
     by rule (``chats.status_reaction``): the eyes when a worker claimed it (leased), a check mark when it is done, a
-    cross when it failed or was cancelled, the check mark and the cross taking the eyes off. The emoji put, or None
-    when the state puts none or it was there already. No model is asked anything."""
-    found = chats.status_reaction(state)
+    cross when it failed, a stop sign when it was cancelled, each taking the eyes off; a run ``lost`` on its last
+    attempt only takes them off. The emoji put, or None when the state puts none or it was there already. No model is
+    asked anything."""
+    found = chats.status_reaction(state, lost=lost)
     if found is None:
         return None
     emoji, taken_off = found
@@ -304,5 +307,7 @@ async def status_reaction(conn: AsyncConnection, *, message_id: int, profile_id:
     by = agent_author((await profiles_by_id(conn, [profile_id]))[profile_id])
     for old in taken_off:
         await take_reaction(conn, chat_id, message_id, old, by, profile_id=profile_id)
+    if emoji is None:
+        return None
     put = await put_reaction(conn, chat_id, message_id, emoji, by, profile_id=profile_id)
     return emoji if put else None

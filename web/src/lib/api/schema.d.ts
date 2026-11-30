@@ -1342,7 +1342,9 @@ export interface paths {
         put?: never;
         /**
          * Call Tool
-         * @description One kg_* tool of ``evo-agents kg serve``, answered from the project's latest successful build.
+         * @description One kg_* tool of ``evo-agents kg serve``, answered from the project's latest successful build, with the time
+         *     each phase of it took in its structuredContent (``timing_ms``) and the Server-Timing header
+         *     (``evo_agents.kg.call_timing``).
          */
         post: operations["call_tool_v1_kg__project__tools__tool__post"];
         delete?: never;
@@ -4063,6 +4065,46 @@ export interface paths {
         get: operations["count_notifications_v1_me_notifications_count_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/notifications/attention": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Attention Notifications
+         * @description How many decisions need the caller now: those that block a run, and those opened after ``since``.
+         */
+        get: operations["attention_notifications_v1_me_notifications_attention_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/notifications/unread": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Unread Notifications
+         * @description Mark notifications of the caller read before unread again, so they stand out in the Inbox and the bell.
+         */
+        post: operations["unread_notifications_v1_me_notifications_unread_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -9645,6 +9687,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/capacity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My Capacity
+         * @description The room the caller's model accounts have left, by pool, from the usage the hub stored; the accounts the caller
+         *     owns and those shared with them, never a name.
+         */
+        get: operations["my_capacity_v1_me_capacity_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/worker/runs/{run_id}/rate-limit": {
         parameters: {
             query?: never;
@@ -10532,6 +10595,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/projects/{project}/runs/{run_id}/crew": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Show Crew
+         * @description Who asked this run, the runs it asked with their outcome, its trace and the Orchestrator's open threads about
+         *     it. Read lazily by the run page, apart from the run itself.
+         */
+        get: operations["show_crew_v1_projects__project__runs__run_id__crew_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/projects/{project}/agent-types": {
         parameters: {
             query?: never;
@@ -10740,7 +10824,7 @@ export interface paths {
         put?: never;
         /**
          * Wait
-         * @description Wait, in a plan run this worker holds, for a time or an event of the hub: a decision of category wait the hub
+         * @description Wait, in a plan or chat run this worker holds, for a time or an event of the hub: a decision of category wait the hub
          *     answers when either comes.
          */
         post: operations["wait_v1_worker_runs__run_id__waits_post"];
@@ -11301,6 +11385,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/chats/{chat_id}/runs/{run_id}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Retry Turn
+         * @description Run a turn of an agent that failed or was lost again, on exactly the message that woke it, for the person
+         *     whose message that was (``chats.service.retries``).
+         */
+        post: operations["retry_turn_v1_chats__chat_id__runs__run_id__retry_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/chats/{chat_id}/messages/{message_id}/reactions": {
         parameters: {
             query?: never;
@@ -11616,6 +11721,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/chats/{chat_id}/cron-offers/{offer_id}/create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept Offer
+         * @description Create the offered cron job exactly as the card shows it, owned by the caller.
+         */
+        post: operations["accept_offer_v1_chats__chat_id__cron_offers__offer_id__create_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/chats/{chat_id}/cron-offers/{offer_id}/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dismiss Offer
+         * @description Close the offer: dismissed, or linked to the job the caller made from it through the job dialog.
+         */
+        post: operations["dismiss_offer_v1_chats__chat_id__cron_offers__offer_id__dismiss_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/chats/{chat_id}/events": {
         parameters: {
             query?: never;
@@ -11797,6 +11942,27 @@ export interface paths {
          * @description Ask agent ``handle`` of another project, in a chat run this worker holds (see the module's docstring).
          */
         post: operations["ask_v1_worker_runs__run_id__agent_asks_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/worker/runs/{run_id}/agent/answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answer
+         * @description Record the outcome (met or not_met, with what is left) of the work an ask, a mention or a reassignment handed
+         *     the session of a chat run this worker holds, before its final answer; 409 for a session no agent handed work.
+         */
+        post: operations["answer_v1_worker_runs__run_id__agent_answer_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -12209,6 +12375,26 @@ export interface paths {
          *     coordinator.
          */
         post: operations["set_work_route_v1_worker_runs__run_id__work_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/worker/runs/{run_id}/cron-jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create From Run
+         * @description The agent of this chat run makes a cron job of kind agent in its chat, or offers it in its thread.
+         */
+        post: operations["create_from_run_v1_worker_runs__run_id__cron_jobs_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -15751,6 +15937,20 @@ export interface components {
              */
             created: boolean;
         };
+        /** AgentAnswerIn */
+        AgentAnswerIn: {
+            /**
+             * Outcome
+             * @description met or not_met: whether the work handed reached what it asked
+             * @enum {string}
+             */
+            outcome: "met" | "not_met";
+            /**
+             * Left
+             * @description what is still to do when it is not met (a merge, a credential, a person's answer)
+             */
+            left?: string | null;
+        };
         /** AgentAnswerWait */
         AgentAnswerWait: {
             /**
@@ -15785,6 +15985,21 @@ export interface components {
              * @description when the agent's run last wrote an event
              */
             last_activity_at: string | null;
+        };
+        /** AgentAnswered */
+        AgentAnswered: {
+            /**
+             * Run Id
+             * @description the run the work was handed to, which holds the outcome
+             */
+            run_id: number;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "met" | "not_met";
+            /** Left */
+            left: string | null;
         };
         /** AgentAskIn */
         AgentAskIn: {
@@ -16714,6 +16929,14 @@ export interface components {
             size: number;
             /** Sha256 */
             sha256: string;
+        };
+        /** Attention */
+        Attention: {
+            /**
+             * Count
+             * @description decisions that block a run (waiting or parked for the answer) or were opened after `since`: the number the tab title, the favicon and the app badge show
+             */
+            count: number;
         };
         /** AudienceChange */
         AudienceChange: {
@@ -19595,6 +19818,70 @@ export interface components {
             /** Reason */
             reason: string;
         };
+        /** Capacity */
+        Capacity: {
+            /**
+             * Pools
+             * @description by provider; none for a caller with no model account
+             */
+            pools: components["schemas"]["CapacityPool"][];
+        };
+        /**
+         * CapacityPool
+         * @description The accounts of one provider that the caller may lease: their own and those shared with them.
+         */
+        CapacityPool: {
+            /**
+             * Id
+             * @description the pool: env:<variable> for a secret, gateway:<provider> for a provider account
+             */
+            id: string;
+            /**
+             * Provider
+             * @description who it signs in to: claude, anthropic, openai, or the catalog id of a gateway
+             */
+            provider: string;
+            /**
+             * Accounts
+             * @description the accounts of the pool the caller may lease, paused ones apart
+             */
+            accounts: number;
+            /**
+             * Ready
+             * @description those a run may take now
+             */
+            ready: number;
+            /**
+             * Cooling
+             * @description those cooling down after a usage limit, or needing a new sign-in
+             */
+            cooling: number;
+            /** @description the five-hour window of the account with the most room */
+            session: components["schemas"]["CapacityWindow"] | null;
+            /** @description the seven-day window of the same account */
+            weekly: components["schemas"]["CapacityWindow"] | null;
+            /**
+             * Reported At
+             * @description when that account's usage was stored; null before any
+             */
+            reported_at: string | null;
+        };
+        /**
+         * CapacityWindow
+         * @description One usage window of the account with the most room in a pool.
+         */
+        CapacityWindow: {
+            /**
+             * Percent
+             * @description whole percent of the window used now, 0 to 100; 0 once its reset has passed
+             */
+            percent: number;
+            /**
+             * Resets At
+             * @description when it resets; null when none is said or it has passed
+             */
+            resets_at: string | null;
+        };
         /** CatalogProvider */
         CatalogProvider: {
             /** Id */
@@ -20401,6 +20688,24 @@ export interface components {
              */
             image_url: string | null;
         };
+        /**
+         * ChatActivity
+         * @description What the agent of a chat run does now, said by rule from its latest tool call (``chat_runs.activity``), with no
+         *     model asked anything.
+         */
+        ChatActivity: {
+            /**
+             * Intent
+             * @description explore: reads or searches; edit: changes files; test: runs tests; check: runs a linter or a type checker; git; github: runs gh; hub: runs a hub command; run: runs another command; delegate: hands work to a subagent; think; tool: calls another tool
+             * @enum {string}
+             */
+            intent: "explore" | "edit" | "test" | "check" | "git" | "github" | "hub" | "run" | "delegate" | "think" | "tool";
+            /**
+             * Object
+             * @description what it works on: a file's name, the command it runs, the tool it calls; clipped
+             */
+            object?: string | null;
+        };
         /** ChatAgent */
         ChatAgent: {
             /** Handle */
@@ -20857,10 +21162,10 @@ export interface components {
             handle: string;
             /**
              * Step
-             * @description waiting: for its worker; claimed: by its worker; checking: access to the run's repos; opening: a repo; starting: the agent; working: the agent; inbox: the message waits for the agent's next turn
+             * @description waiting: for its worker; claimed: by its worker; checking: access to the run's repos; opening: a repo; starting: the agent; resuming: the agent's worker restarted, and it goes on in its session; working: the agent; inbox: the message waits for the agent's next turn
              * @enum {string}
              */
-            step: "waiting" | "claimed" | "checking" | "opening" | "starting" | "working" | "inbox";
+            step: "waiting" | "claimed" | "checking" | "opening" | "starting" | "resuming" | "working" | "inbox";
             /**
              * Worker
              * @description the worker the run waits for or runs on
@@ -20877,6 +21182,18 @@ export interface components {
              * @description when the step began
              */
             since: string;
+            /**
+             * Last Event At
+             * @description when the run last wrote an event; null before its first (runs.QUIET_MINUTES)
+             */
+            last_event_at?: string | null;
+            /**
+             * Started At
+             * @description when its agent started; null before
+             */
+            started_at?: string | null;
+            /** @description what its agent does now, from its latest tool call; null before its first, or at no step working */
+            activity?: components["schemas"]["ChatActivity"] | null;
         };
         /** ChatPull */
         ChatPull: {
@@ -21083,6 +21400,50 @@ export interface components {
             last_message: components["schemas"]["ChatLastMessage"] | null;
             /** @description of a work chat (kind work): its trace's system, title, status and what it waits for */
             work?: components["schemas"]["WorkBrief"] | null;
+        };
+        /**
+         * ChatTurn
+         * @description One turn of an agent in a chat: the chat run that wrote a message, or that the hub's message says failed, was
+         *     lost or was stopped (``chats.service.turns``).
+         */
+        ChatTurn: {
+            /** Run Id */
+            run_id: number;
+            /**
+             * Handle
+             * @description the agent's, @ left out
+             */
+            handle: string;
+            /**
+             * State
+             * @description the run's; lost also for a run the hub lost on its last attempt
+             * @enum {string}
+             */
+            state: "queued" | "leased" | "running" | "interactive" | "verifying" | "waiting" | "review" | "parked" | "done" | "failed" | "lost" | "cancelled";
+            /**
+             * Started At
+             * @description when its agent started; null when it never did
+             */
+            started_at: string | null;
+            /** Finished At */
+            finished_at: string | null;
+            /**
+             * Calls
+             * @description its tool calls, counted when it ended; 0 before
+             */
+            calls: number;
+            /**
+             * Errors
+             * @description those of its tool calls that failed
+             */
+            errors: number;
+            /** @description what it changed in its repos; null when it changed nothing */
+            diffstat: components["schemas"]["Diffstat"] | null;
+            /**
+             * Error
+             * @description why it failed, the first line, clipped; null unless it failed
+             */
+            error?: string | null;
         };
         /** Checked */
         Checked: {
@@ -21853,6 +22214,131 @@ export interface components {
              */
             repos?: components["schemas"]["RunRepoSource"][];
         };
+        /** CrewAsked */
+        CrewAsked: {
+            /** Run Id */
+            run_id: number;
+            /**
+             * Project
+             * @description the project the run belongs to
+             */
+            project: string;
+            /**
+             * Agent
+             * @description the handle of its agent; null for a run with no agent profile
+             */
+            agent: string | null;
+            /**
+             * Goal
+             * @description the goal of its brief; null for none, and when its project's content is withheld
+             */
+            goal: string | null;
+            /** State */
+            state: string;
+            /**
+             * At
+             * Format: date-time
+             * @description when it was queued
+             */
+            at: string;
+            /**
+             * Needs Person
+             * @description a decision of it that asks a person is open
+             */
+            needs_person: boolean;
+            /**
+             * Content Withheld
+             * @description its project has no grant of the caller, or its label is above what the project of this run lets in: its goal and what is left are left out, its agent, state and outcome stay
+             */
+            content_withheld: boolean;
+            /**
+             * Outcome
+             * @description what its agent recorded (agent answer --outcome); null for none
+             */
+            outcome: ("met" | "not_met") | null;
+            /**
+             * Left
+             * @description what it named as still to do; null for nothing, and when withheld
+             */
+            left: string | null;
+        };
+        /** CrewRun */
+        CrewRun: {
+            /** Run Id */
+            run_id: number;
+            /**
+             * Project
+             * @description the project the run belongs to
+             */
+            project: string;
+            /**
+             * Agent
+             * @description the handle of its agent; null for a run with no agent profile
+             */
+            agent: string | null;
+            /**
+             * Goal
+             * @description the goal of its brief; null for none, and when its project's content is withheld
+             */
+            goal: string | null;
+            /** State */
+            state: string;
+            /**
+             * At
+             * Format: date-time
+             * @description when it was queued
+             */
+            at: string;
+            /**
+             * Needs Person
+             * @description a decision of it that asks a person is open
+             */
+            needs_person: boolean;
+            /**
+             * Content Withheld
+             * @description its project has no grant of the caller, or its label is above what the project of this run lets in: its goal and what is left are left out, its agent, state and outcome stay
+             */
+            content_withheld: boolean;
+        };
+        /** CrewThread */
+        CrewThread: {
+            /** Id */
+            id: number;
+            /** Rule */
+            rule: string;
+            /**
+             * Question
+             * @description what the thread is about
+             */
+            question: string;
+            /** Chat Id */
+            chat_id: number | null;
+            /**
+             * Root Id
+             * @description the first message of the thread
+             */
+            root_id: number | null;
+        };
+        /** CrewTrace */
+        CrewTrace: {
+            /** Id */
+            id: number;
+            /**
+             * System
+             * @description the slug of the system whose trace it is
+             */
+            system: string;
+            /**
+             * Project
+             * @description the project of that system
+             */
+            project: string;
+            /**
+             * Work Chat Id
+             * @description the work chat of the trace when the caller reads it
+             */
+            work_chat_id: number | null;
+        };
         /** CrmContact */
         CrmContact: {
             /**
@@ -22009,6 +22495,143 @@ export interface components {
              */
             happened_at: string;
         };
+        /**
+         * CronCard
+         * @description The card of a cron job an agent made or offered, under the hub's message in the thread.
+         */
+        CronCard: {
+            /** Offer Id */
+            offer_id: number;
+            /**
+             * State
+             * @description open: proposed, waiting for Create; created: the job exists; dismissed; expired: open past expires_at
+             * @enum {string}
+             */
+            state: "open" | "created" | "dismissed" | "expired";
+            /** Project */
+            project: string;
+            /** Name */
+            name: string;
+            /** Cron */
+            cron: string;
+            /** Timezone */
+            timezone: string;
+            /**
+             * Prompt
+             * @description the prompt as the agent wrote it, shown verbatim; an offer never changes
+             */
+            prompt: string;
+            /**
+             * Agent
+             * @description the handle of the agent the job messages
+             */
+            agent: string | null;
+            /**
+             * Job
+             * @description the job exists still (created and not deleted since)
+             */
+            job: boolean;
+            /**
+             * Owner
+             * @description the job's owner, whose grant its runs use; null before it exists
+             */
+            owner: string | null;
+            /**
+             * Paused
+             * @description the job is paused
+             */
+            paused: boolean;
+            /**
+             * Revision
+             * @description the job's revision; null before it exists
+             */
+            revision: number | null;
+            /**
+             * Next Fires
+             * @description the next three fires in UTC; empty for a paused job
+             */
+            next_fires: string[];
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /**
+             * Decided By
+             * @description who pressed Create or Dismiss; null for a job made at once
+             */
+            decided_by: string | null;
+            /**
+             * Can Create
+             * @description an open offer the reader may turn into the job: a writer of the project
+             */
+            can_create: boolean;
+            /**
+             * Can Manage
+             * @description the reader may pause, edit or delete the job
+             */
+            can_manage: boolean;
+        };
+        /**
+         * CronCreateIn
+         * @description The job an agent asks for, of kind agent: the agent is the run's own, its threads go in the run's chat.
+         */
+        CronCreateIn: {
+            /**
+             * Name
+             * @description the job's name in the project
+             */
+            name: string;
+            /**
+             * Cron
+             * @description five fields: minute, hour, day of month, month, day
+             */
+            cron: string;
+            /**
+             * Timezone
+             * @description the IANA time zone its cron reads in
+             * @default UTC
+             */
+            timezone: string;
+            /**
+             * Prompt
+             * @description what the agent is told at each fire
+             */
+            prompt: string;
+        };
+        /**
+         * CronCreated
+         * @description What the agent's request did: the job made at once (``created``) or offered in the thread (``open``).
+         */
+        CronCreated: {
+            /**
+             * State
+             * @description created: the job exists, owned by the run's dispatcher; open: an offer waits in the thread for a writer to press Create
+             * @enum {string}
+             */
+            state: "created" | "open";
+            /** Offer Id */
+            offer_id: number;
+            /** Project */
+            project: string;
+            /** Name */
+            name: string;
+            /**
+             * Message Id
+             * @description the card's message in the thread
+             */
+            message_id: number | null;
+            /**
+             * Next Fires
+             * @description the next three fires, in UTC
+             */
+            next_fires: string[];
+            /**
+             * Expires At
+             * @description when an open offer lapses; null once created
+             */
+            expires_at: string | null;
+        };
         /** CronFireOut */
         CronFireOut: {
             /** Id */
@@ -22031,9 +22654,9 @@ export interface components {
             actor: string | null;
             /**
              * Outcome
-             * @description started a run; busy: the run of a fire before was still queued or running; missed: the hub was down at its minute; refused, with the reason; null until the hub handled it
+             * @description started a run; busy: the run of a fire before was still queued or running; missed: the hub was down at its minute; refused, with the reason; quiet: its run ended with NO_REPLY and posted nothing; null until the hub handled it
              */
-            outcome: ("started" | "busy" | "missed" | "refused") | null;
+            outcome: ("started" | "busy" | "missed" | "refused" | "quiet") | null;
             /** Reason */
             reason: string | null;
             /**
@@ -22362,6 +22985,14 @@ export interface components {
              * @description false when the hub held exactly this: no revision was added
              */
             changed: boolean;
+        };
+        /** CronOfferDismiss */
+        CronOfferDismiss: {
+            /**
+             * Job
+             * @description the job the reader made from the offer through Edit instead, which the card then links to
+             */
+            job?: string | null;
         };
         /** CrossRead */
         CrossRead: {
@@ -25685,6 +26316,30 @@ export interface components {
              */
             reason: string;
         };
+        /** FollowUp */
+        FollowUp: {
+            /**
+             * Outcome
+             * @description reopened: the follow-up goes on in the old run's session and worktrees on its worker; fresh: on any fitting worker, in a new session, with the old run's summary and evidence; refused (in the detail of a 409): there is nothing to go on from
+             * @enum {string}
+             */
+            outcome: "reopened" | "fresh" | "refused";
+            /**
+             * Reason
+             * @description why it goes on so, or why not
+             */
+            reason: string;
+            /**
+             * Of Run Id
+             * @description the finished run the message went to
+             */
+            of_run_id: number;
+            /**
+             * Worker
+             * @description the worker a reopened follow-up is pinned to; null otherwise
+             */
+            worker?: string | null;
+        };
         /** Found */
         Found: {
             /**
@@ -26254,6 +26909,10 @@ export interface components {
             repeats?: number | null;
             /** @description the work card of a trace of an agent system, on the hub's message that carries it in the trace's root thread; a message_changed event says it changed. Null on every other message */
             work?: components["schemas"]["WorkCard"] | null;
+            /** @description the cron job an agent of the thread made or offered, on the hub's message that carries it; a message_changed event says it changed. Null on every other message */
+            cron?: components["schemas"]["CronCard"] | null;
+            /** @description the turn of a chat run, as the reader may read the run: on the last message the run wrote in the chat, and on the hub's message that says it failed, was lost or was stopped (the thread draws that message as one line). Null on every other message, and in what the worker's and plugins' routes answer */
+            turn?: components["schemas"]["ChatTurn"] | null;
         };
         /** GroupSample */
         GroupSample: {
@@ -29950,8 +30609,8 @@ export interface components {
         };
         /**
          * LostAttempt
-         * @description The attempt before a plan run that the hub lost on the worker claiming the run, whose agent's session the run
-         *     may go on in.
+         * @description The attempt before a plan, chat, author or step run that the hub lost on the worker claiming the run, whose
+         *     agent's session the run may go on in.
          */
         LostAttempt: {
             /**
@@ -31690,7 +32349,7 @@ export interface components {
             id: number;
             /**
              * Run Id
-             * @description the run whose inbox took it: the run messaged, or the run that resumes a parked author run
+             * @description the run whose inbox took it: the run messaged, the run that resumes a parked author run, or the follow-up of a run that ended done or failed
              */
             run_id: number;
             /**
@@ -31717,6 +32376,8 @@ export interface components {
              * @description the files it carries
              */
             attachments?: components["schemas"]["Attachment"][];
+            /** @description how the follow-up a message to a finished run queued goes on; null for any other message */
+            follow_up?: components["schemas"]["FollowUp"] | null;
         };
         /** MessageIn */
         MessageIn: {
@@ -34322,6 +34983,11 @@ export interface components {
             /** Model */
             model: string | null;
             /**
+             * Model Used
+             * @description the model its runtime ran it on, as its worker reported it
+             */
+            model_used?: string | null;
+            /**
              * Steps Total
              * @description the steps of a plan run's plan; null for a run of one step
              */
@@ -34375,6 +35041,11 @@ export interface components {
              * @description the last sign of life of a local run's session
              */
             last_activity_at?: string | null;
+            /**
+             * Last Event At
+             * @description when the run last wrote an event; with none for runs.QUIET_MINUTES a live run is quiet
+             */
+            last_event_at?: string | null;
         };
         /**
          * Pacing
@@ -35572,6 +36243,10 @@ export interface components {
             repeats?: number | null;
             /** @description the work card of a trace of an agent system, on the hub's message that carries it in the trace's root thread; a message_changed event says it changed. Null on every other message */
             work?: components["schemas"]["WorkCard"] | null;
+            /** @description the cron job an agent of the thread made or offered, on the hub's message that carries it; a message_changed event says it changed. Null on every other message */
+            cron?: components["schemas"]["CronCard"] | null;
+            /** @description the turn of a chat run, as the reader may read the run: on the last message the run wrote in the chat, and on the hub's message that says it failed, was lost or was stopped (the thread draws that message as one line). Null on every other message, and in what the worker's and plugins' routes answer */
+            turn?: components["schemas"]["ChatTurn"] | null;
             /**
              * Thread
              * @description the first message of its thread, its own id when it starts one: what reply_to and ?thread= take
@@ -42231,9 +42906,19 @@ export interface components {
             parent_run_id: number | null;
             /**
              * Resume Of Run Id
-             * @description the parked plan run this one goes on from, in its session
+             * @description the run this one goes on from: a parked run it resumes in its session, or a finished run it is the follow-up of
              */
             resume_of_run_id: number | null;
+            /**
+             * Follow Up
+             * @description a follow-up of a finished run (resume_of_run_id): reopened, on its worker in its session and worktrees, or fresh, on any fitting worker in a new session; null for any other run
+             */
+            follow_up?: ("reopened" | "fresh") | null;
+            /**
+             * Follow Up Run Id
+             * @description the latest follow-up a message to this finished run queued; null for none
+             */
+            follow_up_run_id?: number | null;
             /**
              * Spawned By Run Id
              * @description the chat run whose agent asked the agent of this one, of another project (worker agent ask); null for a run no agent asked that way
@@ -42460,6 +43145,11 @@ export interface components {
              * @description the last time a local run's session said anything; null for any other run
              */
             last_activity_at?: string | null;
+            /**
+             * Last Event At
+             * @description when the run last wrote an event, its worker's or a move of its state; null before its first and for a run that ended before the hub kept it. A run running, leased or verifying with none for runs.QUIET_MINUTES is quiet
+             */
+            last_event_at?: string | null;
             /**
              * Principal
              * @description the login of the person the run acts for, whose autonomy bounds it (plan autonomy-levels); null for a local run and one queued before the hub knew principals
@@ -42840,6 +43530,23 @@ export interface components {
              * @default false
              */
             renew: boolean;
+        };
+        /** RunCrew */
+        RunCrew: {
+            /** @description the run that asked this one; null for none */
+            asked_by: components["schemas"]["CrewRun"] | null;
+            /**
+             * Asked
+             * @description the runs this one asked, the oldest first
+             */
+            asked: components["schemas"]["CrewAsked"][];
+            /** @description the trace this run is a span of, when the caller reads it */
+            trace: components["schemas"]["CrewTrace"] | null;
+            /**
+             * Orchestrator Threads
+             * @description the open threads of a system's Orchestrator about this run, the newest first
+             */
+            orchestrator_threads: components["schemas"]["CrewThread"][];
         };
         /** RunDay */
         RunDay: {
@@ -43660,7 +44367,7 @@ export interface components {
             parent_run_id: number | null;
             /**
              * Resume Of Run Id
-             * @description the parked plan run this one goes on from: reuse its worktrees and resume its session
+             * @description the parked run, or the finished run of a reopened follow-up, this one goes on from: reuse its worktrees and resume its session
              */
             resume_of_run_id?: number | null;
             /**
@@ -43668,6 +44375,11 @@ export interface components {
              * @description the agent session to resume; null for a new one
              */
             session_id?: string | null;
+            /**
+             * Follow Up
+             * @description a follow-up of a finished run: reopened, it goes on from resume_of_run_id in its session and worktrees; fresh, it starts anew on its prompt, which opens with what that run reported, then the owner's messages of its inbox; null for any other run
+             */
+            follow_up?: ("reopened" | "fresh") | null;
             /** @description a plan run's attempt before this one, which the hub lost on this same worker (it stopped extending the lease), on the same runtime: the worker goes on in its agent's session and worktrees when it still has both, else starts as for any other attempt; null for any other run */
             lost_attempt?: components["schemas"]["LostAttempt"] | null;
             /**
@@ -43985,6 +44697,11 @@ export interface components {
              * @description the models the runtime lists on the machine, for a dispatch to suggest; null when it lists none
              */
             models?: string[] | null;
+            /**
+             * Login
+             * @description codex: a hash of its login's account id and last refresh, never the token; two workers of one owner that report the same one share a login (doctor finding codex-login-shared)
+             */
+            login?: string | null;
         };
         /** RuntimeSkillStat */
         RuntimeSkillStat: {
@@ -50738,6 +51455,22 @@ export interface components {
             /** Note */
             note?: string | null;
         };
+        /**
+         * TurnRetry
+         * @description A turn of an agent that failed, run again on the message that woke it (``chats.service.retries``).
+         */
+        TurnRetry: {
+            /**
+             * Run Id
+             * @description the run that takes the message now
+             */
+            run_id: number;
+            /**
+             * Of Run Id
+             * @description the run whose turn failed
+             */
+            of_run_id: number;
+        };
         /** Undismissed */
         Undismissed: {
             /** Fingerprint */
@@ -50798,6 +51531,27 @@ export interface components {
              * @description 409 unless the unit is at this revision now
              */
             if_revision?: number | null;
+        };
+        /** UnreadRequest */
+        UnreadRequest: {
+            /**
+             * Ids
+             * @description the notifications to mark unread again
+             */
+            ids: number[];
+        };
+        /** UnreadResult */
+        UnreadResult: {
+            /**
+             * Marked
+             * @description notifications this request marked unread
+             */
+            marked: number;
+            /**
+             * Unread
+             * @description notifications unread now
+             */
+            unread: number;
         };
         /**
          * UpdateNowReport
@@ -51067,7 +51821,7 @@ export interface components {
             };
             /**
              * Step Key
-             * @description the step of the plan it is about
+             * @description the step of the plan it is about, in a plan run
              */
             step_key?: string | null;
         };
@@ -51370,6 +52124,16 @@ export interface components {
             usd: number;
             /** @description the thread of its question */
             thread: components["schemas"]["WorkThread"] | null;
+            /**
+             * Outcome
+             * @description what the agent that took it recorded of it (agent answer --outcome); null when it recorded none
+             */
+            outcome?: ("met" | "not_met") | null;
+            /**
+             * Left
+             * @description what that agent named as still to do (agent answer --left); null for nothing, and when the project of the work does not let in what the project asked says
+             */
+            left?: string | null;
         };
         /**
          * WorkBrief
@@ -51411,6 +52175,11 @@ export interface components {
              * @description what the entry agent named as still to do (work set --left); null for nothing
              */
             left?: string | null;
+            /**
+             * Last Event At
+             * @description when the run at work last wrote an event, else when it started, while it is leased, running or verifying; null otherwise (runs.QUIET_MINUTES)
+             */
+            last_event_at?: string | null;
         };
         /**
          * WorkCard
@@ -51452,6 +52221,11 @@ export interface components {
              * @description what the entry agent named as still to do (work set --left); null for nothing
              */
             left?: string | null;
+            /**
+             * Last Event At
+             * @description when the run at work last wrote an event, else when it started, while it is leased, running or verifying; null otherwise (runs.QUIET_MINUTES)
+             */
+            last_event_at?: string | null;
             /**
              * Chat Id
              * @description the chat of the message that opened the trace
@@ -67818,6 +68592,89 @@ export interface operations {
             };
             /** @description Unauthorized */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    attention_notifications_v1_me_notifications_attention_get: {
+        parameters: {
+            query?: {
+                /** @description the last time the caller opened the Inbox: decisions opened after it count */
+                since?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Attention"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unread_notifications_v1_me_notifications_unread_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UnreadRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnreadResult"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -89386,6 +90243,35 @@ export interface operations {
             };
         };
     };
+    my_capacity_v1_me_capacity_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Capacity"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     report_rate_limit_v1_worker_runs__run_id__rate_limit_post: {
         parameters: {
             query?: never;
@@ -93238,6 +94124,67 @@ export interface operations {
             };
         };
     };
+    show_crew_v1_projects__project__runs__run_id__crew_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Evo-Sink"?: string | null;
+            };
+            path: {
+                project: string;
+                run_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunCrew"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_agent_types_v1_projects__project__agent_types_get: {
         parameters: {
             query?: never;
@@ -96578,6 +97525,74 @@ export interface operations {
             };
         };
     };
+    retry_turn_v1_chats__chat_id__runs__run_id__retry_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chat_id: number;
+                run_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TurnRetry"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     react_v1_chats__chat_id__messages__message_id__reactions_post: {
         parameters: {
             query?: never;
@@ -97990,6 +99005,148 @@ export interface operations {
             };
         };
     };
+    accept_offer_v1_chats__chat_id__cron_offers__offer_id__create_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chat_id: number;
+                /** @description the offer's id */
+                offer_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CronCard"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    dismiss_offer_v1_chats__chat_id__cron_offers__offer_id__dismiss_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chat_id: number;
+                /** @description the offer's id */
+                offer_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CronOfferDismiss"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CronCard"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     list_events_v1_chats__chat_id__events_get: {
         parameters: {
             query?: {
@@ -98523,6 +99680,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AgentAsked"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    answer_v1_worker_runs__run_id__agent_answer_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgentAnswerIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentAnswered"];
                 };
             };
             /** @description Unauthorized */
@@ -99925,6 +101144,77 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkCard"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    create_from_run_v1_worker_runs__run_id__cron_jobs_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CronCreateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CronCreated"];
                 };
             };
             /** @description Unauthorized */

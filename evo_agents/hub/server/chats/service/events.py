@@ -88,7 +88,7 @@ async def events_after(
     shown = {row.id: row for row in found if reader.sees(row.label)}
     new = [shown[r.body["message_id"]] for r in rows if r.kind in MESSAGE_EVENTS and r.body["message_id"] in shown]
     progress = await chat_progress(conn, user, chat.chat_id) if new else None
-    viewed = await messages_view(conn, new, reader, by_message(progress or []))
+    viewed = await messages_view(conn, new, reader, by_message(progress or []), user)
     messages = {message.id: message for message in viewed}
     avatars = await person_avatars(conn, _people(rows))
     events = [

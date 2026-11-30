@@ -19,7 +19,7 @@ import { browserApi } from "@/lib/api/browser";
 import type { ApiErrorInfo } from "@/lib/api/errors";
 
 import { DecisionSheet } from "./decision-sheet";
-import { useInboxViewer, useMarkRead, useReadFailure } from "./hooks";
+import { useInboxViewer, useMarkRead, useMarkUnread, useReadFailure } from "./hooks";
 import {
   groupInbox,
   type InboxEntry,
@@ -117,6 +117,7 @@ export function InboxPage({ initialError }: { initialError: ApiErrorInfo | null 
   const { state, stale } = usePagedQuery(notificationsQuery(browserApi, inboxQuery(filters)), initialError, { live: true });
   const count = useQuery(notificationCountQuery(browserApi));
   const markRead = useMarkRead();
+  const markUnread = useMarkUnread();
   const readFailure = useReadFailure();
   // What is being marked read: one notification (its id), all of them, or the unread ones of a run's row (its key).
   const [reading, setReading] = useState<ReadMarker | null>(null);
@@ -133,6 +134,15 @@ export function InboxPage({ initialError }: { initialError: ApiErrorInfo | null 
       onSuccess: (result) =>
         void notify({ tone: "success", text: typeof marker === "number" ? t("markedOne") : t("markedAll", { count: result.read }) }),
       onError: (error) => void notifyFailure(t("markFailed"), readFailure(error)),
+    });
+  };
+
+  const unread = (id: number) => {
+    setReading(id);
+    markUnread.mutate([id], {
+      onSettled: () => setReading(null),
+      onSuccess: () => void notify({ tone: "success", text: t("markedUnread") }),
+      onError: (error) => void notifyFailure(t("markUnreadFailed"), readFailure(error)),
     });
   };
 
@@ -232,6 +242,7 @@ export function InboxPage({ initialError }: { initialError: ApiErrorInfo | null 
                 onOpenDecision={openDecision}
                 onOpenProposal={openProposal}
                 onRead={(id) => read({ ids: [id] }, id)}
+                onUnread={unread}
                 onClear={() => setFilters({ ...NO_FILTERS, decision: filters.decision, proposal: filters.proposal })}
                 onPage={(next) => setFilters({ ...filters, page: next })}
               />
@@ -268,6 +279,7 @@ function InboxList({
   onOpenDecision,
   onOpenProposal,
   onRead,
+  onUnread,
   onClear,
   onPage,
 }: {
@@ -284,6 +296,7 @@ function InboxList({
   onOpenDecision: (id: number) => void;
   onOpenProposal: (id: number) => void;
   onRead: (id: number) => void;
+  onUnread: (id: number) => void;
   onClear: () => void;
   onPage: (page: number) => void;
 }) {
@@ -310,7 +323,7 @@ function InboxList({
     reading: reading === notification.id || reading === "all",
   });
   const item = (notification: Notification) => <NotificationItem key={notification.id} {...props(notification)} />;
-  const row = (notification: Notification, nested = false) => <NotificationRow key={notification.id} {...props(notification)} nested={nested} />;
+  const row = (notification: Notification, nested = false) => <NotificationRow key={notification.id} {...props(notification)} onUnread={onUnread} nested={nested} />;
   const entry = (one: InboxEntry) =>
     one.type === "single" ? (
       row(one.notification)

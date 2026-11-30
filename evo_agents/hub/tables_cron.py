@@ -1,5 +1,6 @@
 """The tables of a project's cron jobs (0243, plan hub-cron-jobs), which ``evo_agents.hub.tables`` adds to its metadata
-and exposes as its own attributes (``tables.cron_jobs``, ``tables.cron_fires``): queries name them there.
+and exposes as its own attributes (``tables.cron_jobs``, ``tables.cron_fires``, ``tables.cron_offers``): queries name
+them there.
 ``evo_agents.hub.cron_store`` reads and writes them; ``docs/hub.md``, section Cron jobs, describes the model.
 
 - cron_jobs: each cron job of a project: its name (unique in the project), five cron fields and IANA time zone, the
@@ -10,7 +11,12 @@ and exposes as its own attributes (``tables.cron_jobs``, ``tables.cron_fires``):
   when it was resumed last (0245; NULL: never), from which it fires and its breaker counts.
 - cron_fires: each fire of a job, one per (job, scheduled minute) (``cron_fires_job_id_scheduled_for_key``): when it
   was due, whether someone pressed "run now" (``manual``, its ``actor_id``), its outcome (``started``, ``busy``,
-  ``missed`` or ``refused``; NULL while the hub has not handled it yet), why, and the run it started.
+  ``missed``, ``refused`` or, from 0274, ``quiet``: its run ended with NO_REPLY and posted nothing; NULL while the hub
+  has not handled it yet), why, and the run it started.
+- cron_offers (0274): each cron job an agent of a chat thread made or offered, and the card the thread shows for it:
+  the thread, the card message, the run and agent, the name, schedule, time zone and prompt as shown (never changed
+  after), its state (``open``, ``created`` with its job, ``dismissed`` or ``expired``), who decided and when, and
+  when an open offer expires. A thread holds one open offer at most (``cron_offers_open_key``).
 
 runs gain ``cron_job_id``, the job whose fire queued the run (NULL for any other run; ``runs_cron_job_idx``), which
 counts a job busy and sums the cost of its runs; ``cron_columns`` adds it to the runs table it is given.
@@ -38,7 +44,8 @@ from sqlalchemy import (
 from evo_agents.hub.columns import fkey, stamp, when
 
 KINDS = ("agent", "plan", "command")
-OUTCOMES = ("started", "busy", "missed", "refused")
+OUTCOMES = ("started", "busy", "missed", "refused", "quiet")
+OFFER_STATES = ("open", "created", "dismissed", "expired")
 NAME_PATTERN = r"^[a-z0-9][a-z0-9-]{0,62}$"
 
 
@@ -105,9 +112,46 @@ def _fires(metadata: MetaData) -> Table:
     return table
 
 
-def cron_tables(metadata: MetaData) -> tuple[Table, Table]:
-    """(cron_jobs, cron_fires), added to ``metadata``."""
-    return _jobs(metadata), _fires(metadata)
+def _offers(metadata: MetaData) -> Table:
+    name = "cron_offers"
+    table = Table(
+        name,
+        metadata,
+        Column("id", BigInteger, Identity(always=True), nullable=False),
+        Column("project_id", BigInteger, nullable=False),
+        Column("chat_id", BigInteger, nullable=False),
+        Column("root_id", BigInteger, nullable=False),
+        Column("message_id", BigInteger),
+        Column("run_id", BigInteger),
+        Column("profile_id", BigInteger),
+        Column("name", Text, nullable=False),
+        Column("cron", Text, nullable=False),
+        Column("timezone", Text, nullable=False),
+        Column("prompt", Text, nullable=False),
+        Column("state", Text, nullable=False, server_default="open"),
+        Column("job_id", BigInteger),
+        Column("decided_by", BigInteger),
+        when("decided_at"),
+        Column("expires_at", DateTime(timezone=True), nullable=False),
+        stamp("created_at"),
+        fkey(name, "project_id", "projects", ondelete="CASCADE"),
+        fkey(name, "chat_id", "chats", ondelete="CASCADE"),
+        fkey(name, "root_id", "chat_messages", ondelete="CASCADE"),
+        fkey(name, "message_id", "chat_messages", ondelete="SET NULL"),
+        fkey(name, "run_id", "runs", ondelete="SET NULL"),
+        fkey(name, "profile_id", "agent_profiles", ondelete="SET NULL"),
+        fkey(name, "job_id", "cron_jobs", ondelete="SET NULL"),
+        fkey(name, "decided_by", "users", ondelete="SET NULL"),
+        PrimaryKeyConstraint("id", name=f"{name}_pkey"),
+    )
+    Index(f"{name}_open_key", table.c.chat_id, table.c.root_id, unique=True, postgresql_where=table.c.state == "open")
+    Index(f"{name}_message_idx", table.c.message_id)
+    return table
+
+
+def cron_tables(metadata: MetaData) -> tuple[Table, Table, Table]:
+    """(cron_jobs, cron_fires, cron_offers), added to ``metadata``."""
+    return _jobs(metadata), _fires(metadata), _offers(metadata)
 
 
 def cron_columns(runs: Table) -> None:

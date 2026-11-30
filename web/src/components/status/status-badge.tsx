@@ -12,6 +12,7 @@ import {
   CircleOff,
   CirclePause,
   CirclePlay,
+  ClockAlert,
   CircleX,
   Clock,
   CopyX,
@@ -33,7 +34,7 @@ import {
   WifiOff,
   Workflow,
 } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import type { ComponentProps, ReactNode } from "react";
 
 import type { components } from "@/lib/api/schema";
@@ -179,6 +180,12 @@ export const STATUS_LOOKS: { [K in StatusKind]: Record<StatusOf<K>, StatusLook> 
   curator: CURATOR,
 };
 
+/**
+ * A run at work whose worker said nothing for a while (`runLiveness` of liveness.ts): "No event for
+ * 34m" in the attention tone, since a person may want to look; it is a hint, never a state of its own.
+ */
+export const QUIET_LOOK: StatusLook = { tone: "attention", icon: ClockAlert };
+
 /** A status the hub does not know yet (a plan written by hand): neutral, with a question mark and the text as written. */
 export const OTHER_LOOK: StatusLook = { tone: "outline", icon: CircleHelp };
 
@@ -277,14 +284,34 @@ type StatusBadgeProps = { [K in StatusKind]: { kind: K; status: StatusOf<K> } }[
   StatusPillProps & {
     /** Other words for the same state, such as a plan run's "Waiting for your decision" in its banner. */
     label?: ReactNode;
+    /** A run's silence, from `useRunLiveness` when it is quiet: the pill says "No event for 34m" instead. */
+    quiet?: { since: number; ms: number } | null;
   };
 
 /**
  * A state as a pill: its icon (or dot) and its word, in its tone. The word is the label and the icon is hidden from
  * assistive technology, so colour is never the only cue. One pill per object.
  */
-export function StatusBadge({ kind, status, label, ...props }: StatusBadgeProps) {
+export function StatusBadge({ kind, status, label, quiet, ...props }: StatusBadgeProps) {
   const text = useStatusText(kind);
+  const t = useTranslations("status");
+  const format = useFormatter();
+  if (quiet) {
+    const minutes = Math.floor(quiet.ms / 60_000);
+    const at = format.dateTime(new Date(quiet.since), { dateStyle: "medium", timeStyle: "short" });
+    return (
+      <StatusPill
+        look={QUIET_LOOK}
+        label={t("quiet", { hours: Math.floor(minutes / 60), minutes: minutes % 60 })}
+        title={t("quietTitle", { state: text(status as never), at })}
+        data-kind={kind}
+        data-status={status}
+        data-quiet="true"
+        data-testid={TEST_ID[kind]}
+        {...props}
+      />
+    );
+  }
   const look = STATUS_LOOKS[kind][status as never] as StatusLook;
   return (
     <StatusPill

@@ -58,6 +58,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import hashlib
 import json
 import logging
 import os
@@ -65,10 +66,11 @@ import re
 import tempfile
 import tomllib
 from collections.abc import Mapping
+from dataclasses import replace
 from pathlib import Path
 
 from evo_agents.worker import packs
-from evo_agents.worker.adapter import AgentEvent, Outcome, RunContext
+from evo_agents.worker.adapter import AgentEvent, Detection, Outcome, RunContext
 from evo_agents.worker.runtimes import gateway, hub_tools, profiles
 from evo_agents.worker.runtimes.common import (
     HEADLESS_NOTE,
@@ -130,6 +132,63 @@ COMPACT_SETTINGS = (
     (AUTO_COMPACT_LIMIT, "EVO_WORKER_CODEX_AUTO_COMPACT_TOKEN_LIMIT", 200_000),
     (TOOL_OUTPUT_LIMIT, "EVO_WORKER_CODEX_TOOL_OUTPUT_TOKEN_LIMIT", 8_000),
 )
+
+
+def login_fingerprint(home: Path) -> str | None:
+    """A hash of the account id and ``last_refresh`` of ``auth.json`` in ``home``, 32 hex digits, for the heartbeat:
+    two workers that report the same one hold a copy of one login, and the hub warns (``codex-login-shared``). The
+    token is never read into it, nor sent; None when the file is missing or has no account id."""
+    try:
+        data = json.loads((home / "auth.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    tokens = data.get("tokens") if isinstance(data, dict) else None
+    account = tokens.get("account_id") if isinstance(tokens, dict) else None
+    if not isinstance(account, str) or not account:
+        return None
+    refreshed = data.get("last_refresh")
+    seed = f"{account}\n{refreshed if isinstance(refreshed, str) else ''}"
+    return hashlib.sha256(seed.encode()).hexdigest()[:32]
+
+
+UNAUTHORIZED = re.compile(r"\b401\b|unauthorized|token_expired|refresh token", re.IGNORECASE)
+FIVE_HOUR, SEVEN_DAY = "five_hour", "seven_day"
+WARN_AT = 0.8  # the share of a window from which the report says allowed_warning
+
+
+def rate_limit_event(params: dict) -> dict | None:
+    """``account/rateLimits/updated`` as the ``rate_limit_event`` Claude Code writes (``runner.limits``): codex's
+    ``primary`` window is the ``five_hour`` and its ``secondary`` the ``seven_day``, each with the share used
+    (``usedPercent`` as a fraction) and ``resetsAt``; None when it names no window. The status is never
+    ``rejected``: codex says when it refuses a request."""
+    limits = params.get("rateLimits")
+    limits = limits if isinstance(limits, dict) else {}
+    windows: dict[str, dict] = {}
+    for key, name in (("primary", FIVE_HOUR), ("secondary", SEVEN_DAY)):
+        window = limits.get(key)
+        if not isinstance(window, dict):
+            continue
+        used = window.get("usedPercent")
+        found: dict = {}
+        if isinstance(used, (int, float)) and not isinstance(used, bool):
+            found["utilization"] = min(max(used / 100, 0.0), 1.0)
+        if isinstance(window.get("resetsAt"), (int, float)) and not isinstance(window.get("resetsAt"), bool):
+            found["resetsAt"] = window["resetsAt"]
+        if found:
+            windows[name] = found
+    if not windows:
+        return None
+    top = max(windows, key=lambda name: windows[name].get("utilization", 0.0))
+    peak = windows[top].get("utilization", 0.0)
+    info = {
+        "status": "allowed_warning" if peak >= WARN_AT else "allowed",
+        "rateLimitType": top,
+        "resetsAt": windows[top].get("resetsAt"),
+        "unifiedWindows": windows,
+    }
+    if peak >= WARN_AT:
+        info["utilization"] = peak
+    return {"type": "rate_limit_event", "rate_limit_info": {k: v for k, v in info.items() if v is not None}}
 
 
 def codex_home(env: Mapping[str, str]) -> Path:
@@ -306,6 +365,9 @@ def events_of(method: str, params: dict) -> list[AgentEvent]:
     if method == "turn/plan/updated":
         steps = [step for step in params.get("plan") or [] if isinstance(step, dict)]
         return [plan((str(step.get("step") or ""), step.get("status"), "medium") for step in steps)]
+    if method == "account/rateLimits/updated":
+        event = rate_limit_event(params)
+        return [raw(event)] if event else []
     if method == "thread/tokenUsage/updated":
         usage = params.get("tokenUsage") or {}
         return [
@@ -324,6 +386,15 @@ class CodexAdapter(QueueAdapter):
     interactive = True
     pack_kinds = ("skills", "mcp_servers", "instructions")
     pack_transports = ("stdio", "http")
+
+    @classmethod
+    def detect(cls) -> Detection:
+        """The runtime as ``QueueAdapter`` finds it, with the fingerprint of the machine's login (``login_fingerprint``)
+        when it is available."""
+        found = super().detect()
+        if not found.available:
+            return found
+        return replace(found, login=login_fingerprint(codex_home(os.environ)))
 
     @classmethod
     def models(cls) -> list[str] | None:
@@ -500,11 +571,23 @@ class CodexAdapter(QueueAdapter):
         if self.interrupted:
             return Outcome(False, "interrupted", usage, summary)
         if self._error:
-            return Outcome(False, cut(f"codex: {self._error}"), usage, summary)
+            return Outcome(False, cut(f"codex: {self._error}"), usage, summary, cause=self._cause(self._error))
         if self._status == "completed":
             return Outcome(True, None, usage, summary)
         detail = f": {self._turn_error}" if self._turn_error else ""
-        return Outcome(False, cut(f"codex ended its turn {self._status or 'without a status'}{detail}"), usage, summary)
+        return Outcome(
+            False,
+            cut(f"codex ended its turn {self._status or 'without a status'}{detail}"),
+            usage,
+            summary,
+            cause=self._cause(self._turn_error),
+        )
+
+    @staticmethod
+    def _cause(error: str | None) -> str | None:
+        """``credentials`` for a 401 of codex: the machine's login is refused, so the run moves to another worker and
+        the night shift's breaker does not count it."""
+        return "credentials" if error and UNAUTHORIZED.search(error) else None
 
     async def _take(self, text: str) -> None:
         if self._turn is not None:

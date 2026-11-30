@@ -271,6 +271,7 @@ def members() -> Routers:
         task_dispatch,
     )
     from evo_agents.hub.server.accounts.routes import accounts as account_routes
+    from evo_agents.hub.server.accounts.routes import capacity as account_capacity
     from evo_agents.hub.server.accounts.routes import pools as account_pools
     from evo_agents.hub.server.accounts.routes import views as account_views
     from evo_agents.hub.server.agent_accounts.routes import accounts as agent_accounts
@@ -278,6 +279,7 @@ def members() -> Routers:
     from evo_agents.hub.server.agent_accounts.routes import views as agent_account_views
     from evo_agents.hub.server.agents.routes import agent_types
     from evo_agents.hub.server.agents.routes import asks as agent_asks
+    from evo_agents.hub.server.agents.routes import crew as agent_crew
     from evo_agents.hub.server.agents.routes import packs as agent_packs
     from evo_agents.hub.server.agents.routes import profiles as agent_profiles
     from evo_agents.hub.server.agents.routes import reads as agent_reads
@@ -327,6 +329,7 @@ def members() -> Routers:
         claude_sign_in.router,  # before accounts.router: /v1/accounts/claude-sign-in is no account's name
         account_routes.router,
         account_views.router,
+        account_capacity.router,
         rate_limits.worker_router,
         worker_autonomy.worker_router,
         agent_profiles.router,
@@ -340,6 +343,7 @@ def members() -> Routers:
         agent_provider_accounts.router,
         agent_account_views.router,
         agent_packs.router,
+        agent_crew.router,  # the crew of a run, read lazily by the run page
         agent_types.router,
         browser_identities.router,
         browser_logins.router,
@@ -370,6 +374,7 @@ def members() -> Routers:
         chat_labels.router,
         chat_bridges.router,
         work_cards.router,  # the work card of a work chat
+        cron_jobs.chats_router,  # a writer answers an agent's offer of a cron job in a thread (0274)
         chat_events.router,
         chat_events.stream_router,
         chat_agents.worker_router,
@@ -380,6 +385,7 @@ def members() -> Routers:
         orchestrator_routes.worker_router,  # the Orchestrator of a system acts in its threads; agents escalate
         ops_routes.worker_router,  # and the Orchestrator of a default system in its ops threads
         work_cards.worker_router,  # the entry agent of a system sets the work of its trace
+        cron_jobs.worker_router,  # a chat run's agent makes or offers a cron job (0274)
         curator_thread_routes.worker_router,  # the agent of a proposal's thread answers it
     )
 

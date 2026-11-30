@@ -828,8 +828,8 @@ before it, or in a direct chat the 30 latest of its earlier threads, the person'
 oldest left out first, as the reader clears their labels; a line counts those left out and says how to find them:
 `kg_search` with kinds `ChatMessage`, then `chat_message`, `chat_thread` or `evo-agents worker chat read`) and the
 message that started the run, whole. It has no cost cap and no time cap; its timeout is 24 hours of agent
-time. It ends `done` with its agent's turn, without verify results, never waits and is never rerun (409); a lost
-one is tried again with its chat. The worker posts the agent's last message of each turn with `POST
+time. It ends `done` with its agent's turn, without verify results, waits only on `evo-agents worker wait` ([A chat
+run that waits](#a-chat-run-that-waits)) and is never rerun (409); a lost one is tried again with its chat. The worker posts the agent's last message of each turn with `POST
 /v1/worker/runs/{id}/chat`, which the hub keeps as the agent's message in the thread (and in the run's log). A message
 to the agent in the thread while the run is queued or held goes to its inbox; one that comes once it ended done, or that
 it ended without taking, queues the run that goes on in its session (`resume_of_run_id`, the session, the branch and
@@ -919,6 +919,20 @@ answer goes to the run's inbox and the agent goes on in the same session. After 
 the run, and the answer or a reply then queues a chat run on the same worker that resumes the session, the worktrees
 and the branch. A chat run that asks nothing ends after its turn.
 
+### A chat run that waits
+
+A chat run's agent waits as a plan run's does, with `evo-agents worker wait` (`--step` only names a step of a plan), and
+gets the same hook of waits, system note and `--disallowedTools Monitor` (`run_kinds`, `wait_guard`); its prompt says
+so (`chat_runs.WAIT_RULE`). The turn's reply is posted to the thread, the run waits and parks at the reaper's next pass,
+and its lease on the worker slot is released. When the time or the event comes, the hub queues the run that goes on in
+the same session and thread (`resume_of_run_id`, pinned to its worker, the same `chat_message_id`), with the message
+naming the wait in its inbox, and its next reply lands in the thread. A message in the thread while the run is parked
+goes on in its session by the rule above: the hub queues the next run with the message in its inbox, and the wait stays
+open for it, as a decision does. The thread shows the wait with the cards of the inbox (a time, an event, a workflow
+run, a pull request), where the person who dispatched the run may wake it now or cancel the wait ("Cancel wait"), and
+the agent then answers in the thread without what it waited for. A thread keeps at most 3 open waits
+(`chat_runs.MAX_THREAD_WAITS`) and a person at most 10 over all their chat runs (`MAX_PERSON_WAITS`); one more is 409.
+
 ### Handing work to another agent
 
 `evo-agents worker agent ask HANDLE TEXT` hands work to another agent and waits for its answer (`docs/hub.md`, Agents
@@ -958,6 +972,20 @@ evo-agents worker agent ask fixer "The wait helper retries forever on a closed s
   --done-when "tests/test_wait.py passes ten times in a row" --ref evo-agents:evo_agents/wait.py
 ```
 
+The agent asked records, before its final answer, whether its work met what was asked: `evo-agents worker agent
+answer --outcome met`, or `--outcome not_met --left TEXT` naming what is still to do (a merge, a credential, a
+person's answer). It goes to `POST /v1/worker/runs/{id}/agent/answer` (`{outcome, left}`), and the hub keeps it on
+the brief of the run the work was handed to, `agent_ask_briefs.outcome` and `outcome_left`, with the same words as a
+trace's outcome (`met`, `not_met`). The brief the run gets tells its agent to. The answer the asking run gets then
+opens with `Outcome: not_met; left: ...` (or `Outcome: met`), and the sub-task on the work card shows Met or Not met
+beside a done run; any other state of the run shows as before, and so does a done run that recorded none. Work that
+needs a person goes through `escalate` and the decisions, not an outcome. Only a chat run in a session another agent
+handed work starts (an ask, a mention by an agent, a reassignment or an escalation) records one; any other gets 409,
+and a run of another kind 422. A later ask of the same session clears the outcome with its new brief. `left` is
+masked as the question is and is withheld like the answer: when the project of the agent asked has a label the
+asking side may not read, the answer names the outcome but not what is left (`docs/hub.md`, Agents across projects).
+A run of the hub runtime has the tool `agent_answer` with the same fields.
+
 `evo-agents worker agent forward --run RUN` (`POST /v1/worker/runs/{id}/agent/forwards`, `{run_id}`) posts the last
 answer of run RUN verbatim into this chat run's thread, with the files and interactive answers it carries. The message
 shows as written by RUN's agent and forwarded by this run's (`forwarded_by` in the chat API). Only a run of the same
@@ -985,6 +1013,20 @@ An outcome given without `--left` clears what was left.
 evo-agents worker work set --title "Refund R-17" --goal "a decision on refund R-17" \
   --done-when "the customer has the answer in the root thread"
 evo-agents worker work set --outcome not_met --left "the refund needs a person's approval"
+```
+
+### A cron job from a chat
+
+A chat run sets up a recurring message to its own agent, in its own chat, with `evo-agents worker cron create --name
+N --cron C [--timezone Z] --prompt P` (`POST /v1/worker/runs/{id}/cron-jobs`); a run of the hub runtime has the tool
+`cron_create` for the same. The hub checks it as any cron job and refuses with 422 and the reason. It then creates the
+job under the dispatcher's name, or posts an offer that a writer of the project creates or dismisses (`docs/hub.md`,
+Jobs an agent sets up from a chat). A fire's run that has nothing to say ends its answer with `NO_REPLY` and posts
+nothing.
+
+```sh
+evo-agents worker cron create --name lumen-digest --cron '0 9 * * 1-5' --timezone Europe/Berlin \
+  --prompt "Summarise yesterday's failed runs of lumen-api"
 ```
 
 ### Escalation
@@ -1263,7 +1305,7 @@ asked before the run put a plan has no plan (`plan_id` null) and is read by whoe
 every decision its turn asked, or a reply in its chat, rather than the first answer; and a parked author run resumes
 only once none of its decisions is open. A plan run keeps waking at the first answer.
 
-A plan run's agent that needs a time, or an event of the hub (a step of another plan done, a baseline of a canvas
+A plan or chat run's agent that needs a time, or an event of the hub (a step of another plan done, a baseline of a canvas
 approved, a claim or a task changing), waits for it with `evo-agents worker wait` instead of asking its owner to say
 when it came, and ends its turn: the run waits as on a decision, and the hub wakes it with a message naming the wait
 when the time or the event comes (`docs/notifications.md`, A wait). A step of another plan done is `--on plan.step
@@ -1274,18 +1316,19 @@ another answer.
 A GitHub Actions run (the CI of a tag or a commit pushed, a deploy) is waited for on the run itself, with
 `evo-agents worker wait --on github.workflow_run --contains repo=OWNER/NAME --contains run_id=ID --until +90m`: the hub
 reads that run every minute and wakes the agent on its first failed job, or when it completes (`docs/notifications.md`,
-A wait). Something else elsewhere that takes more than a few minutes (the checks of a pull request, a package on an
-index, a build or a run on the hub) is waited for the same way with a time, `evo-agents worker wait --until +15m`, and
+A wait). A pull request is waited for the same way, `evo-agents worker wait --on github.pull_request --contains
+repo=OWNER/NAME --contains number=41 --contains moment=merged --until +1d` (see below). Something else elsewhere that
+takes more than a few minutes (a package on an index, a build or a run on the hub) is waited for the same way with a time, `evo-agents worker wait --until +15m`, and
 looked at once each time the wait wakes. A wait inside the session parks nothing: Claude Code keeps the session open
 while a command the agent started in the background runs, up to the run's time cap, and run #1537 of evo-agents held a
 worker slot for more than seven hours that way, with Monitor watches of a tag's CI, PyPI and builds of the knowledge
-graph, loops that slept and a `sleep 590`. So a claude-code plan run gets a PreToolUse hook of waits
+graph, loops that slept and a `sleep 590`. So a claude-code plan or chat run gets a PreToolUse hook of waits
 (`evo_agents.worker.wait_guard`) that refuses Monitor, a Bash command that sleeps 2 minutes or more at once, a loop that
 sleeps 5 seconds or more, and `gh run watch`, `gh pr checks --watch`, `watch`, `evo-agents hub run logs --follow` and
 `evo-agents hub run watch`,
 in the foreground or the background, with words that name `evo-agents worker wait`; each refusal is a `system` event of
 the run (its `wait` body). Tests and builds on the machine still run in the background. The hook reads commands, so a
-poll kept in a script gets past it; the plan run's prompt and its system note say the same. Since the hook refuses
+poll kept in a script gets past it; the run's prompt and its system note say the same. Since the hook refuses
 every Monitor watch, the session is not offered Monitor at all (`--disallowedTools Monitor`), and the system note says
 that a command started in the background on the machine wakes the session in a new turn when it ends.
 
@@ -1295,6 +1338,14 @@ node (the whole suite, or the suite less what `--ignore` leaves out), a director
 the Judge of the merge check runs the verify of every done step again, and the full CI runs on the release tag: run
 #1642 of evo-agents spent about 115 of its 173 minutes in tests, and run #1675 ran the whole suite for 28 minutes to
 guess what two hidden checks wanted. Its refusal is a `system` event with `rule` `tests` in its `wait` body.
+
+**A pull request.** `--on github.pull_request` waits on one pull request of a repo of the project, `number` its number
+and `moment` one of `ci_finished` (its checks and statuses on the head commit all ended, `ci` `success` or `failure`),
+`conflicted` (GitHub says it no longer merges cleanly), `merged` and `closed` (closed without merging). The hub checks
+the pull request exists when the wait is asked (422 when GitHub shows none) and, with the project's GitHub App, reads
+only the pull requests an open wait names, at each pass of the reaper (`workflow_waits.poll_pulls`); it records each
+moment once per head commit as an event `github.pull_request` (`repo`, `number`, `moment`, `state`, `merged`,
+`head_sha`, `ci`, `url`), and a wait whose `--contains` match it wakes. Leave `moment` out to wake on the first of them.
 
 It refuses the checks of every package of a JavaScript workspace too (`evo_agents.worker.broad_checks`), in the
 foreground or the background: `turbo run TASK` without `--filter` or `--affected`, `pnpm -r` of a script or of a
@@ -1528,7 +1579,20 @@ and `logins`, the login of each runtime, `ok`, `unauthorized`, `missing` (not on
 is not ok but the last agent of that runtime on the worker ran on a model credential the hub leased its run (an `env`
 lease of a variable the runtime authenticates with, or the gateway's route) and its account did not fail to
 authenticate. Only a runtime that reports a refused login (`Adapter.lease_auth_vars`: Claude Code today) can say
-`leased`; Codex and opencode keep the machine's login. The daemon keeps that
+`leased`; Codex and opencode keep the machine's login.
+
+Codex reports to the hub, beside that, what the machine's login is and how much of its account is spent. The
+heartbeat's `runtimes.codex.login` is a hash (32 hex digits) of the `account_id` and `last_refresh` of
+`$CODEX_HOME/auth.json`; the token is never read into it nor sent. When the doctor report of a worker arrives, the hub
+compares it with the other live workers of the same owner, and a worker whose hash another one reports too gets the
+medium finding `codex-login-shared` ("run `codex login --device-auth` on this machine"): one `auth.json` copied
+between machines stops working on the others once one of them refreshes its token. The adapter turns the app-server's
+`account/rateLimits/updated` into the `rate_limit_event` Claude Code writes (`primary` is `five_hour`, `secondary`
+is `seven_day`, each with `utilization` and `resets_at`; `allowed_warning` from 80% of a window, never `rejected`),
+and `evo_agents.worker.runner.limits` reports it to the rate-limit route of the run as it does for Claude Code, while
+the run holds an account lease. A turn that ends with a 401 (`401`, `unauthorized`) fails with `failure_cause`
+`credentials`, so the run moves to another worker and the night shift's breaker does not count it. The hub has no
+`codex` provider, and the adapter does not change `CODEX_HOME`. The daemon keeps that
 per runtime in `leased-logins.json` of its home, across restarts; an agent whose lease is refused (a 401), or the next
 one with no lease, puts the machine's login back. Only the exit status and the shape of the answer are read: no
 credential value is read or sent. Each heartbeat replaces what the hub holds
@@ -2188,10 +2252,22 @@ and a person who looks. At its start and every hour it cleans up (`Daemon.cleanu
 - Before such a worktree goes, what it has that its HEAD lacks (changes, files not tracked) is committed through an
   index of its own on top of HEAD, and the ref `refs/evo-recovery/run-<id>/<folder>` of the repo's checkout points at
   that commit; `recovery.jsonl` gets a line with when, the run, the repo, the branch, HEAD, the WIP commit, the ref and
-  the checkout. `git -C CHECKOUT branch NAME REF` brings it back as a branch. When that commit fails, the run's worktrees stay
-  and wait out the 7 days.
+  the checkout. When that commit fails, the run's worktrees stay, the run's record says why (`recovery_error`) and
+  the next cleanup, `make_room` too, tries again.
 - Every run that ended more than 7 days ago goes too, merged or not, as a net for what the hub never says merged; a
-  parked run's worktrees stay 30 days, for the run that resumes it.
+  parked run's worktrees stay 30 days, for the run that resumes it. They go through the same step: the uncommitted
+  changes are kept on the recovery ref first, and a worktree whose changes could not be kept stays.
+- Before an `evo-run/` branch is deleted with its worktree, the worker counts its commits no remote-tracking branch
+  holds. When there are any, `refs/evo-recovery/run-<id>/<folder>-commits` points at the branch's tip, with a line
+  in `recovery.jsonl` (`kind` `commits`), and only then is the branch deleted; when that ref cannot be made, the branch
+  stays.
+- A recovery ref is deleted 60 days after its line's time (each hourly cleanup). Under the disk reserve, once every
+  worktree that may go is gone, the worker deletes the refs of its home and its sibling homes, the oldest first, and
+  collects the objects, until the drive is back over the reserve and its headroom.
+- `evo-agents worker recovery list` shows what `recovery.jsonl` names whose ref still exists, with `--json` for
+  scripts. `evo-agents worker recovery restore RUN --to BRANCH` makes BRANCH in the checkout from the run's ref (the
+  WIP commit when there is one, which holds the branch's commits too, else the unpushed commits); it refuses an
+  existing branch, and `--repo REPO` picks one repo when a plan run kept several.
 
 Several daemons on one box often share one memory limit (a systemd slice with `MemoryHigh`), and their slots add
 up to more agents than it fits: a run claimed into a cgroup at its limit stalls, its Claude Code does not start within

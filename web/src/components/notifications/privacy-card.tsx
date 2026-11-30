@@ -12,7 +12,7 @@ import { useSettingsWrite } from "./use-settings-write";
 type NoticeKind = NotificationSettings["notices"][number]["kind"];
 
 /** A setting that applies as soon as it is flipped: its label and hint on the left, the switch on the right. */
-function SwitchRow({
+export function SwitchRow({
   label,
   hint,
   checked,

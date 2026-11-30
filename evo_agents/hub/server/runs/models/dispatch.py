@@ -279,7 +279,18 @@ class Run(RunPlacement):
     attempt: int
     max_attempts: int
     parent_run_id: int | None = Field(description="the run this one retries or reruns")
-    resume_of_run_id: int | None = Field(description="the parked plan run this one goes on from, in its session")
+    resume_of_run_id: int | None = Field(
+        description="the run this one goes on from: a parked run it resumes in its session, or a finished run it is "
+        "the follow-up of"
+    )
+    follow_up: runs.FollowUp | None = Field(
+        None,
+        description="a follow-up of a finished run (resume_of_run_id): reopened, on its worker in its session and "
+        "worktrees, or fresh, on any fitting worker in a new session; null for any other run",
+    )
+    follow_up_run_id: int | None = Field(
+        None, description="the latest follow-up a message to this finished run queued; null for none"
+    )
     spawned_by_run_id: int | None = Field(
         None,
         description="the chat run whose agent asked the agent of this one, of another project (worker agent ask); "
@@ -404,6 +415,12 @@ class Run(RunPlacement):
     claude_profile: str | None = Field(None, description="the claude-profiles profile of a local run, when it was read")
     last_activity_at: datetime | None = Field(
         None, description="the last time a local run's session said anything; null for any other run"
+    )
+    last_event_at: datetime | None = Field(
+        None,
+        description="when the run last wrote an event, its worker's or a move of its state; null before its first "
+        "and for a run that ended before the hub kept it. A run running, leased or verifying with none for "
+        "runs.QUIET_MINUTES is quiet",
     )
     principal: str | None = Field(
         None,

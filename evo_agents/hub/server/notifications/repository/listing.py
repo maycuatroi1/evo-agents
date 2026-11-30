@@ -4,6 +4,8 @@ the mark of a read."""
 
 from __future__ import annotations
 
+from datetime import datetime
+
 from sqlalchemy import and_, exists, false, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
@@ -136,6 +138,27 @@ def counts(user_id: int):
         .select_from(shown())
         .where(visible(user_id))
     )
+
+
+def attention(user_id: int, since: datetime | None):
+    """How many open decisions of the member block a run (the run is waiting or parked, and the decision asks a
+    person, not a time or an event) or were opened after ``since``, the last time they opened the Inbox."""
+    stored, decisions = tables.notifications, tables.decisions
+    blocking = exists().where(
+        tables.runs.c.id == decisions.c.run_id,
+        tables.runs.c.state.in_(("waiting", "parked")),
+        decisions.c.category != runs.WAIT_DECISION_CATEGORY,
+    )
+    fresh = stored.c.created_at > since if since is not None else false()
+    return select(func.count()).select_from(shown()).where(visible(user_id), open_decision(), or_(blocking, fresh))
+
+
+async def mark_unread(conn: AsyncConnection, user_id: int, ids: list[int]) -> list[int]:
+    """Mark the member's read notifications of ``ids`` unread again; their ids, sorted."""
+    stored = tables.notifications
+    marked = update(stored).values(read_at=None).where(visible(user_id), stored.c.read_at.is_not(None))
+    marked = marked.where(stored.c.id.in_(ids))
+    return sorted((await conn.execute(marked.returning(stored.c.id))).scalars().all())
 
 
 async def mark_read(conn: AsyncConnection, user_id: int, ids: list[int] | None) -> list[int]:

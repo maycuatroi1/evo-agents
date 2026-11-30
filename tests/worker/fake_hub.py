@@ -578,10 +578,14 @@ class FakeHub:
         runtime: str = "claude-code",
         attachments: list[dict] | None = None,
         chat_message_id: int | None = None,
+        attempt: int = 1,
+        parent_run_id: int | None = None,
+        lost_attempt: dict | None = None,
     ) -> int:
         """A chat run over ``repos`` on the branch ``branch`` (chat/<its id> by default), as the hub hands it; going on
         in the session of chat run ``resume_of``; opened by chat message ``chat_message_id`` with its files
-        ``attachments``."""
+        ``attachments``; attempt ``attempt`` of the run ``parent_run_id``, naming the lost attempt ``lost_attempt``
+        (``RunSpec.lost_attempt``) when the hub lost that run on this worker."""
         run_id = self.queue_run(
             kind="chat",
             project=self.project,
@@ -589,9 +593,9 @@ class FakeHub:
             step_key=None,
             title="@reviewer in Release talk: fix the wait",
             plan_revision=None,
-            attempt=1,
+            attempt=attempt,
             max_attempts=3,
-            parent_run_id=None,
+            parent_run_id=parent_run_id,
             resume_of_run_id=resume_of,
             session_id=session_id,
             runtime=runtime,
@@ -611,6 +615,8 @@ class FakeHub:
         spec["repos"] = [{"repo": name, "branch": spec["branch"]} for name in repos]
         spec["attachments"] = list(attachments or [])
         spec["chat_message_id"] = chat_message_id
+        if lost_attempt is not None:
+            spec["lost_attempt"] = lost_attempt
         return run_id
 
     def queue_task_run(

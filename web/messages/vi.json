@@ -503,7 +503,9 @@
       "idle": "Nghỉ",
       "paused": "Tạm dừng",
       "off": "Chưa thiết lập"
-    }
+    },
+    "quiet": "Không có event {hours, plural, =0 {} other {# giờ }}{minutes} phút",
+    "quietTitle": "{state}: event gần nhất của worker đến lúc {at}"
   },
   "identifier": {
     "copy": "Sao chép {value}",
@@ -1682,7 +1684,7 @@
       "abandon": {
         "titleOne": "Bỏ {plan}?",
         "title": "Bỏ {count} plan?",
-        "description": "Plan chuyển sang Đã xong với trạng thái bị bỏ.",
+        "description": "{count, plural, other {Plan chuyển sang Đã xong với trạng thái bị bỏ.}}",
         "pending": "Đang bỏ",
         "confirm": "{count, plural, one {Bỏ plan} other {Bỏ # plan}}",
         "doneOne": "Đã bỏ {plan}",
@@ -1691,7 +1693,7 @@
       "close": {
         "titleOne": "Đóng {plan}?",
         "title": "Đóng {count} plan?",
-        "description": "Mọi bước đã xong hoặc bỏ khỏi phạm vi; plan chuyển sang Đã xong.",
+        "description": "{count, plural, other {Mọi bước đã xong hoặc bỏ khỏi phạm vi; plan chuyển sang Đã xong.}}",
         "pending": "Đang đóng",
         "confirm": "{count, plural, one {Đóng plan} other {Đóng # plan}}",
         "doneOne": "Đã đóng {plan}",
@@ -4667,13 +4669,53 @@
         "checking": "<agent>{handle}</agent> đang kiểm quyền truy cập các repo",
         "opening": "<agent>{handle}</agent> đang mở {repo}",
         "starting": "<agent>{handle}</agent> đang khởi động",
+        "resuming": "Worker của <agent>{handle}</agent> đã khởi động lại. Nó làm tiếp từ chỗ đã dừng.",
         "working": "<agent>{handle}</agent> đang làm"
       },
       "replyDirect": "Trả lời",
       "youName": "Bạn",
       "quoteLabel": "Xem tin mà tin này trả lời, của {name}: {text}",
       "quoteEarlier": "Trả lời một tin trước đó",
-      "quoteEarlierLabel": "Mở thread của tin trước đó mà tin này trả lời"
+      "quoteEarlierLabel": "Mở thread của tin trước đó mà tin này trả lời",
+      "turn": {
+        "working": "<agent>{handle}</agent> đã làm <clock>{duration}</clock>",
+        "workingOn": "<agent>{handle}</agent> đã làm <clock>{duration}</clock>: <doing>{activity}</doing>",
+        "workingSpoken": "{handle} đang làm",
+        "quiet": "Không có sự kiện trong {hours, plural, =0 {} other {#h }}{minutes}m",
+        "failed": "<agent>{handle}</agent> thất bại {after}: {error}",
+        "failedBare": "<agent>{handle}</agent> thất bại {after}",
+        "lost": "<agent>{handle}</agent> bị mất {after}: worker của nó đã rời đi",
+        "cancelled": "<agent>{handle}</agent> đã bị dừng {after}",
+        "after": "sau {duration}",
+        "early": "trước khi bắt đầu",
+        "seconds": "{seconds}s",
+        "minutes": "{minutes}m {seconds}s",
+        "hours": "{hours}h {minutes}m",
+        "activity": "Hoạt động",
+        "activityLabel": "Hoạt động của run #{id}",
+        "diffstat": "<add>+{insertions}</add> <del>-{deletions}</del> trong {files} tệp",
+        "diffstatLabel": "Run #{id} đã đổi {files} tệp: thêm {insertions} dòng, bỏ {deletions} dòng",
+        "intent": {
+          "explore": "{has, select, yes {đang đọc {object}} other {đang đọc code}}",
+          "edit": "{has, select, yes {đang sửa {object}} other {đang sửa tệp}}",
+          "test": "{has, select, yes {đang chạy test: {object}} other {đang chạy test}}",
+          "check": "{has, select, yes {đang chạy kiểm tra: {object}} other {đang chạy kiểm tra}}",
+          "git": "{has, select, yes {{object}} other {đang dùng git}}",
+          "github": "{has, select, yes {{object}} other {đang dùng GitHub}}",
+          "hub": "{has, select, yes {{object}} other {đang báo cáo lên hub}}",
+          "run": "{has, select, yes {đang chạy {object}} other {đang chạy một lệnh}}",
+          "delegate": "đang giao việc cho một subagent",
+          "think": "đang suy nghĩ",
+          "tool": "{has, select, yes {đang gọi {object}} other {đang gọi một công cụ}}"
+        },
+        "pruned": "Log của run này đã bị dọn",
+        "traceFailed": "Không tải được hoạt động",
+        "traceEmpty": "Chưa có lệnh gọi công cụ nào",
+        "traceLoading": "Đang tải hoạt động",
+        "retry": "Chạy lại lượt",
+        "retried": "Đã chạy lại",
+        "retryLabel": "Chạy lại lượt của run #{id} trên cùng tin nhắn"
+      }
     },
     "answer": {
       "frameTitle": "Câu trả lời tương tác: {name}",
@@ -4966,7 +5008,10 @@
         "noAnswer": "Chưa có trả lời",
         "inThread": "Đã trả lời trong luồng",
         "openThread": "Mở luồng",
-        "openThreadOf": "Mở luồng của @{agent}"
+        "openThreadOf": "Mở luồng của @{agent}",
+        "met": "Đạt",
+        "notMet": "Chưa đạt",
+        "left": "Còn lại:"
       },
       "exception": {
         "title": "Orchestrator: {rule}",
@@ -5721,7 +5766,8 @@
       "duration": "Thời lượng",
       "attempt": "Lần chạy",
       "cost": "Chi phí",
-      "costEstimated": "{cost} (ước tính theo giá niêm yết)"
+      "costEstimated": "{cost} (ước tính theo giá niêm yết)",
+      "model": "Model"
     },
     "stepLine": "{plan}, bước {step}",
     "stepLineProject": "{project}, {plan}, bước {step}",
@@ -6870,6 +6916,11 @@
         "waitState": {
           "waiting": "Đang chờ {duration}",
           "parked": "Đã tạm dừng {duration}, không giữ worker"
+        },
+        "quiet": {
+          "leased": "{worker} đã nhận, không có event {duration}",
+          "running": "Đang chạy trên {worker}, không có event {duration}",
+          "verifying": "Đang kiểm tra trên {worker}, không có event {duration}"
         }
       },
       "preview": {
@@ -6970,6 +7021,25 @@
         "cancel": "Huỷ",
         "revoked": "Run #{id} không còn chạy như bạn",
         "revokedText": "Token của run đã hết hiệu lực; lần gọi hub kế tiếp của agent nhận 401."
+      },
+      "crew": {
+        "title": "Nhóm",
+        "askedBy": "Được giao bởi",
+        "asked": "Đã giao",
+        "trace": "Trace",
+        "openRun": "Mở run",
+        "openObserve": "Mở trong Observe",
+        "openWorkChat": "Mở chat công việc",
+        "openThread": "Mở thread",
+        "needsPerson": "Cần người",
+        "withheld": "Nội dung bị ẩn",
+        "met": "Đạt",
+        "notMet": "Chưa đạt",
+        "left": "Còn lại:",
+        "noGoal": "Không có mục tiêu",
+        "orchestrator": "Thread Orchestrator: {rule}",
+        "traceOf": "Trace #{id} của {system}",
+        "state": "Trạng thái: {state}"
       },
       "routing": {
         "title": "Token strategy",
@@ -7076,6 +7146,24 @@
           "openStep": "Trang của bước",
           "openLive": "Mở trong Trực tiếp"
         }
+      },
+      "followUp": {
+        "label": "Gửi follow-up",
+        "placeholder": "Yêu cầu sửa điều run này đã làm. Một run follow-up sẽ nhận nó.",
+        "hint": "Run đã kết thúc: tin nhắn tạo một run follow-up, trong session cũ trên cùng worker khi worker còn giữ worktree, nếu không thì chạy mới với evidence của run này.",
+        "send": "Gửi follow-up",
+        "sending": "Đang gửi…",
+        "sent": "Đã gửi. Một run follow-up đang chờ.",
+        "sentReopened": "Run #{id} mở lại trong session cũ trên {worker}.",
+        "sentFresh": "Run #{id} chạy mới: {reason}",
+        "blank": "Hãy gõ tin nhắn trước.",
+        "long": "Tin nhắn tối đa {max} byte UTF-8. Hãy rút ngắn.",
+        "bytes": "{count} trên {max} byte",
+        "conflict": "Run không nhận follow-up lúc này: một run khác của plan hoặc step đang chạy, hoặc đã có run nối tiếp nó.",
+        "linesLabel": "Follow-up",
+        "sentTo": "Đã gửi follow-up tới run #{id}",
+        "ofRunReopened": "Follow-up của run #{id}, trong session cũ",
+        "ofRunFresh": "Follow-up của run #{id}, chạy mới"
       }
     },
     "diff": {
@@ -7120,7 +7208,10 @@
       "unreadable": {
         "title": "Không đọc được diff",
         "description": "Blob store không trả lời yêu cầu của web. Hãy tải diff về, hoặc tải lại trang sau."
-      }
+      },
+      "quoteLine": "Đưa dòng {line} của {path} vào tin nhắn",
+      "composerLabel": "Tin nhắn về diff này",
+      "composerHint": "Bấm số dòng để đưa File: path, Line: N vào tin nhắn."
     },
     "toast": {
       "dispatched": "{count, plural, =1 {Đã dispatch run {ids}} other {Đã dispatch # run: {ids}}}",
@@ -7270,7 +7361,9 @@
       "shared": "{owner}/{name} ({variable})",
       "shared_paused": "{owner}/{name} ({variable}), chủ tài khoản đang tạm dừng",
       "shared_cooling": "{owner}/{name} ({variable}), đang nghỉ: quy tắc chọn tài khoản khác tới khi nó được cho mượn lại",
-      "shared_expired": "{owner}/{name} ({variable}), đã hết hạn"
+      "shared_expired": "{owner}/{name} ({variable}), đã hết hạn",
+      "usageNote": "Đã dùng {percent}%, đặt lại sau {duration}",
+      "usageNoteNoReset": "Đã dùng {percent}%"
     },
     "agent": {
       "label": "Agent",
@@ -8092,6 +8185,8 @@
       "openPluginNotice": "Mở",
       "markRead": "Đánh dấu đã đọc",
       "markReadLabel": "Đánh dấu đã đọc: {title}",
+      "markUnread": "Đánh dấu chưa đọc",
+      "markUnreadLabel": "Đánh dấu chưa đọc: {title}",
       "showMore": "Xem toàn bộ",
       "showLess": "Thu gọn",
       "repo": "Repo",
@@ -8244,6 +8339,8 @@
     },
     "markedOne": "Đã đánh dấu thông báo là đã đọc",
     "markFailed": "Không đánh dấu đã đọc được",
+    "markedUnread": "Đã đánh dấu thông báo là chưa đọc",
+    "markUnreadFailed": "Không đánh dấu chưa đọc được",
     "openProposals": "{count, plural, other {# đề xuất chờ trả lời}}",
     "proposal": {
       "title": "Đề xuất #{id}",
@@ -8425,7 +8522,41 @@
       "minutes": "{value} phút"
     },
     "retry": "Thử lại ngay",
-    "resume": "Tiếp tục"
+    "resume": "Tiếp tục",
+    "capacity": {
+      "title": "Hạn mức",
+      "chip": {
+        "share": "{provider} {percent}%",
+        "cooling": "{provider} đang nghỉ",
+        "reset": "đặt lại sau {duration}"
+      },
+      "label": {
+        "share": "Hạn mức {provider}: đã dùng {percent}%",
+        "cooling": "Hạn mức {provider}: mọi tài khoản đang nghỉ",
+        "reset": "Đặt lại sau {duration}",
+        "more": "{count} pool khác cũng sắp cạn"
+      },
+      "session": "Phiên (5 giờ)",
+      "weekly": "Hằng tuần",
+      "percent": "Đã dùng {percent}%",
+      "notReported": "Chưa có số liệu",
+      "resetsIn": "Đặt lại sau {duration}",
+      "resetsLater": "Đặt lại sau",
+      "cooling": "{count} đang nghỉ",
+      "reportedAgo": "Báo cáo cách đây {minutes} phút",
+      "reportedHours": "Báo cáo cách đây {hours} giờ",
+      "open": "Mở Tài khoản",
+      "duration": {
+        "hoursMinutes": "{hours} giờ {minutes} phút",
+        "hours": "{hours} giờ",
+        "minutes": "{minutes} phút"
+      },
+      "pace": {
+        "ahead": "Nhanh hơn nhịp {points} điểm",
+        "behind": "Chậm hơn nhịp {points} điểm",
+        "on": "Đúng nhịp"
+      }
+    }
   },
   "curator": {
     "metaTitle": "Curator của {project}",
@@ -9887,7 +10018,8 @@
       "busy": "Busy",
       "missed": "Missed",
       "refused": "Refused",
-      "pending": "Pending"
+      "pending": "Pending",
+      "quiet": "Im lặng"
     },
     "schedule": {
       "everyMinute": "Mỗi phút",
@@ -9959,7 +10091,15 @@
       "gone": "{name} đã bị xóa trong lúc đó.",
       "editConflict": "{name} đã đổi trong lúc đó. Form giờ hiện revision mới nhất; chưa có gì được lưu.",
       "createConflict": "Đã có cron job tên {name}. Hãy chọn tên khác.",
-      "refused": "Hub từ chối job này."
+      "refused": "Hub từ chối job này.",
+      "presets": "Lịch có sẵn",
+      "preset": {
+        "hourly": "Hằng giờ",
+        "daily": "Hằng ngày",
+        "weekdays": "Ngày làm việc",
+        "weekly": "Hằng tuần",
+        "custom": "Cron tùy chỉnh"
+      }
     },
     "actions": {
       "menu": "Thao tác cho {name}",
@@ -10011,6 +10151,35 @@
       "pausedBy": "{login} đã tạm dừng",
       "pausedByHub": "Hub đã tạm dừng",
       "cost": "Chi phí 24h"
+    },
+    "card": {
+      "createdTitle": "Đã tạo cron job",
+      "proposedTitle": "Đề xuất cron job",
+      "state": {
+        "created": "Đã tạo",
+        "dismissed": "Đã bỏ qua",
+        "expired": "Đã hết hạn"
+      },
+      "next": "Các lần chạy tới:",
+      "agent": "Gửi tới @{agent}.",
+      "runsAsYou": "Chạy dưới tên bạn",
+      "runsAs": "Chạy dưới tên {owner}.",
+      "prompt": "Prompt",
+      "expires": "Đề xuất hết hạn",
+      "decidedBy": "{who} đã tạo.",
+      "dismissedBy": "{who} đã bỏ qua.",
+      "deleted": "Job đã bị xóa.",
+      "open": "Mở cron jobs",
+      "create": "Tạo",
+      "edit": "Sửa",
+      "dismiss": "Bỏ qua",
+      "createdToast": "Đã tạo {name}",
+      "createFailed": "Không tạo được job",
+      "dismissFailed": "Không bỏ qua được đề xuất",
+      "forbidden": "Chỉ writer của dự án mới làm được việc này.",
+      "closed": "Đề xuất đã đóng.",
+      "taken": "Đề xuất đã đóng, hoặc đã có cron job tên {name}. Dùng Sửa để chọn tên khác.",
+      "refused": "Hub đã từ chối job."
     }
   },
   "plugins": {
@@ -13222,6 +13391,13 @@
         "timeZone": "Nhập múi giờ IANA, ví dụ Asia/Tokyo."
       }
     },
+    "tabCount": {
+      "title": "Tab của trình duyệt này",
+      "label": "Hiện số trên tab trình duyệt",
+      "hint": "Đặt số việc cần bạn lên tiêu đề tab, biểu tượng tab và badge của ứng dụng. Chỉ tính decision đang chặn một run hoặc mở sau lần bạn mở Inbox gần nhất; chuông vẫn giữ tổng tồn đọng.",
+      "on": "Đã hiện số trên tab trình duyệt",
+      "off": "Đã ẩn số khỏi tab trình duyệt"
+    },
     "privacy": {
       "title": "Màn hình khoá",
       "hide": "Ẩn chi tiết trên màn hình khoá",
@@ -13855,7 +14031,10 @@
       "stopSend": "Thôi chờ",
       "woke": "Agent đi tiếp ngay.",
       "stopped": "Agent đi tiếp mà không chờ nữa.",
-      "failed": "Không kết thúc được lượt chờ"
+      "failed": "Không kết thúc được lượt chờ",
+      "cancelWait": "Hủy chờ",
+      "keepWaiting": "Tiếp tục chờ",
+      "noteThread": "Không ai cần trả lời. Đi tiếp ngay đánh thức agent lập tức; Hủy chờ để agent trả lời trong luồng này mà không có điều nó chờ."
     },
     "inbox": {
       "title": "Run đang chờ việc khác, không cần trả lời",

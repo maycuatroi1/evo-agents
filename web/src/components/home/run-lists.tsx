@@ -13,6 +13,8 @@ import { useNow } from "@/components/kg/use-now";
 import { StepBar } from "@/components/plans/progress";
 import { PlanRunKindBadge } from "@/components/runs/badges";
 import { useRunControl } from "@/components/runs/hooks";
+import { useRunLiveness } from "@/components/status/liveness";
+import { ModelChip } from "@/components/data/model-chip";
 import { runHref } from "@/components/runs/queries";
 import { StatusBadge, StatusIcon } from "@/components/status/status-badge";
 import { WaitPill } from "@/components/status/wait-pill";
@@ -74,9 +76,18 @@ function PlanSteps({ run }: { run: OverviewRun }) {
 function InFlightEnd({ run, overview, viewer, now }: { run: OverviewRun; overview: Overview; viewer: string | null; now: number | null }) {
   const t = useTranslations("home.flight");
   const duration = useDuration();
+  const liveness = useRunLiveness(run);
   if (isRunningState(run.state)) {
     const ms = ranFor(run, now);
-    return ms === null ? <StatusBadge kind="run" status={run.state} /> : <span data-testid="home-run-duration">{t("ran", { duration: duration(ms) })}</span>;
+    // A run whose worker went quiet says so first, as it may need a look; how long it ran follows.
+    const quiet = liveness?.kind === "quiet" ? <StatusBadge kind="run" status={run.state} quiet={liveness} /> : null;
+    if (ms === null) return quiet ?? <StatusBadge kind="run" status={run.state} />;
+    return (
+      <>
+        {quiet}
+        <span data-testid="home-run-duration">{t("ran", { duration: duration(ms) })}</span>
+      </>
+    );
   }
   // A run on a wait asks nobody: a neutral pill with the agent's reason (web/DESIGN.md, The wait panel).
   const wait = run.state === "waiting" || run.state === "parked" ? waitOfRun(overview, run) : null;
@@ -126,6 +137,7 @@ export function InFlight({ overview, viewer }: { overview: Overview; viewer: str
                 </span>
                 <WorkerChip run={run} viewer={viewer} />
                 {run.runtime !== "any" ? <span>{tRuntime(run.runtime)}</span> : null}
+                <ModelChip run={run} className="h-[18px]" />
               </>
             }
             end={
@@ -205,6 +217,7 @@ function RecentSub({ run }: { run: OverviewRun }) {
         {where(run)}
       </span>
       {outcome}
+      <ModelChip run={run} className="h-[18px]" />
     </>
   );
 }

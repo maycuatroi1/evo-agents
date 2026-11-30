@@ -51,6 +51,9 @@ def _writer(access: ProjectAccess, doing: str) -> None:
         raise Forbidden(f"{doing} a cron job of project {access.name} needs the writer role on it; you hold {held}")
 
 
+writer = _writer  # what an agent's offer of a job checks of who creates it (``offers``)
+
+
 def can_change(access: ProjectAccess, user: Principal, job: cron_store.Job) -> bool:
     return holds(access.role, "writer") and job.owner_id == user.user_id
 

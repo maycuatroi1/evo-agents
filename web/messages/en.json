@@ -503,7 +503,9 @@
       "idle": "Idle",
       "paused": "Paused",
       "off": "Not set up"
-    }
+    },
+    "quiet": "No event for {hours, plural, =0 {} other {#h }}{minutes}m",
+    "quietTitle": "{state}: its worker's last event came at {at}"
   },
   "identifier": {
     "copy": "Copy {value}",
@@ -4667,13 +4669,53 @@
         "checking": "<agent>{handle}</agent> is checking access to the repos",
         "opening": "<agent>{handle}</agent> is opening {repo}",
         "starting": "<agent>{handle}</agent> is starting up",
+        "resuming": "<agent>{handle}</agent>'s worker restarted. It goes on where it stopped.",
         "working": "<agent>{handle}</agent> is working on it"
       },
       "replyDirect": "Reply",
       "youName": "You",
       "quoteLabel": "Show the message this answers, by {name}: {text}",
       "quoteEarlier": "In reply to an earlier message",
-      "quoteEarlierLabel": "Open the thread of the earlier message this answers"
+      "quoteEarlierLabel": "Open the thread of the earlier message this answers",
+      "turn": {
+        "working": "<agent>{handle}</agent> working for <clock>{duration}</clock>",
+        "workingOn": "<agent>{handle}</agent> working for <clock>{duration}</clock>: <doing>{activity}</doing>",
+        "workingSpoken": "{handle} is working on it",
+        "quiet": "No event for {hours, plural, =0 {} other {#h }}{minutes}m",
+        "failed": "<agent>{handle}</agent> failed {after}: {error}",
+        "failedBare": "<agent>{handle}</agent> failed {after}",
+        "lost": "<agent>{handle}</agent> was lost {after}: its worker went away",
+        "cancelled": "<agent>{handle}</agent> was stopped {after}",
+        "after": "after {duration}",
+        "early": "before it started",
+        "seconds": "{seconds}s",
+        "minutes": "{minutes}m {seconds}s",
+        "hours": "{hours}h {minutes}m",
+        "activity": "Activity",
+        "activityLabel": "Activity of run #{id}",
+        "diffstat": "<add>+{insertions}</add> <del>-{deletions}</del> in {files, plural, one {# file} other {# files}}",
+        "diffstatLabel": "Run #{id} changed {files, plural, one {# file} other {# files}}: {insertions} lines added, {deletions} removed",
+        "intent": {
+          "explore": "{has, select, yes {reading {object}} other {reading the code}}",
+          "edit": "{has, select, yes {editing {object}} other {editing files}}",
+          "test": "{has, select, yes {running tests: {object}} other {running tests}}",
+          "check": "{has, select, yes {running checks: {object}} other {running checks}}",
+          "git": "{has, select, yes {{object}} other {using git}}",
+          "github": "{has, select, yes {{object}} other {using GitHub}}",
+          "hub": "{has, select, yes {{object}} other {reporting to the hub}}",
+          "run": "{has, select, yes {running {object}} other {running a command}}",
+          "delegate": "handing work to a subagent",
+          "think": "thinking",
+          "tool": "{has, select, yes {calling {object}} other {calling a tool}}"
+        },
+        "pruned": "The log of this run was pruned",
+        "traceFailed": "The activity could not load",
+        "traceEmpty": "No tool call yet",
+        "traceLoading": "Loading the activity",
+        "retry": "Retry turn",
+        "retried": "Retried",
+        "retryLabel": "Retry turn of run #{id} on the same message"
+      }
     },
     "answer": {
       "frameTitle": "Interactive answer: {name}",
@@ -4966,7 +5008,10 @@
         "noAnswer": "No answer yet",
         "inThread": "Answered in its thread",
         "openThread": "Open thread",
-        "openThreadOf": "Open thread of @{agent}"
+        "openThreadOf": "Open thread of @{agent}",
+        "met": "Met",
+        "notMet": "Not met",
+        "left": "Left:"
       },
       "exception": {
         "title": "Orchestrator: {rule}",
@@ -5721,7 +5766,8 @@
       "duration": "Duration",
       "attempt": "Attempt",
       "cost": "Cost",
-      "costEstimated": "{cost} (estimated at list prices)"
+      "costEstimated": "{cost} (estimated at list prices)",
+      "model": "Model"
     },
     "stepLine": "{plan}, step {step}",
     "stepLineProject": "{project}, {plan}, step {step}",
@@ -6870,6 +6916,11 @@
         "waitState": {
           "waiting": "Waiting for {duration}",
           "parked": "Parked for {duration}, holding no worker"
+        },
+        "quiet": {
+          "leased": "Leased by {worker}, no event for {duration}",
+          "running": "Running on {worker}, no event for {duration}",
+          "verifying": "Verifying on {worker}, no event for {duration}"
         }
       },
       "preview": {
@@ -6970,6 +7021,25 @@
         "cancel": "Cancel",
         "revoked": "Run #{id} no longer acts as you",
         "revokedText": "Its token has ended; the agent's next call to the hub gets a 401."
+      },
+      "crew": {
+        "title": "Crew",
+        "askedBy": "Asked by",
+        "asked": "Asked",
+        "trace": "Trace",
+        "openRun": "Open run",
+        "openObserve": "Open in Observe",
+        "openWorkChat": "Open work chat",
+        "openThread": "Open thread",
+        "needsPerson": "Needs a person",
+        "withheld": "Content withheld",
+        "met": "Met",
+        "notMet": "Not met",
+        "left": "Left:",
+        "noGoal": "No goal",
+        "orchestrator": "Orchestrator thread: {rule}",
+        "traceOf": "Trace #{id} of {system}",
+        "state": "State: {state}"
       },
       "routing": {
         "title": "Token strategy",
@@ -7076,6 +7146,24 @@
           "openStep": "Step page",
           "openLive": "Open in Live"
         }
+      },
+      "followUp": {
+        "label": "Send follow-up",
+        "placeholder": "Ask for a change to what this run did. A follow-up run picks it up.",
+        "hint": "The run ended: a message queues a follow-up run, in its session on the same worker while it keeps the worktree, else fresh with this run's evidence.",
+        "send": "Send follow-up",
+        "sending": "Sending…",
+        "sent": "Sent. A follow-up run is queued.",
+        "sentReopened": "Run #{id} reopened in its session on {worker}.",
+        "sentFresh": "Run #{id} started fresh: {reason}",
+        "blank": "Type a message first.",
+        "long": "A message is at most {max} bytes of UTF-8. Shorten it.",
+        "bytes": "{count} of {max} bytes",
+        "conflict": "The run takes no follow-up now: another run of its plan or step is active, or a run goes on from it already.",
+        "linesLabel": "Follow-ups",
+        "sentTo": "Sent follow-up to run #{id}",
+        "ofRunReopened": "Follow-up of run #{id}, in its session",
+        "ofRunFresh": "Follow-up of run #{id}, started fresh"
       }
     },
     "diff": {
@@ -7120,7 +7208,10 @@
       "unreadable": {
         "title": "The diff could not be read",
         "description": "The blob store did not answer the web's request. Download the diff instead, or reload the page later."
-      }
+      },
+      "quoteLine": "Put line {line} of {path} into the message",
+      "composerLabel": "Message about this diff",
+      "composerHint": "Click a line number to put File: path, Line: N into the message."
     },
     "toast": {
       "dispatched": "{count, plural, one {Run {ids} dispatched} other {# runs dispatched: {ids}}}",
@@ -7270,7 +7361,9 @@
       "shared": "{owner}/{name} ({variable})",
       "shared_paused": "{owner}/{name} ({variable}), paused by its owner",
       "shared_cooling": "{owner}/{name} ({variable}), cooling down: the rules pick until it is lent again",
-      "shared_expired": "{owner}/{name} ({variable}), expired"
+      "shared_expired": "{owner}/{name} ({variable}), expired",
+      "usageNote": "{percent}% used, resets in {duration}",
+      "usageNoteNoReset": "{percent}% used"
     },
     "agent": {
       "label": "Agent",
@@ -8092,6 +8185,8 @@
       "openPluginNotice": "Open",
       "markRead": "Mark as read",
       "markReadLabel": "Mark as read: {title}",
+      "markUnread": "Mark unread",
+      "markUnreadLabel": "Mark unread: {title}",
       "showMore": "Show all",
       "showLess": "Show less",
       "repo": "Repo",
@@ -8244,6 +8339,8 @@
     },
     "markedOne": "Notification marked as read",
     "markFailed": "Couldn't mark as read",
+    "markedUnread": "Notification marked unread",
+    "markUnreadFailed": "Couldn't mark unread",
     "openProposals": "{count, plural, one {# proposal waits for an answer} other {# proposals wait for an answer}}",
     "proposal": {
       "title": "Proposal #{id}",
@@ -8425,7 +8522,41 @@
       "minutes": "{value} min"
     },
     "retry": "Retry now",
-    "resume": "Resume"
+    "resume": "Resume",
+    "capacity": {
+      "title": "Capacity",
+      "chip": {
+        "share": "{provider} {percent}%",
+        "cooling": "{provider} cooling down",
+        "reset": "resets in {duration}"
+      },
+      "label": {
+        "share": "{provider} capacity: {percent}% used",
+        "cooling": "{provider} capacity: every account is cooling down",
+        "reset": "Resets in {duration}",
+        "more": "{count} more pools are low"
+      },
+      "session": "Session (5 hours)",
+      "weekly": "Weekly",
+      "percent": "{percent}% used",
+      "notReported": "Not reported",
+      "resetsIn": "Resets in {duration}",
+      "resetsLater": "Resets later",
+      "cooling": "{count} cooling",
+      "reportedAgo": "Reported {minutes} min ago",
+      "reportedHours": "Reported {hours} h ago",
+      "open": "Open Accounts",
+      "duration": {
+        "hoursMinutes": "{hours} h {minutes} min",
+        "hours": "{hours} h",
+        "minutes": "{minutes} min"
+      },
+      "pace": {
+        "ahead": "{points} points ahead of pace",
+        "behind": "{points} points behind pace",
+        "on": "On pace"
+      }
+    }
   },
   "curator": {
     "metaTitle": "Curator of {project}",
@@ -9887,7 +10018,8 @@
       "busy": "Busy",
       "missed": "Missed",
       "refused": "Refused",
-      "pending": "Pending"
+      "pending": "Pending",
+      "quiet": "Quiet"
     },
     "schedule": {
       "everyMinute": "Every minute",
@@ -9959,7 +10091,15 @@
       "gone": "{name} was deleted meanwhile.",
       "editConflict": "{name} changed meanwhile. The form now shows the newest revision; nothing was saved.",
       "createConflict": "A cron job named {name} already exists. Choose another name.",
-      "refused": "The hub refused the job."
+      "refused": "The hub refused the job.",
+      "presets": "Schedule presets",
+      "preset": {
+        "hourly": "Hourly",
+        "daily": "Daily",
+        "weekdays": "Weekdays",
+        "weekly": "Weekly",
+        "custom": "Custom cron"
+      }
     },
     "actions": {
       "menu": "Actions for {name}",
@@ -10011,6 +10151,35 @@
       "pausedBy": "Paused by {login}",
       "pausedByHub": "Paused by the hub",
       "cost": "Cost 24h"
+    },
+    "card": {
+      "createdTitle": "Created cron job",
+      "proposedTitle": "Proposed cron job",
+      "state": {
+        "created": "Created",
+        "dismissed": "Dismissed",
+        "expired": "Expired"
+      },
+      "next": "Next fires:",
+      "agent": "Messages @{agent}.",
+      "runsAsYou": "Runs as you",
+      "runsAs": "Runs as {owner}.",
+      "prompt": "Prompt",
+      "expires": "The offer expires",
+      "decidedBy": "Created by {who}.",
+      "dismissedBy": "Dismissed by {who}.",
+      "deleted": "The job was deleted.",
+      "open": "Open cron jobs",
+      "create": "Create",
+      "edit": "Edit",
+      "dismiss": "Dismiss",
+      "createdToast": "Created {name}",
+      "createFailed": "Could not create the job",
+      "dismissFailed": "Could not dismiss the offer",
+      "forbidden": "Only a writer of the project can do this.",
+      "closed": "The offer is already closed.",
+      "taken": "The offer closed meanwhile, or a cron job named {name} exists already. Use Edit to choose another name.",
+      "refused": "The hub refused the job."
     }
   },
   "plugins": {
@@ -13222,6 +13391,13 @@
         "timeZone": "Enter an IANA time zone, such as Asia/Tokyo."
       }
     },
+    "tabCount": {
+      "title": "This browser's tab",
+      "label": "Show count in browser tab",
+      "hint": "Puts the number of decisions that need you in the tab's title, on its icon and on the app badge. Decisions that block a run, or that came after you last opened the Inbox, count; the bell keeps the whole backlog.",
+      "on": "Count shown in the browser tab",
+      "off": "Count hidden from the browser tab"
+    },
     "privacy": {
       "title": "Lock screen",
       "hide": "Hide details on the lock screen",
@@ -13855,7 +14031,10 @@
       "stopSend": "Stop waiting",
       "woke": "The agent goes on now.",
       "stopped": "The agent goes on without it.",
-      "failed": "The wait could not be ended"
+      "failed": "The wait could not be ended",
+      "cancelWait": "Cancel wait",
+      "keepWaiting": "Keep waiting",
+      "noteThread": "Nobody needs to answer. Go on now wakes the agent at once; Cancel wait has it reply in this thread without what it waits for."
     },
     "inbox": {
       "title": "Runs waiting on something else, no answer needed",

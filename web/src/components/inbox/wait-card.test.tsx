@@ -10,6 +10,8 @@ import { queryKeys } from "@/lib/queries";
 import type { WaitingOn, WorkflowRunWait } from "@/lib/waits";
 import { renderVi } from "@/test/render";
 
+import messages from "../../../messages/vi.json";
+
 import { DecisionCard } from "./decision-view";
 import type { Decision } from "./queries";
 
@@ -183,7 +185,7 @@ const WAIT: Decision = {
   waiting_on: { kind: "workflow_run", workflow_run: WORKFLOW },
 };
 
-function setup(decision: Decision = WAIT, login = "octo") {
+function setup(decision: Decision = WAIT, login = "octo", inThread = false) {
   const client = new QueryClient({
     defaultOptions: {
       queries: { retry: false, staleTime: Infinity },
@@ -203,6 +205,7 @@ function setup(decision: Decision = WAIT, login = "octo") {
         where="run"
         parkedAt="2026-10-05T07:01:00Z"
         parksAt={null}
+        inThread={inThread}
       />
     </QueryClientProvider>,
   );
@@ -484,6 +487,20 @@ describe("WaitCard", () => {
       option: "stop",
       text: "ship without it",
     });
+  });
+
+  it("waiting on something in a chat thread: Cancel wait sends option stop, and Keep waiting sends nothing", async () => {
+    const { user } = setup(WAIT, "octo", true);
+    const wait = messages.wait.actions;
+    expect(screen.getByTestId("wait-stop")).toHaveTextContent(wait.cancelWait);
+    await user.click(screen.getByTestId("wait-stop"));
+    expect(screen.getByTestId("wait-cancel")).toHaveTextContent(wait.keepWaiting);
+    await user.click(screen.getByTestId("wait-cancel"));
+    expect(screen.queryByTestId("wait-confirm")).toBeNull();
+    await user.click(screen.getByTestId("wait-stop"));
+    await user.click(screen.getByTestId("wait-send"));
+    await waitFor(() => expect(posts()).toHaveLength(1));
+    expect(JSON.parse(posts()[0].body)).toMatchObject({ option: "stop" });
   });
 
   it("waiting on something: another member sees the panel with no buttons, and who may wake it", () => {

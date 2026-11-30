@@ -43,6 +43,7 @@ EVENT_NAMES = {  # a name a person reads for a kind of hub event the hub knows
     hub_events.TASK_STATUS: "A task's status, set or changed",
     hub_events.PLAN_STEP: "A step's status of a plan, set or changed",
     hub_events.WORKFLOW_RUN: "A run of a GitHub Actions workflow",
+    hub_events.PULL_REQUEST: "A pull request on GitHub",
 }
 Kind = Literal["workflow_run", "plan_step", "agent_answer", "merge_check", "time", "event"]
 
@@ -212,11 +213,10 @@ async def _merge_checks(conn: AsyncConnection, ids: list[int]) -> dict[int, Merg
 
 async def _agent_answers(conn: AsyncConnection, waits: dict[int, tuple]) -> dict[int, AgentAnswerWait]:
     """The run asked of each wait of ``waits`` (id: (run_id, awaits_run_id, asked_at)) that names one."""
-    r, p, m, e = tables.runs, tables.agent_profiles, tables.chat_messages, tables.run_events
+    r, p, m = tables.runs, tables.agent_profiles, tables.chat_messages
     asked = {awaits for _, awaits, _ in waits.values() if awaits is not None}
     if not asked:
         return {}
-    last = select(func.max(e.c.at)).where(e.c.run_id == r.c.id).scalar_subquery()
     query = (
         select(
             r.c.id,
@@ -226,7 +226,7 @@ async def _agent_answers(conn: AsyncConnection, waits: dict[int, tuple]) -> dict
             r.c.chat_message_id,
             p.c.handle,
             tables.projects.c.name,
-            last.label("last"),
+            r.c.last_event_at.label("last"),
         )
         .select_from(
             r.outerjoin(p, p.c.id == r.c.profile_id).outerjoin(tables.projects, tables.projects.c.id == p.c.project_id)

@@ -54,6 +54,11 @@ class WorkBrief(BaseModel):
     left: str | None = Field(
         default=None, description="what the entry agent named as still to do (work set --left); null for nothing"
     )
+    last_event_at: datetime | None = Field(
+        default=None,
+        description="when the run at work last wrote an event, else when it started, while it is leased, running or "
+        "verifying; null otherwise (runs.QUIET_MINUTES)",
+    )
 
 
 class WorkThread(BaseModel):
@@ -70,6 +75,15 @@ class WorkAsk(BaseModel):
     run_id: int | None
     usd: float
     thread: WorkThread | None = Field(description="the thread of its question")
+    outcome: Outcome | None = Field(
+        default=None,
+        description="what the agent that took it recorded of it (agent answer --outcome); null when it recorded none",
+    )
+    left: str | None = Field(
+        default=None,
+        description="what that agent named as still to do (agent answer --left); null for nothing, and when the "
+        "project of the work does not let in what the project asked says",
+    )
 
 
 class WorkDecision(BaseModel):

@@ -312,7 +312,7 @@ def quiet_for(hub_db, run_id: int, minutes: int) -> None:
     sql(hub_db, e.delete().where(e.c.run_id == run_id))
     start = {"from": "leased", "to": "running", "actor": "worker", "reason": "the agent started"}
     sql(hub_db, insert(e).values(run_id=run_id, seq=1, at=then, kind="state", body=start))
-    sql(hub_db, update(r).where(r.c.id == run_id).values(started_at=then, leased_at=then))
+    sql(hub_db, update(r).where(r.c.id == run_id).values(started_at=then, leased_at=then, last_event_at=then))
 
 
 def stale_pass(client) -> int:

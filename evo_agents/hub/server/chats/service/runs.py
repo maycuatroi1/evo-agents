@@ -51,9 +51,11 @@ from evo_agents.hub.server.autonomy.service import runs as run_autonomy
 from evo_agents.hub.server.chats.models.access import ChatAccess
 from evo_agents.hub.server.chats.models.runs import ChatRun, Hand
 from evo_agents.hub.server.chats.repository import runs as store
+from evo_agents.hub.server.chats.repository import turns as turn_store
 from evo_agents.hub.server.chats.repository.members import role_on
 from evo_agents.hub.server.chats.repository.runs import project_harness, project_repos
 from evo_agents.hub.server.chats.repository.store import insert_mentions, status_reaction, wake
+from evo_agents.hub.server.chats.repository.store import write_event as write_chat_event
 from evo_agents.hub.server.chats.service.access import agent_projects, label_reader
 from evo_agents.hub.server.chats.service.notices import notice_mention
 from evo_agents.hub.server.chats.service.posting import insert_message
@@ -476,7 +478,7 @@ async def chat_run(conn: AsyncConnection, run_id: int) -> ChatRun | None:
     if person != row.dispatched_by:  # the run went to the workers of its agent type's run_as
         login = await store.login_of(conn, person)
     head = (row.id, row.chat_id, row.chat_message_id, row.root_id, row.profile_id)
-    return ChatRun(*head, person, login, row.via, row.hop, row.error, row.dispatched_by)
+    return ChatRun(*head, person, login, row.via, row.hop, row.error, row.dispatched_by, row.failure_cause)
 
 
 async def agent_access(conn: AsyncConnection, chat_id: int, profile: Profile, dispatcher_id: int) -> ChatAccess | None:
@@ -575,12 +577,15 @@ async def _principal(conn: AsyncConnection, user_id: int):
 async def agent_reply(conn: AsyncConnection, run_id: int, text: str) -> int:
     """The agent's last message of a turn of chat run ``run_id``, its reply in the thread, kept in the run's log too
     as an author run's chat message is; the seq of that event. An agent taken out of the chat meanwhile keeps it in
-    the log alone."""
+    the log alone, and so does the run of a cron job's fire whose answer ends with NO_REPLY: its fire is quiet
+    (``cron.service.offers.quiet_reply``)."""
+    from evo_agents.hub.server.cron.service.offers import quiet_reply  # the cron package posts through this module
+
     found = await chat_run(conn, run_id)
     profile = await run_profile(conn, run_id)
     chat = await agent_access(conn, found.chat_id, profile, found.dispatcher_id)
     message_id = None
-    if chat is not None:
+    if chat is not None and not await quiet_reply(conn, run_id, text):
         message_id, _ = await post_agent(conn, chat, profile, run_id, text, found.root_id)
     return await write_event(conn, run_id, {"text": text, "chat": "agent", "chat_message_id": message_id})
 
@@ -613,7 +618,9 @@ async def hub_reply(conn: AsyncConnection, chat_id: int, root_id: int | None, te
 async def chat_run_moved(conn: AsyncConnection, run_id: int, new: str, old: str | None = None) -> int | None:
     """What chat run ``run_id`` moving to ``new`` does in its chat: the chat's streams woken, since the run's progress
     under its messages changed (``chats.service.progress``); the agent's reaction on the message that started it, the hub's
-    reply in the thread when it failed, and when it ended done with messages of its inbox untaken, the run that goes on
+    reply in the thread when it failed or was stopped once its worker had it, which names the run (``turn_run_id``: the
+    thread draws it as the run's turn line, ``chats.service.turns``), the last message of a run that ended done having
+    changed files said changed (its diffstat shows there), and when it ended done with messages of its inbox untaken, the run that goes on
     in its session with them (its id), titled by the first of them. A run another agent's run asked that ended, and
     goes on in no run, answers that run's wait (``agent_asks.answer_asker``); a lost one does not, since its next
     attempt carries the wait and the run may come back (``run_reattach``): the attempt that really ends answers. Then the work cards of its traces are
@@ -635,18 +642,26 @@ async def _moved(conn: AsyncConnection, run_id: int, new: str, old: str | None) 
         return None
     await wake(conn, found.chat_id)
     await chat_bridge_events.progress(conn, found.chat_id, found.message_id, run_id, new)
-    await status_reaction(conn, message_id=found.message_id, profile_id=found.profile_id, state=new)
+    lost = new == "failed" and found.failure_cause == chats.LOST_CAUSE  # the reaper failed its last attempt
+    await status_reaction(conn, message_id=found.message_id, profile_id=found.profile_id, state=new, lost=lost)
     if new in runs.TERMINAL_STATES:  # what it sent after its last message goes under that one
         await attach_leftovers(conn, run_id)
     profile = await run_profile(conn, run_id) if new in runs.TERMINAL_STATES else None
     if new == "failed" and profile is not None:  # failed is a terminal state: profile is read
         why = found.error or "its worker gave no reason"
-        await hub_reply(conn, found.chat_id, found.root_id, f"Run #{run_id} of @{profile.handle} failed: {why}")
+        said = "was lost: its worker went away" if lost else f"failed: {why}"
+        said_id = await hub_reply(conn, found.chat_id, found.root_id, f"Run #{run_id} of @{profile.handle} {said}")
+        await turn_store.mark_turn(conn, said_id, run_id)  # the thread draws it as the run's turn line (turns)
         from evo_agents.hub.server.orchestrator.service.threads import (
             on_turn_failed,  # it hands work through this module
         )
 
         await on_turn_failed(conn, run_id)
+    if new == "cancelled" and old in runs.HELD_STATES and profile is not None:  # stopped once its worker had it
+        said_id = await hub_reply(conn, found.chat_id, found.root_id, f"Run #{run_id} of @{profile.handle} was stopped")
+        await turn_store.mark_turn(conn, said_id, run_id)
+    if new == "done" and (changed := await turn_store.changed_message(conn, run_id)) is not None:
+        await write_chat_event(conn, changed[0], chats.MESSAGE_CHANGED, {"message_id": changed[1]})  # its diffstat
     went_on = await _go_on_untaken(conn, run_id, found) if new == "done" else None
     if profile is not None and went_on is None and new != "lost":  # a lost run's next attempt, or itself, answers
         from evo_agents.hub.server.agents.service.asks import answer_asker  # its route hands work through this module

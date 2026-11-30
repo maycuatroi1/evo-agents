@@ -36,6 +36,7 @@ from __future__ import annotations
 
 import shlex
 import shutil
+from pathlib import Path
 
 import pytest
 
@@ -228,6 +229,59 @@ def test_a_chat_run_whose_session_went_with_the_worktrees_of_the_run_before_star
     assert any(f"no record of session {found['session']}" in text for text in hub.texts(later))
 
 
+def test_chat_run_adopts_lost_attempt(machine):  # noqa: F811
+    """Criterion a4 of hub-ideas-from-orca: the next attempt of a chat run the hub lost mid-turn on this worker goes on
+    in the lost attempt's session and worktrees, on chat/<first run> again with the agent's edits kept, its agent told
+    to read the thread before it answers again, and its setup notes say resuming in place of starting."""
+    machine.env["EVO_FAKE_SESSIONS"] = str(machine.tmp / "sessions")
+    reached, go = machine.tmp / "reached", machine.tmp / "go"
+    machine.scenarios(
+        {
+            "chat": [
+                {"write": {"alpha/a.txt": "half\n"}},
+                {"touch": str(reached)},
+                {"wait_for": str(go)},
+                {"say": "Started again and done."},
+            ],
+            "chat/resume": [
+                {"sh": "pwd -P; echo $EVO_RUN_ID; git -C alpha symbolic-ref --short HEAD; cat alpha/a.txt"},
+                {"say": "Went on and done."},
+            ],
+        }
+    )
+    found = {}
+
+    async def body(hub, daemon):
+        first = hub.queue_chat_run(["alpha"])
+        await wait_for(reached.exists, "the agent of the first attempt to start writing")
+        await wait_for(lambda: hub.runs[first].get("session_id"), "the first attempt to report its session")
+        hub.lose(first)  # its worker stopped extending the lease
+        await wait_for(lambda: first not in daemon.runs, "the lost attempt to end on the worker")
+        lost = {"run_id": first, "session_id": hub.runs[first]["session_id"]}
+        second = hub.queue_chat_run(
+            ["alpha"], branch=f"chat/{first}", attempt=2, parent_run_id=first, lost_attempt=lost
+        )
+        assert await hub.wait_state(second, "done", "failed", timeout=WAIT) == "done", hub.texts(second)
+        found.update(first=first, second=second, hub=hub, session=lost["session_id"])
+
+    with_daemon(machine, body)
+    first, second, hub = found["first"], found["second"], found["hub"]
+    directory = machine.directory(first)
+    start, again = machine.starts()
+    assert start["session"] == found["session"] and again["resume"] == found["session"], "the same session"
+    assert again["run"] == second and Path(again["cwd"]) == directory, "the same directory and worktrees"
+    assert again["prompt"].startswith(chat_runs.LOST_PROMPT.format(id=second, lost=first))
+    assert "chat read MESSAGE --thread" in again["prompt"], "the agent reads the thread before it answers again"
+    looked = [entry for entry in machine.commands() if entry["run"] == second][0]["stdout"].splitlines()
+    assert looked == [str(directory.resolve()), str(second), f"chat/{first}", "half"], "on its branch, edits kept"
+    assert chat_posts(hub, second) == ["Went on and done."]
+    steps = [step for step, _ in setup_steps(hub, second)]
+    assert "resuming" in steps and "starting" not in steps, steps
+    old = machine.home.load_run(first)
+    assert old["resumed_by"] == second and old["dir"] is None and old["repos"] == [], "the cleanup leaves them alone"
+    assert any(f"Goes on from run #{first}, which the hub lost" in text for text in hub.texts(second))
+
+
 def test_a_push_origin_refuses_fails_the_chat_run_and_the_next_run_of_its_session_pushes_the_commit(machine):  # noqa: F811
     refuse = machine.tmp / "refuse-pushes"
     refuse.write_text("on\n", encoding="utf-8")
@@ -304,13 +358,14 @@ def test_a_chat_run_pushes_only_its_chat_branch(machine):  # noqa: F811
 
 
 def test_claude_code_gives_a_chat_run_its_prompt_verbatim_and_no_question_tool(tmp_path):
+    from evo_agents.worker.runtimes import claude_code
     from tests.worker.test_budget import claude, command_of
     from tests.worker.test_runtimes import _samples
 
     chat = claude(tmp_path, _samples, kind="chat")
     chat.options = chat.build_options("/opt/bin/claude")
     assert chat.options.verbatim_prompts is True
-    assert chat.options.disallowed_tools == list(author.QUESTION_TOOLS)
+    assert chat.options.disallowed_tools == [*author.QUESTION_TOOLS, *claude_code.PLAN_DISALLOWED_TOOLS]
     assert "--disallowedTools" in command_of(chat)
     for kind in ("step", "plan", "author"):
         other = claude(tmp_path, _samples, kind=kind)

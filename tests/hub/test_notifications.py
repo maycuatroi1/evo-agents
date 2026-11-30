@@ -139,6 +139,42 @@ def read(client, headers, **body):
     return client.post("/v1/me/notifications/read", json=body, headers=headers)
 
 
+def test_mark_unread(client, hub, hub_db):
+    """A read notice goes back to unread by id, only the member's own; the audit names ids; ``attention`` counts the
+    open decisions that block a run or came after ``since``."""
+    worker, run = started(client, hub)
+    first = alert(client, worker, run["id"]).json()
+    ask = {
+        "category": "architecture",
+        "question": "Move the run logs to the blob store now?",
+        "options": [{"key": "yes", "label": "Move"}, {"key": "no", "label": "Wait"}],
+    }
+    assert client.post(f"/v1/worker/runs/{run['id']}/decisions", json=ask, headers=worker["headers"]).status_code == 201
+    assert read(client, hub["owner"], all=True).status_code == 200
+    unread = "/v1/me/notifications/unread"
+    marked = client.post(unread, json={"ids": [first["id"], 999999]}, headers=hub["owner"])
+    assert marked.status_code == 200 and marked.json() == {"marked": 1, "unread": 1}
+    assert (
+        client.post(unread, json={"ids": [first["id"]]}, headers=hub["owner"]).json()["marked"] == 0
+    )  # unread already
+    assert client.post(unread, json={"ids": [first["id"]]}, headers=hub["other"]).json()["marked"] == 0  # not theirs
+    for body in ({}, {"ids": []}):
+        assert client.post(unread, json=body, headers=hub["owner"]).status_code == 422, body
+    assert [row[:3] for row in audit_rows(hub_db, "notification")][-1:] == [
+        ("notification.unread", f"notifications:{first['id']}", OWNER)
+    ]
+
+    def attention(**params) -> int:
+        response = client.get("/v1/me/notifications/attention", params=params, headers=hub["owner"])
+        assert response.status_code == 200, response.text
+        return response.json()["count"]
+
+    # the run is running, so the open decision counts only when it was opened after the last visit
+    assert attention(since="2999-01-01T00:00:00Z") == 0 and attention() == 0
+    assert attention(since="2000-01-01T00:00:00Z") == 1  # opened after the last visit
+    assert client.get("/v1/me/notifications/attention", headers=hub["other"]).json() == {"count": 0}
+
+
 # Notices
 
 

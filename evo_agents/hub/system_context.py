@@ -65,6 +65,7 @@ ASK_COMMAND = "evo-agents worker agent ask"
 FORWARD_COMMAND = "evo-agents worker agent forward"
 ESCALATE_COMMAND = "evo-agents worker escalate"  # docs/workers.md, Escalation
 WORK_COMMAND = "evo-agents worker work set"  # docs/workers.md, Work chats: the entry agent names a trace's work
+ANSWER_COMMAND = "evo-agents worker agent answer"  # docs/workers.md: the agent handed work records its outcome
 CUT = "\n[... the rest of the system is left out]"
 
 
@@ -315,7 +316,8 @@ def brief_present(brief: dict | None) -> list[str]:
 
 
 def brief_lines(brief: dict | None, asker: str | None = None, run_id: int | None = None) -> list[str]:
-    """The brief block at the head of the prompt of a run an ask made, at most BRIEF_BYTES; [] for no brief."""
+    """The brief block at the head of the prompt of a run an ask made, at most BRIEF_BYTES, closed by how to record the
+    outcome of the work before the final answer (ANSWER_COMMAND); [] for no brief."""
     found = clean_brief(brief)
     if not any(field in found for field in (*BRIEF_FIELDS, "refs")):
         return []
@@ -325,7 +327,13 @@ def brief_lines(brief: dict | None, asker: str | None = None, run_id: int | None
     if found.get("refs"):
         lines.append("Refs: " + "; ".join(found["refs"]))
     lines.append("Your last message of the turn answers it: meet the output and the done-when it names.")
-    return _clip("\n".join(lines), BRIEF_BYTES, "\n[... the rest of the brief is left out]").split("\n")
+    tail = (
+        f"Before that answer, record its outcome against the done-when: `{ANSWER_COMMAND} --outcome met`, or "
+        "`--outcome not_met --left TEXT` naming what is still to do (a merge, a credential, a person's answer)."
+    )
+    mark = "\n[... the rest of the brief is left out]"
+    kept = _clip("\n".join(lines), BRIEF_BYTES - len(tail.encode()) - 1, mark)
+    return [*kept.split("\n"), tail]
 
 
 def brief_text(brief: dict | None) -> str:

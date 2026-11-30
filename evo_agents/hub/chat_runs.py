@@ -9,20 +9,24 @@ No such worker: the hub answers in the thread why, and makes no run. A message m
 
 Each (thread, agent, person) is one session: the first run opens it, and each run after it goes on in it as a new run
 that resumes the one before (``resume_of_run_id``), on the same worker, with the message that woke it in its inbox. A
-run ends ``done`` with its agent's turn; it never waits, so no run holds a slot of a worker while people talk. The
+run ends ``done`` with its agent's turn, or parks on a wait of ``evo-agents worker wait`` (WAIT_RULE), so no run holds
+a slot of a worker while people talk. The
 agent's last message of its turn is its reply in the thread. A message to the agent in the thread while its run works
 goes to that run's inbox, and the worker hands it to the agent; one the run did not take before it ended wakes the
 session again. In a chat of one person, a message in a thread whose session is that person's wakes it without an @.
 Each run of a session is a turn of it, titled by the message that woke it (``turn_title``): the person's, the first
 one the run before left untaken in its inbox (``woken_text``), or the answer or reply that went on from a parked run.
 The first run's title is the session's, which its pull requests take, and the branch names that run (``session_of``).
-A run that failed because the remote declined the push at its end (``GO_ON_AFTER``) is gone on from as one that ended
-done (``goes_on``): its commits wait on the session's branch in the worktree, for the next run to push. After any other
-failure, the next message opens a new session.
+A run that failed because the remote declined the push at its end, or because its turn hit its time cap
+(``GO_ON_AFTER``), is gone on from as one that ended done (``goes_on``): its commits wait on the session's branch in the
+worktree, for the next run to push, and its agent's transcript stays on the worker the next run is pinned to. After any
+other failure, the next message opens a new session. A run the hub lost (its worker stopped extending the lease) is
+tried again on the same worker as the plan run is (``run_specs._lost_attempt``): the next attempt goes on in the lost
+one's session and worktrees, its agent told by LOST_PROMPT to read the thread before it answers again.
 
 Under a message a run took, the thread says by rule how far that run is (``progress_step``, no model asked anything):
 waiting for its worker, then the step of its setup the worker's latest note names (SETUP_FIELD: claimed, checking
-access, opening a repo, starting the agent), then working, or opening a repo its agent asked for; a message left in
+access, opening a repo, starting the agent, or resuming the session of the attempt the hub lost), then working, or opening a repo its agent asked for; a message left in
 the inbox of a run whose agent started waits for the agent's next turn (``taken_step``).
 
 The run's prompt is the hub's (``build_chat_prompt``): the rules, the chat and its members, the run's repos, a bounded
@@ -79,6 +83,7 @@ from evo_agents.hub.runs import (
     MAX_INBOX_BYTES,
     MAX_MESSAGE_BYTES,
     MAX_PROMPT_BYTES,
+    MAX_WAIT_DAYS,
     RESULT_DIR,
     RESULT_FILE,
     clip,
@@ -94,6 +99,8 @@ DIRECT_MESSAGES = 30  # or, in a direct chat, of its earlier threads: the person
 SNAPSHOT_MESSAGE_BYTES = 4 * 1024  # one message in the snapshot
 BRANCH_PREFIX = "chat/"
 BRANCH = re.compile(r"^chat/[1-9][0-9]{0,18}$")
+MAX_THREAD_WAITS = 3  # open waits of the chat runs of one thread; one more is refused (``server.run_waits``)
+MAX_PERSON_WAITS = 10  # open waits of the chat runs one person dispatched, across the project's chats
 DRAFT_TITLE = "[Draft]"  # what the title of a chat run's pull request starts with on a repo that takes no draft
 CUT_MARK = (  # and how to find them again: in the knowledge graph, then read whole
     '[{left} older message(s) of the chat are left out of this prompt: kg_search with kinds ["ChatMessage"] finds '
@@ -108,13 +115,15 @@ INBOX_HEAD = re.compile(r"[^\n]* wrote in the thread \(message #([0-9]+)\):\n") 
 SESSION_PATTERN = r"^chat/([1-9][0-9]{0,17})$"
 REPOS_BYTES = 3 * 1024
 # The failure causes (runs.FAILURE_CAUSES) of a chat run whose session the next message goes on in, as after one that
-# ended done: the remote declined the push at its end, and the commits are still on the session's branch.
-GO_ON_AFTER = ("push_declined",)
+# ended done: the remote declined the push at its end, and the commits are still on the session's branch; or the turn
+# hit its time cap, and the session's transcript is on the worker the next run is pinned to.
+GO_ON_AFTER = ("push_declined", "time_cap")
 # What the thread says of a run under the message it took (``progress_step``). A note of the run's worker that names
 # SETUP_FIELD starts a step of its setup: claimed, checking access, opening a repo (its ``repo``, also one the agent
-# asked for), starting the agent, working again once that repo is open.
+# asked for), starting the agent, resuming the session of the attempt the hub lost once its worker restarted, working
+# again once that repo is open.
 SETUP_FIELD = "setup"
-SETUP_STEPS = ("claimed", "checking", "opening", "starting", "working")
+SETUP_STEPS = ("claimed", "checking", "opening", "starting", "resuming", "working")
 PROGRESS_STEPS = ("waiting", *SETUP_STEPS, "inbox")  # waiting: for its worker; inbox: for the agent's next turn
 PREPARING_STATES = ("queued", "leased")  # its agent has not started yet
 
@@ -189,6 +198,15 @@ RESUME_PROMPT = (
     "`evo-agents worker` use it. What was said to you in the thread since your last reply follows. Answer as the rules "
     "of this chat run say: your last message of the turn is your reply in the thread."
 )
+# And when it goes on as the next attempt of a run the hub lost mid-turn (its worker stopped extending the lease).
+LOST_PROMPT = (
+    "Your turn was cut off: the hub lost run #{lost} while you worked, and this chat goes on as run #{id}, in your "
+    "session and worktrees; EVO_RUN_ID names the new run, and the commands of `evo-agents worker` use it. Before you "
+    "answer, read the thread (`evo-agents worker chat read MESSAGE --thread`): you may already have posted a reply, or "
+    "part of one, so do not post it again. Check each worktree (`git status`, `git diff`, the commits not pushed) to "
+    "see how far your work went. Then answer again the message that woke run #{lost}, as the rules of this chat run "
+    "say: your last message of the turn is your reply in the thread."
+)
 
 
 def branch_of(root_run_id: int) -> str:
@@ -228,7 +246,8 @@ def progress_step(state: str, notes: list[dict]) -> tuple[str, str | None, dict 
     """(the step, the repo it opens, the note that started it) of a chat run in ``state`` whose worker's notes since
     the run's last move are ``notes``, oldest first: waiting for its worker while queued; while leased, the step the
     latest note that names one starts (SETUP_FIELD), claimed before any; once its agent started, opening while that
-    note opens a repo the agent asked for, working otherwise. Repo and note are None when no note set the step."""
+    note opens a repo the agent asked for, working otherwise; while leased, resuming once the worker took the session
+    of the attempt the hub lost. Repo and note are None when no note set the step."""
     if state == "queued":
         return "waiting", None, None
     last = next((note for note in reversed(notes) if note.get(SETUP_FIELD) in SETUP_STEPS), None)
@@ -248,6 +267,89 @@ def taken_step(step: str, state: str, *, waits: bool) -> str:
     """The step a message shows of the run whose inbox took it (``progress_step``'s ``step`` of that run in ``state``):
     inbox while it ``waits`` there undelivered for the agent's next turn once the agent started, else the run's own."""
     return "inbox" if waits and state not in PREPARING_STATES else step
+
+
+# What the agent of a chat run does now, from its latest tool call (``activity``), as the trace names a tool call's
+# intent (web/src/components/runs/trace-groups.ts, intentOf): by rule, with no model asked anything.
+ACTIVITY_INTENTS = ("explore", "edit", "test", "check", "git", "github", "hub", "run", "delegate", "think", "tool")
+ACTIVITY_CHARS = 80  # of what it works on
+ACTIVITY_KEYS = ("command", "cmd", "file_path", "filePath", "notebook_path", "pattern", "query", "url", "path")
+DELEGATE_TOOLS = ("Agent", "Task")  # Claude Code's tools that start a subagent
+_SHELL = re.compile(r"""^\s*(?:/(?:usr/)?bin/)?(?:ba|z)?sh\s+-l?c\s+(['"])(.*)\1\s*$""", re.S)
+_SETUP = re.compile(
+    r"""^\s*(?:cd\s+(?:"[^"]*"|'[^']*'|[^\s;&|]+)|export\s+[^&;|]+?|(?:source|\.)\s+[^\s;&|]+|set\s+[-+][A-Za-z]+)"""
+    r"""\s*(?:&&|;)\s*"""
+)
+_WRAPPERS = re.compile(
+    r"""^(?:(?:timeout\s+\S+|env|time|nice|uv\s+run|poetry\s+run|[A-Za-z_][A-Za-z0-9_]*=(?:"[^"]*"|'[^']*'|\S*))\s+)+"""
+)
+_PACKAGE = r"(?:pnpm|npm|yarn|bun)\s+(?:run\s+|exec\s+)?"
+_COMMANDS = (
+    (
+        "explore",
+        re.compile(
+            r"^(?:cat|sed|head|tail|less|more|rg|grep|egrep|ls|find|fd|tree|wc|pwd|stat|file|du|jq|diff|nl|awk|"
+            r"git\s+(?:status|diff|log|show|branch|rev-parse|ls-files|blame|grep))\b"
+        ),
+    ),
+    (
+        "test",
+        re.compile(
+            r"^(?:pytest|vitest|jest|playwright|python3?\s+-m\s+pytest|go\s+test|cargo\s+test|"
+            rf"{_PACKAGE}(?:test|e2e|vitest|playwright)\b)"
+        ),
+    ),
+    (
+        "check",
+        re.compile(
+            r"^(?:ruff|mypy|pyright|eslint|tsc|lint-imports|prettier|biome|black|isort|"
+            rf"{_PACKAGE}(?:lint|typecheck|check|format|eslint|tsc)\b)"
+        ),
+    ),
+    ("git", re.compile(r"^git\b")),
+    ("github", re.compile(r"^gh\b")),
+    ("hub", re.compile(r"^(?:evo-agents|evo-ak|evo)\b")),
+)
+
+
+def program_of(command: str) -> str:
+    """The program a shell line runs once its shell, setup and wrappers are off: ``cd x && timeout 9 pytest -q`` as
+    ``pytest -q``, its first line alone."""
+    shell = _SHELL.match(command)
+    rest = (shell.group(2) if shell else command).strip()
+    while (setup := _SETUP.match(rest)) and setup.end() < len(rest):
+        rest = rest[setup.end() :]
+    return _WRAPPERS.sub("", rest.strip()).split("\n")[0].strip()
+
+
+def _short(text: str) -> str:
+    """``text`` in at most ACTIVITY_CHARS characters, an ellipsis ending one it cut."""
+    return text if len(text) <= ACTIVITY_CHARS else text[: ACTIVITY_CHARS - 1].rstrip() + "\u2026"
+
+
+def activity(title: str | None, kind: str | None, inputs: dict[str, str | None]) -> dict | None:
+    """What the agent does in a tool call titled ``title`` of ``kind`` (ACP's) whose input names ``inputs`` (the
+    values of ACTIVITY_KEYS it has): {intent of ACTIVITY_INTENTS, object: what it works on, clipped, or None}, the
+    trace's intent of the call. None for a call with neither a title nor a kind."""
+    arg = next(
+        (value.strip() for key in ACTIVITY_KEYS if isinstance(value := inputs.get(key), str) and value.strip()), None
+    )
+    if title in DELEGATE_TOOLS:
+        return {"intent": "delegate", "object": None}
+    if kind in ("read", "search", "fetch", "edit", "delete", "move"):
+        intent = "explore" if kind in ("read", "search", "fetch") else "edit"
+        named = arg.split("\n")[0].split(",")[0].strip().rstrip("/") if arg else ""
+        base = named.rsplit("/", 1)[-1] if kind in ("read", "edit", "delete", "move") else named
+        return {"intent": intent, "object": _short(base) or None}
+    if kind == "execute":
+        program = program_of(arg or title or "")
+        intent = next((name for name, rule in _COMMANDS if rule.match(program)), "run")
+        return {"intent": intent, "object": _short(program) or None}
+    if kind == "think":
+        return {"intent": "think", "object": None}
+    if not title and not kind:
+        return None
+    return {"intent": "tool", "object": _short(title) if title else None}
 
 
 def goes_on(state: str, failure_cause: str | None) -> bool:
@@ -410,6 +512,22 @@ def _repo_rule(branch: str, lazy: bool, harness: str | None, ships: bool = False
     )
 
 
+# How the agent of a chat run waits for a time or an event of the hub (``server.run_waits``) instead of watching.
+WAIT_RULE = (
+    "- When the work waits for something elsewhere that takes more than a few minutes (the checks of a pull request, "
+    "a GitHub Actions run, a step of a plan, a deploy), do not watch it in this session: no Monitor, no loop that "
+    "sleeps, no long sleep, no `gh pr checks --watch`. Run `evo-agents worker wait --reason TEXT --until TIME [--on "
+    "KIND --contains KEY=VALUE ...]` and end your turn with a reply that says what you wait for. "
+    f"TIME is a span such as +30m or +6h, at most {MAX_WAIT_DAYS} days ahead. A pull request: `--on "
+    "github.pull_request --contains repo=OWNER/NAME --contains number=N`, which wakes when its checks finish, it "
+    "conflicts, it is merged or it is closed (`--contains moment=merged` waits for one of them alone). A GitHub "
+    "Actions run: `--on github.workflow_run --contains repo=OWNER/NAME --contains run_id=ID`. The run parks and holds "
+    "no worker; this session goes on in this thread with a message naming the wait when it wakes, and a message in "
+    "the thread wakes it sooner. Then look once, reply, and wait again only if it has not come. Each thread keeps up "
+    f"to {MAX_THREAD_WAITS} open waits."
+)
+
+
 def _rules(
     handle: str,
     login: str,
@@ -470,6 +588,7 @@ def _rules(
         f"`post` hands work to nobody. `{POST_COMMAND} TEXT --attach FILE` puts a file you made under the message.",
         reading_rule(login),
         delegation_rule(login, hop),
+        WAIT_RULE,
         OUTPUTS_RULE + " A file you send so goes under your next message in this thread. To change a document of "
         "the chat (a Markdown file someone attached or sent), send the changed file under the same name: the chat "
         "reloads it as the document's next version and shows what changed.",

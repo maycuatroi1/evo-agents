@@ -3,7 +3,9 @@ loop-engine, criterion a3, adds an approved version of an SRS document and a cha
 table), and on which the wait of a plan run wakes (``evo_agents.hub.server.run_waits``); a step's status of a plan,
 set or changed, joined them so a run can wait on another plan's step (``evo_agents.hub.plan_step_status``), and a
 run of a GitHub Actions workflow that completed or had a job fail, which the hub reads for the waits that name it
-(``evo_agents.hub.server.workflow_waits``), so a run can wait on the CI of a tag or a deploy.
+(``evo_agents.hub.server.workflow_waits``), so a run can wait on the CI of a tag or a deploy; and a moment of a
+GitHub pull request a wait names (its checks finished, it conflicts, it was merged or closed), which the same module
+reads for the open waits that name it, so a plan or chat run can wait on a pull request.
 
 The table hub_events (0077) is only ever added to: one row per event, its project, its kind, its payload and when it
 was written, with an id that only grows. ``record`` writes one in the caller's transaction, the transaction that made
@@ -46,6 +48,7 @@ SRS_USE_CASE_APPROVED = "srs.use_case.approved"  # one use case of a version in 
 TASK_STATUS = "tasks.status"  # a task's status, set or changed (``evo_agents.hub.task_status``)
 PLAN_STEP = "plan.step"  # a step's status of a plan, set or changed (``evo_agents.hub.plan_step_status``)
 WORKFLOW_RUN = "github.workflow_run"  # a run of a GitHub Actions workflow a wait names, completed or with a job failed
+PULL_REQUEST = "github.pull_request"  # a pull request a wait names: ci_finished, conflicted, merged or closed
 # The operations events (plan hub-steward, criterion a1; ``evo_agents.hub.ops_events``): no plugin takes them, and
 # they queue no tick of the Loop, which has no rule for them.
 RUN_ENDED = "run.ended"  # a run of the project failed or was lost
@@ -75,6 +78,7 @@ KINDS = (
     PLAN_STEP,
     SRS_USE_CASE_APPROVED,
     WORKFLOW_RUN,
+    PULL_REQUEST,
     *OPS,
 )  # what this release writes
 KIND = r"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*){1,3}$"  # hub_events.kind, as the check of 0077 holds it
@@ -142,6 +146,7 @@ __all__ = [
     "RUN_QUEUED_LONG",
     "WORKER_HEALTH",
     "PLAN_STEP",
+    "PULL_REQUEST",
     "SIGNALS",
     "SRS_APPROVED",
     "SRS_USE_CASE_APPROVED",

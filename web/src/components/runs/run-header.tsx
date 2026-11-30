@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
+import { type Liveness, useRunLiveness } from "@/components/status/liveness";
 import { WaitPill } from "@/components/status/wait-pill";
 import { Button } from "@/components/ui/button";
 import { useNow } from "@/hooks/use-now";
@@ -29,12 +30,15 @@ function stateDuration(run: Run, now: number | null): number | null {
   return runTiming(run, now).durationMs;
 }
 
+type QuietState = "leased" | "running" | "verifying";
+const QUIET_STATES: ReadonlySet<string> = new Set<QuietState>(["leased", "running", "verifying"]);
+
 /**
  * The run's status line, one sentence as GitHub's "succeeded 4 hours ago in 3m 53s": the state, how long, and where it
  * runs ("Running for 42m 10s on binhna-macbook-m4"), the attempt after it once there was more than one. It ticks every
  * second while the run is active.
  */
-export function useStatusLine(run: Run, wait = false): string {
+export function useStatusLine(run: Run, wait = false, liveness: Liveness | null = null): string {
   const t = useTranslations("runs.detail.header");
   const tRuntime = useRuntimeName();
   const gap = useGap();
@@ -43,7 +47,12 @@ export function useStatusLine(run: Run, wait = false): string {
   const duration = ms !== null ? gap(ms) : run.run_seconds > 0 ? gap(run.run_seconds * 1000) : "0s";
   // A run on a wait asks nobody: its line says how long it waits, not that it waits for an answer.
   const key = wait && (run.state === "waiting" || run.state === "parked") ? (`waitState.${run.state}` as const) : (`state.${run.state}` as const);
-  const sentence = t(key, { duration, worker: run.worker ?? t("worker"), runtime: tRuntime(run.runtime) });
+  const worker = run.worker ?? t("worker");
+  // A run whose worker went quiet: "Running on <worker>, no event for 34m", in whole minutes.
+  const quiet = liveness?.kind === "quiet" && QUIET_STATES.has(run.state) ? liveness : null;
+  const sentence = quiet
+    ? t(`quiet.${run.state as QuietState}`, { worker, duration: gap(Math.floor(quiet.ms / 60_000) * 60_000) })
+    : t(key, { duration, worker, runtime: tRuntime(run.runtime) });
   return run.attempt > 1 ? t("attempt", { sentence, attempt: run.attempt, max: run.max_attempts }) : sentence;
 }
 
@@ -63,6 +72,7 @@ export function RunHeader({
   details,
   buttons,
   menu,
+  background = false,
 }: {
   run: Run;
   sub: ReactNode;
@@ -72,11 +82,15 @@ export function RunHeader({
   details: ReactNode;
   buttons: ReactNode;
   menu: ReactNode;
+  /** Whether the run's commands lane has a background command running, which can rightly say nothing for long. */
+  background?: boolean;
 }) {
   const t = useTranslations("runs.detail.header");
   const tRun = useTranslations("runs.detail");
   const wait = useRunWait(run);
-  const line = useStatusLine(run, wait !== null);
+  const liveness = useRunLiveness(run, { background });
+  const quiet = liveness?.kind === "quiet";
+  const line = useStatusLine(run, wait !== null, liveness);
   const plan = run.kind === "plan";
   const { pending, counts, current } = usePlanProgress(run);
   return (
@@ -141,7 +155,12 @@ export function RunHeader({
         {/* A run on a wait names what it waits for in a neutral pill: nobody needs to answer. */}
         {wait ? <WaitPill subject={wait.subject} className="max-w-full" data-testid="run-wait-pill" /> : null}
         {/* A run going as it should (running, verifying) needs no words: the line says only what is not usual. */}
-        <span className={cn("tabular-nums", wait ? null : STATE_TONE[run.state], (run.state === "running" || run.state === "verifying") && "sr-only")} data-testid="run-status-line">
+        {/* A quiet run is not as it should be: its line shows, in the attention tone, and says since when. */}
+        <span
+          className={cn("tabular-nums", wait ? null : quiet ? "text-attention" : STATE_TONE[run.state], !quiet && (run.state === "running" || run.state === "verifying") && "sr-only")}
+          data-testid="run-status-line"
+          data-quiet={quiet ? "true" : undefined}
+        >
           {line}
         </span>
       </div>

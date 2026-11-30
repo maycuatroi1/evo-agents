@@ -30,6 +30,8 @@ RUN_KEYS = (
     "max_attempts",
     "parent_run_id",
     "resume_of_run_id",
+    "follow_up",
+    "follow_up_run_id",
     "state",
     "lease_expires_at",
     "session_id",
@@ -77,5 +79,6 @@ RUN_KEYS += ("as_owner", "as_owner_since")  # its owner lets it call the hub as 
 RUN_KEYS += ("model_used", "routing")  # the model its runtime used, and what the model routing did (null: none)
 RUN_KEYS += ("spawned_by_run_id",)  # the chat run whose agent asked for this one (worker agent ask); null otherwise
 RUN_KEYS += ("priority",)  # the order a worker claims queued runs in (runs.PRIORITIES); medium unless set
+RUN_KEYS += ("last_event_at",)  # when its worker last wrote an event; null before its first (runs.QUIET_MINUTES)
 
 RUN_OUTPUT = returns_object(*RUN_KEYS, schema="Run")  # what a command that answers one run prints with --json

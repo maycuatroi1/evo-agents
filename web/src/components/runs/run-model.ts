@@ -195,6 +195,8 @@ export type RunControls = {
   approve: boolean;
   rerun: boolean;
   message: boolean;
+  /** A message to the finished run queues its follow-up (`runs.service.follow_ups`): Send follow-up. */
+  followUp: boolean;
 };
 
 const NO_CONTROLS: RunControls = {
@@ -205,11 +207,24 @@ const NO_CONTROLS: RunControls = {
   approve: false,
   rerun: false,
   message: false,
+  followUp: false,
 };
 
 export type RunViewer = { login: string; role: "reader" | "writer" | "admin" | null; admin: boolean };
 
-type ControlRun = Pick<Run, "kind" | "state" | "dispatched_by" | "cancel_requested_at" | "takeover_requested_at" | "handback_requested_at">;
+type ControlRun = Pick<Run, "kind" | "state" | "dispatched_by" | "cancel_requested_at" | "takeover_requested_at" | "handback_requested_at"> &
+  Partial<Pick<Run, "failure_cause" | "follow_up_run_id">>;
+
+/** `runs.FOLLOW_UP_KINDS` and `runs.FOLLOW_UP_STATES`: the finished runs a message follows up. */
+const FOLLOW_UP_KINDS = ["plan", "step", "author"];
+const FOLLOW_UP_STATES = ["done", "failed"];
+/** `runs.PREFLIGHT_CAUSES`, credentials among them: a run that failed before its agent started has nothing to go on from. */
+const NO_FOLLOW_UP_CAUSES = ["origin", "credentials", "missing_tool", "environment"];
+
+/** Whether a message to `run` queues its follow-up: it ended done or failed after its agent started, and no run goes on from it yet. */
+function followsUp(run: ControlRun): boolean {
+  return FOLLOW_UP_KINDS.includes(run.kind) && FOLLOW_UP_STATES.includes(run.state) && !NO_FOLLOW_UP_CAUSES.includes(run.failure_cause ?? "") && !run.follow_up_run_id;
+}
 
 /**
  * What the page offers the visitor for this run, as the API decides it (docs/workers.md): every control belongs to
@@ -235,6 +250,7 @@ export function runControls(run: ControlRun, viewer: RunViewer | null): RunContr
     // A review run only the night shift queues; an author run is dispatched again, never rerun (409).
     rerun: writer && terminal && run.kind !== "plan" && run.kind !== "review" && run.kind !== "author",
     message: (MESSAGE_STATES as readonly string[]).includes(state) && !(held && run.cancel_requested_at),
+    followUp: followsUp(run),
   };
 }
 

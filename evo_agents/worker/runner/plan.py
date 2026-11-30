@@ -107,7 +107,8 @@ class PlanRun(RunKind):
         repos = [entry for entry in spec.get("repos") or [] if isinstance(entry, dict)]
         names = ", ".join(str(entry.get("repo")) for entry in repos) or "no repo"
         resume_of = self.conversation.resume_of
-        resumes = f", going on from parked run #{resume_of}" if resume_of else ""
+        before = "run" if self.conversation.follow_up else "parked run"
+        resumes = f", going on from {before} #{resume_of}" if resume_of else ""
         each = ", a new session for each step" if self.sessions is not None else ""
         run.note(
             f"Run #{run.id} claimed by worker {run.daemon.config.name}: plan {spec.get('plan_id')} over {names}, "
@@ -205,6 +206,7 @@ class PlanRun(RunKind):
         run, directory = self.run, self.directory
         if self.conversation.resume_of is not None:
             self.conversation.adopt()
+            await self.conversation.reattach()
         elif cls is not None and self.sessions is None:
             await self.conversation.adopt_lost(cls)
         if directory.path is None:

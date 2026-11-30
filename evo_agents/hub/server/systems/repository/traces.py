@@ -4,8 +4,8 @@ agent systems and plans, each taking the caller's connection."""
 
 from __future__ import annotations
 
-from sqlalchemy import and_, func, insert, select, update
-from sqlalchemy.dialects.postgresql import distinct_on
+from sqlalchemy import and_, func, insert, literal, select, update
+from sqlalchemy.dialects.postgresql import JSONB, distinct_on
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
@@ -223,14 +223,20 @@ async def save_brief(conn: AsyncConnection, run_id: int, asked_by: int, brief: d
     b = tables.agent_ask_briefs
     statement = pg_insert(b).values(run_id=run_id, asked_by_run_id=asked_by, brief=brief)
     await conn.execute(
-        statement.on_conflict_do_update(index_elements=[b.c.run_id], set_={"brief": brief, "asked_by_run_id": asked_by})
+        statement.on_conflict_do_update(
+            index_elements=[b.c.run_id],
+            # a new brief is new work: no outcome of the work before it
+            set_={"brief": brief, "asked_by_run_id": asked_by, "outcome": None, "outcome_left": None},
+        )
     )
 
 
 async def brief(conn: AsyncConnection, run_id: int):
-    """The brief run ``run_id`` was given and the run that asked (brief, asked_by_run_id); None for none."""
+    """The brief run ``run_id`` was given and the run that asked (brief, asked_by_run_id); None for none, and for the
+    empty brief of a row that holds only an outcome (``agents.repository.asks.record_outcome``)."""
     b = tables.agent_ask_briefs
-    return (await conn.execute(select(b.c.brief, b.c.asked_by_run_id).where(b.c.run_id == run_id))).one_or_none()
+    query = select(b.c.brief, b.c.asked_by_run_id).where(b.c.run_id == run_id, b.c.brief != literal({}, JSONB))
+    return (await conn.execute(query)).one_or_none()
 
 
 async def handle_of_run(conn: AsyncConnection, run_id: int) -> str | None:

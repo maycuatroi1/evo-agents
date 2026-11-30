@@ -67,6 +67,13 @@ def _session_columns(r) -> list:
     ]
 
 
+def _follow_up_column(r):
+    """The latest follow-up of run ``r`` (``follow_ups``), found by runs_follow_up_idx."""
+    later = tables.runs.alias("follow_up")
+    latest = select(func.max(later.c.id)).where(later.c.resume_of_run_id == r.c.id, later.c.follow_up.is_not(None))
+    return latest.scalar_subquery().label("follow_up_run_id")
+
+
 def run_select():
     """The fields of Run, each column labelled as its field: a run with the name of its project, the login of its
     owner, the name of the worker that claimed it, the handle of its agent profile, the login of its principal and its
@@ -102,6 +109,8 @@ def run_select():
             r.c.max_attempts,
             r.c.parent_run_id,
             r.c.resume_of_run_id,
+            r.c.follow_up,
+            _follow_up_column(r),
             r.c.spawned_by_run_id,
             r.c.state,
             r.c.priority,
@@ -150,6 +159,7 @@ def run_select():
             r.c.claude_email,
             r.c.claude_profile,
             r.c.last_activity_at,
+            r.c.last_event_at,
             principal.c.login.label("principal"),
             r.c.autonomy,
             r.c.as_owner,
