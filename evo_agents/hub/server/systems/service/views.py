@@ -94,13 +94,13 @@ async def readable(
 
 async def _kept(conn: AsyncConnection, user: Principal, rows: list) -> list:
     """Those of ``rows`` (traces with ``chat_id`` and ``work_chat_id``) that ``user`` reads, in their order."""
-    readable: dict[tuple[int | None, int | None], bool] = {}
+    reads: dict[tuple[int | None, int | None], bool] = {}
     kept = []
     for row in rows:
         chats_of = (row.chat_id, row.work_chat_id)
-        if chats_of not in readable:
-            readable[chats_of] = await readable(conn, user, *chats_of)
-        if readable[chats_of]:
+        if chats_of not in reads:
+            reads[chats_of] = await readable(conn, user, *chats_of)
+        if reads[chats_of]:
             kept.append(row)
     return kept
 

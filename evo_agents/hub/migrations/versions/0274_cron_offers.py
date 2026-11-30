@@ -83,6 +83,7 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    op.execute(sa.text("UPDATE cron_fires SET outcome = 'started' WHERE outcome = 'quiet'"))
+    fires = sa.table("cron_fires", col("outcome"))
+    op.execute(fires.update().where(fires.c.outcome == "quiet").values(outcome="started"))
     _outcomes(OUTCOMES)
     op.drop_table(TABLE)

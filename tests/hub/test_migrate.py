@@ -45,6 +45,7 @@ from sqlalchemy import (
     union_all,
     update,
 )
+from sqlalchemy.dialects import postgresql
 from sqlalchemy.dialects.postgresql import JSONB, REGCLASS
 from sqlalchemy.exc import OperationalError
 
@@ -450,14 +451,17 @@ def test_revisions_form_one_chain_of_numbered_files():
 
 
 def move_to(db, revision: str, *, down: bool = False) -> None:
-    """Upgrade or downgrade the database to ``revision`` with Alembic, every revision in one transaction, as
-    ``migrate`` drives it. An empty database first becomes a copy of the nearest template at or below ``revision``
-    (``pg.template_below``), which the pytest process migrated once: from nothing, every test would migrate again the
-    chain below the revision it tests."""
+    """Upgrade the database to ``revision`` with Alembic, every revision in one transaction, as ``migrate`` drives it,
+    or downgrade it, each revision committed on its own (``pg.migrate_in_steps``): a test going down from the head
+    holds a lock on each table, index and sequence the whole chain touches until it commits, and with the other xdist
+    workers on the server that ran Postgres out of shared memory (max_locks_per_transaction) at v0.77.3. An empty
+    database first becomes a copy of the nearest template at or below ``revision`` (``pg.template_below``), which the
+    pytest process migrated once: from nothing, every test would migrate again the chain below the revision it
+    tests."""
     if not down and query(db, select(func.to_regclass("public.alembic_version")))[0][0] is None:
         if below := pg.template_below(revision):
             pg.copy_into(db, below[1])
-    pg.move(db, revision, down=down)
+    pg.move(db, revision, down=down, in_steps=down)
 
 
 def columns(db, name: str) -> set[str]:
@@ -6744,6 +6748,11 @@ def _index_named(db, name: str) -> list[str]:
     return [d for (d,) in query(db, defs) if f" {name} " in d]
 
 
+def _set(name: str) -> str:
+    """The predicate of a partial index on the rows whose column ``name`` is set, as Postgres writes it back."""
+    return f"({column(name).is_not(None).compile(dialect=postgresql.dialect())})"
+
+
 def test_0274_adds_cron_offers_and_quiet_fires_and_going_back_counts_a_quiet_fire_started(hub_db):
     """0274 adds cron_offers and lets cron_fires.outcome be quiet (a NO_REPLY fire); going back makes a quiet fire
     started, as it was before, and drops the table."""
@@ -6765,7 +6774,7 @@ def test_0275_indexes_runs_by_the_run_that_spawned_them_and_going_back_drops_it(
     assert _index_named(hub_db, "runs_spawned_by_idx") == []
     move_to(hub_db, "0275")
     (index,) = _index_named(hub_db, "runs_spawned_by_idx")
-    assert "(spawned_by_run_id) WHERE (spawned_by_run_id IS NOT NULL)" in index
+    assert "USING btree (spawned_by_run_id) " in index and index.endswith(_set("spawned_by_run_id"))
     move_to(hub_db, "0274", down=True)
     assert _index_named(hub_db, "runs_spawned_by_idx") == []
     assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0275") :]
@@ -6802,7 +6811,7 @@ def test_0277_gives_runs_a_follow_up_lets_step_runs_resume_and_going_back_drops_
         conn.execute(update(r).where(r.c.id == new).values(follow_up="later"))
     assert query(hub_db, select(r.c.resume_of_run_id, r.c.follow_up).where(r.c.id == new)) == [(old, "reopened")]
     (index,) = _index_named(hub_db, "runs_follow_up_idx")
-    assert "WHERE (follow_up IS NOT NULL)" in index
+    assert "USING btree (resume_of_run_id) " in index and index.endswith(_set("follow_up"))
     move_to(hub_db, "0276", down=True)
     assert "follow_up" not in columns(hub_db, "runs")
     assert "'step'" not in _constraint(hub_db, "runs_resume_check")

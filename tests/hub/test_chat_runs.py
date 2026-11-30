@@ -293,8 +293,16 @@ def test_a_refused_mention_writes_mention_refused(client, hub, hub_db):
     (profile_id,) = sql(hub_db, select(a.c.id).where(a.c.handle == "reviewer"))[0]
     refused = sql(hub_db, select(e.c.payload).where(e.c.kind == "mention.refused"))
     assert [payload for (payload,) in refused] == [
-        {"v": 1, "profile_id": profile_id, "chat_id": chat["id"], "message_id": mention["id"], "state": "refused"}
-    ], "ids and states only: no body, no reason text"
+        {
+            "v": 1,
+            "profile_id": profile_id,
+            "handle": "reviewer",
+            "reason": "no_chat_kind",
+            "chat_id": chat["id"],
+            "message_id": mention["id"],
+            "state": "refused",
+        }
+    ], "ids, the handle and a reason code only: no body, no reason text"
 
 
 def queued_lines(db) -> list[str]:

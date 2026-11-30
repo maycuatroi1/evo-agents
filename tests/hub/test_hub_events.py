@@ -245,7 +245,8 @@ def test_ops_events_tell_of_a_decision_asked_a_run_parked_failed_and_lost_with_i
         "run.ended",
     ]
     asked, parked, failed, refused, lost = (payload for _, payload in events)
-    assert set(refused) == {"v", "state", "profile_id", "chat_id", "message_id"} and refused["state"] == "refused"
+    assert set(refused) == {"v", "state", "profile_id", "handle", "reason", "chat_id", "message_id"}
+    assert refused["state"] == "refused" and refused["reason"] == "no_chat_kind"  # a code, never the refusal's text
     assert asked == {
         "v": 1,
         "decision_id": found["id"],

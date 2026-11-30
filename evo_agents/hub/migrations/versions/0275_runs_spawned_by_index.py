@@ -20,7 +20,7 @@ INDEX = "runs_spawned_by_idx"
 
 
 def upgrade() -> None:
-    op.create_index(INDEX, "runs", ["spawned_by_run_id"], postgresql_where=sa.text("spawned_by_run_id IS NOT NULL"))
+    op.create_index(INDEX, "runs", ["spawned_by_run_id"], postgresql_where=sa.column("spawned_by_run_id").is_not(None))
 
 
 def downgrade() -> None:
