@@ -23,6 +23,7 @@ import {
   decisionQuery,
   inboxKeys,
   markNotificationsRead,
+  markNotificationsUnread,
 } from "./queries";
 
 /** The signed-in member's login, and the projects they hold a grant on (whoami, read by the app's layout). */
@@ -39,6 +40,18 @@ export function useMarkRead() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (target: { ids: number[] } | { all: true }) => markNotificationsRead(browserApi(), target),
+    onError: (error) => {
+      if (isApiError(error) && error.kind === "unauthorized") window.location.assign(LOGIN_PATH);
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: inboxKeys.all }),
+  });
+}
+
+/** Mark read notifications unread again, by id. The bell, the Inbox and the tab's count are read again either way. */
+export function useMarkUnread() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (ids: number[]) => markNotificationsUnread(browserApi(), ids),
     onError: (error) => {
       if (isApiError(error) && error.kind === "unauthorized") window.location.assign(LOGIN_PATH);
     },

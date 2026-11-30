@@ -10,15 +10,19 @@ not shown. Answering a decision reads its notification too (``decisions``). A no
 from __future__ import annotations
 
 import logging
+from datetime import datetime
 
 from evo_agents.hub import cache, tables
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.notifications.models import (
     COUNT_TTL,
+    Attention,
     NotificationCount,
     NotificationList,
     ReadRequest,
     ReadResult,
+    UnreadRequest,
+    UnreadResult,
 )
 from evo_agents.hub.server.notifications.repository import listing
 from evo_agents.hub.server.ops.repository import views as ops_views
@@ -65,6 +69,27 @@ async def notification_count(engine, hub_cache, user_id: int) -> NotificationCou
 
     key = f"notifications:count:{user_id}"
     return NotificationCount(**await hub_cache.fetch(cache.HUB, key, COUNT_TTL, load))
+
+
+async def attention(engine, user_id: int, since: datetime | None) -> Attention:
+    """The decisions that need member ``user_id`` now: those that block a run, and those opened after ``since``."""
+    async with engine.begin() as conn:
+        return Attention(count=(await conn.execute(listing.attention(user_id, since))).scalar_one())
+
+
+async def mark_unread(engine, user: Principal, body: UnreadRequest) -> UnreadResult:
+    """Mark the notifications of ``user`` that ``body`` names unread again; audited."""
+    ids = list(dict.fromkeys(body.ids))
+    async with engine.begin() as conn:
+        marked = await listing.mark_unread(conn, user.user_id, ids)
+        if marked:
+            target = "notifications:" + ",".join(map(str, marked))
+            await audit.record(
+                conn, actor_id=user.user_id, token_id=user.token_id, action=audit.NOTIFICATION_UNREAD, target=target
+            )
+        unread = (await conn.execute(listing.counts(user.user_id))).one().unread
+    log.info("notifications unread", extra={"login": user.login, "marked": len(marked)})
+    return UnreadResult(marked=len(marked), unread=unread)
 
 
 async def mark_read(engine, user: Principal, body: ReadRequest) -> ReadResult:

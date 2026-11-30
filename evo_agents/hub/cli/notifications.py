@@ -2,7 +2,8 @@
 
 It lists your notifications, open decisions first, then newest first (GET /v1/me/notifications), with how many are
 unread and how many decisions wait for your answer (GET /v1/me/notifications/count). ``--read all`` or ``--read
-12,14`` marks them read instead (POST /v1/me/notifications/read) and lists nothing, so it takes none of the filters.
+12,14`` marks them read instead (POST /v1/me/notifications/read) and lists nothing, so it takes none of the filters;
+``--mark-unread 12,14`` turns read ones back to unread (POST /v1/me/notifications/unread) the same way.
 Notifications are a member's own, so ``--project`` only filters them and never comes from a harness. ``--json``
 prints what the hub answered. The decisions themselves are ``evo-agents hub decision`` (``evo_agents.hub.cli.decision``).
 
@@ -24,6 +25,7 @@ from evo_agents.hub.runs import NOTIFICATION_KINDS
 TITLE_CHARS = 60  # of a notification's title in the notification table
 NOTIFICATION_LIST_KEYS = ("notifications", "total", "limit", "offset")
 READ_KEYS = ("read", "unread")
+UNREAD_KEYS = ("marked", "unread")
 QUERY_KEYS = {  # each option that filters the list, with the key of the query it sets
     "--unread": "unread",
     "--kind": "kind",
@@ -48,6 +50,9 @@ class MyNotifications(HubRoutes):
 
     def read(self, body: dict) -> dict:
         return call_object(self.hub, "POST", f"{self.path}/read", body)
+
+    def unread(self, body: dict) -> dict:
+        return call_object(self.hub, "POST", f"{self.path}/unread", body)
 
 
 def given_filters(args: argparse.Namespace) -> list[tuple[str, object]]:
@@ -79,6 +84,12 @@ def read_body(which: str) -> dict | None:
     return {"ids": list(dict.fromkeys(int(part) for part in parts))}
 
 
+def unread_body(which: str) -> dict | None:
+    """``--mark-unread 12,14`` as the body of POST /v1/me/notifications/unread; None when it is not notification ids."""
+    body = read_body(which)
+    return body if body is not None and "ids" in body else None
+
+
 def kind_text(notification: dict) -> str:
     if notification["kind"] == "decision":
         state = f" ({notification['decision_state']})" if notification["decision_state"] else ""
@@ -101,15 +112,26 @@ class Notifications(HubCommand):
         Arg("--limit", type=int, choices=range(1, MAX_LIST + 1), metavar="N", help=f"1 to {MAX_LIST} (default 50)"),
         Arg("--offset", type=int, metavar="N", help="skip this many, for the next page"),
         Arg("--read", metavar="WHICH", help="mark notifications read and list none: all, or ids such as 12,14"),
+        Arg("--mark-unread", metavar="IDS", help="mark notifications unread again and list none: ids such as 12,14"),
     )
     output = returns_object(
         *NOTIFICATION_LIST_KEYS,
         schema="NotificationList",
-        variants=[("--read", returns_object(*READ_KEYS, schema="ReadResult"))],
+        variants=[
+            ("--read", returns_object(*READ_KEYS, schema="ReadResult")),
+            ("--mark-unread", returns_object(*UNREAD_KEYS, schema="UnreadResult")),
+        ],
     )
     columns: ClassVar[tuple[str, ...]] = ("ID", "READ", "KIND", "PROJECT", "RUN", "TITLE", "WHEN (UTC)")
 
     def check(self, args: argparse.Namespace) -> None:
+        if args.read is not None and args.mark_unread is not None:
+            raise UsageError("--read and --mark-unread each change the state and list none: give one")
+        if args.mark_unread is not None:
+            if given_filters(args):
+                raise UsageError(f"--mark-unread lists none, so it does not go with {given_filters(args)[0][0]}")
+            if unread_body(args.mark_unread) is None:
+                raise UsageError(f"--mark-unread takes notification ids such as 12,14, not {args.mark_unread!r}")
         if args.read is None:
             return
         filters = given_filters(args)
@@ -120,6 +142,11 @@ class Notifications(HubCommand):
 
     def run(self, ctx: HubContext) -> Result:
         args, mine = ctx.args, MyNotifications(ctx.hub)
+        if args.mark_unread is not None:
+            result = mine.unread(unread_body(args.mark_unread) or {})
+            return Result(
+                result, Text(f"Marked {result['marked']} notification(s) unread; {result['unread']} unread in all.")
+            )
         if args.read is not None:
             result = mine.read(read_body(args.read) or {})
             return Result(

@@ -1,13 +1,14 @@
 """The routes of notifications. Each passes the request's parts to the service.
 
-``router``: a member reads their own notifications: GET /v1/me/notifications, GET /v1/me/notifications/count and POST
-/v1/me/notifications/read (``service.reads``). ``worker_router``: POST /v1/worker/runs/{id}/notices takes a notice
+``router``: a member reads their own notifications: GET /v1/me/notifications, GET /v1/me/notifications/count, GET
+/v1/me/notifications/attention and POST /v1/me/notifications/read and /unread (``service.reads``). ``worker_router``: POST /v1/worker/runs/{id}/notices takes a notice
 from the worker holding a plan run (``service.notices``). ``admin_router``: PUT and DELETE
 /v1/admin/users/{login}/channels/{kind}, a hub admin's link of a member's channel (``service.admin_channels``).
 """
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query, Request
@@ -21,6 +22,7 @@ from evo_agents.hub.server.notifications.models import (
     MAX_LIST,
     MAX_OFFSET,
     MAX_QUERY_CHARS,
+    Attention,
     ChannelKind,
     ChannelLink,
     ChannelLinked,
@@ -31,6 +33,8 @@ from evo_agents.hub.server.notifications.models import (
     NotificationList,
     ReadRequest,
     ReadResult,
+    UnreadRequest,
+    UnreadResult,
 )
 from evo_agents.hub.server.notifications.service import admin_channels, notices, reads
 from evo_agents.hub.server.ops.models import views as ops_views
@@ -84,6 +88,24 @@ async def list_notifications(
 async def count_notifications(request: Request, user: CurrentUser) -> NotificationCount:
     """How many of the caller's notifications are unread, and how many decisions wait for their answer."""
     return await reads.notification_count(request.app.state.engine, request.app.state.cache, user.user_id)
+
+
+@router.get("/notifications/attention", response_model=Attention)
+async def attention_notifications(
+    request: Request,
+    user: CurrentUser,
+    since: Annotated[
+        datetime | None, Query(description="the last time the caller opened the Inbox: decisions opened after it count")
+    ] = None,
+) -> Attention:
+    """How many decisions need the caller now: those that block a run, and those opened after ``since``."""
+    return await reads.attention(request.app.state.engine, user.user_id, since)
+
+
+@router.post("/notifications/unread", response_model=UnreadResult, responses={422: {"model": ErrorBody}})
+async def unread_notifications(request: Request, body: UnreadRequest, user: CurrentUser) -> UnreadResult:
+    """Mark notifications of the caller read before unread again, so they stand out in the Inbox and the bell."""
+    return await reads.mark_unread(request.app.state.engine, user, body)
 
 
 @router.post("/notifications/read", response_model=ReadResult, responses={422: {"model": ErrorBody}})

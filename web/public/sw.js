@@ -5,6 +5,8 @@
  * - push: a payload as the hub's senders write it (evo_agents/hub/push_payload.py: title, body, url, tag, kind,
  *   project) becomes one notification. Its tag is the notification's, so a later push of the same notification
  *   replaces the earlier one. A push the worker cannot read still shows a notification, as browsers require.
+ * - push of a decision: also sets the app badge (setAppBadge) and posts {type: "attention"} to the open tabs, which
+ *   read their count again.
  * - notificationclick: focus the hub's tab already on that page, or the hub's first tab and take it there, or open a
  *   new one. Only a page of the web's own origin opens: a URL of another origin keeps its path on this one.
  * - pushsubscriptionchange: the browser replaced the subscription; subscribe again with the hub's VAPID key and send the
@@ -65,8 +67,25 @@ self.addEventListener("push", (event) => {
     data: { url: ownUrl(payload.url), kind: text(payload.kind, null), project: text(payload.project, null) },
   };
   if (typeof payload.tag === "string" && payload.tag) options.tag = payload.tag;
-  event.waitUntil(self.registration.showNotification(title, options));
+  event.waitUntil(Promise.all([self.registration.showNotification(title, options), noteDecision(payload)]));
 });
+
+/**
+ * A push of a decision: raise the installed app's badge by one now, and tell the open tabs to read the count again,
+ * which then sets the right number (the tab's hook owns it; a closed app keeps this one until its next visit).
+ */
+async function noteDecision(payload) {
+  if (payload.kind !== "decision") return;
+  try {
+    if (typeof self.navigator === "object" && self.navigator && typeof self.navigator.setAppBadge === "function") {
+      await self.navigator.setAppBadge();
+    }
+    const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    for (const client of windows) client.postMessage({ type: "attention" });
+  } catch {
+    // A badge is a courtesy: the notification above is what matters.
+  }
+}
 
 /** Focus the hub's tab on `url`, or its first tab taken to `url`, or a new tab. */
 async function openPage(url) {

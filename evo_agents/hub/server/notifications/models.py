@@ -217,6 +217,24 @@ class NotificationCount(BaseModel):
     open_proposals: int = Field(0, description="proposals in the member's Inbox that wait for an answer, read or not")
 
 
+class Attention(BaseModel):
+    count: int = Field(
+        description="decisions that block a run (waiting or parked for the answer) or were opened after `since`: "
+        "the number the tab title, the favicon and the app badge show"
+    )
+
+
+class UnreadRequest(BaseModel):
+    ids: list[Annotated[int, Field(ge=1, le=MAX_ID)]] = Field(
+        min_length=1, max_length=MAX_READ_IDS, description="the notifications to mark unread again"
+    )
+
+
+class UnreadResult(BaseModel):
+    marked: int = Field(description="notifications this request marked unread")
+    unread: int = Field(description="notifications unread now")
+
+
 class ReadRequest(BaseModel):
     ids: list[Annotated[int, Field(ge=1, le=MAX_ID)]] | None = Field(
         None, min_length=1, max_length=MAX_READ_IDS, description="the notifications to mark read"

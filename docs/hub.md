@@ -2590,6 +2590,7 @@ evo-agents hub decision show 7                                # the question, it
 evo-agents hub decision answer 7 --option postgres            # or --text "...", or both; --text - reads stdin
 evo-agents hub notifications --unread                         # yours, open decisions and proposals first, then newest
 evo-agents hub notifications --read all                       # or --read 12,14
+evo-agents hub notifications --mark-unread 12,14              # read ones back to unread
 ```
 
 `decision list` and `decision show` read the decisions of the plans you may read (`GET
@@ -2606,7 +2607,10 @@ new run that the answer names. `notifications` lists your own (`GET /v1/me/notif
 with `--limit` and `--offset` (the API also takes `?handler=ops|person`, Agent systems), and says how many are
 unread and how many decisions and proposals wait for an answer (`GET /v1/me/notifications/count`). `--read all`, or
 `--read` with ids, marks them read (`POST /v1/me/notifications/read`) and lists none, so it takes none of the filters;
-answering a decision reads its notification too. Each of these prints the hub's answer with `--json`, `notifications
+`--mark-unread 12,14` turns read notifications unread again (`POST /v1/me/notifications/unread`) the same way, and the web
+asks `GET /v1/me/notifications/attention?since=` for the number its tab title, favicon and app badge show: the open
+decisions that block a waiting or parked run, plus those opened after the last visit to the Inbox. Answering a decision
+reads its notification too. Each of these prints the hub's answer with `--json`, `notifications
 --read` its count of read and unread.
 
 What waits on you across every hub this machine is signed in to, and every project you read, comes in one call:

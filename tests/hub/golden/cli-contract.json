@@ -16344,6 +16344,14 @@
         },
         {
           "flags": [
+            "--mark-unread"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
             "--json"
           ],
           "value": null,
@@ -16368,6 +16376,14 @@
               "unread"
             ],
             "schema": "ReadResult"
+          },
+          "--mark-unread": {
+            "kind": "object",
+            "keys": [
+              "marked",
+              "unread"
+            ],
+            "schema": "UnreadResult"
           }
         }
       }
@@ -53291,6 +53307,121 @@
             },
             "401": {
               "description": "Unauthorized",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/v1/me/notifications/attention": {
+        "get": {
+          "tags": [
+            "notifications"
+          ],
+          "summary": "Attention Notifications",
+          "description": "How many decisions need the caller now: those that block a run, and those opened after ``since``.",
+          "operationId": "attention_notifications_v1_me_notifications_attention_get",
+          "parameters": [
+            {
+              "name": "since",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "the last time the caller opened the Inbox: decisions opened after it count",
+                "title": "Since"
+              },
+              "description": "the last time the caller opened the Inbox: decisions opened after it count"
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Attention"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/v1/me/notifications/unread": {
+        "post": {
+          "tags": [
+            "notifications"
+          ],
+          "summary": "Unread Notifications",
+          "description": "Mark notifications of the caller read before unread again, so they stand out in the Inbox and the bell.",
+          "operationId": "unread_notifications_v1_me_notifications_unread_post",
+          "requestBody": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnreadRequest"
+                }
+              }
+            },
+            "required": true
+          },
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/UnreadResult"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "Unauthorized",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "Unprocessable Entity",
               "content": {
                 "application/json": {
                   "schema": {
@@ -120266,6 +120397,20 @@
             "sha256"
           ],
           "title": "Attachment"
+        },
+        "Attention": {
+          "properties": {
+            "count": {
+              "type": "integer",
+              "title": "Count",
+              "description": "decisions that block a run (waiting or parked for the answer) or were opened after `since`: the number the tab title, the favicon and the app badge show"
+            }
+          },
+          "type": "object",
+          "required": [
+            "count"
+          ],
+          "title": "Attention"
         },
         "AudienceChange": {
           "properties": {
@@ -198665,6 +198810,47 @@
           "type": "object",
           "title": "UnitEdit",
           "description": "The fields to change; a field left out keeps its value, ends_on null clears it."
+        },
+        "UnreadRequest": {
+          "properties": {
+            "ids": {
+              "items": {
+                "type": "integer",
+                "maximum": 9.223372036854776e+18,
+                "minimum": 1.0
+              },
+              "type": "array",
+              "maxItems": 500,
+              "minItems": 1,
+              "title": "Ids",
+              "description": "the notifications to mark unread again"
+            }
+          },
+          "type": "object",
+          "required": [
+            "ids"
+          ],
+          "title": "UnreadRequest"
+        },
+        "UnreadResult": {
+          "properties": {
+            "marked": {
+              "type": "integer",
+              "title": "Marked",
+              "description": "notifications this request marked unread"
+            },
+            "unread": {
+              "type": "integer",
+              "title": "Unread",
+              "description": "notifications unread now"
+            }
+          },
+          "type": "object",
+          "required": [
+            "marked",
+            "unread"
+          ],
+          "title": "UnreadResult"
         },
         "UpdateNowReport": {
           "properties": {
