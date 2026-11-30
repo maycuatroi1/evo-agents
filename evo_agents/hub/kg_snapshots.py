@@ -629,9 +629,9 @@ class SnapshotCoordinator:
         finally:
             if self._loading.get(project_id) is asyncio.current_task():
                 del self._loading[project_id]  # a finished load is not kept; a fresh one queued behind it stays
-                began = self._began.pop(project_id, None)
-                if began is not None:
-                    self._took[project_id] = asyncio.get_running_loop().time() - began
+                queued = self._began.pop(project_id, None)  # the loop's clock, not the wall's ``began``
+                if queued is not None:
+                    self._took[project_id] = asyncio.get_running_loop().time() - queued
         if held is None:
             return None
         self._keep(project_id, held)
