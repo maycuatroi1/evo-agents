@@ -1049,6 +1049,11 @@ def test_code_words_read_a_short_query_whole_and_a_long_one_for_identifiers():
     breaks = "a\r\nlumen_flag\rb\x0cc lumen-flag\x1e\n\nLumen_Flag x\vlumen_flag lumen_flag\n"
     assert lines_holding(breaks, ["lumen_flag"], 5) == [2, 7, 8]
     assert lines_holding(breaks + "đ", ["lumen_flag"], 5) == [2, 7, 8]
+    # a text of another script is read whole too, bare (accents and đ folded) as each of its lines reads
+    vi = "Bản ghi\u2028x Lumen\u0301-cảng\x85\u0301ghi đa\r\nÐa BAN$ ban\nkiểm-toán"
+    assert lines_holding(vi, ["ban", "ghi"], 5) == [1, 3, 4] and lines_holding(vi, ["ban", "ghi"], 2) == [1, 3]
+    assert lines_holding(vi, ["da", "toan", "lumen"], 5) == [3]  # Ð is no đ; "-" joins a word
+    assert lines_holding(vi, ["kiểm"], 1) == [] and lines_holding(vi, ["ghi\nx"], 5) == []
 
 
 def test_the_stored_text_of_a_body_is_its_text_without_the_camel_case_parts_the_index_added():

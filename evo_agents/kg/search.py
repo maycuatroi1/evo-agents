@@ -64,6 +64,7 @@ alone.
 
 from __future__ import annotations
 
+import functools
 import re
 import unicodedata
 from collections.abc import Iterable, Iterator
@@ -141,7 +142,7 @@ STOP_WORDS = frozenset(f"{_STOP_EN} {_STOP_VI}".translate(_FOLD).split())
 
 def fold(text: str) -> str:
     """``text`` with đ read as d; the tokenizer folds every other accent itself."""
-    return text.translate(_FOLD)
+    return text.replace("đ", "d").replace("Đ", "D")  # _FOLD: a translate reads a text of another script char by char
 
 
 def bare(word: str) -> str:
@@ -243,10 +244,16 @@ def code_words(query: str) -> list[str]:
 def lines_holding(text: str, words: list[str], most: int = CODE_LINES) -> list[int]:
     """The numbers of the first ``most`` lines of ``text`` holding a word of ``words`` whole, as ``code_fts`` cuts
     words (``_``, ``-`` and ``$`` inside one), ignoring case and accents."""
-    wanted = [bare(w) for w in words]
-    if text.isascii() and any(wanted):
-        return _ascii_lines_holding(text, [w for w in wanted if w], most)
-    patterns = [re.compile(rf"(?<![\w$-]){re.escape(w)}(?![\w$-])") for w in wanted if w]
+    wanted = [w for w in (bare(w) for w in words) if w]
+    if not wanted:
+        return []
+    if any(c in w for w in wanted for c in _BREAKS):  # a word across lines: no line holds it, as a line reads it
+        return _lines_holding_by_line(text, wanted, most)
+    return _first_lines(text, text.lower() if text.isascii() else _bare_text(text), wanted, most)
+
+
+def _lines_holding_by_line(text: str, wanted: list[str], most: int) -> list[int]:
+    patterns = [re.compile(rf"(?<![\w$-]){re.escape(w)}(?![\w$-])") for w in wanted]
     found: list[int] = []
     for number, line in enumerate(text.splitlines(), 1):
         read = line.lower() if line.isascii() else bare(line)
@@ -257,20 +264,43 @@ def lines_holding(text: str, words: list[str], most: int = CODE_LINES) -> list[i
     return found
 
 
-_RARE_BREAKS = "\x0b\x0c\x1c\x1d\x1e"  # where ``str.splitlines`` cuts an ASCII text, besides \n, \r and \r\n
+def _bare_text(text: str) -> str:
+    """``bare`` of a whole text, line by line as ``bare`` reads each line: no step of it joins or cuts a line (case
+    folding stops at a break, a break is a starter of the canonical order and decomposes to itself). The marks are
+    dropped by one pattern of those the text holds instead of a test of every character."""
+    decomposed = unicodedata.normalize("NFD", fold(text).lower())
+    marks = [ch for ch in set(decomposed) if not ch.isascii() and unicodedata.combining(ch)]
+    return re.sub(f"[{re.escape(''.join(marks))}]", "", decomposed) if marks else decomposed
 
 
-def _ascii_lines_holding(text: str, wanted: list[str], most: int) -> list[int]:
-    """``lines_holding`` of an ASCII text: one search of the whole text, lower-cased, for any of the words, each
-    match's line counted from the breaks before it, instead of a search of each line for each word."""
-    either = re.compile(rf"(?<![\w$-])(?:{'|'.join(re.escape(w) for w in wanted)})(?![\w$-])")
-    rare = [c for c in _RARE_BREAKS if c in text]
+_RARE_BREAKS = "\x0b\x0c\x1c\x1d\x1e\x85\u2028\u2029"  # where ``str.splitlines`` cuts, besides \n, \r and \r\n
+_BREAKS = "\n\r" + _RARE_BREAKS
+_WORD_CHAR = re.compile(r"[\w$-]")  # what may not touch a word on either side (``code_fts`` cuts at no other)
+
+
+def _first_lines(text: str, read: str, wanted: list[str], most: int) -> list[int]:
+    """``lines_holding`` from ``read``, ``text`` lower-cased or bare line by line, its lines those of ``text``: where
+    each word stands whole, found by ``str.find`` (the first ``most`` of a word's lines are all a search can list of
+    it), each place's line counted from the breaks before it, instead of a search of each line for each word. No word
+    holds a break, so no place runs across lines."""
+    places: list[int] = []
+    breaks = [c for c in _BREAKS if c in read]
+    rare = [c for c in breaks if c in _RARE_BREAKS]
+    for word in wanted:
+        at, lines, last = read.find(word), 0, -1
+        while at >= 0 and lines < most:
+            end = at + len(word)
+            if (at == 0 or not _WORD_CHAR.match(read, at - 1)) and not _WORD_CHAR.match(read, end):
+                places.append(at)
+                line_start = max((read.rfind(c, 0, at) for c in breaks), default=-1)  # told apart, not counted
+                if line_start != last:
+                    lines, last = lines + 1, line_start
+            at = read.find(word, at + 1)
     found: list[int] = []
     number, at = 1, 0
-    for match in either.finditer(text.lower()):
-        end = match.start()  # a word's first character: no \r\n is cut at either end
-        number += text.count("\n", at, end) + text.count("\r", at, end) - text.count("\r\n", at, end)
-        number += sum(text.count(c, at, end) for c in rare)
+    for end in sorted(places):  # a word's first character: no \r\n is cut at either end
+        number += read.count("\n", at, end) + read.count("\r", at, end) - read.count("\r\n", at, end)
+        number += sum(read.count(c, at, end) for c in rare)
         at = end
         if not found or found[-1] != number:
             found.append(number)
@@ -430,26 +460,31 @@ def file_named(path: str, word: str) -> bool:
     return word == pure.name or ("." not in word and word == pure.stem)
 
 
+@functools.lru_cache(maxsize=1 << 17)
+def _path_background(path: str) -> str | None:
+    """The kind of background ``path`` is, or None: eight regexes a search ran on each of its hundreds of hits, kept
+    by path."""
+    for kind, pattern in (
+        ("asset", _ASSET_PATH),
+        ("fixture", _FIXTURE_PATH),
+        ("test", _TEST_PATH),
+        ("migration", _MIGRATION_PATH),
+        ("generated", _GENERATED_JSON),
+        ("closed", _CLOSED_PATH),
+        ("report", _REPORT_PATH),
+        ("history", _HISTORY_PATH),
+    ):
+        if pattern.search(path):
+            return kind
+    return None
+
+
 def background(node_id: str, kind: str, path: str, closed_plan: bool = False) -> str | None:
     """The kind of background a node is (BACKGROUND_WORDS), or None: by its path, and a plan or step of a closed
     plan (``closed_plan``) as ``closed``."""
-    if path:
-        if _ASSET_PATH.search(path):
-            return "asset"
-        if _FIXTURE_PATH.search(path):
-            return "fixture"
-        if _TEST_PATH.search(path):
-            return "test"
-        if _MIGRATION_PATH.search(path):
-            return "migration"
-        if _GENERATED_JSON.search(path):
-            return "generated"
-        if _CLOSED_PATH.search(path):
-            return "closed"
-        if _REPORT_PATH.search(path):
-            return "report"
-        if _HISTORY_PATH.search(path):
-            return "history"
+    found = _path_background(path) if path else None
+    if found is not None:
+        return found
     if closed_plan and kind in ("Plan", "PlanStep"):
         return "closed"
     return None
