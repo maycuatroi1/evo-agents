@@ -6983,6 +6983,25 @@
         "revoked": "Run #{id} không còn chạy như bạn",
         "revokedText": "Token của run đã hết hiệu lực; lần gọi hub kế tiếp của agent nhận 401."
       },
+      "crew": {
+        "title": "Nhóm",
+        "askedBy": "Được giao bởi",
+        "asked": "Đã giao",
+        "trace": "Trace",
+        "openRun": "Mở run",
+        "openObserve": "Mở trong Observe",
+        "openWorkChat": "Mở chat công việc",
+        "openThread": "Mở thread",
+        "needsPerson": "Cần người",
+        "withheld": "Nội dung bị ẩn",
+        "met": "Đạt",
+        "notMet": "Chưa đạt",
+        "left": "Còn lại:",
+        "noGoal": "Không có mục tiêu",
+        "orchestrator": "Thread Orchestrator: {rule}",
+        "traceOf": "Trace #{id} của {system}",
+        "state": "Trạng thái: {state}"
+      },
       "routing": {
         "title": "Token strategy",
         "escalated": "Đã nâng mức",

@@ -279,6 +279,7 @@ def members() -> Routers:
     from evo_agents.hub.server.agent_accounts.routes import views as agent_account_views
     from evo_agents.hub.server.agents.routes import agent_types
     from evo_agents.hub.server.agents.routes import asks as agent_asks
+    from evo_agents.hub.server.agents.routes import crew as agent_crew
     from evo_agents.hub.server.agents.routes import packs as agent_packs
     from evo_agents.hub.server.agents.routes import profiles as agent_profiles
     from evo_agents.hub.server.agents.routes import reads as agent_reads
@@ -342,6 +343,7 @@ def members() -> Routers:
         agent_provider_accounts.router,
         agent_account_views.router,
         agent_packs.router,
+        agent_crew.router,  # the crew of a run, read lazily by the run page
         agent_types.router,
         browser_identities.router,
         browser_logins.router,

@@ -10595,6 +10595,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/projects/{project}/runs/{run_id}/crew": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Show Crew
+         * @description Who asked this run, the runs it asked with their outcome, its trace and the Orchestrator's open threads about
+         *     it. Read lazily by the run page, apart from the run itself.
+         */
+        get: operations["show_crew_v1_projects__project__runs__run_id__crew_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/projects/{project}/agent-types": {
         parameters: {
             query?: never;
@@ -22102,6 +22123,131 @@ export interface components {
              * @description each repo of the run, in the run's order
              */
             repos?: components["schemas"]["RunRepoSource"][];
+        };
+        /** CrewAsked */
+        CrewAsked: {
+            /** Run Id */
+            run_id: number;
+            /**
+             * Project
+             * @description the project the run belongs to
+             */
+            project: string;
+            /**
+             * Agent
+             * @description the handle of its agent; null for a run with no agent profile
+             */
+            agent: string | null;
+            /**
+             * Goal
+             * @description the goal of its brief; null for none, and when its project's content is withheld
+             */
+            goal: string | null;
+            /** State */
+            state: string;
+            /**
+             * At
+             * Format: date-time
+             * @description when it was queued
+             */
+            at: string;
+            /**
+             * Needs Person
+             * @description a decision of it that asks a person is open
+             */
+            needs_person: boolean;
+            /**
+             * Content Withheld
+             * @description its project has no grant of the caller, or its label is above what the project of this run lets in: its goal and what is left are left out, its agent, state and outcome stay
+             */
+            content_withheld: boolean;
+            /**
+             * Outcome
+             * @description what its agent recorded (agent answer --outcome); null for none
+             */
+            outcome: ("met" | "not_met") | null;
+            /**
+             * Left
+             * @description what it named as still to do; null for nothing, and when withheld
+             */
+            left: string | null;
+        };
+        /** CrewRun */
+        CrewRun: {
+            /** Run Id */
+            run_id: number;
+            /**
+             * Project
+             * @description the project the run belongs to
+             */
+            project: string;
+            /**
+             * Agent
+             * @description the handle of its agent; null for a run with no agent profile
+             */
+            agent: string | null;
+            /**
+             * Goal
+             * @description the goal of its brief; null for none, and when its project's content is withheld
+             */
+            goal: string | null;
+            /** State */
+            state: string;
+            /**
+             * At
+             * Format: date-time
+             * @description when it was queued
+             */
+            at: string;
+            /**
+             * Needs Person
+             * @description a decision of it that asks a person is open
+             */
+            needs_person: boolean;
+            /**
+             * Content Withheld
+             * @description its project has no grant of the caller, or its label is above what the project of this run lets in: its goal and what is left are left out, its agent, state and outcome stay
+             */
+            content_withheld: boolean;
+        };
+        /** CrewThread */
+        CrewThread: {
+            /** Id */
+            id: number;
+            /** Rule */
+            rule: string;
+            /**
+             * Question
+             * @description what the thread is about
+             */
+            question: string;
+            /** Chat Id */
+            chat_id: number | null;
+            /**
+             * Root Id
+             * @description the first message of the thread
+             */
+            root_id: number | null;
+        };
+        /** CrewTrace */
+        CrewTrace: {
+            /** Id */
+            id: number;
+            /**
+             * System
+             * @description the slug of the system whose trace it is
+             */
+            system: string;
+            /**
+             * Project
+             * @description the project of that system
+             */
+            project: string;
+            /**
+             * Work Chat Id
+             * @description the work chat of the trace when the caller reads it
+             */
+            work_chat_id: number | null;
         };
         /** CrmContact */
         CrmContact: {
@@ -43254,6 +43400,23 @@ export interface components {
              * @default false
              */
             renew: boolean;
+        };
+        /** RunCrew */
+        RunCrew: {
+            /** @description the run that asked this one; null for none */
+            asked_by: components["schemas"]["CrewRun"] | null;
+            /**
+             * Asked
+             * @description the runs this one asked, the oldest first
+             */
+            asked: components["schemas"]["CrewAsked"][];
+            /** @description the trace this run is a span of, when the caller reads it */
+            trace: components["schemas"]["CrewTrace"] | null;
+            /**
+             * Orchestrator Threads
+             * @description the open threads of a system's Orchestrator about this run, the newest first
+             */
+            orchestrator_threads: components["schemas"]["CrewThread"][];
         };
         /** RunDay */
         RunDay: {
@@ -93770,6 +93933,67 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AgentPack"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    show_crew_v1_projects__project__runs__run_id__crew_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Evo-Sink"?: string | null;
+            };
+            path: {
+                project: string;
+                run_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunCrew"];
                 };
             };
             /** @description Unauthorized */

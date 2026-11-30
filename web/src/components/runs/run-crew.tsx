@@ -1,0 +1,148 @@
+"use client";
+
+import { useQuery } from "@tanstack/react-query";
+import Link from "next/link";
+import { useTranslations } from "next-intl";
+import { useId } from "react";
+
+import { Ago } from "@/components/data/ago";
+import { STATUS_LOOKS, type RunStatus, StatusPill, TONE_TEXT } from "@/components/status/status-badge";
+import { buttonVariants } from "@/components/ui/button";
+import { browserApi } from "@/lib/api/browser";
+import { call } from "@/lib/api/client";
+import { chatHref } from "@/lib/chat-keys";
+import { chatRunHref } from "@/lib/chats";
+import { cn } from "@/lib/utils";
+
+import { CircleAlert, CircleCheck } from "lucide-react";
+
+import { type CrewAsked, type CrewRun, crewOrder, hasCrew } from "./crew-model";
+import { type Run } from "./queries";
+
+/**
+ * The crew of a run in its side column (plan hub-ideas-from-orca, a8), read lazily from GET .../runs/{id}/crew apart
+ * from the run: who asked it, the runs it asked with the outcome each recorded, its trace and the open threads of the
+ * Orchestrator about it. Rows that need a person come first, then failed, running and done; each has a state dot, its
+ * age and Open run. A run with no such relation renders nothing, and so does a failed read: the card is an aid.
+ */
+export function RunCrew({ run }: { run: Pick<Run, "project" | "id"> }) {
+  const t = useTranslations("runs.detail.crew");
+  const id = useId();
+  const found = useQuery({
+    queryKey: ["projects", run.project, "runs", run.id, "crew"] as const,
+    queryFn: ({ signal }) =>
+      call(browserApi().GET("/v1/projects/{project}/runs/{run_id}/crew", { params: { path: { project: run.project, run_id: run.id } }, signal })),
+    staleTime: 15_000,
+    retry: false,
+  });
+  const crew = found.data;
+  if (!crew || !hasCrew(crew)) return null;
+  const asked = crewOrder(crew.asked);
+  const trace = crew.trace;
+  return (
+    <section className="flex min-w-0 flex-col rounded-md border bg-card shadow-raised" aria-labelledby={`${id}-title`} data-testid="run-crew">
+      <div className="border-b px-4 py-3">
+        <h2 id={`${id}-title`} className="text-[15px] leading-[22px] font-semibold">
+          {t("title")}
+        </h2>
+      </div>
+      <div className="flex min-w-0 flex-col gap-4 px-4 py-3">
+        {crew.asked_by ? (
+          <Part title={t("askedBy")} testId="run-crew-asked-by">
+            <Row row={crew.asked_by} />
+          </Part>
+        ) : null}
+        {asked.length > 0 ? (
+          <Part title={t("asked")} testId="run-crew-asked">
+            {asked.map((row) => (
+              <Row key={row.run_id} row={row} outcome={row} />
+            ))}
+          </Part>
+        ) : null}
+        {trace || crew.orchestrator_threads.length > 0 ? (
+          <Part title={t("trace")} testId="run-crew-trace">
+            {trace ? (
+              <li className="flex min-w-0 flex-col gap-1.5 text-[13px] leading-[18px]">
+                <span className="min-w-0 [overflow-wrap:anywhere]">{t("traceOf", { id: trace.id, system: trace.system })}</span>
+                <span className="flex flex-wrap gap-2">
+                  <Link
+                    href={`/p/${encodeURIComponent(trace.project)}/systems/${encodeURIComponent(trace.system)}?mode=observe` as never}
+                    className={cn(buttonVariants({ variant: "outline", size: "sm" }), "max-md:min-h-11")}
+                    data-testid="run-crew-observe"
+                  >
+                    {t("openObserve")}
+                  </Link>
+                  {trace.work_chat_id ? (
+                    <Link href={chatHref(trace.work_chat_id)} className={cn(buttonVariants({ variant: "outline", size: "sm" }), "max-md:min-h-11")} data-testid="run-crew-work-chat">
+                      {t("openWorkChat")}
+                    </Link>
+                  ) : null}
+                </span>
+              </li>
+            ) : null}
+            {crew.orchestrator_threads.map((thread) => (
+              <li key={thread.id} className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-[13px] leading-[18px]" data-testid="run-crew-thread">
+                <span className="min-w-0 [overflow-wrap:anywhere]">{t("orchestrator", { rule: thread.rule })}</span>
+                {thread.chat_id ? (
+                  <Link href={chatHref(thread.chat_id, thread.root_id)} className="rounded-xs text-brand underline decoration-brand/40 underline-offset-4 hover:decoration-current max-md:py-3">
+                    {t("openThread")}
+                  </Link>
+                ) : null}
+              </li>
+            ))}
+          </Part>
+        ) : null}
+      </div>
+    </section>
+  );
+}
+
+function Part({ title, testId, children }: { title: string; testId: string; children: React.ReactNode }) {
+  return (
+    <div className="flex min-w-0 flex-col gap-1.5" data-testid={testId}>
+      <h3 className="text-xs font-medium text-fg-subtle">{title}</h3>
+      <ul className="flex min-w-0 flex-col divide-y">{children}</ul>
+    </div>
+  );
+}
+
+/** One run of the crew: a state dot (its tone, its word for a screen reader), the agent and goal, its age, and a link. */
+function Row({ row, outcome = null }: { row: CrewRun; outcome?: CrewAsked | null }) {
+  const t = useTranslations("runs.detail.crew");
+  const look = STATUS_LOOKS.run[row.state as RunStatus] ?? STATUS_LOOKS.run.queued;
+  const tone = row.needs_person ? "attention" : look.tone;
+  return (
+    <li className="flex min-w-0 flex-col gap-1 py-2 first:pt-0 last:pb-0" data-testid="run-crew-row" data-run={row.run_id} data-state={row.state}>
+      <div className="flex min-w-0 items-center gap-2 text-[13px] leading-[18px]">
+        <span className={cn("inline-flex size-2 shrink-0 rounded-full bg-current", TONE_TEXT[tone])} aria-hidden="true" />
+        <span className="sr-only">{t("state", { state: row.needs_person ? t("needsPerson") : row.state })}</span>
+        {row.agent ? <span className="shrink-0 font-mono text-xs text-foreground">@{row.agent}</span> : null}
+        <span className="min-w-0 flex-1 truncate text-muted-foreground" title={row.goal ?? undefined}>
+          {row.content_withheld ? t("withheld") : (row.goal ?? t("noGoal"))}
+        </span>
+        <span className="shrink-0 text-xs text-fg-subtle">
+          <Ago value={row.at} never="" />
+        </span>
+      </div>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        {row.needs_person ? <StatusPill look={{ tone: "attention", icon: CircleAlert }} label={t("needsPerson")} /> : null}
+        {outcome?.outcome ? (
+          <StatusPill
+            look={outcome.outcome === "met" ? { tone: "success", icon: CircleCheck } : { tone: "attention", icon: CircleAlert }}
+            label={t(outcome.outcome === "met" ? "met" : "notMet")}
+           
+            data-outcome={outcome.outcome}
+          />
+        ) : null}
+        <Link href={chatRunHref(row.project, row.run_id)} className="rounded-xs text-[13px] text-brand underline decoration-brand/40 underline-offset-4 hover:decoration-current max-md:py-3" data-testid="run-crew-open">
+          {t("openRun")}
+        </Link>
+      </div>
+      {outcome?.left ? (
+        <p className="text-xs text-fg-subtle [overflow-wrap:anywhere]">
+          {t("left")} {outcome.left}
+        </p>
+      ) : null}
+    </li>
+  );
+}

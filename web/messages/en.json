@@ -6983,6 +6983,25 @@
         "revoked": "Run #{id} no longer acts as you",
         "revokedText": "Its token has ended; the agent's next call to the hub gets a 401."
       },
+      "crew": {
+        "title": "Crew",
+        "askedBy": "Asked by",
+        "asked": "Asked",
+        "trace": "Trace",
+        "openRun": "Open run",
+        "openObserve": "Open in Observe",
+        "openWorkChat": "Open work chat",
+        "openThread": "Open thread",
+        "needsPerson": "Needs a person",
+        "withheld": "Content withheld",
+        "met": "Met",
+        "notMet": "Not met",
+        "left": "Left:",
+        "noGoal": "No goal",
+        "orchestrator": "Orchestrator thread: {rule}",
+        "traceOf": "Trace #{id} of {system}",
+        "state": "State: {state}"
+      },
       "routing": {
         "title": "Token strategy",
         "escalated": "Stepped up",
