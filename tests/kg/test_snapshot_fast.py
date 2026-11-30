@@ -274,6 +274,20 @@ def test_a_phrase_kept_between_queries_is_read_only_and_answers_alike(table):
     assert again is not first and again[0].tolist() == first[0].tolist() and again[1].tolist() == first[1].tolist()
 
 
+def test_the_kept_phrases_stay_within_their_byte_budget(monkeypatch, table):
+    one = snapshot_fts._phrase_arrays(table, snapshot_fts.Phrase("lumen led", True))
+    size = one[0].nbytes + one[1].nbytes
+    monkeypatch.setattr(snapshot_fts, "PHRASE_BYTES", size * 4)
+    table.phrases.clear()
+    for word in ("lumen", "northwind", "harbor", "cargo", "orbit", "led"):
+        snapshot_fts._phrase_arrays(table, snapshot_fts.Phrase(word, True))
+        assert sum(d.nbytes + c.nbytes for d, c in table.phrases.values()) <= size * 4
+    monkeypatch.setattr(snapshot_fts, "PHRASE_BYTES", 1)
+    table.phrases.clear()
+    snapshot_fts._phrase_arrays(table, snapshot_fts.Phrase("lumen", True))
+    assert not table.phrases
+
+
 FTS_QUERIES = ("northwind", "lumen ledger", "northwind OR harbor", "led*", '"cargo manifest"', "orbit AND quill")
 
 

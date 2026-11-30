@@ -479,12 +479,14 @@ KEPT_RUN = 256  # rows a reader's callable ``keep`` is asked of at a time, best 
 
 PREFIX_SORT = 16  # a prefix whose postings are more than a 16th of the rows sums them by row instead of sorting
 PHRASES_HELD = 64  # phrases a table keeps the rows of: the stages of one query, and its audience, read them again
+PHRASE_BYTES = 32 << 20  # bytes of those rows a table keeps at most; a phrase of over a quarter of it is not kept
 
 
 def _phrase_arrays(table: Table, phrase: Phrase):
     """(rows ascending, hits per column) of the rows holding ``phrase``, as numpy arrays, read only. A phrase whose
     rows cost more than a slice of the postings (several tokens, or a prefix several tokens start) is kept, the last
-    PHRASES_HELD of them: a query reads each phrase at each of its stages (``search.fts_queries``)."""
+    PHRASES_HELD of them within PHRASE_BYTES: a query reads each phrase at each of its stages
+    (``search.fts_queries``)."""
     np = _np
     assert np is not None
     tokens = table.tokenize(phrase.text)
@@ -500,14 +502,22 @@ def _phrase_arrays(table: Table, phrase: Phrase):
         found = _costly_arrays(table, phrase, tokens)
         for part in found:
             part.flags.writeable = False
-        if held is not None:
-            while len(held) >= PHRASES_HELD:
-                try:
-                    del held[next(iter(held))]
-                except (KeyError, StopIteration, RuntimeError):  # another thread's search let it go first
-                    break
+        size = found[0].nbytes + found[1].nbytes
+        if held is not None and size * 4 <= PHRASE_BYTES:
+            _make_room(held, size)
             held[key] = found
     return found
+
+
+def _make_room(held: dict, size: int) -> None:
+    """Let the oldest phrases of ``held`` go until one more of ``size`` bytes fits PHRASES_HELD and PHRASE_BYTES."""
+    try:
+        used = sum(docs.nbytes + counts.nbytes for docs, counts in list(held.values()))
+        while held and (len(held) >= PHRASES_HELD or used + size > PHRASE_BYTES):
+            docs, counts = held.pop(next(iter(held)))
+            used -= docs.nbytes + counts.nbytes
+    except (KeyError, StopIteration, RuntimeError):  # another thread's search changed them meanwhile
+        held.clear()
 
 
 def _costly_arrays(table: Table, phrase: Phrase, tokens: list[str]):
