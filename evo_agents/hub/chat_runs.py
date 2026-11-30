@@ -9,7 +9,8 @@ No such worker: the hub answers in the thread why, and makes no run. A message m
 
 Each (thread, agent, person) is one session: the first run opens it, and each run after it goes on in it as a new run
 that resumes the one before (``resume_of_run_id``), on the same worker, with the message that woke it in its inbox. A
-run ends ``done`` with its agent's turn; it never waits, so no run holds a slot of a worker while people talk. The
+run ends ``done`` with its agent's turn, or parks on a wait of ``evo-agents worker wait`` (WAIT_RULE), so no run holds
+a slot of a worker while people talk. The
 agent's last message of its turn is its reply in the thread. A message to the agent in the thread while its run works
 goes to that run's inbox, and the worker hands it to the agent; one the run did not take before it ended wakes the
 session again. In a chat of one person, a message in a thread whose session is that person's wakes it without an @.
@@ -82,6 +83,7 @@ from evo_agents.hub.runs import (
     MAX_INBOX_BYTES,
     MAX_MESSAGE_BYTES,
     MAX_PROMPT_BYTES,
+    MAX_WAIT_DAYS,
     RESULT_DIR,
     RESULT_FILE,
     clip,
@@ -97,6 +99,8 @@ DIRECT_MESSAGES = 30  # or, in a direct chat, of its earlier threads: the person
 SNAPSHOT_MESSAGE_BYTES = 4 * 1024  # one message in the snapshot
 BRANCH_PREFIX = "chat/"
 BRANCH = re.compile(r"^chat/[1-9][0-9]{0,18}$")
+MAX_THREAD_WAITS = 3  # open waits of the chat runs of one thread; one more is refused (``server.run_waits``)
+MAX_PERSON_WAITS = 10  # open waits of the chat runs one person dispatched, across the project's chats
 DRAFT_TITLE = "[Draft]"  # what the title of a chat run's pull request starts with on a repo that takes no draft
 CUT_MARK = (  # and how to find them again: in the knowledge graph, then read whole
     '[{left} older message(s) of the chat are left out of this prompt: kg_search with kinds ["ChatMessage"] finds '
@@ -425,6 +429,22 @@ def _repo_rule(branch: str, lazy: bool, harness: str | None, ships: bool = False
     )
 
 
+# How the agent of a chat run waits for a time or an event of the hub (``server.run_waits``) instead of watching.
+WAIT_RULE = (
+    "- When the work waits for something elsewhere that takes more than a few minutes (the checks of a pull request, "
+    "a GitHub Actions run, a step of a plan, a deploy), do not watch it in this session: no Monitor, no loop that "
+    "sleeps, no long sleep, no `gh pr checks --watch`. Run `evo-agents worker wait --reason TEXT --until TIME [--on "
+    "KIND --contains KEY=VALUE ...]` and end your turn with a reply that says what you wait for. "
+    f"TIME is a span such as +30m or +6h, at most {MAX_WAIT_DAYS} days ahead. A pull request: `--on "
+    "github.pull_request --contains repo=OWNER/NAME --contains number=N`, which wakes when its checks finish, it "
+    "conflicts, it is merged or it is closed (`--contains moment=merged` waits for one of them alone). A GitHub "
+    "Actions run: `--on github.workflow_run --contains repo=OWNER/NAME --contains run_id=ID`. The run parks and holds "
+    "no worker; this session goes on in this thread with a message naming the wait when it wakes, and a message in "
+    "the thread wakes it sooner. Then look once, reply, and wait again only if it has not come. Each thread keeps up "
+    f"to {MAX_THREAD_WAITS} open waits."
+)
+
+
 def _rules(
     handle: str,
     login: str,
@@ -485,6 +505,7 @@ def _rules(
         f"`post` hands work to nobody. `{POST_COMMAND} TEXT --attach FILE` puts a file you made under the message.",
         reading_rule(login),
         delegation_rule(login, hop),
+        WAIT_RULE,
         OUTPUTS_RULE + " A file you send so goes under your next message in this thread. To change a document of "
         "the chat (a Markdown file someone attached or sent), send the changed file under the same name: the chat "
         "reloads it as the document's next version and shows what changed.",

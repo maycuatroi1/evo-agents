@@ -23,8 +23,9 @@ own goes back to the run's branch first, moved on to the agent's commits when th
 (``BranchWork.back_on_branch``); one whose work the run's branch cannot take without forcing gets the agent one more
 turn in its session to bring it there (``BranchWork.send_back``), and fails the run with cause branch_mismatch when it
 is still apart. Its agent may ask the owner decisions
-(``evo-agents worker ask``, category ``triage``); a turn that ends with one open leaves the run ``waiting`` for the
-answers or a message in the thread, as an author run does, and a run the hub parks keeps its session and worktrees for
+(``evo-agents worker ask``, category ``triage``) or wait for a time or an event (``evo-agents worker wait``, its
+watches refused by ``wait_guard``); a turn that ends with one open leaves the run ``waiting`` for the answers, the
+wait's wake or a message in the thread, as an author run does, and a run the hub parks keeps its session and worktrees for
 the run that resumes it. A run that asked none ends with its turn: the next turn of the session is another run. The
 worktrees stay on their branch for it, until the cleanup of old runs.
 

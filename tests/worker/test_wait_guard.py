@@ -1,7 +1,7 @@
-"""The hook of waits of a plan run (``evo_agents.worker.wait_guard``): the waits run #1537 of evo-agents made in its
+"""The hook of waits of a plan or chat run (``evo_agents.worker.wait_guard``): the waits run #1537 of evo-agents made in its
 session (Monitor watches of a tag's CI, PyPI, builds of the knowledge graph and kg_init runs, loops that slept, a
 ``sleep 590``) are refused with words that name ``evo-agents worker wait``, the commands of work go through, only a
-plan run gets the hook and the note beside the system prompt, and its prompt says how to wait for something elsewhere.
+plan or chat run gets the hook and the note beside the system prompt, and its prompt says how to wait for something elsewhere.
 """
 
 from __future__ import annotations
@@ -83,7 +83,7 @@ def test_the_refusal_names_worker_wait_and_is_recorded():
     assert recorded[-1][1]["tool"] == "Monitor", "a call that goes through records nothing"
 
 
-def test_only_a_plan_run_gets_the_hook():
+def test_only_a_plan_or_chat_run_gets_the_hook():
     class Run:
         id = 1537
         notes: list = []
@@ -94,12 +94,43 @@ def test_only_a_plan_run_gets_the_hook():
         def note(self, text, **extra):
             self.notes.append((text, extra))
 
-    for kind in ("chat", "author", "step", "release", "task"):
+    for kind in ("author", "step", "release", "task"):
         assert wait_guard.for_run(Run(kind)) is None, kind
     run = Run("plan")
     guard = wait_guard.for_run(run)
     assert guard is not None and guard.check("Bash", {"command": "sleep 300"})
     assert run.notes[-1][1]["wait"]["what"] == "sleep 300"
+
+
+def test_guard_applies_to_chat_run(tmp_path):
+    from evo_agents.worker.runtimes import claude_code
+    from tests.worker.test_runtimes import _claude, _samples
+
+    class Run:
+        id = 2602
+        notes: list = []
+        spec = {"kind": "chat"}
+
+        def note(self, text, **extra):
+            self.notes.append((text, extra))
+
+    run = Run()
+    guard = wait_guard.for_run(run)
+    assert guard is not None, "a chat run waits with worker wait, so its watches are refused"
+    for tool, command in (("Monitor", "gh pr checks 41"), ("Bash", "sleep 600"), ("Bash", "gh pr checks 41 --watch")):
+        why = guard.check(tool, {"command": command})
+        assert why is not None and "evo-agents worker wait" in why and "github.pull_request" in why, command
+        assert "plan run" not in why
+    assert [extra["wait"]["run"] for _, extra in run.notes] == [2602] * 3
+    assert guard.check("Bash", {"command": "gh pr view 41 --json state"}) is None
+
+    chat = _claude(tmp_path, _samples, kind="chat")
+    chat.context = dataclasses.replace(chat.context, waits=guard)
+    chat._session = "11111111-2222-3333-4444-555555555555"
+    options = chat.build_options("/opt/bin/claude")
+    assert options.hooks["PreToolUse"][0].hooks[0].__name__ == "wait_guard"
+    assert claude_code.PLAN_WAIT_NOTE in options.system_prompt["append"]
+    assert "Monitor" in options.disallowed_tools
 
 
 def test_the_claude_hook_denies_with_the_reason():
@@ -123,9 +154,9 @@ def test_a_plan_runs_session_gets_the_hook_and_the_note(tmp_path):
     assert len(hooks) == 1 and hooks[0].__name__ == "wait_guard"
     assert claude_code.PLAN_WAIT_NOTE in options.system_prompt["append"]
 
-    chat = _claude(tmp_path, _samples, kind="chat")
-    chat._session = adapter._session
-    options = chat.build_options("/opt/bin/claude")
+    task = _claude(tmp_path, _samples, kind="task")
+    task._session = adapter._session
+    options = task.build_options("/opt/bin/claude")
     assert options.hooks is None
     assert claude_code.PLAN_WAIT_NOTE not in options.system_prompt["append"]
 

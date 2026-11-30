@@ -358,13 +358,14 @@ def test_a_chat_run_pushes_only_its_chat_branch(machine):  # noqa: F811
 
 
 def test_claude_code_gives_a_chat_run_its_prompt_verbatim_and_no_question_tool(tmp_path):
+    from evo_agents.worker.runtimes import claude_code
     from tests.worker.test_budget import claude, command_of
     from tests.worker.test_runtimes import _samples
 
     chat = claude(tmp_path, _samples, kind="chat")
     chat.options = chat.build_options("/opt/bin/claude")
     assert chat.options.verbatim_prompts is True
-    assert chat.options.disallowed_tools == list(author.QUESTION_TOOLS)
+    assert chat.options.disallowed_tools == [*author.QUESTION_TOOLS, *claude_code.PLAN_DISALLOWED_TOOLS]
     assert "--disallowedTools" in command_of(chat)
     for kind in ("step", "plan", "author"):
         other = claude(tmp_path, _samples, kind=kind)

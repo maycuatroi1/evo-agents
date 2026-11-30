@@ -290,8 +290,8 @@ async def recover_runs(
 ) -> dict:
     """One pass of the reaper: every held run past its timeout ends as ``end_timed_out`` says, then every held run
     whose lease ran out ends as ``end_held`` says, the waits whose time or event came wake their runs
-    (``run_waits.wake_waits``, after ``workflow_waits.poll`` read at GitHub the workflow runs they name with
-    ``github_app``), a run that waited ``decision_wait`` for an answer, or waits only for a time or an
+    (``run_waits.wake_waits``, after ``workflow_waits.poll`` and ``poll_pulls`` read at GitHub the workflow runs
+    and pull requests they name with ``github_app``), a run that waited ``decision_wait`` for an answer, or waits only for a time or an
     event of the hub, is parked, each cycle of runs that wait on each other is broken at the run below
     (``wait_cycles.break_cycles``), and one parked for
     ``parked_for`` cancelled, each in a transaction of its own, a question run queued for
@@ -346,6 +346,7 @@ async def recover_runs(
     from evo_agents.hub.server import run_waits, workflow_waits  # it moves runs through this module
 
     await workflow_waits.poll(engine, github_app, batch)  # the workflow runs waits name, read at GitHub: their events
+    await workflow_waits.poll_pulls(engine, github_app, batch)  # and the pull requests waits name
     await run_waits.wake_waits(engine, batch)  # first, so a wait that came wakes before its run is parked or expires
     await park_waiting(engine, batch, decision_wait, ended)
     await run_waits.resume_answered(engine, batch)  # a run parked in the pass its wait woke, the answer untaken

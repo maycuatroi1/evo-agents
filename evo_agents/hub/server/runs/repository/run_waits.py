@@ -1,5 +1,6 @@
-"""The SQL of the waits of plan runs' agents (``evo_agents.hub.server.run_waits``): the project's last event, the
-event a wait wakes on, the answer the hub gives, and the parked runs an untaken answer resumes."""
+"""The SQL of the waits of plan and chat runs' agents (``evo_agents.hub.server.run_waits``): the project's last event,
+the event a wait wakes on, the open waits of a chat run's thread and person, the answer the hub gives, and the parked
+runs an untaken answer resumes."""
 
 from __future__ import annotations
 
@@ -31,6 +32,21 @@ async def event_for(conn: AsyncConnection, project_id: int, wake_on: dict):
         .limit(1)
     )
     return (await conn.execute(query)).one_or_none()
+
+
+async def open_chat_waits(conn: AsyncConnection, run_id: int, person: int) -> tuple[int, int]:
+    """The open waits of the chat runs of run ``run_id``'s thread, and of the chat runs ``person`` dispatched."""
+    d, r, m = tables.decisions, tables.runs, tables.chat_messages
+    root = func.coalesce(m.c.thread_root_id, m.c.id)
+    mine = select(root).join_from(r, m, m.c.id == r.c.chat_message_id).where(r.c.id == run_id).scalar_subquery()
+    waits = select(func.count()).where(
+        d.c.category == runs.WAIT_DECISION_CATEGORY, d.c.state == "open", r.c.kind == "chat"
+    )
+    in_thread = waits.select_from(d.join(r, r.c.id == d.c.run_id).join(m, m.c.id == r.c.chat_message_id))
+    by_person = waits.select_from(d.join(r, r.c.id == d.c.run_id))
+    thread = (await conn.execute(in_thread.where(root == mine))).scalar_one()
+    own = (await conn.execute(by_person.where(r.c.dispatched_by == person))).scalar_one()
+    return thread, own
 
 
 async def locked_state(conn: AsyncConnection, decision_id: int) -> str:

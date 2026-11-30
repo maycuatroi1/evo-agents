@@ -13952,7 +13952,10 @@
       "stopSend": "Thôi chờ",
       "woke": "Agent đi tiếp ngay.",
       "stopped": "Agent đi tiếp mà không chờ nữa.",
-      "failed": "Không kết thúc được lượt chờ"
+      "failed": "Không kết thúc được lượt chờ",
+      "cancelWait": "Hủy chờ",
+      "keepWaiting": "Tiếp tục chờ",
+      "noteThread": "Không ai cần trả lời. Đi tiếp ngay đánh thức agent lập tức; Hủy chờ để agent trả lời trong luồng này mà không có điều nó chờ."
     },
     "inbox": {
       "title": "Run đang chờ việc khác, không cần trả lời",

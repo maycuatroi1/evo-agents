@@ -148,7 +148,7 @@ here.
 - A run with a snapshot of autonomy gets the PreToolUse hook of ``evo_agents.worker.autonomy_hook`` on its Bash
   commands, with a profile or without one (``RunContext.autonomy``); every run of the daemon gets its file floor on
   Edit, Write, MultiEdit, NotebookEdit, Read, Grep, Glob and Bash (``RunContext.floor``).
-- A plan run gets the PreToolUse hook of ``evo_agents.worker.wait_guard`` (``RunContext.waits``), which refuses Monitor
+- A plan or chat run (``run_kinds.Kind.waits``) gets the PreToolUse hook of ``evo_agents.worker.wait_guard`` (``RunContext.waits``), which refuses Monitor
   and the Bash commands that wait for something elsewhere (a long sleep, a loop that sleeps, ``gh run watch``) and
   names ``evo-agents worker wait``, and PLAN_WAIT_NOTE after SYSTEM_NOTE: a wait in the session parks nothing, since
   the session stays open while a background command runs, up to the run's time cap (run #1537 held a slot that way
@@ -276,17 +276,18 @@ BACKGROUND_NOTE = (
 _CLAUDE_FORK = "With the Task tool, start a fresh subagent, not a resumed or forked one."
 SUBAGENT = SUBAGENT_NOTE.format(fork=_CLAUDE_FORK)
 SYSTEM_NOTE = f"{HEADLESS_NOTE}\n\n{BACKGROUND_NOTE}\n\n{SUBAGENT}"
-# Appended for a plan run, whose waits for something elsewhere park it (``evo_agents.worker.wait_guard``).
+# Appended for a plan or chat run, whose waits for something elsewhere park it (``evo_agents.worker.wait_guard``).
 PLAN_WAIT_NOTE = (
-    "In this plan run, a command in the background is for work on this machine, such as tests or a build. Never wait "
+    "In this run, a command in the background is for work on this machine, such as tests or a build. Never wait "
     "in this session for something elsewhere (the CI of a commit or a tag, a package on an index, a build or a run on "
     "the hub, a deploy): no Monitor, no loop that sleeps, no long sleep, no watch. Wait with `evo-agents worker wait` "
-    "(a GitHub Actions run: --on github.workflow_run --contains repo=OWNER/NAME --contains run_id=ID) and end your "
+    "(a GitHub Actions run: --on github.workflow_run --contains repo=OWNER/NAME --contains run_id=ID; a pull request: "
+    "--on github.pull_request --contains repo=OWNER/NAME --contains number=N) and end your "
     "turn: the run parks, holds no worker, and this session goes on when the wait wakes. A command you start in the "
     "background on this machine needs no watch either: when it ends before you write .evo-run/result.json, you are "
     "told in a new turn."
 )
-# The tools a plan run's session is not offered (the CLI's ``--disallowedTools``): Monitor only waits.
+# The tools a plan or chat run's session is not offered (the CLI's ``--disallowedTools``): Monitor only waits.
 PLAN_DISALLOWED_TOOLS = ("Monitor",)
 # What the agent is told when its background commands ended and the CLI opened no turn for them.
 FOLLOW_UP = (

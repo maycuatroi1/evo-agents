@@ -828,8 +828,8 @@ before it, or in a direct chat the 30 latest of its earlier threads, the person'
 oldest left out first, as the reader clears their labels; a line counts those left out and says how to find them:
 `kg_search` with kinds `ChatMessage`, then `chat_message`, `chat_thread` or `evo-agents worker chat read`) and the
 message that started the run, whole. It has no cost cap and no time cap; its timeout is 24 hours of agent
-time. It ends `done` with its agent's turn, without verify results, never waits and is never rerun (409); a lost
-one is tried again with its chat. The worker posts the agent's last message of each turn with `POST
+time. It ends `done` with its agent's turn, without verify results, waits only on `evo-agents worker wait` ([A chat
+run that waits](#a-chat-run-that-waits)) and is never rerun (409); a lost one is tried again with its chat. The worker posts the agent's last message of each turn with `POST
 /v1/worker/runs/{id}/chat`, which the hub keeps as the agent's message in the thread (and in the run's log). A message
 to the agent in the thread while the run is queued or held goes to its inbox; one that comes once it ended done, or that
 it ended without taking, queues the run that goes on in its session (`resume_of_run_id`, the session, the branch and
@@ -918,6 +918,20 @@ goes `waiting`, on its slot and its lease, until every decision has an answer or
 answer goes to the run's inbox and the agent goes on in the same session. After 10 minutes of waiting the reaper parks
 the run, and the answer or a reply then queues a chat run on the same worker that resumes the session, the worktrees
 and the branch. A chat run that asks nothing ends after its turn.
+
+### A chat run that waits
+
+A chat run's agent waits as a plan run's does, with `evo-agents worker wait` (`--step` only names a step of a plan), and
+gets the same hook of waits, system note and `--disallowedTools Monitor` (`run_kinds`, `wait_guard`); its prompt says
+so (`chat_runs.WAIT_RULE`). The turn's reply is posted to the thread, the run waits and parks at the reaper's next pass,
+and its lease on the worker slot is released. When the time or the event comes, the hub queues the run that goes on in
+the same session and thread (`resume_of_run_id`, pinned to its worker, the same `chat_message_id`), with the message
+naming the wait in its inbox, and its next reply lands in the thread. A message in the thread while the run is parked
+goes on in its session by the rule above: the hub queues the next run with the message in its inbox, and the wait stays
+open for it, as a decision does. The thread shows the wait with the cards of the inbox (a time, an event, a workflow
+run, a pull request), where the person who dispatched the run may wake it now or cancel the wait ("Cancel wait"), and
+the agent then answers in the thread without what it waited for. A thread keeps at most 3 open waits
+(`chat_runs.MAX_THREAD_WAITS`) and a person at most 10 over all their chat runs (`MAX_PERSON_WAITS`); one more is 409.
 
 ### Handing work to another agent
 
@@ -1291,7 +1305,7 @@ asked before the run put a plan has no plan (`plan_id` null) and is read by whoe
 every decision its turn asked, or a reply in its chat, rather than the first answer; and a parked author run resumes
 only once none of its decisions is open. A plan run keeps waking at the first answer.
 
-A plan run's agent that needs a time, or an event of the hub (a step of another plan done, a baseline of a canvas
+A plan or chat run's agent that needs a time, or an event of the hub (a step of another plan done, a baseline of a canvas
 approved, a claim or a task changing), waits for it with `evo-agents worker wait` instead of asking its owner to say
 when it came, and ends its turn: the run waits as on a decision, and the hub wakes it with a message naming the wait
 when the time or the event comes (`docs/notifications.md`, A wait). A step of another plan done is `--on plan.step
@@ -1302,18 +1316,19 @@ another answer.
 A GitHub Actions run (the CI of a tag or a commit pushed, a deploy) is waited for on the run itself, with
 `evo-agents worker wait --on github.workflow_run --contains repo=OWNER/NAME --contains run_id=ID --until +90m`: the hub
 reads that run every minute and wakes the agent on its first failed job, or when it completes (`docs/notifications.md`,
-A wait). Something else elsewhere that takes more than a few minutes (the checks of a pull request, a package on an
-index, a build or a run on the hub) is waited for the same way with a time, `evo-agents worker wait --until +15m`, and
+A wait). A pull request is waited for the same way, `evo-agents worker wait --on github.pull_request --contains
+repo=OWNER/NAME --contains number=41 --contains moment=merged --until +1d` (see below). Something else elsewhere that
+takes more than a few minutes (a package on an index, a build or a run on the hub) is waited for the same way with a time, `evo-agents worker wait --until +15m`, and
 looked at once each time the wait wakes. A wait inside the session parks nothing: Claude Code keeps the session open
 while a command the agent started in the background runs, up to the run's time cap, and run #1537 of evo-agents held a
 worker slot for more than seven hours that way, with Monitor watches of a tag's CI, PyPI and builds of the knowledge
-graph, loops that slept and a `sleep 590`. So a claude-code plan run gets a PreToolUse hook of waits
+graph, loops that slept and a `sleep 590`. So a claude-code plan or chat run gets a PreToolUse hook of waits
 (`evo_agents.worker.wait_guard`) that refuses Monitor, a Bash command that sleeps 2 minutes or more at once, a loop that
 sleeps 5 seconds or more, and `gh run watch`, `gh pr checks --watch`, `watch`, `evo-agents hub run logs --follow` and
 `evo-agents hub run watch`,
 in the foreground or the background, with words that name `evo-agents worker wait`; each refusal is a `system` event of
 the run (its `wait` body). Tests and builds on the machine still run in the background. The hook reads commands, so a
-poll kept in a script gets past it; the plan run's prompt and its system note say the same. Since the hook refuses
+poll kept in a script gets past it; the run's prompt and its system note say the same. Since the hook refuses
 every Monitor watch, the session is not offered Monitor at all (`--disallowedTools Monitor`), and the system note says
 that a command started in the background on the machine wakes the session in a new turn when it ends.
 
@@ -1323,6 +1338,14 @@ node (the whole suite, or the suite less what `--ignore` leaves out), a director
 the Judge of the merge check runs the verify of every done step again, and the full CI runs on the release tag: run
 #1642 of evo-agents spent about 115 of its 173 minutes in tests, and run #1675 ran the whole suite for 28 minutes to
 guess what two hidden checks wanted. Its refusal is a `system` event with `rule` `tests` in its `wait` body.
+
+**A pull request.** `--on github.pull_request` waits on one pull request of a repo of the project, `number` its number
+and `moment` one of `ci_finished` (its checks and statuses on the head commit all ended, `ci` `success` or `failure`),
+`conflicted` (GitHub says it no longer merges cleanly), `merged` and `closed` (closed without merging). The hub checks
+the pull request exists when the wait is asked (422 when GitHub shows none) and, with the project's GitHub App, reads
+only the pull requests an open wait names, at each pass of the reaper (`workflow_waits.poll_pulls`); it records each
+moment once per head commit as an event `github.pull_request` (`repo`, `number`, `moment`, `state`, `merged`,
+`head_sha`, `ci`, `url`), and a wait whose `--contains` match it wakes. Leave `moment` out to wake on the first of them.
 
 It refuses the checks of every package of a JavaScript workspace too (`evo_agents.worker.broad_checks`), in the
 foreground or the background: `turbo run TASK` without `--filter` or `--affected`, `pnpm -r` of a script or of a

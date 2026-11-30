@@ -1,6 +1,6 @@
-"""The worker's PreToolUse hook of waits in a plan run: what the agent of a claude-code plan run may not use to wait.
+"""The worker's PreToolUse hook of waits: what the agent of a claude-code plan or chat run may not use to wait.
 
-A plan run waits for a time or an event with ``evo-agents worker wait`` (``evo_agents.hub.server.run_waits``): its turn
+A plan or chat run waits for a time or an event with ``evo-agents worker wait`` (``evo_agents.hub.server.run_waits``): its turn
 ends, the hub parks the run at once when the wait wakes later than ``runs.DECISION_WAIT_SECONDS``, the run holds no
 worker slot, and the session goes on, on the same worker, when the wait wakes. A wait inside the session parks
 nothing: the adapter keeps the session open while a command the agent started in the background runs, up to the run's
@@ -9,7 +9,7 @@ held a slot of worker #23 for more than seven hours, four to five of them waitin
 the knowledge graph on the hub and kg_init runs, with Monitor watches, loops that slept and a ``sleep 590``, and the
 worker could not self-update while it was held.
 
-``WaitGuard`` refuses, in a plan run only (the only kind the hub takes a wait of):
+``WaitGuard`` refuses, in a run of a kind the hub takes a wait of (``run_kinds.Kind.waits``: plan and chat):
 
 - the Monitor tool, a watch of a command's output, whatever it watches;
 - a Bash command, in the foreground or the background, that sleeps SLEEP_LIMIT seconds or more at once, holds a loop
@@ -26,7 +26,7 @@ read from the directory the hook says the session is in. Both read the command l
 The refusal tells the agent to wait with ``evo-agents worker wait`` and end its turn. Work on the machine (tests, a
 build) still runs in the background as before. The thresholds are a reading of the commands such waits use, not a
 boundary: a poll kept in a script, or a sleep under another name, gets past the hook, so the plan run's prompt
-(``run_prompts.WAIT_RULE``) and the execute-plan skill say the same.
+(``run_prompts.WAIT_RULE``), the chat run's (``chat_runs.WAIT_RULE``) and the execute-plan skill say the same.
 """
 
 from __future__ import annotations
@@ -49,13 +49,14 @@ UNIT_SECONDS = {"": 1, "s": 1, "m": 60, "h": 3600, "d": 86400}
 EVO_PROGRAMS = frozenset({"evo-agents", "evo-ak"})
 MAX_WHAT = 160
 REFUSAL = (
-    "This plan run would wait inside its session ({what}). A wait there holds the worker's slot for as long as it "
+    "This run would wait inside its session ({what}). A wait there holds the worker's slot for as long as it "
     "lasts, and the run cannot park while the session waits. Wait with `evo-agents worker wait --reason TEXT --until "
-    "+15m --step KEY` instead (--on and --contains wake it sooner on an event of the hub, such as another plan's step "
+    "+15m` instead (and --step KEY when the run has a plan) (--on and --contains wake it sooner on an event of the hub, such as another plan's step "
     "done), then end your turn: the hub parks the run, which holds no worker, and wakes this session on the same "
     "worker when the time comes. Then look once, and wait again if it has not come. A GitHub Actions run (the CI of "
     "a tag, a deploy) wakes it sooner, as soon as a job fails or it completes, with --on github.workflow_run "
-    "--contains repo=OWNER/NAME --contains run_id=ID. Work on this machine, such as "
+    "--contains repo=OWNER/NAME --contains run_id=ID, and a pull request when its checks finish or it conflicts, "
+    "merges or closes, with --on github.pull_request --contains repo=OWNER/NAME --contains number=N. Work on this machine, such as "
     "tests or a build, may run in the background; waiting for something elsewhere (the CI of a commit, a pull request "
     "or a tag, a package on an index, a build or a run on the hub, a deploy) may not."
 )
@@ -143,7 +144,7 @@ def waiting(command: str, depth: int = 0) -> str | None:
 
 @dataclass
 class WaitGuard:
-    """The hook of waits of one plan run (module docstring), and how it records a refusal (``record``, a text and a
+    """The hook of waits of one plan or chat run (module docstring), and how it records a refusal (``record``, a text and a
     body)."""
 
     record: Callable[[str, dict], None] = field(default=lambda text, body: None)
@@ -188,14 +189,14 @@ class WaitGuard:
             rule, found, refusal = broad
             kind = "a broad test selection" if rule == "tests" else "the checks of every package of a workspace"
             self.record(
-                f"Refused {tool_name}: the plan run would run {kind} ({found})",
+                f"Refused {tool_name}: the run would run {kind} ({found})",
                 {"tool": tool_name, "what": found, "verdict": "refused", "run": self.run_id, "rule": rule},
             )
             return refusal
         if what is None:
             return None
         self.record(
-            f"Refused {tool_name}: the plan run would wait in its session ({what})",
+            f"Refused {tool_name}: the run would wait in its session ({what})",
             {"tool": tool_name, "what": what, "verdict": "refused", "run": self.run_id},
         )
         return REFUSAL.format(what=what)
@@ -217,7 +218,7 @@ def claude_wait_hook(guard: WaitGuard | None):
 
 
 def for_run(run) -> WaitGuard | None:
-    """The hook of waits of a run of the daemon (``runner.context.Run``): a plan run's, None for any other kind."""
+    """The hook of waits of a run of the daemon (``runner.context.Run``): a plan or chat run's, None for any other kind."""
     if not run_kinds.of(run.spec.get("kind")).waits:
         return None
     return WaitGuard(record=lambda text, body: run.note(text, wait=body), run_id=run.id)

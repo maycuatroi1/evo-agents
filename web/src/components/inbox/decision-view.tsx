@@ -332,6 +332,7 @@ export function DecisionCard({
   flush = false,
   parksAt: knownParksAt,
   parkedAt,
+  inThread = false,
   onAnswered,
   onConflict,
   onTakeOver,
@@ -348,6 +349,8 @@ export function DecisionCard({
   onConflict?: (decision: Decision) => void;
   /** On the run's own page: show its Terminal tab, rather than going to the page. */
   onTakeOver?: () => void;
+  /** Under an agent's message in a chat thread: a wait's stop option reads Cancel wait. */
+  inThread?: boolean;
 }) {
   const ids = useId();
   const { login } = useInboxViewer();
@@ -357,7 +360,7 @@ export function DecisionCard({
   const open = decision.state === "open";
   // A wait asks nobody anything: its panel says what it waits for instead (web/DESIGN.md, The wait panel).
   if (isWait(decision)) {
-    return <WaitCard decision={decision} where={where} headingRef={headingRef} flush={flush} parkedAt={parkedAt ?? null} onAnswered={onAnswered} onConflict={onConflict} />;
+    return <WaitCard decision={decision} where={where} headingRef={headingRef} flush={flush} parkedAt={parkedAt ?? null} inThread={inThread} onAnswered={onAnswered} onConflict={onConflict} />;
   }
 
   return (

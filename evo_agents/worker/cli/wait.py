@@ -1,4 +1,4 @@
-"""``evo-agents worker wait``: the agent of a plan run waits for a time or an event of the hub rather than ask the
+"""``evo-agents worker wait``: the agent of a plan or chat run waits for a time or an event of the hub rather than ask the
 owner when it came (POST /v1/worker/runs/{id}/waits). The wait is noted in the run's file of decisions, as a decision
 is, so the run parks without its agent until it wakes.
 """
@@ -36,7 +36,7 @@ def wait_body(args) -> dict:
 class Wait(AgentCommand):
     name = "wait"
     help = (
-        "inside a plan run: wait for a time or an event of the hub rather than ask the owner when it came; prints "
+        "inside a plan or chat run: wait for a time or an event of the hub rather than ask the owner when it came; prints "
         "the wait's id"
     )
     parser_options = {
@@ -45,7 +45,9 @@ class Wait(AgentCommand):
         "--until +12h. A GitHub Actions run (the CI of a tag, a deploy) that completes or has a job fail: --on "
         "github.workflow_run --contains repo=OWNER/NAME --contains run_id=ID --until +90m, ID the databaseId of `gh "
         "run list`; the hub reads that run every minute and wakes on its first failed job, or, with --contains "
-        "status=completed, on its end alone."
+        "status=completed, on its end alone. A pull request whose checks finish, that conflicts, is merged or is closed: "
+        "--on github.pull_request --contains repo=OWNER/NAME --contains number=41 --until +2h, or with --contains "
+        "moment=merged (ci_finished, conflicted, merged, closed) on that one alone; the hub reads it every minute."
     }
     arguments = (
         Arg("--reason", required=True, help="what the run waits for and why, for the owner to read"),
@@ -59,7 +61,8 @@ class Wait(AgentCommand):
             "--on",
             metavar="KIND",
             help="wake sooner on an event of the hub of this kind: plan.step (a step's status of a plan set or "
-            "changed), github.workflow_run (a GitHub Actions run that completed or had a job fail), tasks.status, "
+            "changed), github.workflow_run (a GitHub Actions run that completed or had a job fail), github.pull_request "
+            "(a pull request whose checks finished, that conflicts, was merged or was closed), tasks.status, "
             "canvas.baseline, canvas.claim, signal.posted, srs.version.approved, or plugin.<plugin>.<name>",
         ),
         Arg(
@@ -68,9 +71,9 @@ class Wait(AgentCommand):
             metavar="KEY=VALUE",
             help="the event's payload has KEY equal to VALUE (read as JSON when it is), such as plan=SLUG, step=8 and "
             "status=done for plan.step, or repo=OWNER/NAME, run_id=ID and status=completed, failed=true or attempt=2 "
-            "for github.workflow_run; repeat it",
+            "for github.workflow_run, or repo=OWNER/NAME, number=N and moment=merged for github.pull_request; repeat it",
         ),
-        Arg("--step", help="the step of the run's plan it is about"),
+        Arg("--step", help="the step of the run's plan it is about, in a plan run"),
     )
 
     def run(self, ctx: AgentRunContext) -> Result:
