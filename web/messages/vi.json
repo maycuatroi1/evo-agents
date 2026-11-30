@@ -503,7 +503,9 @@
       "idle": "Nghỉ",
       "paused": "Tạm dừng",
       "off": "Chưa thiết lập"
-    }
+    },
+    "quiet": "Không có event {hours, plural, =0 {} other {# giờ }}{minutes} phút",
+    "quietTitle": "{state}: event gần nhất của worker đến lúc {at}"
   },
   "identifier": {
     "copy": "Sao chép {value}",
@@ -5721,7 +5723,8 @@
       "duration": "Thời lượng",
       "attempt": "Lần chạy",
       "cost": "Chi phí",
-      "costEstimated": "{cost} (ước tính theo giá niêm yết)"
+      "costEstimated": "{cost} (ước tính theo giá niêm yết)",
+      "model": "Model"
     },
     "stepLine": "{plan}, bước {step}",
     "stepLineProject": "{project}, {plan}, bước {step}",
@@ -6870,6 +6873,11 @@
         "waitState": {
           "waiting": "Đang chờ {duration}",
           "parked": "Đã tạm dừng {duration}, không giữ worker"
+        },
+        "quiet": {
+          "leased": "{worker} đã nhận, không có event {duration}",
+          "running": "Đang chạy trên {worker}, không có event {duration}",
+          "verifying": "Đang kiểm tra trên {worker}, không có event {duration}"
         }
       },
       "preview": {

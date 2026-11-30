@@ -405,6 +405,12 @@ class Run(RunPlacement):
     last_activity_at: datetime | None = Field(
         None, description="the last time a local run's session said anything; null for any other run"
     )
+    last_event_at: datetime | None = Field(
+        None,
+        description="when the run last wrote an event, its worker's or a move of its state; null before its first "
+        "and for a run that ended before the hub kept it. A run running, leased or verifying with none for "
+        "runs.QUIET_MINUTES is quiet",
+    )
     principal: str | None = Field(
         None,
         description="the login of the person the run acts for, whose autonomy bounds it (plan autonomy-levels); null "

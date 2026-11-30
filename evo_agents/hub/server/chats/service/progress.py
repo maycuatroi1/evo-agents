@@ -81,6 +81,7 @@ async def chat_progress(conn: AsyncConnection, user: Principal, chat_id: int) ->
         since = _since(run, note, moved_at)
         last_id, last_at = answered.get(run.branch, (None, None))
         base = {"run_id": run.id, "handle": run.handle, "worker": run.worker, "repo": repo}
+        base |= {"last_event_at": run.last_event_at}
         trigger = messages.get(run.chat_message_id)
         if trigger is not None and (last_id is None or last_id < trigger.id):
             progress.append(ChatProgress(message_id=trigger.id, step=step, since=since, **base))

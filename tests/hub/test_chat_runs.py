@@ -937,6 +937,23 @@ def test_a_lost_chat_run_is_tried_again_with_its_chat_columns(client, hub, hub_d
     assert report(client, worker, spec["id"], "running").status_code == 404
 
 
+def test_the_last_attempt_of_a_lost_chat_run_takes_the_eyes_off_and_the_hub_says_it_was_lost(client, hub, hub_db):
+    worker = chat_worker(client, hub["owner"], "studio")
+    chat = created(client, hub["owner"])
+    mention, spec = started(client, hub, worker, chat)
+    r = tables.runs
+    sql(hub_db, update(r).values(max_attempts=r.c.attempt).where(r.c.id == spec["id"]))
+    expire(hub_db, spec["id"])
+    recover(client)
+    assert sql(hub_db, select(r.c.state, r.c.failure_cause).where(r.c.id == spec["id"])) == [("failed", "lease_lost")]
+    assert reactions(client, hub["owner"], chat["id"], mention["id"]) == []
+    said = thread(client, hub["owner"], chat["id"], mention["id"])[-1]
+    assert (said["author"]["kind"], said["body"]) == (
+        "hub",
+        f"Run #{spec['id']} of @reviewer was lost: its worker went away",
+    )
+
+
 # The repos of a chat run on a daemon of LAZY_CHAT_REPOS (criterion a3 of chat-runs-start-fast)
 
 HARNESS = "evo-agents-harness"  # the harness test_plans registers the project with, which it does not list as a repo

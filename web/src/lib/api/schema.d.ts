@@ -1342,7 +1342,9 @@ export interface paths {
         put?: never;
         /**
          * Call Tool
-         * @description One kg_* tool of ``evo-agents kg serve``, answered from the project's latest successful build.
+         * @description One kg_* tool of ``evo-agents kg serve``, answered from the project's latest successful build, with the time
+         *     each phase of it took in its structuredContent (``timing_ms``) and the Server-Timing header
+         *     (``evo_agents.kg.call_timing``).
          */
         post: operations["call_tool_v1_kg__project__tools__tool__post"];
         delete?: never;
@@ -20877,6 +20879,11 @@ export interface components {
              * @description when the step began
              */
             since: string;
+            /**
+             * Last Event At
+             * @description when the run last wrote an event; null before its first (runs.QUIET_MINUTES)
+             */
+            last_event_at?: string | null;
         };
         /** ChatPull */
         ChatPull: {
@@ -34322,6 +34329,11 @@ export interface components {
             /** Model */
             model: string | null;
             /**
+             * Model Used
+             * @description the model its runtime ran it on, as its worker reported it
+             */
+            model_used?: string | null;
+            /**
              * Steps Total
              * @description the steps of a plan run's plan; null for a run of one step
              */
@@ -34375,6 +34387,11 @@ export interface components {
              * @description the last sign of life of a local run's session
              */
             last_activity_at?: string | null;
+            /**
+             * Last Event At
+             * @description when the run last wrote an event; with none for runs.QUIET_MINUTES a live run is quiet
+             */
+            last_event_at?: string | null;
         };
         /**
          * Pacing
@@ -42460,6 +42477,11 @@ export interface components {
              * @description the last time a local run's session said anything; null for any other run
              */
             last_activity_at?: string | null;
+            /**
+             * Last Event At
+             * @description when the run last wrote an event, its worker's or a move of its state; null before its first and for a run that ended before the hub kept it. A run running, leased or verifying with none for runs.QUIET_MINUTES is quiet
+             */
+            last_event_at?: string | null;
             /**
              * Principal
              * @description the login of the person the run acts for, whose autonomy bounds it (plan autonomy-levels); null for a local run and one queued before the hub knew principals
@@ -51411,6 +51433,11 @@ export interface components {
              * @description what the entry agent named as still to do (work set --left); null for nothing
              */
             left?: string | null;
+            /**
+             * Last Event At
+             * @description when the run at work last wrote an event, else when it started, while it is leased, running or verifying; null otherwise (runs.QUIET_MINUTES)
+             */
+            last_event_at?: string | null;
         };
         /**
          * WorkCard
@@ -51452,6 +51479,11 @@ export interface components {
              * @description what the entry agent named as still to do (work set --left); null for nothing
              */
             left?: string | null;
+            /**
+             * Last Event At
+             * @description when the run at work last wrote an event, else when it started, while it is leased, running or verifying; null otherwise (runs.QUIET_MINUTES)
+             */
+            last_event_at?: string | null;
             /**
              * Chat Id
              * @description the chat of the message that opened the trace

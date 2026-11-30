@@ -182,11 +182,10 @@ async def workers_of(conn: AsyncConnection, worker_ids) -> list:
 
 def stale_runs():
     """The runs of KINDS running or verifying on a live worker that still heartbeats (within
-    ``runs.OFFLINE_AFTER_SECONDS``), of a project with triage on, with no thread yet, whose last event, else start, is
-    more than STALE_MINUTES old."""
-    r, w, e, p, t = tables.runs, tables.workers, tables.run_events, tables.projects, tables.run_triage
-    last = select(e.c.at).where(e.c.run_id == r.c.id).order_by(e.c.seq.desc()).limit(1).scalar_subquery()
-    quiet = func.coalesce(last, r.c.started_at, r.c.leased_at)
+    ``runs.OFFLINE_AFTER_SECONDS``), of a project with triage on, with no thread yet, whose last event
+    (``last_event_at``), else start, is more than STALE_MINUTES old."""
+    r, w, p, t = tables.runs, tables.workers, tables.projects, tables.run_triage
+    quiet = func.coalesce(r.c.last_event_at, r.c.started_at, r.c.leased_at)
     return (
         select(r.c.id)
         .join_from(r, w, w.c.id == r.c.worker_id)

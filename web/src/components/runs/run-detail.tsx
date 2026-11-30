@@ -266,6 +266,7 @@ function RunPage({ run }: { run: Run }) {
               details={detailsToggle}
               buttons={buttons}
               menu={menu}
+              background={runTaskList.some((task) => task.kind === "command" && task.background && task.status === "running")}
             />
           )}
         </RunActions>

@@ -60,6 +60,7 @@ ASK_TOOLS = {
     system_context.TOOL_REASSIGN: "reassign",
 }
 WORKING = ("queued", "leased", "running", "interactive", "verifying")  # a run whose agent is at work
+TALKING = ("leased", "running", "verifying")  # a run whose worker should be writing events (inbox.LIVE_STATES)
 PERSON_STATES = ("interactive", "review")  # a run a person drives or reviews
 FAILED_STATES = ("failed", "lost")
 TITLE_CHARS = 80  # the default title: the first line of the trace's first message
@@ -128,6 +129,7 @@ async def _spans(conn: AsyncConnection, read: _Read, trace_ids: list[int]) -> No
     s, r = tables.system_spans, tables.runs
     query = (
         select(s.c.trace_id, s.c.run_id, s.c.agent, s.c.started_at, s.c.ended_at, r.c.state, r.c.profile_id)
+        .add_columns(func.coalesce(r.c.last_event_at, r.c.started_at, r.c.leased_at).label("last_event_at"))
         .join(r, r.c.id == s.c.run_id)
         .where(s.c.trace_id.in_(trace_ids), s.c.name == system_context.INVOKE)
         .order_by(s.c.trace_id, s.c.id)
@@ -255,6 +257,7 @@ def _brief(read: _Read, trace_id: int) -> WorkBrief:
     trace = read.traces[trace_id]
     row = trace._mapping
     working = [span for span in read.spans.get(trace_id, []) if span.state in WORKING]
+    talking = [span for span in working if span.state in TALKING]
     return WorkBrief(
         trace_id=trace_id,
         system=WorkSystem(
@@ -267,6 +270,7 @@ def _brief(read: _Read, trace_id: int) -> WorkBrief:
         coordinator=row["coordinator"],
         outcome=outcome_of(row),  # type: ignore[arg-type]  # one of OUTCOMES
         left=row["outcome_left"],
+        last_event_at=talking[-1].last_event_at if talking else None,
     )
 
 

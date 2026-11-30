@@ -197,7 +197,7 @@ class Inbox(Command[InboxContext]):
             type=int,
             default=inbox.STALE_MINUTES,
             metavar="MIN",
-            help="a running run with no event for this long is stale (default 30)",
+            help=f"a running run with no event for this long is stale (default {inbox.STALE_MINUTES})",
         ),
         Arg(
             "--since",

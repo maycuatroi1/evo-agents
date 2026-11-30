@@ -163,6 +163,7 @@ def _run_rows(visible, states: tuple[str, ...], order: tuple, limit: int):
             workers.c.name.label("worker"),
             runs_.c.runtime,
             runs_.c.model,
+            runs_.c.model_used,
             steps_total,
             steps_done,
             runs_.c.run_seconds,
@@ -175,6 +176,7 @@ def _run_rows(visible, states: tuple[str, ...], order: tuple, limit: int):
             runs_.c.claude_email,
             runs_.c.claude_profile,
             runs_.c.last_activity_at,
+            runs_.c.last_event_at,
         )
         .select_from(
             picked.join(runs_, runs_.c.id == picked.c.id)

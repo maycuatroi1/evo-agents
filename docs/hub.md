@@ -1783,9 +1783,10 @@ reply or post hands no work and is refused nothing: it is a name in the agent's 
 **Reactions.** A reaction is one emoji of one person or agent on a message, once each; a message carries at most 20
 different ones, and the hub counts them by emoji (`count`, who put each, and whether the reader did). The reactions of
 an agent are set by rule, never by a model: `chats.repository.store.status_reaction` puts the eyes when a worker claims a run of the
-agent, a check mark when it is done and a cross when it failed or was cancelled, on the message that started the run,
-and the check mark or the cross takes the eyes off. A lost run tried again keeps its eyes. The web shows emoji in
-reaction chips only (`web/DESIGN.md`).
+agent, a check mark when it is done, a cross when it failed and a neutral stop sign when it was cancelled, on the
+message that started the run, and each of those takes the eyes off. A lost run tried again keeps its eyes; when the
+reaper fails its last attempt (cause `lease_lost`), the eyes come off, nothing replaces them, and the hub answers in
+the thread "Run #N of @x was lost: its worker went away". The web shows emoji in reaction chips only (`web/DESIGN.md`).
 
 **Events.** Each change is an event of the chat, numbered by it: a message, a reaction put or taken off, a member added
 or removed, the image set or taken off (`image_changed`, with the image's URL now and who changed it). A message is
@@ -2621,10 +2622,10 @@ evo-agents hub inbox --show https://hub.example/inbox?decision=582   # or 582, d
 directories), or EVO_HUB_TOKEN with EVO_HUB_URL alone inside a run. Per hub it lists the open decisions of every
 project you read (a credential request says to answer with `--secret`), the runs in review, waiting or parked on no
 decision, failed or lost in the last `--since` hours (72) and not run again by a later run of their plan, step or chain,
-and running with no event for `--stale` minutes (30); failed runs of one project, kind and person with the same cause
-fold into one line. Then the unread notices that ask for an act (a failed run, a mention, a paused breaker, a baseline
-or proposal to review, a pm escalation) and the Curator's proposals that wait; notices that only report (merges,
-pushes, files, briefs) are counted. A decision of category wait is the hub's to answer and listed with `--waits` only.
+and running with no event for `--stale` minutes (`runs.QUIET_MINUTES`, 30, read from the run's `last_event_at`);
+failed runs of one project, kind and person with the same cause fold into one line. Then the unread notices that ask
+for an act (a failed run, a mention, a paused breaker, a baseline or proposal to review, a pm escalation) and the
+Curator's proposals that wait; notices that only report (merges, pushes, files, briefs) are counted. A decision of category wait is the hub's to answer and listed with `--waits` only.
 Yours come first, then those asked of others. Each item ends with the command that acts on it, with
 `EVO_HUB_HOME=<dir>` in front for a hub other than the one a bare `evo-agents hub` uses. `hub inbox --show REF` finds a
 decision or run without its project, on a link's hub when given a link, and prints the decision, its run, the leases

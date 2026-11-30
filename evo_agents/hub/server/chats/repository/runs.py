@@ -241,6 +241,7 @@ async def chat_run_row(conn: AsyncConnection, run_id: int):
             func.coalesce(r.c.dispatched_via, "machine").label("via"),
             r.c.hop,
             r.c.error,
+            r.c.failure_cause,
             m.c.author_user_id,
             m.c.run_id.label("asked_by_run"),
         )

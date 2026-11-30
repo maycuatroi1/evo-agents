@@ -11,6 +11,7 @@ import pytest
 from evo_agents.hub import inbox
 from evo_agents.hub.cli import inbox as inbox_command
 from evo_agents.hub.client import HubError
+from evo_agents.hub.runs import QUIET_MINUTES
 
 NOW = datetime(2026, 10, 28, 10, 0, tzinfo=UTC)
 
@@ -186,6 +187,30 @@ def test_gather_one_reads_a_worker_runs_last_event_and_closed_steps(monkeypatch)
     assert got.items[[item["id"] for item in got.items].index(3)]["title"] == "running, no event for 400 min"
     assert not any("/runs/12/" in call or "/runs/3/" in call for call in hub.calls)
     assert sum("ready-steps" in call for call in hub.calls) == 1
+
+
+def test_quiet_run_reads_last_event_at(monkeypatch):
+    """A hub that answers runs.last_event_at gives the inbox the time of a run's last event: no request of its events,
+    and a run quiet for QUIET_MINUTES is stale while one that wrote lately, or a run that wrote none, reads as before."""
+    assert inbox.STALE_MINUTES == QUIET_MINUTES
+    answers = {
+        "/v1/projects": [{"name": "lumen", "role": "writer"}],
+        "/v1/me/notifications": {"notifications": []},
+        "/v1/projects/lumen/decisions": {"decisions": []},
+        "/v1/projects/lumen/runs": {
+            "runs": [
+                run(2, "running", started_at=ago(400), last_seq=41, last_event_at=ago(5)),
+                run(3, "verifying", started_at=ago(400), last_seq=41, last_event_at=ago(QUIET_MINUTES + 4)),
+                run(4, "running", started_at=ago(90), last_seq=0, last_event_at=None),  # none yet: since it started
+            ]
+        },
+    }
+    hub = FakeHub(answers)
+    monkeypatch.setattr(inbox.Login, "hub", lambda self: hub)
+    got = inbox.gather_one(ANA, now=NOW)
+    titles = {item["id"]: item["title"] for item in got.items if item["kind"] == "stale"}
+    assert titles == {3: f"verifying, no event for {QUIET_MINUTES + 4} min", 4: "running, no event for 90 min"}
+    assert not any("/events" in call for call in hub.calls)
 
 
 def test_notices_that_only_report_are_counted():

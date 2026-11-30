@@ -32,6 +32,7 @@ def _on_their_way(chat_id: int):
             r.c.queued_at,
             r.c.leased_at,
             r.c.started_at,
+            r.c.last_event_at,
             p.c.name.label("project"),
             ap.c.handle,
             func.coalesce(held.c.name, pinned.c.name).label("worker"),

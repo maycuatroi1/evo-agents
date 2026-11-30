@@ -503,7 +503,9 @@
       "idle": "Idle",
       "paused": "Paused",
       "off": "Not set up"
-    }
+    },
+    "quiet": "No event for {hours, plural, =0 {} other {#h }}{minutes}m",
+    "quietTitle": "{state}: its worker's last event came at {at}"
   },
   "identifier": {
     "copy": "Copy {value}",
@@ -5721,7 +5723,8 @@
       "duration": "Duration",
       "attempt": "Attempt",
       "cost": "Cost",
-      "costEstimated": "{cost} (estimated at list prices)"
+      "costEstimated": "{cost} (estimated at list prices)",
+      "model": "Model"
     },
     "stepLine": "{plan}, step {step}",
     "stepLineProject": "{project}, {plan}, step {step}",
@@ -6870,6 +6873,11 @@
         "waitState": {
           "waiting": "Waiting for {duration}",
           "parked": "Parked for {duration}, holding no worker"
+        },
+        "quiet": {
+          "leased": "Leased by {worker}, no event for {duration}",
+          "running": "Running on {worker}, no event for {duration}",
+          "verifying": "Verifying on {worker}, no event for {duration}"
         }
       },
       "preview": {

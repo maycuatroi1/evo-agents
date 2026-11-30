@@ -12,7 +12,7 @@ without its project, and ``detail`` reads it whole: the decision, its run, the r
 commands that act on it.
 
 Each item carries ``next``, the command that acts on it, with ``EVO_HUB_HOME=<dir>`` in front when the item's hub is
-not the login a bare ``evo-agents hub`` uses. Nothing here writes to a hub. Standard library only.
+not the login a bare ``evo-agents hub`` uses. Nothing here writes to a hub. Standard library and core modules only.
 """
 
 from __future__ import annotations
@@ -36,8 +36,9 @@ from evo_agents.hub.client import (
     hub_dir,
     login_dirs,
 )
+from evo_agents.hub.runs import QUIET_MINUTES
 
-STALE_MINUTES = 30  # a running run with no event for this long is listed as stale
+STALE_MINUTES = QUIET_MINUTES  # a running run with no event for this long is listed as stale
 SINCE_HOURS = 72  # failed and lost runs that finished this recently are listed, unless run again
 EVENTS_SHOWN = 20  # the last events of a run ``detail`` reads
 MAX_PAGE = 200  # the most rows one list request of the hub answers
@@ -367,10 +368,13 @@ def _last_event_at(hub: Hub, project: str, run: dict) -> str | None:
 
 def with_last_event(hub: Hub, project: str, run: dict, now: datetime, stale: int) -> dict:
     """``run`` with ``last_activity_at`` set from its last event when the hub leaves it null, as it does for every run
-    but a local one: a worker's run would otherwise look idle since it started. Read only for a live run that would
-    look stale, one request each."""
+    but a local one: a worker's run would otherwise look idle since it started. The run's ``last_event_at`` gives it;
+    a hub before that field is read the run's last event, only for a live run that would look stale, one request
+    each."""
     if run["state"] not in LIVE_STATES or run.get("last_activity_at") or run.get("kind") in QUIET_KINDS:
         return run
+    if "last_event_at" in run:
+        return {**run, "last_activity_at": run["last_event_at"]} if run["last_event_at"] else run
     idle = age_minutes(run.get("started_at") or run.get("queued_at"), now)
     if idle is None or idle < stale:
         return run

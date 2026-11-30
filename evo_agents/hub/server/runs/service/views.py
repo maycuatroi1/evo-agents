@@ -150,6 +150,7 @@ def run_select():
             r.c.claude_email,
             r.c.claude_profile,
             r.c.last_activity_at,
+            r.c.last_event_at,
             principal.c.login.label("principal"),
             r.c.autonomy,
             r.c.as_owner,

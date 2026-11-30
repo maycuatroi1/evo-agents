@@ -94,6 +94,10 @@ LEASE_SECONDS = 300  # a claim and each heartbeat set a held run's lease to expi
 CLAIM_WAIT_SECONDS = 25  # the longest a claim waits for a run before answering that there is none
 MAX_SLOTS = 16  # runs a worker holds at once at most (workers.slots, as schema 0026 bounds it); 1 is the least
 MAX_WORKER_PLUGINS = 16  # plugins whose runtimes and environments a worker takes (workers.plugins, schema 0039)
+# A run running, leased or verifying with no event for this long is quiet: ``evo-agents hub inbox`` lists it and the
+# web shows "No event for 34m" (web/src/components/status/liveness.ts keeps the same number). The triage of a stale run
+# waits longer (triage.models.threads.STALE_MINUTES), since it acts.
+QUIET_MINUTES = 30
 MAX_ATTEMPTS = 3  # runs of one dispatch, the first included; the last one's expired lease fails it
 # A run lost this recently goes back to its worker when that worker's heartbeat names it and the next attempt still
 # waits unclaimed (``server.run_reattach``); a later heartbeat is told to stop the agent, as before.

@@ -44,6 +44,7 @@ def test_a_chat_message_mentions_at_most_twenty_names():
         chats.EYES,
         chats.CHECK,
         chats.CROSS,
+        chats.STOP,
     ],
 )
 def test_a_chat_reaction_takes_one_emoji(emoji):
@@ -62,7 +63,8 @@ def test_chat_status_reactions_follow_the_state_of_a_run_by_rule():
     assert chats.status_reaction("leased") == (chats.EYES, ())
     assert chats.status_reaction("done") == (chats.CHECK, (chats.EYES,))
     assert chats.status_reaction("failed") == (chats.CROSS, (chats.EYES,))
-    assert chats.status_reaction("cancelled") == (chats.CROSS, (chats.EYES,))
+    assert chats.status_reaction("cancelled") == (chats.STOP, (chats.EYES,))
+    assert chats.status_reaction("failed", lost=True) == (None, (chats.EYES,))
     for state in ("queued", "running", "waiting", "parked", "lost", "review"):
         assert chats.status_reaction(state) is None
     assert set(chats.STATUS_REACTIONS) <= set(runs.RUN_STATES)

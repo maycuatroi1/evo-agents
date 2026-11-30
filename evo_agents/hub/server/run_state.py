@@ -148,6 +148,7 @@ def _move(run_id: int, old: str, new: str, error: str | None, columns: dict, lea
     values = {
         "state": new,
         "event_seq": r.c.event_seq + 1,
+        "last_event_at": func.now(),  # the state event the move writes is the run's last event (0272)
         "run_seconds": r.c.run_seconds + _elapsed(),
         "waiting_since": func.now() if new == "waiting" else None,
     }

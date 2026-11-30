@@ -117,6 +117,9 @@ class ChatProgress(BaseModel):
     worker: str | None = Field(description="the worker the run waits for or runs on")
     repo: str | None = Field(None, description="the repo it opens, at step opening")
     since: datetime = Field(description="when the step began")
+    last_event_at: datetime | None = Field(
+        None, description="when the run last wrote an event; null before its first (runs.QUIET_MINUTES)"
+    )
 
 
 class GroupMessage(BaseModel):

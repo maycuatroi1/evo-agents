@@ -25,7 +25,8 @@ loads from outside the hub. The list of chats shows each chat's last message as 
 A reaction is one emoji of one person or agent on one message (``emoji_problem`` says what is one); a message carries
 at most MAX_EMOJI_KINDS different ones. An agent's reactions are set by rule, never by a model: STATUS_REACTIONS names
 the one a run of the agent puts on the message that started it as the run moves (eyes when a worker claims it, a check
-mark when it is done, a cross when it failed or was cancelled), and the check mark or the cross takes the eyes off.
+mark when it is done, a cross when it failed, a stop sign when it was cancelled), and each of those takes the eyes
+off; the last attempt of a run lost takes them off and puts nothing.
 
 In a group chat, a person's message that mentions no one and answers a message an agent of the chat wrote
 (``reply_to`` names it, as a reply in a bridged group does) is work for that agent, as if it mentioned it (``via``
@@ -58,10 +59,12 @@ MAX_EMOJI_CHARS = 16  # code points of one emoji: a ZWJ family with skin tones f
 MAX_NAME_CHARS = 100  # of a mentioned name: a handle's bound
 MAX_GUEST_CHARS = 200  # of a guest's name, a bridged group's sender who linked no account of the hub (0266)
 
-EYES, CHECK, CROSS = "\U0001f440", "✅", "❌"
+EYES, CHECK, CROSS, STOP = "\U0001f440", "✅", "❌", "⏹️"
 # The reaction a run of an agent puts on the message that started it, by the state it moves to; the hub takes EYES
-# off when it puts CHECK or CROSS. A run that is lost and tried again keeps its EYES.
-STATUS_REACTIONS = {"leased": EYES, "done": CHECK, "failed": CROSS, "cancelled": CROSS}
+# off when it puts any other. A run that is lost and tried again keeps its EYES; a cancelled one gets the neutral STOP,
+# since nothing went wrong; the last attempt of a lost one gets none (``status_reaction``, ``lost``).
+STATUS_REACTIONS = {"leased": EYES, "done": CHECK, "failed": CROSS, "cancelled": STOP}
+LOST_CAUSE = "lease_lost"  # the failure_cause of a run whose last attempt the reaper failed: its worker went away
 
 GROUP, DIRECT, SETTLE, ANSWER, REPLY = "group", "direct", "settle", "answer", "reply"
 WORK = "work"
@@ -142,9 +145,11 @@ def emoji_problem(text: str) -> str | None:
     return None
 
 
-def status_reaction(state: str) -> tuple[str, tuple[str, ...]] | None:
+def status_reaction(state: str, *, lost: bool = False) -> tuple[str | None, tuple[str, ...]] | None:
     """(the emoji to put, the emoji to take off) for a run of an agent moving to ``state``; None when the state puts
-    none."""
+    none. A run ``lost`` on its last attempt (failed, its cause LOST_CAUSE) only takes EYES off: it puts nothing."""
+    if lost and state == "failed":
+        return None, (EYES,)
     emoji = STATUS_REACTIONS.get(state)
     if emoji is None:
         return None

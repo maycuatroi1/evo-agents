@@ -476,7 +476,7 @@ async def chat_run(conn: AsyncConnection, run_id: int) -> ChatRun | None:
     if person != row.dispatched_by:  # the run went to the workers of its agent type's run_as
         login = await store.login_of(conn, person)
     head = (row.id, row.chat_id, row.chat_message_id, row.root_id, row.profile_id)
-    return ChatRun(*head, person, login, row.via, row.hop, row.error, row.dispatched_by)
+    return ChatRun(*head, person, login, row.via, row.hop, row.error, row.dispatched_by, row.failure_cause)
 
 
 async def agent_access(conn: AsyncConnection, chat_id: int, profile: Profile, dispatcher_id: int) -> ChatAccess | None:
@@ -635,13 +635,15 @@ async def _moved(conn: AsyncConnection, run_id: int, new: str, old: str | None) 
         return None
     await wake(conn, found.chat_id)
     await chat_bridge_events.progress(conn, found.chat_id, found.message_id, run_id, new)
-    await status_reaction(conn, message_id=found.message_id, profile_id=found.profile_id, state=new)
+    lost = new == "failed" and found.failure_cause == chats.LOST_CAUSE  # the reaper failed its last attempt
+    await status_reaction(conn, message_id=found.message_id, profile_id=found.profile_id, state=new, lost=lost)
     if new in runs.TERMINAL_STATES:  # what it sent after its last message goes under that one
         await attach_leftovers(conn, run_id)
     profile = await run_profile(conn, run_id) if new in runs.TERMINAL_STATES else None
     if new == "failed" and profile is not None:  # failed is a terminal state: profile is read
         why = found.error or "its worker gave no reason"
-        await hub_reply(conn, found.chat_id, found.root_id, f"Run #{run_id} of @{profile.handle} failed: {why}")
+        said = "was lost: its worker went away" if lost else f"failed: {why}"
+        await hub_reply(conn, found.chat_id, found.root_id, f"Run #{run_id} of @{profile.handle} {said}")
         from evo_agents.hub.server.orchestrator.service.threads import (
             on_turn_failed,  # it hands work through this module
         )

@@ -6673,3 +6673,25 @@ def test_0271_indexes_the_provenance_rows_by_element_and_going_back_drops_it(hub
     move_to(hub_db, "0270", down=True)
     assert named() == []
     assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0271") :]
+
+
+def test_0272_gives_active_runs_the_time_of_their_last_event_and_going_back_drops_it(hub_db):
+    """0272 adds runs.last_event_at: a run still active takes the time of its last event, a run that ended and a run
+    with no event keep it null; going back drops the column."""
+    r, e = hub_tables.runs, hub_tables.run_events
+    move_to(hub_db, "0271")
+    then = datetime(2026, 11, 1, 9, 30, tzinfo=UTC)
+    with live.connect(hub_db) as conn:
+        ids = seed(conn)
+        running = one(conn, _command_run(ids))  # queued, so still active
+        ended = one(conn, _command_run(ids, state="cancelled", finished_at=then))
+        silent = one(conn, _command_run(ids))
+        for run_id in (running, ended):
+            for seq, at in ((1, then - timedelta(minutes=5)), (2, then)):
+                conn.execute(insert(e).values(run_id=run_id, seq=seq, at=at, kind="system", body={}))
+    move_to(hub_db, "0272")
+    found = dict(query(hub_db, select(r.c.id, r.c.last_event_at)))
+    assert found == {running: then, ended: None, silent: None}
+    move_to(hub_db, "0271", down=True)
+    assert "last_event_at" not in columns(hub_db, "runs")
+    assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0272") :]

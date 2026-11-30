@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from uuid import UUID
 
-from sqlalchemy import DateTime, and_, bindparam, func, insert, select, update
+from sqlalchemy import DateTime, and_, bindparam, func, insert, literal, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub import tables
@@ -33,11 +33,16 @@ async def locked_run(conn: AsyncConnection, run_id: int):
 
 async def add_events(conn: AsyncConnection, run_id: int, rows: list[dict]) -> None:
     """Insert the worker's event ``rows`` of run ``run_id`` and count them on the run; a time after the hub's now is
-    taken as now."""
+    taken as now. The same UPDATE moves the run's ``last_event_at`` forward to the latest of them, as stored."""
     e, r = tables.run_events, tables.runs
     stored_at = func.least(bindparam("seen_at", type_=DateTime(timezone=True)), func.now())
     await conn.execute(insert(e).values(at=stored_at), rows)
-    count = update(r).values(event_seq=r.c.event_seq + len(rows), events_acked=r.c.events_acked + len(rows))
+    latest = func.least(literal(max(row["seen_at"] for row in rows), DateTime(timezone=True)), func.now())
+    count = update(r).values(
+        event_seq=r.c.event_seq + len(rows),
+        events_acked=r.c.events_acked + len(rows),
+        last_event_at=func.greatest(r.c.last_event_at, latest),  # greatest skips the null of a run's first batch
+    )
     await conn.execute(count.where(r.c.id == run_id))
 
 

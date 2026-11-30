@@ -3777,7 +3777,8 @@
           "model_used",
           "routing",
           "spawned_by_run_id",
-          "priority"
+          "priority",
+          "last_event_at"
         ],
         "schema": "Run"
       }
@@ -22185,7 +22186,8 @@
           "model_used",
           "routing",
           "spawned_by_run_id",
-          "priority"
+          "priority",
+          "last_event_at"
         ],
         "schema": "Run"
       }
@@ -22305,7 +22307,8 @@
           "model_used",
           "routing",
           "spawned_by_run_id",
-          "priority"
+          "priority",
+          "last_event_at"
         ],
         "schema": "Run"
       }
@@ -22484,7 +22487,8 @@
           "model_used",
           "routing",
           "spawned_by_run_id",
-          "priority"
+          "priority",
+          "last_event_at"
         ],
         "schema": "Run"
       }
@@ -22604,7 +22608,8 @@
           "model_used",
           "routing",
           "spawned_by_run_id",
-          "priority"
+          "priority",
+          "last_event_at"
         ],
         "schema": "Run"
       }
@@ -22959,7 +22964,8 @@
           "model_used",
           "routing",
           "spawned_by_run_id",
-          "priority"
+          "priority",
+          "last_event_at"
         ],
         "schema": "Run"
       }
@@ -23079,7 +23085,8 @@
           "model_used",
           "routing",
           "spawned_by_run_id",
-          "priority"
+          "priority",
+          "last_event_at"
         ],
         "schema": "Run"
       }
@@ -23199,7 +23206,8 @@
           "model_used",
           "routing",
           "spawned_by_run_id",
-          "priority"
+          "priority",
+          "last_event_at"
         ],
         "schema": "Run"
       }
@@ -23703,7 +23711,8 @@
           "model_used",
           "routing",
           "spawned_by_run_id",
-          "priority"
+          "priority",
+          "last_event_at"
         ],
         "schema": "Run",
         "with": {
@@ -23852,7 +23861,8 @@
           "model_used",
           "routing",
           "spawned_by_run_id",
-          "priority"
+          "priority",
+          "last_event_at"
         ],
         "schema": "Run"
       }
@@ -23996,7 +24006,8 @@
           "model_used",
           "routing",
           "spawned_by_run_id",
-          "priority"
+          "priority",
+          "last_event_at"
         ],
         "schema": "Run"
       }
@@ -24174,7 +24185,8 @@
           "model_used",
           "routing",
           "spawned_by_run_id",
-          "priority"
+          "priority",
+          "last_event_at"
         ],
         "schema": "Run"
       }
@@ -24294,7 +24306,8 @@
           "model_used",
           "routing",
           "spawned_by_run_id",
-          "priority"
+          "priority",
+          "last_event_at"
         ],
         "schema": "Run"
       }
@@ -129924,6 +129937,19 @@
               "format": "date-time",
               "title": "Since",
               "description": "when the step began"
+            },
+            "last_event_at": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Last Event At",
+              "description": "when the run last wrote an event; null before its first (runs.QUIET_MINUTES)"
             }
           },
           "type": "object",
@@ -161104,6 +161130,18 @@
               ],
               "title": "Model"
             },
+            "model_used": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Model Used",
+              "description": "the model its runtime ran it on, as its worker reported it"
+            },
             "steps_total": {
               "anyOf": [
                 {
@@ -161234,6 +161272,19 @@
               ],
               "title": "Last Activity At",
               "description": "the last sign of life of a local run's session"
+            },
+            "last_event_at": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Last Event At",
+              "description": "when the run last wrote an event; with none for runs.QUIET_MINUTES a live run is quiet"
             }
           },
           "type": "object",
@@ -179566,6 +179617,19 @@
               ],
               "title": "Last Activity At",
               "description": "the last time a local run's session said anything; null for any other run"
+            },
+            "last_event_at": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Last Event At",
+              "description": "when the run last wrote an event, its worker's or a move of its state; null before its first and for a run that ended before the hub kept it. A run running, leased or verifying with none for runs.QUIET_MINUTES is quiet"
             },
             "principal": {
               "anyOf": [
@@ -200155,6 +200219,19 @@
               ],
               "title": "Left",
               "description": "what the entry agent named as still to do (work set --left); null for nothing"
+            },
+            "last_event_at": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Last Event At",
+              "description": "when the run at work last wrote an event, else when it started, while it is leased, running or verifying; null otherwise (runs.QUIET_MINUTES)"
             }
           },
           "type": "object",
@@ -200255,6 +200332,19 @@
               ],
               "title": "Left",
               "description": "what the entry agent named as still to do (work set --left); null for nothing"
+            },
+            "last_event_at": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Last Event At",
+              "description": "when the run at work last wrote an event, else when it started, while it is leased, running or verifying; null otherwise (runs.QUIET_MINUTES)"
             },
             "chat_id": {
               "anyOf": [

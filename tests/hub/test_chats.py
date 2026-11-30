@@ -530,7 +530,7 @@ def test_chat_status_reactions_of_an_agent_follow_its_run_by_rule(client, hub):
     assert shown() == [(CHECK, ["reviewer"])]  # the check mark takes the eyes off
     assert mark("leased") == EYES and mark("failed") == CROSS
     assert shown() == [(CHECK, ["reviewer"]), (CROSS, ["reviewer"])]
-    assert mark("cancelled") is None
+    assert mark("cancelled") == chats.STOP  # a cancelled run gets the neutral stop sign
 
 
 def profile_id_of(client, handle: str) -> int:

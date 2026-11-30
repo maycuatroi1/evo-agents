@@ -54,6 +54,11 @@ class WorkBrief(BaseModel):
     left: str | None = Field(
         default=None, description="what the entry agent named as still to do (work set --left); null for nothing"
     )
+    last_event_at: datetime | None = Field(
+        default=None,
+        description="when the run at work last wrote an event, else when it started, while it is leased, running or "
+        "verifying; null otherwise (runs.QUIET_MINUTES)",
+    )
 
 
 class WorkThread(BaseModel):
