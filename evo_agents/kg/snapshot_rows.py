@@ -90,11 +90,18 @@ def rows_vectors(rows: StoreRows) -> snapshot_text.Vectors | None:
     if not rows.vectors or not rows.vector_info:
         return None
     found = semantic.Info(**rows.vector_info)
-    unpack = struct.Struct(f"<{found.dim}e").unpack
+    unpack = vector_reader(found.dim)
     return snapshot_text.Vectors(
         found,
         tuple(r[1] for r in paced(rows.vectors)),
         tuple(r[2] for r in paced(rows.vectors)),
         tuple(r[3] for r in paced(rows.vectors)),
-        tuple(array("f", unpack(bytes(r[4]))) for r in paced(rows.vectors)),
+        tuple(unpack(r[4]) for r in paced(rows.vectors)),
+        tuple(r[0] for r in paced(rows.vectors)),
     )
+
+
+def vector_reader(dim: int):
+    """What reads the bytes of a vector of ``dim`` half floats, as kg_embeddings keeps it, into an ``array("f")``."""
+    unpack = struct.Struct(f"<{dim}e").unpack
+    return lambda data: array("f", unpack(bytes(data)))

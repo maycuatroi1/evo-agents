@@ -205,6 +205,32 @@ def test_paced_sleeps_longer_while_requests_wait_but_never_in_the_thread_of_the_
     assert slept == [pacing.PAUSE_SECONDS] * 4
 
 
+def test_paced_sleeps_longer_while_a_kg_read_runs_on_the_kg_pool(monkeypatch):
+    """Each numpy call of a kg read gives the GIL up and waits for it back: a paced thread beside it takes its long
+    pause while one runs on the kg pool, whatever its ``busy`` says."""
+    from evo_agents.hub import kg_pool
+
+    slept = []
+    _sleeps(monkeypatch, slept)
+    loaded = threading.Event()
+
+    def load():
+        with pacing.pacing(busy=lambda: False):
+            list(pacing.paced(range(2)))
+        loaded.set()
+
+    def read():
+        threading.Thread(target=load).start()
+        assert loaded.wait(5)
+        return pacing.served()
+
+    assert asyncio.run(kg_pool.run(read)) is True
+    assert slept == [pacing.BUSY_PAUSE_SECONDS] * 2 and not pacing.served()
+    slept.clear()
+    load()
+    assert slept == [pacing.PAUSE_SECONDS] * 2
+
+
 def test_a_snapshot_is_made_at_the_slow_pace_while_a_request_holds_a_connection_of_the_pool(monkeypatch):
     """A heartbeat is ten queries, each a turn of the loop that waits for the GIL the thread making a snapshot holds:
     on the busy host of the hub the thread's 1 ms pauses left it 2 s, held in its transaction."""

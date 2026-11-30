@@ -63,10 +63,15 @@ class Ranker:
     project_id: int
 
 
-async def project_rankers(conn: AsyncConnection, project: str, project_id: int, rules: ProjectRules) -> list[Ranker]:
-    """The rankers of the core plugins project ``project_id`` enabled, whose sink its policy declares, by plugin."""
+async def project_rankers(
+    conn: AsyncConnection, project: str, project_id: int, rules: ProjectRules, enabled: list | None = None
+) -> list[Ranker]:
+    """The rankers of the core plugins project ``project_id`` enabled, whose sink its policy declares, by plugin.
+    ``enabled`` is the project's ``plugin_calls.enabled_plugins`` when the caller holds them already."""
     found: list[Ranker] = []
-    for row in await plugin_calls.enabled_plugins(conn, project_id):
+    if enabled is None:
+        enabled = await plugin_calls.enabled_plugins(conn, project_id)
+    for row in enabled:
         if row.tier != "core":
             continue
         manifest = row.manifest
@@ -182,13 +187,18 @@ def _kg_text(node: dict, matched: Any) -> str:
     return cut(" ".join(str(part) for part in (node.get("kind"), node.get("name"), snippet) if part))
 
 
+def _grouped(text: str) -> bool:
+    """Whether ``text`` of a kg_search result holds its results grouped by file (``serve_search.grouped``)."""
+    return any(line.startswith("  [") for line in text.split("\n"))
+
+
 def _reordered_text(text: str, count: int, order: Sequence[int]) -> str | None:
     """``text`` of a kg_search result with the lines of its ``count`` results, each with the snippet lines that follow it,
     in the order of ``order`` (indexes of the results as they were); None when the text does not hold them, or holds
     them grouped by file (a line ``  [...]``, ``serve_search.grouped``), out of the results' order."""
-    lines = text.split("\n")
-    if any(line.startswith("  [") for line in lines):
+    if _grouped(text):
         return None
+    lines = text.split("\n")
     starts = [i for i, line in enumerate(lines) if not line.startswith("    >")]
     if len(starts) < count + 1 or count < 1:
         return None
@@ -222,6 +232,9 @@ async def rerank_kg(state: Any, access: Any, query: str, result: dict, found: li
     result = {**result, "structuredContent": data}
     if len(items) < 2:
         return result
+    text = result["content"][0].get("text") if result.get("content") else None
+    if not isinstance(text, str) or _grouped(text):
+        return result  # no order a ranker gives could be shown: the call would only cost its time (50 ms and more)
     matched = data.get("matched") if isinstance(data.get("matched"), dict) else {}
     hits = [RankHit(str(node.get("id")), _kg_text(node, matched.get(node.get("id"))), "kg") for node in items]
     cleared = {
@@ -232,8 +245,7 @@ async def rerank_kg(state: Any, access: Any, query: str, result: dict, found: li
         return result
     where = {hit.id: index for index, hit in enumerate(hits)}
     indexes = [where[each] for each in order]
-    text = result["content"][0].get("text") if result.get("content") else None
-    moved = _reordered_text(text, len(items), indexes) if isinstance(text, str) else None
+    moved = _reordered_text(text, len(items), indexes)
     if moved is None:
         return result  # the text and the data would disagree
     content = [{**result["content"][0], "text": moved}, *result["content"][1:]]

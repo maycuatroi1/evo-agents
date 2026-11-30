@@ -15,10 +15,11 @@ from array import array
 from dataclasses import dataclass, field, replace
 from types import MappingProxyType
 
-from evo_agents.kg import snapshot_carry, snapshot_masks
+from evo_agents.kg import semantic, snapshot_carry, snapshot_masks
 from evo_agents.kg.pacing import paced
 from evo_agents.kg.snapshot import Shared, Snapshot, count_units, edge_dict, edge_order, node_dict
-from evo_agents.kg.snapshot_rows import rows_clusters
+from evo_agents.kg.snapshot_rows import rows_clusters, vector_reader
+from evo_agents.kg.snapshot_text import MATRIX_MADE, Vectors
 
 try:
     import numpy as _np
@@ -56,6 +57,9 @@ class Delta:
     asked_weight: float | None = None
     clusters: tuple[tuple, ...] | None = None  # the cluster rows whole when they changed, else None
     review: tuple[dict, ...] | None = None  # the review items whole when they changed, else None
+    vector_keys: tuple[str, ...] = ()  # the vector rows touched, by key; ``vectors`` holds those still live
+    vectors: tuple[tuple, ...] = ()  # (key, node id, kind, audience, vector bytes), as ``StoreRows.vectors``
+    vector_info: dict | None = None  # ``semantic.Info`` of the vectors after the build, as a dict
 
 
 def apply(snap: Snapshot, delta: Delta) -> Snapshot:
@@ -67,7 +71,7 @@ def apply(snap: Snapshot, delta: Delta) -> Snapshot:
         text = snap.text.updated(delta.keyed, frozenset(delta.text_keys), delta.code, frozenset(delta.code_ids))
     except ValueError as e:
         raise DeltaError(str(e)) from e
-    parts = {"text": text, "vectors": snap.vectors, "build": delta.build, "top": delta.top}
+    parts = {"text": text, "vectors": _vectors(snap.vectors, delta), "build": delta.build, "top": delta.top}
     made = snapshot_carry.made(snap, read, held, node_old, edge_old, content_hash=delta.content_hash, **parts)
     if made is None:
         made = Snapshot.made(delta.content_hash, read, held, **parts)
@@ -178,3 +182,48 @@ def _provenance(snap: Snapshot, changed: dict[str, tuple[tuple, tuple, tuple]]):
     where.update((k, tuple(v)) for k, v in wheres.items())
     derivations.update((k, tuple(v)) for k, v in derived.items())
     return MappingProxyType(dict(sorted(units.items()))), MappingProxyType(where), MappingProxyType(derivations)
+
+
+def _vectors(held: Vectors | None, delta: Delta) -> Vectors | None:
+    """The vectors of ``held`` with the rows ``delta`` touched in place of their own, by key, as a read of every row
+    orders them: a build of a graph with vectors embeds the rows whose text changed, which every build of a living
+    project has, and a whole read for each took minutes and a second graph's memory. Once a search by meaning made
+    the matrix of ``held`` (``Vectors._matrix``), the new one is made from it, the rows themselves gone. Raises
+    DeltaError for vectors of another model, size or mode, or ones held without their keys."""
+    if not delta.vector_keys:
+        return held
+    if held is None or delta.vector_info is None or len(held.keys) != len(held.node_ids):
+        raise DeltaError("the vectors held do not name their rows")
+    info = semantic.Info(**delta.vector_info)
+    if (info.model, info.dim, info.mode) != (held.info.model, held.info.dim, held.info.mode):
+        raise DeltaError(f"the vectors are of {info.model} ({info.dim}, {info.mode}) now")
+    touched = frozenset(delta.vector_keys)
+    if any(r[0] not in touched for r in delta.vectors):
+        raise DeltaError("a vector row the delta does not name")
+    fresh = sorted(delta.vectors, key=operator.itemgetter(0))
+    kept = array("i", (i for i, key in enumerate(paced(held.keys)) if key not in touched))
+    merged, old = _merged([held.keys[i] for i in kept], kept, [r[0] for r in fresh], lambda k: k)
+    by_key = {r[0]: r for r in fresh}
+    unpack = vector_reader(info.dim)
+
+    def column(at: int, of_held) -> tuple:
+        return tuple(of_held[o] if o >= 0 else by_key[k][at] for k, o in zip(merged, old, strict=True))
+
+    with MATRIX_MADE:  # a search making the matrix meanwhile drops the rows
+        matrix = held.__dict__.get("_matrix_made")
+        held_rows = held.rows
+    if matrix is None:
+        rows = tuple(held_rows[o] if o >= 0 else unpack(by_key[k][4]) for k, o in zip(merged, old, strict=True))
+    else:
+        rows = ()
+    out = Vectors(info, column(1, held.node_ids), column(2, held.kinds), column(3, held.auds), rows, tuple(merged))
+    if matrix is not None:  # rows were dropped for the matrix: make the new one of the old one's rows
+        np = semantic._numpy()
+        made = np.empty((len(merged), info.dim), dtype=np.float32)
+        numbers = np.frombuffer(old, dtype=np.int32) if len(old) else np.empty(0, dtype=np.int32)
+        at_held = np.flatnonzero(numbers >= 0)
+        made[at_held] = matrix[numbers[at_held]]
+        for i in np.flatnonzero(numbers < 0).tolist():
+            made[i] = np.asarray(unpack(by_key[merged[i]][4]), dtype=np.float32)
+        out.__dict__["_matrix_made"] = made
+    return out

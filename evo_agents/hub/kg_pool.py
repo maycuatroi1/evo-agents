@@ -15,7 +15,7 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from typing import ParamSpec, TypeVar
 
-from evo_agents.kg import call_timing
+from evo_agents.kg import call_timing, pacing
 
 P = ParamSpec("P")
 T = TypeVar("T")
@@ -24,13 +24,19 @@ WORKERS = max(2, min(8, (os.cpu_count() or 2)))
 POOL = ThreadPoolExecutor(max_workers=WORKERS, thread_name_prefix="hub-kg")
 
 
+def _served(func: Callable[P, T], /, *args: P.args, **kwargs: P.kwargs) -> T:
+    with pacing.serving():
+        return func(*args, **kwargs)
+
+
 async def run(func: Callable[P, T], /, *args: P.args, **kwargs: P.kwargs) -> T:
     """``func(*args, **kwargs)`` on the kg pool, in a copy of the current context. Within a call's timing
     (``evo_agents.kg.call_timing``) it records the wait for a thread (``queue``), the time on it (``thread``) and the
-    wait for the loop to take the answer back (``resume``)."""
+    wait for the loop to take the answer back (``resume``). While it runs, paced threads (a snapshot load, the freeing
+    of a replaced one) take their long pause (``pacing.serving``)."""
     timed = call_timing.current()
     if timed is None:
-        call = functools.partial(contextvars.copy_context().run, func, *args, **kwargs)
+        call = functools.partial(contextvars.copy_context().run, _served, func, *args, **kwargs)
         return await asyncio.get_running_loop().run_in_executor(POOL, call)
     submitted = time.perf_counter()
     ended = submitted
@@ -40,7 +46,8 @@ async def run(func: Callable[P, T], /, *args: P.args, **kwargs: P.kwargs) -> T:
         began = time.perf_counter()
         timed.add("queue", began - submitted)
         try:
-            return func(*args, **kwargs)
+            with pacing.serving():
+                return func(*args, **kwargs)
         finally:
             ended = time.perf_counter()
             timed.add("thread", ended - began)

@@ -366,7 +366,22 @@ class HubStatus(Tool):
             "sink": {"id": session.sink, "clearance": {"level": clr[0], "location": clr[1]}},
             "summary": session.project.name,
         }
+        snapshot = _snapshot_report(session.graph.build_id)
+        if snapshot is not None:
+            status["snapshot"] = snapshot
         return "\n".join(lines), status
+
+
+def _snapshot_report(build_id: int) -> dict | None:
+    """What the api's coordinator did of the snapshot of the project whose build ``build_id`` it holds
+    (``kg_snapshots.SnapshotCoordinator.report``: its last loads, the path and reason of each, when each was first
+    served, its notices and the api's memory), for kg_status's structured content, which a model never reads; None
+    outside the api or when no snapshot of that build is held."""
+    from evo_agents.hub import kg_snapshots
+
+    coordinator = kg_snapshots.serving
+    project_id = None if coordinator is None else coordinator.project_of(build_id)
+    return None if coordinator is None or project_id is None else coordinator.report(project_id)
 
 
 HubSession.tools = Session.tools.with_(HubStatus)
