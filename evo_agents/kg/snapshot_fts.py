@@ -483,7 +483,7 @@ class Table:
         np = _np
         assert np is not None
         rows = _unique(np.fromiter(among, dtype=np.int64, count=len(among)))
-        return set(_tree_docs(tree, [_both(rows, _phrase_arrays(self, p)[0]) for p in phrases]).tolist())
+        return set(_rows(self, tree, phrases, rows, {}).tolist()) if len(rows) else set()
 
     def search(self, query: str, weights: Sequence[float], keep=None) -> list[tuple[int, float]]:
         """(row, bm25) of the rows matching ``query`` and kept by ``keep`` (a callable of a row, or a mask over the
@@ -654,18 +654,33 @@ def _held_substring(table: Table, sought: bytes):
         text = sought.decode()
     except UnicodeDecodeError:
         return None
+    found = _gram_rows(table, text, None)
+    if found is None or len(found) > SUBSTRING_CANDIDATES:
+        return None
+    return _substring_among(table, sought, found.astype(np.int64))
+
+
+def _gram_rows(table: Table, text: str, rows):
+    """The rows (of ``rows``, sorted, when given) holding every trigram of ``text``, which every row whose text holds
+    ``text`` is among, ascending; None when ``text`` is no such text (a trigram table's, folded, without _APART)."""
     grams = set(trigrams(text)) if table.tokenize is trigrams and _APART not in text else set()
     if not grams or any(g != g.lower() for g in grams):
         return None
     spans = sorted((table._span(g) for g in grams), key=lambda span: span[1] - span[0])
-    found = table.docs[spans[0][0] : spans[0][1]]
-    for start, end in spans[1:]:
+    found = rows if rows is not None else table.docs[spans[0][0] : spans[0][1]]
+    for start, end in spans if rows is not None else spans[1:]:
         if len(found) == 0:
             break
         found = _both(found, table.docs[start:end])
-    if len(found) > SUBSTRING_CANDIDATES:
-        return None
-    found = np.sort(found).astype(np.int64)
+    return found
+
+
+def _substring_among(table: Table, sought: bytes, found):
+    """``_substring_rows`` of the rows ``found`` (int64, ascending) alone: their texts read one after the other."""
+    np = _np
+    assert np is not None
+    if table.joined is None:
+        table.joined = [table._joined(c) for c in range(table.columns)]
     pattern = np.frombuffer(sought, dtype=np.uint8)
     counts = np.zeros((len(found), table.columns), dtype=np.uint32)
     for c, (whole, starts) in enumerate(table.joined):
@@ -717,18 +732,6 @@ def _weighed(counts, weights: Sequence[float]):
     return f
 
 
-def _tree_docs(tree: tuple, docs: list):
-    np = _np
-    assert np is not None
-    if tree[0] == "p":
-        return docs[tree[1]]
-    parts = [_tree_docs(child, docs) for child in tree[1]]
-    out = parts[0]
-    for part in parts[1:]:
-        out = _both(out, part) if tree[0] == "and" else _unique(np.concatenate((out, part)))
-    return out
-
-
 def _scores(table: Table, rows, found: list, idfs: list[float], weights: Sequence[float]):
     """The bm25 of each row of ``rows`` (ascending) for phrases ``found`` (``_phrase_arrays``), as ``score`` sums it."""
     np = _np
@@ -766,10 +769,200 @@ def _top(rows, scores, k: int | None) -> list[tuple[int, float]]:
 
 
 def _exhaustive(table: Table, phrases, tree, weights, keep, k: int | None) -> list[tuple[int, float]]:
-    found = [_phrase_arrays(table, p) for p in phrases]
-    idfs = [table.idf(len(docs)) for docs, _ in found]
-    rows = _keep_rows(_tree_docs(tree, [docs for docs, _ in found]), keep)
+    """The rows matching ``tree`` (``_rows``), kept by ``keep``, scored: each phrase's hits read for those rows alone
+    and its IDF from its count (``_count``), so a query that matches few rows costs few, and one that matches none
+    no IDF."""
+    np = _np
+    assert np is not None
+    whole: dict[int, tuple] = {}
+    rows = _keep_rows(_rows(table, tree, phrases, None, whole).astype(np.int64, copy=False), keep)
+    if not len(rows):
+        return []
+    found = [_restrict(whole[i], rows) if i in whole else _within(table, p, rows) for i, p in enumerate(phrases)]
+    idfs = [table.idf(len(whole[i][0]) if i in whole else _count(table, p)) for i, p in enumerate(phrases)]
     return _top(rows, _scores(table, rows, found, idfs, weights), k)
+
+
+COUNTS_HELD = 1 << 16  # phrases a table keeps the count of (``_count``), at most: a few dozen bytes each
+
+
+def _count(table: Table, phrase: Phrase) -> int:
+    """How many rows hold ``phrase``, the n of its IDF: ``len(_phrase_arrays(...)[0])``, kept per table, so a word
+    many queries hold is counted once. A table's rows never change (an update makes a new table)."""
+    np = _np
+    assert np is not None
+    tokens = table.tokenize(phrase.text)
+    if not tokens:
+        return 0
+    if len(tokens) == 1 and not phrase.prefix:
+        start, end = table._span(tokens[0])
+        return end - start
+    key = (phrase.text, phrase.prefix)
+    held = getattr(table, "phrases", None)
+    found = held.get(key) if held is not None else None
+    if found is not None:
+        return len(found[0])
+    counted = table.__dict__.setdefault("counted", {})
+    n = counted.get(key)
+    if n is None:
+        if len(tokens) == 1:  # a prefix: the rows its tokens' postings name, each once
+            first, last = table._prefixed(tokens[0])
+            start, end = (table.offsets[first], table.offsets[last]) if last > first else (0, 0)
+            mark = np.zeros(len(table.rows), dtype=bool)
+            mark[table.docs[start:end]] = True
+            n = int(np.count_nonzero(mark))
+        else:
+            n = len(_phrase_arrays(table, phrase)[0])
+        if len(counted) >= COUNTS_HELD:
+            counted.clear()
+        counted[key] = n
+    return n
+
+
+def _restrict(found, rows):
+    """``found`` (rows ascending, hits per column) of the rows of ``rows`` (int64, ascending) alone."""
+    np = _np
+    assert np is not None
+    docs, counts = found
+    if not len(docs) or not len(rows):
+        return rows[:0], counts[:0]
+    at = np.minimum(np.searchsorted(docs, rows), len(docs) - 1)
+    there = docs[at] == rows
+    return rows[there], counts[at[there]]
+
+
+def _within(table: Table, phrase: Phrase, rows):
+    """``_phrase_arrays`` of the rows of ``rows`` (int64, ascending) alone, read from those rows where that costs
+    less than reading the whole table: the same rows and hits."""
+    np = _np
+    assert np is not None
+    tokens = table.tokenize(phrase.text)
+    empty = rows[:0], np.zeros((0, table.columns), dtype=np.uint32)
+    if not tokens or not len(rows):
+        return empty
+    if len(tokens) == 1 and not phrase.prefix:
+        start, end = table._span(tokens[0])
+        return _restrict((table.docs[start:end], table.counts[start:end]), rows)
+    held = getattr(table, "phrases", None)
+    found = held.get((phrase.text, phrase.prefix)) if held is not None else None
+    if found is not None:
+        return _restrict(found, rows)
+    sought = phrase.text.lower()
+    if len(tokens) > 1 and table.tokenize is trigrams and _APART not in sought:
+        among = _gram_rows(table, sought, rows)
+        if among is None:
+            among = rows
+        if len(among) > SUBSTRING_CANDIDATES:
+            return _restrict(_phrase_arrays(table, phrase), rows)
+        return _substring_among(table, sought.encode(), among.astype(np.int64, copy=False))
+    if len(tokens) > 1:
+        among = _narrowed(table, rows, tokens, phrase.prefix)
+        out = {}
+        for n in among.tolist():
+            counts = tuple(table._occurrences(table.tokenize(t or ""), tokens, phrase.prefix) for t in table.rows[n])
+            if any(counts):
+                out[n] = counts
+        if not out:
+            return empty
+        return np.fromiter(out, dtype=np.int64), np.array(list(out.values()), dtype=np.uint32)
+    first, last = table._prefixed(tokens[0])
+    start, end = (table.offsets[first], table.offsets[last]) if last > first else (0, 0)
+    docs, counts = table.docs[start:end], table.counts[start:end]
+    if last - first <= 1:
+        return _restrict((docs, counts), rows)
+    mark = np.zeros(len(table.rows), dtype=bool)
+    mark[rows] = True
+    inside = mark[docs]
+    docs, counts = docs[inside].astype(np.int64), counts[inside]
+    if not len(docs):
+        return empty
+    order = np.argsort(docs, kind="stable")
+    docs, counts = docs[order], counts[order]
+    heads = np.flatnonzero(np.concatenate(([True], docs[1:] != docs[:-1])))
+    return docs[heads], np.add.reduceat(counts, heads, axis=0)
+
+
+def _narrowed(table: Table, rows, tokens: list[str], prefix: bool):
+    """The rows of ``rows`` holding every token of ``tokens`` but the last, and the last (as a prefix when
+    ``prefix``): ``Table.candidates`` among ``rows``."""
+    np = _np
+    assert np is not None
+    for t in tokens[:-1] if prefix else tokens:
+        if not len(rows):
+            return rows
+        start, end = table._span(t)
+        rows = _both(rows, table.docs[start:end]).astype(np.int64, copy=False)
+    if not prefix or not len(rows):
+        return rows
+    first, last = table._prefixed(tokens[-1])
+    start, end = (table.offsets[first], table.offsets[last]) if last > first else (0, 0)
+    mark = np.zeros(len(table.rows), dtype=bool)
+    mark[table.docs[start:end]] = True
+    return rows[mark[rows]]
+
+
+def _rows(table: Table, tree: tuple, phrases, within, whole: dict):
+    """The rows matching ``tree`` (``parse``), of ``within`` (ascending) when given, ascending, each once. The
+    children of an AND are read from the cheapest (``_estimate``) on, each among the rows the ones before it left,
+    so no phrase of an AND is read over the whole table but the first, and none once no row is left. ``whole``
+    gets the ``_phrase_arrays`` of the phrases read whole, by number."""
+    np = _np
+    assert np is not None
+    if tree[0] == "p":
+        if within is not None:
+            return _within(table, phrases[tree[1]], within)[0]
+        whole[tree[1]] = _phrase_arrays(table, phrases[tree[1]])
+        return whole[tree[1]][0]
+    if tree[0] == "or":
+        out = None
+        for child in tree[1]:
+            part = _rows(table, child, phrases, within, whole)
+            out = part if out is None else _unique(np.concatenate((out, part)))
+        return out
+    children = sorted(tree[1], key=lambda child: _estimate(table, child, phrases))
+    rows, exact = within, False
+    if rows is None:
+        rows, exact = _superset(table, children[0], phrases, whole)
+    for child in children[1:] if exact else children:
+        if not len(rows):
+            break
+        rows = _rows(table, child, phrases, rows.astype(np.int64, copy=False), whole)
+    return rows
+
+
+def _estimate(table: Table, tree: tuple, phrases) -> int:
+    """About how many postings reading ``tree`` takes: what ``_rows`` orders an AND's children by."""
+    if tree[0] == "and":
+        return min(_estimate(table, child, phrases) for child in tree[1])
+    if tree[0] == "or":
+        return sum(_estimate(table, child, phrases) for child in tree[1])
+    phrase = phrases[tree[1]]
+    tokens = table.tokenize(phrase.text)
+    if not tokens:
+        return 0
+    if len(tokens) == 1 and phrase.prefix:
+        first, last = table._prefixed(tokens[0])
+        return table.offsets[last] - table.offsets[first] if last > first else 0
+    spans = [table._span(t) for t in (tokens[:-1] if phrase.prefix else tokens)]
+    return min(end - start for start, end in spans)
+
+
+def _superset(table: Table, tree: tuple, phrases, whole: dict):
+    """(rows ascending among which are all the rows matching ``tree``, whether they are those rows): for a phrase of
+    several tokens the rows holding the first (each trigram, for a trigram table), read from the postings alone;
+    else the rows matching it."""
+    if tree[0] == "p":
+        phrase = phrases[tree[1]]
+        tokens = table.tokenize(phrase.text)
+        if len(tokens) > 1:
+            sought = phrase.text.lower()
+            found = _gram_rows(table, sought, None)
+            if found is not None:
+                return found, False
+            if table.tokenize is not trigrams or _APART in sought:
+                start, end = table._span(tokens[0])
+                return table.docs[start:end], False
+    return _rows(table, tree, phrases, None, whole), True
 
 
 def _dense(table: Table, phrases, weights, k: int, keep) -> list[tuple[int, float]]:

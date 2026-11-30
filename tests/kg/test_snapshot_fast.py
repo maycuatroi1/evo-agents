@@ -328,6 +328,48 @@ def test_without_numpy_a_table_answers_what_it_answers_with_it(monkeypatch, tabl
         assert [n for n, _ in wand_top_k(plain, query, weights, 10)] == [n for n, _ in top]
 
 
+def test_an_and_read_among_its_cheapest_childs_rows_answers_what_the_plain_table_answers(monkeypatch):
+    rnd = random.Random(11)
+    vocab = ["northwind", "ledger", "lumen", "harbor", "cargo", "manifest", "orbit", "quill", "lumenHarbor", "ledgers"]
+    rows = [
+        (" ".join(rnd.choices(vocab, k=rnd.randint(1, 6))), " ".join(rnd.choices(vocab, k=rnd.randint(0, 3))), "")
+        for _ in range(400)
+    ]
+    tri_rows = [(f"{a.replace(' ', '')}", f"src/{b.replace(' ', '/')}.py") for a, b, _ in rows]
+    word_queries = (
+        '"northwind" "ledger"',
+        '"northwind" AND "led"*',
+        '"lum"* AND "har"* AND "quill"',
+        '"cargo manifest" AND "orbit"',
+        '("lumen" OR "harbor") AND ("cargo" OR "quill") AND "led"*',
+        '"northwind" AND "zzz"*',
+        '"zzzz" AND "ledger"',
+        '"lumen harbor" AND "northwind"',
+        '"lumen harbor"* AND "cargo"',
+        '"northwind" OR "quill" AND "orbit"',
+    )
+    tri_queries = ('"thwin" AND "dger"', '"lumen" AND "harb" AND "src/"', '"rgoma" AND "zzzz"', '"quill" AND "/orb"')
+    fast, tri = Table(rows, words), Table(tri_rows, trigrams)
+    weights = {id(fast): (10.0, 5.0, 1.0), id(tri): (2.0, 1.0)}
+    among = set(range(0, 400, 3))
+    want = {
+        q: (t.search(q, weights[id(t)]), wand_top_k(t, q, weights[id(t)], 7), t)
+        for t, qs in ((fast, word_queries), (tri, tri_queries))
+        for q in qs
+    }
+    matched = {q: t.matching_rows(*snapshot_fts.parse(q), among) for q, (_, _, t) in want.items()}
+    monkeypatch.setattr(snapshot_fts, "_np", None)
+    plain = {id(fast): Table(rows, words), id(tri): Table(tri_rows, trigrams)}
+    for query, (every, top, t) in want.items():
+        other, w = plain[id(t)], weights[id(t)]
+        assert [n for n, _ in other.search(query, w)] == [n for n, _ in every], query
+        assert [s for _, s in other.search(query, w)] == pytest.approx([s for _, s in every]), query
+        assert [n for n, _ in wand_top_k(other, query, w, 7)] == [n for n, _ in top], query
+        assert other.matching_rows(*snapshot_fts.parse(query), among) == matched[query], query
+    assert any(want[q][0] for q in word_queries) and any(want[q][0] for q in tri_queries)
+    assert not want['"northwind" AND "zzz"*'][0] and not want['"rgoma" AND "zzzz"'][0]
+
+
 def test_a_trigram_phrase_matches_the_rows_holding_it_as_a_substring(monkeypatch):
     rows = [("northwindledger", "src/northwind/ledger.py"), ("lumenharbor", "src/lumen/harbor.py"), ("x", "thwi.md")]
     queries = ('"thwin"', '"thwi"', '"harbor.py"', '"rwin"')
