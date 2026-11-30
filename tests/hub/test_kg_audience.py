@@ -473,18 +473,36 @@ def test_a_sinks_clearance_keeps_the_readers_audience_and_takes_a_push_with_one(
     assert Label(1, 0, "U", frozenset({A}), audience).below(cleared)  # an item with an audience may be pushed
 
 
-def read_tables(hub, work) -> set[str]:
-    """The tables the statements ``work(conn)`` executes on the hub's engine select from, or write."""
-    from sqlalchemy import Table, event
-    from sqlalchemy.sql import util as sql_util
+def read_columns(hub, work) -> dict[str, set[str]]:
+    """The columns the statements ``work(conn)`` executes on the hub's engine read or write, by table: ``*`` for a
+    table selected whole."""
+    from sqlalchemy import Column, Table, event
+    from sqlalchemy.sql import visitors
     from sqlalchemy.sql.elements import TextClause
+    from sqlalchemy.sql.selectable import Select
 
-    seen: set[str] = set()
+    seen: dict[str, set[str]] = {}
+
+    def table_of(target):
+        while target is not None and not isinstance(target, Table):  # an alias of a table
+            target = getattr(target, "element", None)
+        return target
 
     def executed(conn, clause, multiparams, params, execution_options):
-        assert not isinstance(clause, TextClause), "a raw statement: its tables cannot be read off it"
-        found = sql_util.find_tables(clause, include_aliases=True, include_joins=True)
-        seen.update(t.name for t in found if isinstance(t, Table))
+        assert not isinstance(clause, TextClause), "a raw statement: its columns cannot be read off it"
+        for element in visitors.iterate(clause):
+            if isinstance(element, Table):
+                seen.setdefault(element.name, set())
+            elif isinstance(element, Column) or (
+                hasattr(element, "table") and table_of(getattr(element, "table", None)) is not None
+            ):
+                table = table_of(element.table)
+                if table is not None:
+                    seen.setdefault(table.name, set()).add(element.name)
+            if isinstance(element, Select):
+                for raw in element._raw_columns:
+                    if table_of(raw) is not None:
+                        seen.setdefault(table_of(raw).name, set()).add("*")
 
     engine = hub.client.app.state.engine.sync_engine
     event.listen(engine, "before_execute", executed)
@@ -495,8 +513,9 @@ def read_tables(hub, work) -> set[str]:
     return seen
 
 
-def test_the_audience_kept_between_calls_is_dropped_by_a_write_to_any_table_it_is_read_from(hub):
-    from evo_agents.hub.server.kg.service import held_reads
+def test_the_audience_kept_between_calls_is_dropped_by_a_write_of_anything_it_reads(hub):
+    from evo_agents.hub import cache
+    from evo_agents.hub.server.kg.service import held_reads  # noqa: F401  it watches what the audience reads
 
     asked = done(hub.client.post(f"/v1/chats/{hub.one}/messages", json={"body": "kiwi?"}, headers=hub.bob), 201)
     studio = worker(hub, "alice", "studio")
@@ -504,5 +523,9 @@ def test_the_audience_kept_between_calls_is_dropped_by_a_write_to_any_table_it_i
     principal = Principal(
         user_id(hub, "alice"), "alice", False, 0, "worker", "", RunScope(run_id, A, "writer", "internal", "chat")
     )
-    read = read_tables(hub, lambda conn: reader_audience(conn, principal))
-    assert read and read <= {t.name for t in held_reads.AUDIENCE}, read - {t.name for t in held_reads.AUDIENCE}
+    read = read_columns(hub, lambda conn: reader_audience(conn, principal))
+    assert read
+    for table, columns in read.items():
+        rule = cache._WATCHED.get(table, {}).get(held_reads.AREA_AUDIENCE)
+        assert rule is not None, f"{table} is read and not watched"
+        assert rule.columns is None or columns <= rule.columns, (table, columns - rule.columns)
