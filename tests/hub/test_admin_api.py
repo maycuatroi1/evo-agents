@@ -340,6 +340,8 @@ def test_a_memory_action_is_filed_under_the_memory_s_project(client, hub_db):
 
 
 def move_to(db, revision: str, *, down: bool = False) -> None:
+    """Upgrade the database to ``revision`` in one transaction, or downgrade it each revision on its own
+    (``pg.migrate_in_steps``), so that going down from the head holds no lock on the whole chain at once."""
     engine = hub_migrate._engine(db.dsn)
     try:
         with engine.begin() as conn:
@@ -350,11 +352,14 @@ def move_to(db, revision: str, *, down: bool = False) -> None:
                 for dropped in reversed(plugin_tables.sorted_tables):
                     if dropped.name in kept:
                         dropped.drop(conn)
-            config = alembic_config()
-            config.attributes["connection"] = conn
-            (command.downgrade if down else command.upgrade)(config, revision)
+            else:
+                config = alembic_config()
+                config.attributes["connection"] = conn
+                command.upgrade(config, revision)
     finally:
         engine.dispose()
+    if down:
+        pg.migrate_in_steps(db, revision, down=True)
 
 
 @pytest.mark.empty_db

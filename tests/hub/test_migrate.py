@@ -451,14 +451,17 @@ def test_revisions_form_one_chain_of_numbered_files():
 
 
 def move_to(db, revision: str, *, down: bool = False) -> None:
-    """Upgrade or downgrade the database to ``revision`` with Alembic, every revision in one transaction, as
-    ``migrate`` drives it. An empty database first becomes a copy of the nearest template at or below ``revision``
-    (``pg.template_below``), which the pytest process migrated once: from nothing, every test would migrate again the
-    chain below the revision it tests."""
+    """Upgrade the database to ``revision`` with Alembic, every revision in one transaction, as ``migrate`` drives it,
+    or downgrade it, each revision committed on its own (``pg.migrate_in_steps``): a test going down from the head
+    holds a lock on each table, index and sequence the whole chain touches until it commits, and with the other xdist
+    workers on the server that ran Postgres out of shared memory (max_locks_per_transaction) at v0.77.3. An empty
+    database first becomes a copy of the nearest template at or below ``revision`` (``pg.template_below``), which the
+    pytest process migrated once: from nothing, every test would migrate again the chain below the revision it
+    tests."""
     if not down and query(db, select(func.to_regclass("public.alembic_version")))[0][0] is None:
         if below := pg.template_below(revision):
             pg.copy_into(db, below[1])
-    pg.move(db, revision, down=down)
+    pg.move(db, revision, down=down, in_steps=down)
 
 
 def columns(db, name: str) -> set[str]:
