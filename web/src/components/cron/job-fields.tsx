@@ -2,7 +2,9 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
-import { type ReactNode, useId, useMemo } from "react";
+import { type ReactNode, useId, useMemo, useRef } from "react";
+
+import { Button } from "@/components/ui/button";
 
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -18,6 +20,19 @@ import { projectQuery } from "@/lib/queries";
 import { type CronField, type CronForm, knownTimeZones, MAX_COMMAND, MAX_PROMPT, MAX_TIMEOUT } from "./model";
 import { KIND_ICONS, useScheduleText } from "./parts";
 import { CRON_KINDS, type CronKind } from "./queries";
+
+/**
+ * The schedules a writer picks with one press, each a cron expression the field then holds; Custom cron leaves the
+ * expression as it is and puts the cursor in the field. The one the field holds reads as pressed.
+ */
+export const CRON_PRESETS = { hourly: "0 * * * *", daily: "0 9 * * *", weekdays: "0 9 * * 1-5", weekly: "0 9 * * 1" } as const;
+type Preset = keyof typeof CRON_PRESETS | "custom";
+const PRESETS: readonly Preset[] = ["hourly", "daily", "weekdays", "weekly", "custom"];
+
+function presetOf(expression: string): Preset {
+  const spaced = expression.trim().split(/\s+/).join(" ");
+  return (Object.keys(CRON_PRESETS) as (keyof typeof CRON_PRESETS)[]).find((preset) => CRON_PRESETS[preset] === spaced) ?? "custom";
+}
 
 /** A field's label, its control, and its help, or the error that replaces the help once the writer tried to save. */
 function Field({ id, label, help, error, children }: { id: string; label: string; help?: ReactNode; error?: string | null; children: ReactNode }) {
@@ -88,6 +103,12 @@ export function CronJobFields({
   const agents = form.agent && !choices.agents.includes(form.agent) ? [form.agent, ...choices.agents] : choices.agents;
   const plans = form.plan && !choices.plans.some((plan) => plan.id === form.plan) ? [{ id: form.plan, title: null }, ...choices.plans] : choices.plans;
   const chats = form.chat && !choices.chats.some((chat) => chat.id === form.chat) ? [{ id: form.chat, title: t("chatNumber", { id: form.chat }) }, ...choices.chats] : choices.chats;
+  const cronInput = useRef<HTMLInputElement>(null);
+  const preset = presetOf(form.cron);
+  const pick = (next: Preset) => {
+    if (next === "custom") cronInput.current?.focus();
+    else set("cron", CRON_PRESETS[next]);
+  };
   const cronWords = form.cron.trim().split(/\s+/).length === 5 ? schedule(form.cron) : null;
   return (
     <div className="flex flex-col gap-4">
@@ -177,9 +198,16 @@ export function CronJobFields({
           </div>
         </>
       )}
+      <div role="group" aria-label={t("presets")} className="flex flex-wrap gap-1.5" data-testid="cron-presets">
+        {PRESETS.map((item) => (
+          <Button key={item} type="button" variant={preset === item ? "secondary" : "outline"} size="sm" aria-pressed={preset === item} onClick={() => pick(item)} data-preset={item}>
+            {t(`preset.${item}`)}
+          </Button>
+        ))}
+      </div>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field id={id("cron")} label={t("cron")} help={cronWords ?? t("cronHelp")} error={error("cron")}>
-          <Input id={id("cron")} value={form.cron} onChange={(event) => set("cron", event.target.value)} autoComplete="off" spellCheck={false} className="font-mono" {...described(id("cron"), bad("cron"))} data-testid="cron-field-cron" />
+          <Input ref={cronInput} id={id("cron")} value={form.cron} onChange={(event) => set("cron", event.target.value)} autoComplete="off" spellCheck={false} className="font-mono" {...described(id("cron"), bad("cron"))} data-testid="cron-field-cron" />
         </Field>
         <Field id={id("timezone")} label={t("timezone")} help={t("timezoneHelp")} error={error("timezone")}>
           <Input id={id("timezone")} value={form.timezone} onChange={(event) => set("timezone", event.target.value)} list={`${id("timezone")}-zones`} autoComplete="off" spellCheck={false} {...described(id("timezone"), bad("timezone"))} data-testid="cron-field-timezone" />

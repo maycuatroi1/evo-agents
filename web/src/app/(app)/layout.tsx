@@ -10,6 +10,8 @@ import { serverApi } from "@/lib/api/server";
 import { brandingQuery, featuresQuery } from "@/lib/hub-settings";
 import { projectsQuery, whoamiQuery } from "@/lib/queries";
 
+import { MessageCards } from "./message-cards";
+
 /**
  * The signed-in shell: who the visitor is, which projects the API returns for them, the hub's branding and which
  * features are on, fetched on the server with the visitor's cookie so the sidebar renders complete. A 401 from any
@@ -33,7 +35,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   return (
     <HydrationBoundary state={dehydrate(client)}>
       <AppShell sidebarOpen={sidebarOpen} navGroups={navGroups}>
-        {children}
+        <MessageCards>{children}</MessageCards>
       </AppShell>
     </HydrationBoundary>
   );

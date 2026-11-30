@@ -240,7 +240,7 @@ states and the phone top bar. Icons sit before their label and inherit its colou
 | Releases, a project's daily release; a decision of a stopped cycle, a notice of the release | `Tags` |
 | Cron jobs, a project's cron jobs (its menu item); a job of kind agent, plan, command | `AlarmClock`; `Bot`, `ListChecks`, `Terminal` |
 | A cron job's actions: History, Edit, Run now, Pause, Resume, Delete; New cron job | `History`, `PencilLine`, `Play`, `CirclePause`, `CirclePlay`, `Trash2`; `Plus` |
-| A cron fire's outcome: started, busy, missed, refused, pending; a paused job | `CircleCheck`, `Hourglass`, `TimerOff`, `CircleX`, `Clock`; `CirclePause` |
+| A cron fire's outcome: started, busy, missed, refused, quiet, pending; a paused job | `CircleCheck`, `Hourglass`, `TimerOff`, `CircleX`, `MessageSquareOff`, `Clock`; `CirclePause` |
 | A release cycle: published, closed, stopped; a check that found nothing, waits for a cycle, the owner without the admin role | `PackageCheck`, `CircleMinus`, `OctagonPause`; `CircleMinus`, `Hourglass`, `UserX` |
 | The Curator's History, its search; Graph health; Runtime and harness | `TextSearch`; `Network`; `Layers` |
 | A change's replays; replays that won | `FlaskConical`; `Trophy` |
@@ -2078,8 +2078,15 @@ Shared pieces built on them:
   runs over 24 hours, and a menu that offers only what the visitor may do (`can_change`, `can_manage`). The dialog
   makes or edits a job: kind as three radio cards, each kind's own fields, the expression read back in words as its
   help, the zone starting as the browser's; a 409 reads the job again and the form starts over from the newest
-  revision. Pause asks for an optional reason in `ConfirmAction`; Run now and Resume answer with a toast. A job's
-  fires open in a sheet from the right (`?job=`), its facts over a table of due time, outcome, run and reason.
+  revision. Over the expression, Hourly, Daily, Weekdays, Weekly and Custom cron set it with one press (`aria-pressed`
+  on the one it holds). Pause asks for an optional reason in `ConfirmAction`; Run now and Resume answer with a toast.
+  A job's fires open in a sheet from the right (`?job=`), its facts over a table of due time, outcome, run and reason.
+  In a chat thread, the hub's message for a job an agent set up shows a card in place of its text
+  (`cron/message-card.tsx`, handed to chats through `components/message-cards.tsx`, since one feature folder does
+  not import another), styled as the work card: "Created cron job" with the schedule in words, its next three fires
+  in the visitor's zone and Pause or Resume, Edit and Delete (`quiet-danger`) for who manages it; or "Proposed cron
+  job" with the prompt verbatim in a `muted` block, "Runs as you", when the offer expires, and Create (primary), Edit
+  (the dialog, prefilled) and Dismiss for a writer. A closed offer keeps its card with a Dismissed or Expired pill.
 - `components/releases`, a project's daily release (`/p/{project}/releases`, in the sidebar's Development cycle after
   the Merge queue; docs/releases.md). The head is "Releases" with a pill only while the schedule is paused
   (`attention`), Run now (`Play`, busy while the hub reads GitHub; hidden while paused) and Pause (confirmed in

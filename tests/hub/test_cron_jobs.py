@@ -677,3 +677,128 @@ def test_archived_project_fires_nothing(client, hub):
     assert archived.status_code == 200, archived.text
     assert fired(client, at(9, 0, 5)) == [{}]
     assert fires_of(client, job) == [] and runs_of(client, job) == []
+
+
+# From a chat thread (plan hub-ideas-from-orca, step 12)
+
+
+def fired_chat_run(client, hub) -> tuple[dict, int, int]:
+    """A chat run of AGENT that a fire of job ``standup`` started in the owner's direct chat, claimed and running:
+    (the worker, the run's id, the chat's id)."""
+    from sqlalchemy import select
+
+    from evo_agents.hub import tables
+    from tests.hub import live
+    from tests.hub.live import sql
+    from tests.hub.test_runs import claim, moved
+
+    worker = agent_worker(client, hub)
+    made(client, hub, "standup", {**agent_job(), "cron": "0 9 * * *", "timezone": "UTC"}, at(8))
+    assert fired(client, at(9, 0, 5)) == [{"started": 1}]
+    spec = claim(client, worker)
+    assert spec is not None and spec["kind"] == "chat", spec
+    moved(client, worker, spec["id"], "running", session_id="sess-1")
+    r = tables.runs
+    ((chat_id,),) = sql(live.database_of(client), select(r.c.chat_id).where(r.c.id == spec["id"]))
+    return worker, spec["id"], chat_id
+
+
+def reach_runs(client, login: str) -> None:
+    from sqlalchemy import update
+
+    from evo_agents.hub import tables
+    from tests.hub import live
+    from tests.hub.live import sql
+
+    u = tables.users
+    sql(live.database_of(client), update(u).values(run_reach=["runs"]).where(u.c.login == login).returning(u.c.id))
+
+
+def ask_cron(client, worker: dict, run_id: int, **body):
+    wanted = {"name": "digest", "cron": "0 8 * * 1-5", "timezone": "Europe/Berlin", "prompt": "Sum up the night."}
+    return client.post(f"/v1/worker/runs/{run_id}/cron-jobs", json=wanted | body, headers=worker["headers"])
+
+
+def cron_cards(client, hub, chat_id: int) -> list[dict]:
+    """The cron cards of the chat's messages and of the replies of its threads, as the owner reads them."""
+    seen: dict[int, dict] = {}
+    page = client.get(f"/v1/chats/{chat_id}/messages", headers=hub["owner"])
+    assert page.status_code == 200, page.text
+    roots = [item["id"] for item in page.json()["messages"] if item["reply_count"]]
+    pages = [page.json()["messages"]]
+    for root in roots:
+        pages.append(
+            client.get(f"/v1/chats/{chat_id}/messages", params={"thread": root}, headers=hub["owner"]).json()[
+                "messages"
+            ]
+        )
+    for item in (item for found in pages for item in found):
+        if item.get("cron"):
+            seen[item["id"]] = item["cron"]
+    return list(seen.values())
+
+
+@needs_pg
+def test_agent_creates_job_from_chat(client, hub):
+    worker, run_id, chat_id = fired_chat_run(client, hub)
+    refused = ask_cron(client, worker, run_id, cron="*/5 * * * *")
+    assert refused.status_code == 422 and "15 minutes" in refused.text, refused.text
+    assert client.get(path(hub, "digest"), headers=hub["owner"]).status_code == 404, "a refusal writes nothing"
+    reach_runs(client, "owner")
+    answer = ask_cron(client, worker, run_id)
+    assert answer.status_code == 201, answer.text
+    made_now = answer.json()
+    assert (made_now["state"], made_now["name"], made_now["expires_at"]) == ("created", "digest", None)
+    assert len(made_now["next_fires"]) == 3
+    job = client.get(path(hub, "digest"), headers=hub["owner"]).json()
+    assert (job["owner"], job["kind"], job["agent"], job["chat_id"]) == ("owner", "agent", AGENT, chat_id)
+    assert (job["cron"], job["timezone"], job["prompt"]) == ("0 8 * * 1-5", "Europe/Berlin", "Sum up the night.")
+    (card,) = cron_cards(client, hub, chat_id)
+    assert (card["state"], card["job"], card["owner"], card["can_manage"]) == ("created", True, "owner", True)
+    assert ask_cron(client, worker, run_id).status_code == 422, "the name is taken"
+
+
+@needs_pg
+def test_offer_creates_one_job(client, hub):
+    worker, run_id, chat_id = fired_chat_run(client, hub)
+    offered = ask_cron(client, worker, run_id)
+    assert offered.status_code == 201, offered.text
+    offer = offered.json()
+    assert offer["state"] == "open" and offer["expires_at"] is not None
+    assert client.get(path(hub, "digest"), headers=hub["owner"]).status_code == 404, "an offer makes no job yet"
+    second = ask_cron(client, worker, run_id, name="other")
+    assert second.status_code == 409, "a thread holds one open offer"
+    (card,) = cron_cards(client, hub, chat_id)
+    assert (card["state"], card["can_create"], card["prompt"]) == ("open", True, "Sum up the night.")
+    base = f"/v1/chats/{chat_id}/cron-offers/{offer['offer_id']}"
+    assert client.post(f"{base}/create", headers=hub["reader"]).status_code in (403, 404), "a reader creates nothing"
+    created = client.post(f"{base}/create", headers=hub["owner"])
+    assert created.status_code == 200, created.text
+    assert (created.json()["state"], created.json()["owner"]) == ("created", "owner")
+    job = client.get(path(hub, "digest"), headers=hub["owner"]).json()
+    assert (job["cron"], job["timezone"], job["prompt"], job["agent"]) == (
+        "0 8 * * 1-5",
+        "Europe/Berlin",
+        "Sum up the night.",
+        AGENT,
+    ), "exactly what the card showed"
+    assert client.post(f"{base}/create", headers=hub["owner"]).status_code == 409, "an offer makes one job"
+    assert client.post(f"{base}/dismiss", json={}, headers=hub["owner"]).status_code == 409
+    listed = client.get(path(hub), headers=hub["owner"]).json()
+    assert [item["name"] for item in listed] == ["digest", "standup"]
+
+
+@needs_pg
+def test_no_reply_fire_posts_nothing(client, hub):
+    from tests.hub.test_runs import PROJECT
+
+    worker, run_id, chat_id = fired_chat_run(client, hub)
+    before = messages_of(client, chat_id)
+    assert "NO_REPLY" in before[0][3], "the fire's message tells the agent how to stay quiet"
+    said = client.post(
+        f"/v1/worker/runs/{run_id}/chat", json={"text": "Nothing new.\n\nNO_REPLY"}, headers=worker["headers"]
+    )
+    assert said.status_code == 201, said.text
+    assert messages_of(client, chat_id) == before, "the hub posts nothing in the thread"
+    fires = client.get(f"/v1/projects/{PROJECT}/cron-jobs/standup/fires", headers=hub["owner"]).json()
+    assert [(fire["outcome"], fire["run_id"]) for fire in fires] == [("quiet", run_id)]

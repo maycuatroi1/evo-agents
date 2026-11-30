@@ -20,7 +20,8 @@ as the owner, in a savepoint, and a refusal of the hub's checks is the fire's re
 - ``agent``: a hub message in a new thread of the job's chat (the owner's direct chat with the agent when it names
   none) that names the job and the owner, holds the prompt and mentions the agent, handed on as the owner's own
   mention is (``chats.service.runs.hand_mentions``: role, mentioned_by, seat, pool, the agent in the chat). A refusal is said in
-  the thread too;
+  the thread too. The message tells the agent to end its answer with NO_REPLY when it has nothing to report: the hub
+  then posts nothing and the fire turns ``quiet`` (``offers.quiet_reply``);
 - ``plan``: a plan run, with the checks of ``hub run plan`` (``dispatch.queue_plan_run``). A plan with no pending step
   pauses the job;
 - ``command``: a command run (``command_dispatch.queue_command_run``), refused when no worker of the owner's serves
@@ -52,6 +53,7 @@ from evo_agents.hub.server.chats.service.posting import insert_message
 from evo_agents.hub.server.chats.service.runs import hand_mentions, hub_reply
 from evo_agents.hub.server.command_dispatch import command_workers, queue_command_run
 from evo_agents.hub.server.cron import repository as store
+from evo_agents.hub.server.cron.service.offers import NO_REPLY_HINT
 from evo_agents.hub.server.notifications.service.notifier import NOTIFIER
 from evo_agents.hub.server.org_store import ended_refusal
 from evo_agents.hub.server.profile_store import by_id
@@ -205,7 +207,8 @@ async def _agent(conn: AsyncConnection, job: cron_store.Job) -> Outcome:
     owner = _owner(job)
     chat_id = job.chat_id if job.chat_id is not None else (await direct_chat(conn, owner, profile.handle))[0]
     chat = await chat_access(conn, owner, chat_id)
-    text = runs.clip(f"Cron job {job.name} of {job.owner}:\n\n{job.prompt or ''}", chats.MAX_MESSAGE_BYTES - 200)
+    text = runs.clip(f"Cron job {job.name} of {job.owner}:\n\n{job.prompt or ''}", chats.MAX_MESSAGE_BYTES - 400)
+    text = f"{text}\n\n{NO_REPLY_HINT}"
     body = f"{text}\n\n@{profile.handle}"
     message_id, _ = await insert_message(conn, chat, body, thread_root_id=None)
     kept, _, _ = await resolve_mentions(conn, chat, owner, [profile.handle])

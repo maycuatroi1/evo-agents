@@ -22,6 +22,9 @@ answers a call of a tool the turn was not offered as one it does not know.
 - ``work_set``: as the entry agent of its system, name the work of its trace (title, goal, done-when) and record its
   outcome (met or not_met, what is left), which the work card shows (``work_cards.set_work``), as ``evo-agents worker
   work set``.
+- ``cron_create``: a cron job of kind agent that messages this agent in this chat, made at once when the run's
+  dispatcher lets their runs reach ``runs``, else offered in the thread for a writer to create
+  (``cron.service.offers.create``), as ``evo-agents worker cron create``.
 - ``memory_write``: a memory of the project, under the rules of ``memories.put``.
 - ``skill_read``: the SKILL.md of a skill the turn lists, or one file of it, read from its latest bundle in the blob
   store (``skills.read_bundle``), at most MAX_SKILL_FILE bytes. The turn lists the skills the run's owner reads, the
@@ -62,6 +65,8 @@ from evo_agents.hub.server.agents.service import asks as agent_asks
 from evo_agents.hub.server.blobs import put_bytes
 from evo_agents.hub.server.chats.models.agents import AgentMessageIn
 from evo_agents.hub.server.chats.service import agents as chat_agents
+from evo_agents.hub.server.cron.models import CronCreateIn
+from evo_agents.hub.server.cron.service import offers as cron_offers
 from evo_agents.hub.server.mcp_run import hub_principal
 from evo_agents.hub.server.memories import routes as memories
 from evo_agents.hub.server.memories.models import Written
@@ -236,6 +241,15 @@ TOOLS = [
             "left": {"type": "string", "description": "what is still to do when the done-when is not met"},
         },
         [],
+    ),
+    _function(
+        "cron_create",
+        "Set up a recurring job that messages you in this chat on a schedule: a name (lowercase, digits, hyphens), "
+        "five cron fields (at most every 15 minutes), an IANA time zone and the prompt you will get at each fire. "
+        "It is created at once, or offered in the thread for a writer to create. End a fire's answer with NO_REPLY "
+        "when there is nothing to report.",
+        {"name": _TEXT, "cron": _TEXT, "timezone": _TEXT, "prompt": _TEXT},
+        ["name", "cron", "prompt"],
     ),
     _function(
         "memory_write",
@@ -493,6 +507,20 @@ async def agent_answer(turn: Turn, arguments: dict) -> str:
     return f"recorded on run #{answered.run_id}: {shown}; now give your final answer"
 
 
+async def cron_create(turn: Turn, arguments: dict) -> str:
+    wanted = {key: arguments[key] for key in ("name", "cron", "timezone", "prompt") if arguments.get(key)}
+    try:
+        body = CronCreateIn(**wanted)
+    except ValidationError as exc:
+        return f"refused: {exc.errors()[0]['loc'][-1]}: {exc.errors()[0]['msg']}"
+    async with turn.engine.begin() as conn:
+        made = await cron_offers.create(conn, await _agent_run(conn, turn), body)
+    fires = ", ".join(f"{at:%Y-%m-%d %H:%M} UTC" for at in made.next_fires)
+    if made.state == "created":
+        return f"created cron job {made.name} of project {made.project}; next fires {fires}"
+    return f"offered cron job {made.name} in the thread for a writer to create; it lapses at {made.expires_at:%Y-%m-%d}"
+
+
 async def agent_forward(turn: Turn, arguments: dict) -> str:
     async with turn.engine.begin() as conn:
         run = await _agent_run(conn, turn)
@@ -601,6 +629,7 @@ HANDLERS = {
     "orchestrator_ask_owner": orchestrator_ask_owner,
     "ops_action": ops_action,
     "work_set": work_set,
+    "cron_create": cron_create,
     "memory_write": memory_write,
     SKILL_READ: skill_read,
 }

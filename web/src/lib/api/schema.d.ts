@@ -11679,6 +11679,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/chats/{chat_id}/cron-offers/{offer_id}/create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept Offer
+         * @description Create the offered cron job exactly as the card shows it, owned by the caller.
+         */
+        post: operations["accept_offer_v1_chats__chat_id__cron_offers__offer_id__create_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/chats/{chat_id}/cron-offers/{offer_id}/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dismiss Offer
+         * @description Close the offer: dismissed, or linked to the job the caller made from it through the job dialog.
+         */
+        post: operations["dismiss_offer_v1_chats__chat_id__cron_offers__offer_id__dismiss_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/chats/{chat_id}/events": {
         parameters: {
             query?: never;
@@ -12293,6 +12333,26 @@ export interface paths {
          *     coordinator.
          */
         post: operations["set_work_route_v1_worker_runs__run_id__work_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/worker/runs/{run_id}/cron-jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create From Run
+         * @description The agent of this chat run makes a cron job of kind agent in its chat, or offers it in its thread.
+         */
+        post: operations["create_from_run_v1_worker_runs__run_id__cron_jobs_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -22199,6 +22259,143 @@ export interface components {
              */
             happened_at: string;
         };
+        /**
+         * CronCard
+         * @description The card of a cron job an agent made or offered, under the hub's message in the thread.
+         */
+        CronCard: {
+            /** Offer Id */
+            offer_id: number;
+            /**
+             * State
+             * @description open: proposed, waiting for Create; created: the job exists; dismissed; expired: open past expires_at
+             * @enum {string}
+             */
+            state: "open" | "created" | "dismissed" | "expired";
+            /** Project */
+            project: string;
+            /** Name */
+            name: string;
+            /** Cron */
+            cron: string;
+            /** Timezone */
+            timezone: string;
+            /**
+             * Prompt
+             * @description the prompt as the agent wrote it, shown verbatim; an offer never changes
+             */
+            prompt: string;
+            /**
+             * Agent
+             * @description the handle of the agent the job messages
+             */
+            agent: string | null;
+            /**
+             * Job
+             * @description the job exists still (created and not deleted since)
+             */
+            job: boolean;
+            /**
+             * Owner
+             * @description the job's owner, whose grant its runs use; null before it exists
+             */
+            owner: string | null;
+            /**
+             * Paused
+             * @description the job is paused
+             */
+            paused: boolean;
+            /**
+             * Revision
+             * @description the job's revision; null before it exists
+             */
+            revision: number | null;
+            /**
+             * Next Fires
+             * @description the next three fires in UTC; empty for a paused job
+             */
+            next_fires: string[];
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /**
+             * Decided By
+             * @description who pressed Create or Dismiss; null for a job made at once
+             */
+            decided_by: string | null;
+            /**
+             * Can Create
+             * @description an open offer the reader may turn into the job: a writer of the project
+             */
+            can_create: boolean;
+            /**
+             * Can Manage
+             * @description the reader may pause, edit or delete the job
+             */
+            can_manage: boolean;
+        };
+        /**
+         * CronCreateIn
+         * @description The job an agent asks for, of kind agent: the agent is the run's own, its threads go in the run's chat.
+         */
+        CronCreateIn: {
+            /**
+             * Name
+             * @description the job's name in the project
+             */
+            name: string;
+            /**
+             * Cron
+             * @description five fields: minute, hour, day of month, month, day
+             */
+            cron: string;
+            /**
+             * Timezone
+             * @description the IANA time zone its cron reads in
+             * @default UTC
+             */
+            timezone: string;
+            /**
+             * Prompt
+             * @description what the agent is told at each fire
+             */
+            prompt: string;
+        };
+        /**
+         * CronCreated
+         * @description What the agent's request did: the job made at once (``created``) or offered in the thread (``open``).
+         */
+        CronCreated: {
+            /**
+             * State
+             * @description created: the job exists, owned by the run's dispatcher; open: an offer waits in the thread for a writer to press Create
+             * @enum {string}
+             */
+            state: "created" | "open";
+            /** Offer Id */
+            offer_id: number;
+            /** Project */
+            project: string;
+            /** Name */
+            name: string;
+            /**
+             * Message Id
+             * @description the card's message in the thread
+             */
+            message_id: number | null;
+            /**
+             * Next Fires
+             * @description the next three fires, in UTC
+             */
+            next_fires: string[];
+            /**
+             * Expires At
+             * @description when an open offer lapses; null once created
+             */
+            expires_at: string | null;
+        };
         /** CronFireOut */
         CronFireOut: {
             /** Id */
@@ -22221,9 +22418,9 @@ export interface components {
             actor: string | null;
             /**
              * Outcome
-             * @description started a run; busy: the run of a fire before was still queued or running; missed: the hub was down at its minute; refused, with the reason; null until the hub handled it
+             * @description started a run; busy: the run of a fire before was still queued or running; missed: the hub was down at its minute; refused, with the reason; quiet: its run ended with NO_REPLY and posted nothing; null until the hub handled it
              */
-            outcome: ("started" | "busy" | "missed" | "refused") | null;
+            outcome: ("started" | "busy" | "missed" | "refused" | "quiet") | null;
             /** Reason */
             reason: string | null;
             /**
@@ -22552,6 +22749,14 @@ export interface components {
              * @description false when the hub held exactly this: no revision was added
              */
             changed: boolean;
+        };
+        /** CronOfferDismiss */
+        CronOfferDismiss: {
+            /**
+             * Job
+             * @description the job the reader made from the offer through Edit instead, which the card then links to
+             */
+            job?: string | null;
         };
         /** CrossRead */
         CrossRead: {
@@ -26444,6 +26649,8 @@ export interface components {
             repeats?: number | null;
             /** @description the work card of a trace of an agent system, on the hub's message that carries it in the trace's root thread; a message_changed event says it changed. Null on every other message */
             work?: components["schemas"]["WorkCard"] | null;
+            /** @description the cron job an agent of the thread made or offered, on the hub's message that carries it; a message_changed event says it changed. Null on every other message */
+            cron?: components["schemas"]["CronCard"] | null;
         };
         /** GroupSample */
         GroupSample: {
@@ -35772,6 +35979,8 @@ export interface components {
             repeats?: number | null;
             /** @description the work card of a trace of an agent system, on the hub's message that carries it in the trace's root thread; a message_changed event says it changed. Null on every other message */
             work?: components["schemas"]["WorkCard"] | null;
+            /** @description the cron job an agent of the thread made or offered, on the hub's message that carries it; a message_changed event says it changed. Null on every other message */
+            cron?: components["schemas"]["CronCard"] | null;
             /**
              * Thread
              * @description the first message of its thread, its own id when it starts one: what reply_to and ?thread= take
@@ -98348,6 +98557,148 @@ export interface operations {
             };
         };
     };
+    accept_offer_v1_chats__chat_id__cron_offers__offer_id__create_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chat_id: number;
+                /** @description the offer's id */
+                offer_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CronCard"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    dismiss_offer_v1_chats__chat_id__cron_offers__offer_id__dismiss_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chat_id: number;
+                /** @description the offer's id */
+                offer_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CronOfferDismiss"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CronCard"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     list_events_v1_chats__chat_id__events_get: {
         parameters: {
             query?: {
@@ -100345,6 +100696,77 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkCard"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    create_from_run_v1_worker_runs__run_id__cron_jobs_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CronCreateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CronCreated"];
                 };
             };
             /** @description Unauthorized */

@@ -17,7 +17,7 @@
 - ``browser install|login|state`` (``browser``): the Chromium of the runs dispatched with a browser.
 - ``step``, ``ask``, ``wait``, ``notify``, ``finding``, ``propose``, ``plan``, ``put``, ``chat``, ``repo``,
   ``triage``, ``playbook``, ``output``, ``backup``, ``probe``, ``merge-check``, ``curator``, ``agent``, ``escalate``,
-  ``work`` and ``ops``: the commands of a run's agent, a module each (``AgentCommand`` of ``base``). They read the run
+  ``work``, ``cron`` and ``ops``: the commands of a run's agent, a module each (``AgentCommand`` of ``base``). They read the run
   from EVO_RUN_ID, EVO_WORKER_HOME and the run's record there (``base.AgentRunContext``), call the hub with the
   worker's token, and refuse to run outside a run of a kind they serve.
 
@@ -39,6 +39,7 @@ from evo_agents.worker.cli.attach import ATTACH
 from evo_agents.worker.cli.backup import BACKUP
 from evo_agents.worker.cli.browser import BROWSER
 from evo_agents.worker.cli.chat import CHAT
+from evo_agents.worker.cli.cron import CRON
 from evo_agents.worker.cli.curator import CURATOR
 from evo_agents.worker.cli.doctor import DOCTOR
 from evo_agents.worker.cli.drain import DRAIN
@@ -94,7 +95,7 @@ def tree() -> Group:
             ENV,
             *(STEP, ASK, WAIT, NOTIFY, FINDING, PROPOSE, PLAN, PUT),
             *(CHAT, REPO, TRIAGE, PLAYBOOK, OUTPUT, BACKUP, PROBE, MERGE_CHECK),
-            *(CURATOR, AGENT, ESCALATE, WORK, OPS),
+            *(CURATOR, AGENT, ESCALATE, WORK, CRON, OPS),
             PROJECTS,
             LIST,
             BROWSER,
