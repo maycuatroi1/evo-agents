@@ -786,5 +786,27 @@ async def prune_worktrees(cwd: Path) -> None:
     await RunGit(cwd).arun("worktree", "prune", check=False)
 
 
+async def unpushed_commits(cwd: Path, branch: str) -> int:
+    """How many commits ``branch`` has that no remote-tracking branch and no other local branch holds; 0 when it does
+    not exist."""
+    code, out, _ = await RunGit(cwd).arun(
+        "rev-list", "--count", branch, "--not", f"--exclude={branch}", "--branches", "--remotes", "--", check=False
+    )
+    return int(out.strip()) if code == 0 and out.strip().isdigit() else 0
+
+
+async def keep_ref(cwd: Path, ref: str, commit: str) -> None:
+    """Point ``ref`` (under RECOVERY_REFS) at ``commit``."""
+    await RunGit(cwd).arun("update-ref", ref, commit)
+
+
+async def drop_ref(cwd: Path, ref: str, *, collect: bool = True) -> None:
+    """Delete ``ref``; with ``collect``, also prune what nothing else reaches any more, so the disk gets the space."""
+    await RunGit(cwd).arun("update-ref", "-d", ref, check=False)
+    if collect:
+        await RunGit(cwd).arun("reflog", "expire", "--expire-unreachable=now", "--all", check=False)
+        await RunGit(cwd).arun("gc", "--prune=now", "--quiet", check=False, timeout=NETWORK_TIMEOUT)
+
+
 async def delete_branch(cwd: Path, branch: str) -> None:
     await RunGit(cwd).arun("branch", "--quiet", "-D", branch, check=False)

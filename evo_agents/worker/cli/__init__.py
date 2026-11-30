@@ -13,6 +13,7 @@
   owner's controls, with the machine token.
 - ``git-credential --run N get|store|erase`` and ``env --run N`` (``git_credential``, ``env``): git's credential
   helper for run N and the variables its leases add to its agent's environment; both need the core package only.
+- ``recovery list|restore`` (``recovery``): the work kept before a worktree or an evo-run branch was removed.
 - ``browser install|login|state`` (``browser``): the Chromium of the runs dispatched with a browser.
 - ``step``, ``ask``, ``wait``, ``notify``, ``finding``, ``propose``, ``plan``, ``put``, ``chat``, ``repo``,
   ``triage``, ``playbook``, ``output``, ``backup``, ``probe``, ``merge-check``, ``curator``, ``agent``, ``escalate``,
@@ -58,6 +59,7 @@ from evo_agents.worker.cli.probe import PROBE
 from evo_agents.worker.cli.projects import PROJECTS
 from evo_agents.worker.cli.propose import PROPOSE
 from evo_agents.worker.cli.put import PUT
+from evo_agents.worker.cli.recovery import RECOVERY
 from evo_agents.worker.cli.register import REGISTER
 from evo_agents.worker.cli.repo import REPO
 from evo_agents.worker.cli.revoke import REVOKE
@@ -97,6 +99,7 @@ def tree() -> Group:
             LIST,
             BROWSER,
             POOL,
+            RECOVERY,
         ),
         dest="worker_command",
     )
