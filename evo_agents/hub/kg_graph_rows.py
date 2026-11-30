@@ -286,9 +286,14 @@ async def write_graph(
     ``CHANNEL``; what each table changed (``Changes.counts``). Within the caller's transaction."""
     changed = {}
     heads = tables.kg_graph_heads
-    base = await conn.scalar(
-        select(heads.c.content_hash).where(heads.c.project_id == project_id, heads.c.branch_id == branch_id)
-    )
+    before = (
+        await conn.execute(
+            select(heads.c.content_hash, heads.c.vectors).where(
+                heads.c.project_id == project_id, heads.c.branch_id == branch_id
+            )
+        )
+    ).one_or_none()
+    base, vectors_before = (None, None) if before is None else tuple(before)
     keys: dict[str, object] = {}
     for name in WRITE_ORDER:
         fresh = table_rows(rows, name)
@@ -311,8 +316,9 @@ async def write_graph(
     }
     stmt = pg_insert(heads).values(project_id=project_id, branch_id=branch_id, **head)
     await conn.execute(stmt.on_conflict_do_update(index_elements=[heads.c.project_id, heads.c.branch_id], set_=head))
-    changes = change_note(base, rows.content_hash, keys)
-    reload = reload_reason(base, keys, changes) if branch_id == MAIN else None
+    moved = vectors_moved(vectors_before, rows.vector_info)
+    changes = change_note(base, rows.content_hash, keys, moved)
+    reload = reload_reason(base, keys, changes, moved) if branch_id == MAIN else None
     await notify(conn, project_id, branch_id, build_id, changes, reload)
     return changed
 
@@ -367,8 +373,8 @@ async def write_changes(
 
 def touched(name: str, old: dict[str, tuple], fresh: dict[str, tuple], changes: Changes):
     """What a write of table ``name`` touched, as ``change_note`` names it: the keys of the nodes and edges, the
-    (kind, key, digest of the row now or None) of the full-text rows, the elements of the provenance rows, and of
-    the other tables whether any row changed."""
+    (kind, key, digest of the row now or None) of the full-text rows, the elements of the provenance rows, the keys
+    of the vector rows, and of the other tables whether any row changed."""
     if name in ("kg_nodes", "kg_edges"):
         return sorted({*changes.new, *changes.changed, *changes.deleted})
     if name == "kg_text_rows":
@@ -377,6 +383,8 @@ def touched(name: str, old: dict[str, tuple], fresh: dict[str, tuple], changes: 
         return sorted([kind, key, digest] for (kind, key), digest in rows.items())
     if name == "kg_provenance":
         return sorted({*(fresh[k][0] for k in (*changes.new, *changes.changed)), *(old[k][0] for k in changes.deleted)})
+    if name == "kg_embeddings":
+        return sorted({*changes.new, *changes.changed, *changes.deleted})
     return bool(changes.new or changes.changed or changes.deleted)
 
 
@@ -386,15 +394,25 @@ PART_BYTES = NOTE_BYTES - 300  # the most of a note one notice carries, beside t
 # whose changes the api still applies in seconds, where a read of every row takes minutes and a second graph's memory
 NOTE_PARTS = 64
 # why a reader is to read every row of a build (``reload_reason``), as the notice names it
-NO_BASE, VECTORS, TOO_LARGE = "no rows before", "vectors changed", "note too large"
+NO_BASE, VECTORS, TOO_LARGE = "no rows before", "vectors of another model, size or mode", "note too large"
 
 
-def change_note(base: str | None, content_hash: str, keys: dict[str, object]) -> str | None:
+def vectors_moved(before: dict | None, after: dict | None) -> bool:
+    """Whether the vectors of a build are of another kind than those before it (``semantic.Info`` as a dict): another
+    model, size or mode, or vectors where there were none, or none where there were. Then every vector changed and a
+    reader reads the rows whole; a build that only embedded the rows whose text changed names those rows instead."""
+    if not before or not after:
+        return bool(before) != bool(after)
+    return any(before.get(k) != after.get(k) for k in ("model", "dim", "mode"))
+
+
+def change_note(base: str | None, content_hash: str, keys: dict[str, object], moved: bool = False) -> str | None:
     """What a build changed of the rows of a graph whose content hash was ``base`` (``touched``, per table), as the
     text a notice carries (``evo_agents.hub.kg_graph_delta.note_of`` reads it), in NOTE_PARTS notices at most
-    (``notify``): JSON, compressed, in base 85. None when the rows held before were none, when its vectors changed (a
-    reader then reads the rows whole), or when it is longer than those notices hold (``reload_reason``)."""
-    if base is None or keys.get("kg_embeddings"):
+    (``notify``): JSON, compressed, in base 85. None when the rows held before were none, when its vectors are of
+    another kind (``moved``, ``vectors_moved``: a reader then reads the rows whole), or when it is longer than those
+    notices hold (``reload_reason``). The vector rows the build embedded again are named like any other row."""
+    if base is None or moved:
         return None
     text = _note_text(base, content_hash, keys)
     return text if len(text) <= PART_BYTES * NOTE_PARTS else None
@@ -410,18 +428,20 @@ def _note_text(base: str, content_hash: str, keys: dict[str, object]) -> str:
         "provenance": keys.get("kg_provenance", []),
         "asked": bool(keys.get("kg_asked")),
         "review": bool(keys.get("kg_review_rows")),
+        "vectors": keys.get("kg_embeddings") or [],
     }
     return base64.b85encode(zlib.compress(json.dumps(note, separators=(",", ":")).encode(), 9)).decode()
 
 
-def reload_reason(base: str | None, keys: dict[str, object], changes: str | None) -> str | None:
+def reload_reason(base: str | None, keys: dict[str, object], changes: str | None, moved: bool = False) -> str | None:
     """Why a build's notice names no change note (``change_note`` gave None), so a reader holding the snapshot before
-    it reads every row: NO_BASE, VECTORS or TOO_LARGE with the note's length; None when it names one."""
+    it reads every row: NO_BASE, VECTORS (of another kind, ``moved``) or TOO_LARGE with the note's length; None when
+    it names one."""
     if changes is not None:
         return None
     if base is None:
         return NO_BASE
-    if keys.get("kg_embeddings"):
+    if moved:
         return VECTORS
     return f"{TOO_LARGE}: {len(_note_text(base, '', keys))} bytes, past {PART_BYTES * NOTE_PARTS}"
 

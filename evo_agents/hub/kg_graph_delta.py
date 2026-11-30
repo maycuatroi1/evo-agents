@@ -44,6 +44,7 @@ class Note:
     provenance: tuple[str, ...]  # the elements whose provenance rows changed
     asked: bool
     review: bool
+    vectors: tuple[str, ...] = ()  # the keys of the vector rows it embedded or deleted
 
 
 def note_of(changes: str | None) -> Note | None:
@@ -61,6 +62,7 @@ def note_of(changes: str | None) -> Note | None:
             tuple(raw["provenance"]),
             bool(raw["asked"]),
             bool(raw["review"]),
+            tuple(raw.get("vectors") or ()),
         )
     except (ValueError, KeyError, TypeError, zlib.error, binascii.Error):
         return None
@@ -104,7 +106,7 @@ async def read(conn: AsyncConnection, project_id: int, note: Note) -> Read | Non
         if head is None or head.content_hash != note.content_hash:
             return None
         nodes, edges = tables.kg_nodes, tables.kg_edges
-        found: dict[str, dict[str, tuple]] = {"kg_embeddings": {}}
+        found: dict[str, dict[str, tuple]] = {}
         found["kg_nodes"] = await _by(conn, project_id, "kg_nodes", nodes.c.node_id, note.nodes)
         found["kg_edges"] = await _by(conn, project_id, "kg_edges", edges.c.edge_id, note.edges)
         for end in (edges.c.src, edges.c.dst):
@@ -113,6 +115,8 @@ async def read(conn: AsyncConnection, project_id: int, note: Note) -> Read | Non
         found["kg_text_rows"] = await _by(conn, project_id, "kg_text_rows", tables.kg_text_rows.c.row_key, keys)
         elems = tables.kg_provenance.c.elem_id
         found["kg_provenance"] = await _by(conn, project_id, "kg_provenance", elems, note.provenance)
+        vectors = tables.kg_embeddings.primary_key.columns.values()[-1]
+        found["kg_embeddings"] = await _by(conn, project_id, "kg_embeddings", vectors, note.vectors)
         for name, whole in (("kg_asked", note.asked), ("kg_review_rows", note.review)):
             found[name] = await read_table_rows(conn, name, project_id, MAIN) if whole else {}
     return Read(note, head.build_id, head, found)
@@ -166,6 +170,9 @@ def delta_of(found: Read) -> Delta:
         asked_weight=rows.asked_weight,
         clusters=rows.clusters if note.review else None,
         review=rows.review if note.review else None,
+        vector_keys=note.vectors,
+        vectors=rows.vectors,
+        vector_info=rows.vector_info,
     )
 
 

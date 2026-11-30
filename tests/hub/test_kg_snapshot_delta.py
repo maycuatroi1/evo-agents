@@ -6,8 +6,10 @@ build overtook, is read whole."""
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import json
 import logging
+import struct
 import time
 
 import pytest
@@ -22,7 +24,7 @@ from evo_agents.hub.kg_graph_rows import MAIN
 from evo_agents.kg.snapshot import Snapshot
 from evo_agents.kg.snapshot_search import SnapshotSearch
 from tests.hub.test_kg import Machine, doc, hub, push  # noqa: F401 (hub is a fixture)
-from tests.hub.test_kg_postgres_build import build, make_engine, project_id
+from tests.hub.test_kg_postgres_build import build, make_engine, project_id, read_back
 
 INTERNAL = (1, 0)  # the clearance of a reader of internal, the label of the docs source
 
@@ -232,8 +234,171 @@ def test_a_note_past_the_parts_names_why_the_rows_are_read_whole(monkeypatch):
     why = kg_graph_rows.reload_reason("sha256:a", keys, None)
     assert why.startswith(kg_graph_rows.TOO_LARGE) and str(kg_graph_rows.PART_BYTES) in why
     assert kg_graph_rows.reload_reason(None, keys, None) == kg_graph_rows.NO_BASE
-    assert kg_graph_rows.reload_reason("sha256:a", {"kg_embeddings": True}, None) == kg_graph_rows.VECTORS
+    assert kg_graph_rows.reload_reason("sha256:a", {"kg_embeddings": ["k"]}, None, True) == kg_graph_rows.VECTORS
     assert kg_graph_rows.reload_reason("sha256:a", {}, "note") is None
+
+
+def test_vectors_embedded_again_are_named_and_only_vectors_of_another_kind_are_read_whole():
+    """A build of a graph with vectors embeds the rows whose text changed: on the hub every build of evo-agents
+    (semantic_mode index) did, and each was read whole for minutes ("vectors changed"). The rows are named now."""
+    keys = {"kg_nodes": ["a"], "kg_embeddings": ["a", "b"]}
+    changes = kg_graph_rows.change_note("sha256:a", "sha256:b", keys)
+    assert changes is not None and kg_graph_delta.note_of(changes).vectors == ("a", "b")
+    assert kg_graph_rows.reload_reason("sha256:a", keys, changes) is None
+    bge = {"model": "BAAI/bge-m3", "dim": 4, "mode": "index", "digest": "1"}
+    assert not kg_graph_rows.vectors_moved(bge, {**bge, "digest": "2"})
+    assert not kg_graph_rows.vectors_moved(None, None)
+    for after in ({**bge, "model": "other"}, {**bge, "dim": 8}, None):
+        assert kg_graph_rows.vectors_moved(bge, after)
+    assert kg_graph_rows.vectors_moved(None, bge)
+    assert kg_graph_rows.change_note("sha256:a", "sha256:b", keys, moved=True) is None
+    old = kg_graph_delta.note_of(kg_graph_rows.change_note("sha256:a", "sha256:b", {"kg_nodes": ["a"]}))
+    assert old.vectors == ()  # nothing embedded: the vectors held stay as they are
+
+
+DIM = 4
+BGE = {"model": "BAAI/bge-m3", "dim": DIM, "mode": "index"}
+
+
+def vector(*values: float) -> bytes:
+    return struct.pack(f"<{DIM}e", *values)
+
+
+def with_vectors(rows, vectors: dict[str, tuple], digest: str, content_hash: str):
+    """``rows`` holding ``vectors`` (key: (node id, kind, audience, bytes)), by key, as a build of a graph with
+    vectors gives them."""
+    found = tuple((key, *vectors[key]) for key in sorted(vectors))
+    return dataclasses.replace(rows, vectors=found, vector_info={**BGE, "digest": digest}, content_hash=content_hash)
+
+
+async def _write(db, pid: int, build_id: int, rows) -> None:
+    engine = make_engine(db)
+    try:
+        async with engine.begin() as conn:
+            await kg_graph_rows.write_graph(conn, pid, build_id, rows)
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.parametrize("searched", [False, True], ids=["rows", "matrix"])
+def test_a_build_that_embedded_rows_again_is_applied_with_its_vectors(hub, tmp_path, caplog, notices, searched):
+    """The vectors a build embedded, changed and deleted are applied to the snapshot held, which is then the one a
+    read of every row makes, vectors and all; also once a search by meaning made the held snapshot's matrix."""
+    first, _ = two_builds(hub, tmp_path, caplog)
+    pid = project_id(hub)
+    rows = read_back(hub.db, pid)
+    ids = sorted(r[0] for r in rows.nodes)[:3]
+    before = {
+        ids[0]: (ids[0], "Document", None, vector(1, 0, 0, 0)),
+        ids[1]: (ids[1], "Document", None, vector(0, 1, 0, 0)),
+        f"{ids[1]}#p1": (ids[1], "Document", None, vector(0, 0, 1, 0)),
+    }
+    asyncio.run(_write(hub.db, pid, first["id"], with_vectors(rows, before, "1", "sha256:" + "1" * 64)))
+    held = asyncio.run(_held(hub.db, pid))
+    assert held.snapshot.vectors.keys == tuple(sorted(before))
+    if searched:
+        held.snapshot.vectors.nearest([1, 0, 0, 0], 2, (), lambda a: True)
+        assert held.snapshot.vectors.rows == ()
+    after = dict(before)
+    after[ids[0]] = (ids[0], "Document", None, vector(0, 0, 0, 1))  # embedded again
+    del after[f"{ids[1]}#p1"]  # gone
+    after[ids[2]] = (ids[2], "Document", "team", vector(1, 1, 0, 0))  # new
+    notices.clear()
+    asyncio.run(_write(hub.db, pid, first["id"], with_vectors(rows, after, "2", "sha256:" + "2" * 64)))
+    (changes,) = notices
+    note = kg_graph_delta.note_of(changes)
+    assert note is not None and set(note.vectors) == {ids[0], f"{ids[1]}#p1", ids[2]}
+    notice = {"project_id": pid, "branch_id": MAIN, "build_id": first["id"], "changes": changes}
+    with caplog.at_level(logging.INFO, logger="evo_agents.hub.kg_snapshots"):
+        caplog.clear()
+        got, full, _ = asyncio.run(_follow_from(hub.db, pid, held, notice))
+    assert reasons(caplog) == [] and "kg snapshot changes applied" in [r.getMessage() for r in caplog.records]
+    mine, theirs = got.snapshot.vectors, full.snapshot.vectors
+    assert mine.info == theirs.info and mine.info.digest == "2"
+    assert (mine.keys, mine.node_ids, mine.kinds, mine.auds) == (
+        theirs.keys,
+        theirs.node_ids,
+        theirs.kinds,
+        theirs.auds,
+    )
+    assert mine._matrix.tolist() == theirs._matrix.tolist()
+    assert mine.nearest([0, 0, 0, 1], 1, (), lambda a: True)[0][0] == ids[0]
+
+
+def test_vectors_of_another_model_are_read_whole_with_the_reason(hub, tmp_path, caplog, monkeypatch):
+    first, _ = two_builds(hub, tmp_path, caplog)
+    pid = project_id(hub)
+    rows = read_back(hub.db, pid)
+    nid = rows.nodes[0][0]
+    one = with_vectors(rows, {nid: (nid, "Document", None, vector(1, 0, 0, 0))}, "1", "sha256:" + "1" * 64)
+    asyncio.run(_write(hub.db, pid, first["id"], one))
+    held = asyncio.run(_held(hub.db, pid))
+    other = dataclasses.replace(
+        with_vectors(rows, {nid: (nid, "Document", None, vector(0, 1, 0, 0))}, "2", "sha256:" + "2" * 64),
+        vector_info={**BGE, "model": "other", "digest": "2"},
+    )
+    sent: list[tuple] = []
+    notify = kg_graph_rows.notify
+
+    async def kept(conn, project_id, branch_id, build_id, changes=None, reload=None):
+        sent.append((changes, reload))
+        await notify(conn, project_id, branch_id, build_id, changes, reload)
+
+    monkeypatch.setattr(kg_graph_rows, "notify", kept)
+    asyncio.run(_write(hub.db, pid, first["id"], other))
+    assert sent == [(None, kg_graph_rows.VECTORS)]
+    notice = {"project_id": pid, "branch_id": MAIN, "build_id": first["id"], "reload": kg_graph_rows.VECTORS}
+    with caplog.at_level(logging.INFO, logger="evo_agents.hub.kg_snapshots"):
+        caplog.clear()
+        got, _, _ = asyncio.run(_follow_from(hub.db, pid, held, notice))
+    assert reasons(caplog) == [f"notice: {kg_graph_rows.VECTORS}"]
+    assert got.snapshot.vectors.info.model == "other"
+
+
+def test_the_coordinator_reports_each_load_its_path_reason_and_first_serving(hub, tmp_path, caplog, notices):
+    """What a reader of the project reads in kg_status's structured content (``SnapshotCoordinator.report``): the
+    hub's logs are on its host, out of a worker's reach."""
+    first, _ = two_builds(hub, tmp_path, caplog)
+    pid = project_id(hub)
+    held = asyncio.run(_held(hub.db, pid))
+    notices.clear()
+    second, _ = build(hub, caplog)
+    (changes,) = [c for c in notices if c is not None]
+    notice = {"project_id": pid, "branch_id": MAIN, "build_id": second["id"], "changes": changes}
+
+    async def run():
+        engine = make_engine(hub.db)
+        coordinator = kg_snapshots.SnapshotCoordinator(engine)
+        try:
+            coordinator._keep(pid, held)
+            await coordinator.get(pid)
+            coordinator.notified(json.dumps(notice))
+            await asyncio.gather(*coordinator._tasks)
+            before = coordinator.report(pid)
+            await coordinator.get(pid)
+            coordinator.notified(json.dumps({**notice, "changes": None, "reload": "note too large: 1 bytes"}))
+            await asyncio.gather(*coordinator._tasks)
+            await coordinator.get(pid)
+            return before, coordinator.report(pid), coordinator.project_of(second["id"])
+        finally:
+            await coordinator.close()
+            await engine.dispose()
+
+    before, report, found = asyncio.run(run())
+    assert found == pid
+    (load,) = before["loads"]
+    assert load["build_id"] == second["id"] and load["held_build_id"] == first["id"]
+    assert load["path"] == "delta" and load["reason"] is None and load["read_s"] is not None
+    assert load["apply_s"] is not None and load["first_served_at"] is None
+    assert load["finished_at"] is not None and load["held_after_s"] is not None
+    assert before["notices"][0]["outcome"] == "load started" and before["notices"][0]["note_bytes"] == len(changes)
+    again, delta = report["loads"]  # the newest first
+    assert delta["first_served_at"] is not None and delta["first_served_after_s"] is not None
+    assert again["path"] == "unchanged"  # the head holds the graph held: nothing is read
+    assert again["reason"] == "notice: note too large: 1 bytes"
+    assert again["first_served_at"] is None  # its build was served already: a build is first served once
+    assert report["notices"][0]["reload"] == "note too large: 1 bytes"
+    assert report["held_build_id"] == second["id"] and isinstance(report["resident_mb"], int)
 
 
 def test_a_read_that_found_the_build_before_its_notice_waits_for_it_and_applies_it(hub, tmp_path, caplog, notices):

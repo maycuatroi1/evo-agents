@@ -47,19 +47,20 @@ from evo_agents.kg.snapshot_fts import (
 IndexRow = tuple[str, str, str]  # (kind, name, path) of a node's own row, as ``TextIndex.index_row`` reads it
 
 
-_MATRIX_MADE = threading.Lock()  # one thread makes a snapshot's matrix of vectors
+MATRIX_MADE = threading.Lock()  # one thread makes a snapshot's matrix of vectors
 
 
 @dataclass(frozen=True)
 class Vectors:
     """The vectors of a graph's rows (``evo_agents.kg.semantic``), one per row, each with its node, kind and
-    audience."""
+    audience, by the key of its row (``keys``, which a build's change of the vectors names: ``snapshot_delta``)."""
 
     info: semantic.Info
     node_ids: tuple[str, ...]
     kinds: tuple[str, ...]
     auds: tuple[str | None, ...]
     rows: tuple
+    keys: tuple[str, ...] = ()  # the key of each row; () where they were made without one
 
     def nearest(self, vector, limit: int, kinds: Sequence[str], readable) -> list[tuple[str, float]]:
         """(node id, dot product) of the ``limit`` nodes nearest ``vector``, a node at its best row, of ``kinds``
@@ -89,7 +90,7 @@ class Vectors:
         takes the place of ``rows``, which only this search reads."""
         found = self.__dict__.get("_matrix_made")
         if found is None:
-            with _MATRIX_MADE:  # a second thread searching meanwhile would read the rows already dropped
+            with MATRIX_MADE:  # a second thread searching meanwhile would read the rows already dropped
                 found = self.__dict__.get("_matrix_made")
                 if found is None:
                     np = semantic._numpy()

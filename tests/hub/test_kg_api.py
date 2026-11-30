@@ -157,6 +157,9 @@ def test_the_graph_summary_names_the_commit_each_source_the_member_can_see_read(
     assert f"read {DOCS_SHA[:7]} of origin/main, 2 behind origin/main" in text
     assert f"read {DEALS_SHA[:7]} of HEAD" in text
     assert status["structuredContent"]["reads"] == [{**deals, "at": None}, {**docs, "at": None}]  # cursors without at
+    snapshot = status["structuredContent"]["snapshot"]  # the api's loads of it, for a reader off the hub's host
+    assert snapshot["held_build_id"] == hub.build["id"] and snapshot["loads"][0]["build_id"] == hub.build["id"]
+    assert snapshot["loads"][0]["path"] in ("delta", "unchanged", "whole") and "resident_mb" in snapshot
 
 
 def test_search_finds_the_fixture_node_as_kg_search_does(hub):
