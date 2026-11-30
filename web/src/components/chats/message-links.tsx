@@ -1,21 +1,24 @@
 "use client";
 
-import { Activity, ExternalLink, GitPullRequestDraft, TriangleAlert } from "lucide-react";
+import { Activity, ExternalLink, FileDiff, GitPullRequestDraft, TriangleAlert } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 
 import { Button } from "@/components/ui/button";
 import { type Chat, chatRunHref, type GroupMessage, noWorkerProject, pullLinks } from "@/lib/chats";
+import { cn } from "@/lib/utils";
 
 import { BindWorker } from "./bind-worker";
+import { turnChanges } from "./turn-model";
 
 const CHIP =
   "inline-flex h-6 max-w-full items-center gap-1.5 rounded-xs border bg-card px-2 text-xs font-medium text-foreground transition-colors hover:border-brand/40 hover:text-brand max-md:h-8 [&>svg]:size-3.5 [&>svg]:shrink-0";
 
 /**
  * Where a message leads (web/DESIGN.md, Chats): why a mention took no work, and the pull requests it links, the agent's
- * draft ones above all. Under an agent's message only a refusal that asks to bind a worker shows: the hub says why a
+ * draft ones above all, and what the run whose last message it is changed in its repos once it ended done ("+42 -7 in 3
+ * files", `turnChanges`). Under an agent's message only a refusal that asks to bind a worker shows: the hub says why a
  * `chat mention` handed nothing in the thread, and any other @ of an agent's is a name in its words. Square chips, since each names a thing. The runs it came from or handed work to are not here:
  * `MessageRuns` puts them among the message's actions, shown while the pointer is over it.
  */
@@ -26,7 +29,8 @@ export function MessageLinks({ message }: { message: GroupMessage }) {
     (mention) => mention.handle && !mention.run_id && mention.refusal && (!byAgent || noWorkerProject(mention.refusal)),
   );
   const pulls = message.author.kind === "person" ? [] : pullLinks(message.body);
-  if (!refused.length && !pulls.length) return null;
+  const changes = turnChanges(message);
+  if (!refused.length && !pulls.length && !changes) return null;
   return (
     <ul className="flex flex-wrap items-center gap-1.5" data-testid="message-links">
       {refused.map((mention) => {
@@ -51,6 +55,19 @@ export function MessageLinks({ message }: { message: GroupMessage }) {
           </a>
         </li>
       ))}
+      {changes ? (
+        <li className={cn(CHIP, "hover:border-border hover:text-foreground")} data-testid="message-diffstat" data-run-id={changes.run}>
+          <FileDiff aria-hidden="true" />
+          <span className="tabular-nums" aria-hidden="true">
+            {t.rich("turn.diffstat", {
+              ...changes,
+              add: (chunks) => <span className="text-success">{chunks}</span>,
+              del: (chunks) => <span className="text-danger">{chunks}</span>,
+            })}
+          </span>
+          <span className="sr-only">{t("turn.diffstatLabel", { ...changes, id: changes.run })}</span>
+        </li>
+      ) : null}
     </ul>
   );
 }

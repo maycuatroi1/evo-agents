@@ -1,5 +1,5 @@
 """The queries of the progress of a chat's runs on their way (``chats.service.progress``): the runs, their worker's
-notes since their last move, their inboxes and what their sessions last wrote in their threads.
+notes since their last move, what their agents do in their latest tool calls, their inboxes and what their sessions last wrote in their threads.
 """
 
 from __future__ import annotations
@@ -8,6 +8,7 @@ from collections import defaultdict
 from datetime import datetime
 
 from sqlalchemy import func, select
+from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub import chat_runs, runs, tables
@@ -81,6 +82,34 @@ async def notes(conn: AsyncConnection, ids: list[int]) -> dict[int, tuple[list[d
         elif row.setup is not None:
             notes[row.run_id].append({chat_runs.SETUP_FIELD: row.setup, "repo": row.repo, "at": row.at})
     return {run_id: (notes.get(run_id, []), moved.get(run_id)) for run_id in ids}
+
+
+INPUT_CHARS = 300  # of each value of a tool call's input the activity is read from
+
+
+async def latest_calls(conn: AsyncConnection, ids: list[int]) -> dict[int, dict | None]:
+    """What the agent of each run of ``ids`` that made a tool call among its last RECENT_EVENTS events does in the
+    latest (``chat_runs.activity``), by run id."""
+    e, r = tables.run_events, tables.runs
+    raw = e.c.body["rawInput"]
+    inputs = [func.left(raw[key].astext, INPUT_CHARS).label(key) for key in chat_runs.ACTIVITY_KEYS]
+    query = (
+        select(
+            e.c.run_id,
+            func.left(e.c.body["title"].astext, INPUT_CHARS).label("title"),
+            e.c.body["kind"].astext.label("tool_kind"),
+            *inputs,
+        )
+        .join_from(e, r, r.c.id == e.c.run_id)
+        .where(one_of(e.c.run_id, ids), e.c.seq > r.c.event_seq - RECENT_EVENTS, e.c.kind == "tool_call")
+        .order_by(e.c.run_id, e.c.seq.desc())
+        .ext(distinct_on(e.c.run_id))
+    )
+    found = {}
+    for row in await conn.execute(query):
+        values = {key: getattr(row, key) for key in chat_runs.ACTIVITY_KEYS}
+        found[row.run_id] = chat_runs.activity(row.title, row.tool_kind, values)
+    return found
 
 
 async def inbox(conn: AsyncConnection, ids: list[int]) -> dict[int, list[tuple[int, datetime | None]]]:

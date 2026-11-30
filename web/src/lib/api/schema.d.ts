@@ -20646,6 +20646,24 @@ export interface components {
              */
             image_url: string | null;
         };
+        /**
+         * ChatActivity
+         * @description What the agent of a chat run does now, said by rule from its latest tool call (``chat_runs.activity``), with no
+         *     model asked anything.
+         */
+        ChatActivity: {
+            /**
+             * Intent
+             * @description explore: reads or searches; edit: changes files; test: runs tests; check: runs a linter or a type checker; git; github: runs gh; hub: runs a hub command; run: runs another command; delegate: hands work to a subagent; think; tool: calls another tool
+             * @enum {string}
+             */
+            intent: "explore" | "edit" | "test" | "check" | "git" | "github" | "hub" | "run" | "delegate" | "think" | "tool";
+            /**
+             * Object
+             * @description what it works on: a file's name, the command it runs, the tool it calls; clipped
+             */
+            object?: string | null;
+        };
         /** ChatAgent */
         ChatAgent: {
             /** Handle */
@@ -21127,6 +21145,13 @@ export interface components {
              * @description when the run last wrote an event; null before its first (runs.QUIET_MINUTES)
              */
             last_event_at?: string | null;
+            /**
+             * Started At
+             * @description when its agent started; null before
+             */
+            started_at?: string | null;
+            /** @description what its agent does now, from its latest tool call; null before its first, or at no step working */
+            activity?: components["schemas"]["ChatActivity"] | null;
         };
         /** ChatPull */
         ChatPull: {
@@ -21333,6 +21358,50 @@ export interface components {
             last_message: components["schemas"]["ChatLastMessage"] | null;
             /** @description of a work chat (kind work): its trace's system, title, status and what it waits for */
             work?: components["schemas"]["WorkBrief"] | null;
+        };
+        /**
+         * ChatTurn
+         * @description One turn of an agent in a chat: the chat run that wrote a message, or that the hub's message says failed, was
+         *     lost or was stopped (``chats.service.turns``).
+         */
+        ChatTurn: {
+            /** Run Id */
+            run_id: number;
+            /**
+             * Handle
+             * @description the agent's, @ left out
+             */
+            handle: string;
+            /**
+             * State
+             * @description the run's; lost also for a run the hub lost on its last attempt
+             * @enum {string}
+             */
+            state: "queued" | "leased" | "running" | "interactive" | "verifying" | "waiting" | "review" | "parked" | "done" | "failed" | "lost" | "cancelled";
+            /**
+             * Started At
+             * @description when its agent started; null when it never did
+             */
+            started_at: string | null;
+            /** Finished At */
+            finished_at: string | null;
+            /**
+             * Calls
+             * @description its tool calls, counted when it ended; 0 before
+             */
+            calls: number;
+            /**
+             * Errors
+             * @description those of its tool calls that failed
+             */
+            errors: number;
+            /** @description what it changed in its repos; null when it changed nothing */
+            diffstat: components["schemas"]["Diffstat"] | null;
+            /**
+             * Error
+             * @description why it failed, the first line, clipped; null unless it failed
+             */
+            error?: string | null;
         };
         /** Checked */
         Checked: {
@@ -26651,6 +26720,8 @@ export interface components {
             work?: components["schemas"]["WorkCard"] | null;
             /** @description the cron job an agent of the thread made or offered, on the hub's message that carries it; a message_changed event says it changed. Null on every other message */
             cron?: components["schemas"]["CronCard"] | null;
+            /** @description the turn of a chat run, as the reader may read the run: on the last message the run wrote in the chat, and on the hub's message that says it failed, was lost or was stopped (the thread draws that message as one line). Null on every other message, and in what the worker's and plugins' routes answer */
+            turn?: components["schemas"]["ChatTurn"] | null;
         };
         /** GroupSample */
         GroupSample: {
@@ -35981,6 +36052,8 @@ export interface components {
             work?: components["schemas"]["WorkCard"] | null;
             /** @description the cron job an agent of the thread made or offered, on the hub's message that carries it; a message_changed event says it changed. Null on every other message */
             cron?: components["schemas"]["CronCard"] | null;
+            /** @description the turn of a chat run, as the reader may read the run: on the last message the run wrote in the chat, and on the hub's message that says it failed, was lost or was stopped (the thread draws that message as one line). Null on every other message, and in what the worker's and plugins' routes answer */
+            turn?: components["schemas"]["ChatTurn"] | null;
             /**
              * Thread
              * @description the first message of its thread, its own id when it starts one: what reply_to and ?thread= take

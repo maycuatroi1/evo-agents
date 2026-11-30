@@ -1726,7 +1726,18 @@ reads the chat as before. `GET .../events` and `GET .../stream` take `progress=t
 `progress`, the whole chat's, and the stream sends an event named `progress` (`{"progress": [...]}`, with no id, so
 `Last-Event-ID` and the chat's numbering do not change) once it opens and each time it changes. The hub wakes the
 chat's streams with `pg_notify` alone, never an event, when a chat run moves, when its worker sends a note that names a
-step, and when the worker takes its inbox. A stream without the parameter is as before.
+step, when the worker takes its inbox, and on its agent's tool calls, at most once each 5 seconds a run. A stream
+without the parameter is as before.
+
+**Turns.** An entry at `working` also carries `started_at`, which the web's turn line counts from ("@reviewer working
+for 2m 10s: running tests"), and `activity` (`intent` and `object`), read by rule from the latest tool call among the
+run's last events (`evo_agents/hub/chat_runs.py`, `activity`), with no model asked. A message carries `turn` (`run_id`,
+`handle`, `state`, `started_at`, `finished_at`, `calls`, `errors`, `diffstat`, `error`) when it is the last message a
+chat run wrote in the chat, or the hub's message that says a chat run failed, was lost or was stopped (the hub writes
+that last one when a person stops a run that holds a worker); the message names that run in `turn_run_id`. Turns are
+read in one query for the page (`evo_agents/hub/server/chats/service/turns.py`) and shown to the readers who see the
+run's progress. The web draws an ended turn's hub message as one compact line, and a done turn that changed files as
+a chip next to its pull requests; bridges and Telegram carry the message's text as before.
 
 **Direct chats.** A person opens a direct chat with one agent with `PUT /v1/chats/direct/{handle}`
 (`evo_agents/hub/server/chats/service/direct.py`): the one they have (200) or one made now (201), with them and the agent in it,

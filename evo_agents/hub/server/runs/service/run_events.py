@@ -5,6 +5,7 @@ UnitOfWork."""
 from __future__ import annotations
 
 import logging
+import time
 from collections.abc import AsyncIterator, Awaitable, Callable
 
 from fastapi import HTTPException
@@ -44,6 +45,23 @@ from evo_agents.hub.server.security import Principal, still_live
 log = logging.getLogger("evo_agents.hub.server.run_events")
 
 RecordTools = Callable[[AsyncConnection, int], Awaitable[object]]  # tool_stats.record, which the route passes
+
+# A tool call of a chat run's agent changes what its thread says it does (``chat_runs.activity``): the hub wakes the
+# chat's streams on one at most once each CALL_WAKE_SECONDS a run, in this process, as often as a stream polls.
+CALL_WAKE_SECONDS = 5.0
+_CALL_WAKES: dict[int, float] = {}  # run id: when its chat was last woken for a tool call (time.monotonic)
+_CALL_WAKES_MAX = 4096  # runs kept; past it, those woken longer ago than CALL_WAKE_SECONDS go
+
+
+def _call_wake_due(run_id: int, now: float) -> bool:
+    """Whether a tool call of run ``run_id`` at ``now`` wakes its chat, noted as done when it does."""
+    if now - _CALL_WAKES.get(run_id, float("-inf")) < CALL_WAKE_SECONDS:
+        return False
+    if len(_CALL_WAKES) >= _CALL_WAKES_MAX:
+        for stale in [key for key, at in _CALL_WAKES.items() if now - at >= CALL_WAKE_SECONDS]:
+            del _CALL_WAKES[stale]
+    _CALL_WAKES[run_id] = now
+    return True
 
 
 # The worker's side
@@ -113,6 +131,8 @@ async def store_events(
         await spend_store.record_safely(conn, run_id)
     if any(event.kind == "system" and chat_runs.SETUP_FIELD in event.body for event in fresh):
         await wake_run_chat(conn, run_id)  # a step of a chat run's setup: its thread shows it (chat_progress)
+    elif any(event.kind == "tool_call" for event in fresh) and _call_wake_due(run_id, time.monotonic()):
+        await wake_run_chat(conn, run_id)  # what a chat run's agent does now: its thread shows it (chat_progress)
     await notify_events(conn, run_id)
     cut = sum(1 for row in rows if row["truncated"])
     log.debug("run events stored", extra={"run_id": run_id, "stored": len(fresh), "truncated": cut})

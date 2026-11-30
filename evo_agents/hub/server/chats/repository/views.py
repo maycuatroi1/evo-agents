@@ -92,6 +92,7 @@ def message_select():
         cm.c.from_output_id,
         cm.c.guest_name,
         cm.c.repeats_id,
+        cm.c.turn_run_id,
     ).select_from(cm.outerjoin(u, u.c.id == cm.c.author_user_id))
 
 

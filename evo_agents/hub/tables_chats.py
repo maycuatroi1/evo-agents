@@ -148,6 +148,7 @@ def _messages(metadata: MetaData) -> tuple[Table, Table]:
         Column("copied_from_id", BigInteger),  # 0234: the message of another chat it copies, which hands no work again
         Column("guest_name", Text),  # 0266: its author, a bridged group's sender who linked no account of the hub
         Column("repeats_id", BigInteger),  # 0270: the message of its work chat a line of the hub repeats
+        Column("turn_run_id", BigInteger),  # 0276: the chat run whose end this message of the hub says
         fkey("chat_messages", "chat_id", "chats.id", ondelete="CASCADE"),
         fkey("chat_messages", "thread_root_id", "chat_messages.id", ondelete="CASCADE"),
         fkey("chat_messages", "author_user_id", "users.id", ondelete="RESTRICT"),
@@ -156,6 +157,7 @@ def _messages(metadata: MetaData) -> tuple[Table, Table]:
         fkey("chat_messages", "from_output_id", "run_outputs.id", ondelete="SET NULL", use_alter=True),  # 0213
         fkey("chat_messages", "copied_from_id", "chat_messages.id", ondelete="SET NULL"),  # 0234
         fkey("chat_messages", "repeats_id", "chat_messages.id", ondelete="SET NULL"),  # 0270
+        fkey("chat_messages", "turn_run_id", "runs.id", ondelete="SET NULL"),  # 0276
         PrimaryKeyConstraint("id", name="chat_messages_pkey"),
         UniqueConstraint("chat_id", "seq", name="chat_messages_seq_key"),
     )
@@ -164,6 +166,12 @@ def _messages(metadata: MetaData) -> tuple[Table, Table]:
         messages.c.thread_root_id,
         messages.c.id,
         postgresql_where=messages.c.thread_root_id.is_not(None),
+    )
+    Index(  # 0276: the last message each run wrote, which carries its turn (chats.service.turns)
+        "chat_messages_run_idx",
+        messages.c.run_id,
+        messages.c.id,
+        postgresql_where=messages.c.run_id.is_not(None),
     )
     Index(  # 0213: the messages a person sent from interactive answers, which the hub's rate limit counts
         "chat_messages_from_answer_idx",

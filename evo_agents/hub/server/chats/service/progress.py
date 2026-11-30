@@ -11,10 +11,12 @@ run they may read (``runs.service.views.readable_run``: a grant on its project, 
 project's hub sink); for anyone else, the chat reads as before: the mention's run and the reactions.
 
 A run's step comes from its last RECENT_EVENTS events: its last move, and the notes of its worker after it that name
-``chat_runs.SETUP_FIELD``, already through ``credentials.scrub`` on the worker as every event is. The hub wakes the
-chat's streams (``chats.repository.store.wake``) when a chat run moves, when its worker sends such a note and when its
-worker takes its inbox; a stream asked for progress (``chats.routes.events``) sends it at once, then each time it
-changed.
+``chat_runs.SETUP_FIELD``, already through ``credentials.scrub`` on the worker as every event is. At step working, what
+its agent does now comes from the latest tool call among them (``chat_runs.activity``), and the clock of the turn from
+the run's ``started_at``. The hub wakes the chat's streams (``chats.repository.store.wake``) when a chat run moves,
+when its worker sends such a note, when its worker takes its inbox, and on its agent's tool calls, at most once each
+``runs.service.run_events.CALL_WAKE_SECONDS`` a run; a stream asked for progress (``chats.routes.events``) sends it at
+once, then each time it changed.
 """
 
 from __future__ import annotations
@@ -35,7 +37,7 @@ from evo_agents.hub.server.runs.service.views import sees_unplanned
 from evo_agents.hub.server.security import Principal
 
 
-async def _readable(conn: AsyncConnection, user: Principal, projects: set[str]) -> set[str]:
+async def readable_projects(conn: AsyncConnection, user: Principal, projects: set[str]) -> set[str]:
     """The projects of ``projects`` whose chat runs ``user`` may read: those of no plan (``readable_run``)."""
     found = set()
     for name in sorted(projects):
@@ -62,13 +64,14 @@ async def chat_progress(conn: AsyncConnection, user: Principal, chat_id: int) ->
     found = await store.on_their_way(conn, chat_id)
     if not found:
         return []
-    readable = await _readable(conn, user, {run.project for run in found})
+    readable = await readable_projects(conn, user, {run.project for run in found})
     shown = [run for run in found if run.project in readable]
     if not shown:
         return []
     ids = [run.id for run in shown]
     notes = await store.notes(conn, ids)
     inbox = await store.inbox(conn, ids)
+    calls = await store.latest_calls(conn, ids)
     answered = await store.answered(conn, chat_id, shown)
     wanted = {run.chat_message_id for run in shown} | {m for run in shown for m, _ in inbox.get(run.id, [])}
     rows = await message_rows(conn, chat_id, sorted(wanted))
@@ -81,10 +84,11 @@ async def chat_progress(conn: AsyncConnection, user: Principal, chat_id: int) ->
         since = _since(run, note, moved_at)
         last_id, last_at = answered.get(run.branch, (None, None))
         base = {"run_id": run.id, "handle": run.handle, "worker": run.worker, "repo": repo}
-        base |= {"last_event_at": run.last_event_at}
+        base |= {"last_event_at": run.last_event_at, "started_at": run.started_at}
+        doing = calls.get(run.id) if step == "working" else None
         trigger = messages.get(run.chat_message_id)
         if trigger is not None and (last_id is None or last_id < trigger.id):
-            progress.append(ChatProgress(message_id=trigger.id, step=step, since=since, **base))
+            progress.append(ChatProgress(message_id=trigger.id, step=step, since=since, activity=doing, **base))
         for message_id, delivered_at in inbox.get(run.id, []):
             message = messages.get(message_id)
             if message is None or message_id == run.chat_message_id:
@@ -93,7 +97,11 @@ async def chat_progress(conn: AsyncConnection, user: Principal, chat_id: int) ->
                 continue  # its session answered once the agent had it
             taken = chat_runs.taken_step(step, run.state, waits=delivered_at is None)
             at = max(since, message.created_at) if taken == "inbox" else since
-            item = {**base, "repo": repo if taken == "opening" else None}
+            item = {
+                **base,
+                "repo": repo if taken == "opening" else None,
+                "activity": doing if taken == "working" else None,
+            }
             progress.append(ChatProgress(message_id=message_id, step=taken, since=at, **item))
     return sorted(progress, key=lambda item: (item.message_id, item.run_id))
 

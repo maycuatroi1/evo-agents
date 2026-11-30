@@ -265,6 +265,89 @@ def taken_step(step: str, state: str, *, waits: bool) -> str:
     return "inbox" if waits and state not in PREPARING_STATES else step
 
 
+# What the agent of a chat run does now, from its latest tool call (``activity``), as the trace names a tool call's
+# intent (web/src/components/runs/trace-groups.ts, intentOf): by rule, with no model asked anything.
+ACTIVITY_INTENTS = ("explore", "edit", "test", "check", "git", "github", "hub", "run", "delegate", "think", "tool")
+ACTIVITY_CHARS = 80  # of what it works on
+ACTIVITY_KEYS = ("command", "cmd", "file_path", "filePath", "notebook_path", "pattern", "query", "url", "path")
+DELEGATE_TOOLS = ("Agent", "Task")  # Claude Code's tools that start a subagent
+_SHELL = re.compile(r"""^\s*(?:/(?:usr/)?bin/)?(?:ba|z)?sh\s+-l?c\s+(['"])(.*)\1\s*$""", re.S)
+_SETUP = re.compile(
+    r"""^\s*(?:cd\s+(?:"[^"]*"|'[^']*'|[^\s;&|]+)|export\s+[^&;|]+?|(?:source|\.)\s+[^\s;&|]+|set\s+[-+][A-Za-z]+)"""
+    r"""\s*(?:&&|;)\s*"""
+)
+_WRAPPERS = re.compile(
+    r"""^(?:(?:timeout\s+\S+|env|time|nice|uv\s+run|poetry\s+run|[A-Za-z_][A-Za-z0-9_]*=(?:"[^"]*"|'[^']*'|\S*))\s+)+"""
+)
+_PACKAGE = r"(?:pnpm|npm|yarn|bun)\s+(?:run\s+|exec\s+)?"
+_COMMANDS = (
+    (
+        "explore",
+        re.compile(
+            r"^(?:cat|sed|head|tail|less|more|rg|grep|egrep|ls|find|fd|tree|wc|pwd|stat|file|du|jq|diff|nl|awk|"
+            r"git\s+(?:status|diff|log|show|branch|rev-parse|ls-files|blame|grep))\b"
+        ),
+    ),
+    (
+        "test",
+        re.compile(
+            r"^(?:pytest|vitest|jest|playwright|python3?\s+-m\s+pytest|go\s+test|cargo\s+test|"
+            rf"{_PACKAGE}(?:test|e2e|vitest|playwright)\b)"
+        ),
+    ),
+    (
+        "check",
+        re.compile(
+            r"^(?:ruff|mypy|pyright|eslint|tsc|lint-imports|prettier|biome|black|isort|"
+            rf"{_PACKAGE}(?:lint|typecheck|check|format|eslint|tsc)\b)"
+        ),
+    ),
+    ("git", re.compile(r"^git\b")),
+    ("github", re.compile(r"^gh\b")),
+    ("hub", re.compile(r"^(?:evo-agents|evo-ak|evo)\b")),
+)
+
+
+def program_of(command: str) -> str:
+    """The program a shell line runs once its shell, setup and wrappers are off: ``cd x && timeout 9 pytest -q`` as
+    ``pytest -q``, its first line alone."""
+    shell = _SHELL.match(command)
+    rest = (shell.group(2) if shell else command).strip()
+    while (setup := _SETUP.match(rest)) and setup.end() < len(rest):
+        rest = rest[setup.end() :]
+    return _WRAPPERS.sub("", rest.strip()).split("\n")[0].strip()
+
+
+def _short(text: str) -> str:
+    """``text`` in at most ACTIVITY_CHARS characters, an ellipsis ending one it cut."""
+    return text if len(text) <= ACTIVITY_CHARS else text[: ACTIVITY_CHARS - 1].rstrip() + "\u2026"
+
+
+def activity(title: str | None, kind: str | None, inputs: dict[str, str | None]) -> dict | None:
+    """What the agent does in a tool call titled ``title`` of ``kind`` (ACP's) whose input names ``inputs`` (the
+    values of ACTIVITY_KEYS it has): {intent of ACTIVITY_INTENTS, object: what it works on, clipped, or None}, the
+    trace's intent of the call. None for a call with neither a title nor a kind."""
+    arg = next(
+        (value.strip() for key in ACTIVITY_KEYS if isinstance(value := inputs.get(key), str) and value.strip()), None
+    )
+    if title in DELEGATE_TOOLS:
+        return {"intent": "delegate", "object": None}
+    if kind in ("read", "search", "fetch", "edit", "delete", "move"):
+        intent = "explore" if kind in ("read", "search", "fetch") else "edit"
+        named = arg.split("\n")[0].split(",")[0].strip().rstrip("/") if arg else ""
+        base = named.rsplit("/", 1)[-1] if kind in ("read", "edit", "delete", "move") else named
+        return {"intent": intent, "object": _short(base) or None}
+    if kind == "execute":
+        program = program_of(arg or title or "")
+        intent = next((name for name, rule in _COMMANDS if rule.match(program)), "run")
+        return {"intent": intent, "object": _short(program) or None}
+    if kind == "think":
+        return {"intent": "think", "object": None}
+    if not title and not kind:
+        return None
+    return {"intent": "tool", "object": _short(title) if title else None}
+
+
 def goes_on(state: str, failure_cause: str | None) -> bool:
     """Whether the next message of a session goes on in it after its latest run ended ``state``, failed of
     ``failure_cause``: after one done, or one that failed of a cause of GO_ON_AFTER."""

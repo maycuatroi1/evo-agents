@@ -21,9 +21,11 @@ from evo_agents.hub.server.chats.models.views import (
 )
 from evo_agents.hub.server.chats.repository import views as store
 from evo_agents.hub.server.chats.service.access import label_admin
+from evo_agents.hub.server.chats.service.turns import turns_of
 from evo_agents.hub.server.outputs.models import RunOutput
 from evo_agents.hub.server.outputs.service.views import by_message as outputs_by_message
 from evo_agents.hub.server.runs.models.attachment_parts import linked
+from evo_agents.hub.server.security import Principal
 from evo_agents.hub.server.work_status import cards
 from evo_agents.hub.server.work_status_models import WorkCard
 
@@ -60,10 +62,15 @@ async def chat_view(conn: AsyncConnection, chat: ChatAccess) -> Chat:
 
 
 async def messages_view(
-    conn: AsyncConnection, rows, reader: LabelReader, progress: dict[int, list[ChatProgress]] | None = None
+    conn: AsyncConnection,
+    rows,
+    reader: LabelReader,
+    progress: dict[int, list[ChatProgress]] | None = None,
+    user: Principal | None = None,
 ) -> list[GroupMessage]:
     """The messages of ``rows`` (``message_select``) that ``reader`` clears the label of, in the order given, each
-    with its ``progress`` by message id (``chats.service.progress.by_message``), none when not given."""
+    with its ``progress`` by message id (``chats.service.progress.by_message``), none when not given, and the turn of
+    its run as ``user`` may read it (``chats.service.turns``), none without a ``user``."""
     shown = [row for row in rows if reader.sees(row.label)]
     ids = [row.id for row in shown]
     if not ids:
@@ -78,6 +85,7 @@ async def messages_view(
     forwarders = await store.forwarders(conn, shown)
     work = await _work_cards(conn, ids)
     crons = await _cron_cards(conn, reader.user_id, shown)
+    turns = await turns_of(conn, user, shown[0].chat_id, shown) if user is not None else {}
     return [
         GroupMessage(
             id=row.id,
@@ -102,6 +110,7 @@ async def messages_view(
             repeats=row.repeats_id,
             work=work.get(row.id),
             cron=crons.get(row.id),
+            turn=turns.get(row.id),
         )
         for row in shown
     ]

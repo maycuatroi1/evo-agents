@@ -129689,6 +129689,46 @@
           ],
           "title": "Chat"
         },
+        "ChatActivity": {
+          "properties": {
+            "intent": {
+              "type": "string",
+              "enum": [
+                "explore",
+                "edit",
+                "test",
+                "check",
+                "git",
+                "github",
+                "hub",
+                "run",
+                "delegate",
+                "think",
+                "tool"
+              ],
+              "title": "Intent",
+              "description": "explore: reads or searches; edit: changes files; test: runs tests; check: runs a linter or a type checker; git; github: runs gh; hub: runs a hub command; run: runs another command; delegate: hands work to a subagent; think; tool: calls another tool"
+            },
+            "object": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Object",
+              "description": "what it works on: a file's name, the command it runs, the tool it calls; clipped"
+            }
+          },
+          "type": "object",
+          "required": [
+            "intent"
+          ],
+          "title": "ChatActivity",
+          "description": "What the agent of a chat run does now, said by rule from its latest tool call (``chat_runs.activity``), with no\nmodel asked anything."
+        },
         "ChatAgent": {
           "properties": {
             "handle": {
@@ -130732,6 +130772,30 @@
               ],
               "title": "Last Event At",
               "description": "when the run last wrote an event; null before its first (runs.QUIET_MINUTES)"
+            },
+            "started_at": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Started At",
+              "description": "when its agent started; null before"
+            },
+            "activity": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ChatActivity"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "what its agent does now, from its latest tool call; null before its first, or at no step working"
             }
           },
           "type": "object",
@@ -131200,6 +131264,109 @@
             "last_message"
           ],
           "title": "ChatSummary"
+        },
+        "ChatTurn": {
+          "properties": {
+            "run_id": {
+              "type": "integer",
+              "title": "Run Id"
+            },
+            "handle": {
+              "type": "string",
+              "title": "Handle",
+              "description": "the agent's, @ left out"
+            },
+            "state": {
+              "type": "string",
+              "enum": [
+                "queued",
+                "leased",
+                "running",
+                "interactive",
+                "verifying",
+                "waiting",
+                "review",
+                "parked",
+                "done",
+                "failed",
+                "lost",
+                "cancelled"
+              ],
+              "title": "State",
+              "description": "the run's; lost also for a run the hub lost on its last attempt"
+            },
+            "started_at": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Started At",
+              "description": "when its agent started; null when it never did"
+            },
+            "finished_at": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Finished At"
+            },
+            "calls": {
+              "type": "integer",
+              "title": "Calls",
+              "description": "its tool calls, counted when it ended; 0 before"
+            },
+            "errors": {
+              "type": "integer",
+              "title": "Errors",
+              "description": "those of its tool calls that failed"
+            },
+            "diffstat": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Diffstat"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "what it changed in its repos; null when it changed nothing"
+            },
+            "error": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Error",
+              "description": "why it failed, the first line, clipped; null unless it failed"
+            }
+          },
+          "type": "object",
+          "required": [
+            "run_id",
+            "handle",
+            "state",
+            "started_at",
+            "finished_at",
+            "calls",
+            "errors",
+            "diffstat"
+          ],
+          "title": "ChatTurn",
+          "description": "One turn of an agent in a chat: the chat run that wrote a message, or that the hub's message says failed, was\nlost or was stopped (``chats.service.turns``)."
         },
         "Checked": {
           "properties": {
@@ -143212,6 +143379,17 @@
                 }
               ],
               "description": "the cron job an agent of the thread made or offered, on the hub's message that carries it; a message_changed event says it changed. Null on every other message"
+            },
+            "turn": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ChatTurn"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "the turn of a chat run, as the reader may read the run: on the last message the run wrote in the chat, and on the hub's message that says it failed, was lost or was stopped (the thread draws that message as one line). Null on every other message, and in what the worker's and plugins' routes answer"
             }
           },
           "type": "object",
@@ -164966,6 +165144,17 @@
                 }
               ],
               "description": "the cron job an agent of the thread made or offered, on the hub's message that carries it; a message_changed event says it changed. Null on every other message"
+            },
+            "turn": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ChatTurn"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "the turn of a chat run, as the reader may read the run: on the last message the run wrote in the chat, and on the hub's message that says it failed, was lost or was stopped (the thread draws that message as one line). Null on every other message, and in what the worker's and plugins' routes answer"
             },
             "thread": {
               "type": "integer",
