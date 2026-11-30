@@ -627,10 +627,10 @@ def test_a_reader_sending_a_message_gets_403_and_the_owners_reaches_the_worker(h
         (f"{PROJECT}/{PLAN}#2 run:{run_id} message:{first.json()['id']}",),
         (f"{PROJECT}/{PLAN}#2 run:{run_id} message:{second.json()['id']}",),
     ]
-    # a message waits only for an agent that may still read it
+    # a message waits only for an agent that may still read it: once the run failed, it queues a follow-up instead
     moved(hub.client, worker, run_id, "failed", error="the agent stopped")
     late = hub.client.post(path, json={"text": "too late"}, headers=hub.headers["owner"])
-    assert late.status_code == 409 and "is failed" in late.json()["message"]
+    assert late.status_code == 201 and late.json()["run_id"] != run_id and late.json()["follow_up"] is not None
     assert hub.client.post(inbox, headers=worker["headers"]).status_code == 404
 
 

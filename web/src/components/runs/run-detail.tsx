@@ -39,6 +39,7 @@ import { runControls } from "./run-model";
 import { AGENT_PARAM, useDescribeMove, useSessionTab, useShowDecision, useShowSession, useTraceScreen } from "./run-page-state";
 import { RunSide } from "./run-side";
 import { AgentLanes } from "./agent-lanes";
+import { FollowUpLines } from "./follow-up-lines";
 import { RunTimeline } from "./run-timeline";
 import { RunTraceView, ScreenHead } from "./run-trace-view";
 import { TracePreview } from "./trace-preview";
@@ -207,7 +208,7 @@ function RunPage({ run }: { run: Run }) {
         log={log}
         frozen={{ at: frozenAt, set: setFrozenAt }}
         active={active}
-        composer={controls.message && !authoring ? <RunComposer run={run} to={viewed?.name ?? null} /> : null}
+        composer={controls.message && !authoring ? <RunComposer run={run} to={viewed?.name ?? null} /> : controls.followUp ? <RunComposer run={run} followUp /> : null}
         chat={authoring ? (shown) => <RunChatPanel run={run} owner={controls.owner} shown={shown} fill /> : null}
         tab={sessionTab}
         onTabChange={setSessionTab}
@@ -273,6 +274,7 @@ function RunPage({ run }: { run: Run }) {
       )}
       {screen || local ? null : <RunNotices run={run} controls={controls} />}
       {!screen && !local && showTimeline ? <RunTimeline run={run} moves={log.moves} bare /> : null}
+      {!screen && !local ? <FollowUpLines run={run} /> : null}
       {hasProgress && !screen ? (
         <RunViewTabs
           view={view}
@@ -293,7 +295,7 @@ function RunPage({ run }: { run: Run }) {
           onShowCall={showCall}
           onLive={() => chooseView("live", sessionTab !== firstTab ? sessionTab : null)}
           stepHref={(key) => stepHref(run.project, run.plan_id, key)}
-          composer={controls.message && !authoring ? <RunComposer run={run} toMainAgent /> : null}
+          composer={controls.message && !authoring ? <RunComposer run={run} toMainAgent /> : controls.followUp ? <RunComposer run={run} followUp /> : null}
         />
       ) : null}
       {/* Progress keeps Live mounted under it (a terminal stays connected, the trace keeps its place), out of sight. */}

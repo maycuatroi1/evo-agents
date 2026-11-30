@@ -80,3 +80,16 @@ async def changed_message(conn: AsyncConnection, run_id: int) -> tuple[int, int]
     )
     row = (await conn.execute(query)).first()
     return (row.chat_id, row.last_id) if row is not None else None
+
+
+async def waking_message(conn: AsyncConnection, chat_id: int, run_id: int):
+    """Chat run ``run_id`` of chat ``chat_id``, its row locked: its state, and the body and the person author (None
+    for an agent's) of the message that woke it; None when the chat has no such run."""
+    r, cm = tables.runs, tables.chat_messages
+    query = (
+        select(r.c.state, cm.c.body, cm.c.author_user_id)
+        .join_from(r, cm, cm.c.id == r.c.chat_message_id)
+        .where(r.c.id == run_id, r.c.chat_id == chat_id, r.c.kind == "chat")
+        .with_for_update(of=r)
+    )
+    return (await conn.execute(query)).one_or_none()

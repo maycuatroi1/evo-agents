@@ -3716,6 +3716,8 @@
           "max_attempts",
           "parent_run_id",
           "resume_of_run_id",
+          "follow_up",
+          "follow_up_run_id",
           "state",
           "lease_expires_at",
           "session_id",
@@ -22145,6 +22147,8 @@
           "max_attempts",
           "parent_run_id",
           "resume_of_run_id",
+          "follow_up",
+          "follow_up_run_id",
           "state",
           "lease_expires_at",
           "session_id",
@@ -22266,6 +22270,8 @@
           "max_attempts",
           "parent_run_id",
           "resume_of_run_id",
+          "follow_up",
+          "follow_up_run_id",
           "state",
           "lease_expires_at",
           "session_id",
@@ -22446,6 +22452,8 @@
           "max_attempts",
           "parent_run_id",
           "resume_of_run_id",
+          "follow_up",
+          "follow_up_run_id",
           "state",
           "lease_expires_at",
           "session_id",
@@ -22567,6 +22575,8 @@
           "max_attempts",
           "parent_run_id",
           "resume_of_run_id",
+          "follow_up",
+          "follow_up_run_id",
           "state",
           "lease_expires_at",
           "session_id",
@@ -22923,6 +22933,8 @@
           "max_attempts",
           "parent_run_id",
           "resume_of_run_id",
+          "follow_up",
+          "follow_up_run_id",
           "state",
           "lease_expires_at",
           "session_id",
@@ -23044,6 +23056,8 @@
           "max_attempts",
           "parent_run_id",
           "resume_of_run_id",
+          "follow_up",
+          "follow_up_run_id",
           "state",
           "lease_expires_at",
           "session_id",
@@ -23165,6 +23179,8 @@
           "max_attempts",
           "parent_run_id",
           "resume_of_run_id",
+          "follow_up",
+          "follow_up_run_id",
           "state",
           "lease_expires_at",
           "session_id",
@@ -23670,6 +23686,8 @@
           "max_attempts",
           "parent_run_id",
           "resume_of_run_id",
+          "follow_up",
+          "follow_up_run_id",
           "state",
           "lease_expires_at",
           "session_id",
@@ -23820,6 +23838,8 @@
           "max_attempts",
           "parent_run_id",
           "resume_of_run_id",
+          "follow_up",
+          "follow_up_run_id",
           "state",
           "lease_expires_at",
           "session_id",
@@ -23965,6 +23985,8 @@
           "max_attempts",
           "parent_run_id",
           "resume_of_run_id",
+          "follow_up",
+          "follow_up_run_id",
           "state",
           "lease_expires_at",
           "session_id",
@@ -24085,7 +24107,8 @@
           "sent_by",
           "created_at",
           "delivered_at",
-          "attachments"
+          "attachments",
+          "follow_up"
         ],
         "schema": "Message"
       }
@@ -24144,6 +24167,8 @@
           "max_attempts",
           "parent_run_id",
           "resume_of_run_id",
+          "follow_up",
+          "follow_up_run_id",
           "state",
           "lease_expires_at",
           "session_id",
@@ -24265,6 +24290,8 @@
           "max_attempts",
           "parent_run_id",
           "resume_of_run_id",
+          "follow_up",
+          "follow_up_run_id",
           "state",
           "lease_expires_at",
           "session_id",
@@ -97578,6 +97605,102 @@
           }
         }
       },
+      "/v1/chats/{chat_id}/runs/{run_id}/retry": {
+        "post": {
+          "tags": [
+            "chats"
+          ],
+          "summary": "Retry Turn",
+          "description": "Run a turn of an agent that failed or was lost again, on exactly the message that woke it, for the person\nwhose message that was (``chats.service.retries``).",
+          "operationId": "retry_turn_v1_chats__chat_id__runs__run_id__retry_post",
+          "parameters": [
+            {
+              "name": "chat_id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "integer",
+                "maximum": 9223372036854775807,
+                "minimum": 1,
+                "title": "Chat Id"
+              }
+            },
+            {
+              "name": "run_id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "integer",
+                "maximum": 9223372036854775807,
+                "minimum": 1,
+                "title": "Run Id"
+              }
+            }
+          ],
+          "responses": {
+            "201": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/TurnRetry"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "403": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Forbidden"
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Not Found"
+            },
+            "409": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Conflict"
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
       "/v1/chats/{chat_id}/messages/{message_id}/reactions": {
         "post": {
           "tags": [
@@ -142547,6 +142670,49 @@
           "title": "FindingMark",
           "description": "What the Judge says of a finding of an earlier round."
         },
+        "FollowUp": {
+          "properties": {
+            "outcome": {
+              "type": "string",
+              "enum": [
+                "reopened",
+                "fresh",
+                "refused"
+              ],
+              "title": "Outcome",
+              "description": "reopened: the follow-up goes on in the old run's session and worktrees on its worker; fresh: on any fitting worker, in a new session, with the old run's summary and evidence; refused (in the detail of a 409): there is nothing to go on from"
+            },
+            "reason": {
+              "type": "string",
+              "title": "Reason",
+              "description": "why it goes on so, or why not"
+            },
+            "of_run_id": {
+              "type": "integer",
+              "title": "Of Run Id",
+              "description": "the finished run the message went to"
+            },
+            "worker": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Worker",
+              "description": "the worker a reopened follow-up is pinned to; null otherwise"
+            }
+          },
+          "type": "object",
+          "required": [
+            "outcome",
+            "reason",
+            "of_run_id"
+          ],
+          "title": "FollowUp"
+        },
         "Found": {
           "properties": {
             "read_at": {
@@ -156662,7 +156828,7 @@
             "run_id": {
               "type": "integer",
               "title": "Run Id",
-              "description": "the run whose inbox took it: the run messaged, or the run that resumes a parked author run"
+              "description": "the run whose inbox took it: the run messaged, the run that resumes a parked author run, or the follow-up of a run that ended done or failed"
             },
             "seq": {
               "type": "integer",
@@ -156702,6 +156868,17 @@
               "type": "array",
               "title": "Attachments",
               "description": "the files it carries"
+            },
+            "follow_up": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/FollowUp"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "how the follow-up a message to a finished run queued goes on; null for any other message"
             }
           },
           "type": "object",
@@ -180619,7 +180796,35 @@
                 }
               ],
               "title": "Resume Of Run Id",
-              "description": "the parked plan run this one goes on from, in its session"
+              "description": "the run this one goes on from: a parked run it resumes in its session, or a finished run it is the follow-up of"
+            },
+            "follow_up": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "reopened",
+                    "fresh"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Follow Up",
+              "description": "a follow-up of a finished run (resume_of_run_id): reopened, on its worker in its session and worktrees, or fresh, on any fitting worker in a new session; null for any other run"
+            },
+            "follow_up_run_id": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Follow Up Run Id",
+              "description": "the latest follow-up a message to this finished run queued; null for none"
             },
             "spawned_by_run_id": {
               "anyOf": [
@@ -183650,7 +183855,7 @@
                 }
               ],
               "title": "Resume Of Run Id",
-              "description": "the parked plan run this one goes on from: reuse its worktrees and resume its session"
+              "description": "the parked run, or the finished run of a reopened follow-up, this one goes on from: reuse its worktrees and resume its session"
             },
             "session_id": {
               "anyOf": [
@@ -183663,6 +183868,22 @@
               ],
               "title": "Session Id",
               "description": "the agent session to resume; null for a new one"
+            },
+            "follow_up": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "reopened",
+                    "fresh"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Follow Up",
+              "description": "a follow-up of a finished run: reopened, it goes on from resume_of_run_id in its session and worktrees; fresh, it starts anew on its prompt, which opens with what that run reported, then the owner's messages of its inbox; null for any other run"
             },
             "lost_attempt": {
               "anyOf": [
@@ -200174,6 +200395,27 @@
             "added_at"
           ],
           "title": "TrustedSigner"
+        },
+        "TurnRetry": {
+          "properties": {
+            "run_id": {
+              "type": "integer",
+              "title": "Run Id",
+              "description": "the run that takes the message now"
+            },
+            "of_run_id": {
+              "type": "integer",
+              "title": "Of Run Id",
+              "description": "the run whose turn failed"
+            }
+          },
+          "type": "object",
+          "required": [
+            "run_id",
+            "of_run_id"
+          ],
+          "title": "TurnRetry",
+          "description": "A turn of an agent that failed, run again on the message that woke it (``chats.service.retries``)."
         },
         "Undismissed": {
           "properties": {

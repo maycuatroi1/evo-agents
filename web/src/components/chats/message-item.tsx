@@ -160,7 +160,7 @@ export function MessageItem(props: Props) {
       >
         <span className="w-8 shrink-0" aria-hidden="true" />
         <div id={`${id}-head`} className="min-w-0 flex-1">
-          <TurnEnd turn={ended} project={projectOf(ended.handle)} />
+          <TurnEnd turn={ended} project={projectOf(ended.handle)} chatId={message.chat_id} />
         </div>
       </li>
     );

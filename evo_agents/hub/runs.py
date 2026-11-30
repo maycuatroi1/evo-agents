@@ -366,6 +366,19 @@ CLOCK_STATES = ("leased", "running", "interactive", "verifying")
 TAKEOVER_STATES = ("leased", "running")  # the owner may ask for a takeover while the agent is not driven by a person
 HANDBACK_STATES = ("interactive",)  # and for a handback while it is
 MESSAGE_STATES = ("queued", *HELD_STATES)  # a message waits in the inbox only while an agent may still read it
+# A message to a plan, step or author run that ended done or failed queues its follow-up, a run that goes on from it
+# (resume_of_run_id, ``server.runs.service.follow_ups``); one that failed before its agent started (PREFLIGHT_CAUSES)
+# has nothing to go on from, and is refused. The follow-up is 'reopened' on the old run's worker, in its session and
+# worktrees, while that worker keeps them (KEEP_WORKTREES of ``worker.daemon_cleanup``); else 'fresh', on any fitting
+# worker with the old run's summary and evidence. A reopened one whose worker stays offline FOLLOW_UP_OFFLINE past
+# its queueing goes fresh (``run_reaper``).
+FOLLOW_UP_KINDS = ("plan", "step", "author")
+FOLLOW_UP_STATES = ("done", "failed")
+FollowUp = Literal["reopened", "fresh"]
+FOLLOW_UPS: tuple[str, ...] = get_args(FollowUp)
+FollowUpOutcome = Literal["reopened", "fresh", "refused"]
+FOLLOW_UP_KEEP = timedelta(days=7)
+FOLLOW_UP_OFFLINE = timedelta(minutes=30)
 ACTORS = ("worker", "owner", "reaper")
 
 _W, _O, _R = frozenset({"worker"}), frozenset({"owner"}), frozenset({"reaper"})

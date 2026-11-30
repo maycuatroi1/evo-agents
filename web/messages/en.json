@@ -4711,7 +4711,10 @@
         "pruned": "The log of this run was pruned",
         "traceFailed": "The activity could not load",
         "traceEmpty": "No tool call yet",
-        "traceLoading": "Loading the activity"
+        "traceLoading": "Loading the activity",
+        "retry": "Retry turn",
+        "retried": "Retried",
+        "retryLabel": "Retry turn of run #{id} on the same message"
       }
     },
     "answer": {
@@ -7143,6 +7146,24 @@
           "openStep": "Step page",
           "openLive": "Open in Live"
         }
+      },
+      "followUp": {
+        "label": "Send follow-up",
+        "placeholder": "Ask for a change to what this run did. A follow-up run picks it up.",
+        "hint": "The run ended: a message queues a follow-up run, in its session on the same worker while it keeps the worktree, else fresh with this run's evidence.",
+        "send": "Send follow-up",
+        "sending": "Sending…",
+        "sent": "Sent. A follow-up run is queued.",
+        "sentReopened": "Run #{id} reopened in its session on {worker}.",
+        "sentFresh": "Run #{id} started fresh: {reason}",
+        "blank": "Type a message first.",
+        "long": "A message is at most {max} bytes of UTF-8. Shorten it.",
+        "bytes": "{count} of {max} bytes",
+        "conflict": "The run takes no follow-up now: another run of its plan or step is active, or a run goes on from it already.",
+        "linesLabel": "Follow-ups",
+        "sentTo": "Sent follow-up to run #{id}",
+        "ofRunReopened": "Follow-up of run #{id}, in its session",
+        "ofRunFresh": "Follow-up of run #{id}, started fresh"
       }
     },
     "diff": {
@@ -7187,7 +7208,10 @@
       "unreadable": {
         "title": "The diff could not be read",
         "description": "The blob store did not answer the web's request. Download the diff instead, or reload the page later."
-      }
+      },
+      "quoteLine": "Put line {line} of {path} into the message",
+      "composerLabel": "Message about this diff",
+      "composerHint": "Click a line number to put File: path, Line: N into the message."
     },
     "toast": {
       "dispatched": "{count, plural, one {Run {ids} dispatched} other {# runs dispatched: {ids}}}",

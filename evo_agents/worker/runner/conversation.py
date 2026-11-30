@@ -69,6 +69,17 @@ RESUME_PROMPT = (
     "plan from where you stopped: read the plan as the hub holds it now with `evo-agents worker plan` first."
 )
 
+# And when the owner sent a message to a run that ended done or failed, and its follow-up is reopened: it goes on as a
+# new run on the same worker, in that run's session and worktrees (``runs.FOLLOW_UP_KINDS``); the message follows.
+FOLLOW_UP_PROMPT = (
+    "Run #{old} ended, and its owner sent it a follow-up: the work goes on now as run #{id}, in the same session and "
+    "the same worktrees; EVO_RUN_ID names the new run, and the commands of `evo-agents worker` use it. Do what the "
+    "owner's message below asks. Read the plan as the hub holds it now with `evo-agents worker plan` first: the steps "
+    "it holds as done stay done."
+)
+# And when that follow-up is fresh: a new session and new worktrees, whose prompt opens with what the old run reported.
+FOLLOW_UP_MESSAGE = "The owner's follow-up message:"
+
 
 # And when the attempt before this one was lost and this one goes on in its session and worktrees, on the same worker.
 LOST_PROMPT = (
@@ -145,6 +156,10 @@ class Conversation:
         self.directory = directory
         spec = run.spec
         self.resume_of = int(spec["resume_of_run_id"]) if spec.get("resume_of_run_id") else None
+        # a follow-up of a finished run: reopened goes on from it (resume_of), fresh starts anew with its messages
+        self.follow_up: str | None = spec.get("follow_up") if spec.get("follow_up") in runs.FOLLOW_UPS else None
+        if self.follow_up == "reopened" and self.resume_of is not None:
+            resume_prompt = FOLLOW_UP_PROMPT.replace("{old}", str(self.resume_of))
         self.session_id: str | None = spec.get("session_id") or None
         lost = spec.get("lost_attempt") if isinstance(spec.get("lost_attempt"), dict) else {}
         self.lost_of = int(lost["run_id"]) if lost.get("run_id") else None
@@ -177,6 +192,7 @@ class Conversation:
             self._adopt_decisions(record, old_id)
         directory = Path(record["dir"]) if resumable and record.get("dir") else None
         parked = record is None or record.get("kind") in ("plan", "author") or record.get("state") == "parked"
+        parked = parked and self.follow_up is None  # a follow-up goes on from a run that ended
         before = "parked run" if parked else "run"
         if directory is None or not directory.is_dir():
             run.note(
@@ -199,6 +215,21 @@ class Conversation:
         home.save_run(record)
         names = ", ".join(self.directory.workspaces) or "no repo"
         run.note(f"Goes on from {before} #{old_id} in {directory}, with its worktrees of {names}.")
+
+    async def reattach(self) -> None:
+        """Check each worktree a reopened follow-up adopted out on its branch again: the end of the run it goes on from
+        left them detached at their branch's tip (``RunDirectory.release``). One that cannot be fails the run."""
+        if self.follow_up != "reopened":
+            return
+        for workspace in self.directory.workspaces.values():
+            if workspace.local_branch != workspace.branch:
+                continue
+            refused = await on_branch(workspace.worktree, workspace.branch, workspace.repo)
+            if refused is not None:
+                raise RunFailed(
+                    f"the follow-up cannot go on in the worktrees of run #{self.resume_of}: {refused}; rerun that run "
+                    "instead"
+                )
 
     def _forget_lost_session(self, before: str, old_id: int) -> None:
         """Start a new session when the runtime keeps its sessions in the run's directory and the one of ``old_id`` went
@@ -330,6 +361,8 @@ class Conversation:
         parked one, the owner's messages in that run's session; for one that goes on from a lost attempt
         (``adopt_lost``), ``lost_prompt`` and the owner's messages in the lost attempt's session."""
         run = self.run
+        if self.follow_up == "fresh":
+            return await fresh_follow_up(run, prompt), None
         if self.resume_of is None and not self.goes_on_lost:
             return prompt, None
         messages = await run.inbox.unread()
@@ -509,6 +542,14 @@ class Conversation:
         )
         run.ended = True
         log.info("run parked", extra={"run_id": run.id, "session_id": self.session_id})
+
+
+async def fresh_follow_up(run: Run, prompt: str) -> str:
+    """The prompt of a fresh follow-up's first turn: ``prompt``, which opens with what the run it follows reported (the
+    hub's ``run_specs``), then the owner's messages that queued it."""
+    messages = await run.inbox.unread()
+    said = await run.inbox.take(messages) if messages else ""
+    return runs.clip(prompt + (f"\n\n{FOLLOW_UP_MESSAGE}\n\n{said}" if said else ""), runs.MAX_PROMPT_BYTES)
 
 
 async def on_branch(worktree: Path, branch: str, repo: str) -> str | None:

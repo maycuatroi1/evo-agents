@@ -44,7 +44,7 @@ from evo_agents.worker import gitops, run_kinds
 from evo_agents.worker.checkouts import default_branch_of
 from evo_agents.worker.runner import access, origin, push, venv, verify
 from evo_agents.worker.runner.common import RunFailed, push_cause
-from evo_agents.worker.runner.conversation import on_branch
+from evo_agents.worker.runner.conversation import fresh_follow_up, on_branch
 from evo_agents.worker.runner.kind import RunKind
 from evo_agents.worker.runner.transitions import final_state, start_refs, verify_failure
 
@@ -59,6 +59,14 @@ LOST_PROMPT = (
     "done: before you go on, check the state of the worktree (`git status`, `git diff`, and the commits not pushed "
     "yet), finish or undo an edit left half-written, and run again a command or a verify that did not complete. Then "
     "finish the step as its prompt says."
+)
+
+# And when the owner sent a message to a run of the step that ended, and its follow-up goes on in that run's session.
+FOLLOW_UP_PROMPT = (
+    "Run #{lost} of this step ended, and its owner sent it a follow-up: the step goes on now as run #{id}, in the same "
+    "session and the same worktree; EVO_RUN_ID names the new run, and the commands of `evo-agents worker` use it. Do "
+    "what the owner's message below asks, then finish as the step's prompt says: its verify runs again, and the run "
+    "reports with `evo-agents worker step` as any run of the step. A step the plan holds as done stays done."
 )
 
 
@@ -80,6 +88,14 @@ class StepRun(RunKind):
         self.lost_of = int(lost["run_id"]) if lost.get("run_id") else None
         self.lost_session: str | None = lost.get("session_id") or None
         self.goes_on_lost = False  # adopt_lost took the session and worktree of the lost attempt
+        # A follow-up of a finished run of the step (``runs.FOLLOW_UP_KINDS``): a reopened one goes on in that run's
+        # session and worktree as the next attempt of a lost one does, a fresh one starts anew with the owner's message.
+        follow_up = run.spec.get("follow_up")
+        self.follow_up: str | None = follow_up if follow_up in runs.FOLLOW_UPS else None
+        old_id, session = run.spec.get("resume_of_run_id"), run.spec.get("session_id")
+        self.reopens = self.lost_of is None and self.follow_up == "reopened" and bool(old_id) and bool(session)
+        if self.reopens:
+            self.lost_of, self.lost_session = int(old_id), session  # pyright: ignore[reportArgumentType]
 
     async def steps(self) -> None:
         run, spec = self.run, self.run.spec
@@ -183,12 +199,14 @@ class StepRun(RunKind):
         run, old_id = self.run, self.lost_of
         if old_id is None or not self.lost_session:
             return False
+        how = "whose follow-up it is" if self.reopens else "which the hub lost"
         found = await self._lost_here(cls, checkout, old_id)
         if isinstance(found, str):
             run.note(
-                f"The run does not go on in the session of run #{old_id}, which the hub lost: {found}. The agent starts "
-                "a new session in a new worktree."
+                f"The run does not go on in the session of run #{old_id}, {how}: {found}. The agent starts a new "
+                "session in a new worktree."
             )
+            self.reopens = False
             return False
         record, path = found
         async with run.daemon.repo_lock(checkout):
@@ -211,7 +229,7 @@ class StepRun(RunKind):
         record.update({"resumed_by": run.id, "worktree": None, "local_branch": None, "moved_to": str(path)})
         run.daemon.home.save_run(record)
         run.note(
-            f"Goes on from run #{old_id}, which the hub lost, in its session {self.lost_session} and its worktree "
+            f"Goes on from run #{old_id}, {how}, in its session {self.lost_session} and its worktree "
             f"{path} on {self.local_branch}.",
             worktree=str(path),
         )
@@ -254,17 +272,20 @@ class StepRun(RunKind):
 
     async def run_agent(self, cls) -> None:
         """Run the agent until its last turn is over (``Agent.turns``), on the run's prompt; one that goes on from a
-        lost attempt (``adopt_lost``) on LOST_PROMPT and the owner's messages, in that attempt's session."""
+        lost attempt (``adopt_lost``) on LOST_PROMPT and the owner's messages, in that attempt's session, as a reopened
+        follow-up does on FOLLOW_UP_PROMPT; any other follow-up on the prompt and the owner's message."""
         run = self.run
         prompt, session_id = run.spec["prompt"], None
         if self.goes_on_lost:
             messages = await run.inbox.unread()
             said = await run.inbox.take(messages) if messages else ""
-            opening = LOST_PROMPT.format(id=run.id, lost=self.lost_of)
+            opening = (FOLLOW_UP_PROMPT if self.reopens else LOST_PROMPT).format(id=run.id, lost=self.lost_of)
             prompt, session_id = (
                 runs.clip(opening + ("\n\n" + said if said else ""), runs.MAX_PROMPT_BYTES),
                 self.lost_session,
             )
+        elif self.follow_up is not None:  # fresh, or reopened in a session no longer here: a new one, with the message
+            prompt = await fresh_follow_up(run, prompt)
         run.outcome, _ = await run.agent.turns(cls, prompt, session_id, terminal_first=run.mode == "interactive")
         if not run.outcome.completed:
             raise RunFailed(

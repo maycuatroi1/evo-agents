@@ -11385,6 +11385,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/chats/{chat_id}/runs/{run_id}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Retry Turn
+         * @description Run a turn of an agent that failed or was lost again, on exactly the message that woke it, for the person
+         *     whose message that was (``chats.service.retries``).
+         */
+        post: operations["retry_turn_v1_chats__chat_id__runs__run_id__retry_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/chats/{chat_id}/messages/{message_id}/reactions": {
         parameters: {
             query?: never;
@@ -26295,6 +26316,30 @@ export interface components {
              */
             reason: string;
         };
+        /** FollowUp */
+        FollowUp: {
+            /**
+             * Outcome
+             * @description reopened: the follow-up goes on in the old run's session and worktrees on its worker; fresh: on any fitting worker, in a new session, with the old run's summary and evidence; refused (in the detail of a 409): there is nothing to go on from
+             * @enum {string}
+             */
+            outcome: "reopened" | "fresh" | "refused";
+            /**
+             * Reason
+             * @description why it goes on so, or why not
+             */
+            reason: string;
+            /**
+             * Of Run Id
+             * @description the finished run the message went to
+             */
+            of_run_id: number;
+            /**
+             * Worker
+             * @description the worker a reopened follow-up is pinned to; null otherwise
+             */
+            worker?: string | null;
+        };
         /** Found */
         Found: {
             /**
@@ -32304,7 +32349,7 @@ export interface components {
             id: number;
             /**
              * Run Id
-             * @description the run whose inbox took it: the run messaged, or the run that resumes a parked author run
+             * @description the run whose inbox took it: the run messaged, the run that resumes a parked author run, or the follow-up of a run that ended done or failed
              */
             run_id: number;
             /**
@@ -32331,6 +32376,8 @@ export interface components {
              * @description the files it carries
              */
             attachments?: components["schemas"]["Attachment"][];
+            /** @description how the follow-up a message to a finished run queued goes on; null for any other message */
+            follow_up?: components["schemas"]["FollowUp"] | null;
         };
         /** MessageIn */
         MessageIn: {
@@ -42859,9 +42906,19 @@ export interface components {
             parent_run_id: number | null;
             /**
              * Resume Of Run Id
-             * @description the parked plan run this one goes on from, in its session
+             * @description the run this one goes on from: a parked run it resumes in its session, or a finished run it is the follow-up of
              */
             resume_of_run_id: number | null;
+            /**
+             * Follow Up
+             * @description a follow-up of a finished run (resume_of_run_id): reopened, on its worker in its session and worktrees, or fresh, on any fitting worker in a new session; null for any other run
+             */
+            follow_up?: ("reopened" | "fresh") | null;
+            /**
+             * Follow Up Run Id
+             * @description the latest follow-up a message to this finished run queued; null for none
+             */
+            follow_up_run_id?: number | null;
             /**
              * Spawned By Run Id
              * @description the chat run whose agent asked the agent of this one, of another project (worker agent ask); null for a run no agent asked that way
@@ -44310,7 +44367,7 @@ export interface components {
             parent_run_id: number | null;
             /**
              * Resume Of Run Id
-             * @description the parked plan run this one goes on from: reuse its worktrees and resume its session
+             * @description the parked run, or the finished run of a reopened follow-up, this one goes on from: reuse its worktrees and resume its session
              */
             resume_of_run_id?: number | null;
             /**
@@ -44318,6 +44375,11 @@ export interface components {
              * @description the agent session to resume; null for a new one
              */
             session_id?: string | null;
+            /**
+             * Follow Up
+             * @description a follow-up of a finished run: reopened, it goes on from resume_of_run_id in its session and worktrees; fresh, it starts anew on its prompt, which opens with what that run reported, then the owner's messages of its inbox; null for any other run
+             */
+            follow_up?: ("reopened" | "fresh") | null;
             /** @description a plan run's attempt before this one, which the hub lost on this same worker (it stopped extending the lease), on the same runtime: the worker goes on in its agent's session and worktrees when it still has both, else starts as for any other attempt; null for any other run */
             lost_attempt?: components["schemas"]["LostAttempt"] | null;
             /**
@@ -51392,6 +51454,22 @@ export interface components {
             added_at: string;
             /** Note */
             note?: string | null;
+        };
+        /**
+         * TurnRetry
+         * @description A turn of an agent that failed, run again on the message that woke it (``chats.service.retries``).
+         */
+        TurnRetry: {
+            /**
+             * Run Id
+             * @description the run that takes the message now
+             */
+            run_id: number;
+            /**
+             * Of Run Id
+             * @description the run whose turn failed
+             */
+            of_run_id: number;
         };
         /** Undismissed */
         Undismissed: {
@@ -97398,6 +97476,74 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GroupMessage"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    retry_turn_v1_chats__chat_id__runs__run_id__retry_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chat_id: number;
+                run_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TurnRetry"];
                 };
             };
             /** @description Unauthorized */

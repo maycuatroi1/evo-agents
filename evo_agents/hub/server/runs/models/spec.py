@@ -167,9 +167,17 @@ class RunSpec(BaseModel):
     max_attempts: int
     parent_run_id: int | None
     resume_of_run_id: int | None = Field(
-        None, description="the parked plan run this one goes on from: reuse its worktrees and resume its session"
+        None,
+        description="the parked run, or the finished run of a reopened follow-up, this one goes on from: reuse its "
+        "worktrees and resume its session",
     )
     session_id: str | None = Field(None, description="the agent session to resume; null for a new one")
+    follow_up: runs.FollowUp | None = Field(
+        None,
+        description="a follow-up of a finished run: reopened, it goes on from resume_of_run_id in its session and "
+        "worktrees; fresh, it starts anew on its prompt, which opens with what that run reported, then the owner's "
+        "messages of its inbox; null for any other run",
+    )
     lost_attempt: LostAttempt | None = Field(
         None,
         description="a plan run's attempt before this one, which the hub lost on this same worker (it stopped "

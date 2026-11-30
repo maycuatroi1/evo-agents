@@ -163,6 +163,13 @@ class ChatTurn(BaseModel):
     error: str | None = Field(None, description="why it failed, the first line, clipped; null unless it failed")
 
 
+class TurnRetry(BaseModel):
+    """A turn of an agent that failed, run again on the message that woke it (``chats.service.retries``)."""
+
+    run_id: int = Field(description="the run that takes the message now")
+    of_run_id: int = Field(description="the run whose turn failed")
+
+
 class GroupMessage(BaseModel):
     id: int
     chat_id: int

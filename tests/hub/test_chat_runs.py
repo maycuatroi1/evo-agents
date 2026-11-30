@@ -429,6 +429,27 @@ def test_a_chat_run_that_fails_says_why_in_the_thread_with_a_cross(client, hub, 
     assert rerun.status_code == 409 and "mention its agent in the chat again" in rerun.json()["message"]
 
 
+def test_retry_turn_reruns_the_waking_message(client, hub, hub_db):
+    """Criterion a5 of hub-ideas-from-orca: Retry turn on a failed chat turn runs the agent again on exactly the
+    message that woke it, for that message's author alone, and only while it is the session's latest turn."""
+    worker = chat_worker(client, hub["owner"], "studio")
+    chat = created(client, hub["owner"], people=(OTHER,))
+    mention, spec = started(client, hub, worker, chat)
+    path = f"/v1/chats/{chat['id']}/runs/{spec['id']}/retry"
+    assert client.post(path, headers=hub["owner"]).status_code == 409, "a running turn is not retried"
+    moved(client, worker, spec["id"], "failed", error="the agent stopped", failure_cause="time_cap")
+    assert client.post(path, headers=hub["other"]).status_code == 403
+    retried = client.post(path, headers=hub["owner"])
+    assert retried.status_code == 201, retried.text
+    assert retried.json()["of_run_id"] == spec["id"]
+    again = claim(client, worker)
+    assert again["id"] == retried.json()["run_id"] != spec["id"]
+    assert (again["kind"], again["chat_message_id"]) == ("chat", mention["id"])
+    assert "please fix the flaky wait test" in again["prompt"]
+    # the first turn is no longer the session's latest: a second retry of it is refused
+    assert client.post(path, headers=hub["owner"]).status_code == 409
+
+
 # Replies in the thread
 
 

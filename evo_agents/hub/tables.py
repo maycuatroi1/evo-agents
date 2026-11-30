@@ -503,6 +503,8 @@ runs = Table(
     Column("spend_transcripts", Text),  # a local run's: the transcripts its run_spend was read from (0211)
     Column("priority", Text, nullable=False, server_default="medium"),  # runs.PRIORITIES: the claim's order (0255)
     when("last_event_at"),  # when its worker's last event happened, set by the UPDATE of add_events (0272)
+    # How a follow-up of a finished run goes on from it (resume_of_run_id): runs.FOLLOW_UPS, NULL for any other (0277).
+    Column("follow_up", Text),
     ForeignKeyConstraint(["dispatched_by"], ["users.id"], ondelete="RESTRICT", name="runs_dispatched_by_fkey"),
     ForeignKeyConstraint(["parent_run_id"], ["runs.id"], ondelete="RESTRICT", name="runs_parent_run_id_fkey"),
     ForeignKeyConstraint(["pinned_worker_id"], ["workers.id"], ondelete="RESTRICT", name="runs_pinned_worker_id_fkey"),
@@ -517,6 +519,11 @@ runs = Table(
     ForeignKeyConstraint(["schedule_id"], ["schedules.id"], ondelete="RESTRICT", name="runs_schedule_id_fkey"),
     ForeignKeyConstraint(["worker_id"], ["workers.id"], ondelete="RESTRICT", name="runs_worker_id_fkey"),
     PrimaryKeyConstraint("id", name="runs_pkey"),
+)
+Index(
+    "runs_follow_up_idx",
+    runs.c.resume_of_run_id,
+    postgresql_where=runs.c.follow_up.is_not(None),
 )
 Index(
     "runs_active_step_key",

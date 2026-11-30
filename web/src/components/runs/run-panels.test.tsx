@@ -188,7 +188,7 @@ describe("RunTimeline", () => {
 });
 
 describe("RunNotes", () => {
-  const reader: RunControls = { owner: false, cancel: "none", takeover: "none", handback: "none", approve: false, rerun: false, message: false };
+  const reader: RunControls = { owner: false, cancel: "none", takeover: "none", handback: "none", approve: false, rerun: false, message: false, followUp: false };
   const retry = {
     ...run,
     id: 13,

@@ -86,7 +86,8 @@ class AuthorRun(RunKind):
         repos = [entry for entry in spec.get("repos") or [] if isinstance(entry, dict)]
         names = ", ".join(str(entry.get("repo")) for entry in repos) or "no repo"
         resume_of = self.conversation.resume_of
-        resumes = f", going on from parked run #{resume_of}" if resume_of else ""
+        before = "run" if self.conversation.follow_up else "parked run"
+        resumes = f", going on from {before} #{resume_of}" if resume_of else ""
         run.note(
             f"Run #{run.id} claimed by worker {run.daemon.config.name}: an author run of project {run.project} over "
             f"{names}, {run.runtime}, timeout {run.timeout_s // 60} min of agent time{resumes}. It reads only: "
@@ -101,6 +102,7 @@ class AuthorRun(RunKind):
             raise RunFailed("the author run names no repo, not even the project's harness")
         if resume_of is not None:  # the parked run's directory, worktrees and skills, when they are still here
             self.conversation.adopt()
+            await self.conversation.reattach()
         else:  # the next attempt of a run the hub lost here goes on in its session, worktrees and skills
             await self.conversation.adopt_lost(cls)
         bundles = await self.fetch_skills() if self.directory.path is None else []

@@ -324,6 +324,8 @@ async def run_spec(conn: AsyncConnection, run_id: int, features: tuple[str, ...]
     from evo_agents.hub.server.context_answers import with_answers
     from evo_agents.hub.server.memories.service.upkeep import with_index  # it reads memories through their package
 
+    if view.follow_up == "fresh" and view.resume_of_run_id is not None:
+        prompt = await _follow_up_brief(conn, view.resume_of_run_id) + "\n\n" + prompt
     if view.kind != "command":  # a command run has no agent to read a prompt
         prompt = await with_answers(
             conn, run_id, prompt
@@ -343,8 +345,10 @@ async def run_spec(conn: AsyncConnection, run_id: int, features: tuple[str, ...]
             attempt=view.attempt,
             max_attempts=view.max_attempts,
             parent_run_id=view.parent_run_id,
-            resume_of_run_id=view.resume_of_run_id,
+            # a fresh follow-up adopts nothing of the run it follows: its worker may never have run it
+            resume_of_run_id=None if view.follow_up == "fresh" else view.resume_of_run_id,
             session_id=view.session_id,
+            follow_up=view.follow_up,
             lost_attempt=await _lost_attempt(conn, view),
             runtime=view.runtime,
             model=view.model,
@@ -417,6 +421,30 @@ async def _curator_spec(conn: AsyncConnection, project_id: int, view: Run) -> Cu
     if found is not None and view.kind == "history":
         found.update(await history_claim(conn, view.id))
     return None if found is None else CuratorSpec(**found)
+
+
+FOLLOW_UP_EVIDENCE_CHARS = 6000  # of the evidence of the run a fresh follow-up goes on from, in its prompt
+
+
+async def _follow_up_brief(conn: AsyncConnection, old_id: int) -> str:
+    """What the prompt of a fresh follow-up opens with: how run ``old_id``, which it goes on from, ended, its commit
+    and the summary and evidence it reported; the owner's message comes after the prompt (the worker's
+    ``conversation.fresh_follow_up``)."""
+    r = tables.runs
+    query = select(r.c.state, r.c.error, r.c.commit_sha, r.c.branch, r.c.evidence).where(r.c.id == old_id)
+    old = (await conn.execute(query)).one()
+    lines = [
+        f"This run is a follow-up of run #{old_id}, which ended {old.state}: its owner sent it a message after it "
+        "ended. It goes on in a new session and new worktrees, from the branches as that run left them on origin. Do "
+        "what the owner's message at the end asks; the steps the plan holds as done stay done."
+    ]
+    if old.error:
+        lines.append(f"Why run #{old_id} failed: {runs.clip(old.error, 1000)}")
+    if old.commit_sha:
+        lines.append(f"Its last commit: {old.commit_sha}" + (f" on {old.branch}" if old.branch else ""))
+    if old.evidence:
+        lines.append(f"What run #{old_id} reported:\n\n{runs.clip(old.evidence, FOLLOW_UP_EVIDENCE_CHARS)}")
+    return "\n\n".join(lines)
 
 
 LOST_KINDS = ("plan", "chat", "author", "step")  # the kinds whose next attempt goes on in a lost one's session

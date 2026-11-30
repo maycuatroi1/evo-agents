@@ -21,11 +21,11 @@ from evo_agents.hub.server.chats.models.messages import (
     ChatReadIn,
     MessageId,
 )
-from evo_agents.hub.server.chats.models.views import Chat, ChatPage, ChatSummary, GroupMessage
+from evo_agents.hub.server.chats.models.views import Chat, ChatPage, ChatSummary, GroupMessage, TurnRetry
 from evo_agents.hub.server.chats.service import chats as service
-from evo_agents.hub.server.chats.service import summaries
+from evo_agents.hub.server.chats.service import retries, summaries
 from evo_agents.hub.server.errors import ErrorBody
-from evo_agents.hub.server.runs.models import MAX_ID
+from evo_agents.hub.server.runs.models import MAX_ID, RunId
 from evo_agents.hub.server.security import CurrentUser
 
 log = logging.getLogger(__name__)
@@ -77,6 +77,15 @@ async def send_message(request: Request, chat_id: ChatId, body: ChatMessageIn, u
     """Send a message to the chat, in the thread of ``reply_to`` when given."""
     view = await service.send_message(request.app.state.engine, user, chat_id, body)
     log.info("chat message sent", extra={"chat_id": chat_id, "message_id": view.id, "mentions": len(view.mentions)})
+    return view
+
+
+@router.post("/{chat_id}/runs/{run_id}/retry", status_code=201, response_model=TurnRetry, responses=REFUSALS)
+async def retry_turn(request: Request, chat_id: ChatId, run_id: RunId, user: CurrentUser) -> TurnRetry:
+    """Run a turn of an agent that failed or was lost again, on exactly the message that woke it, for the person
+    whose message that was (``chats.service.retries``)."""
+    view = await retries.retry_turn(request.app.state.engine, user, chat_id, run_id)
+    log.info("chat turn retried", extra={"chat_id": chat_id, "run_id": view.run_id, "of_run_id": run_id})
     return view
 
 

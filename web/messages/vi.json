@@ -4711,7 +4711,10 @@
         "pruned": "Log của run này đã bị dọn",
         "traceFailed": "Không tải được hoạt động",
         "traceEmpty": "Chưa có lệnh gọi công cụ nào",
-        "traceLoading": "Đang tải hoạt động"
+        "traceLoading": "Đang tải hoạt động",
+        "retry": "Chạy lại lượt",
+        "retried": "Đã chạy lại",
+        "retryLabel": "Chạy lại lượt của run #{id} trên cùng tin nhắn"
       }
     },
     "answer": {
@@ -7143,6 +7146,24 @@
           "openStep": "Trang của bước",
           "openLive": "Mở trong Trực tiếp"
         }
+      },
+      "followUp": {
+        "label": "Gửi follow-up",
+        "placeholder": "Yêu cầu sửa điều run này đã làm. Một run follow-up sẽ nhận nó.",
+        "hint": "Run đã kết thúc: tin nhắn tạo một run follow-up, trong session cũ trên cùng worker khi worker còn giữ worktree, nếu không thì chạy mới với evidence của run này.",
+        "send": "Gửi follow-up",
+        "sending": "Đang gửi…",
+        "sent": "Đã gửi. Một run follow-up đang chờ.",
+        "sentReopened": "Run #{id} mở lại trong session cũ trên {worker}.",
+        "sentFresh": "Run #{id} chạy mới: {reason}",
+        "blank": "Hãy gõ tin nhắn trước.",
+        "long": "Tin nhắn tối đa {max} byte UTF-8. Hãy rút ngắn.",
+        "bytes": "{count} trên {max} byte",
+        "conflict": "Run không nhận follow-up lúc này: một run khác của plan hoặc step đang chạy, hoặc đã có run nối tiếp nó.",
+        "linesLabel": "Follow-up",
+        "sentTo": "Đã gửi follow-up tới run #{id}",
+        "ofRunReopened": "Follow-up của run #{id}, trong session cũ",
+        "ofRunFresh": "Follow-up của run #{id}, chạy mới"
       }
     },
     "diff": {
@@ -7187,7 +7208,10 @@
       "unreadable": {
         "title": "Không đọc được diff",
         "description": "Blob store không trả lời yêu cầu của web. Hãy tải diff về, hoặc tải lại trang sau."
-      }
+      },
+      "quoteLine": "Đưa dòng {line} của {path} vào tin nhắn",
+      "composerLabel": "Tin nhắn về diff này",
+      "composerHint": "Bấm số dòng để đưa File: path, Line: N vào tin nhắn."
     },
     "toast": {
       "dispatched": "{count, plural, =1 {Đã dispatch run {ids}} other {Đã dispatch # run: {ids}}}",

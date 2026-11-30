@@ -18,6 +18,8 @@ import { cn } from "@/lib/utils";
 
 import { type DiffFile, type DiffHunk, type DiffLine, fileAnchor, MAX_DIFF_LINES, type ParsedDiff } from "./diff-model";
 import { useRunFailure } from "./hooks";
+import { ComposerInsertProvider } from "./composer-insert";
+import { DiffComposer, LineNumber } from "./diff-composer";
 import { type Run, runDiffLink, runHref, runQuery } from "./queries";
 
 /** What the server found of the run's diff (page.tsx of the diff route). */
@@ -75,8 +77,8 @@ function Hunk({ hunk, index, path }: { hunk: DiffHunk; index: number; path: stri
         <tbody>
           {hunk.lines.map((line, row) => (
             <tr key={row} className={ROW_TONE[line.kind]} data-kind={line.kind} data-testid="diff-line">
-              <td className={NUMBER}>{line.old ?? ""}</td>
-              <td className={cn(NUMBER, "border-r")}>{line.new ?? ""}</td>
+              {line.kind === "removed" ? <LineNumber path={path} line={line.old} className={NUMBER} /> : <td className={NUMBER}>{line.old ?? ""}</td>}
+              <LineNumber path={path} line={line.new} className={cn(NUMBER, "border-r")} />
               <td className={cn(CODE, line.kind === "note" && "text-muted-foreground italic")}>
                 {line.kind === "added" || line.kind === "removed" ? (
                   <span className="sr-only">{line.kind === "added" ? t("added") : t("removed")} </span>
@@ -261,7 +263,8 @@ export function RunDiff({ project, runId, initialError, diff }: { project: strin
     return <NotFoundState title={tDetail("notFoundTitle", { id: runId })} description={tDetail("notFoundDescription")} />;
   }
   return (
-    <QueryView state={state} loading={<PageSkeleton />}>
+    <ComposerInsertProvider>
+      <QueryView state={state} loading={<PageSkeleton />}>
       {(run) => (
         <div className="flex flex-col gap-6" data-testid="run-diff" data-run-id={run.id}>
           <PageHeader
@@ -293,8 +296,10 @@ export function RunDiff({ project, runId, initialError, diff }: { project: strin
             }
           />
           <DiffBody run={run} diff={diff} />
+          <DiffComposer run={run} />
         </div>
       )}
-    </QueryView>
+      </QueryView>
+    </ComposerInsertProvider>
   );
 }

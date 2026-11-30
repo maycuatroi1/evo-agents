@@ -30,6 +30,8 @@ RUN_KEYS = (
     "max_attempts",
     "parent_run_id",
     "resume_of_run_id",
+    "follow_up",
+    "follow_up_run_id",
     "state",
     "lease_expires_at",
     "session_id",

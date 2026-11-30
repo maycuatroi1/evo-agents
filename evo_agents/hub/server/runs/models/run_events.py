@@ -81,10 +81,31 @@ class MessageIn(BaseModel):
         return self
 
 
+@dataclass
+class FollowUpRefused:
+    """A refusal of a follow-up of a finished run: the route answers it 409 with this message, and a detail whose
+    follow_up is refused, with the reason."""
+
+    message: str
+    reason: str
+
+
+class FollowUp(BaseModel):
+    outcome: runs.FollowUpOutcome = Field(
+        description="reopened: the follow-up goes on in the old run's session and worktrees on its worker; fresh: on "
+        "any fitting worker, in a new session, with the old run's summary and evidence; refused (in the detail of a "
+        "409): there is nothing to go on from"
+    )
+    reason: str = Field(description="why it goes on so, or why not")
+    of_run_id: int = Field(description="the finished run the message went to")
+    worker: str | None = Field(None, description="the worker a reopened follow-up is pinned to; null otherwise")
+
+
 class Message(BaseModel):
     id: int
     run_id: int = Field(
-        description="the run whose inbox took it: the run messaged, or the run that resumes a parked author run"
+        description="the run whose inbox took it: the run messaged, the run that resumes a parked author run, or the "
+        "follow-up of a run that ended done or failed"
     )
     seq: int = Field(description="its user_message event in the run's log")
     text: str
@@ -92,6 +113,9 @@ class Message(BaseModel):
     created_at: datetime
     delivered_at: datetime | None = Field(description="when the worker took it for the agent")
     attachments: list[Attachment] = Field(default_factory=list, description="the files it carries")
+    follow_up: FollowUp | None = Field(
+        None, description="how the follow-up a message to a finished run queued goes on; null for any other message"
+    )
 
 
 class InboxAck(BaseModel):

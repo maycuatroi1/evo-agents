@@ -12,6 +12,7 @@ import { usePageVisible } from "@/hooks/use-page-visible";
 import type { ChatProgress } from "@/lib/chats";
 import { cn } from "@/lib/utils";
 
+import { RetryTurn } from "./retry-turn";
 import { type ChatTurn, type Clock, turnClock, turnLength, turnStart } from "./turn-model";
 
 const AGENT = (chunks: ReactNode) => <span className="rounded-xs bg-brand/10 px-0.5 font-medium text-brand">{chunks}</span>;
@@ -109,7 +110,7 @@ export function WorkingLine({ item, project }: { item: ChatProgress; project: st
  * compact line, "@reviewer failed after 40s: Rate limit", with the run's Activity. The bridges and Telegram carry the
  * message's own text.
  */
-export function TurnEnd({ turn, project }: { turn: ChatTurn; project: string | null }) {
+export function TurnEnd({ turn, project, chatId = null }: { turn: ChatTurn; project: string | null; chatId?: number | null }) {
   const t = useTranslations("chats.message.turn");
   const clockText = useClockText();
   const length = turnLength(turn);
@@ -123,6 +124,7 @@ export function TurnEnd({ turn, project }: { turn: ChatTurn; project: string | n
         <span className="min-w-0 [overflow-wrap:anywhere]">{t.rich(key, { handle: turn.handle, after, error: turn.error ?? "", agent: AGENT })}</span>
       </p>
       <TraceToggle project={project} runId={turn.run_id} active={false} />
+      {chatId !== null && (turn.state === "failed" || turn.state === "lost") ? <RetryTurn chatId={chatId} runId={turn.run_id} /> : null}
     </div>
   );
 }

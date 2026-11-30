@@ -118,6 +118,15 @@ export async function sendAnswerPrompt(api: ApiClient, id: number, output: numbe
   return call(api.POST("/v1/chats/{chat_id}/messages", { params: { path: { chat_id: id } }, body: { body, from_answer: output }, headers }));
 }
 
+/**
+ * Retry turn: run the failed or lost turn of chat run `run` again on exactly the message that woke it (POST
+ * /v1/chats/{chat_id}/runs/{run_id}/retry). Only the person whose message woke it may; the hub answers why not.
+ */
+export async function retryChatTurn(api: ApiClient, id: number, run: number): Promise<{ run_id: number; of_run_id: number }> {
+  const headers = await csrfHeaders(api);
+  return call(api.POST("/v1/chats/{chat_id}/runs/{run_id}/retry", { params: { path: { chat_id: id, run_id: run } }, headers }));
+}
+
 /** Put the visitor's emoji on a message, or take it off. */
 export async function toggleReaction(api: ApiClient, id: number, message: number, emoji: string, on: boolean): Promise<GroupMessage> {
   const headers = await csrfHeaders(api);

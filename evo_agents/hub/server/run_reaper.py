@@ -371,6 +371,10 @@ async def recover_runs(
 
     await system_seed.seed_pass(engine)  # a project with no system gets its default orchestrator system, once
     await ops_queue.ops_pass(engine)  # the operations events of each project with ops on, gathered by cause
+    from evo_agents.hub.server.runs.service import follow_ups  # it moves runs through this package
+
+    async with engine.begin() as conn:  # before the pass below: a follow-up pinned to a revoked worker goes fresh
+        await follow_ups.send_stranded_fresh(conn, batch)
     async with engine.begin() as conn:
         unclaimable = (
             select(r.c.id, w.c.name)
