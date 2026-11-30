@@ -11,7 +11,10 @@ slower. After a failure the process leaves Redis alone for BREAK_SECONDS rather 
 What a value depends on is said once per area, by the tables it is read from (``watch``). A write to one of them
 through any engine of the process (an INSERT, UPDATE or DELETE, also one inside a CTE, and a DELETE of a table whose
 rows the database removes or changes with them, by ON DELETE CASCADE or SET NULL) drops the area's values once the
-transaction commits: in the writing process at the commit, and in every api process by a wake-up on CHANNEL
+transaction commits. An area may watch a table by the columns it reads of it instead, and leave its inserts out when it
+reads only rows that exist before anyone can ask for them: an UPDATE then drops it only when it sets one of those
+columns (or columns nobody can tell), an INSERT, inserts left out, only when it is an upsert, a DELETE always. The
+values are dropped in the writing process at the commit, and in every api process by a wake-up on CHANNEL
 (``evo_agents.hub.wake``, through Postgres's NOTIFY or the event bus) that the process's listener
 (``server.listen.Listener``) hands to ``Cache.heard``. Each value carries the generations it was read under, the
 whole cache's (its epoch), its namespace's and its area's; a drop bumps them, so a value read before a write and kept
@@ -81,17 +84,40 @@ def area_of(key: str) -> str:
 
 # What writes drop
 
-_WATCHED: dict[str, set[str]] = {}  # table name -> the areas read from it
+_WATCHED: dict[str, dict[str, Rule]] = {}  # table name -> the areas read from it, each with what of it they read
 _CASCADED: dict[str, set[str]] | None = None  # table name -> the areas a DELETE of its rows reaches
 _TOUCHED = "hub_cache_touched"  # the connection's info: the areas its open transaction wrote
 _caches: weakref.WeakSet[Cache] = weakref.WeakSet()
 
 
-def watch(area: str, *tables) -> None:
-    """Drop the values of ``area`` whenever a transaction that wrote one of ``tables`` commits."""
+class Rule:
+    """What an area reads of a table: ``columns`` (None for every one) and whether a row inserted can change it."""
+
+    __slots__ = ("columns", "inserts")
+
+    def __init__(self, columns: frozenset[str] | None, inserts: bool):
+        self.columns, self.inserts = columns, inserts
+
+    def merged(self, other: Rule) -> Rule:
+        if self.columns is None or other.columns is None:
+            return Rule(None, self.inserts or other.inserts)
+        return Rule(self.columns | other.columns, self.inserts or other.inserts)
+
+
+def watch(area: str, *watched, inserts: bool = True) -> None:
+    """Drop the values of ``area`` whenever a transaction that wrote one of ``watched`` commits: a table (any write
+    of it), or a column of a table (an UPDATE that sets it, and any INSERT or DELETE of the table). With ``inserts``
+    False an INSERT of these tables drops nothing, an upsert excepted: for an area that reads rows by keys a reader
+    holds only once the rows exist."""
     global _CASCADED
-    for table in tables:
-        _WATCHED.setdefault(table.name, set()).add(area)
+    from sqlalchemy import Table
+
+    for item in watched:
+        column = not isinstance(item, Table)
+        table = item.table if column else item
+        rule = Rule(frozenset({item.name}) if column else None, inserts)
+        rules = _WATCHED.setdefault(table.name, {})
+        rules[area] = rules[area].merged(rule) if area in rules else rule
     _CASCADED = None
     _listen()
 
@@ -116,7 +142,7 @@ def _cascaded() -> dict[str, set[str]]:
                 if child not in seen:
                     seen.add(child)
                     todo.append(child)
-        areas = set().union(*(_WATCHED.get(name, set()) for name in seen))
+        areas = set().union(*(_WATCHED.get(name, {}) for name in seen))
         if areas:
             out[start] = areas
     _CASCADED = out
@@ -142,21 +168,35 @@ def _table_name(target) -> str | None:
 
 def _written(statement, compiled) -> set[str]:
     """The areas ``statement`` (with its CTEs, as compiled) may change."""
-    from sqlalchemy.sql.dml import Delete, UpdateBase
+    from sqlalchemy.sql.dml import Delete, Insert, UpdateBase
 
-    writes = [statement] if isinstance(statement, UpdateBase) else []
+    writes = [(statement, compiled)] if isinstance(statement, UpdateBase) else []
     for cte in getattr(compiled, "ctes", None) or ():
         if isinstance(getattr(cte, "element", None), UpdateBase):
-            writes.append(cte.element)
+            writes.append((cte.element, None))
     areas: set[str] = set()
-    for write in writes:
+    for write, compiled_as in writes:
         name = _table_name(write.table)
         if name is None:
             continue
-        areas |= _WATCHED.get(name, set())
+        rules = _WATCHED.get(name, {})
         if isinstance(write, Delete):
-            areas |= _cascaded().get(name, set())
+            areas |= set(rules) | _cascaded().get(name, set())
+        elif isinstance(write, Insert):
+            upsert = getattr(write, "_post_values_clause", None) is not None
+            areas |= {area for area, rule in rules.items() if rule.inserts or upsert}
+        else:
+            set_ = _set_columns(write, compiled_as)
+            areas |= {area for area, rule in rules.items() if rule.columns is None or not set_ or rule.columns & set_}
     return areas
+
+
+def _set_columns(update, compiled) -> set[str]:
+    """The names of the columns ``update`` sets, by its values and the parameters it was compiled for; empty when it
+    names none, which a caller takes as any."""
+    keys = list(getattr(update, "_values", None) or ())
+    keys += list(getattr(compiled, "column_keys", None) or ()) if compiled is not None else []
+    return {key if isinstance(key, str) else getattr(key, "name", None) or getattr(key, "key", "") for key in keys}
 
 
 def _executed(conn, clauseelement, multiparams, params, execution_options, result) -> None:

@@ -27,7 +27,7 @@ from dataclasses import dataclass, field, replace
 from types import MappingProxyType
 
 from evo_agents.kg import settings as kg_settings
-from evo_agents.kg import snapshot_csr, snapshot_masks, snapshot_text
+from evo_agents.kg import snapshot_csr, snapshot_masks, snapshot_text, snapshot_walk
 from evo_agents.kg.graph_model import (
     Clusters,
     guards_text,
@@ -59,11 +59,11 @@ def _node_dict(row) -> dict:
         "id": row[0],
         "kind": row[1],
         "name": row[2],
-        "props": json.loads(row[3] or "{}"),
+        "props": _props(row[3]),
         "status": row[4],
         "conf": row[5],
         "label": (row[6], row[7], row[8], stored_audience(row[10])),
-        "aliases": json.loads(row[9] or "[]"),
+        "aliases": json.loads(row[9]) if row[9] and row[9] != "[]" else [],
         **_guarded(row, 11),
     }
 
@@ -75,12 +75,17 @@ def _edge_dict(row) -> dict:
         "src": row[1],
         "rel": row[2],
         "dst": row[3],
-        "props": json.loads(row[4] or "{}"),
+        "props": _props(row[4]),
         "status": row[5],
         "conf": row[6],
         "label": (row[7], row[8], row[9], stored_audience(row[10])),
         **_guarded(row, 11),
     }
+
+
+def _props(text) -> dict:
+    """The props a row holds as JSON text: an empty one, the most common, without parsing it."""
+    return json.loads(text) if text and text != "{}" else {}
 
 
 def _guarded(row, i: int) -> dict:
@@ -114,11 +119,18 @@ class Shared:
         return self._texts.setdefault(value, value) if type(value) is str else value
 
     def label(self, label):
+        if len(label) == 4:  # a label as rows hold it, its parts and their types one flat key
+            a, b, c, d = label
+            return self._labels.setdefault((a, b, c, d, type(a), type(b), type(c), type(d)), label)
         return self._labels.setdefault((label, tuple(map(type, label))), label)
 
     def edge(self, e: dict) -> dict:
-        for key in ("src", "rel", "dst", "status"):
-            e[key] = self.text(e[key])
+        shared = self._texts.setdefault
+        src, rel, dst, status = e["src"], e["rel"], e["dst"], e["status"]
+        e["src"] = shared(src, src) if type(src) is str else src
+        e["rel"] = shared(rel, rel) if type(rel) is str else rel
+        e["dst"] = shared(dst, dst) if type(dst) is str else dst
+        e["status"] = shared(status, status) if type(status) is str else status
         e["label"] = self.label(e["label"])
         return e
 
@@ -292,7 +304,7 @@ class Snapshot:
     src: array
     dst: array
     partitions: MappingProxyType
-    names: MappingProxyType  # a node's name, id or alias: the numbers of the nodes it names
+    names: MappingProxyType  # a node's name, id or alias: the ids of the nodes it names, ascending
     text: snapshot_text.TextIndex
     vectors: snapshot_text.Vectors | None = None
     build: int = 0
@@ -316,6 +328,8 @@ class Snapshot:
     item_counts: tuple[tuple, ...] = ()  # (source, audience, count) of single-audience items for seen
     mixed_items: tuple[tuple, ...] = ()  # (source, audiences) of multi-audience items for seen
     audience_sources: frozenset[str] = frozenset()  # sources with at least one unit carrying an audience
+    # the arrays of the walk (``snapshot_walk``), made with it and carried through a delta; None without numpy
+    walk: snapshot_walk.WalkGraph | None = field(default=None, compare=False, repr=False)
 
     def __del__(self) -> None:
         let_go(self)  # in the api, freed a part at a time in a thread of its own (``pacing.free_aside``)
@@ -381,6 +395,7 @@ class Snapshot:
                 audience = audience_join(audience, label[3])
             top = ((max((x[0] for x in labels), default=0), max((x[1] for x in labels), default=0)), audience)
         node_counts, edge_counts, shape = _graph_counts(read, held, src, dst)
+        partitions = partitions_of(len(ids), src, dst, groups)
         snap = cls(
             content_hash=content_hash,
             ids=ids,
@@ -389,8 +404,8 @@ class Snapshot:
             edges=tuple(held),
             src=src,
             dst=dst,
-            partitions=partitions_of(len(ids), src, dst, groups),
-            names=MappingProxyType({k: tuple(sorted(v)) for k, v in paced(names.items())}),
+            partitions=partitions,
+            names=MappingProxyType({k: tuple(ids[i] for i in sorted(v)) for k, v in paced(names.items())}),
             aliases=MappingProxyType({alias: ids[i] for alias, i in paced(aliased.items())}),
             text=text,
             vectors=vectors,
@@ -400,6 +415,7 @@ class Snapshot:
             node_counts=node_counts,
             edge_counts=edge_counts,
             shape=shape,
+            walk=snapshot_walk.build(read, held, src, dst, partitions),
         )
         snapshot_masks.of(snap)  # its policies compiled with it, not at its first read
         return snap
@@ -540,11 +556,12 @@ class SnapshotView:
     def exact(self, query: str, *, limit: int = 50, kinds=()) -> list[str]:
         """Live nodes the reader sees whose id, alias or name is ``query``, by id."""
         wanted, sees, policy = set(kinds or ()), self.sight.sees, self.sight.policies.node
-        found = sorted(
-            self.snap.ids[i]
-            for i in self.snap.names.get(query, ())
-            if sees[policy[i]] and (not wanted or self.snap.nodes[i]["kind"] in wanted)
-        )
+        index, nodes = self.snap.index, self.snap.nodes
+        found = [
+            nid
+            for nid in self.snap.names.get(query, ())
+            if sees[policy[index[nid]]] and (not wanted or nodes[index[nid]]["kind"] in wanted)
+        ]
         return found[:limit]
 
     def deprecated(self, ids) -> set[str]:

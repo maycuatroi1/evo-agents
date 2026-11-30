@@ -39,7 +39,7 @@ from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 from starlette.requests import Request
 
-from evo_agents.hub import features, tables
+from evo_agents.hub import cache, features, tables
 from evo_agents.hub.feature_rule import feature_on  # noqa: F401 (where the jobs read it, as before)
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.base.models import StrictModel
@@ -53,6 +53,12 @@ log = logging.getLogger(__name__)
 BRANDING, FEATURES = KINDS
 MAX_FIELDS = 50  # fields one write sets or unsets
 ACTIONS = {BRANDING: audit.SETTINGS_BRANDING, FEATURES: audit.SETTINGS_FEATURES}
+# what FeatureGate keeps of ``feature_values`` in the api process's memory (``app.state.held_reads``) for a request of
+# a feature that is on: dropped by a write of the tables its query reads, once the transaction commits, here and in
+# every api process, and kept FEATURES_TTL seconds at most whatever happens
+AREA_FEATURES = "features"
+FEATURES_TTL = 10.0
+cache.watch(AREA_FEATURES, tables.hub_settings, tables.projects)
 
 # What is wrong with a write: given the fields it sets and the values the layer would have after it, each problem.
 Check = Callable[[dict, dict], list[str]]
@@ -357,6 +363,9 @@ class FeatureGate:
             return
         request = Request(scope)
         try:
+            if await _held_on(request.app.state, *found):  # the request of nearly every call: no transaction
+                await self.app(scope, receive, send)
+                return
             async with request.app.state.engine.begin() as conn:
                 message = await refusal(conn, user, *found)
         except (psycopg.OperationalError, sa_exc.OperationalError, OSError) as exc:
@@ -368,3 +377,19 @@ class FeatureGate:
             await self.app(scope, receive, send)
             return
         await error_response(request, status, message)(scope, receive, send)
+
+
+async def _held_on(state, feature: features.Feature, project: str | None) -> bool:
+    """Whether ``feature`` is on in ``project`` (None for the whole hub) by ``feature_values`` as the process keeps them
+    (AREA_FEATURES); False when it is off, or the app keeps nothing, which ``refusal`` then reads anew."""
+    kept = getattr(state, "held_reads", None)
+    if kept is None:
+        return False
+    project = project if feature.per_project() else None
+
+    async def load():
+        async with state.engine.begin() as conn:
+            return await feature_values(conn, project)
+
+    instance, own = await kept.fetch(cache.HUB, f"{AREA_FEATURES}:{project or ''}", FEATURES_TTL, load)
+    return features.enabled(feature, instance, own)

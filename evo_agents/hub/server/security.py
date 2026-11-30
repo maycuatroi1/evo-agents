@@ -89,7 +89,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from starlette.responses import Response
 from starlette.websockets import WebSocketClose
 
-from evo_agents.hub import tables
+from evo_agents.hub import cache, tables
 from evo_agents.hub.access import ROLES, has_role
 from evo_agents.hub.db import engine_for
 from evo_agents.hub.runs import HELD_STATES, PROTOCOL_HEADER, PROTOCOL_VERSION
@@ -344,6 +344,37 @@ def _authenticate_run():
 AUTHENTICATE_RUN = _authenticate_run()
 RUN_TOKEN_LIVE = _live_run_token(tables.tokens.c.id == bindparam("token_id")).with_only_columns(tables.tokens.c.id)
 
+# What ``authenticate`` keeps of a credential it found live, in the api process's memory (``app.state.held_reads``),
+# for HELD_TTL seconds at most: a write of what AUTHENTICATE (AREA_CREDENTIAL) or AUTHENTICATE_RUN (AREA_RUN_CREDENTIAL)
+# reads drops it once the transaction commits, here and in every api process, so a token revoked, a lease given back,
+# a run no longer held or a grant taken back stops the next request. A credential not found is never kept. Watched by
+# the columns the statements read: the touch of users.last_seen_at drops nothing, and a token or lease inserted is a
+# credential nobody holds yet. Run tokens have an area of their own, as each change of a run's state drops it.
+AREA_CREDENTIAL, AREA_RUN_CREDENTIAL = "credential", "run_credential"
+HELD_TTL = 10.0
+TOKEN_COLUMNS = tuple(
+    tables.tokens.c[name] for name in ("id", "user_id", "kind", "token_hash", "host", "revoked_at")
+)  # not expires_at, which only the statements' own touch moves (later); a token is kept HELD_TTL past its expiry
+USER_COLUMNS = (tables.users.c.id, tables.users.c.login, tables.users.c.admin_login, tables.users.c.run_reach)
+for _area in (AREA_CREDENTIAL, AREA_RUN_CREDENTIAL):
+    cache.watch(_area, *TOKEN_COLUMNS, inserts=False)
+    cache.watch(_area, *USER_COLUMNS)  # a user added may take a login another answered to as an admin
+cache.watch(
+    AREA_RUN_CREDENTIAL,
+    *(tables.credential_leases.c[name] for name in ("id", "token_id", "run_id", "worker_id", "revoked_at")),
+    *(tables.runs.c[name] for name in ("id", "state", "as_owner", "worker_id", "dispatched_by", "project_id")),
+    tables.workers.c.id,
+    tables.workers.c.revoked_at,
+    tables.projects.c.id,
+    tables.projects.c.name,
+    inserts=False,
+)
+cache.watch(AREA_RUN_CREDENTIAL, tables.grants)
+
+
+class _NotLive(Exception):
+    """A credential ``authenticate`` did not find: raised out of the cache's load, so that nothing is kept."""
+
 
 @dataclass(frozen=True)
 class RunScope:
@@ -526,18 +557,32 @@ async def revoke_token(conn: AsyncConnection, token_id: int, user_id: int) -> bo
     return revoked.one_or_none() is not None
 
 
-async def authenticate(engine, token: str, kind: str, config) -> Principal | None:
-    """The principal behind a live ``token`` of ``kind``, or None. A malformed value never reaches the database."""
+async def authenticate(engine, token: str, kind: str, config, held: cache.Cache | None = None) -> Principal | None:
+    """The principal behind a live ``token`` of ``kind``, or None. A malformed value never reaches the database.
+    ``held`` is the api process's cache of what each request reads first, which keeps a live credential's row
+    (AREA_CREDENTIAL)."""
     if not _TOKEN.fullmatch(token) or not token.startswith(PREFIXES[kind]):
         return None
     digest = hash_token(token)
-    async with engine.begin() as conn:
-        if kind == RUN:
-            row = (await conn.execute(AUTHENTICATE_RUN, {"digest": digest})).one_or_none()
+
+    async def load():
+        async with engine.begin() as conn:
+            if kind == RUN:
+                found = (await conn.execute(AUTHENTICATE_RUN, {"digest": digest})).one_or_none()
+            else:
+                stored = STORED_KIND.get(kind, kind)
+                found = (await conn.execute(AUTHENTICATE, {"digest": digest, "token_kind": stored})).one_or_none()
+        if found is None:
+            raise _NotLive
+        return tuple(found)
+
+    try:
+        if held is None:
+            row = await load()
         else:
-            stored = STORED_KIND.get(kind, kind)
-            row = (await conn.execute(AUTHENTICATE, {"digest": digest, "token_kind": stored})).one_or_none()
-    if row is None:
+            area = AREA_RUN_CREDENTIAL if kind == RUN else AREA_CREDENTIAL
+            row = await held.fetch(cache.HUB, f"{area}:{kind}:{digest}", HELD_TTL, load)
+    except _NotLive:
         return None
     token_id, user_id, login, admin_as, *run = row
     admin = kind != WORKER and config.is_admin(admin_as)  # a worker acts for its owner on its own routes only
@@ -657,7 +702,8 @@ class Authenticate:
             if refusal is not None:
                 return refusal
         try:
-            principal = await authenticate(engine_for(request.app.state, request.url.path), token, kind, config)
+            engine = engine_for(request.app.state, request.url.path)
+            principal = await authenticate(engine, token, kind, config, getattr(request.app.state, "held_reads", None))
         except (
             psycopg.OperationalError,
             sa_exc.OperationalError,

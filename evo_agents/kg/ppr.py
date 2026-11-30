@@ -76,6 +76,7 @@ STATUS_WEIGHTS = {
     "proposed": 0.0,  # nobody stated it: never walked
 }
 SURE = frozenset({"declared", "parsed", "introspected"})  # read from a source: their confidence is 1
+DOCUMENTS_READ = 500  # the edges into an entity ``_documents_of`` reads to count the documents that mention it
 
 
 class WalkError(ValueError):
@@ -343,7 +344,7 @@ def _rels(scored) -> dict[str, float]:
 
 def _documents_of(reader: Reader, entity: str) -> int:
     """How many visible nodes mention ``entity`` (an entity's passages, in HippoRAG's words)."""
-    found = reader.store.edges_of(entity, direction="in", limit=500)
+    found = reader.store.edges_of(entity, direction="in", limit=DOCUMENTS_READ)
     srcs = [e["src"] for e in found if e["rel"] == "mentions" and reader.visibility.seen(e)]
     return len(reader.visible(srcs))
 
@@ -387,8 +388,12 @@ def walked(
 
 def run(store, base: dict[str, float], walk: Walk, visibility: Visibility) -> dict[str, float]:
     """The walk's score of each visible node it reached from ``base`` (id -> text match in 0..1); ``seen(element)`` is
-    the reader's test of a node or an edge (``Session.seen``)."""
-    return walked(store, base, walk, visibility)[0]
+    the reader's test of a node or an edge (``Session.seen``). A snapshot's view walks its arrays
+    (``snapshot_walk``)."""
+    from evo_agents.kg import snapshot_walk
+
+    fast = snapshot_walk.run(store, base, walk, visibility)
+    return fast if fast is not None else walked(store, base, walk, visibility)[0]
 
 
 def order(store, scored, walk: Walk, visibility: Visibility) -> list[str]:
@@ -399,8 +404,14 @@ def order(store, scored, walk: Walk, visibility: Visibility) -> list[str]:
 
     A reached node that is no text match ranks by its walk score divided by log2(2 + its edges in the subgraph), as
     ``fallback_seeds`` weighs a seed, so a hub joined to every seed gathers no rank by its edges alone; with
-    ``top_matches`` 0 neither holds and the walk orders as it did before both."""
+    ``top_matches`` 0 neither holds and the walk orders as it did before both. A snapshot's view walks its arrays
+    (``snapshot_walk``), which give the same list but for scores within ``TOL`` of each other."""
+    from evo_agents.kg import snapshot_walk
+
     scored = list(scored)
+    fast = snapshot_walk.order(store, scored, walk, visibility)
+    if fast is not None:
+        return fast
     found, adj = walked(store, _rels(scored), walk, visibility)
     matched = {i for i, _ in scored}
     if walk.top_matches:

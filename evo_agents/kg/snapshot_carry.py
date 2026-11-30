@@ -1,23 +1,26 @@
 """The parts of a snapshot after a delta (``evo_agents.kg.snapshot_delta``) carried from the old snapshot's with
 numpy, instead of read again from every node and edge as ``Snapshot.made`` reads them: the node numbers of the
-edges' ends, the partitions' edges, the policies, the counts and the names. What a part holds is what
-``Snapshot.made`` gives of the same nodes and edges; the counts may list their keys in another order. Without
-numpy ``made`` answers None and the delta makes the snapshot with ``Snapshot.made``."""
+edges' ends, the partitions' edges, the policies, the counts, the names and the walk's arrays
+(``snapshot_walk.carried``). What a part holds is what ``Snapshot.made`` gives of the same nodes and edges; the
+counts may list their keys in another order. Without numpy ``made`` answers None and the delta makes the snapshot
+with ``Snapshot.made``."""
 
 from __future__ import annotations
 
-import itertools
+import operator
 from array import array
 from collections import Counter
 from types import MappingProxyType
 
-from evo_agents.kg import snapshot_masks
+from evo_agents.kg import snapshot_masks, snapshot_walk
 from evo_agents.kg.snapshot import Snapshot, partitions_of
 
 try:
     import numpy as _np
 except ImportError:  # the delta then makes the snapshot with ``Snapshot.made``
     _np = None
+
+_ID = operator.itemgetter("id")
 
 
 class Carry:
@@ -56,27 +59,26 @@ def made(
     if _np is None:
         return None
     carry = Carry(snap, node_old, edge_old)
-    names = _names(carry, read)
-    if names is None:
-        return None
-    ids = tuple(n["id"] for n in read)
-    index = {nid: i for i, nid in enumerate(ids)}
+    names, aliases, holders = _names(carry, read)
+    ids = tuple(map(_ID, read))
+    index = dict(zip(ids, range(len(ids)), strict=True))
     src = _ends(carry, held, snap.src, index, "src")
     dst = _ends(carry, held, snap.dst, index, "dst")
     policies = _policies(carry, read, held)
     node_counts, edge_counts, shape = _counts(carry, read, held, src, dst, policies)
     top = parts["top"]
+    src_numbers, dst_numbers = _uint32(src), _uint32(dst)
     out = Snapshot(
         content_hash=parts["content_hash"],
         ids=ids,
         index=MappingProxyType(index),
         nodes=tuple(read),
         edges=tuple(held),
-        src=_uint32(src),
-        dst=_uint32(dst),
-        partitions=partitions_of(len(ids), _uint32(src), _uint32(dst), _groups(carry, held)),
+        src=src_numbers,
+        dst=dst_numbers,
+        partitions=partitions_of(len(ids), src_numbers, dst_numbers, _groups(carry, held)),
         names=MappingProxyType(names),
-        aliases=snap.aliases,
+        aliases=MappingProxyType(aliases) if aliases is not None else snap.aliases,
         text=parts["text"],
         vectors=parts["vectors"],
         build=parts["build"],
@@ -85,8 +87,10 @@ def made(
         node_counts=node_counts,
         edge_counts=edge_counts,
         shape=shape,
+        walk=snapshot_walk.carried(snap.walk, carry, read, held, src, dst, index),
     )
     object.__setattr__(out, "_policies", policies)  # as ``snapshot_masks.of`` keeps them
+    object.__setattr__(out, "_alias_holders", holders)
     return out
 
 
@@ -99,8 +103,9 @@ def _ends(carry: Carry, held: list[dict], old: array, index: dict[str, int], end
     if len(old):
         before = np.frombuffer(old, dtype=np.uint32).astype(np.int64)
         out[kept] = carry.remap[before[carry.edge_old[kept]]]
-    for i in np.flatnonzero(out < 0).tolist():
-        out[i] = index[held[i][end]]
+    written = np.flatnonzero(out < 0)
+    if len(written):
+        out[written] = [index[held[i][end]] for i in written.tolist()]
     return out
 
 
@@ -117,11 +122,14 @@ def _groups(carry: Carry, held: list[dict]) -> dict:
     group = np.full(len(held), -1, dtype=np.int64)
     kept = carry.edge_old >= 0
     group[kept] = before[carry.edge_old[kept]]
-    for i in np.flatnonzero(~kept).tolist():
-        e = held[i]
-        group[i] = codes.setdefault((e["rel"], e["status"] or ""), len(codes))
+    written = np.flatnonzero(~kept)
+    if len(written):
+        group[written] = [
+            codes.setdefault((e["rel"], e["status"] or ""), len(codes)) for e in map(held.__getitem__, written.tolist())
+        ]
     keys = list(codes)
-    order = np.argsort(group, kind="stable")
+    small = group.astype(np.int16) if len(keys) < 2**15 else group  # a stable sort of 16 bits is a radix sort
+    order = np.argsort(small, kind="stable")
     sizes = np.bincount(group, minlength=len(keys)) if len(group) else _ints(len(keys))
     starts = np.concatenate([[0], np.cumsum(sizes)])
     return {keys[c]: order[starts[c] : starts[c + 1]] for c in range(len(keys)) if sizes[c]}
@@ -139,8 +147,9 @@ def _policies(carry: Carry, read: list[dict], held: list[dict]) -> snapshot_mask
         got = np.zeros(len(rows), dtype=np.int64)
         kept = was >= 0
         got[kept] = before[was[kept]]
-        for i in np.flatnonzero(~kept).tolist():
-            got[i] = numbers.setdefault(snapshot_masks.policy(rows[i]), len(numbers))
+        written = np.flatnonzero(~kept)
+        if len(written):
+            got[written] = [numbers.setdefault(snapshot_masks.policy(rows[i]), len(numbers)) for i in written.tolist()]
         setattr(out, name, _uint32(got))
     out.keys = tuple(numbers)
     return out
@@ -165,9 +174,13 @@ def _counts(carry: Carry, read, held, src, dst, policies) -> tuple[tuple, tuple,
     old_dst = np.frombuffer(snap.dst, dtype=np.uint32) if len(snap.dst) else _ints(0)
     left = np.ones(len(snap.edges), dtype=bool)
     left[carry.edge_old[carry.edge_old >= 0]] = False
-    left |= np.isin(old_src, gone) | np.isin(old_dst, gone)
+    was_gone = np.zeros(len(snap.nodes), dtype=bool)
+    was_gone[gone] = True
+    left |= was_gone[old_src] | was_gone[old_dst]
     shape.subtract(_shape(snap.nodes, snap.edges, old_src, old_dst, np.flatnonzero(left)))
-    came = (carry.edge_old < 0) | np.isin(src, fresh) | np.isin(dst, fresh)
+    is_fresh = np.zeros(len(read), dtype=bool)
+    is_fresh[fresh] = True
+    came = (carry.edge_old < 0) | is_fresh[src] | is_fresh[dst]
     shape.update(_shape(read, held, src, dst, np.flatnonzero(came)))
     return (
         tuple((*k, c) for k, c in nodes.items() if c > 0),
@@ -177,36 +190,70 @@ def _counts(carry: Carry, read, held, src, dst, policies) -> tuple[tuple, tuple,
 
 
 def _shape(nodes, edges, src, dst, which):
-    for i in which.tolist():
-        e, s, d = edges[i], nodes[int(src[i])], nodes[int(dst[i])]
+    for i, a, b in zip(which.tolist(), src[which].tolist(), dst[which].tolist(), strict=True):
+        e, s, d = edges[i], nodes[a], nodes[b]
         yield (s["kind"], e["rel"], d["kind"], e["label"], s["label"], d["label"])
 
 
-def _names(carry: Carry, read: list[dict]) -> dict | None:
-    """The node numbers per id, name and alias (``Snapshot.made``), the old snapshot's renumbered; None when a node
-    written, before or after, has aliases, as which node an alias names is then read again."""
+def alias_holders(snap: Snapshot) -> dict[str, tuple[str, ...]]:
+    """Per alias of ``snap``, the ids of the nodes that hold it, ascending: the first is the one it names. Kept on
+    the snapshot and carried by ``made``."""
+    found = snap.__dict__.get("_alias_holders")
+    if found is None:
+        held: dict[str, list[str]] = {}
+        for n in snap.nodes:
+            for alias in n["aliases"]:
+                held.setdefault(alias, []).append(n["id"])
+        found = {k: tuple(v) for k, v in held.items()}
+        object.__setattr__(snap, "_alias_holders", found)
+    return found
+
+
+def _names(carry: Carry, read: list[dict]) -> tuple[dict, dict | None, dict]:
+    """(the node ids per id, name and alias, as ``Snapshot.made`` makes them; the node id per alias, None when no
+    alias changed; the holders of each alias, ``alias_holders``): the old snapshot's, those of the keys a node
+    written held before or holds now made again, at the cost of the nodes written."""
     np = _np
     assert np is not None
     snap = carry.snap
-    gone = np.flatnonzero(carry.remap < 0).tolist()
-    fresh = np.flatnonzero(carry.node_old < 0).tolist()
-    if any(snap.nodes[i]["aliases"] for i in gone) or any(read[i]["aliases"] for i in fresh):
-        return None
-    keys = list(snap.names)
-    sizes = np.fromiter(map(len, snap.names.values()), dtype=np.int64, count=len(keys))
-    flat = np.fromiter(itertools.chain.from_iterable(snap.names.values()), dtype=np.int64, count=int(sizes.sum()))
-    renumbered = carry.remap[flat] if len(flat) else flat
-    held = iter(renumbered.tolist())
-    out = {k: tuple(itertools.islice(held, n)) for k, n in zip(keys, sizes.tolist(), strict=True)}
-    if len(flat):
-        for c in set(np.repeat(np.arange(len(keys)), sizes)[renumbered < 0].tolist()):
-            kept = tuple(i for i in out[keys[c]] if i >= 0)
-            if kept:
-                out[keys[c]] = kept
+    gone = [snap.nodes[i] for i in np.flatnonzero(carry.remap < 0).tolist()]
+    fresh = [read[i] for i in np.flatnonzero(carry.node_old < 0).tolist()]
+    written = {n["id"] for n in gone} | {n["id"] for n in fresh}
+    holders = alias_holders(snap)
+    moved = {a for n in (*gone, *fresh) for a in n["aliases"]}
+    aliases = None
+    if moved:
+        holders = dict(holders)
+        aliases = dict(snap.aliases)
+        for alias in moved:
+            held = sorted(
+                {x for x in holders.get(alias, ()) if x not in written}
+                | {n["id"] for n in fresh if alias in n["aliases"]}
+            )
+            if held:
+                holders[alias], aliases[alias] = tuple(held), held[0]
             else:
-                del out[keys[c]]
-    for i in fresh:
-        n = read[i]
-        for name in {x for x in (n["id"], n["name"]) if isinstance(x, str)}:
-            out[name] = tuple(sorted((*out.get(name, ()), i)))
-    return out
+                holders.pop(alias, None)
+                aliases.pop(alias, None)
+    born: dict[str, set[str]] = {}
+    for n in fresh:
+        for x in (n["id"], n["name"]):
+            if isinstance(x, str):
+                born.setdefault(x, set()).add(n["id"])
+    keys = {x for n in gone for x in (n["id"], n["name"]) if isinstance(x, str)} | born.keys() | moved
+    out = snap.names.copy()
+    index, nodes = snap.index, snap.nodes
+    for k in keys:
+        named = set(out.get(k, ())) - written
+        first = snap.aliases.get(k)  # the one node the key may name by an alias alone
+        if first in named and first != k and nodes[index[first]]["name"] != k:
+            named.discard(first)
+        named |= born.get(k, set())
+        first = holders.get(k)
+        if first:
+            named.add(first[0])
+        if named:
+            out[k] = tuple(sorted(named))
+        else:
+            out.pop(k, None)
+    return out, aliases, holders

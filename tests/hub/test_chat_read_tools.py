@@ -156,8 +156,9 @@ def test_kg_search_finds_a_message_by_its_words_with_or_without_accents_and_neve
         result = tool_ok(hub, "kg_search", {"query": typed, "kinds": ["ChatMessage"]})
         assert [n["id"] for n in result["structuredContent"]["results"]] == [found], typed
         line = next(line for line in result["content"][0]["text"].splitlines() if found in line)
-        assert f"[{found}] ChatMessage '#{fixed['id']} alice 20" in line  # its id, author and time are its name
-        assert f"chat={said.two} thread={said.m3['id']}" in line
+        assert f"[{found}] 'alice 20" in line  # its id spells its kind and number; author and time are its name
+        assert f"thread={said.m3['id']}" in line and f"chat={said.two}" not in line
+        assert f"audience chat:{said.two}" in result["content"][0]["text"]  # its chat: the label names it
         assert all(word not in result["content"][0]["text"] for word in UNTYPED)  # the query is printed back
     for tool, arguments in (("kg_node", {"id": found}), ("kg_context", {"ids": [found], "depth": 1})):
         printed = tool_ok(hub, tool, arguments)["content"][0]["text"]

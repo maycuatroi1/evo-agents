@@ -35,12 +35,17 @@ from sqlalchemy import Text, cast, delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import runs, tables, wake
+from evo_agents.hub import cache, runs, tables, wake
 from evo_agents.kg.pacing import paced
 from evo_agents.kg.search import PASSAGE_MARK
 from evo_agents.kg.snapshot import StoreRows, asked_order, cluster_order
 
 CHANNEL = "kg_graph"
+# the cache area of a project's kept builds (``kg.service.held_reads.graphs``), watched here, where the worker that
+# writes a build and its head imports it, so that its writes drop the api processes' copies too
+AREA_GRAPHS = "kg_graphs"
+GRAPHS = (tables.kg_builds, tables.kg_graph_heads)
+cache.watch(AREA_GRAPHS, *GRAPHS)
 MAIN = 0
 BATCH = 1000
 READ_BATCH = 2000  # rows ``_read`` fetches at a time, giving the event loop back between two fetches

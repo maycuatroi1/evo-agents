@@ -18,6 +18,7 @@ through ``evo_agents.hub.kg_push`` and built by the worker's job in this process
 
 from __future__ import annotations
 
+import time
 from types import SimpleNamespace
 
 import pytest
@@ -466,3 +467,92 @@ def test_a_kg_call_through_the_route_says_where_its_time_went(hub):
         header = dict(part.strip().split(";dur=") for part in response.headers["Server-Timing"].split(","))
         assert wanted | {"serialise"} <= set(header), (name, header)
         assert float(header["total"]) >= timing["total"]
+
+
+def test_the_grant_and_builds_a_kg_call_keeps_are_dropped_by_a_write_to_any_table_their_queries_read(hub):
+    """kg-hub-serve-latency-2 a2: the access row and the kept builds a kg_* call holds between calls watch every table
+    their queries read."""
+    from sqlalchemy import Table, event
+    from sqlalchemy.sql import util as sql_util
+
+    from evo_agents.hub import cache, kg_graph_rows
+    from evo_agents.hub.server.kg.repository.graph import built_graphs
+    from evo_agents.hub.server.kg.service import held_reads
+    from evo_agents.hub.server.project_registry.repository.projects import access_row
+
+    def read_by(work) -> set[str]:
+        seen: set[str] = set()
+
+        def executed(conn, clause, multiparams, params, execution_options):
+            found = sql_util.find_tables(clause, include_aliases=True, include_joins=True, include_crud=True)
+            seen.update(t.name for t in found if isinstance(t, Table))
+
+        async def run(engine):
+            async with engine.begin() as conn:
+                await work(conn)
+
+        engine = hub.client.app.state.engine
+        event.listen(engine.sync_engine, "before_execute", executed)
+        try:
+            hub.client.portal.call(run, engine)
+        finally:
+            event.remove(engine.sync_engine, "before_execute", executed)
+        return seen
+
+    access = read_by(lambda conn: access_row(conn, 1, PROJECT))
+    assert access and access <= {t.name for t in held_reads.ACCESS}, access
+    graphs = read_by(lambda conn: built_graphs(conn, 1, 3))
+    assert graphs and graphs <= {t.name for t in kg_graph_rows.GRAPHS}, graphs
+    for area, names in ((held_reads.AREA_ACCESS, access), (held_reads.AREA_GRAPHS, graphs)):
+        assert all(area in cache._WATCHED.get(name, {}) for name in names), area
+
+
+def test_a_warm_kg_call_reads_nothing_from_postgres_and_a_grant_or_token_taken_back_stops_the_next(hub):
+    """kg-hub-serve-latency-2 a2: a kg_search that finds the caller's credential, the features, the caller's grant and
+    the project's builds in the process runs no statement, and a grant or a token taken back is seen by the next
+    call."""
+    from sqlalchemy import Table, event, func, update
+    from sqlalchemy.sql import util as sql_util
+
+    from evo_agents.hub import tables
+    from evo_agents.hub.server import security
+
+    _grant(hub.client, hub.admin, PROJECT, "nora", "reader", "internal")
+    token = live.insert_token(hub.db, "nora")
+    nora = live.bearer(token)
+    path = f"/v1/kg/{PROJECT}/tools/kg_search"
+    body = {"arguments": {"query": "runbook"}, "sink": AGENT}
+    assert hub.client.post(path, json=body, headers=nora).status_code == 200
+    listener, until = hub.client.app.state.listener, time.monotonic() + 10
+    while not listener.up and time.monotonic() < until:  # nothing is kept before it listens
+        time.sleep(0.05)
+    read: list[set[str]] = []
+
+    def executed(conn, clause, multiparams, params, execution_options):
+        found = sql_util.find_tables(clause, include_aliases=True, include_joins=True)
+        read[-1].update(t.name for t in found if isinstance(t, Table))
+
+    engine = hub.client.app.state.engine.sync_engine
+    event.listen(engine, "before_execute", executed)
+    try:
+        for _ in range(5):  # the wake-ups of the writes above may still drop what the first ones kept
+            read.append(set())
+            assert hub.client.post(path, json=body, headers=nora).status_code == 200
+            if not read[-1]:
+                break
+    finally:
+        event.remove(engine, "before_execute", executed)
+    assert not read[-1], read
+
+    revoked = hub.client.delete(f"/v1/admin/projects/{PROJECT}/grants/nora", headers=hub.admin)
+    assert revoked.status_code == 204, revoked.text
+    assert hub.client.post(path, json=body, headers=nora).status_code == 404
+
+    async def revoke(engine):
+        tokens = tables.tokens
+        async with engine.begin() as conn:
+            stale = tokens.c.token_hash == security.hash_token(token)
+            await conn.execute(update(tokens).values(revoked_at=func.now()).where(stale))
+
+    hub.client.portal.call(revoke, hub.client.app.state.engine)
+    assert hub.client.post(path, json=body, headers=nora).status_code == 401

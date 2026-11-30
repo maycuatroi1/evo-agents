@@ -1,8 +1,9 @@
-"""The fast paths of a snapshot (plan kg-sound-fast-optimal, criterion a3): the full-text search by Block-Max WAND
-over CSR postings answers what scoring every matching row answers; the walk as a sparse matrix-vector product
-answers what the loop answers; each path has a fallback of the standard library that answers the same; a reader of
-any one of an element's guards reads it; a delta applied to a snapshot gives the snapshot a full read of the rows
-after it gives; and kg_search answers within its budget on a graph the size of the evo-agents one."""
+"""The fast paths of a snapshot (plan kg-sound-fast-optimal, criterion a3): the full-text search over CSR postings,
+phrases ORed scored into one array over the rows, answers what scoring every matching row answers; the walk as a
+sparse matrix-vector product answers what the loop answers; each path has a fallback of the standard library that
+answers the same; a reader of any one of an element's guards reads it; a delta applied to a snapshot gives the
+snapshot a full read of the rows after it gives; and kg_search answers within its budget on a graph the size of the
+evo-agents one."""
 
 from __future__ import annotations
 
@@ -19,7 +20,16 @@ import pytest
 
 np = pytest.importorskip("numpy")
 
-from evo_agents.kg import ppr, snapshot_carry, snapshot_csr, snapshot_fts, snapshot_masks  # noqa: E402
+from evo_agents.kg import (  # noqa: E402
+    ppr,
+    snapshot_carry,
+    snapshot_csr,
+    snapshot_delta,
+    snapshot_fts,
+    snapshot_masks,
+    snapshot_text_update,
+    snapshot_walk,
+)
 from evo_agents.kg.snapshot import Snapshot, StoreRows  # noqa: E402
 from evo_agents.kg.snapshot_delta import Delta  # noqa: E402
 from evo_agents.kg.snapshot_fts import Table, trigrams, wand_top_k, words  # noqa: E402
@@ -205,13 +215,29 @@ def assert_same(got: Snapshot, want: Snapshot) -> None:
             part.in_start,
             part.in_edges,
         ), key
+    assert (got.walk is None) == (want.walk is None)
+    if want.walk is not None:  # the walk's CSR a delta carries is the one a full read builds
+        for i, (mine_, theirs_) in enumerate(zip(got.walk.arrays(), want.walk.arrays(), strict=True)):
+            assert mine_.dtype == theirs_.dtype and np.array_equal(mine_, theirs_), i
     assert got.text.rows == want.text.rows
     for name in ("public", "audience", "tri", "code"):
         assert_same_table(getattr(got.text, name), getattr(want.text, name))
+    carried = got.text.__dict__  # what a delta keeps for the next one is what that one would read from the rows
+    if "_keys" in carried:
+        assert carried["_keys"] == [r.key for r in want.text.rows]
+    if "_starts" in carried:
+        assert carried["_starts"] == snapshot_text_update._starts(want.text)
+    if "_edge_hashes" in got.__dict__:
+        assert got.__dict__["_edge_hashes"].tolist() == [hash(e["id"]) for e in want.edges]
+    if "_alias_holders" in got.__dict__:
+        assert got.__dict__["_alias_holders"] == snapshot_carry.alias_holders(want)
 
 
 def assert_same_table(got: Table, want: Table) -> None:
     assert got.rows == want.rows and got.vocabulary == want.vocabulary and list(got.sizes) == list(want.sizes)
+    if want.joined is not None:
+        for (text_, at), (want_text, want_at) in zip(got.joined, want.joined, strict=True):
+            assert np.array_equal(text_, want_text) and np.array_equal(at, want_at)
     for query in ("northwind", "lumen ledger", "rollout OR tariff", "led*", '"cargo manifest"', "orbit AND quill"):
         assert got.search(query, (10.0, 5.0, 1.0)) == want.search(query, (10.0, 5.0, 1.0)), query
 
@@ -236,13 +262,55 @@ def table() -> Table:
     ["northwind", "lumen ledger", "northwind OR harbor OR cargo", "led*", '"cargo manifest"', "orbit AND quill"],
 )
 @pytest.mark.parametrize("k", [1, 10, 50])
-def test_the_block_max_wand_top_k_is_the_top_k_of_scoring_every_match(table, query, k):
+def test_the_wand_top_k_is_the_top_k_of_scoring_every_match(table, query, k):
     got = wand_top_k(table, query, (10.0, 5.0, 1.0), k)
     assert [n for n, _ in got] == [n for n, _ in best(table, query, k)]
     assert [s for _, s in got] == pytest.approx([s for _, s in best(table, query, k)])
     keep = np.arange(len(table)) % 3 != 0  # a reader's mask, as ``TextIndex.kept`` gives it
     kept = wand_top_k(table, query, (10.0, 5.0, 1.0), k, keep)
     assert [n for n, _ in kept] == [n for n, _ in best(table, query, k, keep)]
+    asked: list[int] = []
+
+    def reader(n: int) -> bool:  # an audience filter, as ``Ranker._audience`` gives it: asked best first
+        asked.append(n)
+        return n % 3 != 0
+
+    assert wand_top_k(table, query, (10.0, 5.0, 1.0), k, reader) == kept
+    assert len(asked) == len(set(asked))
+
+
+@pytest.mark.parametrize("sort", [0, 1 << 30])  # every prefix summed by row, every one sorted
+def test_a_prefix_sums_its_tokens_alike_by_row_and_by_sort(monkeypatch, table, sort):
+    phrase = snapshot_fts.Phrase("le", True)
+    want = snapshot_fts._costly_arrays(table, phrase, ["le"])
+    monkeypatch.setattr(snapshot_fts, "PREFIX_SORT", sort)
+    rows, counts = snapshot_fts._costly_arrays(table, phrase, ["le"])
+    assert len(rows) and rows.tolist() == want[0].tolist() and counts.tolist() == want[1].tolist()
+    assert counts.dtype == want[1].dtype
+
+
+def test_a_phrase_kept_between_queries_is_read_only_and_answers_alike(table):
+    phrase = snapshot_fts.Phrase("lumen led", True)
+    first = snapshot_fts._phrase_arrays(table, phrase)
+    assert snapshot_fts._phrase_arrays(table, phrase) is first
+    assert not first[0].flags.writeable and not first[1].flags.writeable
+    table.phrases.clear()
+    again = snapshot_fts._phrase_arrays(table, phrase)
+    assert again is not first and again[0].tolist() == first[0].tolist() and again[1].tolist() == first[1].tolist()
+
+
+def test_the_kept_phrases_stay_within_their_byte_budget(monkeypatch, table):
+    one = snapshot_fts._phrase_arrays(table, snapshot_fts.Phrase("lumen led", True))
+    size = one[0].nbytes + one[1].nbytes
+    monkeypatch.setattr(snapshot_fts, "PHRASE_BYTES", size * 4)
+    table.phrases.clear()
+    for word in ("lumen", "northwind", "harbor", "cargo", "orbit", "led"):
+        snapshot_fts._phrase_arrays(table, snapshot_fts.Phrase(word, True))
+        assert sum(d.nbytes + c.nbytes for d, c in table.phrases.values()) <= size * 4
+    monkeypatch.setattr(snapshot_fts, "PHRASE_BYTES", 1)
+    table.phrases.clear()
+    snapshot_fts._phrase_arrays(table, snapshot_fts.Phrase("lumen", True))
+    assert not table.phrases
 
 
 FTS_QUERIES = ("northwind", "lumen ledger", "northwind OR harbor", "led*", '"cargo manifest"', "orbit AND quill")
@@ -258,6 +326,48 @@ def test_without_numpy_a_table_answers_what_it_answers_with_it(monkeypatch, tabl
         assert [n for n, _ in plain.search(query, weights)] == [n for n, _ in every]
         assert [s for _, s in plain.search(query, weights)] == pytest.approx([s for _, s in every])
         assert [n for n, _ in wand_top_k(plain, query, weights, 10)] == [n for n, _ in top]
+
+
+def test_an_and_read_among_its_cheapest_childs_rows_answers_what_the_plain_table_answers(monkeypatch):
+    rnd = random.Random(11)
+    vocab = ["northwind", "ledger", "lumen", "harbor", "cargo", "manifest", "orbit", "quill", "lumenHarbor", "ledgers"]
+    rows = [
+        (" ".join(rnd.choices(vocab, k=rnd.randint(1, 6))), " ".join(rnd.choices(vocab, k=rnd.randint(0, 3))), "")
+        for _ in range(400)
+    ]
+    tri_rows = [(f"{a.replace(' ', '')}", f"src/{b.replace(' ', '/')}.py") for a, b, _ in rows]
+    word_queries = (
+        '"northwind" "ledger"',
+        '"northwind" AND "led"*',
+        '"lum"* AND "har"* AND "quill"',
+        '"cargo manifest" AND "orbit"',
+        '("lumen" OR "harbor") AND ("cargo" OR "quill") AND "led"*',
+        '"northwind" AND "zzz"*',
+        '"zzzz" AND "ledger"',
+        '"lumen harbor" AND "northwind"',
+        '"lumen harbor"* AND "cargo"',
+        '"northwind" OR "quill" AND "orbit"',
+    )
+    tri_queries = ('"thwin" AND "dger"', '"lumen" AND "harb" AND "src/"', '"rgoma" AND "zzzz"', '"quill" AND "/orb"')
+    fast, tri = Table(rows, words), Table(tri_rows, trigrams)
+    weights = {id(fast): (10.0, 5.0, 1.0), id(tri): (2.0, 1.0)}
+    among = set(range(0, 400, 3))
+    want = {
+        q: (t.search(q, weights[id(t)]), wand_top_k(t, q, weights[id(t)], 7), t)
+        for t, qs in ((fast, word_queries), (tri, tri_queries))
+        for q in qs
+    }
+    matched = {q: t.matching_rows(*snapshot_fts.parse(q), among) for q, (_, _, t) in want.items()}
+    monkeypatch.setattr(snapshot_fts, "_np", None)
+    plain = {id(fast): Table(rows, words), id(tri): Table(tri_rows, trigrams)}
+    for query, (every, top, t) in want.items():
+        other, w = plain[id(t)], weights[id(t)]
+        assert [n for n, _ in other.search(query, w)] == [n for n, _ in every], query
+        assert [s for _, s in other.search(query, w)] == pytest.approx([s for _, s in every]), query
+        assert [n for n, _ in wand_top_k(other, query, w, 7)] == [n for n, _ in top], query
+        assert other.matching_rows(*snapshot_fts.parse(query), among) == matched[query], query
+    assert any(want[q][0] for q in word_queries) and any(want[q][0] for q in tri_queries)
+    assert not want['"northwind" AND "zzz"*'][0] and not want['"rgoma" AND "zzzz"'][0]
 
 
 def test_a_trigram_phrase_matches_the_rows_holding_it_as_a_substring(monkeypatch):
@@ -338,6 +448,78 @@ def test_a_delta_applied_gives_the_snapshot_a_full_read_gives(small):
     )
 
 
+def test_a_snapshot_warmed_after_a_full_read_applies_a_delta_as_one_that_was_not(small):
+    """``warmed`` makes now the parts the first delta reads (as the hub does after a full read): the delta then
+    gives what it gives on a snapshot without them, and reads them, not new ones."""
+    rows, _ = small
+    after, delta = changed(rows)
+    snap = snapshot_delta.warmed(Snapshot.from_stored(rows))
+    held = {k: snap.__dict__[k] for k in ("_edge_hashes", "_policies", "_alias_holders")}
+    starts, keys = snap.text.__dict__["_starts"], snap.text.__dict__["_keys"]
+    got = snap.apply_changes(delta)
+    assert_same(got, Snapshot.from_stored(after))
+    assert_same(got, Snapshot.from_stored(rows).apply_changes(delta))
+    assert all(snap.__dict__[k] is v for k, v in held.items())
+    assert snap.text.__dict__["_starts"] is starts and snap.text.__dict__["_keys"] is keys
+
+
+def delta_between(base: StoreRows, after: StoreRows, build: int) -> Delta:
+    """The delta of the nodes, edges and text rows ``after`` changed of ``base``, as a build names them."""
+    nodes, was = {n[0]: n for n in after.nodes}, {n[0]: n for n in base.nodes}
+    edges, held = {e[0]: e for e in after.edges}, {e[0]: e for e in base.edges}
+    keyed, old = dict(after.keyed), dict(base.keyed)
+    touched = sorted(k for k in nodes.keys() | was.keys() if nodes.get(k) != was.get(k))
+    moved = sorted(k for k in edges.keys() | held.keys() if edges.get(k) != held.get(k))
+    texts = sorted(k for k in keyed.keys() | old.keys() if keyed.get(k) != old.get(k))
+    ends = set(touched)
+    return Delta(
+        base=base.content_hash,
+        content_hash=after.content_hash,
+        top=after.top,
+        summary=after.summary,
+        build=build,
+        node_ids=tuple(touched),
+        nodes=tuple(nodes[k] for k in touched if k in nodes),
+        edge_ids=tuple(moved),
+        edges=tuple(edges[k] for k in moved if k in edges)
+        + tuple(e for e in after.edges if e[1] in ends or e[3] in ends),
+        text_keys=tuple(texts),
+        keyed=tuple((k, keyed[k]) for k in texts if k in keyed),
+    )
+
+
+def with_aliases(rows: StoreRows, content_hash: str, aliases: dict[str, list[str]], **names: str) -> StoreRows:
+    """``rows`` with the nodes of ``aliases`` holding those aliases, and the nodes ``names`` (by id) renamed."""
+    nodes = []
+    for n in rows.nodes:
+        row = list(n)
+        if n[0] in aliases:
+            row[9] = json.dumps(aliases[n[0]])
+        row[2] = names.get(n[0], row[2])
+        nodes.append(tuple(row))
+    return dataclasses.replace(rows, content_hash=content_hash, nodes=tuple(nodes))
+
+
+def test_deltas_moving_aliases_and_names_give_what_a_full_read_gives_one_after_another(small):
+    """An alias names the first node by id that holds it: a delta that gives it to a node before, takes it from
+    the first, or names a node as another's alias is made again by key, and a second delta on the snapshot the
+    first made reads the parts it carried (row keys, table starts, edge hashes, alias holders) as a full read."""
+    rows, _ = small
+    ids = [n[0] for n in rows.nodes]
+    first, second, third = ids[40], ids[400], ids[900]
+    one = with_aliases(rows, "sha256:a1", {second: ["lumen-ledger", first], third: ["lumen-ledger"]})
+    snap = Snapshot.from_stored(one)
+    assert snap.aliases["lumen-ledger"] == second
+    two = with_aliases(rows, "sha256:a2", {first: ["lumen-ledger"], third: ["lumen-ledger", "northwind"]})
+    two = dataclasses.replace(two, nodes=tuple(n for n in two.nodes if n[0] != ids[41]))
+    three = with_aliases(rows, "sha256:a3", {third: ["northwind"]}, **{ids[7]: "northwind", second: "lumen-ledger"})
+    for before, after, build in ((one, two, 2), (two, three, 3)):
+        snap = snap.apply_changes(delta_between(before, after, build))
+        assert_same(snap, Snapshot.from_stored(after))
+    assert snap.names["northwind"] == tuple(sorted((ids[7], third)))
+    assert snap.names["lumen-ledger"] == (second,) and "lumen-ledger" not in snap.aliases
+
+
 def test_a_table_updated_holds_what_a_table_of_its_rows_holds():
     rnd = random.Random(9)
     rows = [(text(rnd, 2), f"src/{rnd.choice(WORDS)}.py", text(rnd, 20)) for _ in range(800)]
@@ -374,7 +556,7 @@ def test_the_kept_records_land_where_a_mask_puts_them(monkeypatch, runs, columns
 def test_without_numpy_a_delta_and_a_snapshot_answer_the_same(monkeypatch, small):
     rows, snap = small
     after, delta = changed(rows)
-    for module in (snapshot_fts, ppr, snapshot_csr, snapshot_carry):
+    for module in (snapshot_fts, ppr, snapshot_csr, snapshot_carry, snapshot_walk):
         monkeypatch.setattr(module, "_np", None)
     plain = Snapshot.from_stored(rows)
     assert (plain.src, plain.dst, plain.partitions.keys()) == (snap.src, snap.dst, snap.partitions.keys())
@@ -382,6 +564,7 @@ def test_without_numpy_a_delta_and_a_snapshot_answer_the_same(monkeypatch, small
         assert plain.partitions[key].out_edges == part.out_edges and plain.partitions[key].in_edges == part.in_edges
     got = plain.apply_changes(delta)
     want = Snapshot.from_stored(after)
+    assert plain.walk is None and got.walk is None
     assert (got.ids, got.edges, got.names, got.bodies) == (want.ids, want.edges, want.names, want.bodies)
     assert got.text.rows == want.text.rows
 

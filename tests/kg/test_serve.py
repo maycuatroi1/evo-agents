@@ -13,8 +13,9 @@ from evo_agents.kg.extract.languages import CROSS_FILE_CALLS, TABLES, coverage_o
 from evo_agents.kg.graph_model import edge_id
 from evo_agents.kg.impact import diff_lines
 from evo_agents.kg.refs import readable, stored
+from evo_agents.kg.search import asks_history, history_last
 from evo_agents.kg.serve import handle
-from evo_agents.kg.serve_search import FULL_LINES, in_repo, names_step, spread_files
+from evo_agents.kg.serve_search import CHAT_LEAD, FULL_LINES, in_repo, names_step, spread_files
 from evo_agents.kg.serve_text import NodeText
 from evo_agents.kg.serve_walk import CHAIN_RELS
 from evo_agents.kg.sessions import READ_META, labels_in
@@ -610,6 +611,17 @@ def test_a_chat_message_line_names_its_chat_and_thread_and_never_its_text(tmp_pa
         "[plugin.chats:message:41] ChatMessage '#7 alice 2026-10-19T08:00:00Z' (parsed, internal,U audience chat:5) "
         "chat=5 thread=40"
     )
+    # the brief line of kg_search: no kind its id spells, no chat its label names, the thread it does not start
+    shared = "internal,U audience chat:5"
+    assert NodeText(session).line(said, shared=shared, status="parsed") == (
+        "[plugin.chats:message:41] '#7 alice 2026-10-19T08:00:00Z' thread=40"
+    )
+    root = {**said, "id": "plugin.chats:message:40", "name": "#40 bob 2026-10-19T07:00:00Z"}
+    assert NodeText(session).line(root, shared=shared, status="parsed") == (
+        "[plugin.chats:message:40] 'bob 2026-10-19T07:00:00Z'"  # its number and its thread: its id says both
+    )
+    elsewhere = {**said, "label": (1, 0, "U", frozenset({"chat:6"}))}  # a chat its label names not: said
+    assert NodeText(session).line(elsewhere, shared=shared, status="parsed").endswith(" chat=5 thread=40")
     # a node of any other kind that has such props prints them not: an item without an audience reads as before
     other = {**said, "id": "docs:doc:minutes", "kind": "Document", "name": "minutes", "label": (1, 0, "U")}
     assert (
@@ -731,6 +743,38 @@ def test_the_first_results_name_as_many_files_as_they_can_and_a_step_its_title_n
     assert [n["id"] for n in spread_files(ranked)] == ["a::f", "plan:p/step:1", "b", "c", "d", "a::g", "e"]
     assert len(spread_files(ranked[:FULL_LINES])) == FULL_LINES  # nothing dropped
     assert names_step(ranked[2:], "wire  IT") and not names_step(ranked[2:], "wire it now") and not names_step([], "x")
+
+
+def test_chat_messages_past_the_first_three_and_history_leave_the_first_five():
+    def node(nid: str, kind: str) -> dict:
+        return {"id": nid, "kind": kind, "name": "", "props": {}}
+
+    chats = [node(f"c:message:{i}", "ChatMessage") for i in range(1, 6)]
+    step = node("plan:p/step:1", "PlanStep")
+    # three chat messages lead at most: the fourth waits after the step, with the full lines taken
+    assert [n["id"] for n in spread_files([*chats, step])] == [
+        "c:message:1",
+        "c:message:2",
+        "c:message:3",
+        "plan:p/step:1",
+        "c:message:4",
+        "c:message:5",
+    ]
+    assert CHAT_LEAD == 3 < FULL_LINES
+
+    sha, pr = node("app:commit:1a2b3c4d", "Commit"), node("app:pr:7", "PullRequest")
+    hits = [sha, step, pr, chats[0]]
+    # commits and pull requests go after every other hit unless the query asks for history
+    assert [n["id"] for n in history_last(hits, "wire the server")] == [
+        "plan:p/step:1",
+        "c:message:1",
+        "app:commit:1a2b3c4d",
+        "app:pr:7",
+    ]
+    for asked in ("which commit wired it", "the PR that merged it", "what did 1a2b3c4 change", "PRs of last week"):
+        assert asks_history(asked) and history_last(hits, asked) == hits
+    for plain in ("wire the server", "the deadbeef handler", "version 1234567"):  # a sha has a letter and a digit
+        assert not asks_history(plain)
 
 
 def test_search_says_when_no_result_holds_every_word_and_counts_them_in_its_data(tmp_path, kg_env):
@@ -1000,6 +1044,16 @@ def test_code_words_read_a_short_query_whole_and_a_long_one_for_identifiers():
     assert code_words("ab 12 the") == []
     text = "x = 1\nLUMEN_FLAG = 2\nprint(LUMEN_FLAG_OLD)\n  lumen_flag()\n"
     assert lines_holding(text, ["LUMEN_FLAG"]) == [2, 4]  # whole words only, case aside
+    # an ASCII text is searched whole; its lines are counted where str.splitlines cuts them, as a text of another
+    # script is read line by line
+    breaks = "a\r\nlumen_flag\rb\x0cc lumen-flag\x1e\n\nLumen_Flag x\vlumen_flag lumen_flag\n"
+    assert lines_holding(breaks, ["lumen_flag"], 5) == [2, 7, 8]
+    assert lines_holding(breaks + "đ", ["lumen_flag"], 5) == [2, 7, 8]
+    # a text of another script is read whole too, bare (accents and đ folded) as each of its lines reads
+    vi = "Bản ghi\u2028x Lumen\u0301-cảng\x85\u0301ghi đa\r\nÐa BAN$ ban\nkiểm-toán"
+    assert lines_holding(vi, ["ban", "ghi"], 5) == [1, 3, 4] and lines_holding(vi, ["ban", "ghi"], 2) == [1, 3]
+    assert lines_holding(vi, ["da", "toan", "lumen"], 5) == [3]  # Ð is no đ; "-" joins a word
+    assert lines_holding(vi, ["kiểm"], 1) == [] and lines_holding(vi, ["ghi\nx"], 5) == []
 
 
 def test_the_stored_text_of_a_body_is_its_text_without_the_camel_case_parts_the_index_added():

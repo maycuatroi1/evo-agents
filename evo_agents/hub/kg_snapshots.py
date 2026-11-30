@@ -38,6 +38,7 @@ from evo_agents.kg import pacing as kg_pacing
 from evo_agents.kg import settings as kg_settings
 from evo_agents.kg.pacing import pacing
 from evo_agents.kg.snapshot import Snapshot, SnapshotView, StoreRows
+from evo_agents.kg.snapshot_delta import warmed
 
 log = logging.getLogger(__name__)
 
@@ -282,9 +283,11 @@ async def _made(build_id: int | None, rows: StoreRows) -> Held:
     (``evo_agents.kg.pacing.paced``): a large graph's snapshot takes a minute or two to make, and a
     thread that kept the GIL until forced to switch left the event loop one step every 5 ms meanwhile, every pooled
     connection held in a transaction the loop could not finish, and the workers' heartbeats and claims timed out
-    waiting for one."""
+    waiting for one. The parts the first delta reads are made in the same thread (``snapshot_delta.warmed``), so
+    that delta is served as soon as the next."""
     with pacing(tend, requests_waiting):
-        return Held(build_id, await asyncio.to_thread(Snapshot.from_stored, *hub_build(rows, build_id)))
+        snap = await asyncio.to_thread(lambda: warmed(Snapshot.from_stored(*hub_build(rows, build_id))))
+        return Held(build_id, snap)
 
 
 READS = 2  # graph reads a process runs at once, each on a connection of the pool; the next waits for a slot
@@ -451,6 +454,11 @@ class SnapshotCoordinator:
         with contextlib.suppress(Exception):  # past ``wait`` the load goes on; a failed one is logged by ``_done``
             await asyncio.wait_for(asyncio.shield(task), FIRST_WAIT if wait is None else wait)
         return await self.current(project_id, build_id) if project_id in self._held else None
+
+    def held_build(self, project_id: int) -> int | None:
+        """The build of the project's snapshot in memory, None when none is held."""
+        held = self._held.get(project_id)
+        return None if held is None else held.build_id
 
     def loading(self, project_id: int) -> float | None:
         """Seconds the load of the project's snapshot has run, None when none runs."""
