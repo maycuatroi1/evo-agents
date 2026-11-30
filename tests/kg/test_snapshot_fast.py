@@ -23,6 +23,7 @@ from evo_agents.kg import (  # noqa: E402
     ppr,
     snapshot_carry,
     snapshot_csr,
+    snapshot_delta,
     snapshot_fts,
     snapshot_masks,
     snapshot_text_update,
@@ -360,6 +361,21 @@ def test_a_delta_applied_gives_the_snapshot_a_full_read_gives(small):
         SnapshotSearch(got, (1, 0)).search(query)[0]
         == SnapshotSearch(Snapshot.from_stored(after), (1, 0)).search(query)[0]
     )
+
+
+def test_a_snapshot_warmed_after_a_full_read_applies_a_delta_as_one_that_was_not(small):
+    """``warmed`` makes now the parts the first delta reads (as the hub does after a full read): the delta then
+    gives what it gives on a snapshot without them, and reads them, not new ones."""
+    rows, _ = small
+    after, delta = changed(rows)
+    snap = snapshot_delta.warmed(Snapshot.from_stored(rows))
+    held = {k: snap.__dict__[k] for k in ("_edge_hashes", "_policies", "_alias_holders")}
+    starts, keys = snap.text.__dict__["_starts"], snap.text.__dict__["_keys"]
+    got = snap.apply_changes(delta)
+    assert_same(got, Snapshot.from_stored(after))
+    assert_same(got, Snapshot.from_stored(rows).apply_changes(delta))
+    assert all(snap.__dict__[k] is v for k, v in held.items())
+    assert snap.text.__dict__["_starts"] is starts and snap.text.__dict__["_keys"] is keys
 
 
 def delta_between(base: StoreRows, after: StoreRows, build: int) -> Delta:

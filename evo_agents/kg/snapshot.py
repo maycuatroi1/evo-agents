@@ -119,16 +119,19 @@ class Shared:
         return self._texts.setdefault(value, value) if type(value) is str else value
 
     def label(self, label):
+        if len(label) == 4:  # a label as rows hold it, its parts and their types one flat key
+            a, b, c, d = label
+            return self._labels.setdefault((a, b, c, d, type(a), type(b), type(c), type(d)), label)
         return self._labels.setdefault((label, tuple(map(type, label))), label)
 
     def edge(self, e: dict) -> dict:
-        texts = self._texts
-        for key in ("src", "rel", "dst", "status"):
-            value = e[key]
-            if type(value) is str:
-                e[key] = texts.setdefault(value, value)
-        label = e["label"]
-        e["label"] = self._labels.setdefault((label, tuple(map(type, label))), label)
+        shared = self._texts.setdefault
+        src, rel, dst, status = e["src"], e["rel"], e["dst"], e["status"]
+        e["src"] = shared(src, src) if type(src) is str else src
+        e["rel"] = shared(rel, rel) if type(rel) is str else rel
+        e["dst"] = shared(dst, dst) if type(dst) is str else dst
+        e["status"] = shared(status, status) if type(status) is str else status
+        e["label"] = self.label(e["label"])
         return e
 
 

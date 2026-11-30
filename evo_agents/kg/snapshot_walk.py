@@ -22,6 +22,7 @@ other may order the other way; everything else is what ``ppr.order`` gives."""
 from __future__ import annotations
 
 import math
+import operator
 
 from evo_agents.kg import ppr
 
@@ -41,6 +42,9 @@ def deprecated(x: dict) -> bool:
         return True
     guards = x.get("guards")
     return bool(guards) and any("deprecated" in (props or ()) for _, props in guards)
+
+
+_WEIGHED = operator.itemgetter("rel", "status", "conf")
 
 
 def _rel_weight(rel: str) -> float:
@@ -186,48 +190,51 @@ def carried(old: WalkGraph | None, carry, read: list[dict], held: list[dict], sr
     edge_dep[kept_edges] = old.edge_dep[was]
     fresh = np.flatnonzero(~kept_edges)
     if len(fresh):  # one assignment per array, not one per edge
-        written = [held[i] for i in fresh.tolist()]
-        memo: dict[tuple, tuple] = {}  # an edge's weight is that of its relation, status and confidence
-        got = [
-            memo.get(k) or memo.setdefault(k, _edge_of(e))
-            for k, e in zip(((e["rel"], e.get("status"), e.get("conf")) for e in written), written, strict=True)
+        written = list(map(held.__getitem__, fresh.tolist()))
+        keys = list(map(_WEIGHED, written))  # an edge's weight is that of its relation, status and confidence
+        weighed = dict(zip(keys, written, strict=True))
+        numbered = {k: i for i, k in enumerate(weighed)}
+        got = np.array([_edge_of(e) for e in weighed.values()], dtype=np.float64).reshape(-1, 3)[
+            np.fromiter(map(numbered.__getitem__, keys), dtype=np.int64, count=len(keys))
         ]
-        w[fresh] = [x[0] for x in got]
-        conf[fresh] = [x[1] for x in got]
-        coded[fresh] = [x[2] for x in got]
-        edge_dep[fresh] = [deprecated(e) for e in written]
+        w[fresh], conf[fresh], coded[fresh] = got[:, 0], got[:, 1], got[:, 2] > 0
+        edge_dep[fresh] = list(map(deprecated, written))
     kept_nodes = carry.node_old >= 0
     node_dep = np.zeros(n, dtype=bool)
     node_dep[kept_nodes] = old.node_dep[carry.node_old[kept_nodes]]
     born = np.flatnonzero(~kept_nodes)
     if len(born):
         node_dep[born] = [deprecated(read[i]) for i in born.tolist()]
-    owner = np.repeat(np.arange(old.n, dtype=np.int32), np.diff(old.start))
-    stays = edges[old.edge] >= 0
-    k_owner, k_other = nodes[owner[stays]], nodes[old.other[stays]]
-    k_edge, k_w = edges[old.edge[stays]], old.w[stays]
+    owner = nodes[np.repeat(np.arange(old.n, dtype=np.int32), np.diff(old.start))]  # -1: a node dropped
     f_owner, f_other, f_edge, f_w = _entries(src, dst, w, fresh)
     touched = np.zeros(n, dtype=bool)
     touched[f_owner] = True
-    moved = touched[k_owner]
+    stays = edges[old.edge] >= 0  # an edge kept has both ends kept
+    hit = touched[owner]
+    moved, rest = stays & hit, stays & ~hit
     again = tuple(
-        np.concatenate([k[moved], f]) for k, f in ((k_owner, f_owner), (k_other, f_other), (k_edge, f_edge), (k_w, f_w))
+        np.concatenate([k, f])
+        for k, f in (
+            (owner[moved], f_owner),
+            (nodes[old.other[moved]], f_other),
+            (edges[old.edge[moved]], f_edge),
+            (old.w[moved], f_w),
+        )
     )
     by = _row_order(*again, n, count)
-    again = tuple(x[by] for x in again)
-    rest = ~moved
-    parts = ((k_owner[rest], k_other[rest], k_edge[rest], k_w[rest]), again)
+    a_owner, a_other, a_edge, a_w = (x[by] for x in again)
     start = np.zeros(n + 1, dtype=np.int64)
-    np.cumsum(np.bincount(np.concatenate([k_owner, f_owner]), minlength=n), out=start[1:])
+    np.cumsum(np.bincount(np.concatenate([owner[rest], a_owner]), minlength=n), out=start[1:])
     size = int(start[-1])
-    other, edge, weight = np.zeros(size, np.int32), np.zeros(size, np.int32), np.zeros(size)
-    for p_owner, p_other, p_edge, p_w in parts:  # each part by owner, a row in one part only: placed in its row
-        if not len(p_owner):
-            continue
-        heads = np.zeros(n + 1, dtype=np.int64)
-        np.cumsum(np.bincount(p_owner, minlength=n), out=heads[1:])
-        at = start[p_owner] + np.arange(len(p_owner)) - heads[p_owner]
-        other[at], edge[at], weight[at] = p_other, p_edge, p_w
+    other, edge, weight = np.empty(size, np.int32), np.empty(size, np.int32), np.empty(size)
+    # the rows sorted again placed by owner; the others, a row in neither, fill the places left in their order
+    heads = np.zeros(n + 1, dtype=np.int64)
+    np.cumsum(np.bincount(a_owner, minlength=n), out=heads[1:])
+    at = start[a_owner] + np.arange(len(a_owner)) - heads[a_owner]
+    free = np.ones(size, dtype=bool)
+    free[at] = False
+    other[free], edge[free], weight[free] = nodes[old.other[rest]], edges[old.edge[rest]], old.w[rest]
+    other[at], edge[at], weight[at] = a_other, a_edge, a_w
     return WalkGraph(start, other, edge, weight, conf, coded, node_dep, edge_dep)
 
 

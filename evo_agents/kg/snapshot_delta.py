@@ -15,7 +15,7 @@ from array import array
 from dataclasses import dataclass, field, replace
 from types import MappingProxyType
 
-from evo_agents.kg import semantic, snapshot_carry, snapshot_masks
+from evo_agents.kg import semantic, snapshot_carry, snapshot_masks, snapshot_text_update
 from evo_agents.kg.pacing import paced
 from evo_agents.kg.snapshot import Shared, Snapshot, count_units, edge_dict, edge_order, node_dict
 from evo_agents.kg.snapshot_rows import rows_clusters, vector_reader
@@ -152,8 +152,13 @@ def _spliced_graph(snap: Snapshot, touched: frozenset[str], fresh: list[dict], o
         wanted = np.fromiter(map(hash, ids), dtype=np.int64, count=len(ids))
         wanted.sort()
         hashes = _edge_hashes(snap)
-        at = np.minimum(np.searchsorted(wanted, hashes), len(wanted) - 1)
-        for i in np.flatnonzero(wanted[at] == hashes).tolist():
+        # a table of the hashes' low bits first: the few edges it lets through are searched among those wanted
+        mask = (1 << max(16, (32 * len(wanted)).bit_length())) - 1
+        table = np.zeros(mask + 1, dtype=bool)
+        table[wanted & mask] = True
+        maybe = np.flatnonzero(table[hashes & mask])
+        at = np.minimum(np.searchsorted(wanted, hashes[maybe]), len(wanted) - 1)
+        for i in maybe[wanted[at] == hashes[maybe]].tolist():
             drop[i] = snap.edges[i]["id"] in changed  # a hash shared by another id is not that edge
     gone = [index[nid] for nid in touched - born if nid in index]
     if gone and len(snap.src):
@@ -231,6 +236,23 @@ def _spliced(items, dropped: list[int], fresh: list, places: list[int]) -> tuple
     return out, array("i", old.astype(np.int32).tobytes())
 
 
+def warmed(snap: Snapshot) -> Snapshot:
+    """``snap`` with the parts a delta reads from the old snapshot made now, as the next delta would make them: the
+    edges' id hashes, the policies, the alias holders, and the text index's row keys and table starts. A snapshot
+    read in full has none of them, and its first delta would make them all, some 200 ms of a large graph; a delta's
+    snapshot gets them carried. Without numpy, ``snap`` as it is."""
+    if _np is None:
+        return snap
+    _edge_hashes(snap)
+    snapshot_masks.of(snap)
+    snapshot_carry.alias_holders(snap)
+    text = snap.text
+    if "_keys" not in text.__dict__:
+        text.__dict__["_keys"] = [r.key for r in text.rows]
+    snapshot_text_update._starts(text)
+    return snap
+
+
 def _edge_hashes(snap: Snapshot):
     """The hash of each edge's id of ``snap``, as an int64 numpy array, kept on it and carried by ``apply``."""
     np = _np
@@ -252,8 +274,10 @@ def _carried_hashes(snap: Snapshot, out: Snapshot, edge_old: array) -> None:
     made = np.empty(len(old), dtype=np.int64)
     kept = old >= 0
     made[kept] = held[old[kept]]
-    for i in np.flatnonzero(~kept).tolist():
-        made[i] = hash(out.edges[i]["id"])
+    written = np.flatnonzero(~kept)
+    if len(written):
+        edges = out.edges
+        made[written] = np.fromiter((hash(edges[i]["id"]) for i in written.tolist()), np.int64, len(written))
     object.__setattr__(out, "_edge_hashes", made)
 
 

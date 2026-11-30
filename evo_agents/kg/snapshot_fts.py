@@ -893,8 +893,9 @@ def _merge_records(out: Table, table: Table, remap, new: tuple, vocabulary: tupl
             lo = np.where(below, mid + 1, lo)
             hi = np.where(below, hi, mid)
         at[within] = found
-    before = np.zeros(len(held) + 1, dtype=np.int64)
-    np.cumsum(held, dtype=np.int64, out=before[1:])
+    wide = np.int32 if len(held) < 2**31 else np.int64  # half the bytes to write and read again
+    before = np.zeros(len(held) + 1, dtype=wide)
+    np.cumsum(held, dtype=wide, out=before[1:])
     placed = before[at] + np.arange(len(at), dtype=np.int64)
     size = int(before[-1]) + len(at)
     out.docs = np.empty(size, dtype=np.int32)
