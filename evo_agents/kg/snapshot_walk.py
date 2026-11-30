@@ -1,0 +1,472 @@
+"""The walk of ``evo_agents.kg.ppr`` over numpy arrays a snapshot keeps (docs/kg-rank-design.md, the array walk): the
+same seeds, subgraph, walk and order as ``ppr.order`` and ``ppr.run``, without a Python loop per edge read.
+
+A snapshot keeps one ``WalkGraph``, made with it (``Snapshot.made``) and carried through a delta
+(``snapshot_carry.made``): per node, the edges either way the walk may follow, as CSR (``start``, ``other``,
+``edge``, ``w``), each node's heaviest first, then by the other end's number, then by edge number, which is the order
+``SnapshotView.walk_links`` keeps, since node numbers follow id order. An edge weighs as ``ppr.weight`` weighs it with
+``implemented_by`` at ``ENTITY_CODE_WEIGHT`` and no floor; a walk's ``conf_floor`` and ``entity_code`` only take
+entries out (``WalkGraph.live``), which leaves the order of the others as it is. The graph also keeps per edge its
+confidence and whether it is an ``implemented_by``, and per node and per edge whether a decision deprecated it.
+
+A call reads it through one reader's masks (``masks``): a bool per node and per edge, whether the reader sees it as
+``Visibility.seen`` decides, gathered from ``Sight.within`` by policy number and kept on the sight. They are the
+walk's only test of visibility, applied where ``ppr.Reader`` applies ``shows`` and ``seen``: to every seed, to every
+entry before its other end joins the subgraph and to every edge before it carries mass, so nothing hidden enters the
+arrays the walk reads. A reader the masks cannot stand for (a named graph, or a view not set to read as the call's
+reader) walks with ``ppr``'s loop (``order`` and ``run`` answer None).
+
+The walk sums the mass of its steps in another order than ``ppr._walk_np``, so two scores within ``ppr.TOL`` of each
+other may order the other way; everything else is what ``ppr.order`` gives."""
+
+from __future__ import annotations
+
+import math
+
+from evo_agents.kg import ppr
+
+try:
+    import numpy as _np
+except ImportError:  # the walk then runs as ppr's loop
+    _np = None
+
+SLACK = 8  # entries of a row read past 2 x fanout in a first pass; a row short of fanout after it is read whole
+
+
+def deprecated(x: dict) -> bool:
+    """Whether a decision deprecated node or edge ``x``: its props say so, or those of one of its guards
+    (``pipeline.curation`` marks both)."""
+    if "deprecated" in (x.get("props") or ()):
+        return True
+    return any("deprecated" in (props or ()) for _, props in x.get("guards") or ())
+
+
+def _rel_weight(rel: str) -> float:
+    return ppr.ENTITY_CODE_WEIGHT if rel == ppr.ENTITY_CODE_REL else ppr.REL_WEIGHTS.get(rel, ppr.DEFAULT_REL)
+
+
+def _edge_of(e: dict) -> tuple[float, float, bool]:
+    """(weight, confidence, implemented_by) of edge dict ``e``, as ``ppr.weight`` reads it under entity_code and no
+    floor."""
+    status, rel = e.get("status") or "", e["rel"]
+    base = _rel_weight(rel) * ppr.STATUS_WEIGHTS.get(status, 0.0)
+    # as ``build``: an edge of no weight is never walked, and holds confidence 0 unless its status is sure
+    conf = 1.0 if status in ppr.SURE else float(e.get("conf") or 0.0) if base > 0 else 0.0
+    return base * conf, conf, rel == ppr.ENTITY_CODE_REL
+
+
+class WalkGraph:
+    """The arrays of the walk of one snapshot: ``start`` (nodes + 1), ``other``, ``edge`` and ``w`` per entry;
+    ``conf``, ``coded`` and ``edge_dep`` per edge; ``node_dep`` per node."""
+
+    def __init__(self, start, other, edge, w, conf, coded, node_dep, edge_dep):
+        self.start, self.other, self.edge, self.w = start, other, edge, w
+        self.conf, self.coded, self.node_dep, self.edge_dep = conf, coded, node_dep, edge_dep
+        self.n = len(start) - 1
+        self._live: dict[tuple, object] = {}
+
+    def live(self, walk: ppr.Walk):
+        """Per entry, whether ``walk`` follows it: its confidence at least ``conf_floor``, and an
+        ``implemented_by`` only under ``entity_code``."""
+        key = (walk.conf_floor, walk.entity_code)
+        found = self._live.get(key)
+        if found is None:
+            np = _np
+            assert np is not None
+            ok = self.conf >= walk.conf_floor
+            if not walk.entity_code:
+                ok &= ~self.coded
+            found = self._live[key] = ok[self.edge]
+        return found
+
+    def arrays(self) -> tuple:
+        """Every array it holds, in a fixed order (the tests compare a carried graph with one made whole)."""
+        return (self.start, self.other, self.edge, self.w, self.conf, self.coded, self.node_dep, self.edge_dep)
+
+
+def _sorted(n: int, owner, other, edge, w) -> tuple:
+    """(start, other, edge, w) of entries ``owner``, ``other``, ``edge``, ``w`` in CSR order over ``n`` nodes."""
+    np = _np
+    assert np is not None
+    order = np.lexsort((edge, other, -w, owner))
+    start = np.zeros(n + 1, dtype=np.int64)
+    if len(owner):
+        np.cumsum(np.bincount(owner, minlength=n), out=start[1:])
+    return start, other[order].astype(np.int32), edge[order].astype(np.int32), w[order]
+
+
+def _entries(src, dst, w, numbers) -> tuple:
+    """(owner, other, edge, w) of the edges ``numbers`` the walk may follow (a weight, not to itself), both ways."""
+    np = _np
+    assert np is not None
+    numbers = numbers[(w[numbers] > 0) & (src[numbers] != dst[numbers])]
+    s, d = src[numbers], dst[numbers]
+    return (
+        np.concatenate([s, d]),
+        np.concatenate([d, s]),
+        np.concatenate([numbers, numbers]),
+        np.concatenate([w[numbers], w[numbers]]),
+    )
+
+
+def _ints(values):
+    assert _np is not None
+    return _np.frombuffer(values, dtype=_np.uint32).astype(_np.int64) if len(values) else _np.zeros(0, _np.int64)
+
+
+def build(nodes, edges, src, dst, partitions) -> WalkGraph | None:
+    """The ``WalkGraph`` of a snapshot's node and edge dicts, its ``src`` and ``dst`` and its partitions; None
+    without numpy."""
+    np = _np
+    if np is None:
+        return None
+    count = len(edges)
+    w, conf, coded = np.zeros(count), np.zeros(count), np.zeros(count, dtype=bool)
+    for (rel, status), part in partitions.items():
+        numbers = _ints(part.out_edges)
+        base = _rel_weight(rel) * ppr.STATUS_WEIGHTS.get(status, 0.0)
+        coded[numbers] = rel == ppr.ENTITY_CODE_REL
+        if status in ppr.SURE:
+            conf[numbers] = 1.0
+        elif base > 0:  # a stated edge weighs by its confidence; one of no weight is never walked, whatever it is
+            conf[numbers] = np.fromiter(
+                (float(edges[k].get("conf") or 0.0) for k in numbers.tolist()), float, len(numbers)
+            )
+        w[numbers] = base * conf[numbers]
+    s, d = _ints(src), _ints(dst)
+    start, other, edge, weight = _sorted(len(nodes), *_entries(s, d, w, np.arange(count)))
+    return WalkGraph(
+        start,
+        other,
+        edge,
+        weight,
+        conf,
+        coded,
+        np.fromiter(map(deprecated, nodes), bool, len(nodes)),
+        np.fromiter(map(deprecated, edges), bool, count),
+    )
+
+
+def carried(old: WalkGraph | None, carry, read: list[dict], held: list[dict], src, dst, index) -> WalkGraph | None:
+    """The ``WalkGraph`` after a delta (``snapshot_carry.Carry``), from ``old``'s: the entries of the edges kept,
+    renumbered (both numberings keep the order of ids and of ``edge_order``, so they stay in CSR order), the rows
+    of the nodes an edge written touches sorted again with that edge's entries, and the per-node and per-edge arrays
+    carried, those of what the delta wrote read from it. ``src`` and ``dst`` are the new numbers of the edges' ends.
+    None when ``old`` is."""
+    np = _np
+    if old is None or np is None:
+        return None
+    snap = carry.snap
+    n, count = len(read), len(held)
+    nodes = carry.remap.copy()  # old node -> new; a node the delta wrote keeps its id
+    for i in np.flatnonzero(nodes < 0).tolist():
+        nodes[i] = index.get(snap.ids[i], -1)
+    kept_edges = carry.edge_old >= 0
+    edges = np.full(len(snap.edges), -1, dtype=np.int64)
+    edges[carry.edge_old[kept_edges]] = np.flatnonzero(kept_edges)
+    w, conf, coded = np.zeros(count), np.zeros(count), np.zeros(count, dtype=bool)
+    was = carry.edge_old[kept_edges]
+    conf[kept_edges], coded[kept_edges] = old.conf[was], old.coded[was]
+    edge_dep = np.zeros(count, dtype=bool)
+    edge_dep[kept_edges] = old.edge_dep[was]
+    fresh = np.flatnonzero(~kept_edges)
+    for i in fresh.tolist():
+        e = held[i]
+        w[i], conf[i], coded[i] = _edge_of(e)
+        edge_dep[i] = deprecated(e)
+    kept_nodes = carry.node_old >= 0
+    node_dep = np.zeros(n, dtype=bool)
+    node_dep[kept_nodes] = old.node_dep[carry.node_old[kept_nodes]]
+    for i in np.flatnonzero(~kept_nodes).tolist():
+        node_dep[i] = deprecated(read[i])
+    owner = np.repeat(np.arange(old.n, dtype=np.int64), np.diff(old.start))
+    stays = edges[old.edge] >= 0
+    k_owner, k_other = nodes[owner[stays]], nodes[old.other[stays]]
+    k_edge, k_w = edges[old.edge[stays]], old.w[stays]
+    f_owner, f_other, f_edge, f_w = _entries(src, dst, w, fresh)
+    touched = np.zeros(n, dtype=bool)
+    touched[f_owner] = True
+    moved = touched[k_owner]
+    again = tuple(
+        np.concatenate([k[moved], f]) for k, f in ((k_owner, f_owner), (k_other, f_other), (k_edge, f_edge), (k_w, f_w))
+    )
+    by = np.lexsort((again[2], again[1], -again[3], again[0]))
+    again = tuple(x[by] for x in again)
+    rest = ~moved
+    parts = ((k_owner[rest], k_other[rest], k_edge[rest], k_w[rest]), again)
+    start = np.zeros(n + 1, dtype=np.int64)
+    np.cumsum(np.bincount(np.concatenate([k_owner, f_owner]), minlength=n), out=start[1:])
+    size = int(start[-1])
+    other, edge, weight = np.zeros(size, np.int32), np.zeros(size, np.int32), np.zeros(size)
+    for p_owner, p_other, p_edge, p_w in parts:  # each part by owner, a row in one part only: placed in its row
+        if not len(p_owner):
+            continue
+        heads = np.zeros(n + 1, dtype=np.int64)
+        np.cumsum(np.bincount(p_owner, minlength=n), out=heads[1:])
+        at = start[p_owner] + np.arange(len(p_owner)) - heads[p_owner]
+        other[at], edge[at], weight[at] = p_other, p_edge, p_w
+    return WalkGraph(start, other, edge, weight, conf, coded, node_dep, edge_dep)
+
+
+# -- a call ----------------------------------------------------------------------------------------------------------
+
+
+def graph_for(store, visibility) -> WalkGraph | None:
+    """The ``WalkGraph`` of ``store`` (a ``SnapshotView``) when its masks stand for ``visibility``: no named graph,
+    and a reader that sees all, or one the view reads as (``Visibility.reading``: its audience, its clearance the
+    view's ceiling); None otherwise."""
+    if _np is None or visibility.scope is not None:
+        return None
+    graph = getattr(getattr(store, "snap", None), "walk", None)
+    if graph is None:
+        return None
+    if visibility.sees_all:
+        return graph
+    if visibility.clearance is None or store.reader != visibility.audience or store.ceiling is None:
+        return None
+    return graph if tuple(store.ceiling) == tuple(visibility.clearance) else None
+
+
+def masks(store, graph: WalkGraph, visibility) -> tuple:
+    """(node_ok, edge_ok, listed) of the reader: per node and per edge, whether ``visibility.seen`` lets it in, and
+    per edge whether the view's ``edges_of`` lists it; kept on the view's sight."""
+    np = _np
+    assert np is not None
+    sight = store.sight
+    ceiling = None if visibility.sees_all else tuple(visibility.clearance)
+    key = (ceiling, visibility.deprecated, store.ceiling)
+    held = sight.__dict__.setdefault("_walk_masks", {})
+    found = held.get(key)
+    if found is None:
+        policies = sight.policies
+        node_pol, edge_pol = _ints(policies.node), _ints(policies.edge)
+
+        def within(c):
+            return np.frombuffer(sight.within(c), dtype=np.uint8).astype(bool)
+
+        seen = within(ceiling)
+        node_ok, edge_ok = seen[node_pol], seen[edge_pol]
+        listed = within(store.ceiling)[edge_pol] if store.ceiling != ceiling else edge_ok.copy()
+        if not visibility.deprecated:
+            node_ok &= ~graph.node_dep
+            edge_ok &= ~graph.edge_dep
+        if len(held) >= 16:
+            held.clear()
+        found = held[key] = (node_ok, edge_ok, listed)
+    return found
+
+
+class _Call:
+    """One walk: the graph, the entries ``walk`` follows and the reader's masks."""
+
+    def __init__(self, store, graph: WalkGraph, walk: ppr.Walk, visibility):
+        self.snap, self.graph, self.walk = store.snap, graph, walk
+        self.live = graph.live(walk)
+        self.node_ok, self.edge_ok, self.listed = masks(store, graph, visibility)
+
+    def links(self, rows):
+        """(positions, owner) of ``ppr.Reader.links`` of each node of ``rows`` (ascending), in CSR order: per node the
+        first visible entry to each visible other end, at most ``fanout``; ``owner`` indexes ``rows``."""
+        np = _np
+        assert np is not None
+        g, fanout = self.graph, self.walk.fanout
+        begin, end = g.start[rows], g.start[rows + 1]
+        cut = np.minimum(end, begin + 2 * fanout + SLACK)
+        pos, owner = self._found(begin, cut)
+        count = np.bincount(owner, minlength=len(rows))
+        short = np.flatnonzero((count < fanout) & (cut < end))
+        if len(short):  # a long row with hidden or repeated entries: read whole
+            more, mine = self._found(begin[short], end[short])
+            keep = ~np.isin(owner, short)
+            pos = np.concatenate([pos[keep], more])
+            owner = np.concatenate([owner[keep], short[mine]])
+            order = np.argsort(pos, kind="stable")  # rows ascend, so CSR order is the order of positions
+            pos, owner = pos[order], owner[order]
+        if len(owner):
+            head = np.flatnonzero(np.r_[True, owner[1:] != owner[:-1]])
+            sizes = np.diff(np.r_[head, len(owner)])
+            within = np.arange(len(owner)) - np.repeat(head, sizes) < fanout
+            pos, owner = pos[within], owner[within]
+        return pos, owner
+
+    def _found(self, begin, end):
+        """(positions, owner) of the visible entries of rows [begin, end), each other end once per row."""
+        np = _np
+        assert np is not None
+        lens = end - begin
+        total = int(lens.sum())
+        if total == 0:
+            return np.zeros(0, np.int64), np.zeros(0, np.int64)
+        owner = np.repeat(np.arange(len(begin)), lens)
+        pos = np.arange(total) + np.repeat(begin - (np.cumsum(lens) - lens), lens)
+        g = self.graph
+        there = g.other[pos]
+        ok = self.live[pos] & self.node_ok[there] & self.edge_ok[g.edge[pos]]
+        pos, owner, there = pos[ok], owner[ok], there[ok]
+        if len(pos):
+            _, first = np.unique(owner * g.n + there, return_index=True)
+            first.sort()
+            pos, owner = pos[first], owner[first]
+        return pos, owner
+
+    def subgraph(self, seeds: dict[int, float], hops: int) -> tuple:
+        """``ppr.subgraph`` by node number: (its nodes, ascending; the pairs (a, b) of its adjacency both ways, by
+        index into the nodes, and their weight, the heaviest edge of each pair)."""
+        np = _np
+        assert np is not None
+        g, walk = self.graph, self.walk
+        held, read, mass = np.zeros(g.n, bool), np.zeros(g.n, bool), np.zeros(g.n)
+        numbers = np.fromiter(seeds, np.int64, len(seeds))
+        held[numbers] = True
+        mass[numbers] = np.fromiter(seeds.values(), float, len(seeds))
+        count = len(seeds)
+        frontier = np.array(sorted(seeds, key=lambda i: (-seeds[i], i))[: walk.widen], np.int64)
+        ends_a, ends_b, weights = [], [], []
+        for _ in range(hops):
+            frontier = np.unique(frontier[~read[frontier]])
+            if not len(frontier):
+                break
+            read[frontier] = True
+            pos, owner = self.links(frontier)
+            nlinks = np.bincount(owner, minlength=len(frontier))[owner]
+            here, there, w = frontier[owner], g.other[pos].astype(np.int64), g.w[pos]
+            new = there[~held[there]]
+            if len(new):  # admitted in the order first met, up to max_nodes
+                uniq, first = np.unique(new, return_index=True)
+                admitted = uniq[np.argsort(first, kind="stable")][: max(walk.max_nodes - count, 0)]
+                held[admitted] = True
+                count += len(admitted)
+            ok = held[there]
+            here, there, w, nlinks = here[ok], there[ok], w[ok], nlinks[ok]
+            ends_a.append(here)
+            ends_b.append(there)
+            weights.append(w)
+            if not len(there):
+                break
+            uniq, inv = np.unique(there, return_inverse=True)
+            reached = np.bincount(inv, weights=mass[here] * w / nlinks, minlength=len(uniq))
+            mass[uniq] += reached
+            frontier = uniq[np.lexsort((uniq, -reached))][: walk.widen]
+        nodes = np.flatnonzero(held)
+        if not ends_a:
+            return nodes, np.zeros(0, np.int64), np.zeros(0, np.int64), np.zeros(0)
+        a = np.searchsorted(nodes, np.concatenate(ends_a + ends_b))
+        b = np.searchsorted(nodes, np.concatenate(ends_b + ends_a))
+        w = np.concatenate(weights + weights)
+        key = a * len(nodes) + b
+        order = np.argsort(key, kind="stable")
+        key, w = key[order], w[order]
+        head = np.flatnonzero(np.r_[True, key[1:] != key[:-1]]) if len(key) else np.zeros(0, np.int64)
+        w = np.maximum.reduceat(w, head) if len(w) else w
+        return nodes, key[head] // len(nodes), key[head] % len(nodes), w
+
+    def seeds(self, base: dict[str, float]) -> dict[int, float]:
+        """``ppr.seed`` by node number."""
+        np = _np
+        assert np is not None
+        index, walk = self.snap.index, self.walk
+        best = sorted((i for i in base if base[i] > 0), key=lambda i: (-base[i], i))[: walk.seeds]
+        best = [i for i in best if index.get(i) is not None and self.node_ok[index[i]]]
+        entities = [i for i in best if ppr.is_entity(i)]
+        if not entities:
+            cubed = {index[i]: base[i] ** 3 for i in best}
+            if not cubed:
+                return {}
+            nodes, a, _, _ = self.subgraph(cubed, 1)
+            degree = np.bincount(a, minlength=len(nodes))
+            at = np.searchsorted(nodes, np.fromiter(cubed, np.int64, len(cubed))).tolist()
+            return {i: s / math.log2(2 + int(degree[k])) for (i, s), k in zip(cubed.items(), at, strict=True)}
+        seeds = {index[i]: base[i] / max(self.documents(index[i]), 1) for i in entities}
+        for i in best:
+            if not ppr.is_entity(i) and walk.passage_seed > 0:
+                seeds[index[i]] = walk.passage_seed * base[i]
+        return seeds
+
+    def documents(self, i: int) -> int:
+        """``ppr._documents_of`` by number: of the first ``ppr.DOCUMENTS_READ`` edges into node ``i`` the view lists,
+        the visible ``mentions``, counted by their visible sources."""
+        np = _np
+        assert np is not None
+        numbers, mentions = [], []
+        for (rel, _), part in self.snap.partitions.items():
+            if part.in_start[i] != part.in_start[i + 1]:
+                into = _ints(part.into(i))
+                numbers.append(into)
+                mentions.append(np.full(len(into), rel == "mentions"))
+        if not numbers:
+            return 0
+        found, said = np.concatenate(numbers), np.concatenate(mentions)
+        order = np.argsort(found, kind="stable")
+        found, said = found[order], said[order]
+        listed = self.listed[found]
+        found, said = found[listed][: ppr.DOCUMENTS_READ], said[listed][: ppr.DOCUMENTS_READ]
+        found = found[said & self.edge_ok[found]]
+        if not len(found):
+            return 0
+        return int(self.node_ok[np.unique(np.frombuffer(self.snap.src, dtype=np.uint32)[found])].sum())
+
+    def walked(self, base: dict[str, float]) -> tuple:
+        """``ppr.walked`` by number: (the reached nodes, their scores, their edges in the subgraph)."""
+        np = _np
+        assert np is not None
+        none = np.zeros(0, np.int64), np.zeros(0), np.zeros(0, np.int64)
+        seeds = self.seeds(base)
+        total = sum(seeds.values())
+        if not seeds or total <= 0:
+            return none
+        nodes, a, b, w = self.subgraph(seeds, self.walk.hops)
+        m, damping = len(nodes), self.walk.damping
+        out_w = np.bincount(a, weights=w, minlength=m)
+        lone = out_w <= 0
+        share = w / out_w[a] if len(a) else w
+        restart = np.zeros(m)
+        for i, r in seeds.items():
+            if r > 0:
+                restart[np.searchsorted(nodes, i)] = r / total
+        rank = restart.copy()
+        for _ in range(self.walk.steps):
+            nxt = restart * (1 - damping + damping * float(rank[lone].sum()))
+            if len(a):
+                nxt += np.bincount(b, weights=damping * rank[a] * share, minlength=m)
+            moved = float(np.abs(nxt - rank).sum())
+            rank = nxt
+            if moved < ppr.TOL:
+                break
+        hit = np.flatnonzero(rank > 0)
+        return nodes[hit], rank[hit], np.bincount(a, minlength=m)[hit]
+
+
+def run(store, base: dict[str, float], walk: ppr.Walk, visibility) -> dict[str, float] | None:
+    """``ppr.run`` over the arrays; None when they cannot stand for ``visibility`` (``graph_for``)."""
+    graph = graph_for(store, visibility)
+    if graph is None:
+        return None
+    hit, score, _ = _Call(store, graph, walk, visibility).walked(base)
+    ids = store.snap.ids
+    return {ids[i]: s for i, s in zip(hit.tolist(), score.tolist(), strict=True)}
+
+
+def order(store, scored: list, walk: ppr.Walk, visibility) -> list[str] | None:
+    """``ppr.order`` over the arrays; None when they cannot stand for ``visibility`` (``graph_for``)."""
+    np = _np
+    graph = graph_for(store, visibility)
+    if graph is None or np is None:
+        return None
+    snap = store.snap
+    hit, score, degree = _Call(store, graph, walk, visibility).walked(ppr._rels(scored))
+    index = snap.index
+    matched = np.fromiter((index[i] for i, _ in scored if i in index), np.int64)
+    is_match = np.isin(hit, matched)
+    if walk.top_matches and len(hit):
+        score = np.where(is_match, score, score / np.log2(2 + degree))
+    by = np.lexsort((hit, -score))  # by score, then by id
+    hit, is_match = hit[by], is_match[by]
+    keep = is_match.copy()
+    keep[np.flatnonzero(~is_match)[: walk.keep]] = True
+    kept = [snap.ids[i] for i in hit[keep].tolist()]
+    listed = [i for i, s in scored if s is None]
+    listed += [i for i, s in scored if s is not None][: walk.top_matches]
+    listed += [i for i in kept if not ppr.is_entity(i)]
+    listed += [i for i in kept if ppr.is_entity(i)]
+    listed += [i for i, _ in scored]
+    return list(dict.fromkeys(listed))

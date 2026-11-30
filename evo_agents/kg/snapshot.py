@@ -27,7 +27,7 @@ from dataclasses import dataclass, field, replace
 from types import MappingProxyType
 
 from evo_agents.kg import settings as kg_settings
-from evo_agents.kg import snapshot_csr, snapshot_masks, snapshot_text
+from evo_agents.kg import snapshot_csr, snapshot_masks, snapshot_text, snapshot_walk
 from evo_agents.kg.graph_model import (
     Clusters,
     guards_text,
@@ -316,6 +316,8 @@ class Snapshot:
     item_counts: tuple[tuple, ...] = ()  # (source, audience, count) of single-audience items for seen
     mixed_items: tuple[tuple, ...] = ()  # (source, audiences) of multi-audience items for seen
     audience_sources: frozenset[str] = frozenset()  # sources with at least one unit carrying an audience
+    # the arrays of the walk (``snapshot_walk``), made with it and carried through a delta; None without numpy
+    walk: snapshot_walk.WalkGraph | None = field(default=None, compare=False, repr=False)
 
     def __del__(self) -> None:
         let_go(self)  # in the api, freed a part at a time in a thread of its own (``pacing.free_aside``)
@@ -381,6 +383,7 @@ class Snapshot:
                 audience = audience_join(audience, label[3])
             top = ((max((x[0] for x in labels), default=0), max((x[1] for x in labels), default=0)), audience)
         node_counts, edge_counts, shape = _graph_counts(read, held, src, dst)
+        partitions = partitions_of(len(ids), src, dst, groups)
         snap = cls(
             content_hash=content_hash,
             ids=ids,
@@ -389,7 +392,7 @@ class Snapshot:
             edges=tuple(held),
             src=src,
             dst=dst,
-            partitions=partitions_of(len(ids), src, dst, groups),
+            partitions=partitions,
             names=MappingProxyType({k: tuple(sorted(v)) for k, v in paced(names.items())}),
             aliases=MappingProxyType({alias: ids[i] for alias, i in paced(aliased.items())}),
             text=text,
@@ -400,6 +403,7 @@ class Snapshot:
             node_counts=node_counts,
             edge_counts=edge_counts,
             shape=shape,
+            walk=snapshot_walk.build(read, held, src, dst, partitions),
         )
         snapshot_masks.of(snap)  # its policies compiled with it, not at its first read
         return snap

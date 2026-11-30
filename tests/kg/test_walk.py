@@ -357,3 +357,230 @@ def test_top_matches_is_a_walk_key_of_0_to_20():
     for bad in (21, -1, 1.5):
         with pytest.raises(kg_settings.SettingsError, match="walk.top_matches"):
             kg_settings.of({"walk": {"top_matches": bad}})
+
+
+# -- the walk over a snapshot's arrays (``snapshot_walk``, docs/kg-rank-design.md) ---------------------------------
+
+CHAT = '["chat:41"]'
+
+
+def walk_rows(seed: int = 3) -> tuple:
+    """(nodes, edges) rows of a graph the walk reads every way: entities a varying number of documents mention, calls
+    and implemented_by of many confidences, edges a reader does not see by level, audience or a decision, nodes so
+    hidden, proposed edges, edges to themselves, pairs joined twice and hubs of more edges than a fanout."""
+    import random
+
+    rnd = random.Random(seed)
+
+    def label(row_lvl=0, aud=None):
+        return (row_lvl if rnd.random() < 0.08 else 0, 0, "U", aud if aud else (CHAT if rnd.random() < 0.05 else None))
+
+    nodes, edges = [], []
+    docs = [f"lumen:file:docs/n{i:03d}.md" for i in range(300)]
+    entities = [f"entity:Concept:c{i:02d}" for i in range(30)]
+    for nid in docs + entities:
+        lvl, loc, integrity, aud = label(1)
+        props = {"deprecated": {"reason": "old"}} if rnd.random() < 0.03 else {}
+        kind = "Concept" if ppr.is_entity(nid) else "File"
+        nodes.append(
+            (nid, kind, nid.rsplit("/", 1)[-1], json.dumps(props), "parsed", 1.0, lvl, loc, integrity, "[]", aud, None)
+        )
+    rels = (("calls", "resolved"), ("imports", "parsed"), ("depends_on", "extracted"), ("touches", "proposed"))
+
+    def add(src, rel, dst, status):
+        lvl, loc, integrity, aud = label(1)
+        props = {"deprecated": {"reason": "old"}} if rnd.random() < 0.02 else {}
+        conf = rnd.choice((0.3, 0.5, 0.6, 0.75, 0.9, 1.0))
+        edges.append(
+            (f"e:{len(edges):06d}", src, rel, dst, json.dumps(props), status, conf, lvl, loc, integrity, aud, None)
+        )
+
+    for e in entities:
+        for d in rnd.sample(docs, rnd.choice((1, 3, 8, 40))):
+            add(d, "mentions", e, "extracted")
+        for d in rnd.sample(docs, 2):
+            add(e, "implemented_by", d, "resolved")
+    hubs = docs[:3]
+    for h in hubs:  # rows longer than 2 x fanout + SLACK, so the second pass reads some whole
+        for d in rnd.sample(docs, 120):
+            add(h, "imports", d, "parsed")
+    for _ in range(1500):
+        rel, status = rnd.choice(rels)
+        a, b = rnd.choice(docs), rnd.choice(docs + entities)
+        add(a, rel, b, status)
+        if rnd.random() < 0.05:
+            add(a, "calls", b, "resolved")  # the pair again, of another weight
+    add(docs[5], "calls", docs[5], "resolved")
+    add(docs[6], "in_repo", docs[7], "parsed")
+    return tuple(sorted(nodes)), tuple(edges)
+
+
+def walk_questions(snap, count: int = 40, seed: int = 4) -> list[list]:
+    """kg_search's text matches as ``search_scored`` gives them: (id, score or None), best first."""
+    import random
+
+    rnd = random.Random(seed)
+    ids = list(snap.ids)
+    out = []
+    for q in range(count):
+        picked = rnd.sample(ids, rnd.choice((3, 10, 25)))
+        if q % 3 == 0:
+            picked = [i for i in picked if not ppr.is_entity(i)]  # no entity: fallback seeds
+        scores = sorted((rnd.random() for _ in picked), reverse=True)
+        scored = [[i, s] for i, s in zip(picked, scores, strict=True)]
+        if q % 5 == 0:
+            scored.insert(0, [rnd.choice(ids), None])
+        if q % 7 == 0:
+            scored.append(["lumen:file:docs/gone.md", 0.01])
+        out.append([tuple(x) for x in scored])
+    return out
+
+
+def same_but_ties(got: list, want: list, scores: dict) -> bool:
+    """``got`` is ``want`` but for the places of nodes whose scores differ by less than ``ppr.TOL``: the array walk
+    adds the same terms in another order, so two nodes of one score may swap by a last bit."""
+    if sorted(got) != sorted(want):
+        return False
+    return all(
+        a == b or abs(scores.get(a, 0.0) - scores.get(b, 0.0)) <= ppr.TOL for a, b in zip(got, want, strict=True)
+    )
+
+
+WALKS = (
+    ppr.Walk(),
+    ppr.Walk(entity_code=True, conf_floor=0.7),
+    ppr.Walk(fanout=4, widen=6, max_nodes=40, hops=3, seeds=8, keep=10, top_matches=1),
+    ppr.Walk(fanout=2, widen=3, top_matches=0, passage_seed=0.0),
+)
+
+
+def walk_readers(snap):
+    """(view, visibility) of readers as a session makes them (``Visibility.reading``), and one that sees all."""
+    out = [(snap.view(), Visibility.everything())]
+    for clearance, audience, deprecated in (
+        ((0, 0), frozenset(), False),
+        ((1, 0), frozenset(), False),
+        ((0, 0), frozenset({"chat:41"}), True),
+        ((1, 0), frozenset({"chat:41"}), False),
+    ):
+        view = snap.view()
+        asked = Visibility(clearance=clearance, audience=audience).asking(deprecated=deprecated)
+        out.append((view, asked.reading(view)))
+    return out
+
+
+def test_the_array_walk_orders_as_the_loop_and_hides_what_it_hides(monkeypatch):
+    np = pytest.importorskip("numpy")
+    from evo_agents.kg import snapshot_walk
+    from evo_agents.kg.snapshot import Snapshot, StoreRows
+
+    nodes, edges = walk_rows()
+    snap = Snapshot.from_stored(StoreRows("sha256:w", nodes, edges, (), {}, ((1, 0), frozenset({"chat:41"}))))
+    assert snap.walk is not None
+    questions = walk_questions(snap)
+    readers = walk_readers(snap)
+    assert [v.sees_all for _, v in readers] == [True, False, False, False, True]
+    fast = {}
+    for r, (view, visibility) in enumerate(readers):
+        assert snapshot_walk.graph_for(view, visibility) is not None
+        for w, walk in enumerate(WALKS):
+            for q, scored in enumerate(questions):
+                fast[r, w, q] = (
+                    ppr.order(view, scored, walk, visibility),
+                    ppr.run(view, dict(ppr._rels(scored)), walk, visibility),
+                )
+    monkeypatch.setattr(snapshot_walk, "_np", None)  # ppr's loop over the view's reads
+    reached = 0
+    for r, (view, visibility) in enumerate(readers):
+        for w, walk in enumerate(WALKS):
+            for q, scored in enumerate(questions):
+                order, scores = fast[r, w, q]
+                loop = ppr.run(view, dict(ppr._rels(scored)), walk, visibility)
+                assert same_but_ties(order, ppr.order(view, scored, walk, visibility), loop), (r, w, q)
+                assert scores.keys() == loop.keys(), (r, w, q)
+                assert [scores[k] for k in loop] == pytest.approx([loop[k] for k in loop], abs=ppr.TOL)
+                seen = view.nodes(scores)
+                assert all(visibility.seen(n) for n in seen.values()) and len(seen) == len(scores)
+                reached += len(set(scores) - {i for i, _ in scored})
+    assert reached > 1000  # the walks went beyond their matches
+    assert np is not None
+
+
+def test_a_reader_the_arrays_cannot_stand_for_walks_with_the_loop():
+    pytest.importorskip("numpy")
+    from evo_agents.kg import snapshot_walk
+    from evo_agents.kg.snapshot import Snapshot, StoreRows
+
+    nodes, edges = walk_rows()
+    snap = Snapshot.from_stored(StoreRows("sha256:w", nodes, edges, (), {}, ((1, 0), frozenset({"chat:41"}))))
+    view = snap.view()
+    reader = Visibility(clearance=(0, 0)).asking().reading(view)
+    view.ceiling = (1, 0)  # the view reads above the reader's clearance: its masks are not the reader's
+    assert snapshot_walk.graph_for(view, reader) is None
+
+
+def test_a_delta_carries_the_walk_a_full_read_builds():
+    """What a delta changes that the walk reads: a deprecation set and lifted, the confidence of an extracted edge, an
+    implemented_by added, an entity dropped with its edges, a node added; the carried CSR is the one built whole."""
+    np = pytest.importorskip("numpy")
+    from evo_agents.kg.snapshot import Snapshot, StoreRows
+    from evo_agents.kg.snapshot_delta import Delta
+
+    nodes, edges = walk_rows()
+    top = ((1, 0), frozenset({"chat:41"}))
+    base = StoreRows("sha256:w", nodes, edges, (), {}, top)
+    by_node, by_edge = {n[0]: list(n) for n in nodes}, {e[0]: list(e) for e in edges}
+    touched_nodes, touched_edges = set(), set()
+    deprecated = [n for n in by_node.values() if "deprecated" in n[3]][:2]
+    plain = [n for n in by_node.values() if n[3] == "{}"][:3]
+    for row in deprecated:
+        row[3] = "{}"
+    for row in plain:
+        row[3] = json.dumps({"deprecated": {"reason": "replaced"}})
+    touched_nodes |= {n[0] for n in deprecated + plain}
+    for row in [e for e in by_edge.values() if e[5] == "extracted"][:20]:
+        row[6] = 0.95 if row[6] < 0.7 else 0.4
+        touched_edges.add(row[0])
+    gone = "entity:Concept:c03"
+    del by_node[gone]
+    touched_nodes.add(gone)
+    for eid in [e[0] for e in by_edge.values() if gone in (e[1], e[3])]:
+        del by_edge[eid]
+        touched_edges.add(eid)
+    new = "lumen:file:docs/new.md"
+    by_node[new] = [new, "File", "new.md", "{}", "parsed", 1.0, 0, 0, "U", "[]", None, None]
+    touched_nodes.add(new)
+    for k, (src, rel, dst) in enumerate(
+        (("entity:Concept:c04", "implemented_by", new), (new, "mentions", "entity:Concept:c04"), (new, "calls", new))
+    ):
+        by_edge[f"e:9{k:05d}"] = [f"e:9{k:05d}", src, rel, dst, "{}", "resolved", 0.9, 0, 0, "U", None, None]
+        touched_edges.add(f"e:9{k:05d}")
+    after = StoreRows(
+        "sha256:w2",
+        tuple(sorted(tuple(n) for n in by_node.values())),
+        tuple(tuple(e) for e in by_edge.values()),
+        (),
+        {},
+        top,
+    )
+    alive = {n[0] for n in after.nodes}
+    delta = Delta(
+        base=base.content_hash,
+        content_hash=after.content_hash,
+        top=top,
+        summary={},
+        node_ids=tuple(sorted(touched_nodes)),
+        nodes=tuple(tuple(by_node[i]) for i in sorted(touched_nodes) if i in by_node),
+        edge_ids=tuple(sorted(touched_edges)),
+        edges=tuple(tuple(by_edge[i]) for i in sorted(touched_edges) if i in by_edge)
+        + tuple(
+            tuple(e)
+            for e in by_edge.values()
+            if (e[1] in touched_nodes or e[3] in touched_nodes) and e[1] in alive and e[0] not in touched_edges
+        ),
+    )
+    got = Snapshot.from_stored(base).apply_changes(delta)
+    want = Snapshot.from_stored(after)
+    assert got.edges == want.edges and got.walk is not None and want.walk is not None
+    for i, (mine, theirs) in enumerate(zip(got.walk.arrays(), want.walk.arrays(), strict=True)):
+        assert mine.dtype == theirs.dtype and np.array_equal(mine, theirs), i

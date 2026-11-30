@@ -1,8 +1,9 @@
 """The parts of a snapshot after a delta (``evo_agents.kg.snapshot_delta``) carried from the old snapshot's with
 numpy, instead of read again from every node and edge as ``Snapshot.made`` reads them: the node numbers of the
-edges' ends, the partitions' edges, the policies, the counts and the names. What a part holds is what
-``Snapshot.made`` gives of the same nodes and edges; the counts may list their keys in another order. Without
-numpy ``made`` answers None and the delta makes the snapshot with ``Snapshot.made``."""
+edges' ends, the partitions' edges, the policies, the counts, the names and the walk's arrays
+(``snapshot_walk.carried``). What a part holds is what ``Snapshot.made`` gives of the same nodes and edges; the
+counts may list their keys in another order. Without numpy ``made`` answers None and the delta makes the snapshot
+with ``Snapshot.made``."""
 
 from __future__ import annotations
 
@@ -11,7 +12,7 @@ from array import array
 from collections import Counter
 from types import MappingProxyType
 
-from evo_agents.kg import snapshot_masks
+from evo_agents.kg import snapshot_masks, snapshot_walk
 from evo_agents.kg.snapshot import Snapshot, partitions_of
 
 try:
@@ -85,6 +86,7 @@ def made(
         node_counts=node_counts,
         edge_counts=edge_counts,
         shape=shape,
+        walk=snapshot_walk.carried(snap.walk, carry, read, held, src, dst, index),
     )
     object.__setattr__(out, "_policies", policies)  # as ``snapshot_masks.of`` keeps them
     return out

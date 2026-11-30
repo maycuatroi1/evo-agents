@@ -19,7 +19,7 @@ import pytest
 
 np = pytest.importorskip("numpy")
 
-from evo_agents.kg import ppr, snapshot_carry, snapshot_csr, snapshot_fts, snapshot_masks  # noqa: E402
+from evo_agents.kg import ppr, snapshot_carry, snapshot_csr, snapshot_fts, snapshot_masks, snapshot_walk  # noqa: E402
 from evo_agents.kg.snapshot import Snapshot, StoreRows  # noqa: E402
 from evo_agents.kg.snapshot_delta import Delta  # noqa: E402
 from evo_agents.kg.snapshot_fts import Table, trigrams, wand_top_k, words  # noqa: E402
@@ -205,6 +205,10 @@ def assert_same(got: Snapshot, want: Snapshot) -> None:
             part.in_start,
             part.in_edges,
         ), key
+    assert (got.walk is None) == (want.walk is None)
+    if want.walk is not None:  # the walk's CSR a delta carries is the one a full read builds
+        for i, (mine_, theirs_) in enumerate(zip(got.walk.arrays(), want.walk.arrays(), strict=True)):
+            assert mine_.dtype == theirs_.dtype and np.array_equal(mine_, theirs_), i
     assert got.text.rows == want.text.rows
     for name in ("public", "audience", "tri", "code"):
         assert_same_table(getattr(got.text, name), getattr(want.text, name))
@@ -374,7 +378,7 @@ def test_the_kept_records_land_where_a_mask_puts_them(monkeypatch, runs, columns
 def test_without_numpy_a_delta_and_a_snapshot_answer_the_same(monkeypatch, small):
     rows, snap = small
     after, delta = changed(rows)
-    for module in (snapshot_fts, ppr, snapshot_csr, snapshot_carry):
+    for module in (snapshot_fts, ppr, snapshot_csr, snapshot_carry, snapshot_walk):
         monkeypatch.setattr(module, "_np", None)
     plain = Snapshot.from_stored(rows)
     assert (plain.src, plain.dst, plain.partitions.keys()) == (snap.src, snap.dst, snap.partitions.keys())
@@ -382,6 +386,7 @@ def test_without_numpy_a_delta_and_a_snapshot_answer_the_same(monkeypatch, small
         assert plain.partitions[key].out_edges == part.out_edges and plain.partitions[key].in_edges == part.in_edges
     got = plain.apply_changes(delta)
     want = Snapshot.from_stored(after)
+    assert plain.walk is None and got.walk is None
     assert (got.ids, got.edges, got.names, got.bodies) == (want.ids, want.edges, want.names, want.bodies)
     assert got.text.rows == want.text.rows
 
