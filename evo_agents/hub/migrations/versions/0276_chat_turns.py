@@ -1,7 +1,7 @@
 """The turn of a chat run under its messages: chat_messages.turn_run_id and an index of the messages by run.
 
 Revision ID: 0276
-Revises: 0274
+Revises: 0275
 Create Date: 2026-11-30
 
 Plan hub-ideas-from-orca, step 3: a chat thread shows each agent's turn (``chats.service.turns``). The hub's message
@@ -18,7 +18,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "0276"
-down_revision = "0274"
+down_revision = "0275"
 branch_labels = None
 depends_on = None
 

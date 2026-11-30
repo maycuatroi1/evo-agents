@@ -5325,7 +5325,8 @@
           "forwarded_by",
           "repeats",
           "work",
-          "cron"
+          "cron",
+          "turn"
         ],
         "schema": "GroupMessage"
       }
@@ -5405,7 +5406,8 @@
           "forwarded_by",
           "repeats",
           "work",
-          "cron"
+          "cron",
+          "turn"
         ],
         "schema": "GroupMessage"
       }
@@ -92551,6 +92553,107 @@
           }
         }
       },
+      "/v1/projects/{project}/runs/{run_id}/crew": {
+        "get": {
+          "tags": [
+            "agents"
+          ],
+          "summary": "Show Crew",
+          "description": "Who asked this run, the runs it asked with their outcome, its trace and the Orchestrator's open threads about\nit. Read lazily by the run page, apart from the run itself.",
+          "operationId": "show_crew_v1_projects__project__runs__run_id__crew_get",
+          "parameters": [
+            {
+              "name": "project",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,99}$",
+                "title": "Project"
+              }
+            },
+            {
+              "name": "run_id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "integer",
+                "maximum": 9223372036854775807,
+                "minimum": 1,
+                "title": "Run Id"
+              }
+            },
+            {
+              "name": "X-Evo-Sink",
+              "in": "header",
+              "required": false,
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "X-Evo-Sink"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/RunCrew"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "403": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Forbidden"
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Not Found"
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
       "/v1/projects/{project}/agent-types": {
         "get": {
           "tags": [
@@ -133066,6 +133169,261 @@
             "missing"
           ],
           "title": "Credentials"
+        },
+        "CrewAsked": {
+          "properties": {
+            "run_id": {
+              "type": "integer",
+              "title": "Run Id"
+            },
+            "project": {
+              "type": "string",
+              "title": "Project",
+              "description": "the project the run belongs to"
+            },
+            "agent": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Agent",
+              "description": "the handle of its agent; null for a run with no agent profile"
+            },
+            "goal": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Goal",
+              "description": "the goal of its brief; null for none, and when its project's content is withheld"
+            },
+            "state": {
+              "type": "string",
+              "title": "State"
+            },
+            "at": {
+              "type": "string",
+              "format": "date-time",
+              "title": "At",
+              "description": "when it was queued"
+            },
+            "needs_person": {
+              "type": "boolean",
+              "title": "Needs Person",
+              "description": "a decision of it that asks a person is open"
+            },
+            "content_withheld": {
+              "type": "boolean",
+              "title": "Content Withheld",
+              "description": "its project has no grant of the caller, or its label is above what the project of this run lets in: its goal and what is left are left out, its agent, state and outcome stay"
+            },
+            "outcome": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "met",
+                    "not_met"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Outcome",
+              "description": "what its agent recorded (agent answer --outcome); null for none"
+            },
+            "left": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Left",
+              "description": "what it named as still to do; null for nothing, and when withheld"
+            }
+          },
+          "type": "object",
+          "required": [
+            "run_id",
+            "project",
+            "agent",
+            "goal",
+            "state",
+            "at",
+            "needs_person",
+            "content_withheld",
+            "outcome",
+            "left"
+          ],
+          "title": "CrewAsked"
+        },
+        "CrewRun": {
+          "properties": {
+            "run_id": {
+              "type": "integer",
+              "title": "Run Id"
+            },
+            "project": {
+              "type": "string",
+              "title": "Project",
+              "description": "the project the run belongs to"
+            },
+            "agent": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Agent",
+              "description": "the handle of its agent; null for a run with no agent profile"
+            },
+            "goal": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Goal",
+              "description": "the goal of its brief; null for none, and when its project's content is withheld"
+            },
+            "state": {
+              "type": "string",
+              "title": "State"
+            },
+            "at": {
+              "type": "string",
+              "format": "date-time",
+              "title": "At",
+              "description": "when it was queued"
+            },
+            "needs_person": {
+              "type": "boolean",
+              "title": "Needs Person",
+              "description": "a decision of it that asks a person is open"
+            },
+            "content_withheld": {
+              "type": "boolean",
+              "title": "Content Withheld",
+              "description": "its project has no grant of the caller, or its label is above what the project of this run lets in: its goal and what is left are left out, its agent, state and outcome stay"
+            }
+          },
+          "type": "object",
+          "required": [
+            "run_id",
+            "project",
+            "agent",
+            "goal",
+            "state",
+            "at",
+            "needs_person",
+            "content_withheld"
+          ],
+          "title": "CrewRun"
+        },
+        "CrewThread": {
+          "properties": {
+            "id": {
+              "type": "integer",
+              "title": "Id"
+            },
+            "rule": {
+              "type": "string",
+              "title": "Rule"
+            },
+            "question": {
+              "type": "string",
+              "title": "Question",
+              "description": "what the thread is about"
+            },
+            "chat_id": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Chat Id"
+            },
+            "root_id": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Root Id",
+              "description": "the first message of the thread"
+            }
+          },
+          "type": "object",
+          "required": [
+            "id",
+            "rule",
+            "question",
+            "chat_id",
+            "root_id"
+          ],
+          "title": "CrewThread"
+        },
+        "CrewTrace": {
+          "properties": {
+            "id": {
+              "type": "integer",
+              "title": "Id"
+            },
+            "system": {
+              "type": "string",
+              "title": "System",
+              "description": "the slug of the system whose trace it is"
+            },
+            "project": {
+              "type": "string",
+              "title": "Project",
+              "description": "the project of that system"
+            },
+            "work_chat_id": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Work Chat Id",
+              "description": "the work chat of the trace when the caller reads it"
+            }
+          },
+          "type": "object",
+          "required": [
+            "id",
+            "system",
+            "project",
+            "work_chat_id"
+          ],
+          "title": "CrewTrace"
         },
         "CrmContact": {
           "properties": {
@@ -181690,6 +182048,56 @@
             "cancel"
           ],
           "title": "RunControl"
+        },
+        "RunCrew": {
+          "properties": {
+            "asked_by": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/CrewRun"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "the run that asked this one; null for none"
+            },
+            "asked": {
+              "items": {
+                "$ref": "#/components/schemas/CrewAsked"
+              },
+              "type": "array",
+              "title": "Asked",
+              "description": "the runs this one asked, the oldest first"
+            },
+            "trace": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/CrewTrace"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "the trace this run is a span of, when the caller reads it"
+            },
+            "orchestrator_threads": {
+              "items": {
+                "$ref": "#/components/schemas/CrewThread"
+              },
+              "type": "array",
+              "title": "Orchestrator Threads",
+              "description": "the open threads of a system's Orchestrator about this run, the newest first"
+            }
+          },
+          "type": "object",
+          "required": [
+            "asked_by",
+            "asked",
+            "trace",
+            "orchestrator_threads"
+          ],
+          "title": "RunCrew"
         },
         "RunDay": {
           "properties": {

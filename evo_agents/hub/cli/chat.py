@@ -90,6 +90,7 @@ MESSAGE_KEYS = (
     "repeats",
     "work",
     "cron",
+    "turn",
 )
 PAGE_KEYS = ("chat", "messages", "more")
 
