@@ -184,20 +184,22 @@ def _edge_places(snap: Snapshot, new: list[dict]) -> list[int]:
     width = 2 * len(snap.nodes) + 2  # an old node 2i + 1, an id between old ones 2i
     src, dst = (np.frombuffer(a, dtype=np.uint32).astype(np.int64) for a in (snap.src, snap.dst))
     held = (code * width + 2 * src + 1) * width + 2 * dst + 1
-    ranks = {rel: 2 * i + 1 for i, rel in enumerate(rels)}
-    ids, index = snap.ids, snap.index
+    ranks = {rel: i for i, rel in enumerate(rels)}
 
-    def node(nid: str) -> int:
-        i = index.get(nid)
-        return 2 * i + 1 if i is not None else 2 * bisect.bisect_left(ids, nid)
+    def coded(names: list[str], known, values) -> object:
+        """Per name, twice its number in ``known`` plus one, or for a name ``known`` lacks twice where it would go
+        among ``values``."""
+        return np.fromiter(
+            (
+                2 * x + 1 if x is not None else 2 * bisect.bisect_left(values, name)
+                for x, name in zip(map(known.get, names), names, strict=True)
+            ),
+            dtype=np.int64,
+            count=len(names),
+        )
 
-    def rel(name: str) -> int:
-        r = ranks.get(name)
-        return r if r is not None else 2 * bisect.bisect_left(rels, name)
-
-    keys = np.fromiter(
-        ((rel(e["rel"]) * width + node(e["src"])) * width + node(e["dst"]) for e in new), dtype=np.int64, count=len(new)
-    )
+    both = coded([e["src"] for e in new] + [e["dst"] for e in new], snap.index, snap.ids)
+    keys = (coded([e["rel"] for e in new], ranks, rels) * width + both[: len(new)]) * width + both[len(new) :]
     lo = np.searchsorted(held, keys, side="left").tolist()
     hi = np.searchsorted(held, keys, side="right").tolist()
     return [
@@ -208,23 +210,24 @@ def _edge_places(snap: Snapshot, new: list[dict]) -> list[int]:
 
 def _spliced(items, dropped: list[int], fresh: list, places: list[int]) -> tuple[list, array]:
     """(``items`` without those at the ascending positions ``dropped``, with each of ``fresh`` put before the item
-    at its position in ``places``, which ascend; per item, its number in ``items``, -1 if fresh)."""
+    at its position in ``places``, which ascend; per item, its number in ``items``, -1 if fresh). The items kept are
+    copied as slices of the runs they shift by as much, a new one taking the place of one dropped inside a run, so
+    a delta that rewrites what it drops costs a slice per added or dropped item that is not such a pair."""
     np = _np
     assert np is not None
-    out: list = []
-    at = 0
-    events = sorted([(p, 1) for p in dropped] + [(p, 0) for p in places])
-    fresh_items = iter(fresh)
-    for p, drop in events:
-        out += items[at:p]
-        if drop:
-            at = p + 1
-        else:
-            out.append(next(fresh_items))
-            at = p
-    out += items[at:]
-    kept = np.delete(np.arange(len(items), dtype=np.int32), np.asarray(dropped, dtype=np.int64))
+    kept = np.delete(np.arange(len(items), dtype=np.int64), np.asarray(dropped, dtype=np.int64))
     old = np.insert(kept, np.searchsorted(kept, np.asarray(places, dtype=np.int64)), -1) if places else kept
+    out: list = [None] * len(old)
+    at = np.flatnonzero(old >= 0)
+    if len(at):
+        shift = at - old[at]
+        cuts = np.flatnonzero(shift[1:] != shift[:-1]) + 1
+        firsts = np.concatenate([[0], cuts])
+        lasts = np.concatenate([cuts - 1, [len(at) - 1]])
+        for lo, hi, by in zip(at[firsts].tolist(), (at[lasts] + 1).tolist(), shift[firsts].tolist(), strict=True):
+            out[lo:hi] = items[lo - by : hi - by]
+    for i, item in zip(np.flatnonzero(old < 0).tolist(), fresh, strict=True):
+        out[i] = item
     return out, array("i", old.astype(np.int32).tobytes())
 
 

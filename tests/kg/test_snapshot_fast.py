@@ -19,7 +19,15 @@ import pytest
 
 np = pytest.importorskip("numpy")
 
-from evo_agents.kg import ppr, snapshot_carry, snapshot_csr, snapshot_fts, snapshot_masks, snapshot_walk  # noqa: E402
+from evo_agents.kg import (  # noqa: E402
+    ppr,
+    snapshot_carry,
+    snapshot_csr,
+    snapshot_fts,
+    snapshot_masks,
+    snapshot_text_update,
+    snapshot_walk,
+)
 from evo_agents.kg.snapshot import Snapshot, StoreRows  # noqa: E402
 from evo_agents.kg.snapshot_delta import Delta  # noqa: E402
 from evo_agents.kg.snapshot_fts import Table, trigrams, wand_top_k, words  # noqa: E402
@@ -212,10 +220,22 @@ def assert_same(got: Snapshot, want: Snapshot) -> None:
     assert got.text.rows == want.text.rows
     for name in ("public", "audience", "tri", "code"):
         assert_same_table(getattr(got.text, name), getattr(want.text, name))
+    carried = got.text.__dict__  # what a delta keeps for the next one is what that one would read from the rows
+    if "_keys" in carried:
+        assert carried["_keys"] == [r.key for r in want.text.rows]
+    if "_starts" in carried:
+        assert carried["_starts"] == snapshot_text_update._starts(want.text)
+    if "_edge_hashes" in got.__dict__:
+        assert got.__dict__["_edge_hashes"].tolist() == [hash(e["id"]) for e in want.edges]
+    if "_alias_holders" in got.__dict__:
+        assert got.__dict__["_alias_holders"] == snapshot_carry.alias_holders(want)
 
 
 def assert_same_table(got: Table, want: Table) -> None:
     assert got.rows == want.rows and got.vocabulary == want.vocabulary and list(got.sizes) == list(want.sizes)
+    if want.joined is not None:
+        for (text_, at), (want_text, want_at) in zip(got.joined, want.joined, strict=True):
+            assert np.array_equal(text_, want_text) and np.array_equal(at, want_at)
     for query in ("northwind", "lumen ledger", "rollout OR tariff", "led*", '"cargo manifest"', "orbit AND quill"):
         assert got.search(query, (10.0, 5.0, 1.0)) == want.search(query, (10.0, 5.0, 1.0)), query
 

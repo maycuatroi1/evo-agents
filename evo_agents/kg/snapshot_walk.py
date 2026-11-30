@@ -36,9 +36,11 @@ SLACK = 8  # entries of a row read past 2 x fanout in a first pass; a row short 
 def deprecated(x: dict) -> bool:
     """Whether a decision deprecated node or edge ``x``: its props say so, or those of one of its guards
     (``pipeline.curation`` marks both)."""
-    if "deprecated" in (x.get("props") or ()):
+    props = x.get("props")
+    if props and "deprecated" in props:
         return True
-    return any("deprecated" in (props or ()) for _, props in x.get("guards") or ())
+    guards = x.get("guards")
+    return bool(guards) and any("deprecated" in (props or ()) for _, props in guards)
 
 
 def _rel_weight(rel: str) -> float:
@@ -109,6 +111,18 @@ def _entries(src, dst, w, numbers) -> tuple:
     )
 
 
+def _row_order(owner, other, edge, w, n: int, count: int):
+    """The order that sorts entries by owner, then heaviest first, then by other end, then by edge: one sort of an
+    integer of the four when it fits in 63 bits, the weights by their rank among those present."""
+    np = _np
+    assert np is not None
+    ranks, rank = np.unique(-w, return_inverse=True)
+    if (n * len(ranks)).bit_length() + (n * max(count, 1)).bit_length() > 63:
+        return np.lexsort((edge, other, -w, owner))
+    key = ((owner.astype(np.int64) * len(ranks) + rank) * n + other) * max(count, 1) + edge
+    return np.argsort(key)
+
+
 def _ints(values):
     assert _np is not None
     return _np.frombuffer(values, dtype=_np.uint32).astype(_np.int64) if len(values) else _np.zeros(0, _np.int64)
@@ -171,15 +185,23 @@ def carried(old: WalkGraph | None, carry, read: list[dict], held: list[dict], sr
     edge_dep = np.zeros(count, dtype=bool)
     edge_dep[kept_edges] = old.edge_dep[was]
     fresh = np.flatnonzero(~kept_edges)
-    for i in fresh.tolist():
-        e = held[i]
-        w[i], conf[i], coded[i] = _edge_of(e)
-        edge_dep[i] = deprecated(e)
+    if len(fresh):  # one assignment per array, not one per edge
+        written = [held[i] for i in fresh.tolist()]
+        memo: dict[tuple, tuple] = {}  # an edge's weight is that of its relation, status and confidence
+        got = [
+            memo.get(k) or memo.setdefault(k, _edge_of(e))
+            for k, e in zip(((e["rel"], e.get("status"), e.get("conf")) for e in written), written, strict=True)
+        ]
+        w[fresh] = [x[0] for x in got]
+        conf[fresh] = [x[1] for x in got]
+        coded[fresh] = [x[2] for x in got]
+        edge_dep[fresh] = [deprecated(e) for e in written]
     kept_nodes = carry.node_old >= 0
     node_dep = np.zeros(n, dtype=bool)
     node_dep[kept_nodes] = old.node_dep[carry.node_old[kept_nodes]]
-    for i in np.flatnonzero(~kept_nodes).tolist():
-        node_dep[i] = deprecated(read[i])
+    born = np.flatnonzero(~kept_nodes)
+    if len(born):
+        node_dep[born] = [deprecated(read[i]) for i in born.tolist()]
     owner = np.repeat(np.arange(old.n, dtype=np.int32), np.diff(old.start))
     stays = edges[old.edge] >= 0
     k_owner, k_other = nodes[owner[stays]], nodes[old.other[stays]]
@@ -191,7 +213,7 @@ def carried(old: WalkGraph | None, carry, read: list[dict], held: list[dict], sr
     again = tuple(
         np.concatenate([k[moved], f]) for k, f in ((k_owner, f_owner), (k_other, f_other), (k_edge, f_edge), (k_w, f_w))
     )
-    by = np.lexsort((again[2], again[1], -again[3], again[0]))
+    by = _row_order(*again, n, count)
     again = tuple(x[by] for x in again)
     rest = ~moved
     parts = ((k_owner[rest], k_other[rest], k_edge[rest], k_w[rest]), again)

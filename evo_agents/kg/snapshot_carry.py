@@ -102,8 +102,9 @@ def _ends(carry: Carry, held: list[dict], old: array, index: dict[str, int], end
     if len(old):
         before = np.frombuffer(old, dtype=np.uint32).astype(np.int64)
         out[kept] = carry.remap[before[carry.edge_old[kept]]]
-    for i in np.flatnonzero(out < 0).tolist():
-        out[i] = index[held[i][end]]
+    written = np.flatnonzero(out < 0)
+    if len(written):
+        out[written] = [index[held[i][end]] for i in written.tolist()]
     return out
 
 
@@ -120,11 +121,14 @@ def _groups(carry: Carry, held: list[dict]) -> dict:
     group = np.full(len(held), -1, dtype=np.int64)
     kept = carry.edge_old >= 0
     group[kept] = before[carry.edge_old[kept]]
-    for i in np.flatnonzero(~kept).tolist():
-        e = held[i]
-        group[i] = codes.setdefault((e["rel"], e["status"] or ""), len(codes))
+    written = np.flatnonzero(~kept)
+    if len(written):
+        group[written] = [
+            codes.setdefault((e["rel"], e["status"] or ""), len(codes)) for e in map(held.__getitem__, written.tolist())
+        ]
     keys = list(codes)
-    order = np.argsort(group, kind="stable")
+    small = group.astype(np.int16) if len(keys) < 2**15 else group  # a stable sort of 16 bits is a radix sort
+    order = np.argsort(small, kind="stable")
     sizes = np.bincount(group, minlength=len(keys)) if len(group) else _ints(len(keys))
     starts = np.concatenate([[0], np.cumsum(sizes)])
     return {keys[c]: order[starts[c] : starts[c + 1]] for c in range(len(keys)) if sizes[c]}
@@ -142,8 +146,9 @@ def _policies(carry: Carry, read: list[dict], held: list[dict]) -> snapshot_mask
         got = np.zeros(len(rows), dtype=np.int64)
         kept = was >= 0
         got[kept] = before[was[kept]]
-        for i in np.flatnonzero(~kept).tolist():
-            got[i] = numbers.setdefault(snapshot_masks.policy(rows[i]), len(numbers))
+        written = np.flatnonzero(~kept)
+        if len(written):
+            got[written] = [numbers.setdefault(snapshot_masks.policy(rows[i]), len(numbers)) for i in written.tolist()]
         setattr(out, name, _uint32(got))
     out.keys = tuple(numbers)
     return out
@@ -184,8 +189,8 @@ def _counts(carry: Carry, read, held, src, dst, policies) -> tuple[tuple, tuple,
 
 
 def _shape(nodes, edges, src, dst, which):
-    for i in which.tolist():
-        e, s, d = edges[i], nodes[int(src[i])], nodes[int(dst[i])]
+    for i, a, b in zip(which.tolist(), src[which].tolist(), dst[which].tolist(), strict=True):
+        e, s, d = edges[i], nodes[a], nodes[b]
         yield (s["kind"], e["rel"], d["kind"], e["label"], s["label"], d["label"])
 
 

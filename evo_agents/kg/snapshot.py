@@ -59,11 +59,11 @@ def _node_dict(row) -> dict:
         "id": row[0],
         "kind": row[1],
         "name": row[2],
-        "props": json.loads(row[3] or "{}"),
+        "props": _props(row[3]),
         "status": row[4],
         "conf": row[5],
         "label": (row[6], row[7], row[8], stored_audience(row[10])),
-        "aliases": json.loads(row[9] or "[]"),
+        "aliases": json.loads(row[9]) if row[9] and row[9] != "[]" else [],
         **_guarded(row, 11),
     }
 
@@ -75,12 +75,17 @@ def _edge_dict(row) -> dict:
         "src": row[1],
         "rel": row[2],
         "dst": row[3],
-        "props": json.loads(row[4] or "{}"),
+        "props": _props(row[4]),
         "status": row[5],
         "conf": row[6],
         "label": (row[7], row[8], row[9], stored_audience(row[10])),
         **_guarded(row, 11),
     }
+
+
+def _props(text) -> dict:
+    """The props a row holds as JSON text: an empty one, the most common, without parsing it."""
+    return json.loads(text) if text and text != "{}" else {}
 
 
 def _guarded(row, i: int) -> dict:
@@ -117,9 +122,13 @@ class Shared:
         return self._labels.setdefault((label, tuple(map(type, label))), label)
 
     def edge(self, e: dict) -> dict:
+        texts = self._texts
         for key in ("src", "rel", "dst", "status"):
-            e[key] = self.text(e[key])
-        e["label"] = self.label(e["label"])
+            value = e[key]
+            if type(value) is str:
+                e[key] = texts.setdefault(value, value)
+        label = e["label"]
+        e["label"] = self._labels.setdefault((label, tuple(map(type, label))), label)
         return e
 
 

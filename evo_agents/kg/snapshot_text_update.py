@@ -127,17 +127,21 @@ class _Parts:
         np = _np
         if np is None:
             return None
+        runs = [isinstance(x, tuple) for x in self.spans]
+        sizes = np.fromiter((x[1] - x[0] if r else 1 for x, r in zip(self.spans, runs, strict=True)), np.int64)
+        firsts = np.fromiter((x[0] if r else 0 for x, r in zip(self.spans, runs, strict=True)), np.int64)
+        heads = np.cumsum(sizes) - sizes
+        was = np.repeat(firsts - heads, sizes) + np.arange(int(sizes.sum()), dtype=np.int64)  # per new row, old
+        added = np.repeat(~np.asarray(runs, dtype=bool), sizes)
+        rows = [x for x, r in zip(self.spans, runs, strict=True) if not r]
         out = {}
         for t in TABLES:
             held = np.frombuffer(self.starts[t], dtype=np.uint32).astype(np.int64)
-            steps = np.diff(held)  # per old row, whether table t holds it
-            parts = [
-                steps[x[0] : x[1]] if isinstance(x, tuple) else np.array([_holds(t, x)], dtype=np.int64)
-                for x in self.spans
-            ]
+            steps = np.diff(held)  # per old row, whether table t holds it; then per new row
+            steps = steps[was] if len(steps) else np.zeros(len(was), dtype=np.int64)
+            steps[added] = [_holds(t, r) for r in rows]
             made = np.zeros(len(self.rows) + 1, dtype=np.uint32)
-            if parts:
-                np.cumsum(np.concatenate(parts), out=made[1:])
+            np.cumsum(steps, out=made[1:])
             out[t] = array("I", made.tobytes())
         return out
 
@@ -194,16 +198,22 @@ def _named(index: TextIndex, events, gone) -> tuple[dict, dict]:
         return index.own, index.files
     dropped = [index.rows[p] for p, d, _ in events if d]
     own = dict(index.own)
-    files = {w: list(rows) for w, rows in index.files.items()}
+    files = dict(index.files)  # a word's list copied only when a row changes it: the old index keeps its own
+    copied: set[str] = set()
+
+    def rows_of(word: str) -> list[Row]:
+        if word not in copied:
+            copied.add(word)
+            files[word] = list(files.get(word, ()))
+        return files[word]
+
     for r in dropped:
         if r.aud is None and r.own and own.get(r.node_id) is r:
             del own[r.node_id]
         for word in _file_words(r):
-            held = files.get(word)
-            if held is not None and r in held:
+            if word in files and r in files[word]:
+                held = rows_of(word)
                 held[:] = [x for x in held if x is not r]
-                if not held:
-                    del files[word]
     for _, d, item in events:
         if d:
             continue
@@ -211,8 +221,10 @@ def _named(index: TextIndex, events, gone) -> tuple[dict, dict]:
         if r.aud is None and r.own:
             own[r.node_id] = r
         for word in _file_words(r):
-            held = files.setdefault(word, [])
-            bisect.insort(held, r, key=lambda x: x.key)
+            bisect.insort(rows_of(word), r, key=lambda x: x.key)
+    for word in copied:
+        if not files[word]:
+            del files[word]
     return own, files
 
 

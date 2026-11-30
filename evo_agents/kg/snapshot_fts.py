@@ -193,32 +193,48 @@ def _new_postings(rows, numbers: list[int], tokenize, columns: int) -> tuple[lis
     pair at a time in Python."""
     np = _np
     assert np is not None
+    # each distinct text cut once (a path or kind many rows repeat): its tokens distinct, how often each, how many
     keys: list[str] = []
-    values: list[int] = []
-    spans = array("q")  # per (row, column), how many tokens it holds distinct
+    values = array("I")
+    held_by: list[int] = []
+    sized: list[int] = []
+    texts = array("q")  # per (row, column), the number of its text
     sizes = array("I")
+    cut: dict = {}
     for row in rows:
         size = 0
         for text in row:
-            tokens = tokenize(text or "")
-            size += len(tokens)
-            held = Counter(tokens)
-            keys += held
-            values += held.values()
-            spans.append(len(held))
+            n = cut.get(text)
+            if n is None:
+                tokens = tokenize(text or "")
+                held = Counter(tokens)
+                n = cut[text] = len(sized)
+                keys += held
+                values.extend(held.values())
+                held_by.append(len(held))
+                sized.append(len(tokens))
+            size += sized[n]
+            texts.append(n)
         sizes.append(size)
     if not keys:
         return [], _ints(0), np.zeros((0, columns + 1), dtype=np.uint32), sizes
-    numbered = {t: i for i, t in enumerate(dict.fromkeys(keys))}
-    tokens = np.fromiter(map(numbered.__getitem__, keys), dtype=np.int64, count=len(keys))
-    per = np.frombuffer(spans, dtype=np.int64)
+    numbered = {t: i for i, t in enumerate(dict.fromkeys(keys))}  # in the order a row first holds each
+    by_text = np.fromiter(map(numbered.__getitem__, keys), dtype=np.int64, count=len(keys))
+    lengths = np.asarray(held_by, dtype=np.int64)
+    firsts = np.cumsum(lengths) - lengths
+    text = np.frombuffer(texts, dtype=np.int64)
+    per = lengths[text]  # per (row, column), how many tokens it holds distinct
+    heads = np.cumsum(per) - per
+    taken = np.repeat(firsts[text] - heads, per) + np.arange(int(per.sum()), dtype=np.int64)
+    tokens = by_text[taken]
+    counted = np.frombuffer(values, dtype=np.uint32)[taken]
     cells = np.arange(len(per))
     row = np.repeat(np.asarray(numbers, dtype=np.int64)[cells // columns], per)
     base = int(row.max()) + 1
     pairs, at = np.unique(tokens * base + row, return_inverse=True)  # one record per (token, row), by token then row
     records = np.zeros((len(pairs), columns + 1), dtype=np.uint32)
     records[:, 0] = pairs % base
-    records[at.reshape(-1), np.repeat(cells % columns, per) + 1] = np.asarray(values, dtype=np.uint32)
+    records[at.reshape(-1), np.repeat(cells % columns, per) + 1] = counted
     return list(numbered), pairs // base, records, sizes
 
 
@@ -863,15 +879,20 @@ def _merge_records(out: Table, table: Table, remap, new: tuple, vocabulary: tupl
         token = olds[within]
         least = np.searchsorted(rank, records[within, 0])  # the first old row placed at or after the new one
         lo, hi = offsets[token], offsets[token + 1]
-        while True:
+        found = lo.copy()
+        searching = np.arange(len(within))  # the searches still open, the others dropped as they close
+        while len(searching):
             open_ = lo < hi
-            if not open_.any():
-                break
+            if not open_.all():
+                found[searching[~open_]] = lo[~open_]
+                searching, lo, hi, least = searching[open_], lo[open_], hi[open_], least[open_]
+                if not len(searching):
+                    break
             mid = (lo + hi) // 2
-            below = open_ & (table.docs[np.minimum(mid, len(table.docs) - 1)] < least)
+            below = table.docs[mid] < least
             lo = np.where(below, mid + 1, lo)
-            hi = np.where(open_ & ~below, mid, hi)
-        at[within] = lo
+            hi = np.where(below, hi, mid)
+        at[within] = found
     before = np.zeros(len(held) + 1, dtype=np.int64)
     np.cumsum(held, dtype=np.int64, out=before[1:])
     placed = before[at] + np.arange(len(at), dtype=np.int64)
@@ -937,9 +958,14 @@ def _joined_updated(out: Table, table: Table, before, fresh) -> list[tuple]:
         at = np.zeros(len(out.rows), dtype=np.int64)
         np.cumsum(length[:-1] + 1, out=at[1:])
         text = np.full(int(length.sum()) + max(len(out.rows) - 1, 0), ord(_APART), dtype=np.uint8)
-        copied = length[kept]
-        within = np.arange(int(copied.sum()), dtype=np.int64) - np.repeat(np.cumsum(copied) - copied, copied)
-        text[np.repeat(at[kept], copied) + within] = whole[np.repeat(starts[before[kept]], copied) + within]
+        # the rows kept come in runs, old rows after each other landing after each other: one slice of bytes each,
+        # the separators between its rows with them
+        old = before[kept]
+        cuts = np.flatnonzero((np.diff(kept) != 1) | (np.diff(old) != 1)) + 1
+        firsts, lasts = np.concatenate([[0], cuts]), np.concatenate([cuts, [len(kept)]]) - 1
+        for a, b in zip(firsts.tolist(), lasts.tolist(), strict=True):
+            lo, hi = int(starts[old[a]]), int(starts[old[b]]) + int(sizes[old[b]])
+            text[at[kept[a]] : at[kept[a]] + hi - lo] = whole[lo:hi]
         for j, e in zip(fresh.tolist(), encoded, strict=True):
             text[at[j] : at[j] + len(e)] = np.frombuffer(e, dtype=np.uint8)
         joined.append((text, at))

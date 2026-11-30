@@ -23,13 +23,17 @@ def _array(values) -> array:
 def _side(count: int, node, other, edges, ascending: bool = False) -> tuple[array, array]:
     """(start, edges) of the CSR index of the edges ``edges`` by their end ``node``, each node's by ``other`` end,
     then by edge number. When ``edges`` ascend, the edge number is the order of ties already: (node, other) as one
-    key is sorted stably, or not at all when it ascends with them, as the ends of edges in ``edge_order`` do."""
+    key is sorted with each one's position, or not at all when it ascends with them, as the ends of edges in
+    ``edge_order`` do."""
     np = _np
     assert np is not None
     if ascending and count < 2**31:
         key = node * count + other
         if not len(key) or bool(np.all(key[1:] >= key[:-1])):
             order = slice(None)
+        elif count * count * len(key) < 2**62:
+            # ties ordered by position in one unique key: a sort 4 times as fast as a stable one
+            order = np.argsort(key * len(key) + np.arange(len(key), dtype=np.int64))
         else:
             order = np.argsort(key, kind="stable")
     else:
