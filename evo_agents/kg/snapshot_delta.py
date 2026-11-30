@@ -27,6 +27,7 @@ except ImportError:  # the ends of the edges are then read one edge at a time
     _np = None
 
 _ID = operator.itemgetter("id")
+_ORDER = operator.itemgetter("rel", "src", "dst", "id")  # ``edge_order``, read in C
 
 
 class DeltaError(ValueError):
@@ -76,7 +77,9 @@ def apply(snap: Snapshot, delta: Delta) -> Snapshot:
     if made is None:
         made = Snapshot.made(delta.content_hash, read, held, **parts)
     gone = frozenset(delta.text_keys)
-    bodies = {k: v for k, v in paced(snap.bodies.items()) if k not in gone}
+    bodies = snap.bodies.copy()  # a copy made in C, the few keys a delta touched then dropped
+    for k in gone:
+        bodies.pop(k, None)
     bodies.update((key, (row[4], row[5] if len(row) > 5 else None)) for key, row in delta.keyed)
     units, where, derivations = _provenance(snap, delta.provenance)
     counts = (
@@ -100,7 +103,12 @@ def apply(snap: Snapshot, delta: Delta) -> Snapshot:
         mixed_items=counts[2],
         audience_sources=counts[3],
     )
-    return snapshot_masks.carried(made, out)
+    out = snapshot_masks.carried(made, out)
+    _carried_hashes(snap, out, edge_old)
+    holders = made.__dict__.get("_alias_holders")
+    if holders is not None:
+        object.__setattr__(out, "_alias_holders", holders)
+    return out
 
 
 def _graph(snap: Snapshot, delta: Delta) -> tuple[list[dict], list[dict], array, array]:
@@ -113,15 +121,137 @@ def _graph(snap: Snapshot, delta: Delta) -> tuple[list[dict], list[dict], array,
     one = Shared(tuple(n["id"] for n in fresh))
     for n in fresh:
         n["kind"], n["status"], n["label"] = one.text(n["kind"]), one.text(n["status"]), one.label(n["label"])
+    rows = {row[0]: row for row in delta.edges}  # an edge of a node touched may be named too
+    changed = frozenset(delta.edge_ids) | rows.keys()
+    if _np is not None:
+        return _spliced_graph(snap, touched, fresh, one, rows, changed)
     kept = array("i", (i for i, n in enumerate(paced(snap.nodes)) if n["id"] not in touched))
     read, node_old = _merged([snap.nodes[i] for i in kept], kept, fresh, lambda n: n["id"])
     alive = frozenset(n["id"] for n in paced(read))
-    rows = {row[0]: row for row in delta.edges}  # an edge of a node touched may be named too
-    changed = frozenset(delta.edge_ids) | rows.keys()
     kept = _kept_edges(snap, changed, touched - alive)
     new = [one.edge(e) for e in map(edge_dict, rows.values()) if e["src"] in alive and e["dst"] in alive]
     held, edge_old = _merged([snap.edges[i] for i in kept], kept, sorted(new, key=edge_order), edge_order)
     return read, held, node_old, edge_old
+
+
+def _spliced_graph(snap: Snapshot, touched: frozenset[str], fresh: list[dict], one: Shared, rows: dict, changed):
+    """``_graph`` with numpy, at the cost of the change: the old nodes and edges dropped are found by the index and
+    by the edges' id hashes (``_edge_hashes``), the new ones placed by bisection, and the rest copied as slices."""
+    np = _np
+    assert np is not None
+    index, born = snap.index, {n["id"] for n in fresh}
+    dropped = sorted(index[nid] for nid in touched if nid in index)
+    read, node_old = _spliced(snap.nodes, dropped, fresh, [bisect.bisect_left(snap.ids, n["id"]) for n in fresh])
+
+    def alive(nid: str) -> bool:
+        return nid in born or (nid not in touched and nid in index)
+
+    drop = np.zeros(len(snap.edges), dtype=bool)
+    if changed and len(snap.edges):
+        ids = list(changed)
+        wanted = np.fromiter(map(hash, ids), dtype=np.int64, count=len(ids))
+        wanted.sort()
+        hashes = _edge_hashes(snap)
+        at = np.minimum(np.searchsorted(wanted, hashes), len(wanted) - 1)
+        for i in np.flatnonzero(wanted[at] == hashes).tolist():
+            drop[i] = snap.edges[i]["id"] in changed  # a hash shared by another id is not that edge
+    gone = [index[nid] for nid in touched - born if nid in index]
+    if gone and len(snap.src):
+        ends = np.zeros(len(snap.nodes), dtype=bool)
+        ends[gone] = True
+        drop |= ends[np.frombuffer(snap.src, dtype=np.uint32)] | ends[np.frombuffer(snap.dst, dtype=np.uint32)]
+    new = sorted(
+        (one.edge(e) for e in map(edge_dict, rows.values()) if alive(e["src"]) and alive(e["dst"])), key=edge_order
+    )
+    places = _edge_places(snap, new)
+    held, edge_old = _spliced(snap.edges, np.flatnonzero(drop).tolist(), new, places)
+    return read, held, node_old, edge_old
+
+
+def _edge_places(snap: Snapshot, new: list[dict]) -> list[int]:
+    """Per edge of ``new``, where ``edge_order`` puts it among the edges of ``snap``: (relation, source, target) as
+    one integer, the old edges' read from their numbers, so a bisection compares integers, and the id only among
+    the edges of the same three."""
+    np = _np
+    assert np is not None
+    if not new or not snap.edges:
+        return [0] * len(new)
+    rels = sorted({rel for rel, _ in snap.partitions})
+    code = np.zeros(len(snap.edges), dtype=np.int64)
+    for (rel, _), part in snap.partitions.items():
+        if len(part.out_edges):
+            code[np.frombuffer(part.out_edges, dtype=np.uint32)] = 2 * bisect.bisect_left(rels, rel) + 1
+    width = 2 * len(snap.nodes) + 2  # an old node 2i + 1, an id between old ones 2i
+    src, dst = (np.frombuffer(a, dtype=np.uint32).astype(np.int64) for a in (snap.src, snap.dst))
+    held = (code * width + 2 * src + 1) * width + 2 * dst + 1
+    ranks = {rel: 2 * i + 1 for i, rel in enumerate(rels)}
+    ids, index = snap.ids, snap.index
+
+    def node(nid: str) -> int:
+        i = index.get(nid)
+        return 2 * i + 1 if i is not None else 2 * bisect.bisect_left(ids, nid)
+
+    def rel(name: str) -> int:
+        r = ranks.get(name)
+        return r if r is not None else 2 * bisect.bisect_left(rels, name)
+
+    keys = np.fromiter(
+        ((rel(e["rel"]) * width + node(e["src"])) * width + node(e["dst"]) for e in new), dtype=np.int64, count=len(new)
+    )
+    lo = np.searchsorted(held, keys, side="left").tolist()
+    hi = np.searchsorted(held, keys, side="right").tolist()
+    return [
+        a if a == b else bisect.bisect_left(snap.edges, e["id"], a, b, key=_ID)
+        for e, a, b in zip(new, lo, hi, strict=True)
+    ]
+
+
+def _spliced(items, dropped: list[int], fresh: list, places: list[int]) -> tuple[list, array]:
+    """(``items`` without those at the ascending positions ``dropped``, with each of ``fresh`` put before the item
+    at its position in ``places``, which ascend; per item, its number in ``items``, -1 if fresh)."""
+    np = _np
+    assert np is not None
+    out: list = []
+    at = 0
+    events = sorted([(p, 1) for p in dropped] + [(p, 0) for p in places])
+    fresh_items = iter(fresh)
+    for p, drop in events:
+        out += items[at:p]
+        if drop:
+            at = p + 1
+        else:
+            out.append(next(fresh_items))
+            at = p
+    out += items[at:]
+    kept = np.delete(np.arange(len(items), dtype=np.int32), np.asarray(dropped, dtype=np.int64))
+    old = np.insert(kept, np.searchsorted(kept, np.asarray(places, dtype=np.int64)), -1) if places else kept
+    return out, array("i", old.astype(np.int32).tobytes())
+
+
+def _edge_hashes(snap: Snapshot):
+    """The hash of each edge's id of ``snap``, as an int64 numpy array, kept on it and carried by ``apply``."""
+    np = _np
+    assert np is not None
+    found = snap.__dict__.get("_edge_hashes")
+    if found is None or len(found) != len(snap.edges):
+        found = np.fromiter((hash(e["id"]) for e in snap.edges), dtype=np.int64, count=len(snap.edges))
+        object.__setattr__(snap, "_edge_hashes", found)
+    return found
+
+
+def _carried_hashes(snap: Snapshot, out: Snapshot, edge_old: array) -> None:
+    """Keep on ``out`` the hashes of its edges' ids, those of the edges kept taken from ``snap``."""
+    np = _np
+    held = snap.__dict__.get("_edge_hashes")
+    if np is None or held is None or len(held) != len(snap.edges):
+        return
+    old = np.frombuffer(edge_old, dtype=np.int32) if len(edge_old) else np.zeros(0, dtype=np.int32)
+    made = np.empty(len(old), dtype=np.int64)
+    kept = old >= 0
+    made[kept] = held[old[kept]]
+    for i in np.flatnonzero(~kept).tolist():
+        made[i] = hash(out.edges[i]["id"])
+    object.__setattr__(out, "_edge_hashes", made)
 
 
 def _kept_edges(snap: Snapshot, changed: frozenset[str], gone: frozenset[str]) -> array:

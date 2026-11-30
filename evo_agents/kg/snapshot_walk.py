@@ -161,8 +161,9 @@ def carried(old: WalkGraph | None, carry, read: list[dict], held: list[dict], sr
     nodes = carry.remap.copy()  # old node -> new; a node the delta wrote keeps its id
     for i in np.flatnonzero(nodes < 0).tolist():
         nodes[i] = index.get(snap.ids[i], -1)
+    nodes = nodes.astype(np.int32)  # the entries' gathers below at half the bytes of int64
     kept_edges = carry.edge_old >= 0
-    edges = np.full(len(snap.edges), -1, dtype=np.int64)
+    edges = np.full(len(snap.edges), -1, dtype=np.int32)
     edges[carry.edge_old[kept_edges]] = np.flatnonzero(kept_edges)
     w, conf, coded = np.zeros(count), np.zeros(count), np.zeros(count, dtype=bool)
     was = carry.edge_old[kept_edges]
@@ -179,7 +180,7 @@ def carried(old: WalkGraph | None, carry, read: list[dict], held: list[dict], sr
     node_dep[kept_nodes] = old.node_dep[carry.node_old[kept_nodes]]
     for i in np.flatnonzero(~kept_nodes).tolist():
         node_dep[i] = deprecated(read[i])
-    owner = np.repeat(np.arange(old.n, dtype=np.int64), np.diff(old.start))
+    owner = np.repeat(np.arange(old.n, dtype=np.int32), np.diff(old.start))
     stays = edges[old.edge] >= 0
     k_owner, k_other = nodes[owner[stays]], nodes[old.other[stays]]
     k_edge, k_w = edges[old.edge[stays]], old.w[stays]

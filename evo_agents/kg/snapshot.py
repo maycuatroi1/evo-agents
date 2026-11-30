@@ -292,7 +292,7 @@ class Snapshot:
     src: array
     dst: array
     partitions: MappingProxyType
-    names: MappingProxyType  # a node's name, id or alias: the numbers of the nodes it names
+    names: MappingProxyType  # a node's name, id or alias: the ids of the nodes it names, ascending
     text: snapshot_text.TextIndex
     vectors: snapshot_text.Vectors | None = None
     build: int = 0
@@ -393,7 +393,7 @@ class Snapshot:
             src=src,
             dst=dst,
             partitions=partitions,
-            names=MappingProxyType({k: tuple(sorted(v)) for k, v in paced(names.items())}),
+            names=MappingProxyType({k: tuple(ids[i] for i in sorted(v)) for k, v in paced(names.items())}),
             aliases=MappingProxyType({alias: ids[i] for alias, i in paced(aliased.items())}),
             text=text,
             vectors=vectors,
@@ -544,11 +544,12 @@ class SnapshotView:
     def exact(self, query: str, *, limit: int = 50, kinds=()) -> list[str]:
         """Live nodes the reader sees whose id, alias or name is ``query``, by id."""
         wanted, sees, policy = set(kinds or ()), self.sight.sees, self.sight.policies.node
-        found = sorted(
-            self.snap.ids[i]
-            for i in self.snap.names.get(query, ())
-            if sees[policy[i]] and (not wanted or self.snap.nodes[i]["kind"] in wanted)
-        )
+        index, nodes = self.snap.index, self.snap.nodes
+        found = [
+            nid
+            for nid in self.snap.names.get(query, ())
+            if sees[policy[index[nid]]] and (not wanted or nodes[index[nid]]["kind"] in wanted)
+        ]
         return found[:limit]
 
     def deprecated(self, ids) -> set[str]:

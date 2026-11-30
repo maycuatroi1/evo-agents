@@ -22,6 +22,7 @@ from collections import Counter
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from functools import lru_cache
+from typing import Any
 
 from evo_agents.kg.pacing import paced, paced_sorted
 
@@ -183,6 +184,42 @@ def _postings(rows, numbers, tokenize, columns: int) -> tuple[dict[str, array], 
             found.extend(counts)
         sizes.append(size)
     return postings, sizes
+
+
+def _new_postings(rows, numbers: list[int], tokenize, columns: int) -> tuple[list[str], Any, Any, array]:
+    """The records of the few rows a delta adds, as ``_postings`` counts them: (their tokens, per record the number
+    of its token among them, the records [row, c0, c1, ...] by token then row, the tokens of each row). Each (token,
+    row, column) count is listed by C loops (``Counter``, ``map``) and the records grouped by numpy, not built one
+    pair at a time in Python."""
+    np = _np
+    assert np is not None
+    keys: list[str] = []
+    values: list[int] = []
+    spans = array("q")  # per (row, column), how many tokens it holds distinct
+    sizes = array("I")
+    for row in rows:
+        size = 0
+        for text in row:
+            tokens = tokenize(text or "")
+            size += len(tokens)
+            held = Counter(tokens)
+            keys += held
+            values += held.values()
+            spans.append(len(held))
+        sizes.append(size)
+    if not keys:
+        return [], _ints(0), np.zeros((0, columns + 1), dtype=np.uint32), sizes
+    numbered = {t: i for i, t in enumerate(dict.fromkeys(keys))}
+    tokens = np.fromiter(map(numbered.__getitem__, keys), dtype=np.int64, count=len(keys))
+    per = np.frombuffer(spans, dtype=np.int64)
+    cells = np.arange(len(per))
+    row = np.repeat(np.asarray(numbers, dtype=np.int64)[cells // columns], per)
+    base = int(row.max()) + 1
+    pairs, at = np.unique(tokens * base + row, return_inverse=True)  # one record per (token, row), by token then row
+    records = np.zeros((len(pairs), columns + 1), dtype=np.uint32)
+    records[:, 0] = pairs % base
+    records[at.reshape(-1), np.repeat(cells % columns, per) + 1] = np.asarray(values, dtype=np.uint32)
+    return list(numbered), pairs // base, records, sizes
 
 
 def _kept(keep, n: int) -> bool:
@@ -725,19 +762,23 @@ def _updated(table: Table, rows: Sequence[Sequence[str]], old: Sequence[int]) ->
     np = _np
     assert np is not None
     out = Table.__new__(Table)
-    out.rows = tuple(r if isinstance(r, tuple) else tuple(r) for r in rows)
     out.tokenize, out.columns = table.tokenize, table.columns
     before = np.asarray(old, dtype=np.int64).reshape(-1)
     kept = before >= 0
     if not table.columns or not np.all(np.diff(before[kept]) > 0):
         return None
     fresh = np.flatnonzero(~kept)
-    postings, sizes = _postings([out.rows[j] for j in fresh], fresh.tolist(), out.tokenize, out.columns)
+    out.rows = tuple(rows)  # a row kept is this table's tuple: only a new one may be another sequence
+    if not all(isinstance(out.rows[j], tuple) for j in fresh.tolist()):
+        out.rows = tuple(r if isinstance(r, tuple) else tuple(r) for r in rows)
+    words, owner, records, sizes = _new_postings(
+        [out.rows[j] for j in fresh], fresh.tolist(), out.tokenize, out.columns
+    )
     remap = np.full(len(table.rows), -1, dtype=np.int64)
     remap[before[kept]] = np.flatnonzero(kept)
-    added = sorted(t for t in postings if t not in table.token_ids)
+    added = sorted(t for t in words if t not in table.token_ids)
     shift, merged = _vocabulary(table.vocabulary, added)
-    _merge_records(out, table, remap, _new_records(table, postings, shift, merged), (shift, merged))
+    _merge_records(out, table, remap, _new_records(table, (words, owner, records), shift, merged), (shift, merged))
     sized = np.zeros(len(out.rows), dtype=np.uint32)
     if table.sizes:
         sized[kept] = np.frombuffer(table.sizes, dtype=np.uint32)[before[kept]]
@@ -774,24 +815,23 @@ def _vocabulary(vocabulary: list[str], added: list[str]):
     return shift, merged
 
 
-def _new_records(table: Table, postings: dict[str, array], shift, merged: list[str]) -> tuple:
-    """The records of the new rows, by token then row: (token number among ``merged``, its number in ``table`` or
-    -1, where ``table``'s records of the tokens after it start, [row, c0, ...])."""
+def _new_records(table: Table, new: tuple, shift, merged: list[str]) -> tuple:
+    """The records of the new rows (``_new_postings``: tokens, owner, records), by token then row: (token number
+    among ``merged``, its number in ``table`` or -1, where ``table``'s records of the tokens after it start, [row,
+    c0, ...])."""
     np = _np
     assert np is not None
-    width = table.columns + 1
-    if not postings:
-        return _ints(0), _ints(0), _ints(0), np.zeros((0, width), dtype=np.uint32)
+    words, owner, records = new
+    if not words:
+        return _ints(0), _ints(0), _ints(0), records
     offsets = np.frombuffer(table.offsets, dtype=np.int64)
     olds, number, start = [], [], []
-    for t in postings:
+    for t in words:
         i = table.token_ids.get(t)
         olds.append(-1 if i is None else i)
         number.append(int(shift[i]) if i is not None else bisect_left(merged, t))
         start.append(0 if i is not None else int(offsets[bisect_left(table.vocabulary, t)]))
-    per = [len(p) // width for p in postings.values()]
-    records = np.concatenate([np.frombuffer(p, dtype=np.uint32) for p in postings.values()]).reshape(-1, width)
-    tokens, olds, start = (np.repeat(np.asarray(x, dtype=np.int64), per) for x in (number, olds, start))
+    tokens, olds, start = (np.asarray(x, dtype=np.int64)[owner] for x in (number, olds, start))
     order = np.lexsort((records[:, 0], tokens))
     return tokens[order], olds[order], start[order], records[order]
 
@@ -810,16 +850,28 @@ def _merge_records(out: Table, table: Table, remap, new: tuple, vocabulary: tupl
     shift, merged = vocabulary
     tokens, olds, start, records = new
     offsets = np.frombuffer(table.offsets, dtype=np.int64)
-    rows = len(out.rows) + 1
-    docs = remap[table.docs] if len(table.docs) else _ints(0)
+    docs = remap.astype(np.int32)[table.docs] if len(table.docs) else _ints(0)
     held = docs >= 0
     # where a new record goes among the old ones: by (token, row), each old row placed by its number after the update,
-    # one dropped between those of the rows kept around it
+    # one dropped between those of the rows kept around it; found by a binary search in its token's records, all the
+    # new records at once, not by a key over every record
     rank = np.maximum.accumulate(remap) if len(remap) else np.zeros(0)
     rank = rank + np.where(remap >= 0, 0.0, 0.5)
-    spans = np.diff(offsets)
-    key = np.repeat(np.arange(len(spans), dtype=np.int64), spans) * rows + rank[table.docs]
-    at = np.where(olds >= 0, np.searchsorted(key, olds * rows + records[:, 0]), start)
+    at = start.copy()
+    within = np.flatnonzero(olds >= 0)
+    if len(within):
+        token = olds[within]
+        least = np.searchsorted(rank, records[within, 0])  # the first old row placed at or after the new one
+        lo, hi = offsets[token], offsets[token + 1]
+        while True:
+            open_ = lo < hi
+            if not open_.any():
+                break
+            mid = (lo + hi) // 2
+            below = open_ & (table.docs[np.minimum(mid, len(table.docs) - 1)] < least)
+            lo = np.where(below, mid + 1, lo)
+            hi = np.where(open_ & ~below, mid, hi)
+        at[within] = lo
     before = np.zeros(len(held) + 1, dtype=np.int64)
     np.cumsum(held, dtype=np.int64, out=before[1:])
     placed = before[at] + np.arange(len(at), dtype=np.int64)
@@ -851,7 +903,10 @@ def _copy_kept(out, counts, held, placed) -> None:
     records, as slices of the runs between them, a fraction of the time of a boolean mask over a million rows."""
     np = _np
     assert np is not None
-    kept = counts if bool(held.all()) else np.compress(held, counts, axis=0)
+    if counts.ndim > 1:  # a record as one item of its bytes: a mask over rows of 2 or 3 columns took 10 times as long
+        whole = np.dtype((np.void, counts.dtype.itemsize * counts.shape[1]))
+        out, counts = out.view(whole).reshape(-1), np.ascontiguousarray(counts).view(whole).reshape(-1)
+    kept = counts if bool(held.all()) else counts[held]
     if len(placed) > RUNS:
         free = np.ones(len(out), dtype=bool)
         free[placed] = False

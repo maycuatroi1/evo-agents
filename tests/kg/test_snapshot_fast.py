@@ -342,6 +342,63 @@ def test_a_delta_applied_gives_the_snapshot_a_full_read_gives(small):
     )
 
 
+def delta_between(base: StoreRows, after: StoreRows, build: int) -> Delta:
+    """The delta of the nodes, edges and text rows ``after`` changed of ``base``, as a build names them."""
+    nodes, was = {n[0]: n for n in after.nodes}, {n[0]: n for n in base.nodes}
+    edges, held = {e[0]: e for e in after.edges}, {e[0]: e for e in base.edges}
+    keyed, old = dict(after.keyed), dict(base.keyed)
+    touched = sorted(k for k in nodes.keys() | was.keys() if nodes.get(k) != was.get(k))
+    moved = sorted(k for k in edges.keys() | held.keys() if edges.get(k) != held.get(k))
+    texts = sorted(k for k in keyed.keys() | old.keys() if keyed.get(k) != old.get(k))
+    ends = set(touched)
+    return Delta(
+        base=base.content_hash,
+        content_hash=after.content_hash,
+        top=after.top,
+        summary=after.summary,
+        build=build,
+        node_ids=tuple(touched),
+        nodes=tuple(nodes[k] for k in touched if k in nodes),
+        edge_ids=tuple(moved),
+        edges=tuple(edges[k] for k in moved if k in edges)
+        + tuple(e for e in after.edges if e[1] in ends or e[3] in ends),
+        text_keys=tuple(texts),
+        keyed=tuple((k, keyed[k]) for k in texts if k in keyed),
+    )
+
+
+def with_aliases(rows: StoreRows, content_hash: str, aliases: dict[str, list[str]], **names: str) -> StoreRows:
+    """``rows`` with the nodes of ``aliases`` holding those aliases, and the nodes ``names`` (by id) renamed."""
+    nodes = []
+    for n in rows.nodes:
+        row = list(n)
+        if n[0] in aliases:
+            row[9] = json.dumps(aliases[n[0]])
+        row[2] = names.get(n[0], row[2])
+        nodes.append(tuple(row))
+    return dataclasses.replace(rows, content_hash=content_hash, nodes=tuple(nodes))
+
+
+def test_deltas_moving_aliases_and_names_give_what_a_full_read_gives_one_after_another(small):
+    """An alias names the first node by id that holds it: a delta that gives it to a node before, takes it from
+    the first, or names a node as another's alias is made again by key, and a second delta on the snapshot the
+    first made reads the parts it carried (row keys, table starts, edge hashes, alias holders) as a full read."""
+    rows, _ = small
+    ids = [n[0] for n in rows.nodes]
+    first, second, third = ids[40], ids[400], ids[900]
+    one = with_aliases(rows, "sha256:a1", {second: ["lumen-ledger", first], third: ["lumen-ledger"]})
+    snap = Snapshot.from_stored(one)
+    assert snap.aliases["lumen-ledger"] == second
+    two = with_aliases(rows, "sha256:a2", {first: ["lumen-ledger"], third: ["lumen-ledger", "northwind"]})
+    two = dataclasses.replace(two, nodes=tuple(n for n in two.nodes if n[0] != ids[41]))
+    three = with_aliases(rows, "sha256:a3", {third: ["northwind"]}, **{ids[7]: "northwind", second: "lumen-ledger"})
+    for before, after, build in ((one, two, 2), (two, three, 3)):
+        snap = snap.apply_changes(delta_between(before, after, build))
+        assert_same(snap, Snapshot.from_stored(after))
+    assert snap.names["northwind"] == tuple(sorted((ids[7], third)))
+    assert snap.names["lumen-ledger"] == (second,) and "lumen-ledger" not in snap.aliases
+
+
 def test_a_table_updated_holds_what_a_table_of_its_rows_holds():
     rnd = random.Random(9)
     rows = [(text(rnd, 2), f"src/{rnd.choice(WORDS)}.py", text(rnd, 20)) for _ in range(800)]
