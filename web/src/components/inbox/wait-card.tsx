@@ -38,11 +38,14 @@ export function WaitCard({
   headingRef,
   flush = false,
   parkedAt = null,
+  inThread = false,
   onAnswered,
   onConflict,
 }: {
   decision: Decision;
   where: "inbox" | "run";
+  /** Under an agent's message in a chat thread (WaitActions). */
+  inThread?: boolean;
   headingRef?: Ref<HTMLHeadingElement>;
   flush?: boolean;
   /** When the run parked, if the caller knows it (the run's page). */
@@ -117,7 +120,7 @@ export function WaitCard({
           </pre>
         </details>
       </div>
-      {access === "answer" ? <WaitActions key={decision.id} decision={decision} flush={flush} onAnswered={onAnswered} onConflict={onConflict} /> : null}
+      {access === "answer" ? <WaitActions key={decision.id} decision={decision} flush={flush} inThread={inThread} onAnswered={onAnswered} onConflict={onConflict} /> : null}
     </article>
   );
 }

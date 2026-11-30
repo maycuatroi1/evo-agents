@@ -1,4 +1,4 @@
-"""The shapes and limits of a wait of a plan run's agent (``evo_agents.hub.server.run_waits``)."""
+"""The shapes and limits of a wait of a plan or chat run's agent (``evo_agents.hub.server.run_waits``)."""
 
 from __future__ import annotations
 
@@ -20,6 +20,7 @@ MAX_WAIT = timedelta(days=runs.MAX_WAIT_DAYS)
 TEXT_KEYS = {  # keys of the payload of a kind that hold text
     hub_events.PLAN_STEP: ("plan", "plan_id", "step"),
     hub_events.WORKFLOW_RUN: workflow_waits.TEXT_KEYS,
+    hub_events.PULL_REQUEST: workflow_waits.PULL_TEXT_KEYS,
 }
 GO_ON, STOP = "now", "stop"
 OPTIONS = (
@@ -42,7 +43,7 @@ class WaitIn(BaseModel):
         default_factory=dict, description="what the event's payload contains, as JSONB containment reads it"
     )
     step_key: str | None = Field(
-        None, min_length=1, max_length=200, pattern=LINE, description="the step of the plan it is about"
+        None, min_length=1, max_length=200, pattern=LINE, description="the step of the plan it is about, in a plan run"
     )
 
     @model_validator(mode="after")

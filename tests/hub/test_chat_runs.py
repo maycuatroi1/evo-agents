@@ -76,6 +76,11 @@ def hub(client, github) -> dict:
     """The project of ``test_credentials_api`` (evo-agents on GitHub and three more repos), not restricted, owner its
     admin and someone-else a writer, stranger signed in without a grant; the agents @reviewer and @fixer of the
     project; the headers of each."""
+    return chat_project(client, github)
+
+
+def chat_project(client, github) -> dict:
+    """The project of the ``hub`` fixture, for a module whose own ``hub`` fixture is another."""
     headers = {
         "admin": bearer(live.sign_in(client, github, ADMIN, credentials_api.ADMIN_ID)["token"]),
         "owner": bearer(live.sign_in(client, github, OWNER, credentials_api.OWNER_ID)["token"]),

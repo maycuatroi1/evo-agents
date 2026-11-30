@@ -1,4 +1,4 @@
-"""The waits of plan runs' agents (``evo_agents.hub.server.run_waits`` has the protocol): asking one, and the hub's
+"""The waits of plan and chat runs' agents (``evo_agents.hub.server.run_waits`` has the protocol): asking one, and the hub's
 answer when its time or its event comes, each transaction opened with UnitOfWork."""
 
 from __future__ import annotations
@@ -10,7 +10,7 @@ from datetime import UTC, datetime
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import hub_events, runs
+from evo_agents.hub import chat_runs, hub_events, runs
 from evo_agents.hub.server import workflow_waits
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.decisions.models import Decision, OptionIn
@@ -72,17 +72,46 @@ def _ask(project: str, wake_at: datetime, body: WaitIn) -> WaitAsk:
     )
 
 
+WAIT_KINDS = ("plan", "chat")  # the kinds of run whose agent waits (``run_kinds.Kind.waits`` of the worker)
+CHECKS = {  # the event kinds the hub reads from GitHub, and what checks a wait on one in the route
+    hub_events.WORKFLOW_RUN: workflow_waits.checked,
+    hub_events.PULL_REQUEST: workflow_waits.checked_pull,
+}
+
+
+async def _within_limits(conn: AsyncConnection, run_id: int, row) -> None:
+    """409 when one more wait of chat run ``run_id`` would pass the open waits of its thread
+    (``chat_runs.MAX_THREAD_WAITS``) or of the person who dispatched it (``chat_runs.MAX_PERSON_WAITS``)."""
+    thread, own = await repository.open_chat_waits(conn, run_id, row.dispatched_by)
+    if thread >= chat_runs.MAX_THREAD_WAITS:
+        raise HTTPException(
+            409,
+            f"this thread has {thread} open waits, the most it holds: stop one (Cancel wait in the thread) or reply "
+            "in the thread rather than wait",
+        )
+    if own >= chat_runs.MAX_PERSON_WAITS:
+        raise HTTPException(
+            409,
+            f"the chat runs of {row.login} have {own} open waits, the most they hold: stop one, or reply in the thread "
+            "rather than wait",
+        )
+
+
 async def wait(engine: AsyncEngine, github_app, user: Principal, run_id: int, body: WaitIn) -> Decision:
-    """Wait, in a plan run the worker of ``user`` holds, for a time or an event of the hub: a decision of category
-    wait the hub answers when either comes. ``github_app`` reads a workflow run a wait names."""
+    """Wait, in a plan or chat run the worker of ``user`` holds, for a time or an event of the hub: a decision of
+    category wait the hub answers when either comes. ``github_app`` reads a workflow run or a pull request a wait
+    names. A chat run waits within the limits of its thread and its person (``_within_limits``)."""
     wake_at = wake_time(body, datetime.now(UTC))
-    if body.on == hub_events.WORKFLOW_RUN:  # a run the hub can read, on a GitHub repo of the project
+    check = CHECKS.get(body.on or "")
+    if check is not None:  # a run or a pull request the hub can read, on a GitHub repo of the project
         async with UnitOfWork(engine) as conn:
-            _, row = await held_plan_run(conn, user, run_id)
+            _, row = await held_plan_run(conn, user, run_id, kinds=WAIT_KINDS)
             repos = await workflow_waits.github_repos(conn, row.project_id)
-        body.contains = await workflow_waits.checked(github_app, repos, body.contains)
+        body.contains = await check(github_app, repos, body.contains)
     async with UnitOfWork(engine) as conn:
-        _, row = await held_plan_run(conn, user, run_id, lock=True)
+        _, row = await held_plan_run(conn, user, run_id, lock=True, kinds=WAIT_KINDS)
+        if row.kind == "chat":
+            await _within_limits(conn, run_id, row)
         wake: dict = {"wake_at": wake_at, "wake_on": None}
         if body.on is not None:
             after = await repository.last_event(conn, row.project_id)
@@ -110,6 +139,7 @@ def woke_message(decision_id: int, reason: str, *, time: datetime | None = None,
         came,
         f"It waited for: {NOTIFIER.one_line(reason, 500)}",
         *([workflow_waits.WOKE_HINT] if event is not None and event.kind == hub_events.WORKFLOW_RUN else []),
+        *([workflow_waits.PULL_WOKE_HINT] if event is not None and event.kind == hub_events.PULL_REQUEST else []),
         "Check on the hub that what you waited for is there before you rely on it, and wait again with `evo-agents "
         "worker wait` when it is not.",
     ]

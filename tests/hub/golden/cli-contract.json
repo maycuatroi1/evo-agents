@@ -93617,7 +93617,7 @@
             "worker protocol"
           ],
           "summary": "Wait",
-          "description": "Wait, in a plan run this worker holds, for a time or an event of the hub: a decision of category wait the hub\nanswers when either comes.",
+          "description": "Wait, in a plan or chat run this worker holds, for a time or an event of the hub: a decision of category wait the hub\nanswers when either comes.",
           "operationId": "wait_v1_worker_runs__run_id__waits_post",
           "parameters": [
             {
@@ -200663,7 +200663,7 @@
                 }
               ],
               "title": "Step Key",
-              "description": "the step of the plan it is about"
+              "description": "the step of the plan it is about, in a plan run"
             }
           },
           "type": "object",

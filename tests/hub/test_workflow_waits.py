@@ -4,7 +4,9 @@ run on each pass of the reaper and records ``github.workflow_run`` when a job of
 The checks: a wait that names the run alone wakes on its first failed job, before the run completes, with the failed
 job in the message; the wait again for the end alone sleeps through that failure and wakes when the run completes; the
 repo is the project's (by its name or owner/name) and the run one GitHub knows, else 422; and an installation that
-does not grant actions read refuses the wait with what to do instead. GitHub is the fake of ``tests.hub.fake_github``.
+does not grant actions read refuses the wait with what to do instead. A wait on a pull request
+(``github.pull_request``) wakes once its checks finish, and one for a moment alone (merged) sleeps through the others.
+GitHub is the fake of ``tests.hub.fake_github``.
 """
 
 from __future__ import annotations
@@ -20,6 +22,7 @@ from sqlalchemy import select
 
 from evo_agents.hub import hub_events, tables
 from evo_agents.hub.server import workflow_waits
+from tests.hub.fake_github import FakePull
 from tests.hub.live import sql
 from tests.hub.test_credentials_api import (  # noqa: F401 (app_key, client, config, hub: fixtures)
     MINE,
@@ -38,6 +41,7 @@ from tests.hub.test_decisions import SESSION, decision, inbox, run_view
 from tests.hub.test_runs import PROJECT, claim, moved
 
 READ_ACTIONS = {"contents": "write", "pull_requests": "write", "metadata": "read", "actions": "read"}
+READ_PULLS = {**READ_ACTIONS, "checks": "read", "statuses": "read"}
 NO_ACTIONS = {"contents": "write", "pull_requests": "write", "metadata": "read"}
 REASON = "CI of v0.58.0: fix forward on a red job, else go on once it published."
 TEST_JOB = "ci / test (ubuntu-latest, 3.12)"
@@ -254,3 +258,78 @@ def test_waiting_on_keeps_at_most_max_jobs_and_steps_failed_and_running_jobs_fir
     assert names[-2:] == [jobs[-2]["name"], jobs[-1]["name"]], "the failed and running jobs stay, in GitHub's order"
     assert all(len(job["steps"]) == workflow_waits.MAX_STEPS for job in kept["jobs"])
     assert kept["jobs"][0]["steps_total"] == workflow_waits.MAX_STEPS + 5
+
+
+def pull_events(db) -> list[dict]:
+    e = tables.hub_events
+    query = select(e.c.payload).where(e.c.kind == hub_events.PULL_REQUEST).order_by(e.c.id)
+    return [payload for (payload,) in sql(db, query)]
+
+
+def ask_pull_wait(client, worker: dict, run_id: int, contains: dict):
+    body = {"reason": "the checks of #41", "on": hub_events.PULL_REQUEST, "contains": contains, "step_key": "1"}
+    return client.post(f"/v1/worker/runs/{run_id}/waits", json=body, headers=worker["headers"])
+
+
+def test_pull_request_wait_wakes(client, hub, github, hub_db):
+    install(github, "evo-agents", permissions=READ_PULLS)
+    github.add_repo(MINE, "evo-agents")
+    head = "b" * 40
+    pull = FakePull(41, MINE, "evo-agents", "fix/flaky-wait", head, "main")
+    github.pulls[(MINE.lower(), "evo-agents", 41)] = pull
+    github.ci(head, runs=[{"name": "ci / test", "status": "in_progress", "conclusion": None}])
+    worker, run_id = a_running_plan_run(client, hub, github)
+    unknown = ask_pull_wait(client, worker, run_id, {"repo": "evo-agents", "number": 42})
+    assert unknown.status_code == 422 and "no pull request 42" in unknown.text
+    odd = ask_pull_wait(client, worker, run_id, {"number": 41, "moment": "reviewed"})
+    assert odd.status_code == 422 and "moment" in odd.text
+
+    response = ask_pull_wait(client, worker, run_id, {"repo": "evo-agents", "number": "41"})
+    assert response.status_code == 201, response.text
+    wait = response.json()
+    assert wait["wake_on"]["contains"] == {"repo": f"{MINE}/evo-agents", "number": 41}
+    assert moved(client, worker, run_id, "waiting")["state"] == "waiting"
+    reap(client)
+    assert decision(client, hub["owner"], wait["id"])["state"] == "open"  # its checks still run
+    assert pull_events(hub_db) == []
+
+    github.ci(head, runs=[{"name": "ci / test", "status": "completed", "conclusion": "failure"}])
+    reap(client)
+    (payload,) = pull_events(hub_db)
+    assert payload == {
+        "v": 1,
+        "repo": f"{MINE}/evo-agents",
+        "number": 41,
+        "moment": "ci_finished",
+        "state": "open",
+        "merged": False,
+        "head_sha": head,
+        "ci": "failure",
+        "url": f"https://github.com/{MINE}/evo-agents/pull/41",
+    }
+    woke = decision(client, hub["owner"], wait["id"])
+    assert woke["state"] == "answered" and "event github.pull_request #" in woke["answer_text"]
+    assert workflow_waits.PULL_WOKE_HINT in woke["answer_text"]
+    new_id = woke["answer_run_id"]
+    assert claim(client, worker)["id"] == new_id
+    moved(client, worker, new_id, "running")
+    (message,) = inbox(client, worker, new_id)
+    assert message["decision_id"] == wait["id"]
+    inbox(client, worker, new_id, ack=message["id"])
+
+    # a wait for the merge alone sleeps through the checks that finished and wakes when it merges
+    response = ask_pull_wait(client, worker, new_id, {"repo": "evo-agents", "number": 41, "moment": "merged"})
+    assert response.status_code == 201, response.text
+    merge_wait = response.json()
+    assert moved(client, worker, new_id, "waiting")["state"] == "waiting"
+    reap(client)
+    assert decision(client, hub["owner"], merge_wait["id"])["state"] == "open"
+    assert [item["moment"] for item in pull_events(hub_db)] == ["ci_finished", "ci_finished"]
+    reap(client)
+    assert len(pull_events(hub_db)) == 2, "a moment of a head is recorded once after the latest wait"
+
+    pull.state, pull.merged = "closed", True
+    reap(client)
+    assert [item["moment"] for item in pull_events(hub_db)][-1] == "merged"
+    woke = decision(client, hub["owner"], merge_wait["id"])
+    assert woke["state"] == "answered" and '"moment": "merged"' in woke["answer_text"]

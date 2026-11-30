@@ -43,6 +43,7 @@ EVENT_NAMES = {  # a name a person reads for a kind of hub event the hub knows
     hub_events.TASK_STATUS: "A task's status, set or changed",
     hub_events.PLAN_STEP: "A step's status of a plan, set or changed",
     hub_events.WORKFLOW_RUN: "A run of a GitHub Actions workflow",
+    hub_events.PULL_REQUEST: "A pull request on GitHub",
 }
 Kind = Literal["workflow_run", "plan_step", "agent_answer", "merge_check", "time", "event"]
 

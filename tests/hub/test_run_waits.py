@@ -24,7 +24,9 @@ from sqlalchemy import func, insert, select, update
 
 from evo_agents.hub import hub_events, run_prompts, runs, tables
 from evo_agents.hub.server.app import create_app
+from tests.hub import test_chat_runs as chat_tests
 from tests.hub.live import sql
+from tests.hub.test_credentials_api import app_key  # noqa: F401 (a fixture of chat_client)
 from tests.hub.test_decisions import (
     OPTIONS,
     SESSION,
@@ -106,6 +108,70 @@ def a_waiting_run(client, hub, **body) -> tuple[dict, dict, dict]:
 
 
 # Waits
+
+
+@pytest.fixture
+def chat_client(hub_db, tmp_path, github, app_key):  # noqa: F811
+    """The hub of ``test_chat_runs``, with a GitHub App, where agents run in chats."""
+    config = chat_tests.credentials_api.hub_config(hub_db, tmp_path, github, app_key)
+    with TestClient(create_app(config), base_url="https://hub.test") as client:
+        client.db = hub_db
+        yield client
+
+
+def chat_wait(client, worker: dict, run_id: int, **body):
+    return client.post(
+        f"/v1/worker/runs/{run_id}/waits", json={"reason": "the checks of #41", **body}, headers=worker["headers"]
+    )
+
+
+def test_chat_run_wait_parks_and_resumes(chat_client, github, hub_db, monkeypatch):
+    """A chat run waits as a plan run does: its turn ends with the wait open, the reaper parks it (no worker held),
+    and when the wait wakes the reaper resumes it in the same session, on the same worker, for the same thread, where
+    its next reply lands. One wait past the open waits of the thread, or of the person, is 409."""
+    from evo_agents.hub import chat_runs
+
+    client = chat_client
+    hub = chat_tests.chat_project(client, github)
+    worker = chat_tests.chat_worker(client, hub["owner"], "studio")
+    chat = chat_tests.created(client, hub["owner"])
+    mention, spec = chat_tests.started(client, hub, worker, chat, "@reviewer tell me when the checks of #41 end")
+    response = chat_wait(client, worker, spec["id"], until=soon(100))
+    assert response.status_code == 201, response.text
+    wait = response.json()
+    assert (wait["category"], wait["state"], wait["step_key"]) == ("wait", "open", None)
+
+    monkeypatch.setattr(chat_runs, "MAX_THREAD_WAITS", 1)
+    refused = chat_wait(client, worker, spec["id"], until=soon(2))
+    assert refused.status_code == 409 and "thread" in refused.text, refused.text
+    monkeypatch.setattr(chat_runs, "MAX_THREAD_WAITS", 5)
+    monkeypatch.setattr(chat_runs, "MAX_PERSON_WAITS", 1)
+    refused = chat_wait(client, worker, spec["id"], until=soon(2))
+    assert refused.status_code == 409 and chat_tests.OWNER in refused.text, refused.text
+    monkeypatch.undo()
+
+    chat_tests.reply(client, worker, spec["id"], "I wait for the checks of #41 and come back here.")
+    assert moved(client, worker, spec["id"], "waiting")["state"] == "waiting"
+    recover(client)  # nobody answers a wait: the run parks and gives its slot back
+    parked = run_view(client, hub["owner"], spec["id"])
+    assert parked["state"] == "parked"
+
+    came(hub_db, wait["id"])
+    recover(client)
+    woke = decision(client, hub["owner"], wait["id"])
+    new_id = woke["answer_run_id"]
+    assert woke["state"] == "answered" and new_id is not None and new_id > spec["id"]
+    new = run_view(client, hub["owner"], new_id)
+    assert (new["state"], new["resume_of_run_id"], new["pinned_worker_id"]) == ("queued", spec["id"], worker["id"])
+    assert (new["kind"], new["session_id"], new["chat_message_id"]) == ("chat", "sess-1", mention["id"])
+    goes_on = claim(client, worker)
+    assert (goes_on["id"], goes_on["resume_of_run_id"], goes_on["session_id"]) == (new_id, spec["id"], "sess-1")
+    moved(client, worker, new_id, "running")
+    (message,) = inbox(client, worker, new_id)
+    assert message["decision_id"] == wait["id"]
+    chat_tests.reply(client, worker, new_id, "The checks of #41 passed.")
+    replies = [item["body"] for item in chat_tests.thread(client, hub["owner"], chat["id"], mention["id"])]
+    assert replies[-2:] == ["I wait for the checks of #41 and come back here.", "The checks of #41 passed."]
 
 
 def test_a_wait_is_an_open_decision_that_notifies_nobody_and_wakes_when_its_time_comes(client, hub, hub_db):

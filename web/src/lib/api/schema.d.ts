@@ -10824,7 +10824,7 @@ export interface paths {
         put?: never;
         /**
          * Wait
-         * @description Wait, in a plan run this worker holds, for a time or an event of the hub: a decision of category wait the hub
+         * @description Wait, in a plan or chat run this worker holds, for a time or an event of the hub: a decision of category wait the hub
          *     answers when either comes.
          */
         post: operations["wait_v1_worker_runs__run_id__waits_post"];
@@ -51743,7 +51743,7 @@ export interface components {
             };
             /**
              * Step Key
-             * @description the step of the plan it is about
+             * @description the step of the plan it is about, in a plan run
              */
             step_key?: string | null;
         };

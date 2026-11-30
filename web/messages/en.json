@@ -14007,7 +14007,10 @@
       "stopSend": "Stop waiting",
       "woke": "The agent goes on now.",
       "stopped": "The agent goes on without it.",
-      "failed": "The wait could not be ended"
+      "failed": "The wait could not be ended",
+      "cancelWait": "Cancel wait",
+      "keepWaiting": "Keep waiting",
+      "noteThread": "Nobody needs to answer. Go on now wakes the agent at once; Cancel wait has it reply in this thread without what it waits for."
     },
     "inbox": {
       "title": "Runs waiting on something else, no answer needed",

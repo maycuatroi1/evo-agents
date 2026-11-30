@@ -1,4 +1,4 @@
-"""The agent of a plan run waits for a time or an event of the hub (``evo-agents worker wait``) instead of asking its
+"""The agent of a plan or chat run waits for a time or an event of the hub (``evo-agents worker wait``) instead of asking its
 owner to say when it came: POST /v1/worker/runs/{run}/waits, and the hub's own answer when it comes.
 
 The route stores a decision of category ``wait`` (``runs.WAIT_DECISION_CATEGORY``) whose question is the agent's reason,
@@ -16,7 +16,19 @@ step names ``plan.step`` (``evo_agents.hub.plan_step_status``) with the plan, th
 number given for one of TEXT_KEYS is taken as its text (``--contains step=8`` reads 8 as JSON). A wait on a run of a
 GitHub Actions workflow names ``github.workflow_run`` with the run's id, and its repo unless the project has one on
 GitHub (``workflow_waits``): the route takes the run to be one the hub can read, and the hub reads it on each pass of the
-reaper, recording the event when the run completed or a job of it failed.
+reaper, recording the event when the run completed or a job of it failed. A wait on a pull request names
+``github.pull_request`` with its number (and its repo the same way, and a ``moment`` to wake on that one alone): the
+route takes the pull request to be there, and the hub records an event for each moment of it on each pass (its checks
+finished, it conflicts, it was merged or closed).
+
+A chat run waits as a plan run does (``run_kinds.Kind.waits`` on the worker, whose hook refuses its watches): its turn
+ends with the wait open, its reply in the thread posted, and it parks. The wait wakes it as a plan run's does: the
+reaper resumes it (``decision_resume.resume_parked``, which goes on in the chat run's session through
+``chats.service.runs.go_on_parked``), the new run takes the thread's message and the session's worker, and the agent's
+reply lands in the same thread. A message in the thread while the run is parked resumes it the same way, and the
+wait, still open, moves to the new run with the session's other decisions. A thread holds at most
+``chat_runs.MAX_THREAD_WAITS`` open waits and the chat runs of one person at most ``chat_runs.MAX_PERSON_WAITS``: one
+more is 409.
 
 ``wake_waits``, on each pass of the reaper (``run_reaper.recover_runs``), answers every open wait whose event or time
 came, each in a transaction of its own under the locks an answer takes (``decision_resume.lock_run_of``): the decision
@@ -62,6 +74,6 @@ worker_router = APIRouter(prefix="/v1/worker", tags=["worker protocol"], respons
     responses={**REFUSALS, 422: {"model": ErrorBody}},
 )
 async def wait(request: Request, run_id: RunId, body: WaitIn, user: CurrentUser) -> Decision:
-    """Wait, in a plan run this worker holds, for a time or an event of the hub: a decision of category wait the hub
+    """Wait, in a plan or chat run this worker holds, for a time or an event of the hub: a decision of category wait the hub
     answers when either comes."""
     return await service.wait(request.app.state.engine, request.app.state.github_app, user, run_id, body)

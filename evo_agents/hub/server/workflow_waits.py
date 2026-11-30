@@ -36,6 +36,19 @@ for KEEP_READS goes.
 ``checked``, in the route of a wait, takes the repo of ``contains`` (owner/name, the project's name for it, or nothing
 when the project has one GitHub repo) to be one of the project's GitHub repos, and the run to be there: a wait the hub
 cannot keep is 422 at once, saying what to do instead, rather than a sleep until ``--until``.
+
+A plan or chat run waits on a pull request the same way (``--on github.pull_request --contains repo=OWNER/NAME
+--contains number=N``): ``poll_pulls``, on the same pass, reads each pull request an open wait names once, with the
+check runs and the combined status of its head, through the workers' App with SERVER_PERMISSIONS["read"] of
+``merge.service.pulls`` (pull requests, checks and statuses read), and records event ``github.pull_request``
+(``hub_events.PULL_REQUEST``) for each of its moments (PULL_MOMENTS) that holds: ``ci_finished`` once every check run
+of its head completed and its combined status is no longer pending (``ci`` success or failure), ``conflicted`` while it
+is open and GitHub says it does not merge, ``merged``, and ``closed`` unmerged. A moment is recorded once for each head
+after the latest wait on the pull request was asked, so a wait asked after the checks finished wakes at the next pass,
+a push that runs the checks again records ci_finished again, and a wait for one moment alone adds
+``--contains moment=merged``. Only pull requests an open wait names are read; nothing is kept of a read but its events.
+Its payload (PULL_VERSION 1): ``repo``, ``number``, ``moment``, ``state``, ``merged``, ``head_sha``, ``ci`` and ``url``.
+``checked_pull``, in the route of a wait, takes the repo as ``checked`` does and the pull request to be there.
 """
 
 from __future__ import annotations
@@ -55,6 +68,7 @@ from evo_agents.hub import hub_events, release_ci, runs, tables
 from evo_agents.hub.credentials import github_repo
 from evo_agents.hub.server.forge.client.github_app import GitHubApp
 from evo_agents.hub.server.forge.models.github import GitHubRefused, GitHubUnavailable
+from evo_agents.hub.server.merge.service import pulls
 from evo_agents.hub.server.releases.service.actions import recent_successes, run_by_id, run_jobs, with_actions
 
 log = logging.getLogger(__name__)
@@ -405,4 +419,177 @@ async def poll(engine: AsyncEngine, app: GitHubApp | None, batch: int) -> int:
             if read.payload is not None and await _record(conn, item, read.payload):
                 recorded += 1
                 log.info("workflow run event recorded", extra={"run_id": item.run_id, "status": read.payload["status"]})
+    return recorded
+
+
+# Pull requests
+
+PULL_KIND = hub_events.PULL_REQUEST
+PULL_VERSION = 1
+PULL_MOMENTS = ("ci_finished", "conflicted", "merged", "closed")
+PULL_TEXT_KEYS = ("repo", "moment", "state", "head_sha", "ci")  # keys of the payload that hold text
+CI_FAILED = (*release_ci.FAILED_CONCLUSIONS, "cancelled", "action_required")  # a check run's conclusion that fails it
+STATUS_FAILED = ("failure", "error")  # a combined status that fails
+PULL_WOKE_HINT = (
+    "A wait on a pull request wakes on its first moment: ci_finished (ci says success or failure), conflicted, merged "
+    "or closed. Look at it with `gh pr view NUMBER --repo OWNER/NAME`; to wait for one moment alone, wait again with "
+    "--contains moment=MOMENT."
+)
+PULL_INSTEAD = "wait with --until alone and look at the pull request with gh when it wakes"
+
+
+@dataclass(frozen=True)
+class WatchedPull:
+    """A pull request that open waits name: its project, its repo, and the latest of the waits' cursors."""
+
+    project_id: int
+    owner: str
+    repo: str
+    number: int
+    after: int
+
+
+async def checked_pull(app: GitHubApp | None, repos: dict[str, tuple[str, str]], contains: dict) -> dict:
+    """``contains`` of a wait on a pull request, its repo as owner/name and its number as a number, once the pull
+    request is one GitHub knows on a repo of the project; 422 for a wait the hub cannot keep."""
+    if app is None:
+        raise HTTPException(422, f"this hub has no GitHub App, so it reads no pull request: {PULL_INSTEAD}")
+    found = dict(contains)
+    number = _number(found.get("number"))
+    if number is None:
+        raise HTTPException(422, "a wait on github.pull_request names its pull request: --contains number=N")
+    found["number"] = number
+    moment = found.get("moment")
+    if moment is not None and moment not in PULL_MOMENTS:
+        raise HTTPException(422, f"moment of a pull request is one of {', '.join(PULL_MOMENTS)}")
+    owner, repo = _repo_of(repos, found.get("repo"))
+    found["repo"] = f"{owner}/{repo}"
+    try:
+        await pulls.with_token(app, owner, repo, "read", partial(_pull, app, owner, repo, number))
+    except GitHubUnavailable as exc:  # the poll reads it later
+        log.info("pull request of a wait not read", extra={"number": number, "why": str(exc)})
+        return found
+    except GitHubRefused as exc:
+        raise HTTPException(
+            422, f"GitHub shows no pull request {number} on {owner}/{repo} ({exc}): {PULL_INSTEAD}"
+        ) from exc
+    return found
+
+
+async def _pull(app: GitHubApp, owner: str, repo: str, number: int, token: str) -> dict:
+    return await pulls.pull(app, token, owner, repo, number)
+
+
+async def _watched_pulls(conn: AsyncConnection, batch: int) -> list[WatchedPull]:
+    """The pull requests the open waits name, at most ``batch`` waits read."""
+    d = tables.decisions
+    query = (
+        select(d.c.project_id, d.c.wake_on)
+        .where(
+            d.c.category == runs.WAIT_DECISION_CATEGORY,
+            d.c.state == "open",
+            d.c.wake_on["kind"].astext == PULL_KIND,
+        )
+        .order_by(d.c.id)
+        .limit(batch)
+    )
+    found: dict[tuple[int, str, str, int], int] = {}
+    for project_id, wake_on in await conn.execute(query):
+        contains = wake_on.get("contains") or {}
+        repo, number = contains.get("repo"), contains.get("number")
+        if isinstance(repo, str) and repo.count("/") == 1 and type(number) is int:
+            owner, name = repo.split("/")
+            key = (project_id, owner, name, number)
+            found[key] = max(found.get(key, 0), int(wake_on.get("after") or 0))
+    return [WatchedPull(*key, after=after) for key, after in found.items()]
+
+
+def ci_of(check_runs: list[dict] | None, status: dict | None) -> str | None:
+    """How the checks of a head finished: success or failure, None while one of them runs or none ran. A check run
+    lists completed or not; the combined status is pending while a status is, and with none at all."""
+    listed = [item for item in check_runs or [] if isinstance(item, dict)]
+    statuses = status if isinstance(status, dict) else {}
+    counted = type(statuses.get("total_count")) is int and statuses["total_count"] > 0
+    if not listed and not counted:
+        return None
+    if any(item.get("status") != "completed" for item in listed):
+        return None
+    if counted and statuses.get("state") == "pending":
+        return None
+    failed = any(item.get("conclusion") in CI_FAILED for item in listed)
+    return "failure" if failed or (counted and statuses.get("state") in STATUS_FAILED) else "success"
+
+
+def pull_moments(data: dict, ci: str | None) -> list[str]:
+    """The moments (PULL_MOMENTS) of a pull request as GitHub answers it (``data``) with how its checks finished."""
+    if data.get("merged") is True:
+        return ["merged"]
+    if data.get("state") == "closed":
+        return ["closed"]
+    found = ["ci_finished"] if ci is not None else []
+    return found + (["conflicted"] if data.get("mergeable") is False else [])
+
+
+def pull_payloads(repo: str, number: int, data: dict, ci: str | None) -> list[dict]:
+    """The payload of each moment of pull request ``number`` of ``repo`` that holds (see the module)."""
+    head = data.get("head") if isinstance(data.get("head"), dict) else {}
+    base = {
+        "v": PULL_VERSION,
+        "repo": repo,
+        "number": number,
+        "state": _text(data.get("state")),
+        "merged": data.get("merged") is True,
+        "head_sha": _text(head.get("sha")),
+        "ci": ci,
+        "url": _text(data.get("html_url")),
+    }
+    return [{**base, "moment": moment} for moment in pull_moments(data, ci)]
+
+
+async def _read_pull(app: GitHubApp, item: WatchedPull, token: str) -> list[dict]:
+    data = await pulls.pull(app, token, item.owner, item.repo, item.number)
+    head = data.get("head") if isinstance(data.get("head"), dict) else {}
+    sha = head.get("sha")
+    ci = None
+    if data.get("state") == "open" and isinstance(sha, str) and sha:
+        checks = await pulls.check_runs(app, token, item.owner, item.repo, sha)
+        ci = ci_of(checks, await pulls.combined_status(app, token, item.owner, item.repo, sha))
+    return pull_payloads(f"{item.owner}/{item.repo}", item.number, data, ci)
+
+
+async def _record_pull(conn: AsyncConnection, item: WatchedPull, payload: dict) -> bool:
+    """Record ``payload`` unless an event of the same moment of the same head came after the latest wait on the pull
+    request; whether it was recorded."""
+    e = tables.hub_events
+    moment = {key: payload[key] for key in ("repo", "number", "moment")}
+    if payload["head_sha"] is not None:
+        moment["head_sha"] = payload["head_sha"]
+    seen = exists().where(
+        e.c.project_id == item.project_id, e.c.kind == PULL_KIND, e.c.id > item.after, e.c.payload.contains(moment)
+    )
+    if await conn.scalar(select(seen)):
+        return False
+    await hub_events.record(conn, PULL_KIND, item.project_id, payload)
+    return True
+
+
+async def poll_pulls(engine: AsyncEngine, app: GitHubApp | None, batch: int) -> int:
+    """Read each pull request an open wait names, of at most ``batch`` waits, and record an event for each of its
+    moments that holds (see the module), each pull request in a transaction of its own; how many were recorded."""
+    if app is None:
+        return 0
+    async with engine.begin() as conn:
+        watched = await _watched_pulls(conn, batch)
+    recorded = 0
+    for item in watched:
+        try:
+            payloads = await pulls.with_token(app, item.owner, item.repo, "read", partial(_read_pull, app, item))
+        except (GitHubUnavailable, GitHubRefused) as exc:
+            log.info("pull request of a wait not read", extra={"number": item.number, "why": str(exc)})
+            continue
+        async with engine.begin() as conn:
+            for payload in payloads:
+                if await _record_pull(conn, item, payload):
+                    recorded += 1
+                    log.info("pull request event recorded", extra={"number": item.number, "moment": payload["moment"]})
     return recorded

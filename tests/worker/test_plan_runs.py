@@ -1999,7 +1999,7 @@ def test_a_plan_runs_claude_session_is_not_offered_monitor_and_other_kinds_keep_
     assert command[command.index("--disallowedTools") + 1] == "Monitor"
     assert "background on this machine needs no watch" in claude_code.PLAN_WAIT_NOTE
 
-    for kind, kept in (("step", []), ("review", []), ("chat", list(author.QUESTION_TOOLS))):
+    for kind, kept in (("step", []), ("review", []), ("chat", [*author.QUESTION_TOOLS, "Monitor"])):
         other = claude(tmp_path, _samples, kind=kind)
         other.options = other.build_options("/opt/bin/claude")
         assert other.options.disallowed_tools == kept, kind
