@@ -55,6 +55,7 @@ from evo_agents.hub.server.forge.client.github_app import GitHubApp
 from evo_agents.hub.server.gateway.service import sync as gateway_sync
 from evo_agents.hub.server.hub_runtime import take_turn as hub_turn  # noqa: F401
 from evo_agents.hub.server.hub_settings import FeatureGate
+from evo_agents.hub.server.kg.service import held_reads
 from evo_agents.hub.server.kg_entity_key import find as entity_key  # noqa: F401
 
 # The hub worker runs the tick of a project's Loop, the release pass and the upkeep of agents' memories, but
@@ -239,6 +240,7 @@ async def _open(app: FastAPI, config: HubConfig):
     pacing.free_aside(
         kg_snapshots.requests_waiting
     )  # a snapshot replaced or dropped is freed in a thread, a part at a time, not on the loop
+    pacing.serve_switching()  # a kg read beside a busy thread gets the GIL back within 1 ms, not 5
     if app.state.blobs is None:
         log.warning(
             "blob store not configured: the blob routes answer 503",
@@ -330,6 +332,7 @@ def _run_state(app: FastAPI, config: HubConfig) -> None:
     app.state.kg_snapshots = kg_snapshots.SnapshotCoordinator(listener=app.state.listener)
     # the cache, on Redis with EVO_HUB_REDIS_URL, else this process's; dropped by the listener's wake-ups
     app.state.cache = cache.Cache(config.redis_url, listener=app.state.listener)
+    app.state.kg_held_reads = held_reads.held(app.state.listener)  # what each kg_* call reads first, in memory
     app.state.join_refusals = RefusalLimit()  # refused pairing codes per client address, this process only
     app.state.join_limit = cache.Window(app.state.cache, "join", app.state.join_refusals)  # ...or shared on Redis
 
