@@ -14,7 +14,8 @@ from collections.abc import Mapping
 from pathlib import Path
 
 from evo_agents import __version__
-from evo_agents.clikit import Arg, Command, Context, Group, Result, Text
+from evo_agents.clikit import Arg, Command, Context, Group, Result, Text, UsageError, returns_object
+from evo_agents.clikit.suggest import MAX_SUGGESTIONS, command_tree, is_destructive, safe
 
 WORKER_ON_WINDOWS = (
     "evo-agents worker runs on macOS and Linux only: its daemon needs process groups, tmux and launchd or systemd. "
@@ -117,6 +118,129 @@ class Init(HarnessCommand):
         return Result(None, Text(*lines))
 
 
+def _node_help(root: argparse.ArgumentParser) -> dict[tuple[str, ...], str]:
+    """The help line of every command word, which argparse keeps in the pseudo-action of the parent's subparsers."""
+    found: dict[tuple[str, ...], str] = {}
+
+    def walk(node: argparse.ArgumentParser, path: tuple[str, ...]) -> None:
+        for action in node._actions:
+            if isinstance(action, argparse._SubParsersAction):
+                for choice in action._choices_actions:
+                    found[(*path, choice.dest)] = choice.help or ""
+                for name, child in action.choices.items():
+                    walk(child, (*path, name))
+
+    walk(root, ())
+    return found
+
+
+def _command_entry(path: tuple[str, ...], parser: argparse.ArgumentParser, help: str) -> dict:
+    """One command as ``evo-agents commands`` shows it, read from the parser the contract reads."""
+    positionals, options = [], []
+    for action in parser._actions:
+        if isinstance(action, (argparse._HelpAction, argparse._VersionAction, argparse._SubParsersAction)):
+            continue
+        if action.option_strings:
+            options.append(
+                {"flags": list(action.option_strings), "help": action.help or "", "required": bool(action.required)}
+            )
+        else:
+            positionals.append(
+                {
+                    "name": action.metavar or action.dest,
+                    "help": action.help or "",
+                    "required": action.nargs not in ("?", "*"),
+                }
+            )
+    output = parser.get_default("json_output")
+    name = " ".join(("evo-agents", *path))
+    required = [f"<{p['name']}>" for p in positionals if p["required"]]
+    examples = list(getattr(parser, "examples", ()) or ()) or [" ".join([name, *required])]
+    return {
+        "path": " ".join(path),
+        "help": help,
+        "positionals": positionals,
+        "options": options,
+        "json": output.to_json()["keys"] if output else None,
+        "destructive": is_destructive(path),
+        "examples": examples,
+    }
+
+
+def command_entries(root: argparse.ArgumentParser) -> list[dict]:
+    """Every command (a word with no command below it) of ``root``, in the tree's order."""
+    helps = _node_help(root)
+    nodes = list(command_tree(root))
+    parents = {path[:-1] for path, _ in nodes}
+    return [_command_entry(path, parser, helps.get(path, "")) for path, parser in nodes if path not in parents]
+
+
+class Commands(Command[Context]):
+    name = "commands"
+    help = "list the commands of evo-agents with their options, --json keys and examples"
+    output = returns_object("commands")
+    json_help = "the commands as one object, with their options, --json keys and examples"
+    arguments = (Arg("words", nargs="*", metavar="WORDS", help="command words to start from (default: all)"),)
+    examples = ("evo-agents commands hub plan", "evo-agents commands hub plan step --json")
+
+    def context(self, args: argparse.Namespace) -> Context:
+        return Context(args)
+
+    def run(self, ctx: Context) -> Result:
+        from evo_agents.hub.contract import own_parser
+
+        words = " ".join(ctx.args.words)
+        entries = [
+            entry
+            for entry in command_entries(own_parser())
+            if not words or entry["path"] == words or entry["path"].startswith(words + " ")
+        ]
+        if not entries:
+            raise UsageError(f"no command starts with '{words}'; run `evo-agents commands` to list them all")
+        lines: list[str] = []
+        for entry in entries:
+            flag = "  [destructive]" if entry["destructive"] else ""
+            lines.append(f"evo-agents {entry['path']}{flag}")
+            if entry["help"]:
+                lines.append(f"  {entry['help']}")
+            if words:
+                lines.extend(
+                    f"  {', '.join(item.get('flags') or [item['name']])}: {item['help']}".rstrip(": ")
+                    for item in (*entry["positionals"], *entry["options"])
+                )
+                if entry["json"] is not None:
+                    lines.append(f"  --json keys: {', '.join(entry['json']) or '(a map)'}")
+                lines.extend(f"  example: {example}" for example in entry["examples"])
+        return Result({"commands": entries}, Text(*lines))
+
+
+def elsewhere_in(root: argparse.ArgumentParser):
+    """The ``elsewhere`` of the parsers: the commands of ``root`` that carry a word someone mistyped under another
+    one (``worker curator show`` leads to ``hub curator proposal show``), at most three, a destructive one only for
+    a word one character away from its own."""
+    index: list[tuple[str, ...]] = []
+
+    def hint(path: tuple[str, ...], bad: str, rest: tuple[str, ...]) -> list[str]:
+        if not index:
+            index.extend(p for p, _ in command_tree(root))
+        typed = (*path, bad, *rest)  # `worker curator show`: the commands that end like it and hold its other words
+        # what the commands under the word that was typed say of themselves: a tie goes to the candidate whose own
+        # words (`proposal`) that text uses
+        about = " ".join(text for words, text in _node_help(root).items() if words[: len(path)] == path).lower()
+        found = []
+        for candidate in index:
+            if candidate[-1] != typed[-1] or not safe(typed[-1], candidate[-1]):
+                continue
+            above = iter(candidate[:-1])
+            shared = sum(1 for word in typed[1:-1] if word in above)  # inner words, in order
+            if shared and candidate != typed:
+                named = sum(1 for word in candidate[:-1] if word not in typed and word in about)
+                found.append((-shared, -named, len(candidate), candidate))
+        return [" ".join(("evo-agents", *c)) for *_, c in sorted(found)[:MAX_SUGGESTIONS]]
+
+    return hint
+
+
 HARNESS = Group("harness", "write, read and validate harness manifests", (Validate(), Init()), dest="command")
 
 
@@ -131,14 +255,22 @@ def tree() -> Group:
     return Group(
         "evo-agents",
         "Shared tooling for agent harnesses.",
-        (HARNESS, kg(), hub(), worker(), plugin()),
+        (HARNESS, Commands(), kg(), hub(), worker(), plugin()),
         dest="group",
         arguments=(Arg("--version", action="version", version=f"evo-agents {__version__}"),),
     )
 
 
 def build_parser() -> argparse.ArgumentParser:
-    return tree().parser()
+    holder: list = []
+
+    def elsewhere(*found):
+        if not holder:
+            holder.append(elsewhere_in(parser))
+        return holder[0](*found)
+
+    parser = tree().parser(elsewhere)
+    return parser
 
 
 def _utf8_streams() -> None:

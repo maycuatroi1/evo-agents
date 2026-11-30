@@ -20,6 +20,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from typing import Any, ClassVar, Generic, Protocol, TextIO, TypeVar
 
+from evo_agents.clikit import suggest
 from evo_agents.clikit.json_output import JsonOutput, json_option
 from evo_agents.clikit.views import Result, Table
 
@@ -43,6 +44,55 @@ class Arg:
 
     def add_to(self, parser: argparse.ArgumentParser) -> None:
         parser.add_argument(*self.flags, **self.options)
+
+
+class CliParser(argparse.ArgumentParser):
+    """The parser of every command word. It keeps argparse's wording and status 2 (``invalid choice``,
+    ``unrecognized arguments``: evo-cli reads them), and adds what a person needs next: the usage of the deepest
+    command chosen, the close option, and up to three close commands, among the siblings and then the same word
+    elsewhere in the tree (``elsewhere``, set on every parser by :meth:`Group.parser`)."""
+
+    elsewhere: suggest.Elsewhere | None = None
+
+    def parse_known_args(self, args=None, namespace=None):
+        self._typed = list(sys.argv[1:] if args is None else args)
+        found, extras = super().parse_known_args(args, namespace)
+        if not hasattr(found, "_deepest"):  # the deepest parser finishes first, so it is the one kept
+            found._deepest = self
+        return found, extras
+
+    def parse_args(self, args=None, namespace=None):
+        found, extras = self.parse_known_args(args, namespace)
+        deepest = vars(found).pop("_deepest", self)
+        if extras:
+            deepest.error(f"unrecognized arguments: {' '.join(extras)}{suggest.flag_hint(extras, deepest)}")
+        return found
+
+    def error(self, message: str):
+        bad = suggest.invalid_choice(message)
+        if bad is not None:
+            message += self._command_hint(bad)
+        super().error(message)
+
+    def _command_hint(self, bad: str) -> str:
+        words = suggest.subparsers_of(self)
+        if not words or bad in words:
+            return ""
+        prefix = self.prog.split()
+        found = [f"{self.prog} {word}" for word in suggest.similar_words(bad, words)]
+        if self.elsewhere is not None:
+            typed = self._typed
+            rest = (
+                tuple(word for word in typed[typed.index(bad) + 1 :] if not word.startswith("-"))
+                if bad in typed
+                else ()
+            )
+            for line in self.elsewhere(tuple(prefix[1:]), bad, rest):
+                if line not in found:
+                    found.append(line)
+        if not found:
+            return ""
+        return "\n  did you mean: " + "\n    ".join(found[: suggest.MAX_SUGGESTIONS])
 
 
 class Context:
@@ -76,6 +126,7 @@ class Command(ABC, Generic[C]):
     output: ClassVar[JsonOutput | None] = None  # what --json prints; None: the command has no --json
     json_help: ClassVar[str] = "machine-readable output"
     parser_options: ClassVar[Mapping[str, Any]] = {}  # more keywords of add_parser (description, aliases, ...)
+    examples: ClassVar[tuple[str, ...]] = ()  # command lines ``evo-agents commands`` shows
 
     def attach(self, subparsers: argparse._SubParsersAction) -> None:
         self.configure(subparsers.add_parser(self.name, help=self.help, **self.parser_options))
@@ -87,6 +138,7 @@ class Command(ABC, Generic[C]):
         if self.output is not None:
             json_option(parser, self.output, self.json_help)
         parser.set_defaults(func=self)
+        parser.examples = self.examples  # type: ignore[attr-defined]
 
     def add_arguments(self, parser: argparse.ArgumentParser) -> None:
         """Hook: arguments that cannot be values (a mutually exclusive group, choices read at run time)."""
@@ -163,10 +215,16 @@ class Group:
     def attach(self, subparsers: argparse._SubParsersAction) -> None:
         self.fill(subparsers.add_parser(self.name, help=self.help, **self.options))
 
-    def parser(self) -> argparse.ArgumentParser:
-        """The parser of a program whose name is ``name`` and whose description is ``help``."""
-        parser = argparse.ArgumentParser(prog=self.name, description=self.help, **self.options)
+    def parser(self, elsewhere: suggest.Elsewhere | None = None) -> argparse.ArgumentParser:
+        """The parser of a program whose name is ``name`` and whose description is ``help``. ``elsewhere`` finds the
+        commands of the tree that carry a word the person mistyped (see :class:`CliParser`)."""
+        parser = CliParser(prog=self.name, description=self.help, **self.options)
         self.fill(parser)
+        if elsewhere is not None:
+            parser.elsewhere = elsewhere
+            for _, child in suggest.command_tree(parser):
+                if isinstance(child, CliParser):
+                    child.elsewhere = elsewhere
         return parser
 
     def fill(self, parser: argparse.ArgumentParser) -> None:
