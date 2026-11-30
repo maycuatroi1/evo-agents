@@ -22,8 +22,9 @@ if not pg.DSN:
 from fastapi.testclient import TestClient
 from sqlalchemy import column, func, select, table, update
 
+from evo_agents.hub import cache, tables
 from evo_agents.hub import client as hub_client
-from evo_agents.hub import tables
+from evo_agents.hub.server import security
 from evo_agents.hub.server.app import create_app
 from evo_agents.hub.server.security import authenticate
 from tests.hub.contract_keys import assert_json_keys
@@ -235,6 +236,8 @@ def test_two_uses_in_one_day_write_the_expiry_once(client, github, hub_db):
         tokens = tables.tokens
         stale = update(tokens).values(last_used_at=func.now() - timedelta(hours=25)).where(tokens.c.id == token_id)
         sql(hub_db, stale)
+        # ...when what the process kept of the token, HELD_TTL seconds at most, is long gone
+        client.portal.call(client.app.state.held_reads.drop, cache.HUB, f"{security.AREA_CREDENTIAL}:")
         for _ in range(3):
             assert client.get("/v1/auth/whoami", headers=bearer(signed["token"])).status_code == 200
         assert counted.writes == 2
@@ -771,3 +774,26 @@ def test_client_errors_are_one_line_on_stderr(tmp_path):
     assert result.stderr.strip() == "error: not signed in to a hub: run `evo-agents hub login --url URL`"
     insecure = pg.cli(["hub", "login", "--url", "http://hub.example.org"], env=pg.clean_env(HOME=str(tmp_path)))
     assert insecure.returncode == 1 and "must use https" in insecure.stderr
+
+
+def test_the_credentials_kept_between_requests_are_dropped_by_a_write_of_any_column_their_statements_read():
+    """kg-hub-serve-latency-2 a2: what ``authenticate`` keeps of a live token is dropped by a write of every column
+    AUTHENTICATE and AUTHENTICATE_RUN read, but those their own touch writes."""
+    from sqlalchemy import Column, Table
+    from sqlalchemy.sql import visitors
+
+    touched = {("tokens", "last_used_at"), ("tokens", "expires_at"), ("users", "last_seen_at")}
+    for statement, area in (
+        (security.AUTHENTICATE, security.AREA_CREDENTIAL),
+        (security.AUTHENTICATE_RUN, security.AREA_RUN_CREDENTIAL),
+    ):
+        read = {
+            (element.table.name, element.name)
+            for element in visitors.iterate(statement)  # its CTEs too
+            if isinstance(element, Column) and isinstance(element.table, Table)
+        }
+        assert read
+        for name, key in read - touched:
+            rule = cache._WATCHED.get(name, {}).get(area)
+            assert rule is not None, (area, name)
+            assert rule.columns is None or key in rule.columns, (area, name, key)

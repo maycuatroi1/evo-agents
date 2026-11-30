@@ -332,7 +332,8 @@ def _run_state(app: FastAPI, config: HubConfig) -> None:
     app.state.kg_snapshots = kg_snapshots.SnapshotCoordinator(listener=app.state.listener)
     # the cache, on Redis with EVO_HUB_REDIS_URL, else this process's; dropped by the listener's wake-ups
     app.state.cache = cache.Cache(config.redis_url, listener=app.state.listener)
-    app.state.kg_held_reads = held_reads.held(app.state.listener)  # what each kg_* call reads first, in memory
+    # what each request (its features, ``hub_settings.FeatureGate``) and each kg_* call read first, in memory
+    app.state.held_reads = app.state.kg_held_reads = held_reads.held(app.state.listener)
     app.state.join_refusals = RefusalLimit()  # refused pairing codes per client address, this process only
     app.state.join_limit = cache.Window(app.state.cache, "join", app.state.join_refusals)  # ...or shared on Redis
 

@@ -373,3 +373,17 @@ def test_canvas_srs_tasks_and_docs_are_features_the_store_leaves_out_and_enablin
     assert get(toggles, f"/v1/x/tasks/{PROJECT}/settings").status_code == 404
     set_layer(toggles, "/v1/admin/features", values={"canvas": True})  # the hub's layer turns it on everywhere
     assert get(toggles, f"/v1/x/canvas/{SECOND}/canvases").status_code == 200
+
+
+def test_the_features_the_gate_keeps_between_requests_are_dropped_by_a_write_to_any_table_their_query_reads():
+    """kg-hub-serve-latency-2 a2: FeatureGate keeps ``feature_values`` in the process; a write of what their query
+    reads drops them."""
+    from sqlalchemy import Table
+    from sqlalchemy.sql import util as sql_util
+
+    from evo_agents.hub import cache
+    from evo_agents.hub.server import hub_settings
+
+    found = sql_util.find_tables(hub_settings._features_query("demo"), include_aliases=True, include_joins=True)
+    read = {t.name for t in found if isinstance(t, Table)}
+    assert read and all(hub_settings.AREA_FEATURES in cache._WATCHED.get(name, {}) for name in read), read
