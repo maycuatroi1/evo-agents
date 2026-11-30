@@ -11,7 +11,7 @@ from collections.abc import Callable
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import kg_branches, kg_named_graphs, kg_pool, kg_settings
+from evo_agents.hub import kg_branches, kg_named_graphs, kg_pool
 from evo_agents.hub.kg_build import no_graph_reason
 from evo_agents.hub.kg_graph import BuiltGraph, GraphUnavailable, UnknownRefs, answer, mentioning, node_kinds, unknown
 from evo_agents.hub.kg_snapshots import Held, requests_waiting
@@ -19,6 +19,7 @@ from evo_agents.hub.server import rankers, run_audience
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.kg.models.graph import CLI_SINK, GRAPHS_TRIED
 from evo_agents.hub.server.kg.repository.graph import built_graphs
+from evo_agents.hub.server.kg.service import held_reads
 from evo_agents.hub.server.kg.service.graph import member
 from evo_agents.hub.server.kg_audience import reader_audience
 from evo_agents.hub.server.projects import ProjectAccess, project_access
@@ -133,9 +134,9 @@ async def tool_result(
                 why = None if graphs else await no_graph_reason(conn, access.project_id, project)
             if graphs and audience is None:
                 with phase("db_audience"):
-                    audience = await reader_audience(conn, user)
+                    audience = await held_reads.audience(state, conn, user)
             with phase("db_settings"):
-                tuning = await kg_settings.read(conn, access.project_id) if graphs else None
+                tuning = await held_reads.tuning(state, conn, access.project_id) if graphs else None
                 named = await named_graph(conn, access.project_id, arguments) if graphs else {}
                 run_id = user.acts_for_run
                 if (
@@ -153,7 +154,8 @@ async def tool_result(
             found = None  # the rankers of rerank_kg, read in this transaction rather than one of their own
             if graphs and not whole and tool == "kg_search" and isinstance(arguments.get("query"), str):
                 with phase("db_rankers"):
-                    found = await rankers.project_rankers(conn, access.name, access.project_id, access.rules)
+                    enabled = await held_reads.plugins(state, conn, access.project_id)
+                    found = await rankers.project_rankers(conn, access.name, access.project_id, access.rules, enabled)
     with phase("branch"):
         arguments, branch = await on_branch(state, access.project_id, arguments) if graphs else (arguments, None)
     if not graphs:

@@ -157,6 +157,7 @@ def test_a_write_or_a_reconnection_drops_the_values_and_a_listener_down_bypasses
 
 def test_a_write_of_a_watched_table_names_its_areas_a_cte_and_a_cascade_included():
     import evo_agents.hub.guard  # noqa: F401  the areas are watched where they are read
+    import evo_agents.hub.server.kg.service.held_reads  # noqa: F401
     import evo_agents.hub.server.notifications.service.reads  # noqa: F401
 
     def written(statement):
@@ -164,7 +165,7 @@ def test_a_write_of_a_watched_table_names_its_areas_a_cte_and_a_cascade_included
 
     assert written(insert(tables.guard_terms).values(term="x")) == {"guard"}
     assert written(update(tables.notifications).values(read_at=None)) == {"notifications"}
-    assert written(delete(tables.grants)) == {"notifications"}
+    assert written(delete(tables.grants)) == {"notifications", "kg_audience"}
     assert written(select(tables.guard_terms)) == set()
     in_cte = update(tables.notifications).values(read_at=None).returning(tables.notifications.c.id).cte("marked")
     assert written(select(in_cte.c.id)) == {"notifications"}

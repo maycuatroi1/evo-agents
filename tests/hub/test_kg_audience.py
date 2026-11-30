@@ -471,3 +471,38 @@ def test_a_sinks_clearance_keeps_the_readers_audience_and_takes_a_push_with_one(
     assert rules.grant_label("internal", audience).audience == audience
     cleared = rules.clearance_label(rules.hub_sink)
     assert Label(1, 0, "U", frozenset({A}), audience).below(cleared)  # an item with an audience may be pushed
+
+
+def read_tables(hub, work) -> set[str]:
+    """The tables the statements ``work(conn)`` executes on the hub's engine select from, or write."""
+    from sqlalchemy import Table, event
+    from sqlalchemy.sql import util as sql_util
+    from sqlalchemy.sql.elements import TextClause
+
+    seen: set[str] = set()
+
+    def executed(conn, clause, multiparams, params, execution_options):
+        assert not isinstance(clause, TextClause), "a raw statement: its tables cannot be read off it"
+        found = sql_util.find_tables(clause, include_aliases=True, include_joins=True)
+        seen.update(t.name for t in found if isinstance(t, Table))
+
+    engine = hub.client.app.state.engine.sync_engine
+    event.listen(engine, "before_execute", executed)
+    try:
+        on_hub(hub, work)
+    finally:
+        event.remove(engine, "before_execute", executed)
+    return seen
+
+
+def test_the_audience_kept_between_calls_is_dropped_by_a_write_to_any_table_it_is_read_from(hub):
+    from evo_agents.hub.server.kg.service import held_reads
+
+    asked = done(hub.client.post(f"/v1/chats/{hub.one}/messages", json={"body": "kiwi?"}, headers=hub.bob), 201)
+    studio = worker(hub, "alice", "studio")
+    run_id = chat_run(hub, studio, "alice", asked["id"])  # both people's audience, and the chat run's clearers
+    principal = Principal(
+        user_id(hub, "alice"), "alice", False, 0, "worker", "", RunScope(run_id, A, "writer", "internal", "chat")
+    )
+    read = read_tables(hub, lambda conn: reader_audience(conn, principal))
+    assert read and read <= {t.name for t in held_reads.AUDIENCE}, read - {t.name for t in held_reads.AUDIENCE}

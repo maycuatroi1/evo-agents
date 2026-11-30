@@ -233,6 +233,36 @@ def test_ranker_reorders_the_lines_of_a_kg_search_text_with_their_snippets():
     assert rankers._reordered_text(grouped, 2, [1, 0]) is None
 
 
+def test_the_plugins_kept_between_kg_searches_are_dropped_by_a_write_to_any_table_their_query_reads():
+    from sqlalchemy import Table
+    from sqlalchemy.sql import util as sql_util
+
+    from evo_agents.hub.server.kg.service import held_reads
+
+    found = sql_util.find_tables(plugin_calls.enabled_query(), include_aliases=True, include_joins=True)
+    read = {t.name for t in found if isinstance(t, Table)}
+    assert read and read <= {t.name for t in held_reads.PLUGINS}, read - {t.name for t in held_reads.PLUGINS}
+
+
+def test_a_grouped_kg_search_text_is_not_sent_to_a_ranker_whose_order_it_could_not_show(monkeypatch):
+    asked = []
+
+    async def rerank(*args):
+        asked.append(args)
+        return None
+
+    monkeypatch.setattr(rankers, "rerank", rerank)
+    grouped = "2 results\n[app:a.py::f] lines 1-2\n  [::g] lines 3-4"
+    result = {
+        "content": [{"type": "text", "text": grouped}],
+        "structuredContent": {"results": [{"id": "app:a.py::f"}, {"id": "app:a.py::g"}]},
+    }
+    access = SimpleNamespace(rules=None)
+    ranker = rankers.Ranker("p", "r", "sink", lambda *a: None, "proj", 1)
+    out = asyncio.run(rankers.rerank_kg(None, access, "q", result, [ranker]))
+    assert out["structuredContent"]["reranked"] is False and out["content"] == result["content"] and not asked
+
+
 # kg_search, on the hub: REST tools, /mcp and kg serve --backend hub answer through one function
 
 
