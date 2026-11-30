@@ -391,6 +391,7 @@ def test_the_coordinator_reports_each_load_its_path_reason_and_first_serving(hub
     assert load["path"] == "delta" and load["reason"] is None and load["read_s"] is not None
     assert load["apply_s"] is not None and load["first_served_at"] is None
     assert load["finished_at"] is not None and load["held_after_s"] is not None
+    assert load["began_at"] <= load["held_at"] and 0 <= load["s"] < 600  # the wall's clock, not the loop's
     assert before["notices"][0]["outcome"] == "load started" and before["notices"][0]["note_bytes"] == len(changes)
     again, delta = report["loads"]  # the newest first
     assert delta["first_served_at"] is not None and delta["first_served_after_s"] is not None
