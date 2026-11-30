@@ -9887,7 +9887,8 @@
       "busy": "Busy",
       "missed": "Missed",
       "refused": "Refused",
-      "pending": "Pending"
+      "pending": "Pending",
+      "quiet": "Quiet"
     },
     "schedule": {
       "everyMinute": "Every minute",
@@ -9959,7 +9960,15 @@
       "gone": "{name} was deleted meanwhile.",
       "editConflict": "{name} changed meanwhile. The form now shows the newest revision; nothing was saved.",
       "createConflict": "A cron job named {name} already exists. Choose another name.",
-      "refused": "The hub refused the job."
+      "refused": "The hub refused the job.",
+      "presets": "Schedule presets",
+      "preset": {
+        "hourly": "Hourly",
+        "daily": "Daily",
+        "weekdays": "Weekdays",
+        "weekly": "Weekly",
+        "custom": "Custom cron"
+      }
     },
     "actions": {
       "menu": "Actions for {name}",
@@ -10011,6 +10020,35 @@
       "pausedBy": "Paused by {login}",
       "pausedByHub": "Paused by the hub",
       "cost": "Cost 24h"
+    },
+    "card": {
+      "createdTitle": "Created cron job",
+      "proposedTitle": "Proposed cron job",
+      "state": {
+        "created": "Created",
+        "dismissed": "Dismissed",
+        "expired": "Expired"
+      },
+      "next": "Next fires:",
+      "agent": "Messages @{agent}.",
+      "runsAsYou": "Runs as you",
+      "runsAs": "Runs as {owner}.",
+      "prompt": "Prompt",
+      "expires": "The offer expires",
+      "decidedBy": "Created by {who}.",
+      "dismissedBy": "Dismissed by {who}.",
+      "deleted": "The job was deleted.",
+      "open": "Open cron jobs",
+      "create": "Create",
+      "edit": "Edit",
+      "dismiss": "Dismiss",
+      "createdToast": "Created {name}",
+      "createFailed": "Could not create the job",
+      "dismissFailed": "Could not dismiss the offer",
+      "forbidden": "Only a writer of the project can do this.",
+      "closed": "The offer is already closed.",
+      "taken": "The offer closed meanwhile, or a cron job named {name} exists already. Use Edit to choose another name.",
+      "refused": "The hub refused the job."
     }
   },
   "plugins": {

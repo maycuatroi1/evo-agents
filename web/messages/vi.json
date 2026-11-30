@@ -9887,7 +9887,8 @@
       "busy": "Busy",
       "missed": "Missed",
       "refused": "Refused",
-      "pending": "Pending"
+      "pending": "Pending",
+      "quiet": "Im lặng"
     },
     "schedule": {
       "everyMinute": "Mỗi phút",
@@ -9959,7 +9960,15 @@
       "gone": "{name} đã bị xóa trong lúc đó.",
       "editConflict": "{name} đã đổi trong lúc đó. Form giờ hiện revision mới nhất; chưa có gì được lưu.",
       "createConflict": "Đã có cron job tên {name}. Hãy chọn tên khác.",
-      "refused": "Hub từ chối job này."
+      "refused": "Hub từ chối job này.",
+      "presets": "Lịch có sẵn",
+      "preset": {
+        "hourly": "Hằng giờ",
+        "daily": "Hằng ngày",
+        "weekdays": "Ngày làm việc",
+        "weekly": "Hằng tuần",
+        "custom": "Cron tùy chỉnh"
+      }
     },
     "actions": {
       "menu": "Thao tác cho {name}",
@@ -10011,6 +10020,35 @@
       "pausedBy": "{login} đã tạm dừng",
       "pausedByHub": "Hub đã tạm dừng",
       "cost": "Chi phí 24h"
+    },
+    "card": {
+      "createdTitle": "Đã tạo cron job",
+      "proposedTitle": "Đề xuất cron job",
+      "state": {
+        "created": "Đã tạo",
+        "dismissed": "Đã bỏ qua",
+        "expired": "Đã hết hạn"
+      },
+      "next": "Các lần chạy tới:",
+      "agent": "Gửi tới @{agent}.",
+      "runsAsYou": "Chạy dưới tên bạn",
+      "runsAs": "Chạy dưới tên {owner}.",
+      "prompt": "Prompt",
+      "expires": "Đề xuất hết hạn",
+      "decidedBy": "{who} đã tạo.",
+      "dismissedBy": "{who} đã bỏ qua.",
+      "deleted": "Job đã bị xóa.",
+      "open": "Mở cron jobs",
+      "create": "Tạo",
+      "edit": "Sửa",
+      "dismiss": "Bỏ qua",
+      "createdToast": "Đã tạo {name}",
+      "createFailed": "Không tạo được job",
+      "dismissFailed": "Không bỏ qua được đề xuất",
+      "forbidden": "Chỉ writer của dự án mới làm được việc này.",
+      "closed": "Đề xuất đã đóng.",
+      "taken": "Đề xuất đã đóng, hoặc đã có cron job tên {name}. Dùng Sửa để chọn tên khác.",
+      "refused": "Hub đã từ chối job."
     }
   },
   "plugins": {

@@ -18,9 +18,11 @@ export type CronFire = Schemas["CronFireOut"];
 export type CronJobPut = Schemas["CronJobPut"];
 export type CronKind = CronJob["kind"];
 export type FireOutcome = NonNullable<CronFire["outcome"]>;
+/** The card of a job an agent made or offered in a chat thread, on the hub's message there. */
+export type CronCard = Schemas["CronCard"];
 
 export const CRON_KINDS = ["agent", "plan", "command"] as const satisfies readonly CronKind[];
-export const FIRE_OUTCOMES = ["started", "busy", "missed", "refused"] as const satisfies readonly FireOutcome[];
+export const FIRE_OUTCOMES = ["started", "busy", "missed", "refused", "quiet"] as const satisfies readonly FireOutcome[];
 /** The page and the history refresh this often, so a fire shows within a minute of its time. */
 export const CRON_REFRESH_MS = 30_000;
 export const FIRES_SHOWN = 100;
@@ -90,4 +92,24 @@ export async function runCronJob(api: ApiClient, project: string, name: string) 
 export async function deleteCronJob(api: ApiClient, project: string, name: string) {
   const headers = await csrfHeaders(api);
   return call(api.DELETE("/v1/projects/{project}/cron-jobs/{name}", { params: { path: { project, name } }, headers }));
+}
+
+/** Make the job a thread's open offer holds, as the visitor; the answer is the card as it now reads. */
+export async function acceptCronOffer(api: ApiClient, chatId: number, offerId: number) {
+  const headers = await csrfHeaders(api);
+  return call(
+    api.POST("/v1/chats/{chat_id}/cron-offers/{offer_id}/create", { params: { path: { chat_id: chatId, offer_id: offerId } }, headers }),
+  );
+}
+
+/** Close a thread's open offer; `job` names the job the visitor made from it through Edit instead, which the card links. */
+export async function dismissCronOffer(api: ApiClient, chatId: number, offerId: number, job: string | null = null) {
+  const headers = await csrfHeaders(api);
+  return call(
+    api.POST("/v1/chats/{chat_id}/cron-offers/{offer_id}/dismiss", {
+      params: { path: { chat_id: chatId, offer_id: offerId } },
+      body: { job },
+      headers,
+    }),
+  );
 }

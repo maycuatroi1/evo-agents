@@ -8,6 +8,7 @@ import { type ReactNode, type Ref, useMemo } from "react";
 import { DocButtons } from "@/components/data/doc-buttons";
 import { SafeMarkdown } from "@/components/data/markdown";
 import { OutputStrip } from "@/components/data/output-strip";
+import { useMessageCards } from "@/components/message-cards";
 import { linkedFiles } from "@/lib/attachments";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -105,7 +106,7 @@ const ACTIONS = {
  * sandboxed frames (`interactive-answer.tsx`, the message then as wide as its column allows), the files of its run it carries (an agent's,
  * as chips that open the viewer, the bytes served to who reads the message), where it leads (its pull requests, a mention
  * the hub refused), how far each run it handed work to is (`message-progress.tsx`), the work card of a trace on the hub's
- * message that carries it (`work-root-card.tsx`), what
+ * message that carries it (`work-root-card.tsx`) or the cron job card in place of its text (`message-cards.tsx`), what
  * the page puts under it, its reactions, and for a message that starts a thread, how many replies it has and a way
  * into it. In a direct chat a reply that does not sit right under what it answers quotes it above its bubble. React, its
  * runs (`MessageRuns`) and Reply sit beside it from 768 px, shown while the pointer is over it or a key is in it, and under it on phones.
@@ -121,6 +122,8 @@ export function MessageItem(props: Props) {
   const files = answers.length ? outputs.filter((output) => !isInteractiveAnswer(output)) : outputs;
   const format = useFormatter();
   const marks = useMemo(() => chatMentionMarks(chat), [chat]);
+  const CronCard = useMessageCards().cron;
+  const cron = message.cron && CronCard ? message.cron : null;
   const mine = isMine(message.author, me);
   const side = mine ? "mine" : "theirs";
   const busy = reacting === message.id;
@@ -154,7 +157,7 @@ export function MessageItem(props: Props) {
       <div className={cn("flex min-w-0 flex-col gap-1", COLUMN[side], answers.length > 0 && "w-full")}>
         <MessageHead id={`${id}-head`} message={message} me={me} mine={mine} runOn={runOn} />
         {quote && onQuote ? <ReplyQuote quote={quote} me={me} marks={marks} onShow={onQuote} /> : null}
-        {message.body || !attached.length ? (
+        {cron === null && (message.body || !attached.length) ? (
           <div
             className={cn(
               "max-w-full min-w-0 rounded-lg px-3 py-2 transition-shadow",
@@ -183,6 +186,7 @@ export function MessageItem(props: Props) {
         <MessageLinks message={message} />
         <MessageProgress progress={message.progress} />
         {message.work ? <WorkRootCard work={message.work} /> : null}
+        {cron && CronCard ? <CronCard chatId={message.chat_id} card={cron} /> : null}
         {under?.(message)}
         {/* The reactions, then React, the runs and Reply: in the same row under 768 px; from 768 px those two sit beside the
             message at its top, shown while the pointer is over it, a key is in it or its picker is open. */}

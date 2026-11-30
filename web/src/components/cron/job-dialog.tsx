@@ -21,18 +21,20 @@ type Written = Awaited<ReturnType<typeof putCronJob>>;
 function CronJobForm({
   project,
   held,
+  initial,
   busy,
   refused,
   onSubmit,
 }: {
   project: string;
   held: CronJob | null;
+  initial?: CronForm;
   busy: boolean;
   refused: WriteFailure | null;
   onSubmit: (form: CronForm) => void;
 }) {
   const t = useTranslations("cron.form");
-  const [form, setForm] = useState<CronForm>(() => (held ? formOf(held) : emptyForm(browserTimeZone())));
+  const [form, setForm] = useState<CronForm>(() => (held ? formOf(held) : (initial ?? emptyForm(browserTimeZone()))));
   const [tried, setTried] = useState(false);
   const wrong = tried ? formProblems(form, held === null) : [];
   const send = (event: FormEvent) => {
@@ -76,17 +78,22 @@ function CronJobForm({
  * A writer makes a cron job (`if_revision` 0, so a name taken meanwhile is a 409, never an overwrite) or its owner
  * changes what it starts, from the revision the page read. On a 409 the page reads the job again: the form starts over
  * from the revision the hub holds (it is keyed by the revision), and the refusal says that nothing was written.
+ * `initial` fills a new job's form (a chat thread's offer, which `onCreated` then hears the name of).
  */
 export function CronJobDialog({
   project,
   job,
+  initial,
   open,
   onOpenChange,
+  onCreated,
 }: {
   project: string;
   job: CronJob | null;
+  initial?: CronForm;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onCreated?: (name: string) => void;
 }) {
   const t = useTranslations("cron.form");
   const { busy, refused, run, clear } = useCronWrite<Written>(project);
@@ -99,6 +106,7 @@ export function CronJobDialog({
           tone: written.changed ? "success" : "info",
           text: written.created ? t("created", { name }) : written.changed ? t("saved", { name, revision: written.revision }) : t("unchanged", { name }),
         });
+        if (written.created) onCreated?.(name);
         onOpenChange(false);
       },
       job
@@ -116,7 +124,7 @@ export function CronJobDialog({
       }}
     >
       <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-2xl" data-testid={job ? "cron-edit-dialog" : "cron-new-dialog"}>
-        {open ? <CronJobForm key={job ? `${job.name}@${job.revision}` : "new"} project={project} held={job} busy={busy} refused={refused} onSubmit={submit} /> : null}
+        {open ? <CronJobForm key={job ? `${job.name}@${job.revision}` : "new"} project={project} held={job} initial={initial} busy={busy} refused={refused} onSubmit={submit} /> : null}
       </DialogContent>
     </Dialog>
   );
