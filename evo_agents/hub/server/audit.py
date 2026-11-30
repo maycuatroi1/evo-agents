@@ -169,6 +169,7 @@ RUN_OPEN_REPO = "run.open_repo"
 # the question, the answer's text or a notification's title.
 DECISION_ANSWER = "decision.answer"  # the owner answered: "<project>/<plan>[#<step>] decision:<id> run:<id> option=<k>"
 NOTIFICATION_READ = "notification.read"  # a member marked notifications read: "notifications:<id>,<id>" or ":all"
+NOTIFICATION_UNREAD = "notification.unread"  # a member marked notifications unread again: "notifications:<id>,<id>"
 # A member turned kinds of notice on or off: "notifications:settings run_outputs=off" (server.outputs.service.notices).
 NOTIFICATION_SETTINGS = "notification.settings"
 # A member added a push device, or it went: removed by the member, or by the hub when its push service no longer knew

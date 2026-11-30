@@ -244,13 +244,17 @@ def test_the_commands_of_plan_runs_decisions_and_notifications():
         "--limit",
         "--offset",
         "--read",
+        "--mark-unread",
         "--json",
     }
     assert notifications["json"] == {
         "kind": "object",
         "keys": ["notifications", "total", "limit", "offset"],
         "schema": "NotificationList",
-        "with": {"--read": {"kind": "object", "keys": ["read", "unread"], "schema": "ReadResult"}},
+        "with": {
+            "--read": {"kind": "object", "keys": ["read", "unread"], "schema": "ReadResult"},
+            "--mark-unread": {"kind": "object", "keys": ["marked", "unread"], "schema": "UnreadResult"},
+        },
     }
 
 
