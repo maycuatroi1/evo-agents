@@ -86837,6 +86837,38 @@
           }
         }
       },
+      "/v1/me/capacity": {
+        "get": {
+          "tags": [
+            "accounts"
+          ],
+          "summary": "My Capacity",
+          "description": "The room the caller's model accounts have left, by pool, from the usage the hub stored; the accounts the caller\nowns and those shared with them, never a name.",
+          "operationId": "my_capacity_v1_me_capacity_get",
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Capacity"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "Unauthorized",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
       "/v1/worker/runs/{run_id}/rate-limit": {
         "post": {
           "tags": [
@@ -127687,6 +127719,129 @@
           ],
           "title": "CanvasWithdrawIn"
         },
+        "Capacity": {
+          "properties": {
+            "pools": {
+              "items": {
+                "$ref": "#/components/schemas/CapacityPool"
+              },
+              "type": "array",
+              "title": "Pools",
+              "description": "by provider; none for a caller with no model account"
+            }
+          },
+          "type": "object",
+          "required": [
+            "pools"
+          ],
+          "title": "Capacity"
+        },
+        "CapacityPool": {
+          "properties": {
+            "id": {
+              "type": "string",
+              "title": "Id",
+              "description": "the pool: env:<variable> for a secret, gateway:<provider> for a provider account"
+            },
+            "provider": {
+              "type": "string",
+              "title": "Provider",
+              "description": "who it signs in to: claude, anthropic, openai, or the catalog id of a gateway"
+            },
+            "accounts": {
+              "type": "integer",
+              "title": "Accounts",
+              "description": "the accounts of the pool the caller may lease, paused ones apart"
+            },
+            "ready": {
+              "type": "integer",
+              "title": "Ready",
+              "description": "those a run may take now"
+            },
+            "cooling": {
+              "type": "integer",
+              "title": "Cooling",
+              "description": "those cooling down after a usage limit, or needing a new sign-in"
+            },
+            "session": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/CapacityWindow"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "the five-hour window of the account with the most room"
+            },
+            "weekly": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/CapacityWindow"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "the seven-day window of the same account"
+            },
+            "reported_at": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Reported At",
+              "description": "when that account's usage was stored; null before any"
+            }
+          },
+          "type": "object",
+          "required": [
+            "id",
+            "provider",
+            "accounts",
+            "ready",
+            "cooling",
+            "session",
+            "weekly",
+            "reported_at"
+          ],
+          "title": "CapacityPool",
+          "description": "The accounts of one provider that the caller may lease: their own and those shared with them."
+        },
+        "CapacityWindow": {
+          "properties": {
+            "percent": {
+              "type": "integer",
+              "title": "Percent",
+              "description": "whole percent of the window used now, 0 to 100; 0 once its reset has passed"
+            },
+            "resets_at": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Resets At",
+              "description": "when it resets; null when none is said or it has passed"
+            }
+          },
+          "type": "object",
+          "required": [
+            "percent",
+            "resets_at"
+          ],
+          "title": "CapacityWindow",
+          "description": "One usage window of the account with the most room in a pool."
+        },
         "CatalogProvider": {
           "properties": {
             "id": {
@@ -130528,11 +130683,12 @@
                 "checking",
                 "opening",
                 "starting",
+                "resuming",
                 "working",
                 "inbox"
               ],
               "title": "Step",
-              "description": "waiting: for its worker; claimed: by its worker; checking: access to the run's repos; opening: a repo; starting: the agent; working: the agent; inbox: the message waits for the agent's next turn"
+              "description": "waiting: for its worker; claimed: by its worker; checking: access to the run's repos; opening: a repo; starting: the agent; resuming: the agent's worker restarted, and it goes on in its session; working: the agent; inbox: the message waits for the agent's next turn"
             },
             "worker": {
               "anyOf": [
@@ -151810,7 +151966,7 @@
             "session_id"
           ],
           "title": "LostAttempt",
-          "description": "The attempt before a plan run that the hub lost on the worker claiming the run, whose agent's session the run\nmay go on in."
+          "description": "The attempt before a plan, chat, author or step run that the hub lost on the worker claiming the run, whose\nagent's session the run may go on in."
         },
         "MapKept": {
           "properties": {
@@ -183640,6 +183796,19 @@
               ],
               "title": "Models",
               "description": "the models the runtime lists on the machine, for a dispatch to suggest; null when it lists none"
+            },
+            "login": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{16,64}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Login",
+              "description": "codex: a hash of its login's account id and last refresh, never the token; two workers of one owner that report the same one share a login (doctor finding codex-login-shared)"
             }
           },
           "type": "object",

@@ -44399,6 +44399,11 @@ export interface components {
              * @description the models the runtime lists on the machine, for a dispatch to suggest; null when it lists none
              */
             models?: string[] | null;
+            /**
+             * Login
+             * @description codex: a hash of its login's account id and last refresh, never the token; two workers of one owner that report the same one share a login (doctor finding codex-login-shared)
+             */
+            login?: string | null;
         };
         /** RuntimeSkillStat */
         RuntimeSkillStat: {
