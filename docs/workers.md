@@ -1528,7 +1528,20 @@ and `logins`, the login of each runtime, `ok`, `unauthorized`, `missing` (not on
 is not ok but the last agent of that runtime on the worker ran on a model credential the hub leased its run (an `env`
 lease of a variable the runtime authenticates with, or the gateway's route) and its account did not fail to
 authenticate. Only a runtime that reports a refused login (`Adapter.lease_auth_vars`: Claude Code today) can say
-`leased`; Codex and opencode keep the machine's login. The daemon keeps that
+`leased`; Codex and opencode keep the machine's login.
+
+Codex reports to the hub, beside that, what the machine's login is and how much of its account is spent. The
+heartbeat's `runtimes.codex.login` is a hash (32 hex digits) of the `account_id` and `last_refresh` of
+`$CODEX_HOME/auth.json`; the token is never read into it nor sent. When the doctor report of a worker arrives, the hub
+compares it with the other live workers of the same owner, and a worker whose hash another one reports too gets the
+medium finding `codex-login-shared` ("run `codex login --device-auth` on this machine"): one `auth.json` copied
+between machines stops working on the others once one of them refreshes its token. The adapter turns the app-server's
+`account/rateLimits/updated` into the `rate_limit_event` Claude Code writes (`primary` is `five_hour`, `secondary`
+is `seven_day`, each with `utilization` and `resets_at`; `allowed_warning` from 80% of a window, never `rejected`),
+and `evo_agents.worker.runner.limits` reports it to the rate-limit route of the run as it does for Claude Code, while
+the run holds an account lease. A turn that ends with a 401 (`401`, `unauthorized`) fails with `failure_cause`
+`credentials`, so the run moves to another worker and the night shift's breaker does not count it. The hub has no
+`codex` provider, and the adapter does not change `CODEX_HOME`. The daemon keeps that
 per runtime in `leased-logins.json` of its home, across restarts; an agent whose lease is refused (a 401), or the next
 one with no lease, puts the machine's login back. Only the exit status and the shape of the answer are read: no
 credential value is read or sent. Each heartbeat replaces what the hub holds

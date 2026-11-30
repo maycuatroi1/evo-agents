@@ -203,3 +203,27 @@ def test_opencode_terminal_ui_server_prunes_as_the_headless_one_does(tmp_path, m
     tui = interactive.OpencodeTui(_tui_context(tmp_path, _owner(tmp_path)), "ses_1")
     asyncio.run(tui.start_server())
     assert json.loads(seen[profiles.CONFIG_CONTENT]) == PRUNED
+
+
+def test_codex_rate_limits_reported():
+    from evo_agents.worker.adapter import Detection
+    from evo_agents.worker.runner.limits import rate_limit_of
+    from evo_agents.worker.runtimes import codex
+
+    params = {
+        "rateLimits": {
+            "primary": {"usedPercent": 85, "windowDurationMins": 300, "resetsAt": 1791507000},
+            "secondary": {"usedPercent": 10, "windowDurationMins": 10080, "resetsAt": 1792000000},
+        }
+    }
+    (event,) = codex.events_of("account/rateLimits/updated", params)
+    report = rate_limit_of(event)
+    assert report["status"] == "allowed_warning"
+    assert report["rate_limit_type"] == "five_hour"
+    assert report["windows"]["five_hour"]["utilization"] == 0.85
+    assert set(report["windows"]) == {"five_hour", "seven_day"}
+    assert "resets_at" in report["windows"]["seven_day"]
+    assert codex.events_of("account/rateLimits/updated", {}) == []
+    assert Detection(True, "1", None, login="ab" * 16).report()["login"] == "ab" * 16
+    assert codex.CodexAdapter._cause("unexpected status 401 Unauthorized") == "credentials"
+    assert codex.CodexAdapter._cause("context window exceeded") is None

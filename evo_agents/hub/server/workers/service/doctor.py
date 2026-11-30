@@ -57,6 +57,25 @@ def share_refusal(doctor_at: datetime | None, doctor_high: int | None, fresh: bo
     return None
 
 
+LOGIN_SHARED = "codex-login-shared"
+
+
+def login_shared_finding(peers: list[str]) -> DoctorFinding | None:
+    """The medium finding for a worker whose Codex login another worker of its owner reports too (the same hash of
+    account id and last refresh): one login copied between machines, which breaks when one of them refreshes it."""
+    if not peers:
+        return None
+    return DoctorFinding(
+        code=LOGIN_SHARED,
+        severity="medium",
+        detail=(
+            f"this machine and {', '.join(peers)} report the same Codex login: a copied auth.json stops working on "
+            "the others once one refreshes its token. Run `codex login --device-auth` on this machine so it has a "
+            "login of its own."
+        )[:2000],
+    )
+
+
 async def notify_owner(conn: AsyncConnection, row, findings: list[DoctorFinding]) -> None:
     codes = sorted({f.code for f in findings if f.severity == "high"})
     body = (
@@ -80,12 +99,17 @@ async def keep(engine: AsyncEngine, user: Principal, report: DoctorReport) -> Do
     """Keep ``report`` as the newest of the worker whose token ``user`` holds, each detail redacted; 403 for a token
     of no live worker. Notify its owner when a high finding stops it taking the runs of the units it is shared with."""
     async with UnitOfWork(engine) as conn:
-        findings = [{**f.model_dump(), "detail": redact(f.detail)} for f in report.findings]
-        high = sum(1 for f in report.findings if f.severity == "high")
-        medium = sum(1 for f in report.findings if f.severity == "medium")
         row = await store.worker_of_token(conn, user.token_id)
         if row is None or row.revoked_at is not None:
             raise Forbidden(NOT_LIVE)
+        shared = login_shared_finding(await store.codex_login_peers(conn, row.id, row.owner_id))
+        reported = [
+            *report.findings,
+            *([shared] if shared and shared.code not in {f.code for f in report.findings} else []),
+        ]
+        findings = [{**f.model_dump(), "detail": redact(f.detail)} for f in reported]
+        high = sum(1 for f in reported if f.severity == "high")
+        medium = sum(1 for f in reported if f.severity == "medium")
         doctor_at = await store.keep_report(conn, row.id, high, medium, findings)
         if high and not row.doctor_high and await store.narrowed_and_shared(conn, row.id):
             await notify_owner(conn, row, report.findings)
