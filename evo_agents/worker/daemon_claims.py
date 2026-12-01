@@ -13,6 +13,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+import time
 from typing import TYPE_CHECKING
 
 from evo_agents.worker import memory_room
@@ -37,6 +38,7 @@ class Claims:
         self.held_for_memory: str | None = (
             None  # why the memory holds claims back, as the log said it; None: it does not
         )
+        self.held_since: float | None = None  # epoch seconds the memory began to hold claims back; None: it does not
 
     async def loop(self) -> None:
         daemon = self.daemon
@@ -110,6 +112,10 @@ class Claims:
                 log.warning("no claims: %s", why, extra={**extra, "where": room.where})
             else:
                 log.info("claiming again: the memory has room", extra=extra)
+        if why is None:
+            self.held_since = None
+        elif self.held_for_memory is None:
+            self.held_since = time.time()
         self.held_for_memory = why
         return why is not None
 
