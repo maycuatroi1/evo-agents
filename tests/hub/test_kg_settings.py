@@ -167,8 +167,8 @@ def test_a_query_is_answered_with_the_tuning_of_the_project(monkeypatch):
     monkeypatch.setattr(kg_graph, "HubSession", lambda *a, **k: SimpleNamespace(opened=a[4], explorer=None))
     tuned = kg.of({"semantic_weight": 1.5})
     snapshot = (Opened(), "graph")  # a view of the snapshot of the hub's tables
-    kg_graph.ReadScope("p", None, None, "hub", [None], snapshot).answer(
-        Handles(), (1, "p"), "kg_search", {}, tuning=tuned
+    kg_graph.answer(
+        Handles(), (1, "p"), "p", None, None, "hub", [None], "kg_search", {}, tuning=tuned, snapshot=snapshot
     )
     assert seen["tuning"] == tuned
 

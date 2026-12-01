@@ -379,7 +379,7 @@ def _snapshot_report(build_id: int) -> dict | None:
     outside the api or when no snapshot of that build is held."""
     from evo_agents.hub.kg.serve import snapshots as kg_snapshots
 
-    coordinator = kg_snapshots.SnapshotCoordinator.api
+    coordinator = kg_snapshots.serving
     project_id = None if coordinator is None else coordinator.project_of(build_id)
     return None if coordinator is None or project_id is None else coordinator.report(project_id)
 
@@ -445,6 +445,52 @@ def reading(project: str, snapshot: Snapshotted | None) -> Iterator[Snapshotted]
     yield snapshot
 
 
+def answer(
+    handles: Handles,
+    owner: tuple,
+    project: str,
+    policy: Policy,
+    ceiling: Label | None,
+    sink: str,
+    graphs: list[BuiltGraph],
+    tool: str,
+    arguments: dict,
+    explore: bool = False,
+    tuning: kg_settings.Tuning | None = None,
+    whole: bool = False,
+    named_graphs: dict[str, frozenset[str]] | None = None,
+    snapshot: Snapshotted | None = None,
+) -> dict:
+    """One kg_* call on the newest graph of ``project`` that can be read; ``explore``: a kg_search of an agent's, which
+    may explore the ranking (``evo_agents.kg.explore``). Blocking: run it in a thread. ``tuning`` is what the
+    project's search is tuned by (its kg_settings); ``whole``: the data alone, uncut (``WholeSession``);
+    ``named_graphs``: the named graph the call's ``graph`` names, to its sources, as the database holds it
+    (``evo_agents.kg.graph_scope``); ``snapshot``: as ``reading``."""
+    with reading(project, snapshot) as (opened, graph):
+        if tuning is not None:
+            opened.tuning = tuning
+        session = (WholeSession if whole else HubSession)(project, policy, ceiling, sink, opened, graph, graphs[0])
+        session.explorer = Explorer() if explore else None
+        session.named_graphs = dict(named_graphs or {})
+        return handles.call(session, owner, tool, arguments)
+
+
+def mentioning(
+    project: str,
+    policy: Policy,
+    ceiling: Label | None,
+    sink: str,
+    graphs: list[BuiltGraph],
+    codes: list[str],
+    snapshot: Snapshotted | None = None,
+) -> dict[str, list[Evidence]]:
+    """What the newest graph of ``project`` that can be read shows of the delivery of each use case code of ``codes``
+    (``HubSession.mentions``), read through ``sink`` under ``ceiling``. Blocking, as ``answer``. Raises
+    GraphUnavailable; ToolError when nothing of the project is visible."""
+    with reading(project, snapshot) as (opened, graph):
+        return HubSession(project, policy, ceiling, sink, opened, graph, graphs[0]).mentions(codes)
+
+
 @dataclass(frozen=True)
 class UnknownRefs:
     """Of the node ids and paths looked up in a project's graph, those it lacks; ``why`` when they could not be looked
@@ -457,74 +503,55 @@ class UnknownRefs:
     authors: tuple[str, ...] = ()
 
 
-@dataclass(frozen=True)
-class ReadScope:
-    """A read of the newest graph of ``project`` that can be read: through ``sink`` under ``ceiling``, with the
-    project's ``policy``, ``graphs`` its builds newest first, from ``snapshot``, a view of the snapshot of the hub's
-    tables (``reading``). Each read is blocking: run it in a thread (``evo_agents.hub.kg.serve.pool``). Each raises
-    GraphUnavailable when there is no snapshot to read."""
+def node_kinds(
+    project: str,
+    policy: Policy,
+    ceiling: Label | None,
+    sink: str,
+    graphs: list[BuiltGraph],
+    ids: list[str],
+    snapshot: Snapshotted | None = None,
+) -> dict[str, tuple[str, str]]:
+    """``HubSession.node_kinds`` of ``ids`` in the newest graph of ``project`` that can be read, through ``sink`` under
+    ``ceiling``: what an entity map may cite (``evo_agents.kg.entity_map.check``). Blocking. Raises ToolError,
+    GraphUnavailable."""
+    with reading(project, snapshot) as (opened, graph):
+        return HubSession(project, policy, ceiling, sink, opened, graph, graphs[0]).node_kinds(ids)
 
-    project: str
-    policy: Policy
-    ceiling: Label | None
-    sink: str
-    graphs: list[BuiltGraph]
-    snapshot: Snapshotted | None = None
 
-    def session(self, opened: SnapshotView, graph: BuiltGraph, kind: type[HubSession] | None = None) -> HubSession:
-        """A ``HubSession`` (or ``kind``) over ``opened``, the snapshot of build ``graph``."""
-        return (kind or HubSession)(self.project, self.policy, self.ceiling, self.sink, opened, graph, self.graphs[0])
+def read_labelled(
+    project: str,
+    ceiling: Label | None,
+    graphs: list[BuiltGraph],
+    read,
+    snapshot: Snapshotted | None = None,
+):
+    """``read(graph_store, clearance)`` on the newest graph of ``project`` that can be read, its reader the audience of
+    ``ceiling`` and ``clearance`` its (level, location), None when ``ceiling`` is: for a caller that filters the rows
+    itself (``evo_agents.hub.kg.runs.entity_map``); ``snapshot``: as ``reading``. Blocking. Raises GraphUnavailable."""
+    with reading(project, snapshot) as (opened, _):
+        if ceiling is not None:
+            opened.reader = ceiling.audience
+        return read(opened, None if ceiling is None else (ceiling.level, ceiling.location))
 
-    def answer(
-        self,
-        handles: Handles,
-        owner: tuple,
-        tool: str,
-        arguments: dict,
-        explore: bool = False,
-        tuning: kg_settings.Tuning | None = None,
-        whole: bool = False,
-        named_graphs: dict[str, frozenset[str]] | None = None,
-    ) -> dict:
-        """One kg_* call; ``explore``: a kg_search of an agent's, which may explore the ranking
-        (``evo_agents.kg.explore``). ``tuning`` is what the project's search is tuned by (its kg_settings); ``whole``:
-        the data alone, uncut (``WholeSession``); ``named_graphs``: the named graph the call's ``graph`` names, to its
-        sources, as the database holds it (``evo_agents.kg.graph_scope``)."""
-        with reading(self.project, self.snapshot) as (opened, graph):
-            if tuning is not None:
-                opened.tuning = tuning
-            session = self.session(opened, graph, WholeSession if whole else HubSession)
-            session.explorer = Explorer() if explore else None
-            session.named_graphs = dict(named_graphs or {})
-            return handles.call(session, owner, tool, arguments)
 
-    def mentioning(self, codes: list[str]) -> dict[str, list[Evidence]]:
-        """What the graph shows of the delivery of each use case code of ``codes`` (``HubSession.mentions``). Raises
-        ToolError when nothing of the project is visible."""
-        with reading(self.project, self.snapshot) as (opened, graph):
-            return self.session(opened, graph).mentions(codes)
-
-    def node_kinds(self, ids: list[str]) -> dict[str, tuple[str, str]]:
-        """``HubSession.node_kinds`` of ``ids``: what an entity map may cite (``evo_agents.kg.entity_map.check``).
-        Raises ToolError."""
-        with reading(self.project, self.snapshot) as (opened, graph):
-            return self.session(opened, graph).node_kinds(ids)
-
-    def unknown(self, ids: list[str], paths: list[str]) -> UnknownRefs:
-        """Which of ``ids`` and ``paths`` the graph lacks, with the authors of the newest commits of the files they
-        name."""
-        with reading(self.project, self.snapshot) as (opened, graph):
-            try:
-                lacking, missing, authors = self.session(opened, graph).unknown(ids, paths)
-            except ToolError as exc:
-                return UnknownRefs(tuple(ids), tuple(paths), str(exc))
-        return UnknownRefs(tuple(lacking), tuple(missing), None, tuple(authors))
-
-    def read_labelled(self, read):
-        """``read(graph_store, clearance)`` on the graph, its reader the audience of ``ceiling`` and ``clearance`` its
-        (level, location), None when ``ceiling`` is: for a caller that filters the rows itself
-        (``evo_agents.hub.kg.runs.entity_map``); ``policy`` and ``sink`` are not read."""
-        with reading(self.project, self.snapshot) as (opened, _):
-            if self.ceiling is not None:
-                opened.reader = self.ceiling.audience
-            return read(opened, None if self.ceiling is None else (self.ceiling.level, self.ceiling.location))
+def unknown(
+    project: str,
+    policy: Policy,
+    ceiling: Label | None,
+    sink: str,
+    graphs: list[BuiltGraph],
+    ids: list[str],
+    paths: list[str],
+    snapshot: Snapshotted | None = None,
+) -> UnknownRefs:
+    """Which of ``ids`` and ``paths`` the newest graph of ``project`` that can be read lacks, read through ``sink``
+    under ``ceiling``, with the authors of the newest commits of the files they name. Blocking, as ``answer``. Raises
+    GraphUnavailable."""
+    with reading(project, snapshot) as (opened, graph):
+        try:
+            session = HubSession(project, policy, ceiling, sink, opened, graph, graphs[0])
+            lacking, missing, authors = session.unknown(ids, paths)
+        except ToolError as exc:
+            return UnknownRefs(tuple(ids), tuple(paths), str(exc))
+    return UnknownRefs(tuple(lacking), tuple(missing), None, tuple(authors))

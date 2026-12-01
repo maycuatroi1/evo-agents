@@ -55,7 +55,7 @@ from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from evo_agents.hub import api_surface, knowledge_diff, replay, tiers
-from evo_agents.hub.kg.serve.graph import GraphUnavailable, Handles, ReadScope
+from evo_agents.hub.kg.serve.graph import GraphUnavailable, Handles, answer
 from evo_agents.hub.server.changes.repository import tiers as store
 from evo_agents.hub.server.forge.models.github import GitHubRefused
 from evo_agents.hub.server.projects import ProjectAccess
@@ -163,8 +163,10 @@ async def impact_as_owner(
         if wait is not None:
             loading = asyncio.wait_for(asyncio.shield(asyncio.ensure_future(loading)), wait)
         snapshot = snapshot_of(await loading, graphs, ceiling)
-        scope = ReadScope(row.project, access.rules.policy, ceiling, sink, graphs, snapshot)
-        result = await asyncio.to_thread(scope.answer, Handles(), owner, "kg_impact", arguments)
+        result = await asyncio.to_thread(
+            answer, Handles(), owner, row.project, access.rules.policy, ceiling, sink,
+            graphs, "kg_impact", arguments, snapshot=snapshot,
+        )  # fmt: skip
     except GraphUnavailable as exc:
         log.info("the knowledge graph cannot be read for a tier", extra={"project": row.project, "why": str(exc)})
         return None

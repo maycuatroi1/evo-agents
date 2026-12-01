@@ -19,6 +19,7 @@ import asyncio
 import collections
 import contextlib
 import dataclasses
+import gc
 import json
 import logging
 import os
@@ -27,16 +28,11 @@ import weakref
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import ClassVar
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from evo_agents.hub import db, tables
-from evo_agents.hub.kg.serve.collector import COLLECTOR as COLLECTOR
-from evo_agents.hub.kg.serve.collector import ONLY_YOUNG as ONLY_YOUNG
-from evo_agents.hub.kg.serve.collector import SETTLE as SETTLE
-from evo_agents.hub.kg.serve.collector import settle, uncollected
 from evo_agents.hub.kg.store import branch_scope as kg_branch_scope
 from evo_agents.hub.kg.store import branches as kg_branches
 from evo_agents.hub.kg.store import delta as kg_graph_delta
@@ -100,12 +96,12 @@ async def load(engine: AsyncEngine, project_id: int) -> Held | None:
 
 async def shared(engine: AsyncEngine, project_id: int, build_id: int | None = None) -> Held | None:
     """The project's snapshot for a request that reads it once: in the api, the one its coordinator keeps
-    (``SnapshotCoordinator.api``), loaded once however many requests ask for it at once, or newer than build ``build_id`` once its
+    (``serving``), loaded once however many requests ask for it at once, or newer than build ``build_id`` once its
     load ends (``SnapshotCoordinator.current``); elsewhere, as in a job's process, one read now (``load``). A
     request that loaded a snapshot of its own made one copy of the graph each: a worker posting a judge's verdict
     again after 30 seconds had the api make four copies of its largest graph at once, gigabytes each, until it was
     restarted."""
-    coordinator = SnapshotCoordinator.api
+    coordinator = serving
     if coordinator is None or coordinator.engine is None:
         return await load(engine, project_id)
     if build_id is None:
@@ -121,13 +117,75 @@ async def load_on(conn: AsyncConnection, project_id: int) -> Held | None:
         return None if found is None else await _made(found[0], await _assembled(found[1]))
 
 
+_loads = 0  # loads of the process running now, in ``uncollected``
+ONLY_YOUNG = 2**31 - 1  # the last threshold of ``gc.set_threshold`` while loads run: no full collection is reached
+# objects made since the last full collection after which a load's thread collects everything and freezes it
+# (``settle``), as the collections of the middle generation count them: a collection then walks about as many
+SETTLE = 100_000
+_settled: list[float] = []  # the seconds of each ``settle`` that collected since the first of the loads running now
+
+
+@contextlib.contextmanager
+def uncollected():
+    """No full collection of Python's cyclic garbage collector reached by its thresholds while a snapshot is read and
+    made, and what it made frozen out of the later ones (``gc.freeze``). A snapshot is millions of objects the collector
+    tracks: each full collection walked them all, holding the GIL, the loop of the api with it, for seconds, dozens of
+    times while a large graph loaded and again now and then once it was held, and the heartbeats and claims waiting
+    meanwhile timed out on the pool. A snapshot has no reference cycle, so one dropped is freed though frozen. Loads
+    share the process's collector: while one runs, the collections of the young generations go on, each walking the few
+    thousand objects made since the one before, so the cyclic garbage the requests served meanwhile leave is freed as it
+    would be. The thread making a snapshot, each time about SETTLE objects were made, collects everything and freezes
+    what is left (``settle``), and the last load to end does it once more: a cycle that lived long enough to reach the
+    old generation before it died is collected, not frozen with the snapshot, never to be freed, and each collection
+    walks what was made since the one before, not the whole snapshot. One collection at the end walked the whole new
+    snapshot instead, 9 seconds of a stalled loop on the hub's largest graph. An object of a request running at one of
+    them is frozen with the snapshot, and a cycle it is in later is not collected."""
+    global _loads, _thresholds
+    if _loads == 0:
+        _thresholds = gc.get_threshold()
+        gc.set_threshold(_thresholds[0], _thresholds[1], ONLY_YOUNG)
+        _settled.clear()
+    _loads += 1
+    try:
+        yield
+    finally:
+        _loads -= 1
+        if _loads == 0:
+            start = time.perf_counter()
+            gc.collect()
+            gc.freeze()
+            log.info(
+                "kg snapshot frozen",
+                extra={
+                    "collect_s": round(time.perf_counter() - start, 3),
+                    "frozen": gc.get_freeze_count(),
+                    "settled": len(_settled),
+                    "settle_max_s": round(max(_settled, default=0.0), 3),
+                },
+            )
+            gc.set_threshold(*_thresholds)
+
+
+def settle() -> None:
+    """While loads run, once about SETTLE objects were made since the last full collection: collect everything and
+    freeze what is left (``uncollected``). Called by a load's paced thread (``tend``). Each collection of the middle
+    generation is one after ``threshold1`` of the youngest, each after ``threshold0`` objects made."""
+    if _loads and gc.get_count()[2] * _thresholds[0] * _thresholds[1] >= SETTLE:
+        start = time.perf_counter()
+        gc.collect()
+        gc.freeze()
+        _settled.append(time.perf_counter() - start)
+
+
+_thresholds = gc.get_threshold()  # the collector's thresholds before the first of the loads running now
+
+
 def tend() -> None:
     """What a load's paced thread calls between two steps: ``settle``, and a look at the api's memory
-    (``SnapshotCoordinator.pressed`` of the one serving, ``SnapshotCoordinator.api``)."""
+    (``SnapshotCoordinator.pressed``)."""
     settle()
-    coordinator = SnapshotCoordinator.api
-    if coordinator is not None:
-        coordinator.pressed()
+    if serving is not None:
+        serving.pressed()
 
 
 REQUEST_WINDOW = 1.0  # seconds a connection taken counts as a request in the middle of its transaction
@@ -238,30 +296,18 @@ async def _made(build_id: int | None, rows: StoreRows) -> Held:
 READS = 2  # graph reads a process runs at once, each on a connection of the pool; the next waits for a slot
 
 
-class ReadSlots:
-    """The semaphore of each loop of the process that bounds its graph reads to ``READS``: the rows of a large graph
-    take a connection for a minute, so loads of many projects, or of the same project by several jobs, would otherwise
-    hold the whole pool. One per loop, as a semaphore belongs to the loop it first waited on."""
-
-    def __init__(self, reads: int | None = None) -> None:
-        self.reads = reads  # None: READS as each loop's semaphore is made
-        self._of: weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Semaphore] = weakref.WeakKeyDictionary()
-
-    def slot(self) -> asyncio.Semaphore:
-        """The running loop's semaphore."""
-        loop = asyncio.get_running_loop()
-        slot = self._of.get(loop)
-        if slot is None:
-            slot = self._of[loop] = asyncio.Semaphore(READS if self.reads is None else self.reads)
-        return slot
-
-
-READ_SLOTS = ReadSlots()
+_slots: weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Semaphore] = weakref.WeakKeyDictionary()
 
 
 def read_slot() -> asyncio.Semaphore:
-    """The running loop's semaphore of the process's ``READ_SLOTS``."""
-    return READ_SLOTS.slot()
+    """The semaphore of the running loop that bounds its graph reads to ``READS``: the rows of a large graph take a
+    connection for a minute, so loads of many projects, or of the same project by several jobs, would otherwise hold
+    the whole pool. One per loop, as a semaphore belongs to the loop it first waited on."""
+    loop = asyncio.get_running_loop()
+    slot = _slots.get(loop)
+    if slot is None:
+        slot = _slots[loop] = asyncio.Semaphore(READS)
+    return slot
 
 
 def hub_build(rows: StoreRows, build_id: int | None) -> tuple[StoreRows, int]:
@@ -273,10 +319,10 @@ def hub_build(rows: StoreRows, build_id: int | None) -> tuple[StoreRows, int]:
 
 
 async def held_for(conn: AsyncConnection, project_id: int, build_id: int) -> Held | None:
-    """The project's snapshot for a reader that has only its connection: the one the api keeps
-    (``SnapshotCoordinator.api``, ``SnapshotCoordinator.held``), None while its first load runs, else one read on ``conn`` (``load_on``), as in a
+    """The project's snapshot for a reader that has only its connection: the one the api keeps (``serving``,
+    ``SnapshotCoordinator.held``), None while its first load runs, else one read on ``conn`` (``load_on``), as in a
     process with no api. The reader holds ``conn`` in its transaction, so it never waits for a load."""
-    coordinator = SnapshotCoordinator.api
+    coordinator = serving
     if coordinator is not None and coordinator.engine is not None:
         return await coordinator.held(project_id, build_id)
     return await load_on(conn, project_id)
@@ -331,13 +377,6 @@ async def _branch_key(conn: AsyncConnection, project_id: int, name: str) -> tupl
 
 
 class SnapshotCoordinator:
-    """The snapshots the api holds of its projects' graphs, made by its lifespan (``app.state.kg_snapshots``), which
-    hands it to the routes and services that read a graph. ``api`` is the one serving, set by ``serve`` as the api
-    opens: what a reader that has only a connection or an engine (``held_for``, ``shared``) or a load's paced thread
-    (``tend``) reads it through."""
-
-    api: ClassVar[SnapshotCoordinator | None] = None
-
     def __init__(self, engine: AsyncEngine | None = None, listener=None):
         self.engine = engine  # the api's, set once it opened
         self._listener = listener
@@ -905,17 +944,16 @@ class SnapshotCoordinator:
         if not task.cancelled() and task.exception() is not None:
             log.error("kg snapshot rebuild failed", exc_info=task.exception())
 
-    def serve(self, engine: AsyncEngine) -> None:
-        """Serve the api's reads on ``engine``, as ``SnapshotCoordinator.api``, until ``close``."""
-        self.engine = engine
-        SnapshotCoordinator.api = self
-
     async def close(self) -> None:
-        if SnapshotCoordinator.api is self:
-            SnapshotCoordinator.api = None
+        global serving
+        if serving is self:
+            serving = None
         for task in [*self._tasks, *self._loading.values()]:
             task.cancel()
         await asyncio.gather(*self._tasks, *self._loading.values(), return_exceptions=True)
+
+
+serving: SnapshotCoordinator | None = None  # the api's, set as it opens: what ``held_for`` reads through
 
 
 def _now() -> str:
