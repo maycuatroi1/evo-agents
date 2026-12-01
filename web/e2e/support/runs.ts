@@ -162,13 +162,16 @@ async function workerCall(
 }
 
 /**
- * What a heartbeat may say beyond the default: the repos checked out, the models Claude Code lists, and whether the
- * daemon starts a Chromium for a browser run (the feature browser, which a run dispatched with browser needs).
+ * What a heartbeat may say beyond the default: the repos checked out, the models Claude Code lists, whether the
+ * daemon starts a Chromium for a browser run (the feature browser, which a run dispatched with browser needs), the
+ * machine's health (disk, CPU, memory) and the key of the machine it runs on.
  */
 export type MachineReport = {
   repos?: string[];
   models?: string[] | null;
   browser?: boolean;
+  health?: components["schemas"]["HealthReport"];
+  machine?: string;
 };
 
 /** The Chromium a daemon with the feature browser reports: headless, two at once. */
@@ -206,6 +209,8 @@ export async function workerHeartbeat(
     ),
     free_slots: Math.max(live.worker.slots - runs.length, 0),
     runs,
+    ...(report.health ? { health: report.health } : {}),
+    ...(report.machine ? { machine: report.machine } : {}),
     ...(report.browser
       ? {
           features: ["browser"],

@@ -55,13 +55,14 @@ export function usePageView(): [PageView, (view: PageView) => void] {
   return [readView(params), set];
 }
 
-/** Machines | Workers, at the start of either view's toolbar. */
+/** Machines | Workers, at the start of either view's toolbar; a row of its own under 768 px. */
 export function ViewSwitch() {
   const t = useTranslations("workers.machines.view");
   const [view, setView] = usePageView();
   return (
     <Segmented
       label={t("label")}
+      className="max-md:grid max-md:w-full max-md:grid-cols-2 max-md:[&>button]:justify-center"
       value={view}
       onChange={setView}
       options={[

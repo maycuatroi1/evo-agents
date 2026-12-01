@@ -36,12 +36,12 @@ export function MachineMeter({
   testId?: string;
 }) {
   return (
-    <div className={cn("flex min-w-0 flex-col", small ? "gap-1" : "gap-1.5 min-w-[7.5rem]")} data-testid={testId} data-look={look}>
-      <div className="flex min-w-0 items-baseline gap-1.5 whitespace-nowrap">
-        <b className={cn("font-medium tabular-nums", look === "warning" ? "text-attention" : "text-foreground", small && "text-xs")}>
+    <div className={cn("flex min-w-0 flex-col", small ? "gap-1" : "gap-1.5 min-w-[6.5rem]")} data-testid={testId} data-look={look}>
+      <div className="flex min-w-0 flex-wrap items-baseline gap-x-1.5">
+        <b className={cn("font-medium whitespace-nowrap tabular-nums", look === "warning" ? "text-attention" : "text-foreground", small && "text-xs")}>
           {figure}
         </b>
-        {caption ? <span className="truncate text-xs leading-4 text-fg-subtle">{caption}</span> : null}
+        {caption ? <span className="text-xs leading-4 whitespace-nowrap text-fg-subtle">{caption}</span> : null}
       </div>
       {pct === null ? null : (
         <div className="relative h-1 rounded-full bg-border" aria-hidden="true">

@@ -66,7 +66,7 @@ test("the list shows each worker's status, filters by status and search, and ref
   const facets = main.getByTestId("workers-facets");
   await facets.getByRole("button", { name: /^Offline/ }).click();
   await expect(facets.getByRole("button", { name: /^Offline/ })).toHaveAttribute("aria-pressed", "true");
-  await expect(page).toHaveURL(/\?status=offline$/);
+  await expect(page).toHaveURL(/\?view=workers&status=offline$/);
   await expect(main.getByTestId("workers-table").locator("tbody tr")).toHaveCount(1);
   await expect(row(page, offline.name)).toBeVisible();
 
@@ -77,7 +77,7 @@ test("the list shows each worker's status, filters by status and search, and ref
   await main.getByTestId("workers-search").fill("gpu"); // a label of the idle worker
   await expect(main.getByTestId("workers-table").locator("tbody tr")).toHaveCount(1);
   await expect(row(page, idle.name)).toBeVisible();
-  await expect(page).toHaveURL(/\?q=gpu$/);
+  await expect(page).toHaveURL(/\?view=workers&q=gpu$/);
   await main.getByTestId("workers-search").fill("no-such-worker");
   await expect(main.getByTestId("state-empty")).toContainText("No worker matches");
   await expect(main.getByTestId("filters-in-use")).toHaveText("Search:no-such-worker");

@@ -19,6 +19,8 @@ import { type Machine, machineHref, type Worker } from "./queries";
 
 const HEAD = "h-9 bg-surface-sunken px-3 text-xs font-medium text-muted-foreground first:pl-4 last:pr-4";
 const CELL = "h-14 px-3 py-2 align-middle text-muted-foreground first:pl-4 last:pr-4";
+/** A meter's cell: its caption goes under the figure when the column is narrow. */
+const METER_CELL = cn(CELL, "whitespace-normal");
 
 /** What a row says instead of its meters: how old its figures are, or that its daemons send none. */
 function NoFigures({ machine }: { machine: Machine }) {
@@ -50,8 +52,8 @@ function MachineRow({ machine, workers, open, onToggle }: { machine: Machine; wo
   return (
     <Fragment>
       <TableRow data-machine-key={machine.key} data-machine-name={machine.hostname} data-needs-you={machine.needs_you || undefined}>
-        <TableCell className={cn(CELL, "w-[24%] min-w-56")}>
-          <div className="flex min-w-0 items-center gap-2">
+        <TableCell className={CELL}>
+          <div className="flex max-w-64 min-w-0 items-center gap-2">
             <button
               type="button"
               aria-expanded={open}
@@ -80,13 +82,13 @@ function MachineRow({ machine, workers, open, onToggle }: { machine: Machine; wo
         </TableCell>
         {report === "report" ? (
           <>
-            <TableCell className={CELL}>
+            <TableCell className={METER_CELL}>
               <CpuMeter machine={machine} />
             </TableCell>
-            <TableCell className={CELL}>
+            <TableCell className={METER_CELL}>
               <MemoryMeter machine={machine} />
             </TableCell>
-            <TableCell className={CELL}>
+            <TableCell className={METER_CELL}>
               <DiskMeter machine={machine} />
             </TableCell>
           </>
@@ -108,7 +110,10 @@ function MachineRow({ machine, workers, open, onToggle }: { machine: Machine; wo
       {open ? (
         <TableRow className="hover:bg-transparent">
           <TableCell colSpan={8} className="bg-background px-3 pt-0 pb-3 pl-14 whitespace-normal">
-            <MachineWorkers machine={machine} workers={workers} />
+            {/* Sized by the row's columns, not by the inner table, which scrolls on its own when wider. */}
+            <div className="w-0 min-w-full">
+              <MachineWorkers machine={machine} workers={workers} />
+            </div>
           </TableCell>
         </TableRow>
       ) : null}
@@ -183,7 +188,7 @@ export function MachinesTable({ machines, groups }: { machines: Machine[]; group
   const columns = ["machine", "status", "slots", "cpu", "memory", "disk", "workers", "heartbeat"] as const;
   return (
     <div data-testid="machines-table" data-layout="table">
-      <Table scrollLabel={t("caption")} className="min-w-[1080px] text-[13px] leading-[18px]">
+      <Table scrollLabel={t("caption")} className="min-w-[960px] text-[13px] leading-[18px]">
         <TableCaption className="sr-only">{t("caption")}</TableCaption>
         <TableHeader>
           <TableRow className="hover:bg-transparent">
