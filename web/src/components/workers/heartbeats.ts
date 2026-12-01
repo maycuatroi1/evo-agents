@@ -24,7 +24,7 @@ export function heartbeatBars(heartbeat: MachineHeartbeat): HeartbeatBar[] {
   }));
 }
 
-/** The minutes the strip covers: 1,440, the whole minutes of the last 24 hours before the current one. */
+/** The minutes the strip covers: 1,440, the minutes of the last 24 hours up to and with the current one. */
 export function stripMinutes(heartbeat: Pick<MachineHeartbeat, "since" | "until">): number {
   return Math.max(Math.round((Date.parse(heartbeat.until) - Date.parse(heartbeat.since)) / 60_000), 0);
 }

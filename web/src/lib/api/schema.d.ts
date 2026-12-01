@@ -30894,7 +30894,7 @@ export interface components {
             /**
              * Until
              * Format: date-time
-             * @description the end of the last: the start of the current minute, which it leaves out
+             * @description the end of the last: the end of the current minute, which counts once it has a sample
              */
             until: string;
             /**
