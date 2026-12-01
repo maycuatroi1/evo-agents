@@ -124,6 +124,7 @@ class Retention(Section):
     audit_days: int
     transcript_days: int
     signal_days: int
+    worker_sample_days: int
 
 
 @dataclass(frozen=True)

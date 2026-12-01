@@ -118,6 +118,8 @@ Jobs (names in ``evo_agents.hub.jobs``), each a class of ``evo_agents.hub.worker
   down by the ``hub worker`` command (``HubContext.memory_upkeep``), as the release pass is.
 - ``hub.prune_signals``, daily: the signals measured more than EVO_HUB_SIGNAL_DAYS days ago, 400 by default
   (``evo_agents.hub.signals``).
+- ``hub.prune_machine_samples``, daily: the samples of machines older than EVO_HUB_WORKER_SAMPLE_DAYS days, 7 by
+  default (``evo_agents.hub.machine_samples``).
 - ``hub.analyze_facets``, every 5 minutes, one pass at a time: the deterministic facet of each session whose transcripts
   or digest came, and of each run that ended, made once and again when its content or the facet's version changed
   (``evo_agents.hub.facet_job``).

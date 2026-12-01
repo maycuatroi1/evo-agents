@@ -15,6 +15,7 @@ BLOB_UPLOADS = route("blobs/uploads")
 BLOB_COMMIT = route("blobs/commit")
 BLOBS = route("blobs")
 WORKERS = route("workers")
+MACHINES = route("machines")
 WORKER_POOLS = route("worker-pools")
 SKILLS = route("skills")
 NOTIFICATIONS = route("me/notifications")
@@ -27,6 +28,11 @@ SELLER_API = route("seller-api")
 def project(name: str) -> str:
     """``/v1/projects/<name>``: one project."""
     return route("projects", name)
+
+
+def machine(key: Any) -> str:
+    """``/v1/machines/<key>``: one machine the member's listed workers run on."""
+    return route("machines", key)
 
 
 def worker(worker_id: Any, *parts: Any) -> str:

@@ -33,6 +33,8 @@ trail always stays. EVO_HUB_TRANSCRIPT_DAYS is how many days the hub keeps a ses
 came before the daily hub.prune_transcripts deletes its content (``evo_agents.hub.server.transcripts``): 365 by
 default, from 30 to 3650. EVO_HUB_SIGNAL_DAYS is how many days the hub keeps a signal after it was measured before
 the daily hub.prune_signals deletes it (``evo_agents.hub.signals``): 400 by default, from 30 to 3650.
+EVO_HUB_WORKER_SAMPLE_DAYS is how many days the hub keeps the samples of machines before the daily
+hub.prune_machine_samples deletes them (``evo_agents.hub.machine_samples``): 7 by default, from 1 to 90.
 EVO_HUB_RUN_LEASE_SECONDS is how long a claim and each heartbeat lease a run for (``runs.LEASE_SECONDS`` by default);
 the reaper finds a run lost once its lease ran out, so tests shorten it, and it must stay well above the daemon's
 heartbeat of 15 seconds. EVO_HUB_DECISION_WAIT_SECONDS is how long a run waits
@@ -184,6 +186,9 @@ MAX_TRANSCRIPT_DAYS = 3650
 DEFAULT_SIGNAL_DAYS = 400
 MIN_SIGNAL_DAYS = 30
 MAX_SIGNAL_DAYS = 3650
+# Days a sample of a machine stays (evo_agents.hub.machine_samples.prune).
+DEFAULT_WORKER_SAMPLE_DAYS = 7
+MAX_WORKER_SAMPLE_DAYS = 90
 # Seconds a claim and each heartbeat lease a run for (evo_agents.hub.server.runs).
 MIN_RUN_LEASE_SECONDS = 5
 MAX_RUN_LEASE_SECONDS = 3600
@@ -313,6 +318,7 @@ class HubConfig:
     audit_days: int = DEFAULT_AUDIT_DAYS  # days an audit row is kept
     transcript_days: int = DEFAULT_TRANSCRIPT_DAYS  # days a transcript is kept after its last part came
     signal_days: int = DEFAULT_SIGNAL_DAYS  # days a signal is kept after it was measured
+    worker_sample_days: int = DEFAULT_WORKER_SAMPLE_DAYS  # days a sample of a machine is kept
     run_lease_seconds: int = LEASE_SECONDS  # how long a claim and each heartbeat lease a run for
     decision_wait_seconds: int = DECISION_WAIT_SECONDS  # how long a plan run waits for an answer before it parks
     web_time_zone: str = DEFAULT_WEB_TIME_ZONE  # an IANA name: members' notification settings until they choose one
@@ -476,6 +482,14 @@ def _signal_days(env: Mapping[str, str]) -> int:
     value = _number(env, name, DEFAULT_SIGNAL_DAYS, minimum=MIN_SIGNAL_DAYS)
     if value > MAX_SIGNAL_DAYS:
         raise ConfigError(name, f"{name} must be at most {MAX_SIGNAL_DAYS}, got {value}")
+    return value
+
+
+def _worker_sample_days(env: Mapping[str, str]) -> int:
+    name = "EVO_HUB_WORKER_SAMPLE_DAYS"
+    value = _number(env, name, DEFAULT_WORKER_SAMPLE_DAYS, minimum=1)
+    if value > MAX_WORKER_SAMPLE_DAYS:
+        raise ConfigError(name, f"{name} must be at most {MAX_WORKER_SAMPLE_DAYS}, got {value}")
     return value
 
 
@@ -957,6 +971,7 @@ def load_config(
         audit_days=_audit_days(env),
         transcript_days=_transcript_days(env),
         signal_days=_signal_days(env),
+        worker_sample_days=_worker_sample_days(env),
         run_lease_seconds=_run_lease_seconds(env),
         decision_wait_seconds=_decision_wait_seconds(env),
         web_time_zone=_web_time_zone(env),

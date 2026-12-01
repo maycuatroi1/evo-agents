@@ -9,8 +9,8 @@
   (``doctor``): what this machine holds or allows that a worker should not; exit status 2 when a finding is high.
   ``selftest --runtime NAME`` (``selftest``): a runtime's adapter on a tiny prompt.
 - ``attach N`` (``attach``): this terminal on the tmux session of run N while a person drives its agent.
-- ``drain [--resume]``, ``revoke [--force]`` (``drain``, ``revoke``), ``projects``, ``list`` and ``pool``: the
-  owner's controls, with the machine token.
+- ``drain [--resume]``, ``revoke [--force]`` (``drain``, ``revoke``), ``projects``, ``list``, ``machines`` and
+  ``pool``: the owner's controls, with the machine token.
 - ``git-credential --run N get|store|erase`` and ``env --run N`` (``git_credential``, ``env``): git's credential
   helper for run N and the variables its leases add to its agent's environment; both need the core package only.
 - ``recovery list|restore`` (``recovery``): the work kept before a worktree or an evo-run branch was removed.
@@ -49,6 +49,7 @@ from evo_agents.worker.cli.finding import FINDING
 from evo_agents.worker.cli.git_credential import GIT_CREDENTIAL
 from evo_agents.worker.cli.join import JOIN
 from evo_agents.worker.cli.list import LIST
+from evo_agents.worker.cli.machines import MACHINES
 from evo_agents.worker.cli.merge_check import MERGE_CHECK
 from evo_agents.worker.cli.notify import NOTIFY
 from evo_agents.worker.cli.ops import OPS
@@ -98,6 +99,7 @@ def tree() -> Group:
             *(CURATOR, AGENT, ESCALATE, WORK, CRON, OPS),
             PROJECTS,
             LIST,
+            MACHINES,
             BROWSER,
             POOL,
             RECOVERY,

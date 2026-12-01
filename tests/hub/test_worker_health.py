@@ -14,6 +14,7 @@ if not pg.DSN:
 from sqlalchemy import insert, select  # noqa: E402
 
 from evo_agents.hub import tables  # noqa: E402
+from evo_agents.hub.server.runs.models.heartbeat import HeartbeatAnswer  # noqa: E402
 from tests.hub.live import sql  # noqa: E402
 from tests.hub.test_decisions import fit_of  # noqa: E402
 from tests.hub.test_plans import registration  # noqa: E402
@@ -128,3 +129,33 @@ def test_free_disk_that_hovers_at_the_reserve_keeps_its_band_and_writes_no_event
     assert disk(25.0) == ["ok", "low", "ok"], "ok again over the reserve and the headroom of 5"
     assert disk(19.0) == ["ok", "low", "ok", "low"]
     assert disk(22.0, headroom_gb=2) == ["ok", "low", "ok", "low", "ok"], "the headroom the daemon says wins"
+
+
+def test_heartbeat_without_machine_figures_is_kept_as_before(client, hub, hub_db):  # noqa: F811
+    """A daemon that sends no machine, CPU, memory or total disk (plan worker-machine-health, criterion a2): the hub
+    takes its heartbeat, keeps its health as it did, answers with every field it did, and groups its worker by its
+    hostname."""
+    worker = add_worker(client, hub["owner"], "mac-mini")
+    answer = beat(client, worker, health=HEALTHY)
+    required = {name for name, field in HeartbeatAnswer.model_fields.items() if field.is_required()}
+    assert required <= set(answer), "the answer keeps every field it gave"
+    assert shown(client, hub["owner"], worker) == {**HEALTHY, "disk": {**HEALTHY["disk"], "band": "ok"}}
+    w = tables.workers
+    assert sql(hub_db, select(w.c.machine).where(w.c.id == worker["id"])) == [(None,)]
+    (row,) = [row for row in client.get("/v1/workers", headers=hub["owner"]).json() if row["id"] == worker["id"]]
+    assert row["machine"] == row["hostname"]
+
+
+def test_unknown_health_keys_are_ignored(client, hub):  # noqa: F811
+    """Keys of health this hub does not know, from a newer daemon, are dropped, not refused; a machine key of another
+    form is refused."""
+    worker = add_worker(client, hub["owner"], "mac-mini")
+    cpu = {"cores": 4, "load1": 1.0, "load5": 1.0, "load15": 1.0, "pressure_pct": 3.0}
+    health = {**HEALTHY, "gpu": {"count": 1}, "cpu": {**cpu, "steal_pct": 2.0}, "disk": {**HEALTHY["disk"], "io": 1}}
+    beat(client, worker, machine="m-0123456789abcdef", health=health)
+    kept = shown(client, hub["owner"], worker)
+    assert set(kept) == {"disk", "logins", "cpu"} and kept["cpu"] == cpu and "io" not in kept["disk"]
+    body = {"runtimes": worker["runtimes"], "checkouts": worker["checkouts"], "free_slots": 1, "runs": []}
+    for machine in ("evo-host-1", "m-0123", "m-0123456789ABCDEF"):
+        refused = client.post("/v1/worker/heartbeat", json={**body, "machine": machine}, headers=worker["headers"])
+        assert refused.status_code == 422, machine

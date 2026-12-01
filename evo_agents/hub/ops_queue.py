@@ -33,7 +33,7 @@ from sqlalchemy import and_, case, delete, exists, func, insert, or_, select, up
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import hub_events, system_spec, tables, triage_rules
+from evo_agents.hub import hub_events, machines, system_spec, tables, triage_rules
 from evo_agents.hub.account_providers import MODEL_ENV_VARS
 from evo_agents.hub.credentials import PROVIDER_KIND
 from evo_agents.hub.gateway_runs import GATEWAY_RUNTIMES, PICK_PREFIX
@@ -165,13 +165,14 @@ async def cause_of(conn: AsyncConnection, event: hub_events.HubEvent, project_id
 
 
 async def _host(conn: AsyncConnection, worker_id) -> str | None:
-    """``host:<hostname>``, the subject of a worker's ``disk_low``: the workers of one machine share its drive, so their
-    low disk is one batch, not one per worker; None for a worker whose machine name the hub does not know."""
+    """``host:<machine>``, the subject of a worker's ``disk_low``: the workers of one machine share its drive, so their
+    low disk is one batch, not one per worker. The machine is its key (``machines.key``: what its daemon sends, else its
+    hostname); None for a worker whose machine the hub does not know."""
     if not isinstance(worker_id, int):
         return None
     w = tables.workers
-    hostname = await conn.scalar(select(w.c.hostname).where(w.c.id == worker_id))
-    return f"host:{hostname}" if hostname else None
+    machine = await conn.scalar(select(machines.key(w)).where(w.c.id == worker_id))
+    return f"host:{machine}" if machine else None
 
 
 async def ops_run(conn: AsyncConnection, run_id) -> bool:

@@ -1,0 +1,218 @@
+"""The machines that run workers (plan worker-machine-health): the key that groups the workers of one machine, the
+figures a heartbeat's health gives of it, and its states, which the API, the CLI, the notices and the web all take from
+here.
+
+A machine's key is what its daemon sends as ``machine`` (``m-`` and 16 hex digits of the sha256 of its machine id),
+and its hostname for a daemon that sends none (``key``). A machine exists only through its workers.
+
+Its states (``states``), in the order a list sorts them: offline_long, no heartbeat from any of its workers for
+OFFLINE_LONG; offline, every worker past ``runs.OFFLINE_AFTER_SECONDS``; no_runs_disk, a worker's disk band is low
+(``ops_events.disk_band``), so the hub gives it no run; held_memory, its daemon has held claims back for want of memory
+for HELD_MEMORY_AFTER; not_ready, a worker that claims is not ready (a node of a pool whose doctor report has a high
+finding or is old); disk_low_soon, free disk under LOW_SOON_FACTOR times the reserve; cpu_saturated, CPU pressure at
+CPU_SATURATED_PCT or more for CPU_SATURATED_FOR, read from the machine's samples; draining, every worker drained;
+busy, a worker holds a run; never_connected, no worker of it has sent a heartbeat. A machine in none is healthy. An
+offline machine says nothing of its figures, which are as old as its last heartbeat. ``needs_you`` keeps the states a
+person acts on (NEEDS_YOU), offline only once it lasted OFFLINE_NEEDS_YOU_AFTER.
+
+Pure functions on plain values; nothing here imports ``evo_agents.hub.server``.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta
+
+from sqlalchemy import func
+
+from evo_agents.hub import ops_events
+
+KEY_PATTERN = r"^m-[0-9a-f]{16}$"  # what a daemon sends as machine; a hostname stands in for a daemon that sends none
+STATES = (
+    "offline_long",
+    "offline",
+    "no_runs_disk",
+    "held_memory",
+    "not_ready",
+    "disk_low_soon",
+    "cpu_saturated",
+    "draining",
+    "busy",
+    "never_connected",
+)
+NEEDS_YOU = ("offline_long", "offline", "no_runs_disk", "held_memory", "not_ready", "disk_low_soon")
+OFFLINE_LONG = timedelta(days=7)
+OFFLINE_NEEDS_YOU_AFTER = timedelta(minutes=15)
+HELD_MEMORY_AFTER = timedelta(minutes=10)
+LOW_SOON_FACTOR = 1.5
+CPU_SATURATED_PCT = 50.0
+CPU_SATURATED_FOR = timedelta(minutes=15)
+UNSUPPORTED = "unsupported"  # a self_update state: the daemon cannot update itself
+SELF_UPDATE_REASONS = ("self_update_unsupported", "self_update_failed")  # why a worker needs a person
+
+
+def key(workers):
+    """The key of the machine of a row of ``workers`` (a table or an alias of it), as SQL."""
+    return func.coalesce(workers.c.machine, workers.c.hostname)
+
+
+def _size(value) -> float | None:
+    return None if isinstance(value, bool) or not isinstance(value, int | float) else float(value)
+
+
+def _pct(part: float | None, whole: float | None) -> float | None:
+    if part is None or not whole:
+        return None
+    return round(max(0.0, min(100.0, 100.0 * part / whole)), 1)
+
+
+def cpu_pct(cpu: dict | None) -> float | None:
+    """The share of the machine's processors in use: the load over 5 minutes against its cores, at most 100."""
+    cpu = cpu or {}
+    return _pct(_size(cpu.get("load5")), _size(cpu.get("cores")))
+
+
+def memory_used_pct(memory: dict | None) -> float | None:
+    """The share of the machine's memory in use, without what it could free: total less available."""
+    memory = memory or {}
+    total, available = _size(memory.get("total_mb")), _size(memory.get("available_mb"))
+    return None if total is None or available is None else _pct(total - available, total)
+
+
+def sample_figures(health: dict | None) -> dict:
+    """The figures of one sample (``machine_samples``) a stored health report gives; None for those it lacks."""
+    health = health or {}
+    cpu, memory, disk = health.get("cpu") or {}, health.get("memory") or {}, health.get("disk") or {}
+    return {
+        "cpu_pct": cpu_pct(cpu),
+        "load1": _size(cpu.get("load1")),
+        "pressure_pct": _size(cpu.get("pressure_pct")),
+        "memory_used_pct": memory_used_pct(memory),
+        "stall_pct": _size(memory.get("stall_pct")),
+        "disk_free_gb": _size(disk.get("free_gb")),
+    }
+
+
+@dataclass(frozen=True)
+class WorkerFacts:
+    """What the states of a machine read of one of its workers."""
+
+    id: int
+    status: str  # runs.worker_status: online, draining or offline (a revoked worker is no machine's)
+    last_heartbeat_at: datetime | None
+    drained: bool
+    ready: bool
+    held_runs: int
+    health: dict | None = None
+    self_update: dict | None = None
+
+
+@dataclass(frozen=True)
+class Sample:
+    """The pressure of one minute of a machine, as its sample keeps it."""
+
+    minute: datetime
+    pressure_pct: float | None
+
+
+@dataclass
+class Verdict:
+    states: list[str] = field(default_factory=list)
+    needs_you: list[str] = field(default_factory=list)
+
+
+def _held_long(health: dict | None, now: datetime) -> bool:
+    memory = (health or {}).get("memory") or {}
+    since = memory.get("held_since")
+    if memory.get("held") is not True or since is None:
+        return False
+    if isinstance(since, str):
+        since = datetime.fromisoformat(since)
+    return now - since >= HELD_MEMORY_AFTER
+
+
+def _low_soon(health: dict | None) -> bool:
+    free = _size(((health or {}).get("disk") or {}).get("free_gb"))
+    return free is not None and free < LOW_SOON_FACTOR * ops_events.disk_reserve(health)
+
+
+def cpu_saturated(samples: Sequence[Sample], now: datetime) -> bool:
+    """Whether every sample of the last CPU_SATURATED_FOR says a pressure of CPU_SATURATED_PCT or more, and the samples
+    reach back that far."""
+    start = (now - CPU_SATURATED_FOR).replace(second=0, microsecond=0)
+    recent = sorted((s for s in samples if s.minute >= start), key=lambda s: s.minute)
+    if not recent or recent[0].minute > now - CPU_SATURATED_FOR:
+        return False
+    return all(s.pressure_pct is not None and s.pressure_pct >= CPU_SATURATED_PCT for s in recent)
+
+
+def _live_states(live: list[WorkerFacts], samples: Sequence[Sample], now: datetime) -> list[str]:
+    found = []
+    if any(ops_events.disk_band(w.health) == "low" for w in live):
+        found.append("no_runs_disk")
+    if any(_held_long(w.health, now) for w in live):
+        found.append("held_memory")
+    if any(not w.ready for w in live if not w.drained):
+        found.append("not_ready")
+    if "no_runs_disk" not in found and any(_low_soon(w.health) for w in live):
+        found.append("disk_low_soon")
+    if cpu_saturated(samples, now):
+        found.append("cpu_saturated")
+    return found
+
+
+def states(workers: Iterable[WorkerFacts], samples: Sequence[Sample], now: datetime) -> Verdict:
+    """The states of the machine of ``workers`` at ``now``, in the order of STATES, and those of them a person acts
+    on; ``samples`` are its pressures of the last CPU_SATURATED_FOR or more."""
+    workers = list(workers)
+    beats = [w.last_heartbeat_at for w in workers if w.last_heartbeat_at is not None]
+    if not beats:
+        return Verdict(["never_connected"])
+    silent = now - max(beats)
+    if silent >= OFFLINE_LONG:
+        return Verdict(["offline_long"], ["offline_long"])
+    live = [w for w in workers if w.status != "offline"]
+    if not live:
+        return Verdict(["offline"], ["offline"] if silent >= OFFLINE_NEEDS_YOU_AFTER else [])
+    found = _live_states(live, samples, now)
+    if all(w.drained for w in workers):
+        found.append("draining")
+    if any(w.held_runs for w in workers):
+        found.append("busy")
+    return Verdict(found, [state for state in found if state in NEEDS_YOU])
+
+
+def stuck(worker: WorkerFacts) -> str | None:
+    """Why a worker needs a person whatever its machine: its daemon cannot update itself, or its last update failed;
+    None when neither."""
+    report = worker.self_update or {}
+    if report.get("state") == UNSUPPORTED:
+        return "self_update_unsupported"
+    if report.get("error") and report.get("state") != "current":
+        return "self_update_failed"
+    return None
+
+
+__all__ = [
+    "CPU_SATURATED_FOR",
+    "CPU_SATURATED_PCT",
+    "HELD_MEMORY_AFTER",
+    "KEY_PATTERN",
+    "LOW_SOON_FACTOR",
+    "NEEDS_YOU",
+    "OFFLINE_LONG",
+    "OFFLINE_NEEDS_YOU_AFTER",
+    "SELF_UPDATE_REASONS",
+    "STATES",
+    "Sample",
+    "Verdict",
+    "WorkerFacts",
+    "cpu_pct",
+    "cpu_saturated",
+    "key",
+    "memory_used_pct",
+    "sample_figures",
+    "states",
+    "stuck",
+]
