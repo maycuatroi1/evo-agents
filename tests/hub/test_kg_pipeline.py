@@ -10,11 +10,11 @@ from types import SimpleNamespace
 
 import pytest
 
+from evo_agents.hub.api.kg import Uploads
 from evo_agents.hub.cli import base as cli_base
 from evo_agents.hub.cli.kg import upload as kg_upload_cli
 from evo_agents.hub.client import HubError
 from evo_agents.hub.kg.client import routes as kg_routes
-from evo_agents.hub.kg.client.routes import Uploads
 from evo_agents.hub.kg.runs import pipeline as kg_pipeline
 from evo_agents.kg import health as graph_health
 from tests.hub import pg
@@ -403,7 +403,7 @@ def test_upload_waits_until_ready_and_exits_0_and_a_failed_phase_exits_1(world, 
     hub = AppHub(world.client, world.sender)
     monkeypatch.setattr(cli_base, "signed_in", lambda: (hub, None))
     done = {"id": world.upload_id, "size": 10, "source": "handbook", "state": "extracting"}
-    monkeypatch.setattr(kg_routes.Uploads, "send", lambda *a, **k: (done, 1, 0))
+    monkeypatch.setattr(kg_routes, "send", lambda *a, **k: (done, 1, 0))
     reads = []
 
     def ready_after_a_poll(_):

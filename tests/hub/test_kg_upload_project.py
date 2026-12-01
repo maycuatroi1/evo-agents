@@ -25,9 +25,10 @@ if not pg.DSN:
 from sqlalchemy import insert, select
 
 from evo_agents.hub import tables
+from evo_agents.hub.api.kg import Uploads
 from evo_agents.hub.cli.kg import upload as kg_upload_cli
 from evo_agents.hub.client import HubError
-from evo_agents.hub.kg.client.routes import Uploads
+from evo_agents.hub.kg.client import routes as kg_routes
 from evo_agents.hub.kg.protocol import config_problems
 from evo_agents.hub.server import kg_upload_project
 from evo_agents.schema.policy import DEFAULT_LEVELS, DEFAULT_LOCATIONS
@@ -53,7 +54,9 @@ def notes(tmp_path: Path) -> Path:
 
 
 def send(hub, headers, path: Path, project: str = NEW, label: str | None = None) -> dict:
-    done, _, _ = Uploads(InProcessHub(hub.client, headers), project).send(path, label=label, new_project=True)
+    done, _, _ = kg_routes.send(
+        Uploads(InProcessHub(hub.client, headers), project), path, label=label, new_project=True
+    )
     return done
 
 
@@ -153,7 +156,7 @@ def test_a_member_needs_a_register_right_and_spends_it(hub, tmp_path):
     assert again.value.status == 403 and project_row(hub, "lumen-other") is None
     # the founder keeps uploading into their project with --project, as its admin
     more = zip_of({"more.md": b"# More\n"}, tmp_path / "more.zip")
-    kept, _, _ = Uploads(InProcessHub(hub.client, founder), NEW).send(more, label="public")
+    kept, _, _ = kg_routes.send(Uploads(InProcessHub(hub.client, founder), NEW), more, label="public")
     assert kept["state"] == "extracting"
 
 

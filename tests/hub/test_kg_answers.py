@@ -12,10 +12,10 @@ from types import SimpleNamespace
 
 import pytest
 
+from evo_agents.hub.api.kg import AnswerJobs
 from evo_agents.hub.cli import base as cli_base
 from evo_agents.hub.cli.kg import answer as kg_answer_cli
 from evo_agents.hub.client import HubError
-from evo_agents.hub.kg.client.routes import AnswerJobs
 from evo_agents.hub.kg.runs import answers as model
 from tests.hub import pg
 

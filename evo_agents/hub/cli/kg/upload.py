@@ -7,7 +7,7 @@ what was sent.
 hashes the file, asks the hub to start the upload (POST /v1/kg/{project}/uploads), which checks the size, the role and
 the label against what the project's hub sink clears before any byte of the archive leaves this machine, then PUTs
 the parts the hub does not hold yet straight to the blob store, PARALLEL at a time, each through a presigned URL and
-tried PUT_ATTEMPTS times, and asks the hub to join them (``evo_agents.hub.kg.client.routes.Uploads.send``). Run again after an
+tried again under ``push.PUT_RETRY``, and asks the hub to join them (``evo_agents.hub.kg.client.routes.send``). Run again after an
 interruption, it sends only the parts that are missing. Then it follows the flow after the upload (GET
 /v1/kg/{project}/uploads/{id}/pipeline, ``evo_agents.hub.server.kg_pipeline``) every POLL_SECONDS: it prints
 "Knowledge graph build in progress" with the phase each time the phase or what it waits for changes, and "Knowledge
@@ -27,9 +27,9 @@ from pathlib import Path
 from typing import Any
 
 from evo_agents.clikit import NOTHING, Arg, Result, Text, View, returns_object
+from evo_agents.hub.api.kg import Uploads
 from evo_agents.hub.cli.base import HubCommand, HubContext
 from evo_agents.hub.kg.client import routes as kg_routes
-from evo_agents.hub.kg.client.routes import Uploads
 
 __all__ = ["KG_PIPELINE", "KG_UPLOAD", "KG_UPLOADS", "follow", "progress_line"]
 
@@ -170,7 +170,8 @@ class KgUpload(HubCommand):
         args, path = ctx.args, Path(ctx.args.file)
         project = args.new_project or args.project
         uploads = Uploads(ctx.hub, project)
-        done, sent, kept = uploads.send(
+        done, sent, kept = kg_routes.send(
+            uploads,
             path,
             source=args.source,
             label=args.label,

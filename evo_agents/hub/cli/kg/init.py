@@ -18,9 +18,10 @@ import sys
 from pathlib import Path
 
 from evo_agents.clikit import Arg, Result, Text, returns_object
+from evo_agents.hub.api.kg import InitRuns
 from evo_agents.hub.cli import positive
 from evo_agents.hub.cli.base import HubCommand, HubContext
-from evo_agents.hub.kg.client.routes import InitRuns, KgAdmin
+from evo_agents.hub.kg.client.routes import KgAdmin
 
 __all__ = ["KG_INIT", "line_of"]
 

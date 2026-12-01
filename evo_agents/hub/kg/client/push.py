@@ -18,7 +18,7 @@ the project holds for as long again before it calls the batch failed.
 Every step is idempotent (the hub keeps blobs by hash and runs by id), so a run that fails on the way for a reason
 that may pass (no answer, a refused connection, 408, 429, 502, 503, 504) is pushed again from its start, at most
 RUN_ATTEMPTS times with RETRY_DELAYS between them; the hub answers what it has already and only the rest is sent. A
-PUT to the blob store is tried PUT_ATTEMPTS times. ``progress``, when given, receives a line per run and per batch
+PUT to the blob store is tried under PUT_RETRY. ``progress``, when given, receives a line per run and per batch
 (``hub kg push`` prints them on stderr).
 
 A run of a source whose own label the project's hub sink does not clear never leaves the machine: it is counted as
@@ -45,6 +45,7 @@ from pathlib import Path
 from evo_agents.hub.api import paths, route
 from evo_agents.hub.client import Hub, HubError, Unreachable, put_presigned
 from evo_agents.hub.kg.protocol import knowledge_config, log_header, run_id_of, without_names
+from evo_agents.infra.retry import RetryPolicy, Steps
 from evo_agents.kg.project import Project, ProjectError
 
 MiB = 1024 * 1024
@@ -58,8 +59,6 @@ LOG_READ_RATE = 1 * MiB  # bytes of a run log per second the hub checks, reading
 SETTLE_INTERVAL = 5.0  # seconds between asking whether a commit that got no answer finished after all
 RUN_ATTEMPTS = 3
 RETRY_DELAYS = (10.0, 30.0)  # seconds before the second and the third attempt at a run
-PUT_ATTEMPTS = 3
-PUT_DELAYS = (1.0, 5.0)
 TRANSIENT = frozenset({408, 429, 502, 503, 504})  # answers that may not come again
 CHUNK = 1024 * 1024
 STOPS_PROJECT = (403, 404)  # the project itself is refused: no run of it can go
@@ -123,6 +122,10 @@ def log_timeout(size: int) -> float:
 def transient(exc: HubError) -> bool:
     """Whether the failure may pass: sending the same request again later may succeed."""
     return isinstance(exc, Unreachable) or exc.status in TRANSIENT
+
+
+# a PUT to the blob store: three tries, again after 1 s then 5 s while it fails with ``transient``
+PUT_RETRY = RetryPolicy(Steps((1.0, 5.0)), 3, lambda exc: isinstance(exc, HubError) and transient(exc))
 
 
 def unanswered(exc: HubError) -> bool:
@@ -208,15 +211,8 @@ class Pusher:
         raise AssertionError("unreachable")
 
     def _put(self, url: str, path: Path) -> None:
-        """PUT the file to a presigned URL, PUT_ATTEMPTS times at most while it fails with ``transient``."""
-        for number in range(1, PUT_ATTEMPTS + 1):
-            try:
-                put_presigned(url, path)
-                return
-            except HubError as exc:
-                if number == PUT_ATTEMPTS or not transient(exc):
-                    raise
-                self.sleep(PUT_DELAYS[min(number, len(PUT_DELAYS)) - 1])
+        """PUT the file to a presigned URL, under PUT_RETRY."""
+        PUT_RETRY.call(lambda: put_presigned(url, path), sleep=self.sleep)
 
     def _held_within(self, hashes: list[str], wait: float) -> bool:
         """Whether the project holds every blob of ``hashes`` within ``wait`` seconds, asking every SETTLE_INTERVAL:
