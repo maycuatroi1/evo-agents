@@ -4,7 +4,7 @@ the golden copy fails, and says which version API_VERSION must take before the g
 adding (a name, a keyword with a default, a field with a default, a key that is not required, a value of a Literal)
 takes the next minor version; removing or changing anything takes the next major version, minor 0.
 
-``require`` passes only for the version the hub serves, exactly."""
+``require`` passes for the minor the hub serves and the older minors of its major."""
 
 from __future__ import annotations
 
@@ -46,7 +46,7 @@ def test_the_surface_is_the_golden_copy_or_takes_the_version_the_rule_asks_for()
 
 
 def test_the_golden_copy_holds_the_version_the_hub_serves():
-    assert tuple(golden()["api_version"]) == hub.API_VERSION == (1, 8)
+    assert tuple(golden()["api_version"]) == hub.API_VERSION == (1, 9)
 
 
 def test_the_command_prints_the_surface_and_the_version():
@@ -54,7 +54,7 @@ def test_the_command_prints_the_surface_and_the_version():
     printed = subprocess.run([*run, "surface"], capture_output=True, text=True, check=True)
     assert json.loads(printed.stdout) == surface()
     version = subprocess.run([*run, "version"], capture_output=True, text=True, check=True)
-    assert version.stdout == "1.8\n"
+    assert version.stdout == "1.9\n"
     wrong = subprocess.run([*run, "help"], capture_output=True, text=True)
     assert wrong.returncode == 2 and "usage:" in wrong.stderr
 
@@ -90,7 +90,7 @@ def test_adding_a_name_a_keyword_with_a_default_a_field_or_a_literal_value_takes
         by["annotation"] = "Literal['web', 'bot', 'admin', 'job']"
 
     for edit in (added, keyword, field, literal):
-        assert required_version(*changed(edit)) == (1, 9), edit.__name__
+        assert required_version(*changed(edit)) == (1, 10), edit.__name__
 
 
 def test_removing_or_changing_anything_takes_the_next_major():
@@ -121,18 +121,18 @@ def test_removing_or_changing_anything_takes_the_next_major():
 
 def test_an_unchanged_surface_keeps_its_version():
     kept = golden()
-    assert required_version(kept, copy.deepcopy(kept)) == (1, 8)
+    assert required_version(kept, copy.deepcopy(kept)) == (1, 9)
 
 
 # require
 
 
 def test_require_passes_for_the_served_minor_and_older_minors_of_the_same_major():
-    hub.require(1, 8)
-    for minor in range(0, 8):
+    hub.require(1, 9)
+    for minor in range(0, 9):
         hub.require(1, minor)
-    for major, minor in ((1, 9), (1, 10), (0, 9), (0, 0), (2, 0), (2, 8)):
-        with pytest.raises(hub.UnsupportedApi, match=rf"needs core plugin API {major}\.{minor}; this hub serves 1\.8"):
+    for major, minor in ((1, 10), (1, 11), (0, 9), (0, 0), (2, 0), (2, 9)):
+        with pytest.raises(hub.UnsupportedApi, match=rf"needs core plugin API {major}\.{minor}; this hub serves 1\.9"):
             hub.require(major, minor)
     with pytest.raises(TypeError):
         hub.require(True, 0)

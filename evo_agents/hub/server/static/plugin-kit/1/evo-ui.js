@@ -144,7 +144,10 @@
     return call("toast", { text: text, tone: tone || "info" });
   }
 
-  /** Calls the plugin's own route `path`: options method (GET), query and body; resolves with {status, body}. */
+  /**
+   * Calls the plugin's own route `path`: options method (GET), query and body (JSON, or a Blob such as the File of an
+   * input, sent as it is); resolves with {status, body}, body a Blob when the route answers an image.
+   */
   function route(path, options) {
     var params = { path: path };
     options = options || {};

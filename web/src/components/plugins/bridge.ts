@@ -13,13 +13,16 @@
  * `{bridge, id, error: {code, message, status?}}`. The web also posts `{bridge, event: "theme", theme}` when the
  * viewer's theme changes, and `{bridge, event: "location", location}` when the page's sub path or query changes.
  * `navigate` and `toast` act on the page around the frame: the first only to a page of a project (/p/<project>/),
- * this one or another, the second with the hub's own toast, the plugin named under its text.
+ * this one or another, the second with the hub's own toast, the plugin named under its text. `route` carries a file
+ * both ways: a Blob (a File the page's input gave) as the body of a write, which goes to the plugin's route with its
+ * type, and the answer of a route of an image as a Blob, which the page shows by a blob: URL.
  */
 
 export const BRIDGE = "evo-plugin/1";
 export const PLUGIN_HEADER = "X-Evo-Plugin"; // names the plugin of every call the bridge makes to the hub
 export const MAX_PARAMS_BYTES = 64 * 1024; // what one request may carry, as JSON
 export const MAX_ROUTE_BODY_BYTES = 1024 * 1024;
+export const MAX_ROUTE_FILE_BYTES = 16 * 1024 * 1024; // a Blob the page sends to its plugin's route, or gets back
 export const MAX_IN_FLIGHT = 16; // requests of one page answered at once; more wait for none and are refused
 export const FRAME_HEIGHT = { min: 240, max: 4000, initial: 560 };
 export const KIT = 1; // the version of the UI kit the hub serves at /v1/plugin-ui/kit/<KIT>/ (evo-ui.css, evo-ui.js)
@@ -253,7 +256,11 @@ function routeCall(params: Record<string, unknown>): RouteCall {
   if (params.body !== undefined && method === "GET") {
     throw new BridgeError("invalid_params", "a GET carries no body");
   }
-  if (bytesOf(params.body) > MAX_ROUTE_BODY_BYTES) {
+  if (params.body instanceof Blob) {
+    if (params.body.size > MAX_ROUTE_FILE_BYTES) {
+      throw new BridgeError("too_large", `a file is at most ${MAX_ROUTE_FILE_BYTES / 1024 / 1024} MiB`);
+    }
+  } else if (bytesOf(params.body) > MAX_ROUTE_BODY_BYTES) {
     throw new BridgeError("too_large", `a body is at most ${MAX_ROUTE_BODY_BYTES / 1024 / 1024} MiB as JSON`);
   }
   return { method: method as RouteMethod, path, query: query as Record<string, string>, body: params.body };

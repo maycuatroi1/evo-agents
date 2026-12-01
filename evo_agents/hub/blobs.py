@@ -17,6 +17,9 @@ Keys in the bucket:
   sends it as an S3 multipart upload, one presigned URL per part of PART_SIZE; the store keeps the parts it has, so a
   client that was cut off asks which ones and sends only the others. A multipart upload not completed after
   STALE_AFTER is aborted by the cleanup job (``evo_agents.hub.kg_upload_prune``).
+- ``plugin-files/<plugin>/<project>/<name>``: a file a core plugin keeps for a project that enables it, an image
+  of at most 10 MiB (``put_file`` of the core plugin API, ``evo_agents.hub.server.core_plugin_api.service.files``).
+  The plugin names it and replaces or deletes it; nothing else writes there, and no cleanup job removes it.
 
 R2 keeps no SHA-256 of a whole object (only CRC64NVME), so the hub reads every upload back to hash it, streaming it
 in CHUNK pieces rather than holding it whole. Whatever is under ``uploads/`` after STALE_AFTER is removed by the
@@ -113,6 +116,8 @@ MAX_CONCURRENCY = MAX_BLOB_CONCURRENCY
 DELETE_BATCH = 1000  # the most keys DeleteObjects takes
 ARCHIVE_PREFIX = "kg-archives/"
 ITEMS_SUFFIX = ".items.jsonl.gz"  # the items an archive gave, next to it (``items_key``)
+PLUGIN_FILES_PREFIX = "plugin-files/"
+PLUGIN_FILE_PART = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,199}")  # the plugin, the project and the name of a file
 PART_SIZE = 64 * MiB  # one part of an archive's multipart upload, below the 100 MB a proxy such as Cloudflare takes
 MAX_PARTS = 10_000  # the most parts S3 takes in one multipart upload
 
@@ -156,6 +161,21 @@ def archive_key(upload_id: str) -> str:
 def items_key(object_key: str) -> str:
     """Where the items read from the archive at ``object_key`` are kept: gzipped JSON Lines next to it."""
     return object_key + ITEMS_SUFFIX
+
+
+def plugin_folder(plugin: str, project: str) -> str:
+    """The folder of core plugin ``plugin`` in project ``project``, ending with a slash."""
+    for part in (plugin, project):
+        if not PLUGIN_FILE_PART.fullmatch(part):
+            raise ValueError(f"not a part of a plugin's folder: {part!r}")
+    return f"{PLUGIN_FILES_PREFIX}{plugin}/{project}/"
+
+
+def plugin_file_key(plugin: str, project: str, name: str) -> str:
+    """The key of file ``name`` in the folder of core plugin ``plugin`` in project ``project``."""
+    if not PLUGIN_FILE_PART.fullmatch(name):
+        raise ValueError(f"not the name of a plugin's file: {name!r}")
+    return plugin_folder(plugin, project) + name
 
 
 def new_upload_id() -> str:

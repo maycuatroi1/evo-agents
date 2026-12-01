@@ -7,7 +7,10 @@ hub's data through the API alone.
 - ``overview``: what the hub holds of the project, read through the API (members, plans, tasks, goals, runs);
 - ``signal``, ``invite``, ``kg`` and ``hand``: a value of a signal, a join link, a build of the knowledge graph and a
   task for the agent type bookkeeper, each as the API makes them;
-- ``configs``: the plugin's config in every project that enables it, for a hub admin.
+- ``configs``: the plugin's config in every project that enables it, for a hub admin;
+- ``receipts``: the images of receipts kept in the plugin's folder of the hub's blob store (``hub.put_file`` and the
+  others): listed and read by a reader, the image's bytes answered for the page, which the bridge hands it as a Blob;
+  uploaded (the request's body) and deleted by a writer.
 
 A project that did not enable the plugin answers 404 before a route runs; ``hub.project_access`` checks the caller's
 role in the project as the hub's own routes do.
@@ -17,7 +20,7 @@ from __future__ import annotations
 
 from datetime import date
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Request, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import func, insert, select, update
 
@@ -196,3 +199,57 @@ async def configs(project: str, request: Request, admin: hub.HubAdmin) -> dict:
     async with hub.begin(request) as conn:
         found = await hub.project_configs(conn, plugin(), hub.hub_config(request))
     return {"projects": [item.project for item in found]}
+
+
+# Receipts: images in the plugin's folder of the hub's blob store
+
+IMAGE_HEADERS = {
+    "X-Content-Type-Options": "nosniff",
+    "Content-Security-Policy": "default-src 'none'; sandbox",
+    "Cache-Control": "private, max-age=300",
+}
+
+
+async def _body(request: Request) -> bytes:
+    """The request's body, read no further than one byte past what the hub keeps, which then refuses it by size."""
+    data = bytearray()
+    async for chunk in request.stream():
+        data += chunk
+        if len(data) > hub.MAX_FILE_BYTES:
+            break
+    return bytes(data)
+
+
+@router.get("/{project}/receipts")
+async def list_receipts(project: str, request: Request, caller: hub.Caller) -> dict:
+    async with hub.begin(request) as conn:
+        await hub.project_access(conn, caller, project)
+    found = await hub.list_files(request, plugin(), project)
+    return {"receipts": [{"name": item.name, "media_type": item.media_type, "size": item.size} for item in found]}
+
+
+@router.post("/{project}/receipts", status_code=201)
+async def add_receipt(project: str, request: Request, caller: hub.Caller) -> dict:
+    async with hub.begin(request) as conn:
+        await hub.project_access(conn, caller, project, role="writer")
+    kept = await hub.put_file(request, plugin(), project, await _body(request))
+    return {"name": kept.name, "media_type": kept.media_type, "size": kept.size}
+
+
+@router.get("/{project}/receipts/{name}")
+async def receipt(project: str, name: str, request: Request, caller: hub.Caller) -> Response:
+    async with hub.begin(request) as conn:
+        await hub.project_access(conn, caller, project)
+    found = await hub.read_file(request, plugin(), project, name)
+    if found is None:
+        raise hub.Refused(404, f"no receipt {name} in the ledger of {project}")
+    return Response(found.data, media_type=found.media_type, headers=IMAGE_HEADERS)
+
+
+@router.delete("/{project}/receipts/{name}")
+async def delete_receipt(project: str, name: str, request: Request, caller: hub.Caller) -> dict:
+    async with hub.begin(request) as conn:
+        await hub.project_access(conn, caller, project, role="writer")
+    if not await hub.delete_file(request, plugin(), project, name):
+        raise hub.Refused(404, f"no receipt {name} in the ledger of {project}")
+    return {"deleted": name}

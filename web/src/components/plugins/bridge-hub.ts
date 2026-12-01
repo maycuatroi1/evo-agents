@@ -7,6 +7,7 @@ import {
   BridgeError,
   type HubReader,
   MAX_ROUTE_BODY_BYTES,
+  MAX_ROUTE_FILE_BYTES,
   PLUGIN_HEADER,
   type RecordsCall,
   type RouteAnswer,
@@ -20,7 +21,9 @@ type RunState = components["schemas"]["Run"]["state"];
  * viewer's session cookie, so the hub decides again what the viewer may read; a route of the plugin itself through
  * /v1/x/<plugin>/<project>/<path>, with the session's CSRF header on a write. Every call names the plugin in
  * PLUGIN_HEADER, so the hub also checks it against what the project grants the plugin now. A refusal of the hub becomes
- * `hub_refused` with its status and message, no answer `hub_unavailable`.
+ * `hub_refused` with its status and message, no answer `hub_unavailable`. A route's body that is a Blob goes as it is,
+ * with its own type, and an answer of an image or of bytes (BINARY) comes back as a Blob, both within
+ * MAX_ROUTE_FILE_BYTES; any other answer is JSON or text of MAX_ROUTE_BODY_BYTES at most.
  */
 async function read<T>(pending: Promise<T>): Promise<T> {
   try {
@@ -38,10 +41,20 @@ function asBridgeError(error: unknown): BridgeError {
   return new BridgeError("hub_unavailable", "the hub did not answer; try again shortly");
 }
 
+const BINARY = /^(image\/|application\/octet-stream)/i;
+
 async function bodyOf(response: Response): Promise<unknown> {
+  const type = response.headers.get("content-type") ?? "";
+  if (BINARY.test(type)) {
+    const tooLarge = new BridgeError("too_large", `the plugin's file is over ${MAX_ROUTE_FILE_BYTES / 1024 / 1024} MiB`);
+    if (Number(response.headers.get("content-length") ?? 0) > MAX_ROUTE_FILE_BYTES) throw tooLarge;
+    const file = await response.blob();
+    if (file.size > MAX_ROUTE_FILE_BYTES) throw tooLarge;
+    return file;
+  }
   const text = await response.text();
   if (text.length > MAX_ROUTE_BODY_BYTES) throw new BridgeError("too_large", "the plugin's answer is over 1 MiB");
-  if ((response.headers.get("content-type") ?? "").includes("json")) {
+  if (type.includes("json")) {
     try {
       return JSON.parse(text);
     } catch {
@@ -126,13 +139,14 @@ export function hubReader(api: ApiClient, project: string, plugin: string): HubR
       const url = new URL(`/v1/x/${encodeURIComponent(plugin)}/${encodeURIComponent(project)}/${below}`, window.location.origin);
       for (const [name, value] of Object.entries(query)) url.searchParams.set(name, value);
       const sent: Record<string, string> = { accept: "application/json", ...headers };
+      const file = body instanceof Blob ? body : null;
       try {
         if (method !== "GET") Object.assign(sent, await csrfHeaders(api));
-        if (body !== undefined) sent["content-type"] = "application/json";
+        if (body !== undefined) sent["content-type"] = file ? file.type || "application/octet-stream" : "application/json";
         const response = await fetch(url, {
           method,
           headers: sent,
-          body: body === undefined ? undefined : JSON.stringify(body),
+          body: body === undefined ? undefined : (file ?? JSON.stringify(body)),
           credentials: "same-origin",
           redirect: "error",
         });
