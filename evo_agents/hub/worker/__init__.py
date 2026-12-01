@@ -60,7 +60,7 @@ Jobs (names in ``evo_agents.hub.jobs``), each a class of ``evo_agents.hub.worker
   row failed of the agent's cause or were reverted (``evo_agents.hub.server.curator``,
   ``evo_agents.hub.server.outcomes``).
 - ``curator.collect``, every minute: the health of each charter's knowledge graph, measured every 6 hours against the
-  default branches on GitHub (``evo_agents.hub.server.kg_health``); in each charter's window, the night's figures of
+  default branches on GitHub (``evo_agents.hub.server.kg.routes.health``); in each charter's window, the night's figures of
   the project, counted once without any model, and its review run; and the deferred proposals whose time has passed
   open again (``evo_agents.hub.server.collect``).
 - ``hub.plugin_jobs``, every minute: a ``hub.plugin_job`` for each job of a plugin enabled in a project whose cron

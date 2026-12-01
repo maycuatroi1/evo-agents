@@ -1,4 +1,4 @@
-"""The shape of the entities step's setup (``evo_agents.hub.server.kg_entities_setup``) and the strategy a click
+"""The shape of the entities step's setup (``evo_agents.hub.server.kg.routes.entities_setup``) and the strategy a click
 turns on."""
 
 from __future__ import annotations

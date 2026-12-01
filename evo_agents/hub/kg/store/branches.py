@@ -1,7 +1,7 @@
 """Draft branches of a project's graph (plan kg-centralized-on-hub, criterion a5): a writer or a run's agent opens one
 from main, applies operations to it (``evo_agents.kg.branch_ops``) while main does not change, reads it, its
 structural diff and the ontology rules it breaks (``evo_agents.kg.ontology_rules``), then merges it into main or drops
-it. The routes are ``evo_agents.hub.server.kg_branches``, the CLI ``evo-agents hub kg branch``.
+it. The routes are ``evo_agents.hub.server.kg.routes.branches``, the CLI ``evo-agents hub kg branch``.
 
 A branch is a row of kg_branches (its name, the build of main it was opened at, its status) and its operations in
 kg_branch_ops, in order. It keeps no copy of main's rows: its graph is main's as the tables hold it now with its

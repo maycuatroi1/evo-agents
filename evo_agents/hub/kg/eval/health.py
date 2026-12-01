@@ -1,8 +1,8 @@
 """The retrieval evaluation of a graph the hub built, scored as ``evo-agents kg eval`` scores one, for the measure of
-the graph's health (``evo_agents.hub.server.kg_health``).
+the graph's health (``evo_agents.hub.server.kg.routes.health``).
 
 Two kinds of questions are asked. First the holdout part of the project's question set on the hub (kg_eval_sets,
-``evo_agents.hub.server.kg_eval_sets``), its latest version, those of the project or of none: the part no ranking is
+``evo_agents.hub.server.kg.routes.eval_sets``), its latest version, those of the project or of none: the part no ranking is
 tuned on (docs/kg-eval.md). Then the questions ``evo-agents kg eval-questions`` makes of the done steps of the hub's
 plans (``evo_agents.hub.kg.eval.plans``), type ``plan-step``, whose ids the set does not hold: a step that is done and whose
 evidence names commits or a pull request asks its title (``handoff.commits_of`` reads the hashes), and its answers are

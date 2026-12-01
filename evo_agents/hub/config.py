@@ -24,7 +24,7 @@ EVO_HUB_BLOB_CONCURRENCY caps the uploads one process checks and copies in the s
 (``evo_agents.hub.blobs``). EVO_HUB_KG_KEEP_ARTIFACTS is how many of each project's newest built graphs keep their
 artifact in the bucket (``evo_agents.hub.kg.build.prune``); at least 1, since the api reads the newest.
 EVO_HUB_KG_UPLOAD_MAX_BYTES is the largest archive a writer may upload as a source of a project's graph (``hub kg
-upload``, ``evo_agents.hub.server.kg_uploads``): 20 GiB by default, at most MAX_KG_UPLOAD_MAX_BYTES, which the parts of
+upload``, ``evo_agents.hub.server.kg.routes.uploads``): 20 GiB by default, at most MAX_KG_UPLOAD_MAX_BYTES, which the parts of
 one multipart upload can carry.
 EVO_HUB_RUN_LOG_DAYS is how many days the events of a finished run are kept before the daily hub.prune_run_events
 deletes them (``evo_agents.hub.server.run_state``). EVO_HUB_AUDIT_DAYS is how many days an audit row is kept before

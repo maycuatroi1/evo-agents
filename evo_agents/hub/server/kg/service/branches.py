@@ -1,4 +1,4 @@
-"""Draft branches of a project's graph (``evo_agents.hub.server.kg_branches``): who may read and change them, and one
+"""Draft branches of a project's graph (``evo_agents.hub.server.kg.routes.branches``): who may read and change them, and one
 transaction per request around ``evo_agents.hub.kg.store.branches``, audited as ``kg.branch`` once a write is done.
 
 Each function raises ``kg_branches.BranchError`` for a refused operation, which the route answers; nothing it began
@@ -15,8 +15,8 @@ from evo_agents.hub.kg.store import branches as store
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.kg.models.branches import BranchesOut, BranchOut, BranchResult
+from evo_agents.hub.server.kg.service.audience import reader_audience
 from evo_agents.hub.server.kg.service.web import require_reader
-from evo_agents.hub.server.kg_audience import reader_audience
 from evo_agents.hub.server.projects import project_access
 
 MayChange = Callable[[AsyncConnection, object, object], Awaitable[None]]

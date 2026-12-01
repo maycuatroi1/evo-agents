@@ -51,7 +51,7 @@ class HubContext:
     # the server's upkeep of agents' memories (evo_agents.hub.server.memories.service.upkeep), handed down the same way; None
     # keeps none
     memory_upkeep: Callable[[AsyncEngine, BlobStore, Path], Awaitable[dict]] | None = None
-    # the server's finder of the key of a build's entities step (evo_agents.hub.server.kg_entity_key.find), handed down
+    # the server's finder of the key of a build's entities step (evo_agents.hub.server.kg.repository.entity_key.find), handed down
     # the same way; None finds no key, and a url model with a key_env stops before any call
     entity_key: Callable[..., Awaitable[tuple[dict, str | None]]] | None = None
     # the server's turn of a chat run on the hub runtime (evo_agents.hub.server.hub_runtime.take_turn), handed down the

@@ -58,30 +58,30 @@ KG_CONFIG = "kg.config"  # the knowledge config a project's graph is built with 
 KG_INGEST = "kg.ingest"  # a pushed run became part of the project's corpus; the target is the project, never the run
 KG_BUILD = "kg.build"  # a member queued a build; the target is the project
 KG_PRUNE = "kg.prune"  # the retention deleted artifacts of a project's older graphs; the target is "<project> keep=<n>"
-# An admin deleted old graphs and source blobs of a project that hold a secret (evo_agents.hub.server.kg_scrub); the
+# An admin deleted old graphs and source blobs of a project that hold a secret (evo_agents.hub.server.kg.repository.scrub); the
 # target counts them, "<project> artifacts=<n> blobs=<n>", never a hash or a value.
 KG_SCRUB = "kg.scrub"
 # A member took every run of a source off the hub (evo_agents.hub.server.kg): "<project> source=<id> runs=<n>".
 KG_FORGET = "kg.forget"
-# A writer dismissed an item of the review queue (evo_agents.hub.server.kg_review): "<project> item=<fingerprint>".
+# A writer dismissed an item of the review queue (evo_agents.hub.server.kg.routes.review): "<project> item=<fingerprint>".
 KG_REVIEW = "kg.review"
 # A writer took, accepted, rejected or undid a decision on the graph, or an agent proposed one
 # (evo_agents.hub.server.kg_decisions): "<project> decision=<number> action=<action>".
 KG_DECISION = "kg.decision"
-# A writer or the agent of a run changed or undid a project's KG settings (evo_agents.hub.server.kg_settings):
+# A writer or the agent of a run changed or undid a project's KG settings (evo_agents.hub.server.kg.routes.settings):
 # "<project> change=<id> kind=<set|undo>".
 KG_SETTINGS = "kg.settings"
-# A writer put a new version of the project's retrieval question set (evo_agents.hub.server.kg_eval_sets):
+# A writer put a new version of the project's retrieval question set (evo_agents.hub.server.kg.routes.eval_sets):
 # "<project> set=<name> version=<n> questions=<n>".
 KG_EVAL_SET = "kg.eval_set"
-# A writer finished uploading an archive as a source (evo_agents.hub.server.kg_uploads):
+# A writer finished uploading an archive as a source (evo_agents.hub.server.kg.routes.uploads):
 # "<project> source=<id> upload=<id> bytes=<n>", never a file name.
 KG_UPLOAD = "kg.upload"
-# A writer or the agent of a run created, changed or deleted a named graph of a project (evo_agents.hub.server.kg_graphs):
+# A writer or the agent of a run created, changed or deleted a named graph of a project (evo_agents.hub.server.kg.routes.graphs):
 # "<project> graph=<name> kind=<create|update|delete> sources=<n>".
 KG_GRAPH = "kg.graph"
 # A writer or the agent of a run created, changed, merged or dropped a draft branch of a project's graph
-# (evo_agents.hub.server.kg_branches): "<project> branch=<name> kind=<create|apply|merge|drop> ops=<n>".
+# (evo_agents.hub.server.kg.routes.branches): "<project> branch=<name> kind=<create|apply|merge|drop> ops=<n>".
 KG_BRANCH = "kg.branch"
 # Workers belong to no project; a target names the pairing or the worker by id and name, never a code or a token.
 WORKER_PAIR = "worker.pair"  # a member created a pairing code: "pairing:<id> name=<worker name>"
@@ -106,7 +106,7 @@ WORKER_POOL_TOKEN = "worker_pool.token"
 WORKER_POOL_TOKEN_REVOKE = "worker_pool.token_revoke"
 WORKER_POOL_DELETE = "worker_pool.delete"
 # A hub admin named the shared KG pool, "pool:<id> name=<n> owner=<login>", or cleared it, "pool:<id> name=<n>
-# kg_shared=off"; the hub added a project to it, "pool:<id> name=<n> project=<name>" (evo_agents.hub.server.kg_shared_pool)
+# kg_shared=off"; the hub added a project to it, "pool:<id> name=<n> project=<name>" (evo_agents.hub.server.kg.repository.shared_pool)
 WORKER_POOL_KG_SHARED = "worker_pool.kg_shared"
 # The owner or a hub admin asked the worker's daemon to update itself to nightly now, or cancelled that request:
 # "worker:<id> name=<n> owner=<login>" (evo_agents.hub.server.update_now)

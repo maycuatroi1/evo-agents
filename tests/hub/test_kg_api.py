@@ -1,4 +1,4 @@
-"""The read-only knowledge graph routes of the hub's web pages (``evo_agents.hub.server.kg_web``).
+"""The read-only knowledge graph routes of the hub's web pages (``evo_agents.hub.server.kg.routes.web``).
 
 Checked here: search, node and neighbourhood answer from the latest successful build with the build's content hash;
 a member whose grant stops at internal never receives a customer node or edge, by search, by id (404, as for a node

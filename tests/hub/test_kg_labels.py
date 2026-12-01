@@ -23,7 +23,7 @@ from evo_agents.hub import facets, tables
 from evo_agents.hub.kg.build import asked as kg_asked
 from evo_agents.hub.kg.store import labels as kg_labels
 from evo_agents.hub.server.curator.service.shift import owner_access
-from evo_agents.hub.server.kg_labels import visible_labels
+from evo_agents.hub.server.kg.repository.labels import visible_labels
 from evo_agents.kg.evaluate import HOLDOUT, split_of
 from evo_agents.kg.sync import sync_project
 from evo_agents.schema.policy import Policy

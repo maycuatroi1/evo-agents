@@ -1,9 +1,9 @@
 """The shared KG pool (plan kg-zip-to-answers, criterion a1): one pool of a member that a hub admin names
-(``worker_pools.kg_shared``, schema 0205; ``evo_agents.hub.server.kg_shared_pool_api``), whose ready nodes take the KG
+(``worker_pools.kg_shared``, schema 0205; ``evo_agents.hub.server.kg.routes.shared_pool_api``), whose ready nodes take the KG
 runs of a project fed by uploads alone when the pool of its default agent has none.
 
 A KG run is a run of a kind of ``KINDS`` with no repo: today the review runs with lens kg_questions and kg_init
-(``evo_agents.hub.server.kg_init``). The pool takes one only when the project has no repo and its creator owns the pool;
+(``evo_agents.hub.server.kg.routes.init``). The pool takes one only when the project has no repo and its creator owns the pool;
 the project of any other member never goes there, and every other run keeps the rule of the agent pools
 (``agent_placement``).
 
@@ -30,7 +30,7 @@ from evo_agents.hub import tables
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.runs.models.placement import POOL_KEY, normalized
 
-log = logging.getLogger(__name__)
+log = logging.getLogger("evo_agents.hub.server.kg_shared_pool")  # the name its log lines had before the layers
 
 KINDS = ("review",)  # the kinds of a KG run: a review with no repo (lens kg_questions or kg_init)
 

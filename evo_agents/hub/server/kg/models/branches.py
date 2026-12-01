@@ -1,4 +1,4 @@
-"""The shape of a project's draft graph branches (``evo_agents.hub.server.kg_branches``)."""
+"""The shape of a project's draft graph branches (``evo_agents.hub.server.kg.routes.branches``)."""
 
 from __future__ import annotations
 

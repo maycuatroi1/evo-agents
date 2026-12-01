@@ -1,4 +1,4 @@
-"""The cluster map routes of the knowledge graph (``evo_agents.hub.server.kg_map``) and ``evo-agents hub kg clusters``.
+"""The cluster map routes of the knowledge graph (``evo_agents.hub.server.kg.routes.map``) and ``evo-agents hub kg clusters``.
 
 Checked here: the map lists the level-1 clusters a member can see with sizes and kinds counted over their visible
 members, links between listed clusters only, and the members with their edges as indexes; a member whose grant stops

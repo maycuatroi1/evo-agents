@@ -1,4 +1,4 @@
-"""The SQL of a project's kg_init runs (``evo_agents.hub.server.kg_init`` says what they do): the rows of kg_init_runs
+"""The SQL of a project's kg_init runs (``evo_agents.hub.server.kg.routes.init`` says what they do): the rows of kg_init_runs
 with their project, the latest build, who dispatches the review run, the newest optimize run and charter, and the
 state of the review run. ``evo_agents.hub.kg.runs.init_db`` holds the rows the builds and the job share."""
 

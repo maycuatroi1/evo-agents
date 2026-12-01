@@ -1,4 +1,4 @@
-"""Turning on the entities step of a project's graph (``evo_agents.hub.server.kg_entities_setup``): what the step
+"""Turning on the entities step of a project's graph (``evo_agents.hub.server.kg.routes.entities_setup``): what the step
 reads with now, and the one transaction of a writer's click, which sets ENTITY_STRATEGY when the step is off and
 queues a build."""
 

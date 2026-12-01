@@ -513,7 +513,9 @@ async def _facts(conn: AsyncConnection, due, access: ProjectAccess, night, insid
         "proposals": {"open": proposals_total, "in_inbox": in_inbox, "listed": proposals},
     }
     found["pool"] = await _pool(conn, due)
-    from evo_agents.hub.server.kg_optimize import brief_facts  # it reads the graphs through modules that import this
+    from evo_agents.hub.server.kg.service.optimize import (
+        brief_facts,  # it reads the graphs through modules that import this
+    )
 
     optimized = await brief_facts(conn, due.project_id)
     if optimized is not None:

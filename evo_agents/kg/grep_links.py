@@ -1,6 +1,6 @@
 """What the graph links to the lines a grep matched: the lines of the note ``evo-agents kg hook post-search`` adds
 (``evo_agents.kg.post_search``), which the hub answers from the snapshot of the project's graph it holds
-(POST /v1/kg/{project}/grep-links, ``evo_agents.hub.server.kg_grep``).
+(POST /v1/kg/{project}/grep-links, ``evo_agents.hub.server.kg.routes.grep``).
 
 The hook sends the matched lines, each as (its file as (repo, path), its line number or None for the file alone, the
 matched text); ``link_lines`` reads them against a ``SnapshotView`` as one reader reads it, with that reader's

@@ -23,17 +23,18 @@ from pydantic import BaseModel, ConfigDict, Field
 from evo_agents.hub.blobs import BlobStoreUnavailable
 from evo_agents.hub.kg.build import entity_maps as maps
 from evo_agents.hub.memory import AGENT_SINK
-from evo_agents.hub.server import kg_run_access
 from evo_agents.hub.server.base.models import ProjectName
 from evo_agents.hub.server.blobs import blob_store
 from evo_agents.hub.server.errors import ErrorBody
-from evo_agents.hub.server.kg import REFUSALS, visible_nodes
+from evo_agents.hub.server.kg import visible_nodes
+from evo_agents.hub.server.kg.repository import run_access as kg_run_access
+from evo_agents.hub.server.kg.routes.push import REFUSALS
 from evo_agents.hub.server.kg.service.entity_map import keep_map
 from evo_agents.hub.server.kg.service.graph import writer_access
 from evo_agents.hub.server.security import CurrentUser
 from evo_agents.kg import entity_map
 
-log = logging.getLogger(__name__)
+log = logging.getLogger("evo_agents.hub.server.kg_entity_map")  # the name its log lines had before the layers
 
 router = APIRouter(prefix="/v1/kg", tags=["kg"], responses={401: {"model": ErrorBody}, 404: {"model": ErrorBody}})
 UNAVAILABLE = "the blob store did not answer; try again shortly"

@@ -1,4 +1,4 @@
-"""The archives a writer uploads as sources of a project's graph (``evo_agents.hub.server.kg_uploads``): the checks
+"""The archives a writer uploads as sources of a project's graph (``evo_agents.hub.server.kg.routes.uploads``): the checks
 before any byte, the parts and their sizes, and the one transaction of each call, which also talks to the blob store
 (``evo_agents.hub.blobs``) in a thread. The routes pass in the store and the hub's size limit."""
 
@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from evo_agents.hub import blobs as blob_store_module
 from evo_agents.hub.blobs import MAX_PARTS, BlobStore, BlobStoreUnavailable, archive_key, new_upload_id
-from evo_agents.hub.server import audit, kg_upload_project, project_archive
+from evo_agents.hub.server import audit, project_archive
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.kg.models.uploads import (
     SOURCE_CHARS,
@@ -26,6 +26,7 @@ from evo_agents.hub.server.kg.models.uploads import (
     KgUploadStarted,
 )
 from evo_agents.hub.server.kg.repository import uploads as repository
+from evo_agents.hub.server.kg.service import upload_project as kg_upload_project
 from evo_agents.hub.server.projects import ProjectAccess, project_access
 
 

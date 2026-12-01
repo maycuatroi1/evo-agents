@@ -1,4 +1,4 @@
-"""The entities step's requests and answers (``evo_agents.hub.server.kg_entities``): the latest requests, and keeping
+"""The entities step's requests and answers (``evo_agents.hub.server.kg.routes.entities``): the latest requests, and keeping
 a run's answers and queueing the build that reads them, in one transaction."""
 
 from __future__ import annotations

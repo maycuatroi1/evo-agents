@@ -1,4 +1,4 @@
-"""The SQL of the KG optimize loop (``evo_agents.hub.server.kg_optimize``): the rows of kg_optimize_runs with their
+"""The SQL of the KG optimize loop (``evo_agents.hub.server.kg.routes.optimize``): the rows of kg_optimize_runs with their
 project and night shift, and what a run reads of the searches, the builds, the review run and its proposals."""
 
 from __future__ import annotations

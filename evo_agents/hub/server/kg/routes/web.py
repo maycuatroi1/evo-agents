@@ -27,7 +27,7 @@ Every route needs a grant on the project, as the kg_* tools do (404 for a projec
 hub admin without a grant), and reads with the grant's max level alone (``ProjectRules.grant_label``, the label of
 the hub's one grant-only read rule, ``visible_by_grant`` in ``evo_agents.hub.access``): the web shows the member's
 own data in their browser, so no sink's clearance applies. The grant holds the member's audience as the database gives
-it at this read (``evo_agents.hub.server.kg_audience``), so the chats they are in now. Visibility itself is the tools'
+it at this read (``evo_agents.hub.server.kg.service.audience``), so the chats they are in now. Visibility itself is the tools'
 one filter (``evo_agents.hub.kg.serve.web``). A node that is missing, a node above the member's level and a node of a chat
 they are not in all answer 404; the counts by kind are of visible nodes, and the nodes and edges of ``graph`` leave out
 those of an audience the member does not hold.
@@ -46,6 +46,7 @@ from evo_agents.hub.server.errors import ErrorBody
 from evo_agents.hub.server.kg.models.web import GRAPHS_TRIED as GRAPHS_TRIED
 from evo_agents.hub.server.kg.models.web import GraphRef as GraphRef
 from evo_agents.hub.server.kg.service import web as service
+from evo_agents.hub.server.kg.service.web import no_graph, read_asked
 from evo_agents.hub.server.kg.service.web import require_reader as require_reader
 from evo_agents.hub.server.security import CurrentUser
 from evo_agents.kg.views.entities import (
@@ -195,20 +196,6 @@ class GraphShape(BaseModel):
 # Reading
 
 
-async def read_graph(request: Request, user, project: str, reader):
-    """``reader(session)`` over the project's latest successful build for ``user``, and that build; (None, None)
-    when no build succeeded yet. A ``branch`` query parameter reads that draft branch of the graph instead of main
-    (``evo_agents.hub.kg.store.branches``); 404 for one the project lacks."""
-    branch = (request.query_params.get("branch") or "").strip()
-    return await service.read_graph(request.app.state, user, project, reader, branch)
-
-
-def no_graph(project: str) -> HTTPException:
-    return HTTPException(
-        404, f"project {project} has no graph on the hub yet: push its runs with `evo-agents hub kg push`"
-    )
-
-
 def _hidden(project: str) -> HTTPException:
     return HTTPException(404, f"no node with that id is visible to you in project {project}")
 
@@ -221,7 +208,7 @@ def _text(value) -> str | None:
 async def graph_summary(request: Request, project: ProjectName, user: CurrentUser) -> GraphSummary:
     """The build the knowledge graph pages read, how many nodes of each kind the member can see in it, and the commit
     each git source the member can see read."""
-    summary, ref = await read_graph(request, user, project, WebSession.summary)
+    summary, ref = await read_asked(request, user, project, WebSession.summary)
     summary = summary or {}
     return GraphSummary(
         graph=ref,
@@ -233,7 +220,7 @@ async def graph_summary(request: Request, project: ProjectName, user: CurrentUse
 @router.get("/{project}/shape", response_model=GraphShape)
 async def graph_shape(request: Request, project: ProjectName, user: CurrentUser) -> GraphShape:
     """How many edges the member can see join each kind of node to each other, by edge type, most first."""
-    shape, ref = await read_graph(request, user, project, WebSession.shape)
+    shape, ref = await read_asked(request, user, project, WebSession.shape)
     return GraphShape(graph=ref, shape=[ShapeRow(**row) for row in shape or []])
 
 
@@ -251,10 +238,10 @@ async def search_nodes(
     ] = None,
 ) -> NodeSearch:
     """Visible nodes matching ``q``, best first, as kg_search finds them; of the named graph ``graph`` only when
-    given (``evo_agents.hub.server.kg_graphs``)."""
+    given (``evo_agents.hub.server.kg.routes.graphs``)."""
     kinds = sorted({k for k in kind or [] if k})
     scope = await service.named_scope(request.app.state.engine, user, project, graph)
-    found, ref = await read_graph(request, user, project, lambda session: session.search(q, kinds, limit, scope))
+    found, ref = await read_asked(request, user, project, lambda session: session.search(q, kinds, limit, scope))
     results = (found or {}).get("results", [])
     named = scope.name if scope is not None else None
     return NodeSearch(graph=ref, query=q, kinds=kinds, results=[KgNode(**n) for n in results], named_graph=named)
@@ -270,7 +257,7 @@ async def show_node(request: Request, project: ProjectName, node_id: NodeId, use
         except NotVisible:
             return None
 
-    data, ref = await read_graph(request, user, project, reader)
+    data, ref = await read_asked(request, user, project, reader)
     if ref is None:
         raise no_graph(project)
     if data is None:
@@ -320,7 +307,7 @@ async def show_neighbourhood(
         except NotVisible:
             return None
 
-    data, ref = await read_graph(request, user, project, reader)
+    data, ref = await read_asked(request, user, project, reader)
     if ref is None:
         raise no_graph(project)
     if data is None:
@@ -491,7 +478,7 @@ async def entity_graph(
 ) -> EntityGraph:
     """The visible entities the most documents mention and the visible relations between them; with ``code``, the
     visible code nodes they point to."""
-    data, ref = await read_graph(request, user, project, lambda session: session.entities(limit, code))
+    data, ref = await read_asked(request, user, project, lambda session: session.entities(limit, code))
     data = data or {"nodes": [], "edges": [], "total_nodes": 0, "total_edges": 0, "truncated": False}
     return EntityGraph(
         graph=ref,
@@ -520,7 +507,7 @@ async def _entity_read(request: Request, user, project: str, reader):
         except NotVisible:
             return None
 
-    data, ref = await read_graph(request, user, project, guarded)
+    data, ref = await read_asked(request, user, project, guarded)
     if ref is None:
         raise no_graph(project)
     if data is None:

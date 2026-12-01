@@ -30,9 +30,10 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
 from evo_agents.hub.kg.store.source_state import SourceState
-from evo_agents.hub.server import blobs, kg
+from evo_agents.hub.server import blobs
 from evo_agents.hub.server.base.models import ProjectName
 from evo_agents.hub.server.errors import ErrorBody, error_response
+from evo_agents.hub.server.kg.routes import push as kg
 from evo_agents.hub.server.kg.service import worker as service
 from evo_agents.hub.server.security import CurrentUser, Principal
 

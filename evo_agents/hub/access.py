@@ -15,7 +15,7 @@ the hub's one grant-only rule: the memory pages apply ``visible_by_grant``, and 
 graph with ``grant_label`` as the ceiling, the same label ``ceiling`` meets with a sink's clearance.
 
 A knowledge graph's label also has an audience (``evo_agents.schema.policy``). The reader's, which the hub computes from
-the database at each read (``evo_agents.hub.server.kg_audience``), goes into the grant's label; a sink's clearance
+the database at each read (``evo_agents.hub.server.kg.service.audience``), goes into the grant's label; a sink's clearance
 holds the highest audience, so the meet keeps the reader's, and a push may carry items with an audience.
 
 All of them fail closed. When reading, a level or location the ladder lacks counts as the highest, a label that cannot

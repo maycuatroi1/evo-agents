@@ -8,7 +8,7 @@ project's night shift (``impact_as_owner``), from the snapshot of the hub's tabl
 
 ``unknown_paths`` says, of each path, why the graph cannot tell what editing it reaches, which ``tiers.tier_of`` makes
 at least tier 1: a path it has no file for; one the latest successful measure of the graph's health
-(``evo_agents.hub.server.kg_health``, its sources' ``off``) found missing from the graph, older in it than on the
+(``evo_agents.hub.server.kg.routes.health``, its sources' ``off``) found missing from the graph, older in it than on the
 default branch, or deleted from that branch, or a path of a source whose list of those the measure cut; and every path
 while the graph of a project that has one cannot be read. A project without a graph on the hub gets none of these: its
 tier stays what its kind and its paths give, as before the graph.
@@ -146,7 +146,7 @@ async def impact_as_owner(
         return None
     from evo_agents.hub.kg.serve import snapshots as kg_snapshots
     from evo_agents.hub.server import kg
-    from evo_agents.hub.server.kg_health import owner_access, snapshot_of
+    from evo_agents.hub.server.kg.service.health import owner_access, snapshot_of
 
     async with engine.begin() as conn:
         row = await store.graph_owner(conn, project_id, owner_id)

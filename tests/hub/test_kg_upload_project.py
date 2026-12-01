@@ -30,7 +30,7 @@ from evo_agents.hub.cli.kg import upload as kg_upload_cli
 from evo_agents.hub.client import HubError
 from evo_agents.hub.kg.client import routes as kg_routes
 from evo_agents.hub.kg.protocol import config_problems
-from evo_agents.hub.server import kg_upload_project
+from evo_agents.hub.server.kg.service import upload_project as kg_upload_project
 from evo_agents.schema.policy import DEFAULT_LEVELS, DEFAULT_LOCATIONS
 from tests.hub import live
 from tests.hub.test_kg import PROJECT, InProcessHub, query, run_jobs

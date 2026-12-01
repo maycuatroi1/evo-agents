@@ -24,12 +24,12 @@ from evo_agents.hub.kg.build import entity_relay as relay
 from evo_agents.hub.server.base.models import ProjectName
 from evo_agents.hub.server.blobs import blob_store, fetch_bytes
 from evo_agents.hub.server.errors import ErrorBody
-from evo_agents.hub.server.kg import REFUSALS
+from evo_agents.hub.server.kg.routes.push import REFUSALS
 from evo_agents.hub.server.kg.service.entities import keep_answers, latest_requests
 from evo_agents.hub.server.kg.service.graph import writer_access
 from evo_agents.hub.server.security import CurrentUser
 
-log = logging.getLogger(__name__)
+log = logging.getLogger("evo_agents.hub.server.kg_entities")  # the name its log lines had before the layers
 
 router = APIRouter(prefix="/v1/kg", tags=["kg"], responses={401: {"model": ErrorBody}, 404: {"model": ErrorBody}})
 UNAVAILABLE = "the blob store did not answer; try again shortly"

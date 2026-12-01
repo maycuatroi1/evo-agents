@@ -8,19 +8,19 @@ kg_configs (0006) the knowledge config the build reads, kg_pending_runs (0006) t
 kg_builds (0006, 0008) each build with its artifact
 (``evo_agents.hub.server.kg``, ``evo_agents.hub.kg.build.build``). kg_builds.coverage, kg_source_files and kg_health (0055)
 say how healthy the graph is over time: what each build covers, the files each git source holds in the latest
-build, and each measure of the graph against the default branches on the forge (``evo_agents.hub.server.kg_health``).
+build, and each measure of the graph against the default branches on the forge (``evo_agents.hub.server.kg.routes.health``).
 kg_review_dismissals (0141) holds the items of the review queue writers dismissed (``evo_agents.kg.review``); 0199 lets
 a dismissal name the seventh rule, conflicting_claim, and 0249 the five rules of the ontology.
 kg_decisions and kg_decision_events (0142) hold the decisions writers took on the graph and the proposals agents made,
 with each step of their history (``evo_agents.hub.kg.sources.decisions``). kg_query_labels (0178) holds each kg_search of a
 session or a run with what the agent opened after it, under the label of the session or the run
 (``evo_agents.hub.kg.store.labels``), as ``tables.kg_query_labels``. kg_eval_sets (0179) holds each version of a project's
-retrieval question set (``evo_agents.hub.server.kg_eval_sets``), as ``tables.kg_eval_sets``. kg_optimize_runs (0182)
-holds each run of the KG optimize loop (``evo_agents.hub.server.kg_optimize``), as ``tables.kg_optimize_runs``.
+retrieval question set (``evo_agents.hub.server.kg.routes.eval_sets``), as ``tables.kg_eval_sets``. kg_optimize_runs (0182)
+holds each run of the KG optimize loop (``evo_agents.hub.server.kg.routes.optimize``), as ``tables.kg_optimize_runs``.
 kg_uploads (0200) holds each archive a writer sends as a source with ``hub kg upload``
-(``evo_agents.hub.server.kg_uploads``), as ``tables.kg_uploads``. kg_answer_jobs and kg_answers (0207) hold each
+(``evo_agents.hub.server.kg.routes.uploads``), as ``tables.kg_uploads``. kg_answer_jobs and kg_answers (0207) hold each
 file of questions sent with ``hub kg answer`` and each of its questions with the agent's answer
-(``evo_agents.hub.server.kg_answers``), as ``tables.kg_answer_jobs`` and ``tables.kg_answers``.
+(``evo_agents.hub.server.kg.routes.answers``), as ``tables.kg_answer_jobs`` and ``tables.kg_answers``.
 """
 
 from __future__ import annotations
@@ -210,7 +210,7 @@ def _health_tables(metadata: MetaData) -> tuple[Table, Table]:
 
 def review_dismissals(metadata: MetaData) -> Table:
     """kg_review_dismissals (0141), added to ``metadata``: the items of a project's review queue a writer dismissed,
-    by fingerprint (``evo_agents.hub.server.kg_review``)."""
+    by fingerprint (``evo_agents.hub.server.kg.routes.review``)."""
     return Table(
         "kg_review_dismissals",
         metadata,
@@ -482,7 +482,7 @@ INIT_VIAS = ("first_build", "profile", "manual")  # what asked for a kg_init run
 
 def optimize_runs(metadata: MetaData) -> Table:
     """kg_optimize_runs (0182), added to ``metadata``: each run of the KG optimize loop of a project
-    (``evo_agents.hub.server.kg_optimize``), by night or asked for, its state, the review run of the agent it queued,
+    (``evo_agents.hub.server.kg.routes.optimize``), by night or asked for, its state, the review run of the agent it queued,
     the builds measured before and after, the weight of the asked column it left in effect, what it measured and
     decided (``body``), and its report. One run a project is in flight at a time, one a night."""
     name = "kg_optimize_runs"
@@ -521,7 +521,7 @@ def optimize_runs(metadata: MetaData) -> Table:
 
 
 def init_runs(metadata: MetaData) -> Table:
-    """kg_init_runs (0197), added to ``metadata``: each kg_init run of a project (``evo_agents.hub.server.kg_init``): the
+    """kg_init_runs (0197), added to ``metadata``: each kg_init run of a project (``evo_agents.hub.server.kg.routes.init``): the
     Curator configures the graph from its data profile. What asked for it (``via``: its first build, a profile that
     changed a lot, a call), the reasons, the build and the profile it was given, the review run of the agent it queued
     (lens kg_init), what it was shown and decided (``body``), its report; the review run that wrote its starter
@@ -570,7 +570,7 @@ ENTITY_MAP_VIAS = ("first_build", "stale", "manual")  # what asked for an entity
 
 def entity_map_runs(metadata: MetaData) -> Table:
     """kg_entity_map_runs (0212), added to ``metadata``: each run that maps a project's entities to its code
-    (``evo_agents.hub.server.kg_entity_map_run``, lens kg_entity_map). What asked for it (``via``: the first build under
+    (``evo_agents.hub.server.kg.routes.entity_map_run``, lens kg_entity_map). What asked for it (``via``: the first build under
     strategy entity-graph-agent, citations gone stale, a call), the reasons, the build it read, the review run of the
     agent it queued, the maps that run posted, the revision of each item the run's sink read when it was queued
     (``revs``, what the next run's ``changed`` compares with), and what it was shown (``body``). One run a project is
@@ -612,10 +612,10 @@ UPLOAD_STATES = ("uploading", "extracting", "extracted", "failed")  # of an arch
 
 def uploads(metadata: MetaData) -> Table:
     """kg_uploads (0200), added to ``metadata``: each archive a writer sends as a source of a project's graph
-    (``evo_agents.hub.server.kg_uploads``), by S3 multipart upload to ``object_key``. Its source, label (by names),
+    (``evo_agents.hub.server.kg.routes.uploads``), by S3 multipart upload to ``object_key``. Its source, label (by names),
     sender, name, size, SHA-256 and part size, the store's multipart id while parts come, its state, what reading it
     found (``report``), the build that follows, and when the hub told how the flow after it ended (``told_at``, 0206,
-    ``evo_agents.hub.server.kg_pipeline``). One upload of the same archive by the same sender to the same source is in
+    ``evo_agents.hub.server.kg.routes.pipeline``). One upload of the same archive by the same sender to the same source is in
     flight at a time, so a second call resumes the first."""
     name = "kg_uploads"
     table = Table(
@@ -666,7 +666,7 @@ ANSWER_STATES = ("running", "done", "failed")  # of an answer job of `hub kg ans
 
 def answer_tables(metadata: MetaData) -> tuple[Table, Table]:
     """(kg_answer_jobs, kg_answers) (0207), added to ``metadata``: each file of questions a writer sends with ``hub kg
-    answer`` (``evo_agents.hub.server.kg_answers``), with the digest a second send finds it by, its batch size, the run
+    answer`` (``evo_agents.hub.server.kg.routes.answers``), with the digest a second send finds it by, its batch size, the run
     asking its current batch and its state; and each question of a job at its position, with its id, the run that asked
     it and the agent's answer and evidence, or the error it ended with."""
     jobs_name, name = "kg_answer_jobs", "kg_answers"

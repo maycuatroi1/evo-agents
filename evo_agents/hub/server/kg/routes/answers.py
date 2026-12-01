@@ -24,12 +24,10 @@ Logs and audit rows name the project, the job and the runs, and count; never a q
 
 from __future__ import annotations
 
-from datetime import datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Query, Request
 from fastapi import Path as PathParam
-from sqlalchemy.ext.asyncio import AsyncEngine
 
 from evo_agents.hub.server.base.models import ProjectName
 from evo_agents.hub.server.errors import ErrorBody
@@ -118,11 +116,3 @@ async def stop(request: Request, project: ProjectName, job_id: JobId, user: Curr
     """Stop a running job: its run is cancelled (a queued one at once, a held one by its worker), its questions without
     an answer get the error that it was stopped, and it ends failed. The same file sent again asks them again."""
     return await service.stop(request.app.state.engine, user, project, job_id)
-
-
-async def advance(engine: AsyncEngine, *, now: datetime | None = None) -> dict:
-    """One pass over the running answer jobs, each in a transaction of its own: how many ended in each outcome
-    (asking, queued, waiting, done, failed)."""
-    from evo_agents.hub.server.kg_init import asker_of, queue_repoless
-
-    return await service.advance(engine, now=now, asker_of=asker_of, queue_repoless=queue_repoless)

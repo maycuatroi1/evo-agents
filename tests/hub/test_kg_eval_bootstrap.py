@@ -12,7 +12,7 @@ import pytest
 pytest.importorskip("sqlalchemy")
 
 from evo_agents.hub.kg.runs import eval_starter as starter
-from evo_agents.hub.server import kg_eval_sets
+from evo_agents.hub.server.kg.routes import eval_sets as kg_eval_sets
 from evo_agents.kg.evaluate import QuestionSet, parse_set
 from tests.kg import built
 from tests.kg.projects import commit, make_project, write

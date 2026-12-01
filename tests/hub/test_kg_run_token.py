@@ -1,4 +1,4 @@
-"""The token of a KG run (``evo_agents.hub.server.kg_run_access``).
+"""The token of a KG run (``evo_agents.hub.server.kg.repository.run_access``).
 
 A KG run (the review run of lens kg_init or kg_questions of a kg_init run, or the run of a batch of an answer job) is a
 run of the Curator, so it never runs as its owner; its worker's ask for leases gets a token of its own, named
@@ -29,9 +29,9 @@ from evo_agents.hub.cli import base as cli_base
 from evo_agents.hub.cli.kg import init as kg_init_cli
 from evo_agents.hub.client import env_credentials
 from evo_agents.hub.kg.eval.health import AGENT_SINK
-from evo_agents.hub.server import kg_run_access
 from evo_agents.hub.server.app import create_app
 from evo_agents.hub.server.credentials.models.sealing import KEY_BYTES
+from evo_agents.hub.server.kg.repository import run_access as kg_run_access
 from tests.hub.live import bearer, sql
 from tests.hub.test_credentials_api import leased
 from tests.hub.test_curator import PROJECT, night, set_run  # noqa: F401 (night is a fixture)

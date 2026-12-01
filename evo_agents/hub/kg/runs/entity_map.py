@@ -1,5 +1,5 @@
 """The run that maps a project's entities to its code (plan kg-entities-to-code, criterion a3), without the database.
-``evo_agents.hub.server.kg_entity_map_run`` holds the rows, the routes and the job that moves the runs on.
+``evo_agents.hub.server.kg.routes.entity_map_run`` holds the rows, the routes and the job that moves the runs on.
 
 A project whose strategy is entity-graph-agent gets its entities from the maps an agent posts
 (``evo_agents.kg.entity_map``). The hub queues a review run with lens ``kg_entity_map`` on the project's default agent

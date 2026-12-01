@@ -2,7 +2,7 @@
 
 ``answer --project P --questions Q.jsonl [--out answers.jsonl] [--batch N]`` reads one JSON object a line, each with
 ``id`` and ``question`` (at most 5,000), and sends them to the hub (POST /v1/kg/{project}/answers, the writer role,
-``evo_agents.hub.server.kg_answers``), which asks them in batches of N (50 by default), each batch a Claude Code run
+``evo_agents.hub.server.kg.routes.answers``), which asks them in batches of N (50 by default), each batch a Claude Code run
 on the project's KG pool that reads the graph with the kg_* tools. It then follows the job every POLL_SECONDS,
 printing a line each time its counts change and the page that shows it, and once it ends writes ``--out`` in the
 file's order: each line ``id``, ``question``, ``answer``, ``evidence``, ``model``, ``input_tokens``, ``output_tokens``,

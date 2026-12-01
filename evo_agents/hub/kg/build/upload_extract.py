@@ -1,7 +1,7 @@
 """The worker's reading of each uploaded archive (``hub kg upload``) into the items of its source: the job
 ``hub.extract_uploads``, every minute, one pass at a time.
 
-An upload the hub took in full waits in state ``extracting`` (``evo_agents.hub.server.kg_uploads``). The pass takes
+An upload the hub took in full waits in state ``extracting`` (``evo_agents.hub.server.kg.routes.uploads``). The pass takes
 each, oldest first:
 
 1. it reads the archive from the blob store into a temporary file under the hub's data directory, its SHA-256

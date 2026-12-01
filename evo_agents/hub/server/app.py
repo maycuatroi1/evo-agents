@@ -56,8 +56,8 @@ from evo_agents.hub.server.forge.client.github_app import GitHubApp
 from evo_agents.hub.server.gateway.service import sync as gateway_sync
 from evo_agents.hub.server.hub_runtime import take_turn as hub_turn  # noqa: F401
 from evo_agents.hub.server.hub_settings import FeatureGate
+from evo_agents.hub.server.kg.repository.entity_key import find as entity_key  # noqa: F401
 from evo_agents.hub.server.kg.service import held_reads
-from evo_agents.hub.server.kg_entity_key import find as entity_key  # noqa: F401
 
 # The hub worker runs the tick of a project's Loop, the release pass and the upkeep of agents' memories, but
 # evo_agents.hub.worker imports no server module beyond its job list (docs/structure.md, section Package boundaries):

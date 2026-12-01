@@ -119,14 +119,14 @@ LENSES: dict[str, str] = {
     "and the retrieval eval's score",
     "kg_init": "how a project's knowledge graph is configured: its data profile, what its build covered, the "
     "strategies, and what the starter questions score; the strategy, KG settings and sources that fit the data. "
-    "Asked for by a kg_init run (evo_agents.hub.server.kg_init), never a night's turn",
+    "Asked for by a kg_init run (evo_agents.hub.server.kg.routes.init), never a night's turn",
     "kg_questions": "the starter questions of a project whose data has no commit history: read its documents through "
     "the kg_* tools and write retrieval questions each answered by a file or a node of the graph. Asked for by a "
-    "kg_init run before it measures (evo_agents.hub.server.kg_questions), never a night's turn",
+    "kg_init run before it measures (evo_agents.hub.server.kg.routes.questions), never a night's turn",
     "kg_entity_map": "the entity map of a project whose strategy is entity-graph-agent: read its documents, plans and "
     "code through the kg_* tools or the checkout, name the concepts, components and features they speak of and link "
     "each to the directories, files or symbols that implement it, then post the map. Asked for by an entity map run "
-    "(evo_agents.hub.server.kg_entity_map_run), never a night's turn",
+    "(evo_agents.hub.server.kg.routes.entity_map_run), never a night's turn",
 }
 WHOLE_RUN_LENSES = ("kg_entity_map",)  # lenses whose run works to its cap, not stopping well before it
 # lenses a run or a project's systems ask for, not in the nights' turns

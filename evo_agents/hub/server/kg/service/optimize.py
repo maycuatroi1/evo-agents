@@ -1,4 +1,4 @@
-"""The KG optimize loop of a project (``evo_agents.hub.server.kg_optimize`` says what it does): the measure of the
+"""The KG optimize loop of a project (``evo_agents.hub.server.kg.routes.optimize`` says what it does): the measure of the
 graph, the phases ``advance`` moves a run through, the morning brief's facts, and starting and listing the runs. Each
 phase and each request opens its own transactions with UnitOfWork; the queries are ``kg.repository.optimize``'s."""
 
@@ -44,9 +44,9 @@ from evo_agents.hub.server.kg.models.optimize import (
     shown,
 )
 from evo_agents.hub.server.kg.repository import optimize as repo
+from evo_agents.hub.server.kg.service.audience import agent_audience
 from evo_agents.hub.server.kg.service.eval_sets import latest_set
 from evo_agents.hub.server.kg.service.health import measure_review, owner_reads, snapshot_of
-from evo_agents.hub.server.kg_audience import agent_audience
 from evo_agents.hub.server.projects import project_access
 from evo_agents.hub.server.security import Principal, holds
 from evo_agents.hub.tables_kg import OPTIMIZE_ACTIVE

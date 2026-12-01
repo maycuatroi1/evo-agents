@@ -4,7 +4,7 @@ it (``evo_agents.hub.facets.QueryLabel``), in kg_query_labels (schema 0178).
 ``replace`` writes the labels of one facet in the transaction that writes the facet (``evo_agents.hub.facet_job``),
 in place of those the facet made before, so a facet made again leaves one row per search. Each row carries the
 sensitivity label of its session (the label its transcripts came with), or of its run (the label of the run's plan,
-else the project's default label); the readers (``evo_agents.hub.server.kg_labels``) show a row only through a sink
+else the project's default label); the readers (``evo_agents.hub.server.kg.repository.labels``) show a row only through a sink
 whose clearance reads that label. Not the facet's body: a search's query and the files it named stay under the label.
 
 ``push_grep_after`` pushes the night's signal SIGNAL_KEY, the share of the chains of lookups a grep followed right

@@ -1,4 +1,4 @@
-"""The one click of the Entities view's empty state (``evo_agents.hub.server.kg_entities_setup``): a reader sees why
+"""The one click of the Entities view's empty state (``evo_agents.hub.server.kg.routes.entities_setup``): a reader sees why
 the graph has no entities, a writer turns the step on and queues a build, and a sink the knowledge config lacks stops
 the click before anything changes."""
 

@@ -133,9 +133,9 @@ if pg.DSN:
 
     from evo_agents.hub import tables
     from evo_agents.hub.kg.runs import init as init_model
-    from evo_agents.hub.server import kg_init
-    from evo_agents.hub.server import kg_questions as server
     from evo_agents.hub.server.collect import review_prompt
+    from evo_agents.hub.server.kg.routes import questions as server
+    from evo_agents.hub.server.kg.service import passes as kg_passes
     from tests.hub.live import sql
     from tests.hub.test_curator import PROJECT, night, set_run  # noqa: F401 (night is a fixture)
     from tests.hub.test_kg_init import INIT, init_row, profile, starter, with_profile
@@ -158,7 +158,7 @@ async def reads_nothing(engine, row, blobs, data_dir):
 
 def advanced(world, count=reads, now=None) -> dict:
     engine = world.client.app.state.engine
-    return world.client.portal.call(partial(kg_init.advance, engine, measure=starter, count=count, now=now))
+    return world.client.portal.call(partial(kg_passes.advance_init, engine, measure=starter, count=count, now=now))
 
 
 def started(world) -> int:

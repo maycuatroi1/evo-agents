@@ -3,7 +3,7 @@
 ``entity-map --project P`` lists the project's entity map runs, newest first, with the one in flight (GET
 /v1/kg/{project}/entity-map/runs). ``--run`` asks the hub for a run now (POST .../entity-map/run, the writer role): a
 review run with lens kg_entity_map on the project's default agent pool, under the charter's review cost cap
-(``evo_agents.hub.server.kg_entity_map_run``); asked again while one is in flight, the hub answers with that run.
+(``evo_agents.hub.server.kg.routes.entity_map_run``); asked again while one is in flight, the hub answers with that run.
 
 What the agent of that run calls: ``--outline`` prints the structure of the project as the run's sink reads the latest
 graph (the repos and directories with their files and symbols, the clusters that hold code, the entities, the

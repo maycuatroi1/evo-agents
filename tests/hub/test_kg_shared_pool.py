@@ -22,7 +22,7 @@ if not pg.DSN:
 from sqlalchemy import func, select, update
 
 from evo_agents.hub import runs, tables
-from evo_agents.hub.server import kg_init
+from evo_agents.hub.server.kg.service import passes as kg_passes
 from tests.hub.live import sql
 from tests.hub.test_curator import OWNER, PROJECT, night  # noqa: F401 (night is a fixture)
 from tests.hub.test_kg_init import init_row, profile, starter, with_profile
@@ -83,7 +83,7 @@ def uploads_only(world, *, creator: str = OWNER) -> None:
 
 def advanced(world) -> dict:
     engine = world.client.app.state.engine
-    return world.client.portal.call(partial(kg_init.advance, engine, measure=starter))
+    return world.client.portal.call(partial(kg_passes.advance_init, engine, measure=starter))
 
 
 def asked(world) -> dict:

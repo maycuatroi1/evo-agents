@@ -70,7 +70,7 @@ class Held:
 
 async def load(engine: AsyncEngine, project_id: int) -> Held | None:
     """The snapshot of the project's main branch read from the tables now, not kept: for a job that reads the graph
-    once (``evo_agents.hub.server.kg_health``); None before its first build kept a graph. The rows are read on a
+    once (``evo_agents.hub.server.kg.routes.health``); None before its first build kept a graph. The rows are read on a
     connection of their own, in one of the process's ``READS`` slots, and it goes back to the pool before the snapshot
     is made of them: making it takes minutes on a large graph, and a connection held meanwhile, idle in its
     transaction, is one the workers' heartbeats and claims wait for."""

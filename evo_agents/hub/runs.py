@@ -227,7 +227,7 @@ CLONES_CHECKOUTS = "clones_checkouts"
 AUTONOMY = "autonomy"
 AUTONOMY_RUNTIME = "claude-code"
 # a daemon whose review run works with no repo: the KG init of a project that has none, one fed by uploads alone
-# (evo_agents.hub.server.kg_init); the hub queues it only on such a worker and hands it to no other
+# (evo_agents.hub.server.kg.routes.init); the hub queues it only on such a worker and hands it to no other
 REPOLESS_REVIEW = "repoless_review"
 # a daemon whose probe run builds both arms at the change's commits when the change's diff no longer comes off the tip
 # (plan probes-measure-both-arms, evo_agents.worker.runner.probe): the hub hands a probe run to no other, since an older

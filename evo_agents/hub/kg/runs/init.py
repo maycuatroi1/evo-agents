@@ -1,5 +1,5 @@
 """The kg_init run of a project on the hub, without the database (plan kg-data-profile-curator, criterion a5): when
-one is asked for, what the Curator reads, and the report. ``evo_agents.hub.server.kg_init`` holds the routes and the
+one is asked for, what the Curator reads, and the report. ``evo_agents.hub.server.kg.routes.init`` holds the routes and the
 phases; ``evo_agents.kg.init_run`` holds what the hub and a machine share (the profile's change, the prompt, the decision).
 
 A run is asked for by:

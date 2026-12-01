@@ -1,4 +1,4 @@
-"""The web's way to send a part of an archive (``evo_agents.hub.server.kg_upload_relay``): the check that the sender
+"""The web's way to send a part of an archive (``evo_agents.hub.server.kg.routes.upload_relay``): the check that the sender
 may send that part, in a transaction of its own before the body is read, and the hand-off of the received part to
 the blob store as that part of the multipart upload."""
 

@@ -1,4 +1,4 @@
-"""A project's KG settings (``evo_agents.hub.server.kg_settings``): who may change them, the transaction of a change or
+"""A project's KG settings (``evo_agents.hub.server.kg.routes.settings``): who may change them, the transaction of a change or
 an undo with its audit row, and what a measure of a candidate reads before it asks the graph."""
 
 from __future__ import annotations
@@ -20,10 +20,10 @@ from evo_agents.hub.server.kg.models.settings import (
 )
 from evo_agents.hub.server.kg.repository import settings as repository
 from evo_agents.hub.server.kg.repository.graph import built_graphs
+from evo_agents.hub.server.kg.service.audience import reader_audience
 from evo_agents.hub.server.kg.service.eval_sets import latest_set
 from evo_agents.hub.server.kg.service.graph import member
 from evo_agents.hub.server.kg.service.web import require_reader
-from evo_agents.hub.server.kg_audience import reader_audience
 from evo_agents.hub.server.projects import ProjectAccess, project_access
 from evo_agents.hub.server.security import holds
 from evo_agents.kg import settings as kg_settings

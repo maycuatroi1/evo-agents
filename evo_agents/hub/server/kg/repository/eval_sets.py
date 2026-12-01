@@ -1,4 +1,4 @@
-"""The SQL of a project's retrieval question sets (``evo_agents.hub.server.kg_eval_sets``, and the starter questions of
+"""The SQL of a project's retrieval question sets (``evo_agents.hub.server.kg.routes.eval_sets``, and the starter questions of
 ``evo_agents.hub.server.kg.service.questions``): the latest version, the project's lock, a new version."""
 
 from __future__ import annotations

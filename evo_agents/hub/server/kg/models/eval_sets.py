@@ -1,4 +1,4 @@
-"""The shapes and limits of a project's retrieval question set (``evo_agents.hub.server.kg_eval_sets``)."""
+"""The shapes and limits of a project's retrieval question set (``evo_agents.hub.server.kg.routes.eval_sets``)."""
 
 from __future__ import annotations
 

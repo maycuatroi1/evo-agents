@@ -1,4 +1,4 @@
-"""The graph routes of the worker on duty for a project's night shift (``evo_agents.hub.server.kg_worker``): whether
+"""The graph routes of the worker on duty for a project's night shift (``evo_agents.hub.server.kg.routes.worker``): whether
 the worker whose token made a request is on duty, and what its sync reads of the runs the hub holds."""
 
 from __future__ import annotations

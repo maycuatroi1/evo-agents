@@ -20,7 +20,7 @@ kg_optimize_runs, which the job curator.collect moves on each minute (``advance`
   first measure succeeded (or AFTER_WAIT passed) the graph is measured again. The loop undoes nothing: a holdout worse
   than before beyond the eval's noise is listed in ``regressions``, and ``handover`` (before and after, the weight and
   the mode in effect with the values to go back to, the decisions, the pull requests) is what the project's next
-  kg_init run reads (``evo_agents.hub.server.kg_init``): the Curator decides keep or revert.
+  kg_init run reads (``evo_agents.hub.server.kg.routes.init``): the Curator decides keep or revert.
 - At the end, ``done`` or ``failed`` (``reverted`` is of runs before kg_init), the owner of the night shift (and whoever asked) gets the report as
   a notification (notice kg_optimize), and the next morning brief has it.
 
@@ -30,19 +30,13 @@ returns the first.
 
 from __future__ import annotations
 
-from datetime import datetime
-from pathlib import Path
-from types import SimpleNamespace
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query, Request
-from sqlalchemy.ext.asyncio import AsyncEngine
 
-from evo_agents.hub.jobs import JobQueue
-from evo_agents.hub.kg.serve import snapshots as kg_snapshots
 from evo_agents.hub.server.base.models import ProjectName
 from evo_agents.hub.server.errors import ErrorBody
-from evo_agents.hub.server.kg.models.optimize import LOOP, MAX_DECISIONS, MAX_LISTED, OptimizeRun, OptimizeRuns
+from evo_agents.hub.server.kg.models.optimize import MAX_LISTED, OptimizeRun, OptimizeRuns
 from evo_agents.hub.server.kg.service import optimize as service
 from evo_agents.hub.server.kg.service.optimize import (  # noqa: F401 (collect, brief and the tests read them here)
     Measure,
@@ -53,54 +47,9 @@ from evo_agents.hub.server.kg.service.optimize import (  # noqa: F401 (collect, 
     of_agent_run,
     with_lens,
 )
-from evo_agents.hub.server.security import MACHINE, CurrentUser, Principal
+from evo_agents.hub.server.security import CurrentUser
 
 router = APIRouter(prefix="/v1/kg", tags=["kg"], responses={401: {"model": ErrorBody}})
-
-
-# The fixes of the review queue
-
-
-def _shim(engine: AsyncEngine, blobs, data_dir: Path):
-    """What the routes of the review queue read of the request, ``app.state`` and an empty query (no ``branch``: the
-    main graph), for the job."""
-    state = SimpleNamespace(
-        engine=engine,
-        blobs=blobs,
-        jobs=JobQueue.in_transaction(),
-        kg_snapshots=kg_snapshots.SnapshotCoordinator(engine),
-    )
-    return SimpleNamespace(app=SimpleNamespace(state=state), query_params={})
-
-
-def _owner(ctx) -> Principal:
-    return Principal(user_id=ctx.owner_id, login=ctx.owner, admin=False, token_id=None, kind=MACHINE, token_hash="")  # type: ignore[arg-type]
-
-
-async def _apply(engine: AsyncEngine, ctx, blobs, data_dir: Path, body: dict) -> None:
-    """Apply the fixes of the open review items as decisions through POST /v1/kg/{project}/review/apply, as the owner
-    of the night shift; what was decided in ``body["decisions"]``."""
-    from evo_agents.hub.server.kg_review import ApplyBody, apply_review
-
-    if ctx.owner_id is None:
-        body["decisions"] = {"numbers": [], "why": "the project has no night shift owner to decide as"}
-        return
-    request = _shim(engine, blobs, data_dir)
-    asked = ApplyBody(origin=LOOP, run_id=ctx.agent_run_id, max_decisions=MAX_DECISIONS)
-    try:
-        found = await apply_review(request, ctx.project, asked, _owner(ctx))
-    except HTTPException as exc:
-        body["decisions"] = {"numbers": [], "why": f"not applied: {exc.detail}"}
-        return
-    numbers = [d.number for item in found.items for d in item.decisions if d.number is not None]
-    body["decisions"] = {"numbers": numbers, "rev": found.rev, "left": found.left, "why": "the review queue's fixes"}
-
-
-async def advance(
-    engine: AsyncEngine, *, blobs=None, data_dir=None, now: datetime | None = None, measure: Measure | None = None
-) -> dict:
-    """Move each KG optimize run in flight one phase on (see the module), each on its own; how many did what."""
-    return await service.advance(engine, apply=_apply, blobs=blobs, data_dir=data_dir, now=now, measure=measure)
 
 
 # The routes

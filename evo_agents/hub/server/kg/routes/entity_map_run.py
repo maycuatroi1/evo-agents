@@ -18,17 +18,13 @@ Logs name the project and the runs, and count; never an item, a path or an entit
 
 from __future__ import annotations
 
-from datetime import datetime
-from pathlib import Path
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Query, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
-from sqlalchemy.ext.asyncio import AsyncEngine
 
 from evo_agents.hub.kg.runs import entity_map as model
-from evo_agents.hub.server import kg_questions
 from evo_agents.hub.server.base.models import ProjectName
 from evo_agents.hub.server.errors import ErrorBody
 from evo_agents.hub.server.kg.models.entity_map_run import (  # noqa: F401 (read from here)
@@ -42,26 +38,6 @@ from evo_agents.hub.server.kg.service.entity_map_run import listing, start  # no
 from evo_agents.hub.server.security import CurrentUser
 
 router = APIRouter(prefix="/v1/kg", tags=["kg"], responses={401: {"model": ErrorBody}})
-
-
-# The job
-
-
-async def count_readable(engine: AsyncEngine, row, blobs, data_dir: Path | None, before: dict | None) -> dict:
-    """What the agents' sink of ``row``'s owner reads of the project's latest graph: {"sink", "readable", "revs"}, or
-    {"why": ...}."""
-
-    def read(store, ceiling) -> dict:
-        found, revs = model.readable(store, ceiling, before)
-        return {"readable": found.to_json(), "revs": revs}
-
-    return await kg_questions._read_graph(engine, row, blobs, data_dir, read)
-
-
-async def advance(engine: AsyncEngine, *, blobs=None, data_dir=None, now: datetime | None = None, count=None) -> dict:
-    """Move each entity map run in flight one phase on (see the module), each on its own; how many did what.
-    ``count`` stands for the read of the graph (``count_readable``)."""
-    return await service.advance(engine, count=count or count_readable, blobs=blobs, data_dir=data_dir, now=now)
 
 
 # The routes

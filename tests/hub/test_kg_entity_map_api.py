@@ -1,4 +1,4 @@
-"""The route of an entity map on the hub (``evo_agents.hub.server.kg_entity_map``): only the agent of a run with the
+"""The route of an entity map on the hub (``evo_agents.hub.server.kg.routes.entity_map``): only the agent of a run with the
 writer role posts one, the hub checks each entry against its latest build through the run's sink, rejects what cites
 a node missing or above that sink's clearance with a reason and keeps the rest as a blob, and the build of strategy
 entity-graph-agent reads every map kept."""
@@ -17,7 +17,8 @@ from sqlalchemy import select, update
 from evo_agents.hub import tables
 from evo_agents.hub.blobs import blob_key
 from evo_agents.hub.kg.build import entity_maps as maps
-from evo_agents.hub.server import kg_run_access, security
+from evo_agents.hub.server import security
+from evo_agents.hub.server.kg.repository import run_access as kg_run_access
 from evo_agents.hub.server.security import RUN, Principal
 from evo_agents.kg import entity_map
 from tests.hub.live import sql

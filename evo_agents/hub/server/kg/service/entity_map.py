@@ -1,4 +1,4 @@
-"""Keeping the entity map a run posts (``evo_agents.hub.server.kg_entity_map``) and queueing the build that reads
+"""Keeping the entity map a run posts (``evo_agents.hub.server.kg.routes.entity_map``) and queueing the build that reads
 it, in one transaction."""
 
 from __future__ import annotations

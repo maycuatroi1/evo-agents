@@ -1,4 +1,4 @@
-"""The shapes and limits of a project's review queue (``evo_agents.hub.server.kg_review``): the items and their
+"""The shapes and limits of a project's review queue (``evo_agents.hub.server.kg.routes.review``): the items and their
 dismissals, and what a call to apply their fixes asks and answers."""
 
 from __future__ import annotations

@@ -79,7 +79,7 @@ async def read(conn: AsyncConnection, project_id: int, project: str, knowledge: 
 
 async def asked_weight(conn: AsyncConnection, project_id: int) -> float | None:
     """The weight of an asked match the project's newest KG optimize run that set one left in effect, unless it was
-    reverted or failed (kg_optimize_runs, ``evo_agents.hub.server.kg_optimize``); None: ``search.ASKED_WEIGHT``."""
+    reverted or failed (kg_optimize_runs, ``evo_agents.hub.server.kg.routes.optimize``); None: ``search.ASKED_WEIGHT``."""
     t = tables.kg_optimize_runs
     return (
         await conn.execute(

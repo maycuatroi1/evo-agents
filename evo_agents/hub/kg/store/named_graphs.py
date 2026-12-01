@@ -1,7 +1,7 @@
 """The named graphs of a hub project (``docs/kg.md``, Named graphs): rows of kg_named_graphs, each a name and a set of
 the project's sources. The kg tools read one by narrowing the project's one build to those sources at query time
 (``evo_agents.kg.graph_scope``); ``default``, every source, has no row. ``sources_of`` is what a kg tool call with
-``graph`` resolves; the routes are ``evo_agents.hub.server.kg_graphs``. No SQL is written by hand: every statement is
+``graph`` resolves; the routes are ``evo_agents.hub.server.kg.routes.graphs``. No SQL is written by hand: every statement is
 built with SQLAlchemy."""
 
 from __future__ import annotations

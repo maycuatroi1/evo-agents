@@ -8,7 +8,7 @@
 - GET /v1/kg/{project}/whole?limit=: every visible node, at most ``limit``, with the level-1 cluster it counts in, and
   every visible edge between two of them, compact, for the map's view of the whole graph.
 
-Access and visibility are those of the graph's other web reads (``evo_agents.hub.server.kg_web``): a grant on the
+Access and visibility are those of the graph's other web reads (``evo_agents.hub.server.kg.routes.web``): a grant on the
 project, the grant's ceiling with the member's audience, and every node through the session's ``Visibility``; sizes, links and
 labels are counted again over what the member can see (``evo_agents.kg.views.map``).
 """
@@ -23,7 +23,8 @@ from pydantic import BaseModel, Field
 from evo_agents.hub.kg.serve.web import NotVisible, WebSession
 from evo_agents.hub.server.base.models import ProjectName
 from evo_agents.hub.server.errors import ErrorBody
-from evo_agents.hub.server.kg_web import GraphRef, no_graph, read_graph
+from evo_agents.hub.server.kg.models.web import GraphRef
+from evo_agents.hub.server.kg.service.web import no_graph, read_asked
 from evo_agents.hub.server.security import CurrentUser
 from evo_agents.kg.views.map import WHOLE_NODES
 
@@ -114,7 +115,7 @@ async def cluster_map(
     nodes: Annotated[bool, Query(description="include the members and their edges, for the map")] = True,
 ) -> ClusterMap:
     """The level-1 clusters of the graph you can see, the links between them and, for the map, their members."""
-    data, ref = await read_graph(request, user, project, lambda session: session.cluster_map(nodes))
+    data, ref = await read_asked(request, user, project, lambda session: session.cluster_map(nodes))
     if ref is None:
         return ClusterMap(graph=None, computed=False, reason=NO_BUILD, clusters=[], links=[], nodes=[], edges=[])
     return ClusterMap(
@@ -140,7 +141,7 @@ async def show_cluster(
         except NotVisible:
             return None
 
-    data, ref = await read_graph(request, user, project, reader)
+    data, ref = await read_asked(request, user, project, reader)
     if ref is None:
         raise no_graph(project)
     if data is None:
@@ -163,7 +164,7 @@ async def whole_graph(
     limit: Annotated[int, Query(ge=1, le=WHOLE_NODES)] = WHOLE_NODES,
 ) -> WholeGraph:
     """Every node you can see, at most ``limit``, and every edge you can see between two of them, compact."""
-    data, ref = await read_graph(request, user, project, lambda session: session.whole_graph(limit))
+    data, ref = await read_asked(request, user, project, lambda session: session.whole_graph(limit))
     if ref is None:
         return WholeGraph(graph=None, nodes=[], rels=[], edges=[], truncated=False)
     return WholeGraph(

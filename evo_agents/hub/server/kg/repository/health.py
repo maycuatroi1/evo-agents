@@ -1,4 +1,4 @@
-"""The SQL of the health of a project's knowledge graph (``evo_agents.hub.server.kg_health``): the projects due a
+"""The SQL of the health of a project's knowledge graph (``evo_agents.hub.server.kg.routes.health``): the projects due a
 measure, what a measure reads of the knowledge config, the builds, the plans and the review queue, the measures kept
 in kg_health, and what the night's figures and the route list of them."""
 

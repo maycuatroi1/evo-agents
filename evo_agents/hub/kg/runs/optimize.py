@@ -1,4 +1,4 @@
-"""The numbers and gates of the KG optimize loop (``evo_agents.hub.server.kg_optimize``), without the database: what a
+"""The numbers and gates of the KG optimize loop (``evo_agents.hub.server.kg.routes.optimize``), without the database: what a
 measure of the graph holds, how far a figure may move before the loop calls it a regression, whether search by
 meaning may be on (criterion a12 of plan kg-retrieval-quality), which weight of the asked column ranks best on the
 tune split, and the report the owner gets at the end of a run.

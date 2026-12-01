@@ -93,8 +93,9 @@ from evo_agents.hub import cache, tables
 from evo_agents.hub.access import ROLES, has_role
 from evo_agents.hub.db import engine_for
 from evo_agents.hub.runs import HELD_STATES, PROTOCOL_HEADER, PROTOCOL_VERSION
-from evo_agents.hub.server import kg_run_access, run_access_rules
+from evo_agents.hub.server import run_access_rules
 from evo_agents.hub.server.errors import error_response
+from evo_agents.hub.server.kg.repository import run_access as kg_run_access
 
 log = logging.getLogger(__name__)
 

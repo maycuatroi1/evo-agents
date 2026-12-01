@@ -22,8 +22,8 @@ from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.kg.models.graph import CLI_SINK, GRAPHS_TRIED
 from evo_agents.hub.server.kg.repository.graph import built_graphs
 from evo_agents.hub.server.kg.service import held_reads
+from evo_agents.hub.server.kg.service.audience import reader_audience
 from evo_agents.hub.server.kg.service.graph import member
-from evo_agents.hub.server.kg_audience import reader_audience
 from evo_agents.hub.server.projects import ProjectAccess, project_access
 from evo_agents.hub.server.security import Principal
 from evo_agents.hub.server.systems.service import traces as system_traces

@@ -1,4 +1,4 @@
-"""The hourly cleanup of archive uploads (``hub kg upload``, ``evo_agents.hub.server.kg_uploads``), which the worker's
+"""The hourly cleanup of archive uploads (``hub kg upload``, ``evo_agents.hub.server.kg.routes.uploads``), which the worker's
 ``hub.cleanup_uploads`` job runs: an upload still ``uploading`` and untouched for STALE_AFTER is marked failed and its
 parts dropped from the blob store, as the objects under ``uploads/`` are removed after as long."""
 

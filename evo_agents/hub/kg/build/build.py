@@ -33,7 +33,7 @@ A build that succeeds also keeps what it covers (``kg_builds.coverage``, ``evo_a
 mentions resolved, ambiguous and dangling per source, the commit each git source read, the Python functions and
 methods no call edge reaches), and the files each git source holds in it, path and blob SHA (kg_source_files, one row a
 source, replaced by each build), which the measure of the graph's health compares with the default branches
-(``evo_agents.hub.server.kg_health``).
+(``evo_agents.hub.server.kg.routes.health``).
 
 An entities step that runs Claude Code calls nothing here, since the container has no ``claude``: the build defers
 the items its memo lacks, keeps their requests as a blob the hub made (kind kg-entity-requests, named in the coverage),
@@ -696,7 +696,7 @@ async def _go_on(engine, manager, project_id: int, project: str, coverage: dict 
 
 async def _entity_key(conn: AsyncConnection, context, project_id: int, tuning) -> tuple[dict, str | None]:
     """The key of the entities step's url model, opened from a member's secret by the server's finder the ``hub worker``
-    command hands down (``HubContext.entity_key``, ``evo_agents.hub.server.kg_entity_key.find``), and the secret's
+    command hands down (``HubContext.entity_key``, ``evo_agents.hub.server.kg.repository.entity_key.find``), and the secret's
     ``secret:<id>``; nothing when the project's strategy does not run the step with a url, or without a finder."""
     from evo_agents.kg import entities
 

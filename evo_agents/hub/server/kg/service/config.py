@@ -1,4 +1,4 @@
-"""A project's knowledge config and the sources it reads (``evo_agents.hub.server.kg_config``): the checks and the
+"""A project's knowledge config and the sources it reads (``evo_agents.hub.server.kg.routes.config``): the checks and the
 transaction of saving a config, which refuses one that drops or raises above the hub sink a source the hub holds runs
 of, and the one transaction of taking every run of a source off the hub, which queues a build without them."""
 

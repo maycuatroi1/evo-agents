@@ -1,4 +1,4 @@
-"""The SQL of the shared KG pool (``evo_agents.hub.server.kg_shared_pool_api``): the pool named, the projects it
+"""The SQL of the shared KG pool (``evo_agents.hub.server.kg.routes.shared_pool_api``): the pool named, the projects it
 serves, and naming one or none (``worker_pools.kg_shared``)."""
 
 from __future__ import annotations

@@ -14,7 +14,7 @@ Since 0189 a pool may be an agent's: ``worker_pools.agent_id`` names the agent (
 NULL for a member's, and at most one pool names an agent (``worker_pools_agent_key``). An agent's pool is named
 ``agent-<handle>`` and owned by the member who created the agent.
 
-Since 0205 ``worker_pools.kg_shared`` marks the shared KG pool a hub admin named (``evo_agents.hub.server.kg_shared_pool``):
+Since 0205 ``worker_pools.kg_shared`` marks the shared KG pool a hub admin named (``evo_agents.hub.server.kg.repository.shared_pool``):
 at most one pool (``worker_pools_kg_shared_key``), a member's, never an agent's.
 
 Their CHECK constraints are the migration's alone. ``pool_tables`` also gives workers ``pool_id``, the pool a node joined, NULL for a worker paired or registered.

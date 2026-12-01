@@ -38334,7 +38334,7 @@
             "kg"
           ],
           "summary": "Search Nodes",
-          "description": "Visible nodes matching ``q``, best first, as kg_search finds them; of the named graph ``graph`` only when\ngiven (``evo_agents.hub.server.kg_graphs``).",
+          "description": "Visible nodes matching ``q``, best first, as kg_search finds them; of the named graph ``graph`` only when\ngiven (``evo_agents.hub.server.kg.routes.graphs``).",
           "operationId": "search_nodes_v1_kg__project__nodes_get",
           "parameters": [
             {

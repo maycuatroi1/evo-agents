@@ -1,6 +1,6 @@
 """The kg_init run on the hub (plan kg-data-profile-curator, criteria a5 and a17): when one is asked for, what it costs
 and what the Curator reads without the database, and on Postgres the run a writer asks for, the triggers of a build,
-the phases ``kg_init.advance`` moves a run through, the prompt (no item text), and the decision it records."""
+the phases ``kg_passes.advance_init`` moves a run through, the prompt (no item text), and the decision it records."""
 
 import pytest
 
@@ -147,8 +147,8 @@ if pg.DSN:
     from evo_agents.hub import runs, tables
     from evo_agents.hub.kg.runs import init_db as kg_init_db
     from evo_agents.hub.kg.store import settings as kg_settings
-    from evo_agents.hub.server import kg_init
     from evo_agents.hub.server.collect import review_prompt
+    from evo_agents.hub.server.kg.service import passes as kg_passes
     from tests.hub.live import sql
     from tests.hub.test_curator import PROJECT, count, night, set_run  # noqa: F401 (night is a fixture)
     from tests.hub.test_kg_optimize import built, configured, project_id
@@ -181,7 +181,7 @@ async def starter(engine, row, blobs, data_dir):
 
 def advanced(world, measure=starter) -> dict:
     engine = world.client.app.state.engine
-    return world.client.portal.call(partial(kg_init.advance, engine, measure=measure))
+    return world.client.portal.call(partial(kg_passes.advance_init, engine, measure=measure))
 
 
 @needs_pg

@@ -1,4 +1,4 @@
-"""The shapes of a project's named graphs (``evo_agents.hub.server.kg_graphs``) and the names and sources they take."""
+"""The shapes of a project's named graphs (``evo_agents.hub.server.kg.routes.graphs``) and the names and sources they take."""
 
 from __future__ import annotations
 

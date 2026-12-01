@@ -4,7 +4,7 @@ A project with git history has no plan and no session on the hub the day its fir
 can measure cannot be configured from its measures. So that build writes version 1 of the project's set from the
 commits the graph holds (``evo_agents.kg.eval_commits``; the hub has no checkout): set ``commits``, a question for each
 commit that asks something, in the tune or holdout part by the hash of its id, like every set. The holdout answers stay
-on the hub, as the routes of ``evo_agents.hub.server.kg_eval_sets`` keep them.
+on the hub, as the routes of ``evo_agents.hub.server.kg.routes.eval_sets`` keep them.
 
 Only a project with no set yet gets one, and only from files the project's default label may read: a commit whose
 label is above it asks nothing. A writer's push, or a later version, never waits on this one.

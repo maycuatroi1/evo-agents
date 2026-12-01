@@ -34,8 +34,8 @@ from evo_agents.hub.config import DEFAULT_KG_UPLOAD_MAX_BYTES, ConfigError, load
 from evo_agents.hub.db import make_engine, open_pool
 from evo_agents.hub.kg.build import upload_prune as kg_upload_prune
 from evo_agents.hub.kg.client import routes as kg_routes
-from evo_agents.hub.server import kg_uploads
 from evo_agents.hub.server.app import create_app
+from evo_agents.hub.server.kg.routes import uploads as kg_uploads
 from tests.hub.test_blobs import make_config, member
 
 PROJECT = "northwind"

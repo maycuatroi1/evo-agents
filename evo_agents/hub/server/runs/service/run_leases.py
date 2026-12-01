@@ -8,8 +8,8 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from evo_agents.hub.credentials import HUB_KIND, KG_RUN, RUN_ACCESS, agent_lease_name, github_repo
 from evo_agents.hub.gateway_runs import GATEWAY
-from evo_agents.hub.server import kg_run_access
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
+from evo_agents.hub.server.kg.repository import run_access as kg_run_access
 from evo_agents.hub.server.runs.models.run_leases import RunLease
 from evo_agents.hub.server.runs.repository import run_leases as repository
 from evo_agents.hub.server.runs.service.views import readable_run

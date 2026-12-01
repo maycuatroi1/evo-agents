@@ -2,7 +2,7 @@
 
 A set is what ``evo-agents kg eval`` reads (``evo_agents.kg.evaluate``, docs/kg-eval.md): a question a JSON object,
 each in the ``tune`` or the ``holdout`` part by the hash of its id. The hub keeps it so that every machine and the
-hub's own evaluation of its graph (``evo_agents.hub.server.kg_health``) ask the same questions.
+hub's own evaluation of its graph (``evo_agents.hub.server.kg.routes.health``) ask the same questions.
 
 - PUT /v1/kg/{project}/eval-set {set, questions}: a writer puts the set; it is the next version, or the latest one
   again when its questions are the same (the same digest). 422 names the bad questions.

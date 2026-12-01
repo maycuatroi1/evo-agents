@@ -36,7 +36,7 @@ A model is one of: ``command``, an argv run on this machine that reads one JSON 
 {"input_tokens", "output_tokens", "cost"}}``); or ``url``, an OpenAI-compatible endpoint, reached with the ``openai``
 library of the optional extra ``entities`` (``key_env`` names the variable that holds the key, never the key). The
 key is read from ``keys``, a mapping of variable to value the caller holds in memory (the hub's build opens it from a
-hub secret, ``evo_agents.hub.server.kg_entity_key``), else from the environment; a remote url whose ``key_env`` has no
+hub secret, ``evo_agents.hub.server.kg.repository.entity_key``), else from the environment; a remote url whose ``key_env`` has no
 value stops the step before any call (the rest waits for a later build), and an error of the endpoint is kept with the
 key cut out, so the key reaches no coverage, log or prompt.
 A command that exits STOP_EXIT (a login refused, a limit reached) stops the step at that item: the rest is skipped and

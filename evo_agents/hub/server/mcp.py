@@ -71,8 +71,6 @@ from evo_agents.hub.plans import PlanProblem, step_index
 from evo_agents.hub.server import (
     hub_settings,
     kg,
-    kg_audience,
-    kg_optimize,
     local_runs,
     opportunity_mcp,
     problem_evidence,
@@ -87,6 +85,8 @@ from evo_agents.hub.server.digests.service import sessions as digest_sessions
 from evo_agents.hub.server.evolve import mcp as evolve_mcp
 from evo_agents.hub.server.history import mcp as history_mcp
 from evo_agents.hub.server.intake import service as intake
+from evo_agents.hub.server.kg.routes import optimize as kg_optimize
+from evo_agents.hub.server.kg.service import audience as kg_audience
 from evo_agents.hub.server.kg_decisions import service as kg_decisions
 from evo_agents.hub.server.mcp_gate import MAX_BODY, SESSION, McpGate, http_detail, transport_security
 from evo_agents.hub.server.mcp_run import MOUNT

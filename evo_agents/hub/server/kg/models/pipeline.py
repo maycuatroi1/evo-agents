@@ -1,4 +1,4 @@
-"""The shape of the flow after an archive's upload (``evo_agents.hub.server.kg_pipeline``) and how far its reads and
+"""The shape of the flow after an archive's upload (``evo_agents.hub.server.kg.routes.pipeline``) and how far its reads and
 its notices look."""
 
 from __future__ import annotations

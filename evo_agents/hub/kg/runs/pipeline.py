@@ -2,7 +2,7 @@
 upload sent (``uploading``), read (``extracting``), the build it queued (``building``), the starter questions
 (``questions``) and the Curator's kg_init run (``curator``) after that build, and the entities step (``entities``),
 in the build when the project's strategy runs one already, else in the rebuild the Curator's settings queued.
-``evo_agents.hub.server.kg_pipeline`` reads the rows and serves ``derive``'s answer.
+``evo_agents.hub.server.kg.routes.pipeline`` reads the rows and serves ``derive``'s answer.
 
 Each phase is ``pending``, ``running``, ``done``, ``skipped`` (nothing to do, or it ended without stopping the flow,
 its detail says why) or ``failed``. The flow is ``running`` while a phase runs or waits, ``ready`` once every phase is

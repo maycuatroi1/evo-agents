@@ -5082,33 +5082,25 @@
                 }
             }
         ],
-        "./evo_agents/hub/server/kg/__init__.py": [
+        "./evo_agents/hub/server/kg/repository/scrub.py": [
             {
-                "code": "reportOptionalMemberAccess",
+                "code": "reportReturnType",
                 "range": {
-                    "startColumn": 33,
-                    "endColumn": 37,
+                    "startColumn": 24,
+                    "endColumn": 28,
                     "lineCount": 1
                 }
             },
             {
-                "code": "reportInvalidTypeForm",
+                "code": "reportArgumentType",
                 "range": {
-                    "startColumn": 28,
-                    "endColumn": 38,
-                    "lineCount": 1
-                }
-            },
-            {
-                "code": "reportInvalidTypeForm",
-                "range": {
-                    "startColumn": 28,
-                    "endColumn": 38,
+                    "startColumn": 18,
+                    "endColumn": 43,
                     "lineCount": 1
                 }
             }
         ],
-        "./evo_agents/hub/server/kg_health.py": [
+        "./evo_agents/hub/server/kg/routes/health.py": [
             {
                 "code": "reportArgumentType",
                 "range": {
@@ -5118,7 +5110,7 @@
                 }
             }
         ],
-        "./evo_agents/hub/server/kg_init.py": [
+        "./evo_agents/hub/server/kg/routes/init.py": [
             {
                 "code": "reportArgumentType",
                 "range": {
@@ -5128,7 +5120,7 @@
                 }
             }
         ],
-        "./evo_agents/hub/server/kg_map.py": [
+        "./evo_agents/hub/server/kg/routes/map.py": [
             {
                 "code": "reportOptionalSubscript",
                 "range": {
@@ -5210,43 +5202,33 @@
                 }
             }
         ],
-        "./evo_agents/hub/server/kg_optimize.py": [
+        "./evo_agents/hub/server/kg/routes/push.py": [
             {
-                "code": "reportCallIssue",
+                "code": "reportOptionalMemberAccess",
                 "range": {
-                    "startColumn": 12,
-                    "endColumn": 88,
+                    "startColumn": 33,
+                    "endColumn": 37,
                     "lineCount": 1
                 }
             },
             {
-                "code": "reportArgumentType",
+                "code": "reportInvalidTypeForm",
                 "range": {
-                    "startColumn": 35,
-                    "endColumn": 42,
-                    "lineCount": 1
-                }
-            }
-        ],
-        "./evo_agents/hub/server/kg_scrub.py": [
-            {
-                "code": "reportReturnType",
-                "range": {
-                    "startColumn": 24,
-                    "endColumn": 28,
+                    "startColumn": 28,
+                    "endColumn": 38,
                     "lineCount": 1
                 }
             },
             {
-                "code": "reportArgumentType",
+                "code": "reportInvalidTypeForm",
                 "range": {
-                    "startColumn": 18,
-                    "endColumn": 43,
+                    "startColumn": 28,
+                    "endColumn": 38,
                     "lineCount": 1
                 }
             }
         ],
-        "./evo_agents/hub/server/kg_upload_relay.py": [
+        "./evo_agents/hub/server/kg/routes/upload_relay.py": [
             {
                 "code": "reportArgumentType",
                 "range": {
@@ -5256,7 +5238,7 @@
                 }
             }
         ],
-        "./evo_agents/hub/server/kg_uploads.py": [
+        "./evo_agents/hub/server/kg/routes/uploads.py": [
             {
                 "code": "reportArgumentType",
                 "range": {

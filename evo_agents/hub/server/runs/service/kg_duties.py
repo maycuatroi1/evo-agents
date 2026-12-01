@@ -1,6 +1,6 @@
 """The projects whose knowledge graph a worker keeps fresh (feature kg_sync of its daemon): those it serves whose night
 shift names it and whose graph is on (feature kg). The heartbeat answer lists them (``kg_duties``) to a daemon that says
-kg_sync, and the routes a worker pushes and reads a project's graph through (``evo_agents.hub.server.kg_worker``) take
+kg_sync, and the routes a worker pushes and reads a project's graph through (``evo_agents.hub.server.kg.routes.worker``) take
 only a worker on duty for that project (``duty_refusal``): a worker never writes to the graph of a project it does not
 serve, nor to one whose night shift another worker keeps. The night shift runs on the pool of the project's default
 agent and is kept by one node of it (``keeper``): its live node of the lowest id that serves the project and is online,

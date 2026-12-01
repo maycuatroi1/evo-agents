@@ -22,7 +22,7 @@ hour: for one project or every one, keeping the artifacts of the ``keep`` newest
 EVO_HUB_KG_KEEP_ARTIFACTS). With ``dry_run`` it answers what it would delete and changes nothing.
 
 POST /v1/admin/kg/scrub reads a page of a project's built graphs and source blobs and answers those holding a secret,
-never a value, and POST /v1/admin/kg/scrub/purge deletes the old ones of them (``evo_agents.hub.server.kg_scrub``).
+never a value, and POST /v1/admin/kg/scrub/purge deletes the old ones of them (``evo_agents.hub.server.kg.repository.scrub``).
 """
 
 from __future__ import annotations
@@ -33,7 +33,6 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
 from evo_agents.hub.blobs import BlobStoreUnavailable
-from evo_agents.hub.server import kg_scrub
 from evo_agents.hub.server.autonomy.service import guards as route_autonomy
 from evo_agents.hub.server.base.models import PROJECT_NAME, Login, ProjectName
 from evo_agents.hub.server.errors import ErrorBody
@@ -68,6 +67,7 @@ from evo_agents.hub.server.hub_admin.service import admin as service
 from evo_agents.hub.server.hub_admin.service.admin import give_grant as give_grant
 from evo_agents.hub.server.hub_admin.service.admin import project_ladder as project_ladder
 from evo_agents.hub.server.hub_admin.service.admin import take_grant as take_grant
+from evo_agents.hub.server.kg.repository import scrub as kg_scrub
 from evo_agents.hub.server.paging import PAGED, WHOLE, Paging
 from evo_agents.hub.server.security import AdminUser, admin
 

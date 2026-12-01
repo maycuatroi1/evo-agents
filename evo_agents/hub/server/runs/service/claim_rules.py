@@ -15,10 +15,10 @@ from sqlalchemy.engine import Row
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub import ops_events, runs, tables
-from evo_agents.hub.server import kg_shared_pool
 from evo_agents.hub.server.accounts.repository import pool_runs as pool_accounts
 from evo_agents.hub.server.agents.repository import placement as agent_placement
 from evo_agents.hub.server.gateway.repository.accounts import claim_gate
+from evo_agents.hub.server.kg.repository import shared_pool as kg_shared_pool
 from evo_agents.hub.server.runs.models import available
 from evo_agents.hub.server.runs.service import browsers, plugin_environments, plugin_runtimes
 from evo_agents.hub.server.runs.service.priority import claim_order

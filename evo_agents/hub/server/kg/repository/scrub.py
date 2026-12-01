@@ -69,7 +69,7 @@ from evo_agents.hub.server.security import Principal
 from evo_agents.kg.scrub import blob_secrets, might_hold_secret, row_secrets, run_summary
 from evo_agents.sqlite_legacy import graph_text_rows
 
-log = logging.getLogger(__name__)
+log = logging.getLogger("evo_agents.hub.server.kg_scrub")  # the name its log lines had before the layers
 
 SOURCE_KIND = "kg-blob"
 KINDS = (ARTIFACT_KIND, SOURCE_KIND)
