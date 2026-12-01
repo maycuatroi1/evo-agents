@@ -376,16 +376,18 @@ def test_tier_the_job_reads_kg_impact_as_the_night_shifts_owner_from_the_snapsho
     sql(world.db, insert(tables.kg_graph_heads).values(**head, top_label=[0, 0]))  # the graph the tables hold
     asked = []
 
-    def answer(handles, owner, project, policy, ceiling, sink, graphs, tool, arguments, snapshot=None):
-        assert snapshot is not None and snapshot[1].build_id == build_id  # the snapshot of the head's tables
-        asked.append((owner, project, sink, tool, arguments, [graph.build_id for graph in graphs]))
+    def answer(scope, handles, owner, tool, arguments):
+        assert (
+            scope.snapshot is not None and scope.snapshot[1].build_id == build_id
+        )  # the snapshot of the head's tables
+        asked.append((owner, scope.project, scope.sink, tool, arguments, [graph.build_id for graph in scope.graphs]))
         if arguments["paths"] == ["evo-agents:down.py"]:
             raise GraphUnavailable("the blob store did not answer")
         node = {"id": "file:evo-agents:app/a.py", "props": {"repo": "evo-agents", "path": "app/a.py"}}
         found = {"impacted": [{"hop": 1, "node": node}], "unmatched": ["evo-agents:gone.py"]}
         return {"content": [], "structuredContent": found}
 
-    monkeypatch.setattr(change_tiers, "answer", answer)
+    monkeypatch.setattr(change_tiers.ReadScope, "answer", answer)
     state = world.app.state
     reader = change_tiers.GraphReader.at(state.blobs, tmp_path)
 

@@ -18,7 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 from evo_agents.hub import curator, runs
 from evo_agents.hub.kg.runs import entity_map as model
 from evo_agents.hub.kg.runs import entity_map_db as kg_entity_map_db
-from evo_agents.hub.kg.serve.graph import GraphUnavailable, read_labelled
+from evo_agents.hub.kg.serve.graph import GraphUnavailable, ReadScope
 from evo_agents.hub.memory import AGENT_SINK
 from evo_agents.hub.server import audit, kg_init, kg_run_access
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
@@ -259,14 +259,8 @@ async def read_graph(state, user: Principal, project: str, read) -> dict:
         raise HTTPException(409, f"nothing of project {project} is visible through sink {sink!r} with your grant")
     snapshot = await snapshot_view(state, access.project_id, graphs, ceiling)
     try:
-        found = await asyncio.to_thread(
-            read_labelled,
-            project,
-            ceiling,
-            graphs,
-            lambda s, c: read(s, c, before),
-            snapshot,
-        )
+        scope = ReadScope(project, access.rules.policy, ceiling, sink, graphs, snapshot)
+        found = await asyncio.to_thread(scope.read_labelled, lambda s, c: read(s, c, before))
     except GraphUnavailable as exc:
         raise HTTPException(409, str(exc)) from None
     return {"project": project, "sink": sink, **found}

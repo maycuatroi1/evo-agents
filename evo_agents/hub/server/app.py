@@ -235,8 +235,7 @@ async def _open(app: FastAPI, config: HubConfig):
     app.state.blobs = BlobStore.from_config(config)
     app.state.jobs = await JobQueue.open(pool)
     app.state.kg_handles = Handles()  # kg_more continuations, per user and project
-    app.state.kg_snapshots.engine = app.state.engine
-    kg_snapshots.serving = app.state.kg_snapshots  # what a core plugin's graph read uses (kg_snapshots.held_for)
+    app.state.kg_snapshots.serve(app.state.engine)  # what a core plugin's graph read uses too (kg_snapshots.held_for)
     app.state.kg_snapshots.warm()  # the project searched most, so the first kg call after a deploy finds it held
     pacing.free_aside(
         kg_snapshots.requests_waiting
