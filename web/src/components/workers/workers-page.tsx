@@ -64,7 +64,8 @@ export function WorkersPage({ initialError }: { initialError: ApiErrorInfo | nul
       />
       <QueryView state={state} loading={<ListSkeleton metrics={4} />}>
         {(workers) =>
-          view === "workers" || workers.length === 0 ? (
+          // No live worker: the Workers list's empty state (Register, Show revoked), not a Machines view with nothing in it.
+          view === "workers" || live === 0 ? (
             <div className="flex flex-col gap-6">
               {workers.length > 0 ? <Summary summary={summarize(workers)} /> : null}
               <WorkerList workers={workers} onRegister={() => setRegistering(true)} />

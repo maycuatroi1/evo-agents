@@ -122,8 +122,20 @@ export type NeedItem =
   | { kind: "machine"; key: string; machine: Machine; state: MachineState; action: NeedAction; workers: number }
   | { kind: "worker"; key: string; need: MachineWorkerNeed; worker: Worker | null; hostname: string; action: NeedAction };
 
-/** The command the cleanup action copies: images no container used in the last 3 days, on the machine itself. */
+/**
+ * The command the cleanup action copies, run on the machine itself: every image no container uses that was created more
+ * than 3 days ago (`until` filters on the image's creation time).
+ */
 export const CLEANUP_COMMAND = "docker image prune --all --filter until=72h";
+
+/**
+ * The workers of a machine the visitor may revoke: not revoked yet, and theirs, or any for a hub admin. The hub answers
+ * 404 to anyone else, and a machine can list workers only shared with the visitor.
+ */
+export function revocableWorkers(workers: readonly Worker[], viewer: { login: string; admin: boolean } | null): Worker[] {
+  if (!viewer) return [];
+  return workers.filter((worker) => worker.status !== "revoked" && (viewer.admin || worker.owner === viewer.login));
+}
 
 function needAction(state: MachineState): NeedAction {
   if (DISK_STATES.includes(state)) return "cleanup";

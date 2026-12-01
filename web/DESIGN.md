@@ -2464,9 +2464,11 @@ The page reads top down:
 
 - **Needs you** (`machine-needs.tsx`), only while something needs a person: each machine once, with its first state a
   person acts on, its figure (free disk of the total, memory in use and stall), one line of what to do, and one action:
-  Copy cleanup command for a disk state (the `docker system prune` line, run on the machine itself), Revoke for a
-  machine offline 7 days (each of its workers, once its hostname is typed out), Open machine otherwise. Then each
-  worker that cannot update itself, with Open worker. The count beside the title is an `attention-soft` pill.
+  Copy cleanup command for a disk state (`docker image prune --all --filter until=72h`, run on the machine itself: the
+  unused images created more than 3 days ago), Revoke for a machine offline 7 days (each of its workers the visitor
+  owns, or all of them for a hub admin, once its hostname is typed out; Open machine when the visitor owns none of
+  them), Open machine otherwise. Then each worker that cannot update itself, with Open worker. The count beside the
+  title is an `attention-soft` pill.
 - **The metric strip**, four cells: Machines online ("3 / 4", and the offline one's last heartbeat), Slots in use
   (`running` with the live dot, on which machines), Lowest free disk (the machine and its reserve; `attention` when it
   is in a disk state) and Most memory in use (the machine and its stall; `attention` when held back).
@@ -2475,8 +2477,9 @@ The page reads top down:
   hub cannot reach it). A machine the hub cannot reach, or whose daemons send no figures, gives the three meter columns
   one quiet line instead ("No report since Nov 1, 2026.", "Daemon 0.70.1 sends no health."). An opened row lists its
   first five workers (name, state, slots, daemon, runtimes, heartbeat), then "Show all N workers" (the Workers view
-  searched for the hostname) and "Open lumen-01". Under 768 px the table is a list: the hostname and its pills, one
-  line of counts, three small meters, and no sideways scroll at 375 px.
+  searched for the machine key, which its search matches beside the hostname, so "gpu1" leaves out "gpu10") and "Open
+  lumen-01". Under 768 px the table is a list: the hostname and its pills, one line of counts, three small meters, and
+  no sideways scroll at 375 px.
 
 **Say the unusual.** Status shows a pill only for a state; a healthy, idle machine shows nothing and says "Healthy,
 idle" to screen readers. At most two pills, then "+N". The worker table drops the green Idle pill the same way: an

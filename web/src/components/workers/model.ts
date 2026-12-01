@@ -45,9 +45,9 @@ export function filtersSearch(filters: WorkerFilters): string {
   return text ? `?${text}` : "";
 }
 
-/** Whether a worker matches the search text: its name, host, owner, labels or projects hold every word. */
+/** Whether a worker matches the search text: its name, host, machine key, owner, labels or projects hold every word. */
 export function matchesWorker(worker: Worker, text: string): boolean {
-  const haystack = [worker.name, worker.hostname, worker.owner, worker.os, worker.arch, ...worker.labels, ...worker.projects]
+  const haystack = [worker.name, worker.hostname, worker.machine ?? "", worker.owner, worker.os, worker.arch, ...worker.labels, ...worker.projects]
     .join(" ")
     .toLocaleLowerCase();
   return text
