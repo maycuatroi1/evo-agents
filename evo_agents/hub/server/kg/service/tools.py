@@ -170,7 +170,7 @@ async def tool_result(
         if narrow is not None:
             ceiling = narrow(ceiling)
     with phase("snapshot"):
-        if branch is not None:
+        if isinstance(branch, Held):  # a message was refused above
             snapshot = branch.view(ceiling.audience if ceiling is not None else frozenset()), graphs[0]
         else:
             snapshot = await snapshot_view(state, access.project_id, graphs, ceiling)
