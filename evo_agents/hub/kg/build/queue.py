@@ -16,8 +16,8 @@ from sqlalchemy.dialects.postgresql import ENUM
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub import tables
-from evo_agents.hub.kg.store import rows as kg_graph_rows
 from evo_agents.hub.jobs import KG_BUILD, JobQueue, kg_lock
+from evo_agents.hub.kg.store import rows as kg_graph_rows
 
 log = logging.getLogger("evo_agents.hub.kg.build.build")  # the logger of the builds, as before the split
 

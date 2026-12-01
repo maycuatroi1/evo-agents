@@ -67,21 +67,13 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from evo_agents.hub import blob_gc, tables
-from evo_agents.hub.kg.build import asked as kg_asked
-from evo_agents.hub.kg.store import branches as kg_branches
-from evo_agents.hub.kg.store.branches import BranchStore
-from evo_agents.hub.kg.build import entity_maps as kg_entity_maps
-from evo_agents.hub.kg.build import entity_relay as kg_entity_relay
-from evo_agents.hub.kg.build.passes import ROW_PASSES, Kept, Passed, after_build
-from evo_agents.hub.kg.store import rows as kg_graph_rows
-from evo_agents.hub.kg.store.rows import GraphStore
-from evo_agents.hub.kg.store import semantic as kg_semantic
-from evo_agents.hub.kg.store import settings as kg_settings
-from evo_agents.hub.kg.sources import plugins as kg_sources
-from evo_agents.hub.kg.sources import uploads as kg_upload_sources
 from evo_agents.hub.blobs import KIND_LIMITS, PARALLEL, BlobStore, BlobStoreUnavailable, blob_key
 from evo_agents.hub.heap import give_back
 from evo_agents.hub.jobs import JobQueue
+from evo_agents.hub.kg.build import asked as kg_asked
+from evo_agents.hub.kg.build import entity_maps as kg_entity_maps
+from evo_agents.hub.kg.build import entity_relay as kg_entity_relay
+from evo_agents.hub.kg.build.passes import ROW_PASSES, Kept, Passed, after_build
 from evo_agents.hub.kg.build.queue import (  # noqa: F401 (where its callers import them, as before)
     HALTED_NOTICE,
     JOB_STATUS,
@@ -97,6 +89,14 @@ from evo_agents.hub.kg.build.queue import (  # noqa: F401 (where its callers imp
     recover_stalled,
 )
 from evo_agents.hub.kg.protocol import ONTOLOGY_FILE, blob_refs
+from evo_agents.hub.kg.sources import plugins as kg_sources
+from evo_agents.hub.kg.sources import uploads as kg_upload_sources
+from evo_agents.hub.kg.store import branches as kg_branches
+from evo_agents.hub.kg.store import rows as kg_graph_rows
+from evo_agents.hub.kg.store import semantic as kg_semantic
+from evo_agents.hub.kg.store import settings as kg_settings
+from evo_agents.hub.kg.store.branches import BranchStore
+from evo_agents.hub.kg.store.rows import GraphStore
 from evo_agents.hub.kg.store.source_state import fill_run_facts
 from evo_agents.kg import graph_rows, settings
 from evo_agents.kg import health as graph_health
@@ -361,9 +361,7 @@ class BuildInputs:
         return self.tuning.semantic_settings() if self.tuning is not None else None
 
     @classmethod
-    async def read(
-        cls, context, project_id: int, project: str, config: dict, ingests: list[Ingest]
-    ) -> BuildInputs:
+    async def read(cls, context, project_id: int, project: str, config: dict, ingests: list[Ingest]) -> BuildInputs:
         """The inputs of a build, read in one transaction; SourceFailure when a source fails. ``context`` is the
         worker's HubContext: its engine and config, and the finder of the entities step's key."""
         engine, loop, knowledge = context.engine, asyncio.get_running_loop(), config["knowledge"]
@@ -424,7 +422,9 @@ class HubBuild:
         semantic = inputs.semantic
         kg_entity_maps.write_maps(store, project.root, inputs.maps)
         if inputs.vector_cache is not None and semantic is not None and semantic.indexes:
-            inputs.vector_cache.seed(project.root, semantic.model)  # before the build replaces the graph that holds them
+            inputs.vector_cache.seed(
+                project.root, semantic.model
+            )  # before the build replaces the graph that holds them
         inbox = kg_entity_relay.read_answers(store, inputs.answers) if inputs.answers else {}
         outbox: list[dict] = []
         previous = inputs.previous
