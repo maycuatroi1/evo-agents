@@ -52,14 +52,14 @@ ENDED_AFTER = 3600.0  # seconds without a change after which a session counts as
 LOOK_BACK = 3600.0  # seconds before the last sync the next one looks for changed transcripts from
 FIRST_LOOK = 86400.0  # how far back the first sync of a machine looks; backfill takes the rest
 MAX_CONFLICTS = 3  # restarts of one file in one run
-PUT_ATTEMPTS = 3
 
 
 def _put_again(exc: BaseException) -> bool:
     return isinstance(exc, HubError) and (isinstance(exc, Unreachable) or (exc.status or 0) >= 500)
 
 
-PUT_DELAYS = Exponential(1.0, float("inf"))  # a PUT the store refused for a moment, again after 1 s, then 2 s
+# a PUT the store refused for a moment: three tries, again after 1 s, then 2 s
+PUT_RETRY = RetryPolicy(Exponential(1.0, float("inf")), 3, _put_again)
 REFUSAL_COOLDOWN = 86400.0  # seconds a transcript another member holds is left alone
 COMMIT_SECONDS = 20.0  # what the parts request may take, plus a second for each part
 BACKFILL_LOCK_WAIT = 60.0  # seconds a backfill waits for a sync of the hooks
@@ -256,7 +256,7 @@ class Sync:
     # Sending
 
     def _put(self, url: str, path: Path) -> None:
-        RetryPolicy(PUT_DELAYS, PUT_ATTEMPTS, _put_again).call(lambda: put_presigned(url, path))
+        PUT_RETRY.call(lambda: put_presigned(url, path))
 
     def _flush(self, project: str, batch: list[local.Part]) -> list[dict]:
         """Upload the blobs of ``batch`` the project lacks and record its parts; the hub's outcome of each part."""

@@ -37,6 +37,7 @@ from evo_agents.hub.kg.client.routes import MEASURE_TIMEOUT
 import sys
 
 from evo_agents.clikit import Arg, Group, Result, Stderr, Table, Text, UsageError, View, Views, returns_object
+from evo_agents.hub.api.kg import Builds, GraphHealth, Sources
 from evo_agents.hub.cli import positive
 from evo_agents.hub.cli.base import HubCommand, HubContext, when
 from evo_agents.hub.cli.kg import (
@@ -57,9 +58,10 @@ from evo_agents.hub.cli.kg import (
     upload,
 )
 from evo_agents.hub.client import HubError
+from evo_agents.hub.kg.client import routes as kg_routes
 from evo_agents.hub.kg.client.push import PushReport
 from evo_agents.hub.kg.client.remote import push, push_json
-from evo_agents.hub.kg.client.routes import Builds, GraphHealth, KgAdmin, Sources
+from evo_agents.hub.kg.client.routes import KgAdmin
 
 __all__ = ["KG", "MEASURE_TIMEOUT"]
 
@@ -190,7 +192,7 @@ class KgBuild(HubCommand):
         if build is None:
             raise HubError(f"a build of project {ctx.project} is waiting already, but the hub names none")
         if ctx.args.wait:
-            build = builds.wait(build["id"], ctx.args.timeout)
+            build = kg_routes.wait(builds, build["id"], ctx.args.timeout)
         verb = "Queued" if queued["queued"] else "A build was waiting already:"
         parts: list[View] = [Text(f"{verb} build {build['id']} of project {ctx.project}: {build['status']}.")]
         if build["status"] == "succeeded":

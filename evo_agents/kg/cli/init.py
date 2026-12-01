@@ -14,9 +14,9 @@ class KgInit(KgCommand):
     arguments = WITH_PROJECT
 
     def run(self, ctx: KgContext) -> Result:
+        from evo_agents.hub.api.kg import InitRuns
         from evo_agents.hub.cli.kg.init import line_of
         from evo_agents.hub.client import Hub, load_credentials
-        from evo_agents.hub.kg.client.routes import InitRuns
 
         project = ctx.project
         credentials = load_credentials()

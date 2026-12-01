@@ -269,7 +269,8 @@ server commands (`hub serve`, `worker`, `deliver`, `migrate`, `plugin-host`, `st
 and they need the hub-server extra. `cli/extensions.py` builds one `Group` per plugin of the hub's list, each command a `PluginCommand` over the
 plugin's route. The helpers commands share (`signed_in`, `when`, `call_object`) live in `cli/base.py`, the one copy
 of each. What a command calls but is not a command stays out of it: `hub kg`'s gateways are in
-`evo_agents/hub/kg/client/routes.py` and `cli/kg/resources.py`, the remote graph session `evo-agents kg` shares with it in
+`evo_agents/hub/api/kg.py` and `cli/kg/resources.py`, what takes several calls (waiting for a build, an upload in
+parts, the admin routes) in `evo_agents/hub/kg/client/routes.py`, the remote graph session `evo-agents kg` shares with it in
 `evo_agents/hub/kg/client/remote.py`, and `hub openapi` and `hub contract` call `evo_agents/hub/openapi.py` and
 `evo_agents/hub/contract.py`. The other parts follow the same layout: `evo_agents/worker/cli/` (`worker step` in
 `step.py`, `worker chat` in `chat.py`), `evo_agents/kg/cli/` and `evo_agents/plugins/cli/` (`plugin test` in

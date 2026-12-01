@@ -26,6 +26,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import insert, select, update
 
 from evo_agents.hub import blobs, client, tables
+from evo_agents.hub.api.kg import Uploads
 from evo_agents.hub.cli import base as cli_base
 from evo_agents.hub.cli.kg import upload as kg_upload_cli
 from evo_agents.hub.client import HubError
@@ -33,7 +34,6 @@ from evo_agents.hub.config import DEFAULT_KG_UPLOAD_MAX_BYTES, ConfigError, load
 from evo_agents.hub.db import make_engine, open_pool
 from evo_agents.hub.kg.build import upload_prune as kg_upload_prune
 from evo_agents.hub.kg.client import routes as kg_routes
-from evo_agents.hub.kg.client.routes import Uploads
 from evo_agents.hub.server import kg_uploads
 from evo_agents.hub.server.app import create_app
 from tests.hub.test_blobs import make_config, member
@@ -123,7 +123,7 @@ def test_upload_sends_every_part_to_the_store_and_the_hub_joins_them(world, monk
     path = archive(world, 3 * PART + 100)
     sent = puts(monkeypatch)
     hub = AppHub(world.client, world.writer)
-    done, count, kept = Uploads(hub, PROJECT).send(path)
+    done, count, kept = kg_routes.send(Uploads(hub, PROJECT), path)
     assert (count, kept, sorted(sent)) == (4, 0, [1, 2, 3, 4])
     assert done["state"] == "extracting" and done["source"] == "handbook" and done["size"] == path.stat().st_size
     assert done["label"]["level"] == "internal", "the project's default label without --label"
@@ -150,10 +150,10 @@ def test_a_run_cut_off_sends_only_the_parts_the_store_lacks(world, monkeypatch):
 
     monkeypatch.setattr(kg_routes, "put_presigned_part", flaky)
     with pytest.raises(HubError):
-        Uploads(hub, PROJECT).send(path)
+        kg_routes.send(Uploads(hub, PROJECT), path)
     assert rows(world)[0][1] == "uploading"
     again = puts(monkeypatch)
-    done, count, kept = Uploads(hub, PROJECT).send(path)
+    done, count, kept = kg_routes.send(Uploads(hub, PROJECT), path)
     assert (count, kept) == (3, 2) and sorted(again) == [3, 4, 5]
     assert done["state"] == "extracting" and len(rows(world)) == 1, "the second run resumed the first upload"
     ((key,),) = live.sql(world.db, select(tables.kg_uploads.c.object_key))
@@ -186,7 +186,7 @@ def test_a_label_the_hub_sink_does_not_clear_is_refused_before_any_part(world, m
     sent = puts(monkeypatch)
     hub = AppHub(world.client, world.writer)
     with pytest.raises(HubError) as refused:
-        Uploads(hub, PROJECT).send(path, label=label)
+        kg_routes.send(Uploads(hub, PROJECT), path, label=label)
     assert refused.value.status == status
     assert sent == [] and rows(world) == [] and world.store.list_multipart() == []
 
@@ -194,10 +194,10 @@ def test_a_label_the_hub_sink_does_not_clear_is_refused_before_any_part(world, m
 def test_the_reader_role_and_the_size_limit_are_checked_before_any_part(world, monkeypatch):
     sent = puts(monkeypatch)
     with pytest.raises(HubError) as refused:
-        Uploads(AppHub(world.client, world.reader), PROJECT).send(archive(world, PART))
+        kg_routes.send(Uploads(AppHub(world.client, world.reader), PROJECT), archive(world, PART))
     assert refused.value.status == 403
     with pytest.raises(HubError) as large:
-        Uploads(AppHub(world.client, world.writer), PROJECT).send(archive(world, 64 * PART + 1))
+        kg_routes.send(Uploads(AppHub(world.client, world.writer), PROJECT), archive(world, 64 * PART + 1))
     assert large.value.status == 413 and "EVO_HUB_KG_UPLOAD_MAX_BYTES" in str(large.value)
     body = {"name": "notes.rar", "size": 10, "sha256": "a" * 64}
     assert world.client.post(f"/v1/kg/{PROJECT}/uploads", json=body, headers=world.writer).status_code == 422
@@ -207,8 +207,8 @@ def test_the_reader_role_and_the_size_limit_are_checked_before_any_part(world, m
 def test_uploads_lists_state_size_files_skipped_and_build_by_grant(world, monkeypatch, capsys):
     hub = AppHub(world.client, world.writer)
     puts(monkeypatch)
-    public, _, _ = Uploads(hub, PROJECT).send(archive(world, PART, "faq.tgz"), source="faq", label="public")
-    Uploads(hub, PROJECT).send(archive(world, PART + 1, "deals.tar.gz"))  # internal, the default
+    public, _, _ = kg_routes.send(Uploads(hub, PROJECT), archive(world, PART, "faq.tgz"), source="faq", label="public")
+    kg_routes.send(Uploads(hub, PROJECT), archive(world, PART + 1, "deals.tar.gz"))  # internal, the default
     u = tables.kg_uploads
     report = {"files": 12, "skipped": {"binary": 2, "too_large": 1}}
     live.sql(world.db, update(u).where(u.c.id == public["id"]).values(state="extracted", report=report))

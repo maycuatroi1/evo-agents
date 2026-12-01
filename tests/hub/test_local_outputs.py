@@ -12,6 +12,7 @@ blocks and ``{"type": "image", "source": {"type": "base64", ...}}``). The hub is
 test_local_sync.py, except the last test, which runs the hooks against ``hub serve`` and a fake S3."""
 
 import base64
+import dataclasses
 import hashlib
 import io
 import json
@@ -454,7 +455,7 @@ def test_a_hub_or_store_that_does_not_answer_keeps_the_outputs_for_later(own_hom
     hub.down = False
     state.mark_up(URL)
     hub.store_down = True
-    monkeypatch.setattr(local_send, "PUT_ATTEMPTS", 1)
+    monkeypatch.setattr(local_send, "PUT_RETRY", dataclasses.replace(local_send.PUT_RETRY, tries=1))
     fire("stop", payload(own_home), monkeypatch, capsys)
     assert spawned == [local_outputs.SEND_WAIT] * 2
     assert send_queued() == 0

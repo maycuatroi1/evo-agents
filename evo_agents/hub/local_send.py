@@ -56,8 +56,6 @@ KEEP_DAYS = 7
 PASSES = 20  # passes over the queues one run makes at most
 REQUEST_TIMEOUT = 30.0
 RECORD_TIMEOUT = 120.0  # the hub reads every upload back to hash it before it records
-PUT_ATTEMPTS = 3
-PUT_DELAYS = Exponential(1.0, float("inf"))  # a PUT the store refused for a moment, again after 1 s, then 2 s
 EDIT_WAIT = 10.0  # seconds the sender waits for a queue's lock
 CHUNK = 1 << 20
 CLI_LOCK_WAIT = 30.0  # seconds ``hub send FILE`` waits for a sender of the hooks
@@ -69,6 +67,10 @@ REGISTER_WAIT = 20.0  # seconds a run waits for a session to register, whose fir
 
 def _put_again(exc: BaseException) -> bool:
     return isinstance(exc, HubError) and transient(exc)
+
+
+# a PUT the store refused for a moment: three tries, again after 1 s, then 2 s
+PUT_RETRY = RetryPolicy(Exponential(1.0, float("inf")), 3, _put_again)
 
 
 class Stopped(Exception):
@@ -304,7 +306,7 @@ class Sender:
         return {item["key"]: by_sha[item["sha256"]] for item in items if item["sha256"] in by_sha}
 
     def put(self, url: str, path: Path) -> None:
-        RetryPolicy(PUT_DELAYS, PUT_ATTEMPTS, _put_again).call(lambda: put_presigned(url, path))
+        PUT_RETRY.call(lambda: put_presigned(url, path))
 
     def settle(self, queue: Queue, outcomes: dict[str, dict | str]) -> None:
         """Take the items of ``outcomes`` out of the queue, remembering what the hub recorded."""
