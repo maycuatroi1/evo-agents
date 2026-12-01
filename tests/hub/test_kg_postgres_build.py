@@ -64,7 +64,7 @@ def read_back(db, project_id: int):
         engine = make_engine(db)
         try:
             async with engine.connect() as conn:
-                return await kg_graph_rows.read_graph(conn, project_id)
+                return await kg_graph_rows.GraphStore(conn, project_id).read()
         finally:
             await engine.dispose()
 
@@ -157,9 +157,9 @@ def test_the_memo_keeps_the_first_result_of_a_row_hash(hub_db):
         engine = make_engine(hub_db)
         try:
             async with engine.begin() as conn:
-                await kg_graph_rows.memo_put(conn, pid, "entities", {"h1": {"n": 1}})
-                await kg_graph_rows.memo_put(conn, pid, "entities", {"h1": {"n": 2}, "h2": {"n": 3}})
-                return await kg_graph_rows.memo_get(conn, pid, "entities", ["h1", "h2", "h3"])
+                await kg_graph_rows.GraphStore(conn, pid).memo("entities").put({"h1": {"n": 1}})
+                await kg_graph_rows.GraphStore(conn, pid).memo("entities").put({"h1": {"n": 2}, "h2": {"n": 3}})
+                return await kg_graph_rows.GraphStore(conn, pid).memo("entities").get(["h1", "h2", "h3"])
         finally:
             await engine.dispose()
 
@@ -244,9 +244,9 @@ def write_and_read(db, project_id: int, rows: StoreRows) -> StoreRows:
         engine = make_engine(db)
         try:
             async with engine.begin() as conn:
-                await kg_graph_rows.write_graph(conn, project_id, None, rows)
+                await kg_graph_rows.GraphStore(conn, project_id).write(None, rows)
             async with engine.connect() as conn:
-                return await kg_graph_rows.read_graph(conn, project_id)
+                return await kg_graph_rows.GraphStore(conn, project_id).read()
         finally:
             await engine.dispose()
 
@@ -307,9 +307,9 @@ def test_the_vectors_of_a_build_read_back_by_their_node_vec_key(hub_db):
         engine = make_engine(hub_db)
         try:
             async with engine.begin() as conn:
-                await kg_graph_rows.write_graph(conn, pid, None, rows)
+                await kg_graph_rows.GraphStore(conn, pid).write(None, rows)
             async with engine.connect() as conn:
-                return await kg_graph_rows.read_graph(conn, pid)
+                return await kg_graph_rows.GraphStore(conn, pid).read()
         finally:
             await engine.dispose()
 
@@ -344,7 +344,7 @@ def test_writing_the_same_graph_again_changes_no_row(hub_db):
             counts = []
             for _ in range(2):
                 async with engine.begin() as conn:
-                    counts.append(await kg_graph_rows.write_graph(conn, pid, None, rows))
+                    counts.append(await kg_graph_rows.GraphStore(conn, pid).write(None, rows))
             return counts
         finally:
             await engine.dispose()
@@ -374,9 +374,11 @@ def test_the_head_of_a_graph_reads_its_clusters_and_none_of_its_other_rows(hub_d
         engine = make_engine(hub_db)
         try:
             async with engine.begin() as conn:
-                await kg_graph_rows.write_graph(conn, pid, None, rows)
+                await kg_graph_rows.GraphStore(conn, pid).write(None, rows)
             async with engine.connect() as conn:
-                return await kg_graph_rows.read_head(conn, pid), await kg_graph_rows.read_head(conn, pid + 1000)
+                return await kg_graph_rows.GraphStore(conn, pid).head(), await kg_graph_rows.GraphStore(
+                    conn, pid + 1000
+                ).head()
         finally:
             await engine.dispose()
 
@@ -416,9 +418,9 @@ def test_an_element_two_chats_reveal_keeps_its_guards_and_a_second_write_changes
             counts = []
             for _ in range(2):
                 async with engine.begin() as conn:
-                    counts.append(await kg_graph_rows.write_graph(conn, pid, None, rows))
+                    counts.append(await kg_graph_rows.GraphStore(conn, pid).write(None, rows))
             async with engine.connect() as conn:
-                return counts, await kg_graph_rows.read_graph(conn, pid)
+                return counts, await kg_graph_rows.GraphStore(conn, pid).read()
         finally:
             await engine.dispose()
 

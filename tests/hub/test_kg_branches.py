@@ -438,10 +438,10 @@ def test_an_apply_waits_for_a_merge_under_way_and_is_then_refused(hub, tmp_path,
         try:
             async with engine.connect() as merging, engine.connect() as applying:
                 await merging.begin()
-                await hub_branches.merge(merging, pid, "race", None)
+                await hub_branches.BranchStore(merging, pid).merge("race", None)
                 await applying.begin()
                 waiting = asyncio.create_task(
-                    hub_branches.apply(applying, pid, "race", late, None, (frozenset(), (9, 9)))
+                    hub_branches.BranchStore(applying, pid).apply("race", late, None, (frozenset(), (9, 9)))
                 )
                 await asyncio.sleep(0.5)
                 assert not waiting.done()  # the project's lock holds it until the merge ends
@@ -523,8 +523,8 @@ def test_apply_diff_check_and_merge_read_only_the_branch_s_reach_not_main_whole(
     async def whole(*args, **kwargs):
         raise AssertionError("a branch's apply, diff, check or merge read a table of main whole")
 
-    for reader in ("read_table_rows", "_read"):  # what read_graph and write_graph read every row with
-        monkeypatch.setattr(kg_graph_rows, reader, whole)
+    for reader in ("table_rows", "_read"):  # what GraphStore.read and GraphStore.write read every row with
+        monkeypatch.setattr(kg_graph_rows.GraphStore, reader, whole)
     assert _post(hub, _base(), {"name": "reach"}).status_code == 201
     ops = [
         {"op": "node.put", "id": "concept:mango", "kind": "Concept", "name": "Mango pipeline"},

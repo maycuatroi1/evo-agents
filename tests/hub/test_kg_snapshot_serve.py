@@ -126,7 +126,7 @@ def test_a_private_chat_item_is_invisible_to_a_member_outside_its_audience(hub_d
         engine = make_engine(hub_db)
         try:
             async with engine.begin() as conn:
-                await kg_graph_rows.write_graph(conn, pid, None, rows)
+                await kg_graph_rows.GraphStore(conn, pid).write(None, rows)
         finally:
             await engine.dispose()
 
@@ -433,7 +433,7 @@ def test_reading_a_graph_gives_the_event_loop_back_between_its_rows(hub, tmp_pat
         engine = make_engine(hub.db)
         try:
             async with engine.connect() as conn:
-                return await kg_graph_rows.read_graph(conn, pid)
+                return await kg_graph_rows.GraphStore(conn, pid).read()
         finally:
             ticker.cancel()
             await engine.dispose()

@@ -170,7 +170,7 @@ def install(db, cache: Path, graph: SimpleNamespace) -> None:
         engine = make_engine(db)
         try:
             async with engine.begin() as conn:
-                await kg_graph_rows.write_graph(conn, project_id, build_id, rows)
+                await kg_graph_rows.GraphStore(conn, project_id).write(build_id, rows)
         finally:
             await engine.dispose()
 

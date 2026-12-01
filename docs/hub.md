@@ -4602,7 +4602,7 @@ other graphs read beside it, a build of the largest can still drop its old snaps
 load, two to three minutes, after each build. With a limit of twice the largest snapshot and some, a build swaps that
 graph without its readers waiting.
 
-A load gives its connection back as soon as the rows are read (`kg_graph_rows.fetch_graph`): the rows are put
+A load gives its connection back as soon as the rows are read (`GraphStore.fetch` of `evo_agents.hub.kg.store.rows`): the rows are put
 together (`assemble_graph`, minutes on a large graph, in a paced thread) and the snapshot made with none held. Before,
 the connection that read the rows stayed out, idle in its transaction, while they were put together, so the loads that
 follow an api start (`READS` of them at once) held the pool's connections from the heartbeats and claims.

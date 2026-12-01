@@ -65,11 +65,13 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 from evo_agents.hub import blob_gc, tables
 from evo_agents.hub.kg.build import asked as kg_asked
 from evo_agents.hub.kg.store import branches as kg_branches
+from evo_agents.hub.kg.store.branches import BranchStore
 from evo_agents.hub.kg.runs import entity_map_db as kg_entity_map_db
 from evo_agents.hub.kg.build import entity_maps as kg_entity_maps
 from evo_agents.hub.kg.build import entity_relay as kg_entity_relay
 from evo_agents.hub.kg.runs import eval_starter as kg_eval_starter
 from evo_agents.hub.kg.store import rows as kg_graph_rows
+from evo_agents.hub.kg.store.rows import GraphStore
 from evo_agents.hub.kg.runs import init_db as kg_init_db
 from evo_agents.hub.kg.store import semantic as kg_semantic
 from evo_agents.hub.kg.store import settings as kg_settings
@@ -292,7 +294,7 @@ def build_graph(
     BuildFailure when the build reports errors. ``previous``, the rows of the graph the hub keeps: when they were
     built from the corpus state and the inputs ``project`` has now (``unchanged_rows``), nothing is built, and they
     come back with a report of them, ``skipped``; otherwise the clustering starts from their clusters. ``whole``,
-    when ``previous`` holds only the head and the clusters (``kg_graph_rows.read_head``), reads all their rows, for
+    when ``previous`` holds only the head and the clusters (``GraphStore.head``), reads all their rows, for
     a skipped build only: held during a build, they took as much memory as the build's own rows. ``entity_inbox``,
     ``entity_outbox`` and ``entity_keys`` go to the entities step (``evo_agents.kg.entities.run``)."""
     from evo_agents.kg.build import build_rows, unchanged_rows
@@ -436,7 +438,7 @@ def _corpus_items(project: Project) -> list:
 def whole_graph(
     engine: AsyncEngine, loop: asyncio.AbstractEventLoop, project_id: int
 ) -> Callable[[], StoreRows | None]:
-    """A call that reads all the rows of the graph the hub keeps of ``project_id`` (``kg_graph_rows.read_graph``) on
+    """A call that reads all the rows of the graph the hub keeps of ``project_id`` (``GraphStore.read``) on
     ``loop``, the hub's, from the thread of a build: ``build_graph`` reads them only when it builds nothing. The
     connection goes back to the pool once the rows are fetched: putting them together takes minutes on a large graph
     and needs none."""
@@ -444,7 +446,7 @@ def whole_graph(
     def read() -> StoreRows | None:
         async def rows() -> StoreRows | None:
             async with engine.connect() as conn:
-                fetched = await kg_graph_rows.fetch_graph(conn, project_id)
+                fetched = await GraphStore(conn, project_id).fetch()
             return None if fetched is None else await kg_graph_rows.assemble_graph(fetched)
 
         return asyncio.run_coroutine_threadsafe(rows(), loop).result()
@@ -546,22 +548,23 @@ async def keep_graph(conn: AsyncConnection, project_id: int, build_id: int, buil
     skipped build whose head of main a merge moved since it read it (under the project's lock, as here) leaves it,
     and its build row then names the head's content hash and counts, not those of the rows it read, as the row of a
     new build does once merged branches changed its rows."""
-    corpus = await kg_graph_rows.merge_corpus(conn, project_id, list(built.items))
+    graph, branches = GraphStore(conn, project_id), BranchStore(conn, project_id)
+    corpus = await graph.merge_corpus(list(built.items))
     rows = dataclasses.replace(built.rows, content_hash=built.content_hash)
     if not built.skipped:  # a skipped build keeps the head it read, and its build id
         rows = dataclasses.replace(rows, summary={**rows.summary, "build_id": build_id})
-    await kg_branches.lock(conn, project_id)  # a merge of a draft branch writes main too (``kg_branches``)
+    await branches.lock()  # a merge of a draft branch writes main too (``kg_branches``)
     if built.skipped and await _head_hash(conn, project_id) != built.read:
         # a branch merged since the build read main: main is as the merge wrote it, which the next build takes again
         log.info("kg graph left as a merge wrote it", extra={"project_id": project_id, "build_id": build_id})
         await _name_head(conn, project_id, build_id)
         return
-    groups = await kg_branches.merged(conn, project_id)
+    groups = await branches.merged()
     if not built.skipped:
-        rows = await kg_branches.overlay(conn, project_id, rows, groups)
+        rows = await branches.overlay(rows, groups)
     elif groups:  # rows that hold the merged branches already: main's hash, as the merges gave it
         rows = dataclasses.replace(rows, content_hash=kg_branches.merged_hash(rows.content_hash, groups))
-    changed = await kg_graph_rows.write_graph(conn, project_id, build_id, rows)
+    changed = await graph.write(build_id, rows)
     if groups:  # the merged branches changed what the build made: its row names what main holds
         await _name_head(conn, project_id, build_id)
     log.info(
@@ -746,7 +749,7 @@ async def run_build(context, project: str, build_id: int | None, job_id: int | N
             tuning = await kg_settings.read(conn, project_id)
             uploads = await kg_upload_sources.latest(conn, project_id)
             keys, key_from = await _entity_key(conn, context, project_id, tuning)
-            previous = await kg_graph_rows.read_head(conn, project_id)
+            previous = await GraphStore(conn, project_id).head()
         built = await asyncio.to_thread(
             build_in_cache,
             context.blobs,

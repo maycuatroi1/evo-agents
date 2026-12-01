@@ -2,7 +2,7 @@
 id from the hub's tables: the rows ``kg_branches`` applies the operations to, diffs, checks against the ontology rules
 and merges.
 
-Reading main's whole rows for each apply, diff, check and merge (``kg_graph_rows.read_graph``) held every full-text,
+Reading main's whole rows for each apply, diff, check and merge (``GraphStore.read``) held every full-text,
 provenance and vector row of the graph in the api, twice, and a check built two snapshots of it: on the graph of
 evo-agents (127k nodes, 524k edges) one apply took the api past its memory limit and the kernel killed it. An operation
 reads and changes only the nodes it names and the edges at them (``branch_ops.touched``), so the rows read are:
@@ -30,9 +30,9 @@ from evo_agents.hub.kg.store.rows import (
     BATCH,
     GRAPH_TABLES,
     MAIN,
+    GraphStore,
     assembled_rows,
     read_columns,
-    read_text_of,
     row_pairs,
 )
 from evo_agents.kg import branch_ops
@@ -44,7 +44,7 @@ from evo_agents.kg.snapshot_delta import Delta
 @dataclass(frozen=True)
 class Reach:
     """Main's rows within a branch's reach, and its full-text and code rows as the table keeps them, by row key: what a
-    merge compares the branch's with (``kg_graph_rows.write_changes``)."""
+    merge compares the branch's with (``GraphStore.write_changes``)."""
 
     rows: StoreRows
     text: dict[str, tuple]
@@ -74,7 +74,7 @@ async def _head(conn: AsyncConnection, project_id: int):
 
 async def _rows(conn: AsyncConnection, project_id: int, name: str, column, values) -> dict[str, tuple]:
     """The rows of table ``name`` of main whose ``column`` is one of ``values``, by key, as
-    ``kg_graph_rows.read_table_rows`` reads them."""
+    ``GraphStore.table_rows`` reads them."""
     table = getattr(tables, name)
     columns = read_columns(name)
     wanted = sorted(set(values))
@@ -139,7 +139,7 @@ async def reach(conn: AsyncConnection, project_id: int, ops: list[dict], rules: 
         nodes.update(await _keyed(conn, project_id, nodes, plain, rules))
     ends = {row[i] for row in edges.values() for i in (1, 3)} - nodes.keys()
     nodes.update(await _rows(conn, project_id, "kg_nodes", tables.kg_nodes.c.node_id, ends))
-    text = await read_text_of(conn, project_id, named)
+    text = await GraphStore(conn, project_id).text_of(named)
     read: dict[str, dict[str, tuple]] = {name: {} for name in GRAPH_TABLES}
     read.update(kg_nodes=dict(sorted(nodes.items())), kg_edges=dict(sorted(edges.items())), kg_text_rows=text)
     return Reach(await asyncio.to_thread(assembled_rows, head, read), text)

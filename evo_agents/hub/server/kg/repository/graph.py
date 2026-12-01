@@ -141,7 +141,7 @@ async def ingest(conn: AsyncConnection, project_id: int, run_id: uuid.UUID, **va
 
 def graph_kept(builds):
     """Whether a row of ``builds`` (kg_builds) is a succeeded build whose graph the hub's tables hold, or held until a
-    newer build replaced it: the build of the project's main head (``kg_graph_rows.write_graph``) or an older one. A
+    newer build replaced it: the build of the project's main head (``GraphStore.write``) or an older one. A
     reader's snapshot may still be of an older one while the newest is loaded."""
     heads = tables.kg_graph_heads
     head = (
