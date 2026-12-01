@@ -1,5 +1,7 @@
 """The samples of machines (plan worker-machine-health, criterion a3): one row of ``tables.machine_samples`` a machine
-a minute, however many of its daemons send heartbeats.
+and owner a minute, however many of the owner's daemons on it send heartbeats. The owner is part of the key: the key of
+a machine is its hostname or what its daemons say, which two members can share or forge, so a member reads only the
+rows of the owners whose workers they list on it (``evo_agents.hub.server.workers.repository.machines``).
 
 Each heartbeat adds itself to the row of its machine's minute with one upsert that reads nothing first (``record``): it
 counts the heartbeat, adds its worker to those that sent one, and sets each figure its health gives, keeping the one
@@ -25,17 +27,19 @@ log = logging.getLogger(__name__)
 FIGURES = ("cpu_pct", "load1", "pressure_pct", "memory_used_pct", "stall_pct", "disk_free_gb")
 
 
-async def record(conn: AsyncConnection, machine: str, worker_id: int, health: dict | None) -> None:
-    """Add a heartbeat of worker ``worker_id`` on machine ``machine`` (``machines.key``), with the stored ``health`` it
-    set, to the sample of the current minute."""
+async def record(conn: AsyncConnection, machine: str, owner_id: int, worker_id: int, health: dict | None) -> None:
+    """Add a heartbeat of worker ``worker_id``, of member ``owner_id``, on machine ``machine`` (``machines.key``), with
+    the stored ``health`` it set, to the sample of the current minute."""
     s = tables.machine_samples
     figures = machines.sample_figures(health)
     minute = func.date_trunc("minute", func.now())
     worker = literal(worker_id, BigInteger)
-    statement = insert(s).values(machine=machine, minute=minute, heartbeats=1, worker_ids=[worker_id], **figures)
+    statement = insert(s).values(
+        machine=machine, owner_id=owner_id, minute=minute, heartbeats=1, worker_ids=[worker_id], **figures
+    )
     excluded = statement.excluded
     statement = statement.on_conflict_do_update(
-        index_elements=[s.c.machine, s.c.minute],
+        index_elements=[s.c.machine, s.c.owner_id, s.c.minute],
         set_={
             "heartbeats": s.c.heartbeats + 1,
             "worker_ids": case(

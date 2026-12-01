@@ -229,6 +229,7 @@ async def record_heartbeat(
                 w.c.plugins,
                 w.c.version_locked,
                 machines.key(w).label("machine"),
+                w.c.owner_id.label("machine_owner"),
             )
         )
         wp, projects = tables.worker_projects, tables.projects
@@ -239,7 +240,7 @@ async def record_heartbeat(
             .order_by(projects.c.name)
         )
         fields = dict(held.one()._mapping)
-        machine = fields.pop("machine")
+        machine, owner_id = fields.pop("machine"), fields.pop("machine_owner")
         fields["labels"] = list(dict.fromkeys(fields["labels"]))  # its own, then its pool's (worker_pools)
         served_names = list((await conn.execute(served)).scalars())
         settings = WorkerSettings(
@@ -266,7 +267,7 @@ async def record_heartbeat(
             open_decisions = {row.run_id: row.rows for row in await conn.execute(still_open)}
         # last, so the row of the machine's minute, which its other daemons add to too, is locked until commit only
         await _optional(
-            conn, "sample", worker_id, lambda: machine_samples.record(conn, machine, worker_id, health), None
+            conn, "sample", worker_id, lambda: machine_samples.record(conn, machine, owner_id, worker_id, health), None
         )
     controls = []
     for run_id in reported:

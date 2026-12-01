@@ -1,11 +1,13 @@
 """The samples of machines a machines view reads (``tables.machine_samples``): the pressures of the last minutes, which
-say whether a machine's CPU is saturated, and the samples of one machine over a range in buckets."""
+say whether a machine's CPU is saturated, and the samples of one machine over a range in buckets. Each reads only the
+rows of the owners given, those of the workers the caller lists on the machine: a hostname two members share, or a key
+a member forges, shows no one the figures of another's workers."""
 
 from __future__ import annotations
 
 from datetime import datetime, timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, true
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub import machines, tables
@@ -15,16 +17,26 @@ async def now(conn: AsyncConnection) -> datetime:
     return (await conn.execute(select(func.now()))).scalar_one()
 
 
-async def pressures(conn: AsyncConnection, keys: list[str], at: datetime) -> dict[str, list[machines.Sample]]:
-    """The pressure of each minute of the machines ``keys`` since a minute before CPU_SATURATED_FOR ago."""
+def _of(logins) -> object:
+    s, users = tables.machine_samples, tables.users
+    return s.c.owner_id.in_(select(users.c.id).where(users.c.login.in_(sorted(logins))))
+
+
+async def pressures(
+    conn: AsyncConnection, owners: dict[str, set[str]], at: datetime
+) -> dict[str, list[machines.Sample]]:
+    """The pressure of each minute of each machine of ``owners`` (its key, and the logins whose rows count) since a
+    minute before CPU_SATURATED_FOR ago, the highest of its owners' rows for a minute."""
     s = tables.machine_samples
     since = at - machines.CPU_SATURATED_FOR - timedelta(minutes=1)
-    found: dict[str, list[machines.Sample]] = {key: [] for key in keys}
-    if not keys:
-        return found
-    query = select(s.c.machine, s.c.minute, s.c.pressure_pct).where(s.c.machine.in_(keys), s.c.minute >= since)
-    for machine, minute, pressure in await conn.execute(query):
-        found[machine].append(machines.Sample(minute, pressure))
+    found: dict[str, list[machines.Sample]] = {key: [] for key in owners}
+    for key, logins in owners.items():
+        query = (
+            select(s.c.minute, func.max(s.c.pressure_pct))
+            .where(s.c.machine == key, _of(logins), s.c.minute >= since)
+            .group_by(s.c.minute)
+        )
+        found[key] = [machines.Sample(minute, pressure) for minute, pressure in await conn.execute(query)]
     return found
 
 
@@ -33,16 +45,16 @@ def _bucket(minute, minutes: int):
     return func.to_timestamp(func.floor(func.extract("epoch", minute) / seconds) * seconds)
 
 
-async def buckets(conn: AsyncConnection, key: str, since: datetime, minutes: int) -> list[dict]:
-    """The samples of machine ``key`` since ``since`` in buckets of ``minutes`` minutes, oldest first, each with the
-    number of distinct workers that sent a heartbeat in it."""
+async def buckets(conn: AsyncConnection, key: str, logins: set[str], since: datetime, minutes: int) -> list[dict]:
+    """The samples of machine ``key`` of the owners ``logins`` since ``since`` in buckets of ``minutes`` minutes, oldest
+    first, each with the number of distinct workers that sent a heartbeat in it."""
     s = tables.machine_samples
     at = _bucket(s.c.minute, minutes).label("at")
-    mine = (s.c.machine == key, s.c.minute >= since)
+    mine = (s.c.machine == key, _of(logins), s.c.minute >= since)
     figures = (
         select(
             at,
-            func.count().label("minutes"),
+            func.count(func.distinct(s.c.minute)).label("minutes"),
             func.sum(s.c.heartbeats).label("heartbeats"),
             func.avg(s.c.cpu_pct).label("cpu_pct"),
             func.max(s.c.cpu_pct).label("cpu_pct_max"),
@@ -57,6 +69,6 @@ async def buckets(conn: AsyncConnection, key: str, since: datetime, minutes: int
         .order_by(at)
     )
     ids = func.unnest(s.c.worker_ids).table_valued("id").render_derived(name="ids")
-    workers = select(at, func.count(func.distinct(ids.c.id))).select_from(s, ids).where(*mine).group_by(at)
+    workers = select(at, func.count(func.distinct(ids.c.id))).select_from(s.join(ids, true())).where(*mine).group_by(at)
     counts = dict((await conn.execute(workers)).all())
     return [{**row._mapping, "workers": counts.get(row.at, 0)} for row in await conn.execute(figures)]
