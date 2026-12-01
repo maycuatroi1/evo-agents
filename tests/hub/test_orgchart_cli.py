@@ -6,6 +6,7 @@ The tree and the choice of a seat run without Postgres; the commands against a h
 
 from __future__ import annotations
 
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
@@ -21,6 +22,11 @@ from tests.hub.test_secrets_cli import run_cli
 
 needs_pg = pytest.mark.skipif(not pg.DSN, reason=pg.SKIP_REASON)
 TODAY = "2026-10-22"
+
+
+def days_ahead(days: int) -> str:
+    """A date that many days after today (UTC): a seat's ends_on may not come before its starts_on, today."""
+    return (datetime.now(UTC).date() + timedelta(days=days)).isoformat()
 
 
 def unit(slug, parent, kind="team", **extra) -> dict:
@@ -198,7 +204,8 @@ def test_orgchart_cli_builds_shows_and_takes_apart_a_unit_over_http(org_cli):
     said = ok(org_cli(admin, "autonomy", "ceiling", "set", "--unit", "lab", "--level", "A3", "--note", "new team"))
     assert said.out.strip() == "Ceiling of unit:lab is A3 (was none), revision 1."
     # the lead works below the unit, through the same commands
-    cohort = ("org", "unit", "create", "intern-2026", "--parent", "lab", "--kind", "cohort", "--ends-on", "2026-12-31")
+    ends = days_ahead(90)
+    cohort = ("org", "unit", "create", "intern-2026", "--parent", "lab", "--kind", "cohort", "--ends-on", ends)
     assert "Created cohort intern-2026 below lab" in ok(org_cli("lena", *cohort)).out
     intern = ("org", "seat", "add", "ivan", "--unit", "intern-2026", "--role", "intern", "--reports-to", "lena")
     ok(org_cli("lena", *intern))
@@ -243,9 +250,10 @@ def test_orgchart_cli_builds_shows_and_takes_apart_a_unit_over_http(org_cli):
     # edit, end and archive
     renamed = as_json(org_cli(admin, "org", "unit", "edit", "intern-2026", "--name", "Interns 2026", "--json"))
     assert renamed["name"] == "Interns 2026"
-    moved = as_json(org_cli("lena", "org", "seat", "edit", "ivan", "--ends-on", "2026-11-30", "--json"))
+    last_day = days_ahead(30)
+    moved = as_json(org_cli("lena", "org", "seat", "edit", "ivan", "--ends-on", last_day, "--json"))
     assert_json_keys("hub org seat edit", moved)
-    assert (moved["login"], moved["ends_on"]) == ("ivan", "2026-11-30")
+    assert (moved["login"], moved["ends_on"]) == ("ivan", last_day)
     assert "holds no live seat in unit lab" in refused(org_cli("lena", "org", "seat", "end", "ivan", "--unit", "lab"))
     ended = as_json(org_cli("lena", "org", "seat", "end", "ivan", "--unit", "intern-2026", "--json"))
     assert_json_keys("hub org seat end", ended)

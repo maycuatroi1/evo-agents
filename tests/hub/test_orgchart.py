@@ -9,7 +9,7 @@ EVO_HUB_TEST_DSN."""
 from __future__ import annotations
 
 import asyncio
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
@@ -20,6 +20,9 @@ from tests.hub import live, pg
 
 needs_pg = pytest.mark.skipif(not pg.DSN, reason=pg.SKIP_REASON)
 TODAY = date(2026, 10, 22)
+# Dates the hub checks against its own today: a cohort's end and a seat's ends_on stay ahead of it whatever day it runs.
+COHORT_ENDS = (datetime.now(UTC).date() + timedelta(days=90)).isoformat()
+SEAT_ENDS = (datetime.now(UTC).date() + timedelta(days=30)).isoformat()
 ENDED = datetime(2026, 10, 1, tzinfo=UTC)
 
 
@@ -174,7 +177,7 @@ def lab_with_lead(hub) -> int:
     """Unit lab below the root, lena its lead (moved from the root), and cohort intern-2026 below it; lena's seat."""
     call(hub, "admin", "POST", "/units", {"slug": "lab", "parent": "root", "kind": "team", "name": "Lab"}, 201)
     seat = call(hub, "admin", "POST", "/seats", {"login": "lena", "unit": "lab", "role": "lead"}, 201)
-    cohort = {"slug": "intern-2026", "parent": "lab", "kind": "cohort", "ends_on": "2026-12-31"}
+    cohort = {"slug": "intern-2026", "parent": "lab", "kind": "cohort", "ends_on": COHORT_ENDS}
     call(hub, "lena", "POST", "/units", cohort, 201)
     return seat["id"]
 
@@ -288,7 +291,7 @@ def test_orgchart_model_a_cohort_gets_a1_a_team_inherits_and_the_tree_keeps_its_
     assert units["root"]["parent"] is None and units["root"]["ceiling"] == "A5"
     assert (units["lab"]["ceiling"], units["lab"]["effective"], units["lab"]["source"]) == (None, "A5", "unit:root")
     cohort = units["intern-2026"]
-    assert (cohort["ceiling"], cohort["effective"], cohort["ends_on"]) == ("A1", "A1", "2026-12-31")
+    assert (cohort["ceiling"], cohort["effective"], cohort["ends_on"]) == ("A1", "A1", COHORT_ENDS)
     assert "cycle" in call(hub, "admin", "PATCH", "/units/lab", {"parent": "intern-2026"}, 409)["message"]
     assert "the root has no parent" in call(hub, "admin", "PATCH", "/units/root", {"parent": "lab"}, 409)["message"]
     assert "cohort's alone" in call(hub, "admin", "PATCH", "/units/lab", {"ends_on": "2027-01-01"}, 422)["message"]
@@ -467,7 +470,7 @@ def test_orgchart_audit_every_change_names_the_actor_the_target_and_the_values_b
         {"login": "ivan", "unit": "intern-2026", "role": "intern", "reports_to": "lena"},
         201,
     )
-    call(hub, "lena", "PATCH", f"/seats/{seat['id']}", {"ends_on": "2026-12-01", "role": "member"})
+    call(hub, "lena", "PATCH", f"/seats/{seat['id']}", {"ends_on": SEAT_ENDS, "role": "member"})
     call(hub, "lena", "PUT", "/ceilings", {"seat": seat["id"], "level": "A0", "note": "a secret note"})
     call(hub, "lena", "POST", f"/seats/{seat['id']}/end")
     call(hub, "admin", "PATCH", "/units/lab", {"name": "The lab"})
@@ -480,13 +483,13 @@ def test_orgchart_audit_every_change_names_the_actor_the_target_and_the_values_b
         ("org.unit_create", "unit:lab parent=root kind=team revision=1", live.ADMIN),
         ("org.seat_edit", f"seat:{rows[1][1].split()[0][5:]} unit=root primary=true->false revision=2", live.ADMIN),
         ("org.seat_add", lab_seat, live.ADMIN),
-        ("org.unit_create", "unit:intern-2026 parent=lab kind=cohort ends_on=2026-12-31 revision=1", "lena"),
+        ("org.unit_create", f"unit:intern-2026 parent=lab kind=cohort ends_on={COHORT_ENDS} revision=1", "lena"),
         ("autonomy.ceiling_set", "ceiling unit:intern-2026 level=none->A1 revision=1", "lena"),
         ("org.seat_edit", rows[5][1], "lena"),
         ("org.seat_add", f"seat:{seat['id']} unit=intern-2026 login=ivan role=intern primary=true revision=2", "lena"),
         (
             "org.seat_edit",
-            f"seat:{seat['id']} unit=intern-2026 role=intern->member ends_on=none->2026-12-01 revision=3",
+            f"seat:{seat['id']} unit=intern-2026 role=intern->member ends_on=none->{SEAT_ENDS} revision=3",
             "lena",
         ),
         ("autonomy.ceiling_set", f"ceiling seat:{seat['id']} level=none->A0 revision=1", "lena"),
