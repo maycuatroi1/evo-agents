@@ -1,12 +1,12 @@
 "use client";
 
 import { GitBranch, GitCommitHorizontal } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 
-import { COMMITS_SHOWN, noticeFacts, pluginFacts, shortCommit } from "./model";
+import { COMMITS_SHOWN, machineFacts, noticeFacts, pluginFacts, shortCommit } from "./model";
 import type { Notification } from "./queries";
 
 /** The repo, branch and commits of a push or merge into a default branch. */
@@ -87,5 +87,26 @@ export function PluginNoticeFacts({ notification }: { notification: Notification
         </>
       ) : null}
     </dl>
+  );
+}
+
+/** Why the machine of a `machine_stopped` notice takes no run, in the member's language, from its figures. */
+export function MachineStoppedFacts({ notification }: { notification: Notification }) {
+  const t = useTranslations("inbox.item.machine");
+  const format = useFormatter();
+  const facts = machineFacts(notification.details);
+  if (!facts.state || !facts.hostname) return null;
+  const why =
+    facts.state === "no_runs_disk"
+      ? t("no_runs_disk", { free: facts.freeGb ?? 0, reserve: facts.reserveGb ?? 0 })
+      : facts.state === "held_memory"
+        ? t("held_memory", { room: facts.roomMb ?? 0 })
+        : facts.lastHeartbeatAt
+          ? t("offline", { since: format.dateTime(new Date(facts.lastHeartbeatAt), { dateStyle: "medium", timeStyle: "short" }) })
+          : t("offlineNever");
+  return (
+    <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]" data-testid="notice-machine-facts" data-state={facts.state}>
+      {t("stopped", { host: facts.hostname, workers: facts.workers })} {why}
+    </p>
   );
 }

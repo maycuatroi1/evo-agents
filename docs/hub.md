@@ -5136,6 +5136,8 @@ Postgres database; there is no separate broker. The api only defers jobs. Jobs:
   queued again, or fail on their third attempt; runs past their timeout fail; a run that waited 10 minutes for an
   answer, or waits only for a time or an event of the hub, is parked, and one parked for 7 days cancelled
   (`docs/workers.md`).
+- `hub.machine_notices`, every minute: sends the owner of the workers of a machine that stopped taking runs the
+  notice `machine_stopped`, once a stop (`docs/workers.md`, When a machine stops taking runs).
 - `hub.deliver_notifications`, every minute and once each transaction that stores a notification commits: hands each
   notification delivery that is due to its channel's class, or to the sender of its push device after the member's
   quiet hours, and tries a failing one again with a backoff,

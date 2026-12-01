@@ -1,13 +1,15 @@
 """The samples of machines a machines view reads (``tables.machine_samples``): the pressures of the last minutes, which
 say whether a machine's CPU is saturated, and the samples of one machine over a range in buckets. Each reads only the
 rows of the owners given, those of the workers the caller lists on the machine: a hostname two members share, or a key
-a member forges, shows no one the figures of another's workers."""
+a member forges, shows no one the figures of another's workers. And the stops of machines (``tables.machine_stops``)
+the notice machine_stopped tells."""
 
 from __future__ import annotations
 
 from datetime import datetime, timedelta
 
-from sqlalchemy import func, select, true
+from sqlalchemy import delete, func, select, true, tuple_
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub import machines, tables
@@ -72,3 +74,39 @@ async def buckets(conn: AsyncConnection, key: str, logins: set[str], since: date
     workers = select(at, func.count(func.distinct(ids.c.id))).select_from(s.join(ids, true())).where(*mine).group_by(at)
     counts = dict((await conn.execute(workers)).all())
     return [{**row._mapping, "workers": counts.get(row.at, 0)} for row in await conn.execute(figures)]
+
+
+# The stops of machines (``service.machine_notices``)
+
+
+async def owner_ids(conn: AsyncConnection, logins: set[str]) -> dict[str, int]:
+    users = tables.users
+    found = select(users.c.login, users.c.id).where(users.c.login.in_(sorted(logins)))
+    return dict((await conn.execute(found)).all())
+
+
+async def end_stops(conn: AsyncConnection, going: set[tuple[str, int]]) -> int:
+    """Delete the stops that are not in ``going`` (machine, owner_id): they ended; how many."""
+    stops = tables.machine_stops
+    ended = delete(stops)
+    if going:
+        ended = ended.where(tuple_(stops.c.machine, stops.c.owner_id).not_in(sorted(going)))
+    return (await conn.execute(ended)).rowcount
+
+
+async def open_stops(conn: AsyncConnection, opening: list[dict], at: datetime) -> set[tuple[str, int]]:
+    """Open the stops of ``opening`` (machine, owner_id, state) that are not open already; the (machine, owner_id) of
+    those it opened."""
+    if not opening:
+        return set()
+    stops = tables.machine_stops
+    rows = [{**row, "opened_at": at} for row in opening]
+    opened = pg_insert(stops).values(rows).on_conflict_do_nothing().returning(stops.c.machine, stops.c.owner_id)
+    return {(machine, owner_id) for machine, owner_id in await conn.execute(opened)}
+
+
+async def muted(conn: AsyncConnection, user_ids: set[int], notice_kind: str) -> set[int]:
+    """Those of ``user_ids`` who turned the notices of ``notice_kind`` off."""
+    m = tables.notification_mutes
+    found = select(m.c.user_id).where(m.c.user_id.in_(sorted(user_ids)), m.c.notice_kind == notice_kind)
+    return set((await conn.execute(found)).scalars())

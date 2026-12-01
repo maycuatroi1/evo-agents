@@ -8171,7 +8171,8 @@
       "ops_digest": "Bản tóm tắt ops trong ngày của một hệ thống",
       "cron_paused": "Một cron job tạm dừng: người tạo mất role hay seat, hoặc các run của nó hỏng",
       "run_admin_action": "Một admin của project đã thao tác trên run bạn dispatch",
-      "kg_build_halted": "Build knowledge graph của một project liên tục bị dừng và không được xếp lại nữa"
+      "kg_build_halted": "Build knowledge graph của một project liên tục bị dừng và không được xếp lại nữa",
+      "machine_stopped": "Một máy đã ngừng nhận run"
     },
     "item": {
       "unread": "Chưa đọc",
@@ -8202,7 +8203,15 @@
       "openProposal": "Mở đề xuất #{id}",
       "openTriage": "Mở thread xử lý lỗi",
       "openLogin": "Đăng nhập",
-      "openThread": "Mở thread"
+      "openThread": "Mở thread",
+      "openMachine": "Mở trang máy",
+      "machine": {
+        "stopped": "{workers, plural, =0 {{host} không nhận run.} other {{host} và # worker của nó không nhận run.}}",
+        "no_runs_disk": "Đĩa trống còn {free, number} GB, dưới mức dự trữ {reserve, number} GB.",
+        "offline": "Không worker nào trên máy gửi heartbeat từ {since}.",
+        "offlineNever": "Không worker nào trên máy gửi heartbeat trong 15 phút.",
+        "held_memory": "Daemon đã giữ run lại vì thiếu bộ nhớ 10 phút; còn {room, number} MB trống cho một run."
+      }
     },
     "sheet": {
       "title": "Quyết định #{id}",
@@ -8435,6 +8444,10 @@
         "run_outputs": {
           "label": "File từ các run của bạn",
           "hint": "File mà agent gửi trong khi làm một run bạn đã dispatch, gom theo từng phút."
+        },
+        "machine_stopped": {
+          "label": "Máy ngừng nhận run",
+          "hint": "Báo một lần mỗi đợt, khi một máy chạy worker của bạn thiếu đĩa, offline 15 phút hoặc bị giữ run vì thiếu bộ nhớ 10 phút."
         }
       },
       "saved": "{on, select, true {Bạn sẽ nhận lại thông báo} other {Bạn sẽ không nhận thông báo nữa}}: {kind}",
@@ -13360,6 +13373,7 @@
         "run_failed": "Mặc định push với các run bạn đã dispatch.",
         "release": "Mặc định push khi một bản phát hành bị lỗi.",
         "merge_paused": "Mặc định push: nó chặn deploy của một repo.",
+        "machine_stopped": "Mặc định push: một máy chạy worker của bạn không nhận run.",
         "today": "Gửi vào giờ bạn chọn cho nó, sau khi bạn vắng hub."
       },
       "more": "{count, plural, other {Thêm # loại}}",

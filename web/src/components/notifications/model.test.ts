@@ -41,10 +41,11 @@ describe("tiers", () => {
       tier("curator_brief", "off", true),
       tier("merge_paused", "interrupt"),
       tier("release", "interrupt"),
+      tier("machine_stopped", "interrupt"),
       tier("today", "brief"),
     ];
     const { first, rest } = tierGroups(tiers);
-    expect(first.map((setting) => setting.kind)).toEqual(["decision", "run_failed", "release", "merge_paused", "proposal", "today"]);
+    expect(first.map((setting) => setting.kind)).toEqual(["decision", "run_failed", "release", "merge_paused", "machine_stopped", "proposal", "today"]);
     expect(rest.map((setting) => setting.kind)).toEqual(["push_default_branch", "curator_brief"]);
   });
 
@@ -52,6 +53,7 @@ describe("tiers", () => {
     expect(choiceOf(tier("run_failed", "interrupt"))).toBe(DEFAULT_CHOICE);
     expect(choiceOf(tier("run_failed", "off", true))).toBe("off");
     expect(defaultTier("decision")).toBe("interrupt");
+    expect(defaultTier("machine_stopped")).toBe("interrupt");
     expect(defaultTier("plan_finished")).toBe("brief");
     expect(defaultTier("a_kind_of_later")).toBe("brief");
     expect(tierBody("run_failed", "brief")).toEqual({ tiers: [{ kind: "run_failed", tier: "brief" }] });

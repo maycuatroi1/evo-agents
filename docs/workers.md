@@ -427,6 +427,29 @@ versions they run); 404 when none of the caller's listed workers runs on it.
 `evo-agents worker machines [--json]` prints one line a machine, then what needs you; `--json` prints the answer of
 `GET /v1/machines` as it is. It needs `hub login` only.
 
+### When a machine stops taking runs
+
+A machine stops taking runs when it is `no_runs_disk`, `offline` for more than 15 minutes, or `held_memory` (held back
+for 10 minutes or more): the states of `machines.STOPPED` once they are in `needs_you`. The job `hub.machine_notices`,
+every minute, reads the states of each machine and owner as `GET /v1/machines` does, without the samples, and tells
+the owner of the workers on a machine that just stopped with one notice `machine_stopped`, in the Inbox and pushed to
+their devices (`evo_agents/hub/server/workers/service/machine_notices.py`). A job and not the heartbeat opens a stop,
+since an offline machine sends none.
+
+One notice a stop: the pass opens a row of `machine_stops` (schema 0279) for the machine and owner, and sends nothing
+while the row stays, however many workers of theirs the machine runs and whichever stopped state follows another
+(`offline` going on to `offline_long` included). The stop ends with no notice when the machine is in none of those
+states and not `offline_long`: the row is deleted, and the machine's next stop is told again. `disk_low_soon`,
+`cpu_saturated` and every other state send nothing.
+
+The notice carries ids and figures in `details`, and the web writes its words from them: `machine` (the key),
+`hostname`, `state`, `worker_ids`, `last_heartbeat_at`, and `free_gb` and `reserve_gb` (the lowest of its workers) for
+`no_runs_disk` or `room_mb` for `held_memory`. Its title and body are the English the hub's channels and push show,
+and its link is the machine's page, `/workers/machines/{key}`. A member turns the kind off in the Inbox's settings
+(`runs.MUTABLE_NOTICE_KINDS`, `docs/notifications.md`): the stop still opens for them, with no notice, so turning it on
+again mid-stop sends nothing. The table starts empty: the first pass after the deploy tells the owners of the machines
+stopped at that time, except those already `offline_long`.
+
 ## Run states
 
 | State | Meaning |

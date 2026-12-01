@@ -17,9 +17,9 @@ export type TierChoice = Tier | typeof DEFAULT_CHOICE;
  * The kinds the page shows first: those `push.models.DEFAULT_INTERRUPTS` pushes for some of their notifications, then
  * the two a member decides most about. Every other kind, those of a later hub included, folds under them.
  */
-export const FIRST_KINDS = ["decision", "run_failed", "release", "merge_paused", "proposal", "today"] as const satisfies readonly TierKind[];
+export const FIRST_KINDS = ["decision", "run_failed", "release", "merge_paused", "machine_stopped", "proposal", "today"] as const satisfies readonly TierKind[];
 /** `push.models.DEFAULT_INTERRUPTS`: their default is interrupt only for some of their notifications, which a hint says. */
-export const DEFAULT_INTERRUPTS = ["decision", "run_failed", "release", "merge_paused"] as const satisfies readonly TierKind[];
+export const DEFAULT_INTERRUPTS = ["decision", "run_failed", "release", "merge_paused", "machine_stopped"] as const satisfies readonly TierKind[];
 
 export function isDefaultInterrupt(kind: string): boolean {
   return (DEFAULT_INTERRUPTS as readonly string[]).includes(kind);

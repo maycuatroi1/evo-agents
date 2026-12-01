@@ -459,6 +459,9 @@ WORKER_NOTICE_KINDS = ("push_default_branch", "merge_default_branch", "plan_fini
 # night shift's schedule (``server.probes.service.report``)
 OUTPUT_NOTICE = "run_outputs"
 PROBE_REPORT_NOTICE = "curator_probe_report"
+# machine_stopped: a machine of the member's workers stopped taking runs (disk low, offline past 15 minutes, held back for
+# want of memory for 10), once a stop (``server.workers.service.machine_notices``)
+MACHINE_STOPPED_NOTICE = "machine_stopped"
 NOTICE_KINDS = (
     *WORKER_NOTICE_KINDS,
     "curator_brief",
@@ -500,6 +503,7 @@ NOTICE_KINDS = (
     "cron_paused",  # the hub paused a cron job: its owner lost a role or seat, or its runs failed (``server.cron.service.fire``)
     "run_admin_action",  # an admin of the project acted on a run the member dispatched (``runs.service.admin_acts``)
     "kg_build_halted",  # a project's kg builds kept killing their worker, so none is queued again (``kg_build``)
+    MACHINE_STOPPED_NOTICE,
 )
 # The notices that only report what went as it should (plan hub-attention-runtime, criterion a4): a push or merge into a
 # default branch, a plan finished, a run's files. Stored read, delivered on the web alone (no channel, no device), and
@@ -516,7 +520,8 @@ def report_only(kind: str | None, notice_kind: str | None, details: dict | None)
     return not (isinstance(details, dict) and details.get(REPORT_ASK) is not None)
 
 
-MUTABLE_NOTICE_KINDS = (OUTPUT_NOTICE,)  # the notices a member may turn off, and still get every other notification
+# the notices a member may turn off, and still get every other notification
+MUTABLE_NOTICE_KINDS = (OUTPUT_NOTICE, MACHINE_STOPPED_NOTICE)
 OUTPUT_NOTICE_SECONDS = 60  # a notice of a run's files waits this long for more before any channel sends it
 NOTIFICATION_KINDS = ("decision", "notice", "proposal")  # proposal: a tier 2 proposal of the Curator, in the Inbox
 DELIVERY_STATES = ("pending", "delivered", "failed")  # of one notification on one channel
