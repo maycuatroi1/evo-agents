@@ -159293,7 +159293,10 @@
           "properties": {
             "kind": {
               "type": "string",
-              "const": "run_outputs",
+              "enum": [
+                "run_outputs",
+                "machine_stopped"
+              ],
               "title": "Kind",
               "description": "a kind of notice a member may turn off"
             },
@@ -159648,7 +159651,7 @@
                 "$ref": "#/components/schemas/NoticeSetting"
               },
               "type": "array",
-              "maxItems": 1,
+              "maxItems": 2,
               "title": "Notices",
               "description": "the kinds to set; the others stay"
             },
@@ -159669,7 +159672,7 @@
                 "$ref": "#/components/schemas/TierChoice"
               },
               "type": "array",
-              "maxItems": 45,
+              "maxItems": 46,
               "title": "Tiers",
               "description": "the kinds to set; the others stay"
             },
@@ -198942,7 +198945,8 @@
                 "ops_digest",
                 "cron_paused",
                 "run_admin_action",
-                "kg_build_halted"
+                "kg_build_halted",
+                "machine_stopped"
               ],
               "title": "Kind",
               "description": "a kind of notification: decision, proposal or a notice's"
@@ -199021,7 +199025,8 @@
                 "ops_digest",
                 "cron_paused",
                 "run_admin_action",
-                "kg_build_halted"
+                "kg_build_halted",
+                "machine_stopped"
               ],
               "title": "Kind",
               "description": "a kind of notification: decision, proposal or a notice's"
