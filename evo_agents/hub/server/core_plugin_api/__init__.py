@@ -70,10 +70,11 @@ Version 1.8 added ``bridge_guest``: a bridged group's message of a sender who li
 the chat as a guest's, with the name the plugin gives, as context alone (no mention read, no work handed, no notice),
 and ``guest`` as a value of ``author_kind`` of ``ChatMessage`` and ``BridgeMessage``.
 
-Versions. ``require(major, minor)`` passes when this hub serves exactly that version, and raises UnsupportedApi
-naming both otherwise; a plugin calls it in the function its entry point names, so a hub of another version leaves the
-plugin out with that reason. A change that only adds to the surface takes the next minor version, one that removes or
-changes anything the next major version, minor 0; ``python -m evo_agents.hub.server.core_plugin_api surface`` prints
+Versions. ``require(major, minor)`` passes when this hub serves the same major and a minor greater than or equal to
+the one asked, and raises UnsupportedApi naming both otherwise; a plugin calls it in the function its entry point
+names, so a hub of another major, or of an older minor, leaves the plugin out with that reason. A change that only
+adds to the surface takes the next minor version and a plugin written for an older minor keeps running; one that
+removes or changes anything takes the next major version, minor 0; ``python -m evo_agents.hub.server.core_plugin_api surface`` prints
 the surface, ``... version`` the version.
 """
 
@@ -336,11 +337,12 @@ HubAdmin = Annotated[Session, Depends(hub_admin)]
 
 
 def require(major: int, minor: int) -> None:
-    """Raise UnsupportedApi naming both versions unless this hub serves exactly API major.minor."""
+    """Raise UnsupportedApi naming both versions unless this hub serves API ``major`` at minor ``minor`` or later."""
     for value in (major, minor):
         if isinstance(value, bool) or not isinstance(value, int):
             raise TypeError("require takes the major and the minor version as integers")
-    if (major, minor) != API_VERSION:
+    served_major, served_minor = API_VERSION
+    if major != served_major or minor > served_minor:
         caller_module = sys._getframe(1).f_globals.get("__name__", "a core plugin")
         served = ".".join(map(str, API_VERSION))
         raise UnsupportedApi(f"{caller_module} needs core plugin API {major}.{minor}; this hub serves {served}")

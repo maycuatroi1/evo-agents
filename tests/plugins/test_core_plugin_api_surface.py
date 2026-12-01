@@ -127,9 +127,11 @@ def test_an_unchanged_surface_keeps_its_version():
 # require
 
 
-def test_require_passes_for_the_version_the_hub_serves_alone():
+def test_require_passes_for_the_served_minor_and_older_minors_of_the_same_major():
     hub.require(1, 8)
-    for major, minor in ((1, 0), (1, 1), (1, 2), (1, 3), (1, 4), (1, 5), (1, 6), (1, 7), (0, 9), (2, 0)):
+    for minor in range(0, 8):
+        hub.require(1, minor)
+    for major, minor in ((1, 9), (1, 10), (0, 9), (0, 0), (2, 0), (2, 8)):
         with pytest.raises(hub.UnsupportedApi, match=rf"needs core plugin API {major}\.{minor}; this hub serves 1\.8"):
             hub.require(major, minor)
     with pytest.raises(TypeError):

@@ -793,10 +793,11 @@ variable of their environment: installing one is trusting it (`docs/hub-deployme
 easy to write and keeps it working from one release to the next.
 
 **Versions.** `API_VERSION` is `(major, minor)`. A plugin calls `hub.require(major, minor)` in the function its entry
-point names, before it returns its manifest; on a hub that serves any other version it raises `UnsupportedApi`
+point names, before it returns its manifest; on a hub that serves another major, or the same major at a minor below the one asked, it raises `UnsupportedApi`
 ("northwind_chat needs core plugin API 1.8; this hub serves 1.7"), and `core_plugins()` leaves the plugin out with that
 reason, as for a manifest that does not load: no route, channel, job, event or tool of it, and the deliveries waiting
-for its kind of channel fail with the reason. Its data stays. The match is exact: no range, no older major served.
+for its kind of channel fail with the reason. Its data stays. A hub passes a plugin written for an older minor of the major it serves: adding to the surface is a
+new minor, and the plugin keeps running. A newer minor than the hub serves, and any other major, do not pass.
 
 - A change that only adds to the surface (a name, a keyword with a default, a field with a default, an error, a value
   of a `Literal`) takes the next minor version; one that removes or changes anything (a name, a signature, a type, a
