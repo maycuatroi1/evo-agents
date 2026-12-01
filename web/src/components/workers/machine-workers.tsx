@@ -23,15 +23,16 @@ export function machineWorkersHref(machine: Pick<Machine, "hostname">): Route {
   return `${WORKERS_HREF}?${new URLSearchParams({ view: "workers", q: machine.hostname })}` as Route;
 }
 
-/** An idle worker's state: a dash, with "Idle" for screen readers (and for scripts reading `worker-status`). */
+/**
+ * An idle worker's state: a dash drawn by CSS, so the text of `worker-status` stays "Idle" for screen readers and for
+ * scripts reading it.
+ */
 export function QuietIdle() {
   const t = useTranslations("status.worker");
   return (
     <span data-testid="worker-status" data-status="idle">
       <span className="sr-only">{t("idle")}</span>
-      <span className="text-xs text-fg-subtle" aria-hidden="true">
-        -
-      </span>
+      <span className="text-xs text-fg-subtle before:content-['-']" aria-hidden="true" />
     </span>
   );
 }
