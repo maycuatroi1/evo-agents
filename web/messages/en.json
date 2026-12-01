@@ -2799,16 +2799,16 @@
     "heartbeat": {
       "states": {
         "received": "Heartbeat received",
-        "missed": "No heartbeat",
-        "unknown": "Not recorded",
-        "before": "Before registration"
+        "missed": "Missed a heartbeat",
+        "unknown": "Not recorded"
       },
-      "summary": "Of the last {minutes} minutes: {received} with a heartbeat, {missed} without, {unknown} not recorded.",
+      "summary": "Of the last {hours} hours: {received} minutes with a heartbeat, {missed} without, {unknown} not recorded.",
+      "noGaps": "No gap.",
+      "gaps": "{count, plural, one {# gap.} other {# gaps.}}",
       "lastMissed": "Latest gap: {minutes, plural, one {# minute} other {# minutes}} from {time}.",
-      "axisStart": "{minutes} min ago",
+      "axisAgo": "{hours} h ago",
       "axisEnd": "Now",
-      "legend": "Legend",
-      "note": "The hub keeps only the latest heartbeat, so the strip shows what this browser tab has seen since you opened the workers pages."
+      "legend": "Legend"
     },
     "detail": {
       "title": "Worker",
@@ -2865,9 +2865,12 @@
         "showFewer": "Show fewer"
       },
       "heartbeat": {
-        "title": "Heartbeat, last 60 minutes",
+        "title": "Heartbeat, last 24 hours",
         "last": "Last heartbeat",
-        "never": "No heartbeat yet"
+        "never": "No heartbeat yet",
+        "revoked": "A revoked worker sends no heartbeat.",
+        "unavailable": "The heartbeat its machine recorded could not be loaded.",
+        "machine": "Machine {name}"
       },
       "runs": {
         "title": "Recent runs",
@@ -3390,9 +3393,116 @@
         "revokeText": "Its {count, plural, one {# worker stops} other {# workers stop}} for good and {count, plural, one {leaves} other {leave}} the list. Type the machine's name to confirm.",
         "revokeConfirm": "Revoke",
         "revokePending": "Revoking…",
-        "revoked": "{count, plural, one {# worker} other {# workers}} of {name} revoked."
+        "revoked": "{count, plural, one {# worker} other {# workers}} of {name} revoked.",
+        "dockerKeeps": "Docker keeps {unused} GB it does not use."
       },
       "countLabel": "{count, plural, one {# machine} other {# machines}}"
+    },
+    "machine": {
+      "title": "Machine",
+      "notFoundTitle": "Machine not found",
+      "notFoundDescription": "None of your workers runs on this machine, or it does not exist.",
+      "facts": "Machine, {os} {arch}. {workers, plural, one {# worker} other {# workers}} of {owners}, first registered {date}.",
+      "heartbeat": {
+        "title": "Heartbeat, last 24 hours",
+        "last": "Last heartbeat",
+        "never": "No heartbeat yet"
+      },
+      "range": {
+        "1h": "1 hour",
+        "24h": "24 hours",
+        "7d": "7 days"
+      },
+      "health": {
+        "title": "Health",
+        "description": "Recorded by the hub each minute.",
+        "rangeLabel": "Range",
+        "cpu": "CPU",
+        "memory": "Memory",
+        "disk": "Disk",
+        "cpuCaption": "{load} load average on {cores, plural, one {# core} other {# cores}}",
+        "memoryCaption": "{used} of {total} GB",
+        "memoryCaptionStall": "{used} of {total} GB, stall {stall}%",
+        "diskCaption": "free, {pct}% of {total} GB",
+        "diskCaptionNoTotal": "free",
+        "cpuLine": "{pct}%, near saturation",
+        "heldBack": "Its daemon held runs back for memory in this range (a stall of {stall}% or more).",
+        "notHeldBack": "No run held back for memory in this range.",
+        "lowSoonLine": "{gb} GB, low soon",
+        "reserveLine": "{gb} GB, no runs",
+        "noReserve": "Its daemon does not say its disk reserve.",
+        "peakPct": "Peak {value}%, {ago}.",
+        "noPeak": "No figure in this range.",
+        "diskSteady": "Steady over the last day.",
+        "diskDown": "Down {gb} GB in {hours} h.",
+        "diskUp": "Up {gb} GB in {hours} h.",
+        "diskLowest": "Lowest {value} GB, {ago}.",
+        "agoMinutes": "{count} min ago",
+        "agoHours": "{count} h ago",
+        "agoDays": "{count, plural, one {# day} other {# days}} ago",
+        "tickNow": "Now",
+        "tickAgo": {
+          "minutes": "{count} min ago",
+          "hours": "{count} h ago",
+          "days": "{count} d ago"
+        },
+        "tick": {
+          "minutes": "{count} min",
+          "hours": "{count} h",
+          "days": "{count} d"
+        },
+        "chartSpan": "over the last {range}, from {min} to {max}.",
+        "chartEmpty": "no sample over the last {range}.",
+        "noSamples": "No sample in this range"
+      },
+      "actions": {
+        "updateAll": "Update all now",
+        "updateNone": "Each of your workers here runs nightly, or cannot update now.",
+        "updateAsked": "Update asked of {count, plural, one {# worker} other {# workers}} on {name}.",
+        "drainAll": "Drain all",
+        "drainTitle": "Drain the workers of {name}?",
+        "drainText": "{count, plural, one {Its # worker finishes the runs it holds and takes} other {Its # workers finish the runs they hold and take}} no new one until resumed. Type the machine's name to confirm.",
+        "drainConfirm": "Drain all",
+        "drainPending": "Draining…",
+        "drained": "{count, plural, one {# worker} other {# workers}} of {name} drained."
+      },
+      "disk": {
+        "titleNoRuns": "No runs: disk.",
+        "titleLowSoon": "Disk low soon.",
+        "free": "{free} GB free.",
+        "freeOf": "{free} GB free of {total} GB.",
+        "rule": "Under {reserve} GB the hub gives {workers, plural, one {its # worker no run; it takes} other {its # workers no run; they take}} runs again over {resume} GB.",
+        "ruleNoResume": "Under {reserve} GB the hub gives {workers, plural, one {its # worker} other {its # workers}} no run.",
+        "etaDays": "At the last day's rate it reaches {reserve} GB in about {count, plural, one {# day} other {# days}}.",
+        "etaHours": "At the last day's rate it reaches {reserve} GB in about {count, plural, one {# hour} other {# hours}}.",
+        "docker": "Docker keeps {unused} GB it does not use."
+      },
+      "logins": {
+        "title": "Runtimes and logins",
+        "none": "Its workers report no runtime login.",
+        "signedIn": "{ok} of {total} signed in",
+        "leased": "{count} on the hub's lease",
+        "signedOut": "{count} signed out",
+        "unknown": "{count} unknown"
+      },
+      "daemons": {
+        "title": "Daemons",
+        "none": "No daemon has reported.",
+        "nightly": "Nightly",
+        "behind": "Behind nightly",
+        "workers": "{count, plural, one {# worker} other {# workers}}"
+      },
+      "workers": {
+        "title": "Workers on this machine",
+        "caption": "Workers of {name}",
+        "worker": "Worker",
+        "status": "Status",
+        "slots": "Slots",
+        "daemon": "Daemon",
+        "projects": "Projects",
+        "heartbeat": "Heartbeat",
+        "showAll": "Show all {count} workers"
+      }
     }
   },
   "secrets": {

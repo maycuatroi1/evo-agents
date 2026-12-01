@@ -2904,8 +2904,9 @@ export interface paths {
         };
         /**
          * Show Machine
-         * @description One machine the caller's listed workers run on, with its workers and its samples over ``range`` in buckets of
-         *     1, 5 or 30 minutes; 404 when none of them runs on it.
+         * @description One machine the caller's listed workers run on, with its workers, its samples over ``range`` in buckets of 1, 5
+         *     or 30 minutes and its heartbeat over the last 24 hours; 404 when none of them runs on it, or ``worker`` is not one
+         *     of them.
          */
         get: operations["show_machine_v1_machines__key__get"];
         put?: never;
@@ -30850,6 +30851,8 @@ export interface components {
              * @description the versions its daemons run, with how many workers run each
              */
             daemons: components["schemas"]["MachineDaemon"][];
+            /** @description its heartbeats over the last 24 hours, whatever the range, from the minutes the hub recorded; of one of its workers when the query names it */
+            heartbeat: components["schemas"]["MachineHeartbeat"];
         };
         /** MachineDisk */
         MachineDisk: {
@@ -30860,10 +30863,94 @@ export interface components {
             /** Reserve Gb */
             reserve_gb?: number | null;
             /**
+             * Headroom Gb
+             * @description over the reserve and this, a machine whose disk was low takes runs again
+             */
+            headroom_gb?: number | null;
+            /**
+             * Engine Gb
+             * @description what the container engine (Docker) keeps on its disk
+             */
+            engine_gb?: number | null;
+            /**
+             * Engine Unused Gb
+             * @description of that, what no container uses: what a prune can free
+             */
+            engine_unused_gb?: number | null;
+            /**
              * Band
              * @description ok or low (ops_events.disk_band); low: the hub gives its worker no run
              */
             band?: string | null;
+        };
+        /** MachineHeartbeat */
+        MachineHeartbeat: {
+            /**
+             * Since
+             * Format: date-time
+             * @description the start of the first of its minutes
+             */
+            since: string;
+            /**
+             * Until
+             * Format: date-time
+             * @description the end of the last: the start of the current minute, which it leaves out
+             */
+            until: string;
+            /**
+             * Received
+             * @description its minutes with a heartbeat
+             */
+            received: number;
+            /**
+             * Missed
+             * @description its minutes without one after the first recorded
+             */
+            missed: number;
+            /**
+             * Bars
+             * @description 96 bars of 15 minutes, oldest first
+             */
+            bars: components["schemas"]["MachineHeartbeatBar"][];
+            /**
+             * Gaps
+             * @description the newest 20 runs of missed minutes, oldest first
+             */
+            gaps: components["schemas"]["MachineHeartbeatGap"][];
+            /**
+             * Gap Count
+             * @description how many runs of missed minutes it had in all
+             */
+            gap_count: number;
+        };
+        /** MachineHeartbeatBar */
+        MachineHeartbeatBar: {
+            /**
+             * At
+             * Format: date-time
+             * @description the start of its 15 minutes
+             */
+            at: string;
+            /**
+             * Received
+             * @description its minutes with a heartbeat
+             */
+            received: number;
+            /**
+             * Missed
+             * @description its minutes without one, after the first the hub recorded; the rest are not recorded
+             */
+            missed: number;
+        };
+        /** MachineHeartbeatGap */
+        MachineHeartbeatGap: {
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
+            /** Minutes */
+            minutes: number;
         };
         /** MachineLoginCount */
         MachineLoginCount: {
@@ -64652,6 +64739,8 @@ export interface operations {
             query?: {
                 /** @description how far back its samples go: 1h, 24h or 7d */
                 range?: "1h" | "24h" | "7d";
+                /** @description one of its workers: the heartbeat is that worker's alone (its page) */
+                worker?: number | null;
             };
             header?: never;
             path: {

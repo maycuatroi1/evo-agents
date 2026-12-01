@@ -6,7 +6,17 @@ import { ADMIN_ACCOUNT, bearerClient, machineToken, newAccount, uniqueName } fro
 import { claimRun, dispatch, liveWorker, READY_STEPS, seedRunPlan } from "./support/runs";
 import { revealNavItem } from "./support/nav";
 import { toast } from "./support/toast";
-import { AGENT_COMMIT, CHECKOUTS, heartbeat, joinWithCode, NIGHTLY_COMMIT, registerWorker, RUNTIMES, workersOf } from "./support/workers";
+import {
+  AGENT_COMMIT,
+  CHECKOUTS,
+  heartbeat,
+  joinWithCode,
+  machineHistory,
+  NIGHTLY_COMMIT,
+  registerWorker,
+  RUNTIMES,
+  workersOf,
+} from "./support/workers";
 
 /**
  * The workers pages against the real API: the list with its summary, facets, search and 10-second refresh; the
@@ -153,6 +163,8 @@ test("a worker's page shows what its heartbeat reports, and drain, resume and re
   const me = await member([{ role: "writer", maxLevel: "internal" }]);
   const worker = await registerWorker(me, { name: uniqueName("desk"), projects: [me.projects[0]], slots: 2, labels: ["linux"] });
   await heartbeat(worker.id, { runtimes: RUNTIMES, checkouts: CHECKOUTS, secondsAgo: 5 });
+  // The strip draws the minutes the hub recorded for the worker's machine, which the stack's heartbeat does not write.
+  await machineHistory(worker.id, { hours: 2, diskFrom: 120, diskTo: 118 });
 
   await page.goto(`/workers/${worker.id}`);
   const main = page.locator("#main");
@@ -173,7 +185,8 @@ test("a worker's page shows what its heartbeat reports, and drain, resume and re
   await expect(main.getByTestId("worker-last-heartbeat")).toContainText("Last heartbeat");
   const strip = main.getByTestId("heartbeat-strip");
   await expect(strip.locator('[role="img"]')).toHaveAttribute("data-received", /^[1-9]/);
-  await expect(strip.locator("[data-state]")).toHaveCount(60);
+  await expect(strip.locator("[data-state]")).toHaveCount(96);
+  await expect(main.getByTestId("worker-machine-link")).toHaveAttribute("href", /^\/workers\/machines\//);
 
   // Drain: the name has to be typed.
   await main.getByTestId("worker-drain").click();

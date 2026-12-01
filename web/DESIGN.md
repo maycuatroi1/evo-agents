@@ -1030,11 +1030,12 @@ Shared pieces built on them:
   `surface` inside a `border-strong` ring. A select beside it is `ui/native-select.tsx` in Plex Sans, 32 px.
 - `components/workers`: the workers pages poll the hub every 10 seconds (`refetchInterval`), the Register dialog
   every 2 seconds while its pairing code waits. Draining or revoking a worker asks for its name, typed out
-  (`confirm-by-name.tsx`). The hub keeps only a worker's latest heartbeat, so the 60-minute heartbeat strip is built
-  from what the tab has read (`heartbeats.ts`): a received minute is a full bar, a missed one a short red bar, a
-  minute nobody watched a dot, with the counts written out beside it. `HeartbeatBars` is the kit's compact strip of
-  the same cells: 60 bars 18 px high (a full `success-solid` bar, an 8 px `danger-solid` one, a
-  3 px `neutral-solid` stub), one image named with the counts. On a worker's page its owner flips "Only runs
+  (`confirm-by-name.tsx`). The heartbeat strip (`heartbeat-strip.tsx`, the logic in `heartbeats.ts`) draws the
+  minutes the hub recorded for the machine (`machine_samples`), never what a tab happened to read: the last 24 hours
+  in 96 bars of 15 minutes, a bar whose minutes all had a heartbeat a full `success-solid` bar, one with a missed
+  minute a short `danger-solid` bar, one from before the hub recorded anything a 3 px `neutral-solid` stub. One image
+  named with the counts and the gaps, the counts and the latest gap written out under it. A worker's page draws the
+  strip of its machine, the minutes that worker sent, with a link to the machine's page. On a worker's page its owner flips "Only runs
   dispatched from the web" (`dispatch_from`) with a switch in the Scope card; the switch moves once the hub answered
   and the worker was read again, the result is a toast, and nobody else sees the switch, only the value in "Who
   dispatches". A worker's page reads top down: the header with Drain, Resume and Revoke (their confirm dialogs say what
@@ -2463,7 +2464,8 @@ are `lib/machines.ts`, the pills `components/status/machine-status.tsx`, the met
 The page reads top down:
 
 - **Needs you** (`machine-needs.tsx`), only while something needs a person: each machine once, with its first state a
-  person acts on, its figure (free disk of the total, memory in use and stall), one line of what to do, and one action:
+  person acts on, its figure (free disk of the total and what Docker keeps unused, memory in use and stall), one line
+  of what to do, and one action:
   Copy cleanup command for a disk state (`docker image prune --all --filter until=72h`, run on the machine itself: the
   unused images created more than 3 days ago), Revoke for a machine offline 7 days (each of its workers the visitor
   owns, or all of them for a hub admin, once its hostname is typed out; Open machine when the visitor owns none of
@@ -2514,6 +2516,37 @@ what is free. Small meters (Home's card, the phone list) drop the caption and pu
 **Elsewhere.** The sidebar's fleet line counts machines ("N machines need you" with an `attention` dot only then) and
 Home's Fleet card lists the visitor's machines with three small meters; both read `GET /v1/machines`. A machine's
 own page (`/workers/machines/{key}`) is where its name links.
+
+### Machine page
+
+`/workers/machines/{key}` (`components/workers/machine-page.tsx`, the logic in `lib/machine-page.ts`) is one machine,
+from `GET /v1/machines/{key}?range=` asked every 10 seconds; 404 (a machine none of the visitor's workers runs on, for
+a member) is the kit's not-found state. It reads top down:
+
+- **The header**: the hostname in mono, its state pills (the Machines view's, at most two), "Machine, os arch. N
+  workers of owners, first registered date", and two actions. Update all now asks Update now of each worker the
+  visitor owns there whose daemon runs another commit than nightly (shown to an owner, disabled while none is
+  ready). Drain all drains each worker the visitor may change (theirs, or all for a hub admin), once the hostname is
+  typed out (`ConfirmByName`, warning tone).
+- **The disk note**, only in `no_runs_disk` or `disk_low_soon`: an amber `role="note"` that says what is free of the
+  total, where runs stop and start again, when free space reaches the reserve at the last day's rate, and what Docker
+  keeps unused, then the cleanup command in mono with Copy cleanup command. The page never runs it: the person runs
+  it on the machine. A daemon that says Docker keeps under 0.1 GB unused gets no command.
+- **Health**: CPU, memory and disk over 1 hour, 24 hours or 7 days (a segmented control kept in the URL as `?range=`,
+  none for 24 hours), from the samples the hub buckets by 1, 5 or 30 minutes. Each panel gives the figure now and its
+  caption (the meters' words), a 110 px chart (Recharts through `ui/chart.tsx`, loaded with `next/dynamic`): the
+  measure in `chart-1` over `brand-soft`, `chart-grid` rules at the ends of the scale, a bucket with no sample a break
+  in the line. Its thresholds are lines across, named in the legend under it: CPU 90% (`neutral-solid`, dashed);
+  disk low soon (`attention-solid`, dashed) and no runs at the reserve (`danger-solid`). Then the peak of the range in
+  words ("Peak 71%, 21 h ago"); disk says its change over the last day and its lowest. The chart is one image named
+  with the range and its lowest and highest values, so nothing rests on the drawing.
+- **Heartbeat, last 24 hours**: the strip above, from the minutes the hub recorded for the machine.
+- **Runtimes and logins** (per runtime, how many workers are signed in, on the hub's lease, signed out) and
+  **Daemons** (each version and its workers), side by side from `lg`.
+- **Workers on this machine**: the first ten, those holding runs first, then "Show all N workers"; under 768 px the table drops Daemon and Projects, under 640 px Heartbeat.
+
+At 375 px the header actions wrap under the title, the panels stack, the range control fills the width, two of the
+five axis ticks hide, and nothing scrolls sideways.
 
 ### Observe: work and timeline
 

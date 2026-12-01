@@ -14,7 +14,7 @@ import { TONE_TEXT } from "@/components/status/status-badge";
 import { Button } from "@/components/ui/button";
 import { useNow } from "@/hooks/use-now";
 import { browserApi } from "@/lib/api/browser";
-import { CLEANUP_COMMAND, diskMeter, memoryMeter, type NeedItem, revocableWorkers } from "@/lib/machines";
+import { CLEANUP_COMMAND, diskMeter, dockerUnusedGb, memoryMeter, type NeedItem, revocableWorkers } from "@/lib/machines";
 import { whoamiQuery } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 
@@ -31,7 +31,7 @@ function useGb() {
 }
 
 /** Copies the command that frees the disk Docker keeps, to run on the machine itself. */
-function CleanupButton({ machine }: { machine: Machine }) {
+export function CleanupButton({ machine }: { machine: Machine }) {
   const t = useTranslations("workers.machines.needs");
   const { copy } = useClipboard(CLEANUP_COMMAND, null, { copied: t("copied", { name: machine.hostname }) });
   return (
@@ -130,10 +130,13 @@ function MachineNeed({ item, workers }: { item: MachineNeedItem; workers: Worker
   const reserve = disk?.reserveGb ?? null;
   let figure: ReactNode = null;
   if ((state === "no_runs_disk" || state === "disk_low_soon") && disk) {
-    figure =
+    const free =
       disk.totalGb === null
         ? t("diskFigureNoTotal", { free: gb(disk.freeGb) })
         : t("diskFigure", { free: gb(disk.freeGb), total: gb(disk.totalGb, 0) });
+    // What the cleanup command would free, when its daemon says (web/DESIGN.md, Machine page).
+    const unused = dockerUnusedGb(machine.disk);
+    figure = unused !== null && unused >= 0.1 ? `${free} ${t("dockerKeeps", { unused: gb(unused) })}` : free;
   } else if (state === "held_memory" && memory) {
     const stall = machine.memory?.stall_pct;
     figure =

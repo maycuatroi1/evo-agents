@@ -15,6 +15,9 @@ busy, a worker holds a run; never_connected, no worker of it has sent a heartbea
 offline machine says nothing of its figures, which are as old as its last heartbeat. ``needs_you`` keeps the states a
 person acts on (NEEDS_YOU), offline only once it lasted OFFLINE_NEEDS_YOU_AFTER.
 
+Its heartbeat over the last HEARTBEAT_MINUTES (``heartbeat``) comes from the minutes of its samples: a minute with a
+sample had a heartbeat, one after the first sample without one missed it, one before the first was not recorded.
+
 A machine takes no run in the states of STOPPED. A stop opens when one of them is among its needs (``stop``: offline
 past OFFLINE_NEEDS_YOU_AFTER, held_memory after HELD_MEMORY_AFTER, no_runs_disk at once), which the notice
 machine_stopped tells its owner once, and goes on while any of them, or offline_long, is among its states
@@ -56,6 +59,9 @@ CPU_SATURATED_PCT = 50.0
 CPU_SATURATED_FOR = timedelta(minutes=15)
 UNSUPPORTED = "unsupported"  # a self_update state: the daemon cannot update itself
 SELF_UPDATE_REASONS = ("self_update_unsupported", "self_update_failed")  # why a worker needs a person
+HEARTBEAT_MINUTES = 24 * 60  # the minutes up to the current one the heartbeat of a machine page covers
+HEARTBEAT_BAR_MINUTES = 15  # the minutes one bar of its strip holds
+MAX_GAPS = 20  # the newest runs of missed minutes it names
 
 
 def key(workers):
@@ -187,6 +193,50 @@ def states(workers: Iterable[WorkerFacts], samples: Sequence[Sample], now: datet
     if any(w.held_runs for w in workers):
         found.append("busy")
     return Verdict(found, [state for state in found if state in NEEDS_YOU])
+
+
+@dataclass
+class Heartbeat:
+    """The heartbeat of a machine, or of one of its workers, over the HEARTBEAT_MINUTES before ``until``."""
+
+    since: datetime
+    until: datetime
+    received: int = 0
+    missed: int = 0
+    bars: list[dict] = field(default_factory=list)  # {at, received, missed} each HEARTBEAT_BAR_MINUTES, oldest first
+    gaps: list[dict] = field(default_factory=list)  # {start, minutes}: the newest MAX_GAPS runs of missed minutes
+    gap_count: int = 0
+
+
+def heartbeat(minutes: Iterable[datetime], first: datetime | None, now: datetime) -> Heartbeat:
+    """The heartbeat over the HEARTBEAT_MINUTES minutes up to the one holding ``now``, from the ``minutes`` that have a
+    sample; ``first`` is the first minute with one, before which nothing was recorded (None: never). The minute holding
+    ``now`` counts once it has a sample, and is never missed: it is not over."""
+    current = now.replace(second=0, microsecond=0)
+    until = current + timedelta(minutes=1)
+    since = until - timedelta(minutes=HEARTBEAT_MINUTES)
+    seen = {minute.replace(second=0, microsecond=0) for minute in minutes}
+    found = Heartbeat(since=since, until=until)
+    runs: list[dict] = []
+    for index in range(HEARTBEAT_MINUTES):
+        at = since + timedelta(minutes=index)
+        if index % HEARTBEAT_BAR_MINUTES == 0:
+            found.bars.append({"at": at, "received": 0, "missed": 0})
+        if at in seen:
+            state = "received"
+        elif first is not None and at >= first and at < current:
+            state = "missed"
+            last = runs[-1] if runs else None
+            if last and last["start"] + timedelta(minutes=last["minutes"]) == at:
+                last["minutes"] += 1
+            else:
+                runs.append({"start": at, "minutes": 1})
+        else:
+            continue
+        found.bars[-1][state] += 1
+        setattr(found, state, getattr(found, state) + 1)
+    found.gaps, found.gap_count = runs[-MAX_GAPS:], len(runs)
+    return found
 
 
 def stop(verdict: Verdict) -> str | None:

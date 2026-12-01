@@ -117,3 +117,22 @@ export async function csrfHeader(page: Page): Promise<Record<string, string>> {
   const { csrf, header } = (await answer.json()) as { csrf: string; header: string };
   return { [header]: csrf };
 }
+
+/** `hours` of minute samples for the machine of worker `workerId` (hub_stack POST /machines/history), for its charts. */
+export async function machineHistory(
+  workerId: number,
+  history: { hours: number; diskFrom: number; diskTo: number; gaps?: [number, number][] },
+): Promise<void> {
+  const response = await fetch(`${STACK_URL}/machines/history`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      worker_id: workerId,
+      hours: history.hours,
+      disk_from: history.diskFrom,
+      disk_to: history.diskTo,
+      gaps: history.gaps ?? [],
+    }),
+  });
+  if (!response.ok) throw new Error(`hub_stack /machines/history: ${response.status} ${await response.text()}`);
+}

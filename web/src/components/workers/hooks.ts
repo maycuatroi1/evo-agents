@@ -1,8 +1,8 @@
 "use client";
 
-import { type QueryKey, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect } from "react";
+import { useCallback } from "react";
 
 import { useWriteFailure, type WriteFailure } from "@/components/admin/notice";
 import { browserApi } from "@/lib/api/browser";
@@ -11,8 +11,7 @@ import { isApiError } from "@/lib/api/errors";
 import { LOGIN_PATH } from "@/lib/config";
 import { queryKeys } from "@/lib/queries";
 
-import { recordHeartbeats } from "./heartbeats";
-import { parseWorkerId, type Worker, workerKeys, workerQuery } from "./queries";
+import { parseWorkerId, workerKeys, workerQuery } from "./queries";
 
 /**
  * A write to the workers API from the browser. Nothing changes on screen until the hub answers; success and failure
@@ -56,20 +55,6 @@ export function useWorkerFailure() {
     },
     [failure, t],
   );
-}
-
-/**
- * Data the server prefetched never went through the browser's query function, so it is recorded as an observation
- * once, when the page mounts, with the time the server read it.
- */
-export function useRecordPrefetched(queryKey: QueryKey, pick: (data: unknown) => Worker[]) {
-  const queryClient = useQueryClient();
-  useEffect(() => {
-    const state = queryClient.getQueryState(queryKey);
-    if (state?.data !== undefined) recordHeartbeats(pick(state.data), state.dataUpdatedAt);
-    // Once per page: later answers are recorded by the query function itself.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [queryClient]);
 }
 
 /**

@@ -31,7 +31,11 @@ async def show_machine(
     key: MachineKey,
     user: CurrentUser,
     range: Annotated[Range, Query(description="how far back its samples go: 1h, 24h or 7d")] = "24h",  # noqa: A002
+    worker: Annotated[
+        int | None, Query(ge=1, description="one of its workers: the heartbeat is that worker's alone (its page)")
+    ] = None,
 ) -> MachineDetail:
-    """One machine the caller's listed workers run on, with its workers and its samples over ``range`` in buckets of
-    1, 5 or 30 minutes; 404 when none of them runs on it."""
-    return await machines.shown(request.app.state.engine, user, key, range)
+    """One machine the caller's listed workers run on, with its workers, its samples over ``range`` in buckets of 1, 5
+    or 30 minutes and its heartbeat over the last 24 hours; 404 when none of them runs on it, or ``worker`` is not one
+    of them."""
+    return await machines.shown(request.app.state.engine, user, key, range, worker)

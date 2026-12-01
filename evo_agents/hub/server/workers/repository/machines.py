@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 
-from sqlalchemy import delete, func, select, true, tuple_
+from sqlalchemy import BigInteger, any_, delete, func, literal, select, true, tuple_
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
@@ -74,6 +74,20 @@ async def buckets(conn: AsyncConnection, key: str, logins: set[str], since: date
     workers = select(at, func.count(func.distinct(ids.c.id))).select_from(s.join(ids, true())).where(*mine).group_by(at)
     counts = dict((await conn.execute(workers)).all())
     return [{**row._mapping, "workers": counts.get(row.at, 0)} for row in await conn.execute(figures)]
+
+
+async def heartbeat_minutes(
+    conn: AsyncConnection, key: str, logins: set[str], since: datetime, worker: int | None = None
+) -> tuple[list[datetime], datetime | None]:
+    """The minutes since ``since`` with a sample of machine ``key`` of the owners ``logins`` (of worker ``worker``
+    alone when given), and the first minute with one the hub keeps."""
+    s = tables.machine_samples
+    mine = [s.c.machine == key, _of(logins)]
+    if worker is not None:
+        mine.append(literal(worker, BigInteger) == any_(s.c.worker_ids))
+    first = (await conn.execute(select(func.min(s.c.minute)).where(*mine))).scalar_one()
+    found = await conn.execute(select(s.c.minute).where(*mine, s.c.minute >= since).distinct())
+    return list(found.scalars()), first
 
 
 # The stops of machines (``service.machine_notices``)
