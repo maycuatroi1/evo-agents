@@ -355,7 +355,7 @@ def test_the_scan_of_the_graph_tables_reads_its_rows_in_batches_off_the_event_lo
         try:
             if size == 2:
                 async with engine.begin() as conn:
-                    await kg_graph_rows.write_graph(conn, pid, None, rows)
+                    await kg_graph_rows.GraphStore(conn, pid).write(None, rows)
             async with engine.connect() as conn:
                 return await kg_scrub.graph_secrets_in_tables(conn, pid)
         finally:

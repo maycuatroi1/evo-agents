@@ -23,9 +23,9 @@ from evo_agents.hub.kg.store.rows import (
     CODE,
     MAIN,
     TEXT,
+    GraphStore,
     assembled_rows,
     read_columns,
-    read_table_rows,
     row_pairs,
 )
 from evo_agents.kg.snapshot import Snapshot, StoreRows
@@ -118,13 +118,13 @@ async def read(conn: AsyncConnection, project_id: int, note: Note) -> Read | Non
         vectors = tables.kg_embeddings.primary_key.columns.values()[-1]
         found["kg_embeddings"] = await _by(conn, project_id, "kg_embeddings", vectors, note.vectors)
         for name, whole in (("kg_asked", note.asked), ("kg_review_rows", note.review)):
-            found[name] = await read_table_rows(conn, name, project_id, MAIN) if whole else {}
+            found[name] = await GraphStore(conn, project_id).table_rows(name) if whole else {}
     return Read(note, head.build_id, head, found)
 
 
 async def _by(conn: AsyncConnection, project_id: int, name: str, column, values) -> dict[str, tuple]:
     """The rows of table ``name`` of the main branch whose ``column`` is one of ``values``, by key, as
-    ``kg_graph_rows.read_table_rows`` reads them."""
+    ``GraphStore.table_rows`` reads them."""
     table = getattr(tables, name)
     columns = read_columns(name)
     values = list(values)

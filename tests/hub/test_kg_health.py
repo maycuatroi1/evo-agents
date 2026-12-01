@@ -654,7 +654,7 @@ def test_the_review_queue_is_counted_on_the_snapshot_of_the_hubs_tables(world, t
 
     async def keep():
         async with world.app.state.engine.begin() as conn:
-            await kg_graph_rows.write_graph(conn, project_id(world.db), second, rows)
+            await kg_graph_rows.GraphStore(conn, project_id(world.db)).write(second, rows)
         return await kg_snapshots.load(world.app.state.engine, project_id(world.db))
 
     loaded = world.client.portal.call(keep)

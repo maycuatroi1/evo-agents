@@ -45,7 +45,7 @@ async def branches(engine: AsyncEngine, user, project: str, status: str | None) 
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         require_reader(access)
-        found = await store.branches(conn, access.project_id, status)
+        found = await store.BranchStore(conn, access.project_id).branches(status)
     return BranchesOut(branches=[BranchOut(**b.as_dict()) for b in found])
 
 
@@ -54,7 +54,7 @@ async def create(engine: AsyncEngine, user, project: str, name: str, may_change:
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         await may_change(conn, user, access)
-        made = await store.create(conn, access.project_id, name, user.user_id)
+        made = await store.BranchStore(conn, access.project_id).create(name, user.user_id)
         await _audit(conn, user, access, project, made.name, "create", 0)
     return BranchOut(**made.as_dict())
 
@@ -64,7 +64,7 @@ async def show(engine: AsyncEngine, user, project: str, name: str) -> BranchOut:
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         require_reader(access)
-        found = await store.get(conn, access.project_id, name)
+        found = await store.BranchStore(conn, access.project_id).get(name)
     return BranchOut(**found.as_dict())
 
 
@@ -74,7 +74,7 @@ async def apply(engine: AsyncEngine, user, project: str, name: str, ops: list, m
         access = await project_access(conn, user, project)
         await may_change(conn, user, access)
         writer = await reader(conn, user, access)
-        done = await store.apply(conn, access.project_id, name, ops, user.user_id, writer)
+        done = await store.BranchStore(conn, access.project_id).apply(name, ops, user.user_id, writer)
         await _audit(conn, user, access, project, name, "apply", done["applied"])
     return BranchResult(**done)
 
@@ -85,7 +85,7 @@ async def diff(engine: AsyncEngine, user, project: str, name: str) -> BranchResu
         access = await project_access(conn, user, project)
         require_reader(access)
         seen = await reader(conn, user, access)
-        return BranchResult(**await store.diff(conn, access.project_id, name, seen))
+        return BranchResult(**await store.BranchStore(conn, access.project_id).diff(name, seen))
 
 
 async def check(engine: AsyncEngine, user, project: str, name: str) -> BranchResult:
@@ -94,7 +94,7 @@ async def check(engine: AsyncEngine, user, project: str, name: str) -> BranchRes
         access = await project_access(conn, user, project)
         require_reader(access)
         seen = await reader(conn, user, access)
-        return BranchResult(**await store.check(conn, access.project_id, name, seen))
+        return BranchResult(**await store.BranchStore(conn, access.project_id).check(name, seen))
 
 
 async def merge(engine: AsyncEngine, user, project: str, name: str, may_change: MayChange) -> BranchResult:
@@ -102,7 +102,7 @@ async def merge(engine: AsyncEngine, user, project: str, name: str, may_change: 
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         await may_change(conn, user, access)
-        done = await store.merge(conn, access.project_id, name, user.user_id)
+        done = await store.BranchStore(conn, access.project_id).merge(name, user.user_id)
         await _audit(conn, user, access, project, name, "merge", done["ops"])
     return BranchResult(**done)
 
@@ -112,6 +112,6 @@ async def drop(engine: AsyncEngine, user, project: str, name: str, may_change: M
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         await may_change(conn, user, access)
-        done = await store.drop(conn, access.project_id, name)
+        done = await store.BranchStore(conn, access.project_id).drop(name)
         await _audit(conn, user, access, project, name, "drop", done["ops"])
     return BranchResult(**done)

@@ -1,11 +1,11 @@
 """The api's in-RAM graphs (plan kg-centralized-on-hub, criterion a4): per project, the snapshot
-(``evo_agents.kg.snapshot.Snapshot``) of the main branch as the hub's tables keep it (``kg_graph_rows.read_graph``).
+(``evo_agents.kg.snapshot.Snapshot``) of the main branch as the hub's tables keep it (``GraphStore.read``).
 
 A project's snapshot is loaded on its first read and kept; a tool call waits FIRST_WAIT for that first load and is then
 told the graph is loading (``ready``), as a large graph takes minutes and an agent's MCP call gives up after 120 s. Once
 the api opens, it loads the snapshot of the project searched most in the last WARM_DAYS (``warm``, WARM_PROJECTS), so
 the first call after a deploy finds it held. A build that writes the tables notifies ``kg_graph``
-(``kg_graph_rows.notify``); the coordinator, subscribed on the process's listener (``evo_agents.hub.server.listen``),
+(``GraphStore.notify``); the coordinator, subscribed on the process's listener (``evo_agents.hub.server.listen``),
 then builds the project's new snapshot in a background task (from the rows the notice names changed, applied to
 the snapshot held, ``kg_graph_delta``, when it can; from every row otherwise) and swaps it in with one assignment: a reader holds the
 snapshot it was given until it is done. A reader that found a build newer than the snapshot held waits up to
@@ -36,7 +36,7 @@ from evo_agents.hub import db, tables
 from evo_agents.hub.kg.store import branch_scope as kg_branch_scope
 from evo_agents.hub.kg.store import branches as kg_branches
 from evo_agents.hub.kg.store import delta as kg_graph_delta
-from evo_agents.hub.kg.store.rows import CHANNEL, MAIN, assemble_graph, fetch_graph
+from evo_agents.hub.kg.store.rows import CHANNEL, MAIN, GraphStore, assemble_graph
 from evo_agents.kg import pacing as kg_pacing
 from evo_agents.kg import settings as kg_settings
 from evo_agents.kg.pacing import pacing
@@ -263,14 +263,14 @@ async def timed(project_id: int):
 
 
 async def _rows(conn: AsyncConnection, project_id: int) -> tuple[int | None, tuple] | None:
-    """(the build that wrote the rows of the project's main branch, those rows as ``fetch_graph`` read them, still to
+    """(the build that wrote the rows of the project's main branch, those rows as ``GraphStore.fetch`` read them, still to
     be put together by ``assemble_graph``, which needs no connection); None before its first build."""
     heads = tables.kg_graph_heads
     build_id = await conn.scalar(
         select(heads.c.build_id).where(heads.c.project_id == project_id, heads.c.branch_id == MAIN)
     )
     with pacing(tend, requests_waiting):
-        rows = await fetch_graph(conn, project_id)
+        rows = await GraphStore(conn, project_id).fetch()
     return None if rows is None else (build_id, rows)
 
 
@@ -363,7 +363,7 @@ def _over() -> bool:
 async def _branch_key(conn: AsyncConnection, project_id: int, name: str) -> tuple:
     """What a draft branch's snapshot is made of: the branch, its status and operations, and main's rows now. Raises
     kg_branches.BranchError 404 for a branch the project lacks."""
-    branch = await kg_branches.get(conn, project_id, name)
+    branch = await kg_branches.BranchStore(conn, project_id).get(name)
     heads = tables.kg_graph_heads
     head = (
         await conn.execute(
@@ -554,7 +554,7 @@ class SnapshotCoordinator:
 
     async def branch(self, project_id: int, name: str) -> Held:
         """The snapshot of draft branch ``name``: main's snapshot with what the branch's operations change of the rows
-        within their reach applied (``kg_branches.changes``, ``kg_branch_scope.delta``), made again once it or main
+        within their reach applied (``kg_branches.BranchStore.changes``, ``kg_branch_scope.delta``), made again once it or main
         changed. Reads on connections of its own, given back before the snapshot is made, as ``load`` does: the caller
         holds none meanwhile. Raises kg_branches.BranchError: 404 for a branch the project lacks, 503 while main's
         snapshot of the graph main has now is not in memory (its load is then under way)."""
@@ -567,7 +567,7 @@ class SnapshotCoordinator:
             if main is None or main.snapshot.content_hash != key[3]:
                 raise kg_branches.BranchError(503, self.unready(project_id))
             async with read_slot(), self.engine.connect() as conn:
-                before, rows = await kg_branches.changes(conn, project_id, name)
+                before, rows = await kg_branches.BranchStore(conn, project_id).changes(name)
             if before.content_hash != main.snapshot.content_hash:
                 raise kg_branches.BranchError(503, "main's graph changed meanwhile: call this tool again")
             snapshot = main.snapshot
@@ -796,7 +796,7 @@ class SnapshotCoordinator:
 
     def notified(self, payload: str | None) -> None:
         """A listener's handler: rebuild the snapshot a notification names, or each held one after a reconnection.
-        The parts of a long change note (``kg_graph_rows.notify``) are kept until the last one came; a load waiting for
+        The parts of a long change note (``GraphStore.notify``) are kept until the last one came; a load waiting for
         the notice (``_notice``) is handed it instead of one queued behind it."""
         changes, why = None, RECONNECTED
         if payload is None:

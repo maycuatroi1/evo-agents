@@ -35,13 +35,13 @@ INTERNAL = (1, 0)  # the clearance of a reader of internal, the label of the doc
 def notices(monkeypatch) -> list[str | None]:
     """The ``changes`` of each notice a build sends."""
     sent: list[str | None] = []
-    notify = kg_graph_rows.notify
+    notify = kg_graph_rows.GraphStore.notify
 
-    async def kept(conn, project_id, branch_id, build_id, changes=None, reload=None):
+    async def kept(store, build_id, changes=None, reload=None):
         sent.append(changes)
-        await notify(conn, project_id, branch_id, build_id, changes, reload)
+        await notify(store, build_id, changes, reload)
 
-    monkeypatch.setattr(kg_graph_rows, "notify", kept)
+    monkeypatch.setattr(kg_graph_rows.GraphStore, "notify", kept)
     return sent
 
 
@@ -200,7 +200,7 @@ def test_a_long_note_goes_out_in_parts_that_join_in_any_order(monkeypatch):
     monkeypatch.setattr(kg_graph_rows.wake, "notify", kept)
     monkeypatch.setattr(kg_graph_rows, "PART_BYTES", 10)
     changes = "".join(chr(ord("a") + i % 26) for i in range(95))
-    asyncio.run(kg_graph_rows.notify(None, 7, MAIN, 12, changes))
+    asyncio.run(kg_graph_rows.GraphStore(None, 7, MAIN).notify(12, changes))
     notes = [json.loads(p) for p in sent]
     assert len(notes) == 10 and {(n["parts"], n["build_id"]) for n in notes} == {(10, 12)}
     assert "".join(n["changes"] for n in sorted(notes, key=lambda n: n["part"])) == changes
@@ -277,7 +277,7 @@ async def _write(db, pid: int, build_id: int, rows) -> None:
     engine = make_engine(db)
     try:
         async with engine.begin() as conn:
-            await kg_graph_rows.write_graph(conn, pid, build_id, rows)
+            await kg_graph_rows.GraphStore(conn, pid).write(build_id, rows)
     finally:
         await engine.dispose()
 
@@ -340,13 +340,13 @@ def test_vectors_of_another_model_are_read_whole_with_the_reason(hub, tmp_path, 
         vector_info={**BGE, "model": "other", "digest": "2"},
     )
     sent: list[tuple] = []
-    notify = kg_graph_rows.notify
+    notify = kg_graph_rows.GraphStore.notify
 
-    async def kept(conn, project_id, branch_id, build_id, changes=None, reload=None):
+    async def kept(store, build_id, changes=None, reload=None):
         sent.append((changes, reload))
-        await notify(conn, project_id, branch_id, build_id, changes, reload)
+        await notify(store, build_id, changes, reload)
 
-    monkeypatch.setattr(kg_graph_rows, "notify", kept)
+    monkeypatch.setattr(kg_graph_rows.GraphStore, "notify", kept)
     asyncio.run(_write(hub.db, pid, first["id"], other))
     assert sent == [(None, kg_graph_rows.VECTORS)]
     notice = {"project_id": pid, "branch_id": MAIN, "build_id": first["id"], "reload": kg_graph_rows.VECTORS}
