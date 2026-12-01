@@ -139,7 +139,7 @@ class MachineHeartbeatGap(BaseModel):
 
 class MachineHeartbeat(BaseModel):
     since: datetime = Field(description="the start of the first of its minutes")
-    until: datetime = Field(description="the end of the last: the start of the current minute, which it leaves out")
+    until: datetime = Field(description="the end of the last: the end of the current minute, which counts once it has a sample")
     received: int = Field(description="its minutes with a heartbeat")
     missed: int = Field(description="its minutes without one after the first recorded")
     bars: list[MachineHeartbeatBar] = Field(description="96 bars of 15 minutes, oldest first")

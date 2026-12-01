@@ -144,7 +144,7 @@ export function MachineHealth({ machine, range }: { machine: MachineDetail; rang
   const [, setRange] = useMachineRange();
   const number = useNumber();
   const ago = useAgo();
-  const end = Date.parse(machine.heartbeat.until) + 60_000;
+  const end = Date.parse(machine.heartbeat.until);
   const start = end - RANGE_MS[range];
   const samples = machine.samples;
   const over = tRange(range);
