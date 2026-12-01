@@ -91,11 +91,10 @@ test("an admin with an open decision and runs in flight sees them counted and li
   await expect(rows.nth(1).getByTestId("home-plan-progress")).toContainText("1 of 4 steps done");
   await expect(rows.nth(2).getByTestId("run-state")).toHaveText("Queued");
 
-  // Fleet: both workers of the member's, each busy with the run it holds.
+  // Fleet: the machines of the member's two workers, each busy with the run its worker holds.
   const fleet = main(page).getByTestId("fleet");
-  await expect(fleet.getByTestId("fleet-worker")).toHaveCount(2);
-  await expect(fleet.getByTestId("worker-status")).toHaveText(["Busy 1/1", "Busy 1/1"]);
-  await expect(fleet.getByTestId("heartbeat-bars")).toHaveCount(2);
+  await expect(fleet.getByTestId("fleet-machine")).toHaveCount(2);
+  await expect(fleet.getByTestId("machine-state")).toHaveText(["1 run", "1 run"]);
 
   // Projects: the project with its open decision.
   const projects = main(page).getByTestId("home-projects").getByTestId("home-project");

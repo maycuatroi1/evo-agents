@@ -585,8 +585,10 @@ Shared pieces built on them:
   and the Curator's proposals waiting for the visitor's answer in `attention`, Runs the project's active runs in
   `running` (`nav-counts.ts`, through the same queries as the bell and the runs pages); a count is a round pill drawn for the eye, said in words to screen
   readers after the label, hidden at zero, and a dot on the icon when the sidebar is folded. The fleet line
-  (`fleet-line.tsx`) reads `GET /v1/workers` like the Workers page ("2 workers online, 1 busy"; a `success` dot while
-  any is online, `danger` when every one is offline or draining, `neutral` before the first) and links there. The
+  (`fleet-line.tsx`) reads `GET /v1/machines` like the Machines view and links there: "2 machines, 1 run" with no
+  dot while nothing is wrong (a `running` dot while a run is held), "1 machine needs you, 2 of 3 online" with an
+  `attention` dot once a machine is in a state a person acts on, "No machine online, 3 registered" with a `danger`
+  dot, and "No machine yet" before the first (Machines view below). The
   project switcher and the account menu (login, hub role, role and visibility in the current project, theme,
   language, sign out) are the kit's switch: a bordered `card` control, the name over an `fg-subtle` line. The top bar
   (`site-header.tsx`) holds the sidebar toggle, the breadcrumb (13 px, slashes, the trail starts at the project; under
@@ -790,8 +792,8 @@ Shared pieces built on them:
   a reading, so the mark never passes an item the page did not show; a failed write is tried when the line shows
   again. A failed read stays in the card with Try again.
 - `components/home`, Today (`/today`; Home until the chat home took `/`), the kit's MissionControl: Today first, then one read of `GET /v1/me/overview` (prefetched on the
-  server with the workers list, then asked every 5 seconds while a run is in flight or a decision is open and every 30
-  otherwise; the page's LiveIndicator query) and the workers list for the Fleet card. The page head is "Today"; under
+  server with the machines list, then asked every 5 seconds while a run is in flight or a decision is open and every 30
+  otherwise; the page's LiveIndicator query) and `GET /v1/machines` for the Fleet card. The page head is "Today"; under
   it the MetricStrip of five cells: Waiting on you (`attention`, the oldest of the visitor's open decisions named, waits left out),
   Running (`running` with the live dot, the run and its worker), Queued (the run that waited longest), Done in 7 days
   with the sparkline of `done_by_day` (UTC days, every value in its label) and Failed in 7 days with "and N lost" and
@@ -807,7 +809,9 @@ Shared pieces built on them:
   first with the live dot, waiting and parked, queued): a plan run carries its tag and its steps done of the total as a
   bar; a waiting run says whose answer it waits for (the person asked, `asked_of`). Recent lists the runs that ended last, a failure's reason in
   `danger`, and Rerun (ghost, `RotateCcw`) on the visitor's own failed or lost run of one step where they write. Fleet
-  lists the visitor's own workers with `HeartbeatBars`; Projects each project of the grants with the role, active plans,
+  ("Your machines") lists the machines the visitor's own workers run on, one per row: the hostname, the pills only
+  when something is unusual, and three small meters (CPU, memory, free disk), or the last heartbeat when the hub cannot
+  reach it (Machines view below); Projects each project of the grants with the role, active plans,
   repos and open decisions. A member without a grant sees the EmptyState that says a hub administrator grants roles,
   with their login to copy; a hub admin without one is sent to Administration. The pure parts are `home/model.ts`.
 - `components/admin`, Administration (`/admin`), the review's F6: what an admin acts on, not the database's tables. One
@@ -1029,7 +1033,7 @@ Shared pieces built on them:
   (`confirm-by-name.tsx`). The hub keeps only a worker's latest heartbeat, so the 60-minute heartbeat strip is built
   from what the tab has read (`heartbeats.ts`): a received minute is a full bar, a missed one a short red bar, a
   minute nobody watched a dot, with the counts written out beside it. `HeartbeatBars` is the kit's compact strip of
-  the same cells for Home's Fleet card: 60 bars 18 px high (a full `success-solid` bar, an 8 px `danger-solid` one, a
+  the same cells: 60 bars 18 px high (a full `success-solid` bar, an 8 px `danger-solid` one, a
   3 px `neutral-solid` stub), one image named with the counts. On a worker's page its owner flips "Only runs
   dispatched from the web" (`dispatch_from`) with a switch in the Scope card; the switch moves once the hub answered
   and the worker was read again, the result is a toast, and nobody else sees the switch, only the value in "Who
@@ -2444,6 +2448,69 @@ Themes come from `next-themes` with the `class` strategy and follow the system u
 or dark in the user menu. The language is the `NEXT_LOCALE` cookie set from the same menu: English without it
 (or with a value that is not a locale), Vietnamese when it says `vi`. The browser's Accept-Language is not read,
 so the server renders a page the same way for everyone who has not picked a language.
+
+### Machines view
+
+The Workers page (`/workers`, `components/workers/workers-page.tsx`) opens on the machines: one host runs several
+workers, and what a person acts on (a full disk, memory held back, a machine gone quiet) belongs to the host, not to
+each of its workers. A Machines | Workers segmented control at the start of the toolbar switches the view and keeps it
+in the URL as `?view=` (none for Machines, `?view=workers` for the worker table); each view keeps the search `q`, and
+its own filter (`state` for machines, `status` for workers). The page reads `GET /v1/machines` (prefetched on the
+server with the workers, asked every 10 seconds) and `GET /v1/workers` for the rows inside a machine. The pure parts
+are `lib/machines.ts`, the pills `components/status/machine-status.tsx`, the meters
+`components/data/machine-meter.tsx`.
+
+The page reads top down:
+
+- **Needs you** (`machine-needs.tsx`), only while something needs a person: each machine once, with its first state a
+  person acts on, its figure (free disk of the total, memory in use and stall), one line of what to do, and one action:
+  Copy cleanup command for a disk state (the `docker system prune` line, run on the machine itself), Revoke for a
+  machine offline 7 days (each of its workers, once its hostname is typed out), Open machine otherwise. Then each
+  worker that cannot update itself, with Open worker. The count beside the title is an `attention-soft` pill.
+- **The metric strip**, four cells: Machines online ("3 / 4", and the offline one's last heartbeat), Slots in use
+  (`running` with the live dot, on which machines), Lowest free disk (the machine and its reserve; `attention` when it
+  is in a disk state) and Most memory in use (the machine and its stall; `attention` when held back).
+- **The machine table**: Machine (hostname in mono over "os arch, owners", a chevron that opens the row), Status,
+  Slots, CPU, Memory, Disk, Workers (the count over the daemon version, or "N versions"), Heartbeat (`danger` while the
+  hub cannot reach it). A machine the hub cannot reach, or whose daemons send no figures, gives the three meter columns
+  one quiet line instead ("No report since Nov 1, 2026.", "Daemon 0.70.1 sends no health."). An opened row lists its
+  first five workers (name, state, slots, daemon, runtimes, heartbeat), then "Show all N workers" (the Workers view
+  searched for the hostname) and "Open lumen-01". Under 768 px the table is a list: the hostname and its pills, one
+  line of counts, three small meters, and no sideways scroll at 375 px.
+
+**Say the unusual.** Status shows a pill only for a state; a healthy, idle machine shows nothing and says "Healthy,
+idle" to screen readers. At most two pills, then "+N". The worker table drops the green Idle pill the same way: an
+idle worker is a dash, "Idle" for screen readers.
+
+**The meter.** The figure comes first and carries the meaning, over a caption: CPU "19%" over "3.1 load, 16
+cores" (the pressure once saturated), memory "67%" over "21.4 of 32 GB" (the stall once held back), disk
+"138.1 GB free" over "of 231". The 4 px bar under it is a hint, `aria-hidden`, on a `border` track: `neutral-solid` while
+fine, `attention-solid` (and the figure in `attention`) once the hub puts the machine in the state that meter
+explains, `running` for the slots that hold runs. The amber follows the hub's state, never a threshold of the web's
+own. The disk bar shows the used share and carries the reserve as a 2 px `foreground` tick 10 px high, at the point
+where free space falls under the reserve ("No runs past this line: 20 GB reserve" as its title); the figure still says
+what is free. Small meters (Home's card, the phone list) drop the caption and put the name before the figure ("CPU 19%",
+"Mem 67%", "Disk 138 GB").
+
+**Machine states**, in the hub's order; a row shows the first two, Needs you the first of the six a person acts on:
+
+| State | Pill | Tone, icon | Needs you | What to do |
+|---|---|---|---|---|
+| `offline_long` | Offline N days | `danger`, `WifiOff` | yes | Revoke it, or start its daemon again |
+| `offline` | Offline | `danger`, `WifiOff` | yes | Check the machine and its worker service |
+| `no_runs_disk` | No runs: disk | `attention`, `HardDrive` | yes | Copy cleanup command, free space |
+| `held_memory` | Held back: memory | `attention`, `MemoryStick` | yes | Lower its slots, or look at the run that takes the memory |
+| `not_ready` | Not ready | `attention`, `TriangleAlert` | yes | Run doctor and fix what it found |
+| `disk_low_soon` | Disk low soon | `attention`, `HardDrive` | yes | Copy cleanup command before runs stop |
+| `cpu_saturated` | CPU saturated | `attention`, `Cpu` | no | Nothing; the CPU meter turns amber |
+| `draining` | Draining | `attention`, `Hourglass` | no | Nothing; it takes no new run |
+| `busy` | N runs | `running`, `Activity`, live dot | no | Nothing |
+| `never_connected` | Never connected | `neutral`, `CircleDashed` | no | Start its daemon |
+| none | sr-only "Healthy, idle" | | no | Nothing |
+
+**Elsewhere.** The sidebar's fleet line counts machines ("N machines need you" with an `attention` dot only then) and
+Home's Fleet card lists the visitor's machines with three small meters; both read `GET /v1/machines`. A machine's
+own page (`/workers/machines/{key}`) is where its name links.
 
 ### Observe: work and timeline
 

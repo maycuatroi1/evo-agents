@@ -292,7 +292,7 @@ test("every list is a list of rows that open their page", async ({ page, member 
     { path: `/p/${project}/plans`, testId: "plans-list", row: `[data-plan-id="${ACTIVE_PLAN}"]`, lands: new RegExp(`/plans/${ACTIVE_PLAN}$`) },
     { path: `/p/${project}/memories`, testId: "memories-table", row: '[data-memory-name="runbook.md"]', lands: new RegExp(`/memories/${memory.id}$`) },
     { path: `/p/${project}/skills`, testId: "skills-table", row: '[data-skill-name="team-notes"]', lands: /\/skills\/team-notes$/ },
-    { path: "/workers", testId: "workers-table", row: `[data-worker-name="${worker.name}"]`, lands: new RegExp(`/workers/${worker.id}$`) },
+    { path: "/workers?view=workers", testId: "workers-table", row: `[data-worker-name="${worker.name}"]`, lands: new RegExp(`/workers/${worker.id}$`) },
   ];
   for (const visit of pages) {
     await open(page, visit.path);

@@ -237,11 +237,12 @@
       "unreadChats": "{count, plural, one {# unread chat message} other {# unread chat messages}}"
     },
     "fleet": {
-      "onlineBusy": "<b>{online, plural, one {# worker online} other {# workers online}}</b>, {busy} busy",
-      "onlineIdle": "<b>{online, plural, one {# worker online} other {# workers online}}</b>, none busy",
-      "offline": "<b>No workers online</b>, {registered} registered",
-      "none": "No workers yet",
-      "error": "Couldn't read your workers"
+      "need": "<b>{count, plural, one {# machine needs you} other {# machines need you}}</b>, {online} of {total} online",
+      "machines": "<b>{total, plural, one {# machine} other {# machines}}</b>, {runs, plural, one {# run} other {# runs}}",
+      "noMachine": "<b>No machine online</b>, {total} registered",
+      "noneYet": "No machine yet",
+      "tooltipNeed": "Workers, {count} need you",
+      "errorMachines": "Couldn't read the machines"
     },
     "curator": "Curator",
     "releases": "Releases",
@@ -586,17 +587,12 @@
       "rerunning": "Rerunning"
     },
     "fleet": {
-      "title": "Fleet",
+      "title": "Your machines",
       "all": "All workers",
-      "busy": "Busy {held}/{slots}",
-      "line": "{runtimes}, {os} {arch}",
-      "noRuntime": "no runtime reported",
-      "heartbeat": "last heartbeat <time></time>",
-      "never": "no heartbeat yet",
-      "emptyTitle": "No worker of yours yet",
+      "emptyTitle": "No machine of yours yet",
       "emptyText": "Register a machine on the Workers page.",
       "register": "Register a worker",
-      "error": "Couldn't read your workers.",
+      "error": "Couldn't read your machines.",
       "retry": "Try again"
     },
     "projects": {
@@ -3259,6 +3255,144 @@
         "saved": "Pool {name} saved",
         "savedText": "Its nodes take the change at their next heartbeat."
       }
+    },
+    "machines": {
+      "view": {
+        "label": "Show",
+        "machines": "Machines",
+        "workers": "Workers"
+      },
+      "countTag": "{workers, plural, one {# worker} other {# workers}} on {machines, plural, one {# machine} other {# machines}}",
+      "title": "Machines",
+      "caption": "Machines, those that need you first",
+      "search": {
+        "label": "Search machines and workers",
+        "placeholder": "Machine, worker, owner or label",
+        "clear": "Clear the search"
+      },
+      "facets": {
+        "label": "Status",
+        "all": "All",
+        "needs_you": "Needs you",
+        "busy": "Busy",
+        "offline": "Offline"
+      },
+      "listSummary": "{machines, plural, one {# machine} other {# machines}}, {workers, plural, one {# worker} other {# workers}}.",
+      "revokedHidden": "{count, plural, one {# revoked worker hidden.} other {# revoked workers hidden.}}",
+      "noResults": "No machine matches the filters",
+      "columns": {
+        "machine": "Machine",
+        "status": "Status",
+        "slots": "Slots",
+        "cpu": "CPU",
+        "memory": "Memory",
+        "disk": "Disk",
+        "workers": "Workers",
+        "heartbeat": "Heartbeat"
+      },
+      "hostLine": "{os} {arch}, {owners}",
+      "states": {
+        "offline_long": "Offline {days, plural, one {# day} other {# days}}",
+        "offline": "Offline",
+        "no_runs_disk": "No runs: disk",
+        "held_memory": "Held back: memory",
+        "not_ready": "Not ready",
+        "disk_low_soon": "Disk low soon",
+        "cpu_saturated": "CPU saturated",
+        "draining": "Draining",
+        "busy": "{runs, plural, one {# run} other {# runs}}",
+        "never_connected": "Never connected"
+      },
+      "more": "+{count}",
+      "healthy": "Healthy, idle",
+      "slotsLabel": "{held} of {total} slots in use",
+      "cpuCap": "{load} load, {cores, plural, one {# core} other {# cores}}",
+      "cpuPressure": "{pressure}% pressure",
+      "memoryCap": "{used} of {total} GB",
+      "memoryStall": "{stall}% stall",
+      "diskFree": "{free} GB free",
+      "diskOf": "of {total}",
+      "diskTick": "No runs past this line: {reserve} GB reserve",
+      "noReportSince": "No report since {date}.",
+      "noHealth": "Daemon {version} sends no health.",
+      "noHealthAny": "Its daemons send no health report.",
+      "versions": "{count, plural, one {# version} other {# versions}}",
+      "expand": "Show the workers of {name}",
+      "collapse": "Hide the workers of {name}",
+      "inner": {
+        "caption": "Workers of {name}",
+        "worker": "Worker",
+        "status": "Status",
+        "slots": "Slots",
+        "daemon": "Daemon",
+        "runtimes": "Runtimes ready",
+        "heartbeat": "Heartbeat",
+        "noReport": "No report",
+        "showAll": "Show all {count} workers",
+        "open": "Open {name}"
+      },
+      "mobileMeta": "{workers, plural, one {# worker} other {# workers}}, {held} / {total} slots, <time></time>",
+      "mobileOffline": "{workers, plural, one {# worker} other {# workers}}, last heartbeat <time></time>, no health report",
+      "mobileNever": "{workers, plural, one {# worker} other {# workers}}, no heartbeat yet",
+      "short": {
+        "cpu": "CPU {pct}%",
+        "memory": "Mem {pct}%",
+        "disk": "Disk {free} GB"
+      },
+      "metrics": {
+        "label": "Fleet",
+        "online": "Machines online",
+        "allOnline": "every machine answers",
+        "offlineMeta": "{count} offline, last heartbeat <time></time>",
+        "offlineNever": "{count} offline, none heard yet",
+        "slots": "Slots in use",
+        "slotsOn": "On {names}",
+        "slotsNone": "no run held",
+        "disk": "Lowest free disk",
+        "diskMeta": "{name}, no runs under {reserve} GB",
+        "diskName": "{name}",
+        "memory": "Most memory in use",
+        "memoryCalm": "{name}, no stall",
+        "memoryStall": "{name}, {stall}% stall",
+        "none": "no report"
+      },
+      "needs": {
+        "title": "Needs you",
+        "head": {
+          "offline_long": ", offline for {days, plural, one {# day} other {# days}}.",
+          "offline": ", offline.",
+          "no_runs_disk": ", no runs: disk: ",
+          "disk_low_soon": ", disk low soon: ",
+          "held_memory": ", held back: memory: ",
+          "not_ready": ", not ready.",
+          "worker": ", cannot update itself."
+        },
+        "diskFigure": "{free} GB free of {total} GB.",
+        "diskFigureNoTotal": "{free} GB free.",
+        "memoryFigure": "{pct}% in use, {stall}% stall.",
+        "memoryFigureNoStall": "{pct}% in use.",
+        "line": {
+          "offline_long": "Last heartbeat {date}, daemon {version}. Revoke it, or start its daemon again.",
+          "offline": "Last heartbeat <time></time>. Check the machine and its worker service.",
+          "no_runs_disk": "Under {reserve} GB its {workers, plural, one {# worker gets} other {# workers get}} no run. Free space on it.",
+          "disk_low_soon": "Under {reserve} GB its {workers, plural, one {# worker gets} other {# workers get}} no run. Free space before runs stop.",
+          "held_memory": "Its daemons hold new runs back. Lower its slots, or look at the run that takes the memory.",
+          "not_ready": "Its doctor report has a finding or is too old. Run doctor and fix what it found.",
+          "self_update_unsupported": "Daemon {version} cannot update itself. Reinstall it on {host}, or revoke it.",
+          "self_update_failed": "Its last update failed. Reinstall it on {host}, or revoke it."
+        },
+        "cleanup": "Copy cleanup command",
+        "copied": "Cleanup command copied. Run it on {name}.",
+        "revoke": "Revoke",
+        "openMachine": "Open machine",
+        "openWorker": "Open worker",
+        "revokeTitle": "Revoke the workers of {name}?",
+        "revokeText": "Its {count, plural, one {# worker stops} other {# workers stop}} for good and {count, plural, one {leaves} other {leave}} the list. Type the machine's name to confirm.",
+        "revokeConfirm": "Revoke",
+        "revokePending": "Revoking…",
+        "revoked": "{count, plural, one {# worker} other {# workers}} of {name} revoked."
+      },
+      "countLabel": "{count, plural, one {# machine} other {# machines}}"
     }
   },
   "secrets": {
