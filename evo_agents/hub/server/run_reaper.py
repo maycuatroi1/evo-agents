@@ -36,6 +36,8 @@ from evo_agents.hub.server.run_retry import next_attempt
 from evo_agents.hub.server.run_state import move_run, notify_queued, past_timeout
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+
     from evo_agents.hub.server.credentials.models.sealing import Sealer
     from evo_agents.hub.server.forge.client.github_app import GitHubApp
 
@@ -279,36 +281,10 @@ async def open_threads(engine: AsyncEngine, github_app: GitHubApp | None) -> Non
     await draft_pulls.settle_pass(engine, github_app, orchestrator.on_draft)
 
 
-async def recover_runs(
-    engine: AsyncEngine,
-    batch: int = RECOVER_BATCH,
-    *,
-    decision_wait: timedelta = DECISION_WAIT,
-    parked_for: timedelta = PARKED_FOR,
-    sealer: Sealer | None = None,
-    github_app: GitHubApp | None = None,
-) -> dict:
-    """One pass of the reaper: every held run past its timeout ends as ``end_timed_out`` says, then every held run
-    whose lease ran out ends as ``end_held`` says, the waits whose time or event came wake their runs
-    (``run_waits.wake_waits``, after ``workflow_waits.poll`` and ``poll_pulls`` read at GitHub the workflow runs
-    and pull requests they name with ``github_app``), a run that waited ``decision_wait`` for an answer, or waits only for a time or an
-    event of the hub, is parked, each cycle of runs that wait on each other is broken at the run below
-    (``wait_cycles.break_cycles``), and one parked for
-    ``parked_for`` cancelled, each in a transaction of its own, a question run queued for
-    ``question_runs.QUEUE_SECONDS`` fails (no_worker), a run running or verifying with no event for
-    ``triage.models.threads.STALE_MINUTES`` while its worker heartbeats opens its triage thread (``triage.service.threads.open_stale``), a trace of an
-    agent system idle past its limit opens a thread to its Orchestrator (``orchestrator.open_idle``), a failed or stale
-    thread whose agent's later run in the trace ended done closes (``orchestrator.close_recovered``), the draft pull
-    requests of chat and task runs are settled (``draft_pulls.settle_pass``, with ``github_app``), a queued run
-    dispatched with browser that no worker can take has the hub ask its owner's nearest worker that lacks only Chromium
-    to install it (``browser_install.ask_for_queued``), a project never seeded gets its ``orchestrator`` system when it
-    has none (``system_seed.seed_pass``), the operations events of each project with ops on are gathered by cause
-    (``ops_queue.ops_pass``), and a queued run pinned to a revoked worker fails. Last, the GitHub tokens of the leases given back, by these runs or earlier, are revoked at GitHub with
-    ``github_app`` (``credentials.revoke_tokens``; nothing without the App or ``sealer``). Returns how many runs
-    ended in each state, and how many were parked."""
+async def end_lease_expired(engine: AsyncEngine, batch: int, ended: Counter) -> Sequence[int]:
+    """End every held run whose lease ran out as ``end_held`` says, each in a transaction of its own; count them in
+    ``ended``. Returns the runs found lapsed, a run a heartbeat extended since or another pass took included."""
     r, w = tables.runs, tables.workers
-    ended: Counter[str] = Counter()
-    await end_timed_out(engine, batch, ended)
     lapsed = (r.c.state.in_(runs.HELD_STATES), r.c.kind != "local", r.c.lease_expires_at < func.now())
     async with engine.begin() as conn:
         query = select(r.c.id).where(*lapsed).order_by(r.c.lease_expires_at).limit(batch)
@@ -343,6 +319,40 @@ async def recover_runs(
                     reason=reason,
                 )
             ] += 1
+    return expired
+
+
+async def recover_runs(
+    engine: AsyncEngine,
+    batch: int = RECOVER_BATCH,
+    *,
+    decision_wait: timedelta = DECISION_WAIT,
+    parked_for: timedelta = PARKED_FOR,
+    sealer: Sealer | None = None,
+    github_app: GitHubApp | None = None,
+) -> dict:
+    """One pass of the reaper: every held run past its timeout ends as ``end_timed_out`` says, then every held run
+    whose lease ran out ends as ``end_held`` says, the waits whose time or event came wake their runs
+    (``run_waits.wake_waits``, after ``workflow_waits.poll`` and ``poll_pulls`` read at GitHub the workflow runs
+    and pull requests they name with ``github_app``), a run that waited ``decision_wait`` for an answer, or waits only for a time or an
+    event of the hub, is parked, each cycle of runs that wait on each other is broken at the run below
+    (``wait_cycles.break_cycles``), and one parked for
+    ``parked_for`` cancelled, each in a transaction of its own, a question run queued for
+    ``question_runs.QUEUE_SECONDS`` fails (no_worker), a run running or verifying with no event for
+    ``triage.models.threads.STALE_MINUTES`` while its worker heartbeats opens its triage thread (``triage.service.threads.open_stale``), a trace of an
+    agent system idle past its limit opens a thread to its Orchestrator (``orchestrator.open_idle``), a failed or stale
+    thread whose agent's later run in the trace ended done closes (``orchestrator.close_recovered``), the draft pull
+    requests of chat and task runs are settled (``draft_pulls.settle_pass``, with ``github_app``), a queued run
+    dispatched with browser that no worker can take has the hub ask its owner's nearest worker that lacks only Chromium
+    to install it (``browser_install.ask_for_queued``), a project never seeded gets its ``orchestrator`` system when it
+    has none (``system_seed.seed_pass``), the operations events of each project with ops on are gathered by cause
+    (``ops_queue.ops_pass``), and a queued run pinned to a revoked worker fails. Last, the GitHub tokens of the leases given back, by these runs or earlier, are revoked at GitHub with
+    ``github_app`` (``credentials.revoke_tokens``; nothing without the App or ``sealer``). Returns how many runs
+    ended in each state, and how many were parked."""
+    r, w = tables.runs, tables.workers
+    ended: Counter[str] = Counter()
+    await end_timed_out(engine, batch, ended)
+    expired = await end_lease_expired(engine, batch, ended)
     from evo_agents.hub.server import run_waits, workflow_waits  # it moves runs through this module
 
     await workflow_waits.poll(engine, github_app, batch)  # the workflow runs waits name, read at GitHub: their events

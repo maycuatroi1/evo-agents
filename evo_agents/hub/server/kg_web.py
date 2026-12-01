@@ -12,7 +12,7 @@
 - GET /v1/kg/{project}/shape: the graph's shape, how many visible edges join each (source kind, edge type, target
   kind); an edge counts only when it and both its nodes are visible.
 - GET /v1/kg/{project}/entity-graph?limit=: the entities the entities step stated that the most visible documents
-  mention (150 by default, at most 1,000) and the visible relations between them (``evo_agents.hub.kg_entity_graph``).
+  mention (150 by default, at most 1,000) and the visible relations between them (``evo_agents.kg.views.entities``).
 - GET /v1/kg/{project}/entity-graph/around?id=&depth=&limit=: the entities within 1 to 3 relations of one. Both
   count each entity's code (``code``) and with ``code=true`` add the visible Directories, Files and Symbols the
   entities shown point to (``code_nodes``, ``code_edges``, at most 500).
@@ -40,14 +40,6 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
-from evo_agents.hub.kg_entity_graph import (
-    CITATIONS,
-    CODE_LINKS,
-    MAX_CODE_NODES,
-    MAX_DEPTH,
-    MAX_ENTITY_NODES,
-    TOP_NODES,
-)
 from evo_agents.hub.kg_web import MAX_HOPS, MAX_NODES, SEARCH_LIMIT, NotVisible, WebSession
 from evo_agents.hub.server.base.models import ProjectName
 from evo_agents.hub.server.errors import ErrorBody
@@ -56,6 +48,14 @@ from evo_agents.hub.server.kg.models.web import GraphRef as GraphRef
 from evo_agents.hub.server.kg.service import web as service
 from evo_agents.hub.server.kg.service.web import require_reader as require_reader
 from evo_agents.hub.server.security import CurrentUser
+from evo_agents.kg.views.entities import (
+    CITATIONS,
+    CODE_LINKS,
+    MAX_CODE_NODES,
+    MAX_DEPTH,
+    MAX_ENTITY_NODES,
+    TOP_NODES,
+)
 
 router = APIRouter(
     prefix="/v1/kg",
@@ -340,7 +340,7 @@ async def show_neighbourhood(
     )
 
 
-# The entity graph (``evo_agents.hub.kg_entity_graph``)
+# The entity graph (``evo_agents.kg.views.entities``)
 
 EntityId = Annotated[str, Query(alias="id", min_length=1, max_length=1000, description="an entity's id or alias")]
 EntityLimit = Annotated[

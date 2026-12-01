@@ -1482,6 +1482,7 @@ source_modules = [
     "evo_agents.kg.tools",
     "evo_agents.kg.text",
     "evo_agents.kg.budget",
+    "evo_agents.kg.views",
     "evo_agents.hub.kg_graph",
     "evo_agents.hub.kg_web",
 ]

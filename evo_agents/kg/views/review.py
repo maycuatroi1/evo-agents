@@ -6,20 +6,20 @@ A build with clusters stores its review items over every node; a reader sees an 
 shows those the reader can see and counts them alone. An item about an edge needs the edge visible too, and an
 item's fix (``detail.fix``) every node and edge it names. Each item
 shown carries the level-1 cluster of its first visible node, labelled as the reader's map labels it
-(``evo_agents.hub.kg_map``), and its weight, the most visible edges any of its visible nodes has, which orders the
+(``evo_agents.kg.views.map``), and its weight, the most visible edges any of its visible nodes has, which orders the
 queue. Dismissals live on the hub (``kg_review_dismissals``) by fingerprint; this module only reads the graph.
 
-Blocking, like ``evo_agents.hub.kg_map``: called from a WebSession method in the api's thread, or in the measure's.
+Blocking, like ``evo_agents.kg.views.map``: called from a WebSession method in the api's thread, or in the measure's.
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable
 
-from evo_agents.hub import kg_map
 from evo_agents.kg import review
 from evo_agents.kg.graph_model import edge_id
 from evo_agents.kg.snapshot import SnapshotView
+from evo_agents.kg.views import map as kg_map
 from evo_agents.kg.visibility import Visibility
 
 NO_REVIEW = "this build has no review queue: it has no clusters"

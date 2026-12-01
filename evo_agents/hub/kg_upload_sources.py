@@ -123,8 +123,8 @@ def load_all(store: BlobStore, data_dir: Path, held: list[Held], knowledge: dict
 
 
 def annotate(coverage: dict, held: list[Held]) -> None:
-    """Put into the entry of each upload source of a build's coverage (``kg_coverage.build_coverage``) its upload:
-    id, label and time."""
+    """Put into the entry of each upload source of a build's coverage (``evo_agents.kg.health.build_coverage``) its
+    upload: id, label and time."""
     by_source = {each.source: each for each in held}
     for entry in coverage.get("sources") or []:
         found = by_source.get(entry.get("id"))

@@ -1,5 +1,5 @@
-"""The CSR indexes of a snapshot's partitions (``evo_agents.kg.snapshot.Partition``), made with numpy: one sort of
-each partition's edges by (node, other end, edge) instead of a sort of a Python tuple per edge. Without numpy
+"""The CSR indexes of a snapshot's partitions (``evo_agents.kg.snapshot_partitions.Partition``), made with numpy: one
+sort of each partition's edges by (node, other end, edge) instead of a sort of a Python tuple per edge. Without numpy
 ``index`` answers None and the snapshot makes them in pure Python; both give the same arrays."""
 
 from __future__ import annotations

@@ -4,7 +4,7 @@
 members), and with ``--json`` prints them as an array of the hub's ClusterSummary (id, label, size, kinds, ...).
 ``clusters show ID --project P`` prints one cluster of either level: its subclusters, its neighbouring clusters and
 its members (GET /v1/kg/{project}/cluster), and with ``--json`` the hub's ClusterDetail. Sizes, links and labels are
-the hub's, counted over what you can see (``evo_agents.hub.kg_map``). Standard library only.
+the hub's, counted over what you can see (``evo_agents.kg.views.map``). Standard library only.
 
 :data:`CLUSTERS` is a class command of ``evo_agents.clikit``; :class:`KgClusters` is the gateway to its routes.
 """

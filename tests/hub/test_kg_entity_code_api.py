@@ -1,4 +1,4 @@
-"""The code of an entity the hub's web pages read (``evo_agents.hub.kg_entity_graph.code_links`` through
+"""The code of an entity the hub's web pages read (``evo_agents.kg.views.entities.code_links`` through
 ``WebSession``).
 
 Checked on the graph of ``test_kg_entity_graph_api`` with code added: Alice is implemented by a Directory, a File and a
@@ -14,8 +14,8 @@ import pytest
 
 pytest.importorskip("sqlalchemy", reason="the hub's graph needs the hub-server extra, evo-ak[hub-server]")
 
-from evo_agents.hub import kg_entity_graph
 from evo_agents.kg.graph_model import label_columns
+from evo_agents.kg.views import entities as kg_entity_graph
 from tests.hub.test_kg_entity_graph_api import PUBLIC, SECRET, _edge, _graph, _ids, _node, _session, view_of
 
 REPO = "r"

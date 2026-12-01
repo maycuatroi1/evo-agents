@@ -309,12 +309,8 @@ def members() -> Routers:
     from evo_agents.hub.server.orchestrator import routes as orchestrator_routes
     from evo_agents.hub.server.plan_run_choice import routes as plan_run_choice
     from evo_agents.hub.server.plan_systems import routes as plan_systems
-    from evo_agents.hub.server.plugin_api.routes import chats as plugin_chats_api
-    from evo_agents.hub.server.plugin_api.routes import docs as plugin_docs_api
-    from evo_agents.hub.server.plugin_api.routes import records as plugin_records_api
-    from evo_agents.hub.server.plugin_api.routes import runs as plugin_runs_api
-    from evo_agents.hub.server.plugin_api.routes import srs as plugin_srs_api
-    from evo_agents.hub.server.plugin_api.routes import tasks as plugin_tasks_api
+
+    plugin_api = _plugin_api()  # read here, so its modules import where create_app imported them
     from evo_agents.hub.server.plugins.routes import notify as plugin_notify
     from evo_agents.hub.server.systems.routes import ops as system_ops
     from evo_agents.hub.server.systems.routes import systems as agent_systems
@@ -355,13 +351,7 @@ def members() -> Routers:
         browser_local.upload_router,
         task_dispatch.router,
         plugin_notify.router,
-        plugin_records_api.backend,
-        plugin_records_api.members,
-        plugin_tasks_api.router,  # tasks:write, under .../board/ apart from task_dispatch's .../tasks/{task}
-        plugin_docs_api.router,  # docs:write
-        plugin_runs_api.router,  # the summary and outputs of the plugin's task runs, with runs:dispatch
-        plugin_srs_api.router,  # srs:read
-        plugin_chats_api.router,  # chats:write and chats:read, in the chats of the project's agents
+        *plugin_api,
         task_dispatch.worker_router,
         chat_people.router,  # before chats.routes.chats.router, whose GET /{chat_id} would take /people
         chats.router,
@@ -387,6 +377,26 @@ def members() -> Routers:
         work_cards.worker_router,  # the entry agent of a system sets the work of its trace
         cron_jobs.worker_router,  # a chat run's agent makes or offers a cron job (0274)
         curator_thread_routes.worker_router,  # the agent of a proposal's thread answers it
+    )
+
+
+def _plugin_api() -> Routers:
+    """The API a plugin's backend calls with its token, in the order ``members`` includes them."""
+    from evo_agents.hub.server.plugin_api.routes import chats as plugin_chats_api
+    from evo_agents.hub.server.plugin_api.routes import docs as plugin_docs_api
+    from evo_agents.hub.server.plugin_api.routes import records as plugin_records_api
+    from evo_agents.hub.server.plugin_api.routes import runs as plugin_runs_api
+    from evo_agents.hub.server.plugin_api.routes import srs as plugin_srs_api
+    from evo_agents.hub.server.plugin_api.routes import tasks as plugin_tasks_api
+
+    return (
+        plugin_records_api.backend,
+        plugin_records_api.members,
+        plugin_tasks_api.router,  # tasks:write, under .../board/ apart from task_dispatch's .../tasks/{task}
+        plugin_docs_api.router,  # docs:write
+        plugin_runs_api.router,  # the summary and outputs of the plugin's task runs, with runs:dispatch
+        plugin_srs_api.router,  # srs:read
+        plugin_chats_api.router,  # chats:write and chats:read, in the chats of the project's agents
     )
 
 

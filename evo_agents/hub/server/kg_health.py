@@ -13,11 +13,11 @@ config:
 - what the forge says now, read with the workers' GitHub App and ``contents: read`` (``evo_agents.hub.server.merge.service.pulls``):
   the repo's default branch and the commit it points at (``head``), how many of its commits the commit read lacks
   (``behind``) and how long the oldest of them has waited (``lag_hours``, 0 when none does), and the files of the
-  branch against those the build holds (``kg_coverage.compare_files``): ``missing``, ``stale`` and ``deleted``, each
-  counted with a few paths, and the ``code:`` evidence a finding can cite for them; ``off``, those paths whole (up to
-  ``kg_coverage.MAX_OFF_PATHS``), which the tier rules read and the figures leave out. A source with no successful
-  build, a repo off GitHub, a hub without the App, an App not installed, a commit GitHub does not know, a tree GitHub
-  cut: the entry says why (``why``) and keeps what was read;
+  branch against those the build holds (``evo_agents.kg.health.compare_files``): ``missing``, ``stale`` and
+  ``deleted``, each counted with a few paths, and the ``code:`` evidence a finding can cite for them; ``off``, those
+  paths whole (up to ``evo_agents.kg.health.MAX_OFF_PATHS``), which the tier rules read and the figures leave out. A
+  source with no successful build, a repo off GitHub, a hub without the App, an App not installed, a commit GitHub
+  does not know, a tree GitHub cut: the entry says why (``why``) and keeps what was read;
 
 and, once for the project, ``eval``: the retrieval evaluation of the latest build's graph (``kg_health_eval``), of the
 holdout part of the project's question set (``evo_agents.hub.server.kg_eval_sets``) and the plans the schedule's owner
@@ -28,7 +28,7 @@ measure before, so a quiet day asks nothing again. Each measure whose eval has a
 EVAL_SIGNALS, kg.retrieval.hit_at_5 and kg.retrieval.tokens_per_file, as that owner: the score of the holdout part of
 the set, the questions the plan's thresholds name, or of all the questions when the set has none.
 
-It also holds ``review``: per rule, the items of the latest build's review queue (``evo_agents.hub.kg_review``) open
+It also holds ``review``: per rule, the items of the latest build's review queue (``evo_agents.kg.views.review``) open
 to that owner through the hub sink, those a writer dismissed aside, with the build they were counted in; or why there
 are none (a build without clusters has no queue).
 
@@ -39,10 +39,10 @@ reach the 4 GiB of its container. Once the project is measured, the memory the s
 
 ``figures`` counts the night's ``kg_health`` over [since, until): the latest measure before ``until`` (its time, its
 build, its sources, eval and review); ``coverage``, what the latest successful build before ``until`` covers
-(``kg_coverage.build_coverage``); ``builds``, the builds that finished in the span, how many succeeded, failed or
-changed nothing (a build with the content hash of the succeeded build before it), with their coverage over time,
-the latest first; and ``retrieval``, what agents got from the graph (``kg_coverage.retrieval``) in the sessions of the
-figures and the runs that ended in the span, of a plan the owner may read or review runs. None for a project the hub
+(``evo_agents.kg.health.build_coverage``); ``builds``, the builds that finished in the span, how many succeeded,
+failed or changed nothing (a build with the content hash of the succeeded build before it), with their coverage over
+time, the latest first; and ``retrieval``, what agents got from the graph (``kg_coverage.retrieval``) in the sessions of
+the figures and the runs that ended in the span, of a plan the owner may read or review runs. None for a project the hub
 holds neither a graph nor a measure of.
 
 GET /v1/projects/{p}/curator/kg-health lists the graph's health over time for a reader whose grant reaches the

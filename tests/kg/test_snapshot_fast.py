@@ -549,7 +549,7 @@ def test_the_kept_records_land_where_a_mask_puts_them(monkeypatch, runs, columns
         want = np.zeros((size, *columns), dtype=np.uint32)
         want[free] = counts[held]
         got = np.zeros((size, *columns), dtype=np.uint32)
-        snapshot_fts._copy_kept(got, counts, held, placed)
+        snapshot_fts.copy_kept(got, counts, held, placed)
         assert np.array_equal(got, want)
 
 

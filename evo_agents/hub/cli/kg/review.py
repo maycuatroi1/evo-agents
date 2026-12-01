@@ -9,7 +9,7 @@ the item is open again; ``--json`` prints the hub's Undismissed. ``review apply 
 the open items as decisions (the writer role; POST /v1/kg/{project}/review/apply), at most ``--max`` (default 25),
 of ``--rule`` alone when given, naming ``--origin`` (default kg-optimize) and ``--run``; ``--dry-run`` decides
 nothing, and ``--json`` prints the hub's ApplyResult. ``hub kg decisions undo N`` takes a decision back.
-What an item shows is what you can see (``evo_agents.hub.kg_review``). Standard library only.
+What an item shows is what you can see (``evo_agents.kg.views.review``). Standard library only.
 
 :data:`REVIEW` is a class command of ``evo_agents.clikit``: :class:`KgReview` is the gateway to its routes,
 :class:`ReviewApply` the value object that turns the options of ``apply`` into its body.

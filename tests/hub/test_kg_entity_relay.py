@@ -10,10 +10,11 @@ import pytest
 
 pytest.importorskip("sqlalchemy")
 
-from evo_agents.hub import kg_build, kg_coverage
+from evo_agents.hub import kg_build
 from evo_agents.hub import kg_entity_relay as relay
 from evo_agents.hub.cli.kg import entities as kg_entities_cli
 from evo_agents.kg import claude_code
+from evo_agents.kg import health as graph_health
 from tests.kg.test_entities_claude_code import API_KEY, OAUTH, fake_claude, mapping  # noqa: F401
 from tests.kg.test_extract_entities import setup
 
@@ -84,7 +85,7 @@ def test_a_hub_build_defers_to_a_pool_run_whose_answers_the_next_build_states(
     assert report.ok and calls() == [] and found == set()
     path, sha, size, count = requests
     assert count == 3 and report.coverage["entities"]["deferred"] == 3
-    kept = kg_coverage.build_coverage(report.coverage, None, skipped=False)["entities"]
+    kept = graph_health.build_coverage(report.coverage, None, skipped=False)["entities"]
     assert kept["deferred"] == 3 and kept["model"] == "claude-haiku-5-5" and kept["sink"] == "llm"
     assert "Intro" not in json.dumps(kept), "the coverage the hub keeps names no text"
 

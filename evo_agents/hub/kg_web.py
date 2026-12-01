@@ -1,7 +1,8 @@
 """What the hub's web pages read of a project's knowledge graph: node search, one node with its neighbours, the
 neighbourhood the graph view draws, how many visible nodes of each kind the graph holds, its shape (visible edges by
 source kind, edge type and target kind), the commit each source the member can see read, the cluster map with one
-cluster and the compact whole graph (``evo_agents.hub.kg_map``), and the review queue (``evo_agents.hub.kg_review``).
+cluster and the compact whole graph (``evo_agents.kg.views.map``), and the review queue
+(``evo_agents.kg.views.review``).
 
 Each read opens the project's latest successful build the way the kg_* tools do (``evo_agents.hub.kg_graph``: the
 snapshot of the hub's tables) and answers with the
@@ -32,7 +33,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import TypeVar
 
-from evo_agents.hub import kg_decisions, kg_entity_graph, kg_map, kg_review
+from evo_agents.hub import kg_decisions
 from evo_agents.hub.kg_graph import BuiltGraph, HubSession, Snapshotted, reading
 from evo_agents.kg import freshness
 from evo_agents.kg.graph_scope import GraphScope
@@ -40,6 +41,9 @@ from evo_agents.kg.serve_text import NodeText
 from evo_agents.kg.serve_view import ToolError
 from evo_agents.kg.serve_walk import HUB_DEGREE, SEED_EDGES, STATUS_RANK
 from evo_agents.kg.snapshot import SnapshotView
+from evo_agents.kg.views import entities as kg_entity_graph
+from evo_agents.kg.views import map as kg_map
+from evo_agents.kg.views import review as kg_review
 from evo_agents.schema.policy import Label, Policy
 
 MAX_HOPS = 2
@@ -146,7 +150,8 @@ class WebSession(HubSession):
 
     def _map_view(self, store: SnapshotView) -> kg_map.View:
         """The clusters of build b as this reader sees them, kept by the build's content and by everything ``visible``
-        compares with (``evo_agents.hub.kg_map.ViewCache``); call after ``_visible_store``, which sets ``sees_all``."""
+        compares with (``evo_agents.kg.views.map.ViewCache``); call after ``_visible_store``, which sets
+        ``sees_all``."""
         key = (
             self.project.name,
             self.graph.content_hash,
@@ -159,7 +164,7 @@ class WebSession(HubSession):
 
     def cluster_map(self, with_nodes: bool = True) -> dict:
         """The visible level-1 clusters, the links between them and (``with_nodes``) their visible members
-        (``evo_agents.hub.kg_map``); empty with a reason when the build has none or none is visible."""
+        (``evo_agents.kg.views.map``); empty with a reason when the build has none or none is visible."""
         if self.error:
             return kg_map.cluster_map(kg_map.View(reason=kg_map.NO_VISIBLE), with_nodes)
         store = self._visible_store()
@@ -183,7 +188,7 @@ class WebSession(HubSession):
         return kg_map.whole(store, self.visibility, limit, self._map_view(store))
 
     def review(self) -> dict:
-        """The review queue as the member sees it (``evo_agents.hub.kg_review``): only items about nodes they can
+        """The review queue as the member sees it (``evo_agents.kg.views.review``): only items about nodes they can
         read, each cut to those nodes."""
         if self.error:
             return {"computed": False, "reason": kg_map.NO_VISIBLE, "items": []}
@@ -199,7 +204,7 @@ class WebSession(HubSession):
         return kg_decisions.subjects(store, self.visibility, nodes, edges)
 
     def _entity_view(self, store: SnapshotView) -> kg_entity_graph.EntityView:
-        """The entities, relations and mentions of build b this reader sees (``evo_agents.hub.kg_entity_graph``), kept
+        """The entities, relations and mentions of build b this reader sees (``evo_agents.kg.views.entities``), kept
         as ``_map_view`` keeps the clusters; call after ``_visible_store``."""
         key = (
             self.project.name,

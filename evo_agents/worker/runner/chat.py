@@ -153,6 +153,12 @@ class ChatRun(RunKind):
             self.opens = False  # no repo opens once the turns are over
         async with self.opening:  # one being opened is made before the push takes the worktrees
             pass
+        await self._push_and_end()
+
+    async def _push_and_end(self) -> None:
+        """Once the turns are over: the run's summary (its summary file, else the agent's last reply), then the push of
+        the branch of each repo it changed and the run's end, done, with the diffstat and the usage of its turns."""
+        run = self.run
         run.summary = verify.read_summary(run, self.directory.path) or (
             cut(self.last_said, MAX_SUMMARY_CHARS) if self.last_said else None
         )
