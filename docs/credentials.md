@@ -1163,7 +1163,7 @@ that runs as its owner does, and ends with its lease.
 
 It is never a hub admin, starts no run, and every write made with it is a `run_access.write` audit row. It reaches these
 routes of its run's project and nothing else, every other path answering 403 and every other project 404
-(`kg_run_access.py`):
+(`evo_agents/hub/server/kg/repository/run_access.py`):
 
 - `GET /v1/kg/{project}/init`, which `hub kg init` reads to find the run in flight;
 - `POST /v1/kg/{project}/init/{id}/questions` and `.../decision`, for its own kg_init run alone;

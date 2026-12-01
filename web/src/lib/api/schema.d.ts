@@ -1465,7 +1465,7 @@ export interface paths {
         /**
          * Search Nodes
          * @description Visible nodes matching ``q``, best first, as kg_search finds them; of the named graph ``graph`` only when
-         *     given (``evo_agents.hub.server.kg_graphs``).
+         *     given (``evo_agents.hub.server.kg.routes.graphs``).
          */
         get: operations["search_nodes_v1_kg__project__nodes_get"];
         put?: never;

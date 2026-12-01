@@ -328,7 +328,7 @@ evo-agents hub kg graph delete payments --project northwind
 ```
 
 The API is `GET|POST /v1/kg/{project}/graphs` and `PATCH|DELETE /v1/kg/{project}/graphs/{name}`
-(`evo_agents/hub/server/kg_graphs.py`); the web's KG page has a picker of them. Reading the list needs a grant on the
+(`evo_agents/hub/server/kg/routes/graphs.py`); the web's KG page has a picker of them. Reading the list needs a grant on the
 project; writing needs the writer role, or the token of a run of the same project, and each write is audited as
 `kg.graph`. A source a named graph names that the newest build did not read is listed as `missing`: nothing of it shows
 until a build reads it.
@@ -420,7 +420,7 @@ applies them, in the order the branches merged, to what it built, so a merge out
 longer applies (its node left the sources) is skipped and logged. A merged branch cannot be dropped; dropping an open
 one deletes it and its operations. The API is `GET|POST /v1/kg/{project}/branches`, `GET|DELETE
 /v1/kg/{project}/branches/{name}`, `POST .../{name}/ops`, `GET .../{name}/diff`, `GET .../{name}/check` and
-`POST .../{name}/merge` (`evo_agents/hub/server/kg_branches.py`); reading needs a grant on the project, writing the
+`POST .../{name}/merge` (`evo_agents/hub/server/kg/routes/branches.py`); reading needs a grant on the project, writing the
 writer role or the token of a run of the project, and each write is audited as `kg.branch`.
 
 ## Search
@@ -608,7 +608,7 @@ Past its seeds, `kg_context` chooses the nodes that fill `budget_tokens` (`evo_a
 The evo-kg plugin runs `evo-agents kg hook post-search` after Grep, and after a Bash command whose pipeline starts with
 `rg` or `grep` (`evo_agents/kg/post_search.py`, `evo_agents/kg/grep_command.py`). The hook reads the result on this
 machine, maps its paths to (repo, path) of the bound project, and asks the hub what the project's graph links to those
-lines (`POST /v1/kg/{project}/grep-links`, `evo_agents/hub/kg/client/grep_hook.py`, `evo_agents/hub/server/kg_grep.py`,
+lines (`POST /v1/kg/{project}/grep-links`, `evo_agents/hub/kg/client/grep_hook.py`, `evo_agents/hub/server/kg/routes/grep.py`,
 `evo_agents/kg/grep_links.py`); no graph is read on this machine. When a matched line falls in a node of the graph,
 it adds a note beside the result, never in it:
 
@@ -878,7 +878,7 @@ rows, so a build without clusters hashes as it did before.
 members and edges the reader can see and never serves the stored numbers, so a hidden node cannot leak through a
 count or a label word. It keeps the last views it counted, by the artifact read and the reader's clearance and
 audience, so the explorer's reads of the map, a cluster and the whole graph count a view once
-(`evo_agents.hub.kg_map.ViewCache`). The project's knowledge graph explorer draws the map; `docs/hub.md` (Memories,
+(`evo_agents.kg.views.map.ViewCache`). The project's knowledge graph explorer draws the map; `docs/hub.md` (Memories,
 skills and knowledge graphs) lists the routes and `evo-agents hub kg clusters`.
 
 ## Review
@@ -1021,7 +1021,7 @@ window, and one whenever a writer asks: `evo-agents hub kg optimize --project P`
 pages, the MCP tool `kg_optimize` of evo-hub, or `POST /v1/kg/{project}/optimize`. A run asked for ignores the window
 and stays under the charter's review cost cap. One run of a project is in flight at a time: asking again answers with
 that run (200; a new run answers 201). `--status` (or `GET`) lists the runs with their reports. The job
-`curator.collect` moves each run on once a minute (`evo_agents/hub/server/kg_optimize.py`, the table
+`curator.collect` moves each run on once a minute (`evo_agents/hub/server/kg/routes/optimize.py`, the table
 `kg_optimize_runs`, migration 0182):
 
 1. **Measure.** The holdout of the project's eval set is asked of the latest build by words and by meaning, the tune
@@ -1066,7 +1066,7 @@ rerank.
 A new knowledge graph is configured by the Curator from its own data profile ([The data profile](#the-data-profile)),
 not by a person. A kg_init run is a review run with the lens `kg_init`. It goes to the project's default agent pool under
 the charter's review cost cap (2 USD, 60 turns, 1 hour without a charter), needs no night shift, and is queued
-(`evo_agents/hub/server/kg_init.py`, the table `kg_init_runs`, migration 0197, which also lets a review run exist
+(`evo_agents/hub/server/kg/routes/init.py`, the table `kg_init_runs`, migration 0197, which also lets a review run exist
 without a schedule when a machine dispatched it):
 
 - at the first successful build of a project with a knowledge config (`first_build`), even a project with no nodes;
@@ -1095,7 +1095,7 @@ an older node of the pool, which needs an update.
 
 Data with no commit history, such as an uploaded archive, gives no starter questions. Before a kg_init run measures,
 the hub checks the project's eval set. When the project has none, or only the set made from its commits with fewer than
-30 questions, the hub queues a review run with the lens `kg_questions` (`evo_agents/hub/server/kg_questions.py`,
+30 questions, the hub queues a review run with the lens `kg_questions` (`evo_agents/hub/server/kg/routes/questions.py`,
 migration 0201). It uses the same agent pool and cost cap as the kg_init run. Its prompt holds counts and data classes
 only. The agent reads the items through the kg_* tools within its sink's clearance. It writes at least 100 questions, or
 one for each readable document when there are fewer, and answers each with a file or a node of the graph. Together the

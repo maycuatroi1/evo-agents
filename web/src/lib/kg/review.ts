@@ -25,7 +25,7 @@ export const REVIEW_RULES: readonly ReviewRule[] = [
 ];
 
 const STATES: readonly ReviewState[] = ["open", "dismissed", "all"];
-/** The longest reason the hub keeps (`MAX_REASON_CHARS` of `evo_agents.hub.server.kg_review`). */
+/** The longest reason the hub keeps (`MAX_REASON_CHARS` of `evo_agents.hub.server.kg.models.review`). */
 export const MAX_REASON = 1000;
 const MAX_CLUSTER = 200;
 

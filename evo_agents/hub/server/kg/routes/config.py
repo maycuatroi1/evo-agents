@@ -19,7 +19,7 @@ from evo_agents.hub.server.kg.routes.push import REFUSALS, SourceId
 from evo_agents.hub.server.kg.service import config as service
 from evo_agents.hub.server.security import CurrentUser
 
-log = logging.getLogger("evo_agents.hub.server.kg_config")  # the name its log lines had before the layers
+log = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/v1/kg", tags=["kg"], responses={401: {"model": ErrorBody}, 404: {"model": ErrorBody}})
 

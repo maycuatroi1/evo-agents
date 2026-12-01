@@ -30,7 +30,7 @@ from evo_agents.hub.server.kg.service.passes import check_questions
 from evo_agents.hub.server.kg.service.questions import shown as shown  # kg_init's, for hub kg init --status
 from evo_agents.hub.server.security import CurrentUser
 
-log = logging.getLogger("evo_agents.hub.server.kg_questions")  # the name its log lines had before the layers
+log = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/v1/kg", tags=["kg"], responses={401: {"model": ErrorBody}})
 

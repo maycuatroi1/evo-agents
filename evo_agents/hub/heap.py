@@ -1,5 +1,5 @@
 """Giving back the memory a long job freed: CPython and glibc keep freed pages for the process, so a hub process that
-built a graph or loaded a snapshot held that memory on top of what it did next (``kg_build``, ``server.kg_health``)."""
+built a graph or loaded a snapshot held that memory on top of what it did next (``kg_build``, ``server.kg.service.health``)."""
 
 from __future__ import annotations
 

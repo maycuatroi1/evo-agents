@@ -488,7 +488,7 @@ on a project manages it (registration, grants) but reads and pushes nothing in i
 **Audience.** A label of the knowledge graph or of a memory may also name an audience, principals a reader must all be
 (`docs/kg.md`, Audience): `chat:<id>`, a member of that chat, and `grant:<project>:<level>`, someone whose grant on
 that project reaches that level. The hub computes a reader's audience from its database at each read
-(`evo_agents/hub/server/kg_audience.py`). A person holds `chat:<id>` for each chat they are a member of, not taken
+(`evo_agents/hub/server/kg/service/audience.py`). A person holds `chat:<id>` for each chat they are a member of, not taken
 out, whose label as it is now they clear, and `grant:<p>:<l>` for each project they hold a grant on and each level of
 its ladder up to the grant's max level. A sink does not narrow it, since the clearance of every sink holds the highest
 audience. The agent of a run holds its owner's audience, and the agent of a chat run what both people its prompt is
@@ -4371,7 +4371,7 @@ drops or chooses one archive; the page computes its SHA-256 in the browser, slic
 the same `POST /v1/kg/{project}/uploads`. The label picker offers only the project's levels up to what its hub sink
 clears. The page cannot PUT to the blob store, since its connect-src is `'self'`, so it sends each part to the hub's
 own origin: `PUT /v1/kg/{project}/uploads/{id}/parts/{number}` with the part's bytes as the body
-(`evo_agents/hub/server/kg_upload_relay.py`). Only the upload's sender may send a part, while the upload is
+(`evo_agents/hub/server/kg/routes/upload_relay.py`). Only the upload's sender may send a part, while the upload is
 `uploading`, and each part must have exactly its size (422 otherwise, 413 past it). The hub streams the body to a
 temporary file and hands it to the store as that part of the multipart upload. The page sends three parts at once,
 tries each up to three times, and shows each part's progress. It keeps a record of the upload (the file's name, size,
@@ -4384,7 +4384,7 @@ linked from Home) does the same with `new_project: true`.
 
 **A new project from an upload.** `evo-agents hub kg upload FILE --new-project P [--label L]` creates project P with no
 harness and uploads into it, in the transaction of `POST /v1/kg/{project}/uploads` with `new_project: true`
-(`evo_agents/hub/server/kg_upload_project.py`); the web's "New project from data" uses the same route. P gets the
+(`evo_agents/hub/server/kg/service/upload_project.py`); the web's "New project from data" uses the same route. P gets the
 default ladder (`public`, `internal`, `customer`, `secret`, location `any`), `L` as its default label (`internal`
 without `--label`), a hub sink `evo-hub` that clears `L`, a Claude Code sink `claude-code@anthropic` that clears only
 `internal`, so an agent reads data labelled above that only after an admin raised the clearance on purpose (by
@@ -4425,7 +4425,7 @@ grant sees the upload's label; the log holds upload ids, counts and reasons, nev
 `extracting`, `building` (the build the read queued), `questions` (the starter questions), `curator` (the kg_init run
 after that build) and `entities`. Entities run in the build when the project's strategy already turns them on, and
 otherwise in the rebuild the Curator's decision queues, so they follow the Curator. `GET
-/v1/kg/{project}/uploads/{id}/pipeline` (`evo_agents/hub/server/kg_pipeline.py`, phases derived in
+/v1/kg/{project}/uploads/{id}/pipeline` (`evo_agents/hub/server/kg/routes/pipeline.py`, phases derived in
 `evo_agents/hub/kg/runs/pipeline.py`) answers the flow's state (`running`, `ready`, `failed`, or `replaced` when a later
 upload of the source was read first), the phase running or failed, each phase with its state (`pending`, `running`,
 `done`, `skipped`, `failed`) and detail, the reason of a failure, and the build, kg_init run and rebuild it went through.
@@ -4451,7 +4451,7 @@ evo-agents hub kg pipeline --project demo --json
 
 **Answering a file of questions.** `evo-agents hub kg answer --project P --questions Q.jsonl [--out answers.jsonl]
 [--batch N]` sends a file of at most 5,000 questions, one JSON object a line with `id` (a string or an integer, unique)
-and `question`, to `POST /v1/kg/{project}/answers` (the writer role; `evo_agents/hub/server/kg_answers.py`, the model
+and `question`, to `POST /v1/kg/{project}/answers` (the writer role; `evo_agents/hub/server/kg/routes/answers.py`, the model
 in `evo_agents/hub/kg/runs/answers.py`, tables `kg_answer_jobs` and `kg_answers` of migration 0207; a run's token only when
 its owner's run reach holds `answers`, `docs/credentials.md`). The hub keeps them as a
 job and asks them in batches of N (50 by default, at most 200): each batch is a review run without a repo on the
@@ -4503,7 +4503,7 @@ methods outside tests that no `calls` edge reaches (`evo_agents/kg/health.py`); 
 also keeps, in `kg_source_files`, the files each git source holds in that build, each path with its blob SHA, one row a
 source that the next build replaces. Each pass of `curator.collect` measures the graph of every project with a night
 shift and a knowledge config whose last measure is 6 hours old (an hour after one that failed), without any model, and
-keeps the measure in `kg_health` (`evo_agents/hub/server/kg_health.py`). For each git source a measure holds the commit
+keeps the measure in `kg_health` (`evo_agents/hub/server/kg/routes/health.py`). For each git source a measure holds the commit
 read, then what GitHub says now through the workers' App, with `contents: read` alone: the default branch and its head,
 how many commits of it the graph lacks (`behind`) and how many hours the oldest of them has waited (`lag_hours`), and
 the files of the branch's tree against those the build holds, as the source reads the tree (its `exclude` and `allow`

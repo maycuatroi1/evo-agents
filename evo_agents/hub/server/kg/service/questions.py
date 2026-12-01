@@ -27,7 +27,7 @@ from evo_agents.hub.server.security import Principal, holds
 from evo_agents.hub.tables_kg import INIT_ACTIVE
 from evo_agents.kg.evaluate import HOLDOUT, split_of
 
-log = logging.getLogger("evo_agents.hub.server.kg_questions")  # the name its log lines had before the layers
+log = logging.getLogger(__name__)
 
 OwnerReads = Callable[..., Awaitable[tuple]]  # kg.service.health.owner_reads
 

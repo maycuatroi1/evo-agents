@@ -749,7 +749,7 @@ def _label_columns() -> tuple[Column, ...]:
 
 
 def graph_tables(metadata: MetaData) -> dict[str, Table]:
-    """The graph a build writes to Postgres (0248, plan kg-centralized-on-hub, ``evo_agents.hub.kg_store``): the
+    """The graph a build writes to Postgres (0248, plan kg-centralized-on-hub, ``evo_agents.hub.kg.store.rows``): the
     corpus items with their row hash, the memo of what was extracted from a row hash, the nodes, edges, text rows,
     provenance, asked rows, review rows (clusters and review items) and embeddings of each branch, the head of each branch (``kg_graph_heads``), and the branches with their
     operations. A node or edge row holds the columns of ``graph_model.NODE_COLUMNS`` and ``EDGE_COLUMNS``, props as JSON
