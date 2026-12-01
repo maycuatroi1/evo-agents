@@ -237,11 +237,12 @@
       "unreadChats": "{count, plural, one {# unread chat message} other {# unread chat messages}}"
     },
     "fleet": {
-      "onlineBusy": "<b>{online, plural, one {# worker online} other {# workers online}}</b>, {busy} busy",
-      "onlineIdle": "<b>{online, plural, one {# worker online} other {# workers online}}</b>, none busy",
-      "offline": "<b>No workers online</b>, {registered} registered",
-      "none": "No workers yet",
-      "error": "Couldn't read your workers"
+      "need": "<b>{count, plural, one {# machine needs you} other {# machines need you}}</b>, {online} of {total} online",
+      "machines": "<b>{total, plural, one {# machine} other {# machines}}</b>, {runs, plural, one {# run} other {# runs}}",
+      "noMachine": "<b>No machine online</b>, {total} registered",
+      "noneYet": "No machine yet",
+      "tooltipNeed": "Workers, {count} need you",
+      "errorMachines": "Couldn't read the machines"
     },
     "curator": "Curator",
     "releases": "Releases",
@@ -586,17 +587,12 @@
       "rerunning": "Rerunning"
     },
     "fleet": {
-      "title": "Fleet",
+      "title": "Your machines",
       "all": "All workers",
-      "busy": "Busy {held}/{slots}",
-      "line": "{runtimes}, {os} {arch}",
-      "noRuntime": "no runtime reported",
-      "heartbeat": "last heartbeat <time></time>",
-      "never": "no heartbeat yet",
-      "emptyTitle": "No worker of yours yet",
+      "emptyTitle": "No machine of yours yet",
       "emptyText": "Register a machine on the Workers page.",
       "register": "Register a worker",
-      "error": "Couldn't read your workers.",
+      "error": "Couldn't read your machines.",
       "retry": "Try again"
     },
     "projects": {
@@ -2803,16 +2799,16 @@
     "heartbeat": {
       "states": {
         "received": "Heartbeat received",
-        "missed": "No heartbeat",
-        "unknown": "Not recorded",
-        "before": "Before registration"
+        "missed": "Missed a heartbeat",
+        "unknown": "Not recorded"
       },
-      "summary": "Of the last {minutes} minutes: {received} with a heartbeat, {missed} without, {unknown} not recorded.",
+      "summary": "Of the last {hours} hours: {received} minutes with a heartbeat, {missed} without, {unknown} not recorded.",
+      "noGaps": "No gap.",
+      "gaps": "{count, plural, one {# gap.} other {# gaps.}}",
       "lastMissed": "Latest gap: {minutes, plural, one {# minute} other {# minutes}} from {time}.",
-      "axisStart": "{minutes} min ago",
+      "axisAgo": "{hours} h ago",
       "axisEnd": "Now",
-      "legend": "Legend",
-      "note": "The hub keeps only the latest heartbeat, so the strip shows what this browser tab has seen since you opened the workers pages."
+      "legend": "Legend"
     },
     "detail": {
       "title": "Worker",
@@ -2869,9 +2865,12 @@
         "showFewer": "Show fewer"
       },
       "heartbeat": {
-        "title": "Heartbeat, last 60 minutes",
+        "title": "Heartbeat, last 24 hours",
         "last": "Last heartbeat",
-        "never": "No heartbeat yet"
+        "never": "No heartbeat yet",
+        "revoked": "A revoked worker sends no heartbeat.",
+        "unavailable": "The heartbeat its machine recorded could not be loaded.",
+        "machine": "Machine {name}"
       },
       "runs": {
         "title": "Recent runs",
@@ -3258,6 +3257,251 @@
         "discard": "Discard",
         "saved": "Pool {name} saved",
         "savedText": "Its nodes take the change at their next heartbeat."
+      }
+    },
+    "machines": {
+      "view": {
+        "label": "Show",
+        "machines": "Machines",
+        "workers": "Workers"
+      },
+      "countTag": "{workers, plural, one {# worker} other {# workers}} on {machines, plural, one {# machine} other {# machines}}",
+      "title": "Machines",
+      "caption": "Machines, those that need you first",
+      "search": {
+        "label": "Search machines and workers",
+        "placeholder": "Machine, worker, owner or label",
+        "clear": "Clear the search"
+      },
+      "facets": {
+        "label": "Status",
+        "all": "All",
+        "needs_you": "Needs you",
+        "busy": "Busy",
+        "offline": "Offline"
+      },
+      "listSummary": "{machines, plural, one {# machine} other {# machines}}, {workers, plural, one {# worker} other {# workers}}.",
+      "revokedHidden": "{count, plural, one {# revoked worker hidden.} other {# revoked workers hidden.}}",
+      "noResults": "No machine matches the filters",
+      "columns": {
+        "machine": "Machine",
+        "status": "Status",
+        "slots": "Slots",
+        "cpu": "CPU",
+        "memory": "Memory",
+        "disk": "Disk",
+        "workers": "Workers",
+        "heartbeat": "Heartbeat"
+      },
+      "hostLine": "{os} {arch}, {owners}",
+      "states": {
+        "offline_long": "Offline {days, plural, one {# day} other {# days}}",
+        "offline": "Offline",
+        "no_runs_disk": "No runs: disk",
+        "held_memory": "Held back: memory",
+        "not_ready": "Not ready",
+        "disk_low_soon": "Disk low soon",
+        "cpu_saturated": "CPU saturated",
+        "draining": "Draining",
+        "busy": "{runs, plural, one {# run} other {# runs}}",
+        "never_connected": "Never connected"
+      },
+      "more": "+{count}",
+      "healthy": "Healthy, idle",
+      "slotsLabel": "{held} of {total} slots in use",
+      "cpuCap": "{load} load, {cores, plural, one {# core} other {# cores}}",
+      "cpuPressure": "{pressure}% pressure",
+      "memoryCap": "{used} of {total} GB",
+      "memoryStall": "{stall}% stall",
+      "diskFree": "{free} GB free",
+      "diskOf": "of {total}",
+      "diskTick": "No runs past this line: {reserve} GB reserve",
+      "noReportSince": "No report since {date}.",
+      "noHealth": "Daemon {version} sends no health.",
+      "noHealthAny": "Its daemons send no health report.",
+      "versions": "{count, plural, one {# version} other {# versions}}",
+      "expand": "Show the workers of {name}",
+      "collapse": "Hide the workers of {name}",
+      "inner": {
+        "caption": "Workers of {name}",
+        "worker": "Worker",
+        "status": "Status",
+        "slots": "Slots",
+        "daemon": "Daemon",
+        "runtimes": "Runtimes ready",
+        "heartbeat": "Heartbeat",
+        "noReport": "No report",
+        "showAll": "Show all {count} workers",
+        "open": "Open {name}"
+      },
+      "mobileMeta": "{workers, plural, one {# worker} other {# workers}}, {held} / {total} slots, <time></time>",
+      "mobileOffline": "{workers, plural, one {# worker} other {# workers}}, last heartbeat <time></time>, no health report",
+      "mobileNever": "{workers, plural, one {# worker} other {# workers}}, no heartbeat yet",
+      "short": {
+        "cpu": "CPU {pct}%",
+        "memory": "Mem {pct}%",
+        "disk": "Disk {free} GB"
+      },
+      "metrics": {
+        "label": "Fleet",
+        "online": "Machines online",
+        "allOnline": "every machine answers",
+        "offlineMeta": "{count} offline, last heartbeat <time></time>",
+        "offlineNever": "{count} offline, none heard yet",
+        "slots": "Slots in use",
+        "slotsOn": "On {names}",
+        "slotsNone": "no run held",
+        "disk": "Lowest free disk",
+        "diskMeta": "{name}, no runs under {reserve} GB",
+        "diskName": "{name}",
+        "memory": "Most memory in use",
+        "memoryCalm": "{name}, no stall",
+        "memoryStall": "{name}, {stall}% stall",
+        "none": "no report"
+      },
+      "needs": {
+        "title": "Needs you",
+        "head": {
+          "offline_long": ", offline for {days, plural, one {# day} other {# days}}.",
+          "offline": ", offline.",
+          "no_runs_disk": ", no runs: disk: ",
+          "disk_low_soon": ", disk low soon: ",
+          "held_memory": ", held back: memory: ",
+          "not_ready": ", not ready.",
+          "worker": ", cannot update itself."
+        },
+        "diskFigure": "{free} GB free of {total} GB.",
+        "diskFigureNoTotal": "{free} GB free.",
+        "memoryFigure": "{pct}% in use, {stall}% stall.",
+        "memoryFigureNoStall": "{pct}% in use.",
+        "line": {
+          "offline_long": "Last heartbeat {date}, daemon {version}. Revoke it, or start its daemon again.",
+          "offline": "Last heartbeat <time></time>. Check the machine and its worker service.",
+          "no_runs_disk": "Under {reserve} GB its {workers, plural, one {# worker gets} other {# workers get}} no run. Free space on it.",
+          "disk_low_soon": "Under {reserve} GB its {workers, plural, one {# worker gets} other {# workers get}} no run. Free space before runs stop.",
+          "held_memory": "Its daemons hold new runs back. Lower its slots, or look at the run that takes the memory.",
+          "not_ready": "Its doctor report has a finding or is too old. Run doctor and fix what it found.",
+          "self_update_unsupported": "Daemon {version} cannot update itself. Reinstall it on {host}, or revoke it.",
+          "self_update_failed": "Its last update failed. Reinstall it on {host}, or revoke it."
+        },
+        "cleanup": "Copy cleanup command",
+        "copied": "Cleanup command copied. Run it on {name}.",
+        "revoke": "Revoke",
+        "openMachine": "Open machine",
+        "openWorker": "Open worker",
+        "revokeTitle": "Revoke the workers of {name}?",
+        "revokeText": "Its {count, plural, one {# worker stops} other {# workers stop}} for good and {count, plural, one {leaves} other {leave}} the list. Type the machine's name to confirm.",
+        "revokeConfirm": "Revoke",
+        "revokePending": "Revoking…",
+        "revoked": "{count, plural, one {# worker} other {# workers}} of {name} revoked.",
+        "dockerKeeps": "Docker keeps {unused} GB it does not use."
+      },
+      "countLabel": "{count, plural, one {# machine} other {# machines}}"
+    },
+    "machine": {
+      "title": "Machine",
+      "notFoundTitle": "Machine not found",
+      "notFoundDescription": "None of your workers runs on this machine, or it does not exist.",
+      "facts": "Machine, {os} {arch}. {workers, plural, one {# worker} other {# workers}} of {owners}, first registered {date}.",
+      "heartbeat": {
+        "title": "Heartbeat, last 24 hours",
+        "last": "Last heartbeat",
+        "never": "No heartbeat yet"
+      },
+      "range": {
+        "1h": "1 hour",
+        "24h": "24 hours",
+        "7d": "7 days"
+      },
+      "health": {
+        "title": "Health",
+        "description": "Recorded by the hub each minute.",
+        "rangeLabel": "Range",
+        "cpu": "CPU",
+        "memory": "Memory",
+        "disk": "Disk",
+        "cpuCaption": "{load} load average on {cores, plural, one {# core} other {# cores}}",
+        "memoryCaption": "{used} of {total} GB",
+        "memoryCaptionStall": "{used} of {total} GB, stall {stall}%",
+        "diskCaption": "free, {pct}% of {total} GB",
+        "diskCaptionNoTotal": "free",
+        "cpuLine": "{pct}%, near saturation",
+        "heldBack": "Its daemon held runs back for memory in this range (a stall of {stall}% or more).",
+        "notHeldBack": "No run held back for memory in this range.",
+        "lowSoonLine": "{gb} GB, low soon",
+        "reserveLine": "{gb} GB, no runs",
+        "noReserve": "Its daemon does not say its disk reserve.",
+        "peakPct": "Peak {value}%, {ago}.",
+        "noPeak": "No figure in this range.",
+        "diskSteady": "Steady over the last day.",
+        "diskDown": "Down {gb} GB in {hours} h.",
+        "diskUp": "Up {gb} GB in {hours} h.",
+        "diskLowest": "Lowest {value} GB, {ago}.",
+        "agoMinutes": "{count} min ago",
+        "agoHours": "{count} h ago",
+        "agoDays": "{count, plural, one {# day} other {# days}} ago",
+        "tickNow": "Now",
+        "tickAgo": {
+          "minutes": "{count} min ago",
+          "hours": "{count} h ago",
+          "days": "{count} d ago"
+        },
+        "tick": {
+          "minutes": "{count} min",
+          "hours": "{count} h",
+          "days": "{count} d"
+        },
+        "chartSpan": "over the last {range}, from {min} to {max}.",
+        "chartEmpty": "no sample over the last {range}.",
+        "noSamples": "No sample in this range"
+      },
+      "actions": {
+        "updateAll": "Update all now",
+        "updateNone": "Each of your workers here runs nightly, or cannot update now.",
+        "updateAsked": "Update asked of {count, plural, one {# worker} other {# workers}} on {name}.",
+        "drainAll": "Drain all",
+        "drainTitle": "Drain the workers of {name}?",
+        "drainText": "{count, plural, one {Its # worker finishes the runs it holds and takes} other {Its # workers finish the runs they hold and take}} no new one until resumed. Type the machine's name to confirm.",
+        "drainConfirm": "Drain all",
+        "drainPending": "Draining…",
+        "drained": "{count, plural, one {# worker} other {# workers}} of {name} drained."
+      },
+      "disk": {
+        "titleNoRuns": "No runs: disk.",
+        "titleLowSoon": "Disk low soon.",
+        "free": "{free} GB free.",
+        "freeOf": "{free} GB free of {total} GB.",
+        "rule": "Under {reserve} GB the hub gives {workers, plural, one {its # worker no run; it takes} other {its # workers no run; they take}} runs again over {resume} GB.",
+        "ruleNoResume": "Under {reserve} GB the hub gives {workers, plural, one {its # worker} other {its # workers}} no run.",
+        "etaDays": "At the last day's rate it reaches {reserve} GB in about {count, plural, one {# day} other {# days}}.",
+        "etaHours": "At the last day's rate it reaches {reserve} GB in about {count, plural, one {# hour} other {# hours}}.",
+        "docker": "Docker keeps {unused} GB it does not use."
+      },
+      "logins": {
+        "title": "Runtimes and logins",
+        "none": "Its workers report no runtime login.",
+        "signedIn": "{ok} of {total} signed in",
+        "leased": "{count} on the hub's lease",
+        "signedOut": "{count} signed out",
+        "unknown": "{count} unknown"
+      },
+      "daemons": {
+        "title": "Daemons",
+        "none": "No daemon has reported.",
+        "nightly": "Nightly",
+        "behind": "Behind nightly",
+        "workers": "{count, plural, one {# worker} other {# workers}}"
+      },
+      "workers": {
+        "title": "Workers on this machine",
+        "caption": "Workers of {name}",
+        "worker": "Worker",
+        "status": "Status",
+        "slots": "Slots",
+        "daemon": "Daemon",
+        "projects": "Projects",
+        "heartbeat": "Heartbeat",
+        "showAll": "Show all {count} workers"
       }
     }
   },
@@ -8171,7 +8415,8 @@
       "ops_digest": "The daily digest of a system's ops",
       "cron_paused": "A cron job paused: its owner lost a role or seat, or its runs failed",
       "run_admin_action": "An admin of the project acted on a run you dispatched",
-      "kg_build_halted": "Knowledge graph builds of a project keep stopping and are no longer queued again"
+      "kg_build_halted": "Knowledge graph builds of a project keep stopping and are no longer queued again",
+      "machine_stopped": "A machine stopped taking runs"
     },
     "item": {
       "unread": "Unread",
@@ -8202,7 +8447,15 @@
       "openProposal": "Open proposal #{id}",
       "openTriage": "Open triage thread",
       "openLogin": "Log in",
-      "openThread": "Open the thread"
+      "openThread": "Open the thread",
+      "openMachine": "Open the machine",
+      "machine": {
+        "stopped": "{workers, plural, =0 {{host} takes no run.} one {{host} and its worker take no run.} other {{host} and its # workers take no run.}}",
+        "no_runs_disk": "Its free disk, {free, number} GB, is under the reserve of {reserve, number} GB.",
+        "offline": "No worker on it has sent a heartbeat since {since}.",
+        "offlineNever": "No worker on it has sent a heartbeat for 15 minutes.",
+        "held_memory": "Its daemon has held runs back for want of memory for 10 minutes; {room, number} MB is free for a run."
+      }
     },
     "sheet": {
       "title": "Decision #{id}",
@@ -8435,6 +8688,10 @@
         "run_outputs": {
           "label": "Files from your runs",
           "hint": "The files an agent sends while it works on a run you dispatched, a minute at a time."
+        },
+        "machine_stopped": {
+          "label": "Machines that stop taking runs",
+          "hint": "Once a stop, when a machine of your workers is low on disk, offline for 15 minutes or held back for want of memory for 10."
         }
       },
       "saved": "{on, select, true {You get the notice again} other {You no longer get the notice}}: {kind}",
@@ -13360,6 +13617,7 @@
         "run_failed": "By default, pushed for the runs you dispatched.",
         "release": "By default, pushed when a release goes wrong.",
         "merge_paused": "By default, pushed: it stops the deploys of a repo.",
+        "machine_stopped": "By default, pushed: a machine of your workers takes no run.",
         "today": "Sent at the time you choose for it, after you were away."
       },
       "more": "{count, plural, one {# more kind} other {# more kinds}}",

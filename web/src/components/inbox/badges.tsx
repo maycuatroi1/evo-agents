@@ -30,6 +30,7 @@ import {
   Puzzle,
   Rocket,
   Send,
+  ServerOff,
   ShieldAlert,
   ShieldCheck,
   ShieldQuestionMark,
@@ -135,6 +136,7 @@ export const NOTICE_LOOK: Record<NoticeKind, { icon: LucideIcon }> = {
   cron_paused: { icon: CirclePause },
   run_admin_action: { icon: ShieldCheck },
   kg_build_halted: { icon: DatabaseZap },
+  machine_stopped: { icon: ServerOff },
 };
 
 /** Whether the web has a name and an icon for a kind of notice; a core plugin's own kind may have none. */

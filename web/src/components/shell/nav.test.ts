@@ -12,7 +12,7 @@ import {
   PROJECT_NAV,
   projectHref,
 } from "./nav";
-import { activeRunCount, fleetOf } from "./nav-counts";
+import { activeRunCount } from "./nav-counts";
 
 describe("nav", () => {
   it("names the feature a hub admin may turn off on the items it hides", () => {
@@ -160,16 +160,4 @@ describe("nav counts", () => {
     expect(activeRunCount({ counts })).toBe(9);
   });
 
-  it("reads the fleet: online is idle or busy, busy holds a run, revoked workers are left out", () => {
-    expect(
-      fleetOf([
-        { status: "online", held_runs: 0 },
-        { status: "online", held_runs: 2 },
-        { status: "draining", held_runs: 1 },
-        { status: "offline", held_runs: 0 },
-        { status: "revoked", held_runs: 0 },
-      ]),
-    ).toEqual({ registered: 4, online: 2, busy: 1 });
-    expect(fleetOf([])).toEqual({ registered: 0, online: 0, busy: 0 });
-  });
 });

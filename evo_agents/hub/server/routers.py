@@ -117,11 +117,12 @@ def runs() -> Routers:
     from evo_agents.hub.server import runs as run_routes
     from evo_agents.hub.server.chats.routes import author as author_chat
     from evo_agents.hub.server.workers.routes import join as worker_join
+    from evo_agents.hub.server.workers.routes import machines, workers
     from evo_agents.hub.server.workers.routes import pools as worker_pools
-    from evo_agents.hub.server.workers.routes import workers
 
     return (
         workers.router,
+        machines.router,
         worker_pools.router,
         worker_join.worker_router,
         run_routes.router,

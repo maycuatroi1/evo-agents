@@ -302,10 +302,10 @@ test.describe("shell", () => {
     const idle = await itemColours(page, "nav-plans");
     expect(idle.icon).toBe(idle.muted);
 
-    // The fleet line reads the member's workers and opens the Workers page.
+    // The fleet line reads the machines of the member's workers and opens the Workers page.
     const fleet = page.getByTestId("fleet-line");
-    await expect(fleet).toHaveText("1 worker online, 1 đang chạy");
-    await expect(fleet).toHaveAttribute("data-tone", "success");
+    await expect(fleet).toHaveText("1 máy, 1 run");
+    await expect(fleet).toHaveAttribute("data-tone", "running");
 
     // The top bar is 52 px; the bell's count sits beside the glyph, never over it.
     expect((await page.getByTestId("top-bar").boundingBox())?.height).toBe(52);

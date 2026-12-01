@@ -2874,6 +2874,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/machines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Machines
+         * @description The machines of the caller's workers and of those shared with them, those that need a person first, with what
+         *     needs one: machines in a state a person acts on and workers whose daemon cannot update itself.
+         */
+        get: operations["list_machines_v1_machines_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/machines/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Show Machine
+         * @description One machine the caller's listed workers run on, with its workers, its samples over ``range`` in buckets of 1, 5
+         *     or 30 minutes and its heartbeat over the last 24 hours; 404 when none of them runs on it, or ``worker`` is not one
+         *     of them.
+         */
+        get: operations["show_machine_v1_machines__key__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/worker-pools": {
         parameters: {
             query?: never;
@@ -22048,6 +22091,38 @@ export interface components {
             weeks: components["schemas"]["ContextAnswerWeek"][];
         };
         /**
+         * CpuReport
+         * @description The machine's processors as the daemon last read them (plan worker-machine-health, criterion a1); a figure it
+         *     could not read is null.
+         */
+        CpuReport: {
+            /**
+             * Cores
+             * @description logical processors
+             */
+            cores?: number | null;
+            /**
+             * Load1
+             * @description load average over 1 minute
+             */
+            load1?: number | null;
+            /**
+             * Load5
+             * @description load average over 5 minutes
+             */
+            load5?: number | null;
+            /**
+             * Load15
+             * @description load average over 15 minutes
+             */
+            load15?: number | null;
+            /**
+             * Pressure Pct
+             * @description Linux CPU pressure, some avg60, in percent; null elsewhere
+             */
+            pressure_pct?: number | null;
+        };
+        /**
          * CredentialLease
          * @description One credential a run holds, as ``evo_agents.hub.credentials.Lease`` reads it.
          */
@@ -23796,6 +23871,11 @@ export interface components {
              * @description of engine_gb, the gigabytes nothing uses, as the engine counts them; the daemon itself prunes only the build cache and untagged images of it, an unused tagged image staying for its owner
              */
             engine_unused_gb?: number | null;
+            /**
+             * Total Gb
+             * @description the size of the drive in gigabytes; null from an older daemon, or one that could not read it
+             */
+            total_gb?: number | null;
         };
         /** DismissBody */
         DismissBody: {
@@ -27129,7 +27209,8 @@ export interface components {
         /**
          * HealthReport
          * @description What the daemon last found of its machine's health (plan hub-steward, criterion a3): the free disk where its
-         *     worktrees go, and the login of each runtime as the runtime's own status command says it, never a credential.
+         *     worktrees go, and the login of each runtime as the runtime's own status command says it, never a credential; and
+         *     its processors and memory (plan worker-machine-health). A key this hub does not know is left out.
          */
         HealthReport: {
             /** @description null when the daemon could not read it */
@@ -27141,6 +27222,10 @@ export interface components {
             logins?: {
                 [key: string]: string;
             };
+            /** @description the machine's processors; null from an older daemon */
+            cpu?: components["schemas"]["CpuReport"] | null;
+            /** @description the machine's memory; null from an older daemon */
+            memory?: components["schemas"]["MemoryReport"] | null;
         };
         /** HeartbeatAnswer */
         HeartbeatAnswer: {
@@ -27225,6 +27310,11 @@ export interface components {
             browser_install?: components["schemas"]["BrowserInstallReport"] | null;
             /** @description the free disk of its worktrees' drive and each runtime's login, as the daemon last looked; each heartbeat sets what the hub shows, and none clears it, as from an older daemon */
             health?: components["schemas"]["HealthReport"] | null;
+            /**
+             * Machine
+             * @description the key of the machine: m- and the first 16 hex digits of the sha256 of its machine id, never the id itself; the hub groups the workers of one machine by it, and by hostname for a daemon that sends none
+             */
+            machine?: string | null;
         };
         /** HeldAnswer */
         HeldAnswer: {
@@ -30624,6 +30714,381 @@ export interface components {
              */
             session_id: string;
         };
+        /** Machine */
+        Machine: {
+            /**
+             * Key
+             * @description what its daemons send as machine (m- and 16 hex digits), else its hostname
+             */
+            key: string;
+            /** Hostname */
+            hostname: string;
+            /** Os */
+            os: string;
+            /** Arch */
+            arch: string;
+            /**
+             * Owners
+             * @description the logins of the members whose workers run on it
+             */
+            owners: string[];
+            worker_counts: components["schemas"]["MachineWorkerCounts"];
+            slots: components["schemas"]["MachineSlots"];
+            /** @description the newest figures its daemons sent; null when none sent any */
+            cpu: components["schemas"]["MachineCpu"] | null;
+            memory: components["schemas"]["MachineMemory"] | null;
+            disk: components["schemas"]["MachineDisk"] | null;
+            /** Last Heartbeat At */
+            last_heartbeat_at: string | null;
+            /**
+             * Versions
+             * @description the versions of evo-agents its daemons run
+             */
+            versions: string[];
+            /**
+             * States
+             * @description its states in the order of machines.STATES; none: healthy
+             */
+            states: ("offline_long" | "offline" | "no_runs_disk" | "held_memory" | "not_ready" | "disk_low_soon" | "cpu_saturated" | "draining" | "busy" | "never_connected")[];
+            /**
+             * Needs You
+             * @description whether one of its states is one a person acts on
+             */
+            needs_you: boolean;
+        };
+        /** MachineCpu */
+        MachineCpu: {
+            /** Cores */
+            cores?: number | null;
+            /** Load1 */
+            load1?: number | null;
+            /** Load5 */
+            load5?: number | null;
+            /** Load15 */
+            load15?: number | null;
+            /**
+             * Pressure Pct
+             * @description the share of time tasks waited for a processor
+             */
+            pressure_pct?: number | null;
+            /**
+             * Pct
+             * @description load5 against cores, in percent, at most 100
+             */
+            pct?: number | null;
+        };
+        /** MachineDaemon */
+        MachineDaemon: {
+            /** Agent Version */
+            agent_version: string;
+            /** Agent Commit */
+            agent_commit: string | null;
+            /** Workers */
+            workers: number;
+        };
+        /** MachineDetail */
+        MachineDetail: {
+            /**
+             * Key
+             * @description what its daemons send as machine (m- and 16 hex digits), else its hostname
+             */
+            key: string;
+            /** Hostname */
+            hostname: string;
+            /** Os */
+            os: string;
+            /** Arch */
+            arch: string;
+            /**
+             * Owners
+             * @description the logins of the members whose workers run on it
+             */
+            owners: string[];
+            worker_counts: components["schemas"]["MachineWorkerCounts"];
+            slots: components["schemas"]["MachineSlots"];
+            /** @description the newest figures its daemons sent; null when none sent any */
+            cpu: components["schemas"]["MachineCpu"] | null;
+            memory: components["schemas"]["MachineMemory"] | null;
+            disk: components["schemas"]["MachineDisk"] | null;
+            /** Last Heartbeat At */
+            last_heartbeat_at: string | null;
+            /**
+             * Versions
+             * @description the versions of evo-agents its daemons run
+             */
+            versions: string[];
+            /**
+             * States
+             * @description its states in the order of machines.STATES; none: healthy
+             */
+            states: ("offline_long" | "offline" | "no_runs_disk" | "held_memory" | "not_ready" | "disk_low_soon" | "cpu_saturated" | "draining" | "busy" | "never_connected")[];
+            /**
+             * Needs You
+             * @description whether one of its states is one a person acts on
+             */
+            needs_you: boolean;
+            /**
+             * Range
+             * @enum {string}
+             */
+            range: "1h" | "24h" | "7d";
+            /** Bucket Minutes */
+            bucket_minutes: number;
+            /**
+             * Samples
+             * @description oldest first; a bucket without a sample is left out
+             */
+            samples: components["schemas"]["MachineSample"][];
+            /** Workers */
+            workers: components["schemas"]["Worker"][];
+            /**
+             * Logins
+             * @description how many of its workers' runtimes said each state of login
+             */
+            logins: components["schemas"]["MachineLoginCount"][];
+            /**
+             * Daemons
+             * @description the versions its daemons run, with how many workers run each
+             */
+            daemons: components["schemas"]["MachineDaemon"][];
+            /** @description its heartbeats over the last 24 hours, whatever the range, from the minutes the hub recorded; of one of its workers when the query names it */
+            heartbeat: components["schemas"]["MachineHeartbeat"];
+        };
+        /** MachineDisk */
+        MachineDisk: {
+            /** Free Gb */
+            free_gb?: number | null;
+            /** Total Gb */
+            total_gb?: number | null;
+            /** Reserve Gb */
+            reserve_gb?: number | null;
+            /**
+             * Headroom Gb
+             * @description over the reserve and this, a machine whose disk was low takes runs again
+             */
+            headroom_gb?: number | null;
+            /**
+             * Engine Gb
+             * @description what the container engine (Docker) keeps on its disk
+             */
+            engine_gb?: number | null;
+            /**
+             * Engine Unused Gb
+             * @description of that, what no container uses: what a prune can free
+             */
+            engine_unused_gb?: number | null;
+            /**
+             * Band
+             * @description ok or low (ops_events.disk_band); low: the hub gives its worker no run
+             */
+            band?: string | null;
+        };
+        /** MachineHeartbeat */
+        MachineHeartbeat: {
+            /**
+             * Since
+             * Format: date-time
+             * @description the start of the first of its minutes
+             */
+            since: string;
+            /**
+             * Until
+             * Format: date-time
+             * @description the end of the last: the end of the current minute, which counts once it has a sample
+             */
+            until: string;
+            /**
+             * Received
+             * @description its minutes with a heartbeat
+             */
+            received: number;
+            /**
+             * Missed
+             * @description its minutes without one after the first recorded
+             */
+            missed: number;
+            /**
+             * Bars
+             * @description 96 bars of 15 minutes, oldest first
+             */
+            bars: components["schemas"]["MachineHeartbeatBar"][];
+            /**
+             * Gaps
+             * @description the newest 20 runs of missed minutes, oldest first
+             */
+            gaps: components["schemas"]["MachineHeartbeatGap"][];
+            /**
+             * Gap Count
+             * @description how many runs of missed minutes it had in all
+             */
+            gap_count: number;
+        };
+        /** MachineHeartbeatBar */
+        MachineHeartbeatBar: {
+            /**
+             * At
+             * Format: date-time
+             * @description the start of its 15 minutes
+             */
+            at: string;
+            /**
+             * Received
+             * @description its minutes with a heartbeat
+             */
+            received: number;
+            /**
+             * Missed
+             * @description its minutes without one, after the first the hub recorded; the rest are not recorded
+             */
+            missed: number;
+        };
+        /** MachineHeartbeatGap */
+        MachineHeartbeatGap: {
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
+            /** Minutes */
+            minutes: number;
+        };
+        /** MachineLoginCount */
+        MachineLoginCount: {
+            /** Runtime */
+            runtime: string;
+            /** State */
+            state: string;
+            /** Workers */
+            workers: number;
+        };
+        /** MachineMemory */
+        MachineMemory: {
+            /** Total Mb */
+            total_mb?: number | null;
+            /** Available Mb */
+            available_mb?: number | null;
+            /**
+             * Room Mb
+             * @description what its daemon counts as left for one more run
+             */
+            room_mb?: number | null;
+            /** Stall Pct */
+            stall_pct?: number | null;
+            /**
+             * Held
+             * @description whether its daemon holds claims back for want of memory
+             */
+            held?: boolean | null;
+            /** Held Since */
+            held_since?: string | null;
+            /**
+             * Used Pct
+             * @description total less available against total, in percent
+             */
+            used_pct?: number | null;
+        };
+        /** MachineNeed */
+        MachineNeed: {
+            /** Key */
+            key: string;
+            /** States */
+            states: ("offline_long" | "offline" | "no_runs_disk" | "held_memory" | "not_ready" | "disk_low_soon" | "cpu_saturated" | "draining" | "busy" | "never_connected")[];
+        };
+        /** MachineNeedsYou */
+        MachineNeedsYou: {
+            /**
+             * Machines
+             * @description machines in a state a person acts on, in the order of the list
+             */
+            machines: components["schemas"]["MachineNeed"][];
+            /**
+             * Workers
+             * @description workers whose daemon cannot update itself or failed to
+             */
+            workers: components["schemas"]["MachineWorkerNeed"][];
+        };
+        /** MachineSample */
+        MachineSample: {
+            /**
+             * At
+             * Format: date-time
+             * @description the start of the bucket
+             */
+            at: string;
+            /**
+             * Minutes
+             * @description the minutes of it that have a sample
+             */
+            minutes: number;
+            /** Heartbeats */
+            heartbeats: number;
+            /**
+             * Workers
+             * @description the distinct workers that sent a heartbeat in it
+             */
+            workers: number;
+            /** Cpu Pct */
+            cpu_pct?: number | null;
+            /** Cpu Pct Max */
+            cpu_pct_max?: number | null;
+            /** Pressure Pct */
+            pressure_pct?: number | null;
+            /** Memory Used Pct */
+            memory_used_pct?: number | null;
+            /** Memory Used Pct Max */
+            memory_used_pct_max?: number | null;
+            /** Stall Pct Max */
+            stall_pct_max?: number | null;
+            /** Disk Free Gb Min */
+            disk_free_gb_min?: number | null;
+        };
+        /** MachineSlots */
+        MachineSlots: {
+            /**
+             * Held
+             * @description runs its workers hold now
+             */
+            held: number;
+            /**
+             * Total
+             * @description the slots of its workers
+             */
+            total: number;
+        };
+        /** MachineWorkerCounts */
+        MachineWorkerCounts: {
+            /** Online */
+            online: number;
+            /** Draining */
+            draining: number;
+            /** Offline */
+            offline: number;
+            /** Total */
+            total: number;
+        };
+        /** MachineWorkerNeed */
+        MachineWorkerNeed: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Machine */
+            machine: string;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "self_update_unsupported" | "self_update_failed";
+        };
+        /** Machines */
+        Machines: {
+            /**
+             * Machines
+             * @description those needing a person first, then by key
+             */
+            machines: components["schemas"]["Machine"][];
+            needs_you: components["schemas"]["MachineNeedsYou"];
+        };
         /** MapKept */
         MapKept: {
             /**
@@ -31814,6 +32279,43 @@ export interface components {
              */
             agent?: string | null;
         };
+        /**
+         * MemoryReport
+         * @description The machine's memory as the daemon last read it (plan worker-machine-health, criterion a1); a figure it could
+         *     not read is null.
+         */
+        MemoryReport: {
+            /**
+             * Total Mb
+             * @description memory of the machine, in megabytes
+             */
+            total_mb?: number | null;
+            /**
+             * Available Mb
+             * @description memory available without swapping, in megabytes
+             */
+            available_mb?: number | null;
+            /**
+             * Room Mb
+             * @description the room its claims count, as evo_agents.worker.memory_room reads it, in megabytes
+             */
+            room_mb?: number | null;
+            /**
+             * Stall Pct
+             * @description Linux memory pressure, some avg60, in percent; null elsewhere
+             */
+            stall_pct?: number | null;
+            /**
+             * Held
+             * @description whether the daemon holds new claims back for want of memory now
+             */
+            held?: boolean | null;
+            /**
+             * Held Since
+             * @description since when it holds them back; null while it does not
+             */
+            held_since?: string | null;
+        };
         /** MemoryRevision */
         MemoryRevision: {
             /** Revision */
@@ -32924,9 +33426,9 @@ export interface components {
             /**
              * Kind
              * @description a kind of notice a member may turn off
-             * @constant
+             * @enum {string}
              */
-            kind: "run_outputs";
+            kind: "run_outputs" | "machine_stopped";
             /**
              * On
              * @description false: the member gets no notice of this kind, on any channel
@@ -50223,7 +50725,7 @@ export interface components {
              * @description a kind of notification: decision, proposal or a notice's
              * @enum {string}
              */
-            kind: "decision" | "proposal" | "push_default_branch" | "merge_default_branch" | "plan_finished" | "run_failed" | "curator_brief" | "curator_paused" | "author_waiting" | "chat_mention" | "chat_added" | "plugin_disabled" | "builder_proposal" | "canvas_baseline" | "merge_paused" | "release" | "pm_daily" | "pm_escalation" | "run_outputs" | "loop_paused" | "goal_review" | "loop_brief" | "plugin_notice" | "autonomy" | "worker_doctor" | "browser_needs_login" | "curator_probe_report" | "opportunity_window" | "market_install_request" | "market_license_expiring" | "today" | "kg_optimize" | "agent_pool_empty" | "srs_adopt" | "kg_pipeline" | "system_daily_cap" | "srs_review" | "srs_reviewed" | "srs_comment" | "ops_cap" | "ops_paused" | "ops_digest" | "cron_paused" | "run_admin_action" | "kg_build_halted";
+            kind: "decision" | "proposal" | "push_default_branch" | "merge_default_branch" | "plan_finished" | "run_failed" | "curator_brief" | "curator_paused" | "author_waiting" | "chat_mention" | "chat_added" | "plugin_disabled" | "builder_proposal" | "canvas_baseline" | "merge_paused" | "release" | "pm_daily" | "pm_escalation" | "run_outputs" | "loop_paused" | "goal_review" | "loop_brief" | "plugin_notice" | "autonomy" | "worker_doctor" | "browser_needs_login" | "curator_probe_report" | "opportunity_window" | "market_install_request" | "market_license_expiring" | "today" | "kg_optimize" | "agent_pool_empty" | "srs_adopt" | "kg_pipeline" | "system_daily_cap" | "srs_review" | "srs_reviewed" | "srs_comment" | "ops_cap" | "ops_paused" | "ops_digest" | "cron_paused" | "run_admin_action" | "kg_build_halted" | "machine_stopped";
             /**
              * Tier
              * @description interrupt: pushed to the member's devices; brief: only in Today and the Inbox; off: in the Inbox alone. The Inbox, the bell and the channels get every notification whatever its tier; null: back to the hub's default
@@ -50237,7 +50739,7 @@ export interface components {
              * @description a kind of notification: decision, proposal or a notice's
              * @enum {string}
              */
-            kind: "decision" | "proposal" | "push_default_branch" | "merge_default_branch" | "plan_finished" | "run_failed" | "curator_brief" | "curator_paused" | "author_waiting" | "chat_mention" | "chat_added" | "plugin_disabled" | "builder_proposal" | "canvas_baseline" | "merge_paused" | "release" | "pm_daily" | "pm_escalation" | "run_outputs" | "loop_paused" | "goal_review" | "loop_brief" | "plugin_notice" | "autonomy" | "worker_doctor" | "browser_needs_login" | "curator_probe_report" | "opportunity_window" | "market_install_request" | "market_license_expiring" | "today" | "kg_optimize" | "agent_pool_empty" | "srs_adopt" | "kg_pipeline" | "system_daily_cap" | "srs_review" | "srs_reviewed" | "srs_comment" | "ops_cap" | "ops_paused" | "ops_digest" | "cron_paused" | "run_admin_action" | "kg_build_halted";
+            kind: "decision" | "proposal" | "push_default_branch" | "merge_default_branch" | "plan_finished" | "run_failed" | "curator_brief" | "curator_paused" | "author_waiting" | "chat_mention" | "chat_added" | "plugin_disabled" | "builder_proposal" | "canvas_baseline" | "merge_paused" | "release" | "pm_daily" | "pm_escalation" | "run_outputs" | "loop_paused" | "goal_review" | "loop_brief" | "plugin_notice" | "autonomy" | "worker_doctor" | "browser_needs_login" | "curator_probe_report" | "opportunity_window" | "market_install_request" | "market_license_expiring" | "today" | "kg_optimize" | "agent_pool_empty" | "srs_adopt" | "kg_pipeline" | "system_daily_cap" | "srs_review" | "srs_reviewed" | "srs_comment" | "ops_cap" | "ops_paused" | "ops_digest" | "cron_paused" | "run_admin_action" | "kg_build_halted" | "machine_stopped";
             /**
              * Tier
              * @description interrupt: pushed to the member's devices; brief: only in Today and the Inbox; off: in the Inbox alone. The Inbox, the bell and the channels get every notification whatever its tier
@@ -52486,6 +52988,11 @@ export interface components {
             status: "online" | "offline" | "draining" | "revoked";
             /** Hostname */
             hostname: string;
+            /**
+             * Machine
+             * @description the key of its machine, which groups the workers of one machine (GET /v1/machines/{key}): what its daemon sends, m- and 16 hex digits, else its hostname
+             */
+            machine: string;
             /** Os */
             os: string;
             /** Arch */
@@ -52583,7 +53090,7 @@ export interface components {
             free_slots: number | null;
             /**
              * Health
-             * @description what its last heartbeat said of its machine's health: {disk: {free_gb, free_pct, reserve_gb, headroom_gb, engine_gb, engine_unused_gb, band}, logins: {<runtime>: ok, leased, unauthorized, missing or unknown}}; null when it said nothing of it, as an older daemon. band is low under its reserve (20 GB when it says none), ok again only over the reserve and its headroom, and the band it had in between; a worker whose band is low is given no run
+             * @description what its last heartbeat said of its machine's health: {disk: {free_gb, free_pct, reserve_gb, headroom_gb, engine_gb, engine_unused_gb, total_gb, band}, logins: {<runtime>: ok, leased, unauthorized, missing or unknown}, cpu: {cores, load1, load5, load15, pressure_pct}, memory: {total_mb, available_mb, room_mb, stall_pct, held, held_since}}, a key its daemon did not send left out; null when it said nothing of it, as an older daemon. band is low under its reserve (20 GB when it says none), ok again only over the reserve and its headroom, and the band it had in between; a worker whose band is low is given no run
              */
             health?: {
                 [key: string]: unknown;
@@ -64180,6 +64687,90 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_machines_v1_machines_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Machines"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    show_machine_v1_machines__key__get: {
+        parameters: {
+            query?: {
+                /** @description how far back its samples go: 1h, 24h or 7d */
+                range?: "1h" | "24h" | "7d";
+                /** @description one of its workers: the heartbeat is that worker's alone (its page) */
+                worker?: number | null;
+            };
+            header?: never;
+            path: {
+                /** @description its key, as GET /v1/machines lists it */
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MachineDetail"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

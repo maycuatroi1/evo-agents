@@ -379,6 +379,83 @@ The daemon sends a heartbeat every 15 seconds, so a worker is offline after abou
 comes before draining, since a drained worker that is down finishes nothing. The web shows an online worker as idle
 or busy depending on whether it holds runs.
 
+## Machines
+
+The hub groups workers by the machine they run on, which can run many daemons (plan worker-machine-health;
+`evo_agents/hub/machines.py`). A machine's key is the `machine` its daemons last sent in a heartbeat (`m-` and 16 hex
+digits, `workers.machine`, schema 0278), and its hostname for a daemon that sends none. A machine exists only through
+its workers: a member sees the machines of the workers `GET /v1/workers` lists them (their own and those shared with
+them), not revoked; a hub admin every one. The ops queue groups `disk_low` by the same key (`host:<key>`).
+
+Samples: each heartbeat adds itself to the row of its machine's minute for the owner of its worker in
+`machine_samples`, one row a machine, owner and minute however many daemons send (`evo_agents/hub/machine_samples.py`):
+the heartbeats of the minute, the workers that sent them, and the newest `cpu_pct` (`load5` over `cores`, at most 100),
+`load1`, `pressure_pct`, `memory_used_pct` (total less available, over total), `stall_pct` and `disk_free_gb`. A
+machine's samples and its `cpu_saturated` state read only the rows of the owners of the workers the caller lists on it,
+so two members whose machines share a hostname, or a member who sends another's key, see none of the other's figures.
+The daily job `hub.prune_machine_samples` deletes the rows older than `EVO_HUB_WORKER_SAMPLE_DAYS` days (7 by default,
+1 to 90).
+
+States, in the order a list sorts them; a machine in none is healthy, and one marked `needs you` is one a person acts on:
+
+| State | When | Needs you |
+| --- | --- | --- |
+| `offline_long` | no heartbeat from any of its workers for 7 days | yes |
+| `offline` | every worker offline (no heartbeat for 300 seconds) | after 15 minutes |
+| `no_runs_disk` | a worker's disk band is low: the hub gives it no run | yes |
+| `held_memory` | its daemon has held claims back for want of memory for 10 minutes | yes |
+| `not_ready` | a worker not drained is not ready (a pool node with a high doctor finding or an old report) | yes |
+| `disk_low_soon` | free disk under 1.5 times the reserve, not yet low | yes |
+| `cpu_saturated` | `pressure_pct` at 50 or more in every sample of the last 15 minutes | no |
+| `draining` | every worker drained | no |
+| `busy` | a worker holds a run | no |
+| `never_connected` | no worker of it has sent a heartbeat | no |
+
+An offline machine has only `offline` or `offline_long`; its figures are as old as its last heartbeat. Besides the
+machines, `needs_you` lists the workers whose daemon cannot update itself (`self_update_unsupported`) or failed to
+(`self_update_failed`). It carries ids and states only, no sentence: the web words them.
+
+`GET /v1/machines` answers `machines`, those needing a person first, each with its `key`, `hostname`, `os`, `arch`,
+`owners`, `worker_counts` (online, draining, offline, total), `slots` (held, total), the newest `cpu`, `memory` and
+`disk` its daemons sent (each null when none sent it), `last_heartbeat_at`, `versions`, `states` and `needs_you`; and
+`needs_you` with `machines` (`key`, `states`) and `workers` (`id`, `name`, `machine`, `reason`).
+`GET /v1/machines/{key}?range=1h|24h|7d` (24h by default) adds `samples` in buckets of 1, 5 or 30 minutes (averages,
+peaks, the lowest free disk, the minutes and heartbeats each holds and its distinct workers), `workers` as `GET
+/v1/workers` shows them, `logins` (how many workers said each state of each runtime's login) and `daemons` (the
+versions they run), and `heartbeat`: the 1,440 minutes up to the current one, whatever the range, as minutes received
+and missed (the current minute counts once it has a sample and is never missed), 96 `bars` of 15 minutes and the newest 20 `gaps` (runs of missed minutes, with `gap_count`). A
+minute with a sample had a heartbeat; one without, after the first sample the hub keeps, missed it; one before that
+was not recorded. `?worker=<id>` keeps the heartbeat to that worker's minutes (the worker page reads it so). `disk`
+also carries `headroom_gb`, and `engine_gb` and `engine_unused_gb` when the daemon reads its container engine: what
+`docker image prune --all --filter until=72h` can free. 404 when none of the caller's listed workers runs on it, or
+`worker` is not one of them.
+
+`evo-agents worker machines [--json]` prints one line a machine, then what needs you; `--json` prints the answer of
+`GET /v1/machines` as it is. It needs `hub login` only.
+
+### When a machine stops taking runs
+
+A machine stops taking runs when it is `no_runs_disk`, `offline` for more than 15 minutes, or `held_memory` (held back
+for 10 minutes or more): the states of `machines.STOPPED` once they are in `needs_you`. The job `hub.machine_notices`,
+every minute, reads the states of each machine and owner as `GET /v1/machines` does, without the samples, and tells
+the owner of the workers on a machine that just stopped with one notice `machine_stopped`, in the Inbox and pushed to
+their devices (`evo_agents/hub/server/workers/service/machine_notices.py`). A job and not the heartbeat opens a stop,
+since an offline machine sends none.
+
+One notice a stop: the pass opens a row of `machine_stops` (schema 0279) for the machine and owner, and sends nothing
+while the row stays, however many workers of theirs the machine runs and whichever stopped state follows another
+(`offline` going on to `offline_long` included). The stop ends with no notice when the machine is in none of those
+states and not `offline_long`: the row is deleted, and the machine's next stop is told again. `disk_low_soon`,
+`cpu_saturated` and every other state send nothing.
+
+The notice carries ids and figures in `details`, and the web writes its words from them: `machine` (the key),
+`hostname`, `state`, `worker_ids`, `last_heartbeat_at`, and `free_gb` and `reserve_gb` (the lowest of its workers) for
+`no_runs_disk` or `room_mb` for `held_memory`. Its title and body are the English the hub's channels and push show,
+and its link is the machine's page, `/workers/machines/{key}`. A member turns the kind off in the Inbox's settings
+(`runs.MUTABLE_NOTICE_KINDS`, `docs/notifications.md`): the stop still opens for them, with no notice, so turning it on
+again mid-stop sends nothing. The table starts empty: the first pass after the deploy tells the owners of the machines
+stopped at that time, except those already `offline_long`.
+
 ## Run states
 
 | State | Meaning |
@@ -1581,6 +1658,17 @@ lease of a variable the runtime authenticates with, or the gateway's route) and 
 authenticate. Only a runtime that reports a refused login (`Adapter.lease_auth_vars`: Claude Code today) can say
 `leased`; Codex and opencode keep the machine's login.
 
+`health` carries the figures of its machine too (plan worker-machine-health), read at each look and never older than 60
+seconds, with the standard library only; a figure it cannot read is null, and the heartbeat goes without waiting for
+them. `cpu`: `cores`, `load1`, `load5`, `load15`, and `pressure_pct`, the share of time tasks waited for a processor
+(PSI `cpu some avg60` on Linux, null elsewhere). `memory`: `total_mb`, `available_mb`, `room_mb` and `stall_pct`, the
+room and stall the claim reads (`evo_agents/worker/memory_room.py`), and `held` and `held_since`, whether and since
+when the daemon holds its claims back for want of memory (`daemon_claims.py`). `disk.total_gb` is the size of the
+drive of its worktrees. On macOS only `cores`, the loads and `total_mb` are read. Beside `health`, the heartbeat's
+`machine` is the key of its machine: `m-` and the first 16 hex digits of the sha256 of `/etc/machine-id` (Linux) or
+the IOPlatformUUID (macOS), never the id itself, left out when neither can be read. Every one of these is optional:
+the hub takes a heartbeat without them as before, and drops a key of `health` it does not know (`Machines`).
+
 Codex reports to the hub, beside that, what the machine's login is and how much of its account is spent. The
 heartbeat's `runtimes.codex.login` is a hash (32 hex digits) of the `account_id` and `last_refresh` of
 `$CODEX_HOME/auth.json`; the token is never read into it nor sent. When the doctor report of a worker arrives, the hub
@@ -2176,6 +2264,7 @@ page's own origin, under the CSP's `connect-src 'self'`.
 | `evo-agents worker service status [--json]` | whether the service is installed and the daemon runs, its pid and last exit |
 | `evo-agents worker status [--json]` | the worker as this machine and the hub see it: runtimes, tmux and whether the web terminal is allowed, checkouts, the daemon's pid, runs kept, the spool, and what the last look at each graph it keeps fresh found (`kg_sync`, [Keeping the graph fresh](#keeping-the-graph-fresh)) |
 | `evo-agents worker list [--revoked] [--json]` | the workers of the hub this machine is signed in to, yours and those other members share with you (every worker for a hub admin), one line each: status, the evo-agents its daemon runs and its commit, version lock or self-update state, runs held of its slots, free disk of its worktrees and each runtime's login, last heartbeat; `--json` prints the rows of `GET /v1/workers`. It needs `hub login`, not a worker on this machine, so it answers for a machine ssh cannot reach |
+| `evo-agents worker machines [--json]` | the machines your workers and those shared with you run on, one line each: key and hostname, states (healthy when none), workers up, slots held, CPU, memory, free disk, last heartbeat; then what needs you (`Machines`); `--json` prints the answer of `GET /v1/machines`. It needs `hub login` only |
 | `evo-agents worker doctor [--json]` | what the machine holds or allows that a worker should not (another administrator, a readable home, the owner's long-lived credentials, a PATH others write), each finding with a code, a severity, what was found and how to fix it; exits 2 when a finding is high (see [Checking a worker machine](credentials.md#checking-a-worker-machine)) |
 | `evo-agents worker attach N` | puts this terminal on the tmux session `evo-run-N` of an interactive run (`tmux attach`, or `switch-client` from inside tmux on the same server) |
 | `evo-agents worker selftest --runtime NAME [--model M] [--effort E] [--timeout S] [--keep] [--background]` | runs the runtime's adapter for real on a tiny prompt in a scratch git repository, prints each event and how many of each kind came, and exits 0 when the turn completed and the agent wrote the file it was asked for (it spends a little of the owner's quota; Claude Code and Codex run at effort `low` unless `--effort` says otherwise); `--background` (claude-code only) checks that the session waits for a command run in the background: the agent starts `sleep 20 && date -u` that way, ends its turn, and writes the file once the command ended |

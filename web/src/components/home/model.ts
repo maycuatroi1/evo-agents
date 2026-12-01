@@ -1,14 +1,12 @@
 import type { Route } from "next";
 
-import { workerView } from "@/components/workers/model";
-import type { Worker } from "@/components/workers/queries";
 import type { components } from "@/lib/api/schema";
 import { isWait, onlyWaits } from "@/lib/waits";
 
 /**
  * How Home reads GET /v1/me/overview (web/DESIGN.md, Home): when it asks again, what the metric strip names behind each
- * number, which decisions Needs you lists, which ended runs offer Rerun, and which workers the Fleet card shows. Pure
- * functions, shared by the page and its tests.
+ * number, which decisions Needs you lists and which ended runs offer
+ * Rerun. Pure functions, shared by the page and its tests.
  */
 type Schemas = components["schemas"];
 export type Overview = Schemas["Overview"];
@@ -103,14 +101,6 @@ export function canRerun(
   if (!(RERUN_STATES as readonly string[]).includes(run.state)) return false;
   const role = projects.find((project) => project.name === run.project)?.role;
   return role === "writer" || role === "admin";
-}
-
-/** The visitor's own workers, not revoked: busy first, then idle, draining and offline, by name within each. */
-export function myWorkers(workers: readonly Worker[], viewer: string | null): Worker[] {
-  const order = { busy: 0, idle: 1, draining: 2, offline: 3, revoked: 4 } as const;
-  return workers
-    .filter((worker) => worker.owner === viewer && worker.status !== "revoked")
-    .sort((a, b) => order[workerView(a)] - order[workerView(b)] || a.name.localeCompare(b.name));
 }
 
 /** Where Needs you's question links: the Inbox with the decision's sheet open, a link that can be shared or kept. */

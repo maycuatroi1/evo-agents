@@ -1,7 +1,5 @@
 import { describe, expect, it } from "vitest";
 
-import type { Worker } from "@/components/workers/queries";
-
 import {
   canRerun,
   decisionOfRun,
@@ -11,7 +9,6 @@ import {
   HOME_LIVE_MS,
   homeRefreshInterval,
   lastFailed,
-  myWorkers,
   oldestQueued,
   type Overview,
   type OverviewDecision,
@@ -220,33 +217,5 @@ describe("Rerun on Home", () => {
     ).toBe(false);
     expect(canRerun(run(1, "done"), "octo", projects)).toBe(false);
     expect(canRerun(run(1, "cancelled"), "octo", projects)).toBe(false);
-  });
-});
-
-describe("the Fleet card", () => {
-  const worker = (
-    id: number,
-    name: string,
-    owner: string,
-    status: Worker["status"],
-    held = 0,
-  ) => ({ id, name, owner, status, held_runs: held }) as Worker;
-
-  it("shows the visitor's own workers that are not revoked, busy first, then by name", () => {
-    const workers = [
-      worker(1, "zeta", "octo", "online"),
-      worker(2, "alpha", "octo", "offline"),
-      worker(3, "mini", "octo", "online", 1),
-      worker(4, "beta", "octo", "online"),
-      worker(5, "other", "hubot", "online", 1),
-      worker(6, "gone", "octo", "revoked"),
-    ];
-    expect(myWorkers(workers, "octo").map((item) => item.name)).toEqual([
-      "mini",
-      "beta",
-      "zeta",
-      "alpha",
-    ]);
-    expect(myWorkers(workers, null)).toEqual([]);
   });
 });

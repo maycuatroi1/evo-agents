@@ -5136,6 +5136,8 @@ Postgres database; there is no separate broker. The api only defers jobs. Jobs:
   queued again, or fail on their third attempt; runs past their timeout fail; a run that waited 10 minutes for an
   answer, or waits only for a time or an event of the hub, is parked, and one parked for 7 days cancelled
   (`docs/workers.md`).
+- `hub.machine_notices`, every minute: sends the owner of the workers of a machine that stopped taking runs the
+  notice `machine_stopped`, once a stop (`docs/workers.md`, When a machine stops taking runs).
 - `hub.deliver_notifications`, every minute and once each transaction that stores a notification commits: hands each
   notification delivery that is due to its channel's class, or to the sender of its push device after the member's
   quiet hours, and tries a failing one again with a backoff,
@@ -5190,6 +5192,8 @@ Postgres database; there is no separate broker. The api only defers jobs. Jobs:
   registered.
 - `hub.prune_signals`, daily at 05:03: deletes the signals measured more than `EVO_HUB_SIGNAL_DAYS` days ago, 400 by
   default (`docs/signals.md`).
+- `hub.prune_machine_samples`, daily at 05:08: deletes the samples of machines older than `EVO_HUB_WORKER_SAMPLE_DAYS`
+  days, 7 by default (`docs/workers.md`, Machines).
 - `hub.value_check`, deferred by each batch of a project's signals that stored any, when a plugin the project enables
   has a job named `value_check`: runs those jobs for that project alone, one at a time per project, the batches that
   come while one waits joining it (`docs/signals.md`, Value check).
@@ -5461,6 +5465,7 @@ environment, never in a committed file.
 | `EVO_HUB_AUDIT_DAYS` | worker | days an audit row is kept before the daily `hub.prune_audit` deletes it; default `365`, from `30` to `3650` |
 | `EVO_HUB_TRANSCRIPT_DAYS` | api, worker | days a session's transcript is kept after its latest part before the daily `hub.prune_transcripts` deletes its content; default `365`, from `30` to `3650`; `GET .../transcripts/usage` says it |
 | `EVO_HUB_SIGNAL_DAYS` | api, worker | days a signal is kept after it was measured before the daily `hub.prune_signals` deletes it; a batch item measured earlier is refused; default `400`, from `30` to `3650` (`docs/signals.md`) |
+| `EVO_HUB_WORKER_SAMPLE_DAYS` | worker | days the samples of machines (one a machine, owner and minute) are kept before the daily `hub.prune_machine_samples` deletes them; default `7`, from `1` to `90` (`docs/workers.md`, Machines) |
 | `EVO_HUB_POOL_MIN_SIZE`, `EVO_HUB_POOL_MAX_SIZE`, `EVO_HUB_POOL_TIMEOUT` | api, worker | the connection pool: its smallest and largest size and the seconds a request waits for a connection; defaults `1`, `10` and `10` |
 | `EVO_HUB_HEARTBEAT_POOL_SIZE` | api | the largest size of the api's second pool, for the workers' heartbeats and claims alone (`POST /v1/worker/heartbeat` and `/claim`, the check of their token included); it waits `EVO_HUB_POOL_TIMEOUT` too; default `3`, at least `1`. Postgres must allow `EVO_HUB_POOL_MAX_SIZE` plus this for the api, beside the worker's pool |
 | `EVO_HUB_RUN_LEASE_SECONDS` | api | how long a claim and each heartbeat of a worker daemon lease a run for before the reaper finds it lost; default `300`, from `5` to `3600`, and well above the daemon's heartbeat of 15 seconds (the end-to-end tests shorten it) |

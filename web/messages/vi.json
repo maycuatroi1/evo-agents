@@ -237,11 +237,12 @@
       "unreadChats": "{count, plural, other {# tin chat chưa đọc}}"
     },
     "fleet": {
-      "onlineBusy": "<b>{online, plural, other {# worker online}}</b>, {busy} đang chạy",
-      "onlineIdle": "<b>{online, plural, other {# worker online}}</b>, không worker nào đang chạy",
-      "offline": "<b>Không có worker nào online</b>, {registered} đã đăng ký",
-      "none": "Chưa có worker nào",
-      "error": "Không đọc được danh sách worker"
+      "need": "<b>{count, plural, other {# máy cần bạn}}</b>, {online} trên {total} online",
+      "machines": "<b>{total, plural, other {# máy}}</b>, {runs, plural, other {# run}}",
+      "noMachine": "<b>Không máy nào online</b>, {total} đã đăng ký",
+      "noneYet": "Chưa có máy nào",
+      "tooltipNeed": "Worker, {count} cần bạn",
+      "errorMachines": "Không đọc được danh sách máy"
     },
     "curator": "Curator",
     "releases": "Phát hành",
@@ -586,17 +587,12 @@
       "rerunning": "Đang chạy lại"
     },
     "fleet": {
-      "title": "Worker của bạn",
+      "title": "Máy của bạn",
       "all": "Mọi worker",
-      "busy": "Bận {held}/{slots}",
-      "line": "{runtimes}, {os} {arch}",
-      "noRuntime": "chưa báo runtime nào",
-      "heartbeat": "heartbeat gần nhất <time></time>",
-      "never": "chưa có heartbeat",
-      "emptyTitle": "Bạn chưa có worker nào",
+      "emptyTitle": "Bạn chưa có máy nào",
       "emptyText": "Đăng ký một máy ở trang Worker.",
       "register": "Đăng ký worker",
-      "error": "Không đọc được danh sách worker của bạn.",
+      "error": "Không đọc được danh sách máy của bạn.",
       "retry": "Thử lại"
     },
     "projects": {
@@ -2803,16 +2799,16 @@
     "heartbeat": {
       "states": {
         "received": "Có heartbeat",
-        "missed": "Không có heartbeat",
-        "unknown": "Chưa ghi nhận",
-        "before": "Trước khi đăng ký"
+        "missed": "Lỡ heartbeat",
+        "unknown": "Chưa ghi nhận"
       },
-      "summary": "Trong {minutes} phút gần nhất: {received} phút có heartbeat, {missed} phút không có, {unknown} phút chưa ghi nhận.",
+      "summary": "Trong {hours} giờ gần nhất: {received} phút có heartbeat, {missed} phút không có, {unknown} phút chưa ghi nhận.",
+      "noGaps": "Không có khoảng trống.",
+      "gaps": "{count, plural, other {# khoảng trống.}}",
       "lastMissed": "Khoảng trống gần nhất: {minutes, plural, other {# phút}} từ {time}.",
-      "axisStart": "{minutes} phút trước",
+      "axisAgo": "{hours} giờ trước",
       "axisEnd": "Bây giờ",
-      "legend": "Chú thích",
-      "note": "Hub chỉ giữ heartbeat gần nhất, nên dải này cho thấy những gì tab trình duyệt này thấy được từ lúc bạn mở các trang worker."
+      "legend": "Chú thích"
     },
     "detail": {
       "title": "Worker",
@@ -2869,9 +2865,12 @@
         "showFewer": "Thu gọn"
       },
       "heartbeat": {
-        "title": "Heartbeat, 60 phút gần nhất",
+        "title": "Heartbeat, 24 giờ gần nhất",
         "last": "Heartbeat gần nhất",
-        "never": "Chưa có heartbeat"
+        "never": "Chưa có heartbeat",
+        "revoked": "Worker đã thu hồi không gửi heartbeat.",
+        "unavailable": "Không tải được heartbeat máy của nó đã ghi.",
+        "machine": "Máy {name}"
       },
       "runs": {
         "title": "Run gần đây",
@@ -3258,6 +3257,251 @@
         "discard": "Bỏ thay đổi",
         "saved": "Đã lưu pool {name}",
         "savedText": "Các node nhận thay đổi ở heartbeat kế tiếp."
+      }
+    },
+    "machines": {
+      "view": {
+        "label": "Hiển thị",
+        "machines": "Máy",
+        "workers": "Worker"
+      },
+      "countTag": "{workers, plural, other {# worker}} trên {machines, plural, other {# máy}}",
+      "title": "Máy",
+      "caption": "Các máy, máy cần bạn xếp trước",
+      "search": {
+        "label": "Tìm máy và worker",
+        "placeholder": "Máy, worker, chủ hoặc label",
+        "clear": "Xoá ô tìm"
+      },
+      "facets": {
+        "label": "Trạng thái",
+        "all": "Tất cả",
+        "needs_you": "Cần bạn",
+        "busy": "Đang chạy",
+        "offline": "Offline"
+      },
+      "listSummary": "{machines, plural, other {# máy}}, {workers, plural, other {# worker}}.",
+      "revokedHidden": "{count, plural, other {Ẩn # worker đã thu hồi.}}",
+      "noResults": "Không máy nào khớp bộ lọc",
+      "columns": {
+        "machine": "Máy",
+        "status": "Trạng thái",
+        "slots": "Slot",
+        "cpu": "CPU",
+        "memory": "Bộ nhớ",
+        "disk": "Ổ đĩa",
+        "workers": "Worker",
+        "heartbeat": "Heartbeat"
+      },
+      "hostLine": "{os} {arch}, {owners}",
+      "states": {
+        "offline_long": "Offline {days, plural, other {# ngày}}",
+        "offline": "Offline",
+        "no_runs_disk": "Ngừng run: ổ đĩa",
+        "held_memory": "Giữ lại: bộ nhớ",
+        "not_ready": "Chưa sẵn sàng",
+        "disk_low_soon": "Ổ đĩa sắp đầy",
+        "cpu_saturated": "CPU quá tải",
+        "draining": "Đang drain",
+        "busy": "{runs, plural, other {# run}}",
+        "never_connected": "Chưa từng kết nối"
+      },
+      "more": "+{count}",
+      "healthy": "Ổn, đang rảnh",
+      "slotsLabel": "Đang dùng {held} trên {total} slot",
+      "cpuCap": "tải {load}, {cores, plural, other {# nhân}}",
+      "cpuPressure": "áp lực {pressure}%",
+      "memoryCap": "{used} trên {total} GB",
+      "memoryStall": "nghẽn {stall}%",
+      "diskFree": "Trống {free} GB",
+      "diskOf": "trên {total}",
+      "diskTick": "Qua vạch này thì ngừng run: dự trữ {reserve} GB",
+      "noReportSince": "Không có báo cáo từ {date}.",
+      "noHealth": "Daemon {version} không gửi báo cáo sức khoẻ.",
+      "noHealthAny": "Các daemon của máy không gửi báo cáo sức khoẻ.",
+      "versions": "{count, plural, other {# phiên bản}}",
+      "expand": "Hiện các worker của {name}",
+      "collapse": "Ẩn các worker của {name}",
+      "inner": {
+        "caption": "Các worker của {name}",
+        "worker": "Worker",
+        "status": "Trạng thái",
+        "slots": "Slot",
+        "daemon": "Daemon",
+        "runtimes": "Runtime sẵn sàng",
+        "heartbeat": "Heartbeat",
+        "noReport": "Chưa báo",
+        "showAll": "Xem cả {count} worker",
+        "open": "Mở {name}"
+      },
+      "mobileMeta": "{workers, plural, other {# worker}}, {held} / {total} slot, <time></time>",
+      "mobileOffline": "{workers, plural, other {# worker}}, heartbeat cuối <time></time>, không có báo cáo sức khoẻ",
+      "mobileNever": "{workers, plural, other {# worker}}, chưa có heartbeat",
+      "short": {
+        "cpu": "CPU {pct}%",
+        "memory": "RAM {pct}%",
+        "disk": "Đĩa {free} GB"
+      },
+      "metrics": {
+        "label": "Đội máy",
+        "online": "Máy online",
+        "allOnline": "máy nào cũng trả lời",
+        "offlineMeta": "{count} máy offline, heartbeat cuối <time></time>",
+        "offlineNever": "{count} máy offline, chưa từng có heartbeat",
+        "slots": "Slot đang dùng",
+        "slotsOn": "Trên {names}",
+        "slotsNone": "không giữ run nào",
+        "disk": "Ổ đĩa trống ít nhất",
+        "diskMeta": "{name}, dưới {reserve} GB thì ngừng run",
+        "diskName": "{name}",
+        "memory": "Bộ nhớ dùng nhiều nhất",
+        "memoryCalm": "{name}, không nghẽn",
+        "memoryStall": "{name}, nghẽn {stall}%",
+        "none": "chưa có báo cáo"
+      },
+      "needs": {
+        "title": "Cần bạn",
+        "head": {
+          "offline_long": ", offline {days, plural, other {# ngày}}.",
+          "offline": ", offline.",
+          "no_runs_disk": ", ngừng run vì ổ đĩa: ",
+          "disk_low_soon": ", ổ đĩa sắp đầy: ",
+          "held_memory": ", giữ run lại vì bộ nhớ: ",
+          "not_ready": ", chưa sẵn sàng.",
+          "worker": ", không tự cập nhật được."
+        },
+        "diskFigure": "trống {free} GB trên {total} GB.",
+        "diskFigureNoTotal": "trống {free} GB.",
+        "memoryFigure": "dùng {pct}%, nghẽn {stall}%.",
+        "memoryFigureNoStall": "dùng {pct}%.",
+        "line": {
+          "offline_long": "Heartbeat cuối {date}, daemon {version}. Thu hồi, hoặc chạy lại daemon của máy.",
+          "offline": "Heartbeat cuối <time></time>. Kiểm tra máy và service worker của nó.",
+          "no_runs_disk": "Dưới {reserve} GB thì {workers, plural, other {# worker}} của máy không nhận run. Hãy dọn bớt ổ đĩa.",
+          "disk_low_soon": "Dưới {reserve} GB thì {workers, plural, other {# worker}} của máy không nhận run. Hãy dọn trước khi run dừng.",
+          "held_memory": "Các daemon đang giữ run mới lại. Giảm slot, hoặc xem run nào chiếm bộ nhớ.",
+          "not_ready": "Báo cáo doctor có lỗi hoặc đã quá cũ. Chạy doctor và sửa điều nó tìm thấy.",
+          "self_update_unsupported": "Daemon {version} không tự cập nhật được. Cài lại trên {host}, hoặc thu hồi nó.",
+          "self_update_failed": "Lần cập nhật gần nhất thất bại. Cài lại trên {host}, hoặc thu hồi nó."
+        },
+        "cleanup": "Chép lệnh dọn dẹp",
+        "copied": "Đã chép lệnh dọn dẹp. Chạy nó trên {name}.",
+        "revoke": "Thu hồi",
+        "openMachine": "Mở máy",
+        "openWorker": "Mở worker",
+        "revokeTitle": "Thu hồi các worker của {name}?",
+        "revokeText": "{count, plural, other {# worker}} của máy dừng hẳn và rời danh sách. Gõ tên máy để xác nhận.",
+        "revokeConfirm": "Thu hồi",
+        "revokePending": "Đang thu hồi…",
+        "revoked": "Đã thu hồi {count, plural, other {# worker}} của {name}.",
+        "dockerKeeps": "Docker giữ {unused} GB không dùng tới."
+      },
+      "countLabel": "{count, plural, other {# máy}}"
+    },
+    "machine": {
+      "title": "Máy",
+      "notFoundTitle": "Không tìm thấy máy",
+      "notFoundDescription": "Không worker nào của bạn chạy trên máy này, hoặc máy không tồn tại.",
+      "facts": "Máy, {os} {arch}. {workers, plural, other {# worker}} của {owners}, đăng ký lần đầu {date}.",
+      "heartbeat": {
+        "title": "Heartbeat, 24 giờ gần nhất",
+        "last": "Heartbeat gần nhất",
+        "never": "Chưa có heartbeat"
+      },
+      "range": {
+        "1h": "1 giờ",
+        "24h": "24 giờ",
+        "7d": "7 ngày"
+      },
+      "health": {
+        "title": "Sức khỏe",
+        "description": "Hub ghi lại mỗi phút.",
+        "rangeLabel": "Khoảng thời gian",
+        "cpu": "CPU",
+        "memory": "Bộ nhớ",
+        "disk": "Ổ đĩa",
+        "cpuCaption": "tải trung bình {load} trên {cores, plural, other {# nhân}}",
+        "memoryCaption": "{used} trên {total} GB",
+        "memoryCaptionStall": "{used} trên {total} GB, nghẽn {stall}%",
+        "diskCaption": "trống, {pct}% của {total} GB",
+        "diskCaptionNoTotal": "trống",
+        "cpuLine": "{pct}%, gần bão hòa",
+        "heldBack": "Daemon đã giữ run lại vì bộ nhớ trong khoảng này (nghẽn từ {stall}% trở lên).",
+        "notHeldBack": "Không run nào bị giữ lại vì bộ nhớ trong khoảng này.",
+        "lowSoonLine": "{gb} GB, sắp đầy",
+        "reserveLine": "{gb} GB, ngừng run",
+        "noReserve": "Daemon không báo mức dự trữ ổ đĩa.",
+        "peakPct": "Cao nhất {value}%, {ago}.",
+        "noPeak": "Không có số liệu trong khoảng này.",
+        "diskSteady": "Ổn định trong ngày qua.",
+        "diskDown": "Giảm {gb} GB trong {hours} giờ.",
+        "diskUp": "Tăng {gb} GB trong {hours} giờ.",
+        "diskLowest": "Thấp nhất {value} GB, {ago}.",
+        "agoMinutes": "{count} phút trước",
+        "agoHours": "{count} giờ trước",
+        "agoDays": "{count, plural, other {# ngày}} trước",
+        "tickNow": "Bây giờ",
+        "tickAgo": {
+          "minutes": "{count} phút trước",
+          "hours": "{count} giờ trước",
+          "days": "{count} ngày trước"
+        },
+        "tick": {
+          "minutes": "{count} phút",
+          "hours": "{count} giờ",
+          "days": "{count} ngày"
+        },
+        "chartSpan": "trong {range} gần nhất, từ {min} đến {max}.",
+        "chartEmpty": "không có mẫu nào trong {range} gần nhất.",
+        "noSamples": "Không có mẫu trong khoảng này"
+      },
+      "actions": {
+        "updateAll": "Cập nhật tất cả ngay",
+        "updateNone": "Các worker của bạn ở đây đều chạy nightly, hoặc chưa cập nhật được lúc này.",
+        "updateAsked": "Đã yêu cầu {count, plural, other {# worker}} trên {name} cập nhật.",
+        "drainAll": "Drain tất cả",
+        "drainTitle": "Drain các worker của {name}?",
+        "drainText": "{count, plural, other {# worker}} của máy làm xong các run đang giữ và không nhận run mới cho tới khi được tiếp tục. Gõ tên máy để xác nhận.",
+        "drainConfirm": "Drain tất cả",
+        "drainPending": "Đang drain…",
+        "drained": "Đã drain {count, plural, other {# worker}} của {name}."
+      },
+      "disk": {
+        "titleNoRuns": "Ngừng run vì ổ đĩa.",
+        "titleLowSoon": "Ổ đĩa sắp đầy.",
+        "free": "Trống {free} GB.",
+        "freeOf": "Trống {free} GB trên {total} GB.",
+        "rule": "Dưới {reserve} GB thì hub không giao run cho {workers, plural, other {# worker}} của máy; trên {resume} GB chúng nhận run trở lại.",
+        "ruleNoResume": "Dưới {reserve} GB thì hub không giao run cho {workers, plural, other {# worker}} của máy.",
+        "etaDays": "Với tốc độ của ngày qua, máy chạm {reserve} GB sau khoảng {count, plural, other {# ngày}}.",
+        "etaHours": "Với tốc độ của ngày qua, máy chạm {reserve} GB sau khoảng {count, plural, other {# giờ}}.",
+        "docker": "Docker giữ {unused} GB không dùng tới."
+      },
+      "logins": {
+        "title": "Runtime và đăng nhập",
+        "none": "Các worker không báo đăng nhập runtime nào.",
+        "signedIn": "{ok} trên {total} đã đăng nhập",
+        "leased": "{count} dùng lease của hub",
+        "signedOut": "{count} chưa đăng nhập",
+        "unknown": "{count} không rõ"
+      },
+      "daemons": {
+        "title": "Daemon",
+        "none": "Chưa daemon nào báo về.",
+        "nightly": "Nightly",
+        "behind": "Cũ hơn nightly",
+        "workers": "{count, plural, other {# worker}}"
+      },
+      "workers": {
+        "title": "Worker trên máy này",
+        "caption": "Các worker của {name}",
+        "worker": "Worker",
+        "status": "Trạng thái",
+        "slots": "Slot",
+        "daemon": "Daemon",
+        "projects": "Project",
+        "heartbeat": "Heartbeat",
+        "showAll": "Xem cả {count} worker"
       }
     }
   },
@@ -8171,7 +8415,8 @@
       "ops_digest": "Bản tóm tắt ops trong ngày của một hệ thống",
       "cron_paused": "Một cron job tạm dừng: người tạo mất role hay seat, hoặc các run của nó hỏng",
       "run_admin_action": "Một admin của project đã thao tác trên run bạn dispatch",
-      "kg_build_halted": "Build knowledge graph của một project liên tục bị dừng và không được xếp lại nữa"
+      "kg_build_halted": "Build knowledge graph của một project liên tục bị dừng và không được xếp lại nữa",
+      "machine_stopped": "Một máy đã ngừng nhận run"
     },
     "item": {
       "unread": "Chưa đọc",
@@ -8202,7 +8447,15 @@
       "openProposal": "Mở đề xuất #{id}",
       "openTriage": "Mở thread xử lý lỗi",
       "openLogin": "Đăng nhập",
-      "openThread": "Mở thread"
+      "openThread": "Mở thread",
+      "openMachine": "Mở trang máy",
+      "machine": {
+        "stopped": "{workers, plural, =0 {{host} không nhận run.} other {{host} và # worker của nó không nhận run.}}",
+        "no_runs_disk": "Đĩa trống còn {free, number} GB, dưới mức dự trữ {reserve, number} GB.",
+        "offline": "Không worker nào trên máy gửi heartbeat từ {since}.",
+        "offlineNever": "Không worker nào trên máy gửi heartbeat trong 15 phút.",
+        "held_memory": "Daemon đã giữ run lại vì thiếu bộ nhớ 10 phút; còn {room, number} MB trống cho một run."
+      }
     },
     "sheet": {
       "title": "Quyết định #{id}",
@@ -8435,6 +8688,10 @@
         "run_outputs": {
           "label": "File từ các run của bạn",
           "hint": "File mà agent gửi trong khi làm một run bạn đã dispatch, gom theo từng phút."
+        },
+        "machine_stopped": {
+          "label": "Máy ngừng nhận run",
+          "hint": "Báo một lần mỗi đợt, khi một máy chạy worker của bạn thiếu đĩa, offline 15 phút hoặc bị giữ run vì thiếu bộ nhớ 10 phút."
         }
       },
       "saved": "{on, select, true {Bạn sẽ nhận lại thông báo} other {Bạn sẽ không nhận thông báo nữa}}: {kind}",
@@ -13360,6 +13617,7 @@
         "run_failed": "Mặc định push với các run bạn đã dispatch.",
         "release": "Mặc định push khi một bản phát hành bị lỗi.",
         "merge_paused": "Mặc định push: nó chặn deploy của một repo.",
+        "machine_stopped": "Mặc định push: một máy chạy worker của bạn không nhận run.",
         "today": "Gửi vào giờ bạn chọn cho nó, sau khi bạn vắng hub."
       },
       "more": "{count, plural, other {Thêm # loại}}",

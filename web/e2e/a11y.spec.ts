@@ -402,7 +402,7 @@ const PAGES: Entry[] = [
       await expect(main.getByTestId("needs-you-item")).toHaveCount(1);
       await expect(main.getByTestId("in-flight-item").first()).toBeVisible();
       await expect(main.getByTestId("recent-rerun")).toBeVisible();
-      await expect(main.getByTestId("fleet-worker").first()).toBeVisible();
+      await expect(main.getByTestId("fleet-machine").first()).toBeVisible();
       await expect(main.getByTestId("summary-done-series")).toHaveCount(1);
     },
   },
@@ -733,7 +733,7 @@ const PAGES: Entry[] = [
     name: "workers list with its summary and facets",
     open: async ({ page, me }) => {
       await seedWorkers(me);
-      await page.goto("/workers");
+      await page.goto("/workers?view=workers");
       await expect(page.locator("#main").getByTestId("workers-table").locator("tbody tr")).toHaveCount(3);
       await expect(page.locator("#main").getByTestId("workers-summary")).toBeVisible();
       await expect(page.locator("#main").getByTestId("worker-update")).toHaveCount(2); // failed, and can't self-update
@@ -789,7 +789,7 @@ const PAGES: Entry[] = [
     open: async ({ page, me }) => {
       const idle = await seedWorkers(me);
       await page.setViewportSize({ width: 375, height: 812 });
-      await page.goto("/workers");
+      await page.goto("/workers?view=workers");
       await expect(page.locator("#main").getByTestId("workers-table")).toBeVisible();
       await expectNoSeriousViolations(page, "workers at 375 px");
       await page.goto(`/workers/${idle.id}`);

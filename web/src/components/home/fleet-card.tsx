@@ -8,61 +8,66 @@ import type { ReactNode } from "react";
 
 import { NAME_LINK } from "@/components/data/identifier";
 import { LoadingState } from "@/components/states/states";
-import { StatusBadge } from "@/components/status/status-badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { HeartbeatBars } from "@/components/workers/heartbeat-strip";
-import { readRuntimes, workerView } from "@/components/workers/model";
-import { type Worker, workerHref, WORKERS_HREF, workersQuery } from "@/components/workers/queries";
+import { CpuMeter, DiskMeter, MemoryMeter } from "@/components/data/machine-meter";
+import { MachinePills } from "@/components/status/machine-status";
+import { machineReport, myMachines } from "@/lib/machines";
+import { type Machine, machineHref, machinesQuery, WORKERS_HREF } from "@/components/workers/queries";
 import { browserApi } from "@/lib/api/browser";
 import { cn } from "@/lib/utils";
 
-import { myWorkers } from "./model";
 import { CARD_LINK, HomeCard, Relative } from "./parts";
 
 /**
- * Home's Fleet card: the visitor's own workers from the list the Workers page reads (every 10 seconds), each with its
- * state, the last hour of heartbeats as the kit's compact strip, what it runs and when it was last heard from.
+ * Home's Fleet card: the machines the visitor's own workers run on (GET /v1/machines, every 10 seconds), one per row,
+ * with its pills only when something is unusual and three small meters (CPU, memory, free disk), or when it was last
+ * heard from when the hub cannot reach it.
  */
 
-function FleetWorker({ worker }: { worker: Worker }) {
-  const t = useTranslations("home.fleet");
-  const view = workerView(worker);
-  const runtimes = readRuntimes(worker.runtimes)
-    .filter((runtime) => runtime.available !== false)
-    .map((runtime) => runtime.name);
+function FleetMachine({ machine }: { machine: Machine }) {
+  const t = useTranslations("workers.machines");
+  const report = machineReport(machine);
+  const time = () => <Relative value={machine.last_heartbeat_at!} />;
+  const counts = { workers: machine.worker_counts.total, held: machine.slots.held, total: machine.slots.total };
   return (
-    <li className="flex min-w-0 flex-col gap-1.5 border-t px-4 py-3 first:border-t-0" data-testid="fleet-worker" data-worker-id={worker.id} data-status={view}>
+    <li
+      className="flex min-w-0 flex-col gap-2 border-t px-4 py-3 first:border-t-0"
+      data-testid="fleet-machine"
+      data-machine-key={machine.key}
+      data-status={machine.states[0] ?? "healthy"}
+    >
       <div className="flex min-w-0 items-center gap-2">
-        <Link href={workerHref(worker.id)} className={cn(NAME_LINK, "min-w-0 truncate text-sm")} title={worker.name}>
-          {worker.name}
+        <Link href={machineHref(machine.key)} className={cn(NAME_LINK, "min-w-0 truncate font-mono text-sm")} title={machine.hostname}>
+          {machine.hostname}
         </Link>
-        <StatusBadge
-          kind="worker"
-          status={view}
-          label={view === "busy" ? t("busy", { held: worker.held_runs, slots: worker.slots }) : undefined}
-          className="ml-auto"
-        />
+        <MachinePills machine={machine} className="ml-auto flex shrink-0 items-center gap-1.5" />
       </div>
-      <HeartbeatBars workerId={worker.id} createdAt={worker.created_at} />
-      <p className="text-xs leading-4 text-fg-subtle [overflow-wrap:anywhere]">
-        {t("line", { runtimes: runtimes.length > 0 ? runtimes.join(", ") : t("noRuntime"), os: worker.os, arch: worker.arch })},{" "}
-        {worker.last_heartbeat_at ? t.rich("heartbeat", { time: () => <Relative value={worker.last_heartbeat_at!} /> }) : t("never")}
-      </p>
+      {report === "report" ? (
+        <div className="grid grid-cols-3 gap-3">
+          <CpuMeter machine={machine} small />
+          <MemoryMeter machine={machine} small />
+          <DiskMeter machine={machine} small />
+        </div>
+      ) : (
+        <p className="text-xs leading-4 text-fg-subtle [overflow-wrap:anywhere]">
+          {machine.last_heartbeat_at ? t.rich("mobileOffline", { ...counts, time }) : t("mobileNever", counts)}
+        </p>
+      )}
     </li>
   );
 }
 
 export function Fleet({ viewer }: { viewer: string | null }) {
   const t = useTranslations("home.fleet");
-  const workers = useQuery(workersQuery(browserApi));
-  const mine = workers.data ? myWorkers(workers.data, viewer) : null;
+  const machines = useQuery(machinesQuery(browserApi));
+  const mine = machines.data ? myMachines(machines.data.machines, viewer) : null;
   let body: ReactNode;
-  if (mine === null && workers.isError) {
+  if (mine === null && machines.isError) {
     body = (
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-4 text-[13px] text-danger" data-testid="fleet-error">
         <span>{t("error")}</span>
-        <Button type="button" variant="outline" size="sm" onClick={() => void workers.refetch()}>
+        <Button type="button" variant="outline" size="sm" onClick={() => void machines.refetch()}>
           {t("retry")}
         </Button>
       </div>
@@ -73,8 +78,7 @@ export function Fleet({ viewer }: { viewer: string | null }) {
         {[0, 1].map((index) => (
           <div key={index} className="flex flex-col gap-1.5">
             <Skeleton className="h-4 w-40 rounded-xs" />
-            <Skeleton className="h-[18px] w-full max-w-[298px] rounded-xs" />
-            <Skeleton className="h-3 w-48 rounded-xs" />
+            <Skeleton className="h-[26px] w-full max-w-[298px] rounded-xs" />
           </div>
         ))}
       </LoadingState>
@@ -95,8 +99,8 @@ export function Fleet({ viewer }: { viewer: string | null }) {
   } else {
     body = (
       <ul>
-        {mine.map((worker) => (
-          <FleetWorker key={worker.id} worker={worker} />
+        {mine.map((machine) => (
+          <FleetMachine key={machine.key} machine={machine} />
         ))}
       </ul>
     );

@@ -22,6 +22,7 @@ function worker(overrides: Partial<Worker> = {}): Worker {
     owner: "octo",
     status: "online",
     hostname: "binh-mbp.local",
+    machine: "binh-mbp.local",
     os: "macOS 15",
     arch: "arm64",
     agent_version: "0.3.0",
@@ -92,6 +93,13 @@ describe("filters", () => {
     expect(matchesWorker(workers[1], "fabrikam-lms")).toBe(true);
     expect(matchesWorker(workers[1], "gpu windows")).toBe(false);
     expect(filterWorkers(workers, { status: null, q: "imac" }).map((w) => w.id)).toEqual([3]);
+  });
+
+  it("machines view: finds a machine's workers by its key, not the hosts whose name starts the same", () => {
+    const gpu1 = { ...workers[0]!, id: 11, hostname: "gpu1", machine: "m-00000000000000a1" };
+    const gpu10 = { ...workers[0]!, id: 12, hostname: "gpu10", machine: "m-00000000000000b2" };
+    expect(filterWorkers([gpu1, gpu10], { status: null, q: "gpu1" }).map((w) => w.id)).toEqual([11, 12]);
+    expect(filterWorkers([gpu1, gpu10], { status: null, q: "m-00000000000000a1" }).map((w) => w.id)).toEqual([11]);
   });
 });
 

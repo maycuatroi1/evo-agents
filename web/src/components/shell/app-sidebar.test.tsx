@@ -9,10 +9,10 @@ import { SidebarProvider } from "@/components/ui/sidebar";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { createApiClient } from "@/lib/api/client";
 import { queryKeys } from "@/lib/queries";
+import { machine, machines } from "@/test/fixtures/machines";
 import { renderVi } from "@/test/render";
 
 import { AppSidebar } from "./app-sidebar";
-import { fleetTone } from "./fleet-line";
 import type { NavGroup } from "./nav";
 
 type Answers = Record<string, unknown>;
@@ -54,9 +54,6 @@ const COUNTS = {
   cancelled: 0,
 };
 
-function worker(id: number, status: string, held_runs: number) {
-  return { id, name: `w${id}`, status, held_runs, last_heartbeat_at: "2026-10-06T08:00:00Z", created_at: "2026-10-01T00:00:00Z" };
-}
 
 function baseAnswers(): Answers {
   return {
@@ -64,7 +61,10 @@ function baseAnswers(): Answers {
     "/v1/projects": [{ name: "demo", role: "writer", max_level: "internal" }],
     "/v1/me/notifications/count": { unread: 4, open_decisions: 2 },
     "/v1/projects/demo/runs": { runs: [], total: 3, counts: COUNTS, limit: 200, offset: 0 },
-    "/v1/workers": [worker(1, "online", 1), worker(2, "online", 0), worker(3, "offline", 0), worker(4, "revoked", 0)],
+    "/v1/machines": machines([
+      machine({ key: "a", slots: { held: 1, total: 4 }, states: ["busy"] }),
+      machine({ key: "b" }),
+    ]),
   };
 }
 
@@ -425,28 +425,48 @@ describe("AppSidebar", () => {
     expect(screen.queryByTestId("nav-runs")).toBeNull();
   });
 
-  it("shows the fleet line from the workers list, linked to the Workers page", async () => {
+  it("shows the fleet line from the machines, with a cobalt dot only while runs go", async () => {
     setup();
     const line = await screen.findByTestId("fleet-line");
     expect(line).toHaveAttribute("href", "/workers");
-    expect(line).toHaveAttribute("data-online", "2");
-    expect(line).toHaveAttribute("data-busy", "1");
-    expect(line).toHaveAttribute("data-tone", "success");
-    expect(line).toHaveTextContent("2 worker online, 1 đang chạy");
+    expect(line).toHaveAttribute("data-total", "2");
+    expect(line).toHaveAttribute("data-runs", "1");
+    expect(line).toHaveAttribute("data-tone", "running");
+    expect(line).toHaveTextContent("2 máy, 1 run");
   });
 
-  it("says when no worker is online, and when the workers cannot be read", async () => {
-    api.answers["/v1/workers"] = [worker(3, "offline", 0), worker(5, "draining", 0)];
+  it("says how many machines need you with an amber dot, none online in red, and when they cannot be read", async () => {
+    api.answers["/v1/machines"] = machines([
+      machine({ key: "a", states: ["disk_low_soon"], needs_you: true }),
+      machine({ key: "b", states: ["offline_long"], needs_you: true }),
+      machine({ key: "c" }),
+    ]);
     const first = setup();
     const line = await screen.findByTestId("fleet-line");
-    expect(line).toHaveAttribute("data-tone", "danger");
-    expect(line).toHaveTextContent("Không có worker nào online, 2 đã đăng ký");
+    expect(line).toHaveAttribute("data-tone", "attention");
+    expect(line).toHaveTextContent("2 máy cần bạn, 2 trên 3 online");
+    expect(line.querySelector(".bg-attention-solid")).not.toBeNull();
     first.unmount();
 
-    api.fail.add("/v1/workers");
+    api.answers["/v1/machines"] = machines([machine({ key: "a", states: ["offline"] })]);
+    const second = setup();
+    const offline = await screen.findByTestId("fleet-line");
+    expect(offline).toHaveAttribute("data-tone", "danger");
+    expect(offline).toHaveTextContent("Không máy nào online, 1 đã đăng ký");
+    second.unmount();
+
+    api.answers["/v1/machines"] = machines([machine({ key: "a" })]);
+    const third = setup();
+    const calm = await screen.findByTestId("fleet-line");
+    expect(calm).toHaveAttribute("data-tone", "none");
+    expect(calm).toHaveTextContent("1 máy, 0 run");
+    expect(calm.querySelector(".rounded-full")).toBeNull();
+    third.unmount();
+
+    api.fail.add("/v1/machines");
     setup();
-    await waitFor(() => expect(screen.getByTestId("fleet-line")).toHaveTextContent("Không đọc được danh sách worker"));
-    expect(screen.getByTestId("fleet-line")).toHaveAttribute("data-tone", "neutral");
+    await waitFor(() => expect(screen.getByTestId("fleet-line")).toHaveTextContent("Không đọc được danh sách máy"));
+    expect(screen.getByTestId("fleet-line")).toHaveAttribute("data-tone", "none");
   });
 
   it("raises the bell's count beside the glyph in attention, not over it", async () => {
@@ -456,13 +476,5 @@ describe("AppSidebar", () => {
     expect(count.className).toContain("bg-attention-soft");
     expect(count.className).not.toContain("absolute");
     expect(screen.getByTestId("inbox-bell-glyph").nextElementSibling).toBe(count);
-  });
-});
-
-describe("fleetTone", () => {
-  it("is success while a worker is online, danger when none is, neutral before the first", () => {
-    expect(fleetTone({ registered: 3, online: 1, busy: 0 })).toBe("success");
-    expect(fleetTone({ registered: 2, online: 0, busy: 0 })).toBe("danger");
-    expect(fleetTone({ registered: 0, online: 0, busy: 0 })).toBe("neutral");
   });
 });

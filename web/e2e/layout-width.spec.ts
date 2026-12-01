@@ -75,7 +75,7 @@ test("every page of a member takes the full width beside the sidebar at 1920 px,
     { path: runPath(project, run.id), ready: async (p) => expect(p.locator("#main").getByTestId("trace-message")).toBeVisible() },
     { path: `/p/${project}/plans/${ACTIVE_PLAN}` },
     { path: "/memories" },
-    { path: "/workers", ready: async (p) => expect(p.locator("#main").getByTestId("workers-table")).toBeVisible() },
+    { path: "/workers?view=workers", ready: async (p) => expect(p.locator("#main").getByTestId("workers-table")).toBeVisible() },
   ];
   for (const { path, ready } of pages) {
     await visit(page, path, ready);

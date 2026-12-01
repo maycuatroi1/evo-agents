@@ -203,6 +203,8 @@ TABLES |= {"auth_apps", "app_identities"}  # migration 0262
 TABLES |= {"member_tasks", "project_webhooks", "webhook_deliveries"}  # migration 0263
 TABLES |= {"dlp_policies", "dlp_counts"}  # migration 0264
 TABLES |= {"cron_offers"}  # migration 0274
+TABLES |= {"machine_samples"}  # migration 0278
+TABLES |= {"machine_stops"}  # migration 0279
 ALL = revisions()  # every revision the package ships, in order
 HEAD = ALL[-1]
 # The catalogs the tests read, as much of each as they use.
@@ -293,8 +295,8 @@ def plugin_tables(db, *names: str) -> SimpleNamespace:
     return SimpleNamespace(**metadata.tables)
 
 
-def test_a_fresh_database_gets_the_two_hundred_and_sixty_nine_tables(hub_db):
-    assert len(TABLES) == 269  # the name of this test counts them: a new table renames it
+def test_a_fresh_database_gets_the_two_hundred_and_seventy_one_tables(hub_db):
+    assert len(TABLES) == 271  # the name of this test counts them: a new table renames it
     result = migrate(hub_db.dsn)
     assert result.before == ()
     assert result.applied == ALL and result.after == (head_revision(),) == (HEAD,)
@@ -6817,3 +6819,66 @@ def test_0277_gives_runs_a_follow_up_lets_step_runs_resume_and_going_back_drops_
     assert "'step'" not in _constraint(hub_db, "runs_resume_check")
     assert query(hub_db, select(r.c.resume_of_run_id).where(r.c.id == new)) == [(old,)]
     assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0277") :]
+
+
+def test_0278_gives_workers_their_machine_and_keeps_machine_samples_and_going_back_drops_them(hub_db):
+    """0278 adds workers.machine and the table machine_samples, one row a machine, owner and minute; going back drops
+    both."""
+    move_to(hub_db, "0277")
+    assert "machine" not in columns(hub_db, "workers") and columns(hub_db, "machine_samples") == set()
+    move_to(hub_db, "0278")
+    assert "machine" in columns(hub_db, "workers")
+    assert columns(hub_db, "machine_samples") == {
+        "machine",
+        "owner_id",
+        "minute",
+        "heartbeats",
+        "worker_ids",
+        "cpu_pct",
+        "load1",
+        "pressure_pct",
+        "memory_used_pct",
+        "stall_pct",
+        "disk_free_gb",
+    }
+    s, minute = hub_tables.machine_samples, datetime(2026, 12, 1, 12, 0, tzinfo=UTC)
+    users = hub_tables.users
+    with live.connect(hub_db) as conn:
+        first, second = (
+            one(conn, insert(users).values(login=login, github_id=n).returning(users.c.id))
+            for n, login in ((1, "lumen-a"), (2, "lumen-b"))
+        )
+        conn.execute(insert(s).values(machine="m-0123456789abcdef", owner_id=first, minute=minute, worker_ids=[1]))
+        conn.execute(insert(s).values(machine="m-0123456789abcdef", owner_id=second, minute=minute))
+        with pytest.raises(errors.UniqueViolation):
+            conn.execute(insert(s).values(machine="m-0123456789abcdef", owner_id=first, minute=minute))
+    with live.connect(hub_db) as conn, pytest.raises(errors.ForeignKeyViolation):
+        conn.execute(insert(s).values(machine="m-0123456789abcdef", owner_id=-1, minute=minute))
+    assert _index_named(hub_db, "machine_samples_minute_idx")
+    move_to(hub_db, "0277", down=True)
+    assert "machine" not in columns(hub_db, "workers") and columns(hub_db, "machine_samples") == set()
+    assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0278") :]
+
+
+def test_0279_keeps_machine_stops_and_lets_members_mute_machine_stopped_and_going_back_drops_them(hub_db):
+    """0279 adds the table machine_stops, one row a machine and owner, and lets notification_mutes hold
+    machine_stopped; going back deletes those mutes and drops the table."""
+    move_to(hub_db, "0278")
+    assert columns(hub_db, "machine_stops") == set()
+    assert "machine_stopped" not in _constraint(hub_db, "notification_mutes_check")
+    move_to(hub_db, "0279")
+    assert columns(hub_db, "machine_stops") == {"machine", "owner_id", "state", "opened_at"}
+    stops, mutes, users = hub_tables.machine_stops, hub_tables.notification_mutes, hub_tables.users
+    at = datetime(2026, 12, 1, 12, 0, tzinfo=UTC)
+    with live.connect(hub_db) as conn:
+        owner = one(conn, insert(users).values(login="lumen-a", github_id=1).returning(users.c.id))
+        stop = {"machine": "m-0123456789abcdef", "owner_id": owner, "state": "offline", "opened_at": at}
+        conn.execute(insert(stops).values(**stop))
+        conn.execute(insert(mutes).values(user_id=owner, notice_kind="machine_stopped"))
+        conn.execute(insert(mutes).values(user_id=owner, notice_kind="run_outputs"))
+        with pytest.raises(errors.UniqueViolation):
+            conn.execute(insert(stops).values(**stop))
+    move_to(hub_db, "0278", down=True)
+    assert columns(hub_db, "machine_stops") == set()
+    assert query(hub_db, select(mutes.c.notice_kind)) == [("run_outputs",)]
+    assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0279") :]

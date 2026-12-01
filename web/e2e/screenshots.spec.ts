@@ -81,7 +81,7 @@ test.describe("screenshots", () => {
         await page.setViewportSize({ width, height: 900 });
         await open(page, "/today");
         await expect(page.locator("#main").getByTestId("needs-you-item")).toHaveCount(1);
-        await expect(page.locator("#main").getByTestId("fleet-worker")).toHaveCount(2);
+        await expect(page.locator("#main").getByTestId("fleet-machine")).toHaveCount(2);
         await expect(page.locator("#main").getByTestId("sparkline-chart")).toBeVisible();
         await page.screenshot({ path: path.join(dir!, `${name}-${scheme}.png`), fullPage: true });
       }

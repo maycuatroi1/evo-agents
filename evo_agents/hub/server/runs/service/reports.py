@@ -18,7 +18,7 @@ from datetime import timedelta
 from fastapi import HTTPException
 from sqlalchemy import and_, case, exists, func, null, or_, select, update
 
-from evo_agents.hub import guard, ops_events, proofs, runs, spend_store, tables
+from evo_agents.hub import guard, machine_samples, machines, ops_events, proofs, runs, spend_store, tables
 from evo_agents.hub.server import token_strategy, update_now
 from evo_agents.hub.server.browser.service import install as browser_install
 from evo_agents.hub.server.run_reattach import reattach_lost
@@ -75,14 +75,17 @@ def _kg_sync(body: HeartbeatRequest):
 
 def _health(body: HeartbeatRequest) -> dict | None:
     """What a heartbeat sets workers.health to: the report it carries, or None (SQL NULL) when it carries none. A disk
-    without a reserve, a headroom or what its container engine holds is kept without the key, as an older daemon sent
-    it."""
+    without a reserve, a headroom, what its container engine holds or its size, and a report without cpu or memory, are
+    kept without the key, as an older daemon sent them."""
     if body.health is None:
         return None
     found = body.health.model_dump(mode="json")
-    for key in ("reserve_gb", "headroom_gb", "engine_gb", "engine_unused_gb"):
+    for key in ("reserve_gb", "headroom_gb", "engine_gb", "engine_unused_gb", "total_gb"):
         if found.get("disk") and found["disk"].get(key) is None:
             del found["disk"][key]
+    for key in ("cpu", "memory"):  # an older daemon's report is kept as it sent it
+        if found.get(key) is None:
+            found.pop(key, None)
     return found
 
 
@@ -191,8 +194,8 @@ async def record_heartbeat(
     engine, user: Principal, body: HeartbeatRequest, lease: timedelta, terminals, cache=None
 ) -> HeartbeatAnswer:
     """Record the machine (its health among it, writing ``worker.health`` for the projects it serves when that changed,
-    ``ops_events.worker_health``), extend the leases of the runs it holds by ``lease``, and say what it should do with
-    them; ``terminals`` says which runs a browser waits to drive (``terminal.Terminals.waiting``), and the guard's
+    ``ops_events.worker_health``, and the sample of its machine's minute, ``machine_samples``), extend the leases of the
+    runs it holds by ``lease``, and say what it should do with them; ``terminals`` says which runs a browser waits to drive (``terminal.Terminals.waiting``), and the guard's
     policy is read through ``cache`` (``evo_agents.hub.cache``) when there is one."""
     reported = list(dict.fromkeys(body.runs))
     runtimes, checkouts = body.stored()
@@ -216,10 +219,17 @@ async def record_heartbeat(
                 kg_sync=_kg_sync(body),
                 browser=_browser(body),
                 health=null() if health is None else health,
+                machine=func.coalesce(body.machine, w.c.machine),
             )
             .where(w.c.id == worker_id)
             .returning(
-                w.c.slots, w.c.name, worker_placement.all_labels(w).label("labels"), w.c.plugins, w.c.version_locked
+                w.c.slots,
+                w.c.name,
+                worker_placement.all_labels(w).label("labels"),
+                w.c.plugins,
+                w.c.version_locked,
+                machines.key(w).label("machine"),
+                w.c.owner_id.label("machine_owner"),
             )
         )
         wp, projects = tables.worker_projects, tables.projects
@@ -230,6 +240,7 @@ async def record_heartbeat(
             .order_by(projects.c.name)
         )
         fields = dict(held.one()._mapping)
+        machine, owner_id = fields.pop("machine"), fields.pop("machine_owner")
         fields["labels"] = list(dict.fromkeys(fields["labels"]))  # its own, then its pool's (worker_pools)
         served_names = list((await conn.execute(served)).scalars())
         settings = WorkerSettings(
@@ -254,6 +265,10 @@ async def record_heartbeat(
         if known:
             still_open = _per_run(decisions.c.run_id, decisions.c.run_id.in_(known), decisions.c.state == "open")
             open_decisions = {row.run_id: row.rows for row in await conn.execute(still_open)}
+        # last, so the row of the machine's minute, which its other daemons add to too, is locked until commit only
+        await _optional(
+            conn, "sample", worker_id, lambda: machine_samples.record(conn, machine, owner_id, worker_id, health), None
+        )
     controls = []
     for run_id in reported:
         if run_id in extended:

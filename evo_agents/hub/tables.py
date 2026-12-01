@@ -422,6 +422,8 @@ Index(
 # Workers and runs (0009, 0010, 0011, 0012, 0014, 0017)
 
 workers, worker_projects, worker_pairings, hub_nightly = tables_workers.worker_tables(metadata)  # 0009 to 0119
+machine_samples = tables_workers.machine_samples_table(metadata)  # 0278
+machine_stops = tables_workers.machine_stops_table(metadata)  # 0279
 worker_pools, worker_pool_projects, worker_join_tokens = tables_pools.pool_tables(metadata, workers)  # 0148
 
 runs = Table(

@@ -43,6 +43,7 @@ function worker(overrides: Partial<Worker> = {}): Worker {
     owner: "octo",
     status: "online",
     hostname: "lab-ws-01.local",
+    machine: "lab-ws-01.local",
     os: "Linux",
     arch: "x86_64",
     agent_version: "0.22.0",

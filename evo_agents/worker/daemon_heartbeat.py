@@ -172,6 +172,9 @@ class Heartbeat:
         found = getattr(daemon, "health", None)
         if found is not None:  # the free disk of its worktrees and each runtime's login (hub-steward)
             body["health"] = found
+        machine = getattr(daemon, "machine", None)
+        if machine:  # ``m-`` and 16 hex of a hash, never the machine's id (plan worker-machine-health)
+            body["machine"] = machine
         browser = daemon.browser
         if browser.report is not None:
             body["browser"] = browser.report  # its Chromium, and how many browsers it holds at once (0119)

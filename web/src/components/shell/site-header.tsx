@@ -131,6 +131,10 @@ function useCrumbs(): Crumb[] {
     const pools = { label: t("pools"), href: parts[2] ? "/workers/pools" : undefined };
     return [{ label: t(hub.label), href: hub.href }, pools, ...(parts[2] ? [{ label: itemLabel(parts[2]) }] : [])];
   }
+  // A machine lives under Workers: Workers, then the machine by its hostname once its page has read it.
+  if (hub && parts[0] === "workers" && parts[1] === "machines" && parts[2]) {
+    return [{ label: t(hub.label), href: hub.href }, { label: named ?? itemLabel(parts[2]) }];
+  }
   if (hub && parts.length > 1) {
     // A plugin of the market, /market/{source}/{plugin}, goes by its id rather than its market's number.
     const item = parts[0] === "market" && parts[2] ? parts[2] : parts[1];

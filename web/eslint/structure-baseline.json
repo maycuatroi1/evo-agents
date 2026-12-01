@@ -76,19 +76,10 @@
       "src/components/runs/queries.ts"
     ],
     "src/components/home/fleet-card.tsx": [
-      "src/components/workers/heartbeat-strip.tsx",
-      "src/components/workers/model.ts",
       "src/components/workers/queries.ts"
     ],
     "src/components/home/home-page.tsx": [
       "src/components/inbox/decision-sheet.tsx"
-    ],
-    "src/components/home/model.test.ts": [
-      "src/components/workers/queries.ts"
-    ],
-    "src/components/home/model.ts": [
-      "src/components/workers/model.ts",
-      "src/components/workers/queries.ts"
     ],
     "src/components/home/needs-you.tsx": [
       "src/components/inbox/decision-sheet.tsx",
@@ -327,7 +318,6 @@
     "src/components/shell/nav-counts.ts": [
       "src/components/inbox/queries.ts",
       "src/components/runs/queries.ts",
-      "src/components/workers/model.ts",
       "src/components/workers/queries.ts"
     ],
     "src/components/shell/page-header.test.tsx": [
@@ -345,9 +335,6 @@
     ],
     "src/components/workers/confirm-by-name.tsx": [
       "src/components/admin/notice.tsx"
-    ],
-    "src/components/workers/heartbeat-strip.tsx": [
-      "src/components/kg/use-now.ts"
     ],
     "src/components/workers/hooks.ts": [
       "src/components/admin/notice.tsx"
