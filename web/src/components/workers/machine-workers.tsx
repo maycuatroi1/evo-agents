@@ -18,9 +18,12 @@ import { UpdateBadge } from "./update-badge";
 /** How many workers an expanded row lists before "Show all N workers". */
 export const INNER_WORKERS = 5;
 
-/** The Workers view searching for a machine's hostname: every worker on it. */
-export function machineWorkersHref(machine: Pick<Machine, "hostname">): Route {
-  return `${WORKERS_HREF}?${new URLSearchParams({ view: "workers", q: machine.hostname })}` as Route;
+/**
+ * The Workers view searching for a machine's key: every live worker on it. The key, not the hostname, so "gpu1" does
+ * not also list the workers of "gpu10" (a worker without a machine key has its hostname as the key).
+ */
+export function machineWorkersHref(machine: Pick<Machine, "key">): Route {
+  return `${WORKERS_HREF}?${new URLSearchParams({ view: "workers", q: machine.key })}` as Route;
 }
 
 /**

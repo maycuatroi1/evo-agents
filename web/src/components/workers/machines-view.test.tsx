@@ -2,14 +2,30 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { createApiClient } from "@/lib/api/client";
 import { machine, machines, machineWorker } from "@/test/fixtures/machines";
 import { renderVi } from "@/test/render";
 
 import type { Machines, Worker } from "./queries";
 
 const search = vi.hoisted(() => ({ value: "" }));
+const hub = vi.hoisted(() => ({ me: { login: "octo", admin: false }, workers: [] as unknown[], machines: null as unknown }));
+
+vi.mock("@/lib/api/browser", () => ({
+  browserApi: () =>
+    createApiClient({
+      baseUrl: "http://hub.test",
+      fetch: async (request) => {
+        const path = new URL(request.url).pathname;
+        if (path === "/v1/auth/whoami") return Response.json({ ...hub.me, token: {}, grants: [] });
+        if (path === "/v1/workers") return Response.json(hub.workers);
+        if (path === "/v1/machines") return Response.json(hub.machines);
+        return Response.json({ detail: "not here" }, { status: 404 });
+      },
+    }),
+}));
 
 vi.mock("next/navigation", () => ({
   usePathname: () => "/workers",
@@ -18,6 +34,12 @@ vi.mock("next/navigation", () => ({
 }));
 
 const { MachinesView } = await import("./machines-view");
+const { WorkersPage } = await import("./workers-page");
+
+beforeEach(() => {
+  search.value = "";
+  hub.me = { login: "octo", admin: false };
+});
 
 function show(data: Machines, workers: Worker[] = []) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
@@ -59,12 +81,48 @@ describe("machines view: the page", () => {
     expect(within(full).getByTestId("meter-tick")).toBeInTheDocument();
   });
 
-  it("puts Needs you on top with the one thing to do for each machine", () => {
+  it("puts Needs you on top with the one thing to do for each machine", async () => {
     show(machines([FULL, GONE, QUIET]), [machineWorker({ id: 3, name: "lumen-03", hostname: "lumen-03", machine: "m-gone", status: "offline" })]);
     const needs = screen.getByTestId("needs-you");
     expect(within(needs).getByTestId("needs-you-count")).toHaveTextContent("2");
     expect(within(needs).getByTestId("need-cleanup")).toHaveTextContent("Chép lệnh dọn dẹp");
-    expect(within(needs).getByTestId("need-revoke")).toHaveTextContent("Thu hồi");
+    expect(await within(needs).findByTestId("need-revoke")).toHaveTextContent("Thu hồi");
+  });
+
+  it("offers Revoke only on the visitor's own workers, and Open machine on a machine only shared with them", async () => {
+    const theirs = machineWorker({ id: 4, name: "lumen-03", hostname: "lumen-03", machine: "m-gone", status: "offline", owner: "ana", shared: true });
+    const user = show(machines([GONE]), [theirs, machineWorker({ id: 5, name: "lumen-03-b", hostname: "lumen-03", machine: "m-gone", status: "offline" })]);
+    const needs = screen.getByTestId("needs-you");
+    await user.click(await within(needs).findByTestId("need-revoke"));
+    // Only the visitor's own worker is counted and revoked; the hub would answer 404 for ana's.
+    expect(within(screen.getByTestId("revoke-machine-dialog")).getByText(/^1 worker/)).toBeInTheDocument();
+  });
+
+  it("gives a machine whose workers are all someone else's Open machine instead of Revoke", async () => {
+    const theirs = machineWorker({ id: 4, name: "lumen-03", hostname: "lumen-03", machine: "m-gone", status: "offline", owner: "ana", shared: true });
+    show(machines([GONE]), [theirs]);
+    const needs = screen.getByTestId("needs-you");
+    expect(await within(needs).findByRole("link", { name: "Mở máy" })).toHaveAttribute("href", expect.stringContaining("m-gone"));
+    expect(within(needs).queryByTestId("need-revoke")).toBeNull();
+  });
+
+  it("gives a hub admin Revoke on another member's machine", async () => {
+    hub.me = { login: "root", admin: true };
+    show(machines([GONE]), [machineWorker({ id: 4, name: "lumen-03", hostname: "lumen-03", machine: "m-gone", status: "offline", owner: "ana" })]);
+    expect(await within(screen.getByTestId("needs-you")).findByTestId("need-revoke")).toBeEnabled();
+  });
+
+  it("shows the empty state with Show revoked, not an empty Machines view, when every worker is revoked", async () => {
+    hub.workers = [machineWorker({ id: 6, status: "revoked" })];
+    hub.machines = machines([]);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    renderVi(
+      <QueryClientProvider client={client}>
+        <WorkersPage initialError={null} />
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByTestId("workers-empty-register")).toBeInTheDocument();
+    expect(screen.queryByTestId("machines-table")).toBeNull();
   });
 
   it("shows no Needs you card while every machine is fine, and four figures in the strip", () => {

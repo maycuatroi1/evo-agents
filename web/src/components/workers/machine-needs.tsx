@@ -1,5 +1,6 @@
 "use client";
 
+import { useQuery } from "@tanstack/react-query";
 import { Copy, Power, RefreshCwOff } from "lucide-react";
 import Link from "next/link";
 import { useFormatter, useTranslations } from "next-intl";
@@ -12,7 +13,9 @@ import { daysSince, MACHINE_LOOKS } from "@/components/status/machine-status";
 import { TONE_TEXT } from "@/components/status/status-badge";
 import { Button } from "@/components/ui/button";
 import { useNow } from "@/hooks/use-now";
-import { CLEANUP_COMMAND, diskMeter, memoryMeter, type NeedItem } from "@/lib/machines";
+import { browserApi } from "@/lib/api/browser";
+import { CLEANUP_COMMAND, diskMeter, memoryMeter, type NeedItem, revocableWorkers } from "@/lib/machines";
+import { whoamiQuery } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 
 import { ConfirmByName } from "./confirm-by-name";
@@ -39,7 +42,7 @@ function CleanupButton({ machine }: { machine: Machine }) {
   );
 }
 
-/** Revokes every worker of a machine silent for 7 days, once its hostname is typed out. */
+/** Revokes the workers of a machine silent for 7 days that the visitor may revoke, once its hostname is typed out. */
 function RevokeButton({ machine, workers }: { machine: Machine; workers: Worker[] }) {
   const t = useTranslations("workers.machines.needs");
   const failure = useWorkerFailure();
@@ -114,6 +117,9 @@ function NeedRow({ icon, tone, head, line, action, testId }: { icon: ReactNode; 
 
 function MachineNeed({ item, workers }: { item: MachineNeedItem; workers: Worker[] }) {
   const t = useTranslations("workers.machines.needs");
+  const { data: me } = useQuery(whoamiQuery(browserApi));
+  // The hub revokes a worker for its owner or a hub admin only; a machine shared with the visitor gets Open machine.
+  const revocable = revocableWorkers(workers, me ?? null);
   const format = useFormatter();
   const gb = useGb();
   const now = useNow(item.state === "offline_long");
@@ -158,8 +164,8 @@ function MachineNeed({ item, workers }: { item: MachineNeedItem; workers: Worker
   const action =
     item.action === "cleanup" ? (
       <CleanupButton machine={machine} />
-    ) : item.action === "revoke" ? (
-      <RevokeButton machine={machine} workers={workers} />
+    ) : item.action === "revoke" && revocable.length > 0 ? (
+      <RevokeButton machine={machine} workers={revocable} />
     ) : (
       <Button asChild variant="outline" size="sm">
         <Link href={machineHref(machine.key)}>{t("openMachine")}</Link>
