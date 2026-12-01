@@ -49,7 +49,7 @@ from evo_agents.hub.server.security import MACHINE, Principal
 from evo_agents.kg import health as graph_health
 from evo_agents.kg.views import review as kg_review
 
-log = logging.getLogger("evo_agents.hub.server.kg_health")  # the name its log lines had before the layers
+log = logging.getLogger(__name__)
 
 
 def _now(now: datetime | None) -> datetime:

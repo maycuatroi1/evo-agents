@@ -49,7 +49,7 @@ from evo_agents.hub.server.kg.service import init as service
 from evo_agents.hub.server.kg.service.init import queue_repoless as queue_repoless  # kg_answers and kg_entity_map_run's
 from evo_agents.hub.server.security import CurrentUser
 
-log = logging.getLogger("evo_agents.hub.server.kg_init")  # the name its log lines had before the layers
+log = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/v1/kg", tags=["kg"], responses={401: {"model": ErrorBody}})
 admin_router = APIRouter(

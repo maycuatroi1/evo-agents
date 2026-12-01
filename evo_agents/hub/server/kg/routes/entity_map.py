@@ -34,7 +34,7 @@ from evo_agents.hub.server.kg.service.graph import writer_access
 from evo_agents.hub.server.security import CurrentUser
 from evo_agents.kg import entity_map
 
-log = logging.getLogger("evo_agents.hub.server.kg_entity_map")  # the name its log lines had before the layers
+log = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/v1/kg", tags=["kg"], responses={401: {"model": ErrorBody}, 404: {"model": ErrorBody}})
 UNAVAILABLE = "the blob store did not answer; try again shortly"

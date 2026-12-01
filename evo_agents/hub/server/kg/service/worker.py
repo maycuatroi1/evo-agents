@@ -14,7 +14,7 @@ from evo_agents.hub.server.projects import project_access
 from evo_agents.hub.server.runs.service.claims import worker_of
 from evo_agents.hub.server.runs.service.kg_duties import duty_refusal
 
-log = logging.getLogger("evo_agents.hub.server.kg_worker")
+log = logging.getLogger(__name__)
 
 
 async def on_duty(engine: AsyncEngine, user, project: str) -> None:

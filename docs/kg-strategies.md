@@ -200,7 +200,7 @@ the hub states the entities of the items it reads at once, with no nightly run o
 (`jobs: 4`).
 
 **The key.** On a machine, the build reads `OPENROUTER_API_KEY` from the environment. On the hub, the build opens it
-from a member's secret (`evo_agents.hub.server.kg_entity_key`): a live env secret whose variable is
+from a member's secret (`evo_agents.hub.server.kg.repository.entity_key`): a live env secret whose variable is
 `OPENROUTER_API_KEY`, or a provider account whose base URL is on `openrouter.ai`, either bound to the project for any
 worker or owned by the member who created the project, so a project made from an upload uses its creator's key. The
 key stays in the build's memory: it is never put in the worker's environment, a log line, a blob, the coverage (which

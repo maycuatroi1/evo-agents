@@ -23,7 +23,7 @@ from evo_agents.hub.server.projects import ProjectAccess, project_access
 from evo_agents.kg.graph_scope import DEFAULT_GRAPH, GraphScope
 from evo_agents.kg.pacing import pacing
 
-log = logging.getLogger("evo_agents.hub.server.kg_web")
+log = logging.getLogger(__name__)
 
 
 def require_reader(access: ProjectAccess) -> None:

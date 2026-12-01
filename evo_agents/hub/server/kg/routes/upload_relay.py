@@ -32,7 +32,7 @@ from evo_agents.hub.server.kg.routes.uploads import REFUSALS, UploadId
 from evo_agents.hub.server.kg.service import upload_relay as service
 from evo_agents.hub.server.security import CurrentUser
 
-log = logging.getLogger("evo_agents.hub.server.kg_upload_relay")  # the name its log lines had before the layers
+log = logging.getLogger(__name__)
 
 PartNumber = Annotated[int, PathParam(ge=1, le=MAX_PARTS, description="the part, numbered from 1")]
 BODY = {

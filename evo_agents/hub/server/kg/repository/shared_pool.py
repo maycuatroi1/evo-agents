@@ -30,7 +30,7 @@ from evo_agents.hub import tables
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.runs.models.placement import POOL_KEY, normalized
 
-log = logging.getLogger("evo_agents.hub.server.kg_shared_pool")  # the name its log lines had before the layers
+log = logging.getLogger(__name__)
 
 KINDS = ("review",)  # the kinds of a KG run: a review with no repo (lens kg_questions or kg_init)
 

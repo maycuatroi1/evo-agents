@@ -4,7 +4,7 @@ import { csrfHeaders } from "@/lib/api/csrf";
 import type { NamedGraphUpdate } from "./types";
 
 /**
- * The named graphs of a project (`evo_agents.hub.server.kg_graphs`, docs/kg.md, Named graphs): a name and a set of
+ * The named graphs of a project (`evo_agents.hub.server.kg.routes.graphs`, docs/kg.md, Named graphs): a name and a set of
  * the project's sources. The explorer's picker narrows its search to one with `?graph=`; `default` is every source
  * and is never in the URL. A writer creates, renames, gives or strips sources and deletes them here.
  */

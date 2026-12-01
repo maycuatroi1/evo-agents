@@ -26,7 +26,7 @@ the grant's ceiling and audience, not deprecated by a decision), the filter of e
 only when its edge and its document are seen; a relation only when it and both its entities are; a citation of a
 relation only when its document is; a code link only when its edge and its code node are, and a code node's link
 only when the file it is in, or for a Directory the item its source read, is. Nothing above the reader's ceiling is
-counted, named or quoted. The view of a build is computed once per artifact and reader (``kg_map.ViewCache``).
+counted, named or quoted. The view of a build is computed once per artifact and reader (``kg.views.map.ViewCache``).
 """
 
 from __future__ import annotations

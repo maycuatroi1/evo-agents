@@ -1,7 +1,7 @@
 # Prose read as LightRAG reads it, its entities read by the build itself (docs/kg-strategies.md, "entity-graph-api").
 # What entity-graph does, but the entities step calls an OpenAI-compatible endpoint (OpenRouter) from the build, on the
 # hub too, with no run of an agent pool: the build reads the key from OPENROUTER_API_KEY, which the hub's build opens
-# from a member's secret (evo_agents.hub.server.kg_entity_key) and never writes down. The text leaves for OpenRouter,
+# from a member's secret (evo_agents.hub.server.kg.repository.entity_key) and never writes down. The text leaves for OpenRouter,
 # so the project's policy must declare the llm-backend sink `llm` (a project made from an upload has it); an item whose
 # label that sink does not clear is not sent, and without the sink every item is refused with a reason.
 # Model and ceilings are multi-hop-api's: claude-haiku-5.5 at OpenRouter's price of 2026-11-05. Its reasoning is off:

@@ -3,7 +3,7 @@ say agents got from the graph (``retrieval``), how long the graph lags the defau
 metrics ``evo_agents.hub.ledger`` reads (METRICS) from the night's figures (``kg_health``), among them the open items
 of each rule of the review queue (``kg_review_<rule>``, ``evo_agents.kg.views.review``). What a build covers and its
 files against the default branch are computed on the files alone, in ``evo_agents.kg.health``; ``evo_agents.hub
-.server.kg_health`` measures the graph with both. Pure functions over JSON values, no database.
+.server.kg.service.health`` measures the graph with both. Pure functions over JSON values, no database.
 """
 
 from __future__ import annotations

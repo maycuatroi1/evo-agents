@@ -16,7 +16,7 @@ from evo_agents.hub.server.kg.models.pipeline import MAX_EARLIER_INITS, MAX_REQU
 from evo_agents.hub.server.kg.repository import pipeline as repository
 from evo_agents.hub.server.projects import project_access
 
-log = logging.getLogger("evo_agents.hub.server.kg_pipeline")
+log = logging.getLogger(__name__)
 
 
 async def _build(conn: AsyncConnection, build_id: int | None, project_id: int) -> dict | None:

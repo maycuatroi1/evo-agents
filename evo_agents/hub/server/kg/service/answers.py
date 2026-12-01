@@ -30,7 +30,7 @@ from evo_agents.hub.server.kg.repository import answers as repository
 from evo_agents.hub.server.projects import project_access
 from evo_agents.hub.server.security import Principal, holds
 
-log = logging.getLogger("evo_agents.hub.server.kg_answers")  # the name its log lines had before the layers
+log = logging.getLogger(__name__)
 
 AskerOf = Callable[[AsyncConnection, Any], Awaitable["tuple[int, str] | None"]]  # kg_init.asker_of
 QueueRepoless = Callable[..., Awaitable["tuple[int, dict] | None"]]  # kg_init.queue_repoless

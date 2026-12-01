@@ -17,7 +17,7 @@ each, oldest first:
 The report: ``files`` read, ``skipped`` entries by reason, ``assets`` (files kept by path and size only) by reason,
 ``items`` (their count and the size of the stored file) and ``paths``, the first ``archive.MAX_NOTED`` entries
 skipped or kept as assets with their reason. The paths are shown only to members whose grant sees the upload's label
-(``server.kg_uploads``); the log holds upload ids, counts and reasons only, never a path or a file's text.
+(``server.kg.routes.uploads``); the log holds upload ids, counts and reasons only, never a path or a file's text.
 
 The blob store not answering leaves an upload in ``extracting`` for the next pass; any other error fails it.
 """

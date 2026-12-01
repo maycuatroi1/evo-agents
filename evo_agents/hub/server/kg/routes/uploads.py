@@ -50,7 +50,7 @@ from evo_agents.hub.server.kg.service.uploads import part_size as part_size
 from evo_agents.hub.server.kg.service.uploads import part_sizes as part_sizes
 from evo_agents.hub.server.security import CurrentUser
 
-log = logging.getLogger("evo_agents.hub.server.kg_uploads")  # the name its log lines had before the layers
+log = logging.getLogger(__name__)
 
 REFUSALS = {code: {"model": ErrorBody} for code in (403, 404, 409, 413, 422, 503)}
 

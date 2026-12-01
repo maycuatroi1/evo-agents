@@ -50,7 +50,7 @@ from evo_agents.kg import entities, init_run
 from evo_agents.kg import settings as tuning
 from evo_agents.kg import strategy as kg_strategy
 
-log = logging.getLogger("evo_agents.hub.server.kg_init")  # the name its log lines had before the layers
+log = logging.getLogger(__name__)
 
 
 # Measuring

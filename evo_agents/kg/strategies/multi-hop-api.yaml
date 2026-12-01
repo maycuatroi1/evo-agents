@@ -1,7 +1,7 @@
 # Prose whose answers join facts from more than one passage, its entities read by the build itself (docs/kg-strategies.md,
 # "multi-hop-api"). What multi-hop does, but the entities step calls an OpenAI-compatible endpoint (OpenRouter) from the
 # build, on the hub too, with no run of an agent pool: the build reads the key from OPENROUTER_API_KEY, which the hub's
-# build opens from a member's secret (evo_agents.hub.server.kg_entity_key) and never writes down. The text leaves for
+# build opens from a member's secret (evo_agents.hub.server.kg.repository.entity_key) and never writes down. The text leaves for
 # OpenRouter, so the project's policy must declare the llm-backend sink `llm` (a project made from an upload has it);
 # an item whose label that sink does not clear is not sent, and without the sink every item is refused with a reason.
 # Model: claude-haiku-5.5, the model multi-hop asks through Claude Code, at OpenRouter's price of 2026-11-05 (USD 0.10
