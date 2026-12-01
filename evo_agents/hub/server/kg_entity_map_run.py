@@ -6,7 +6,7 @@
   it read (``revs``), writes its prompt (counts and classes only) and queues a review run with lens kg_entity_map on
   the project's default agent pool under the charter's review cost cap (``kg_init.queue_repoless``). One that no node
   could take in ``QUEUE_WAIT`` fails. A run ``running`` ends when its review run does: done when the run posted a map
-  (POST /v1/kg/{project}/entity-map counts them, ``kg_entity_map_db.posted``), failed otherwise.
+  (POST /v1/kg/{project}/entity-map counts them, ``kg_entity_map_db.STORE.posted``), failed otherwise.
 - POST /v1/kg/{project}/entity-map/run (``evo-agents hub kg entity-map --run``): a writer asks for a run now; 201 with
   the new run, 200 with the run in flight. GET /v1/kg/{project}/entity-map/runs lists the runs.
 - GET /v1/kg/{project}/entity-map/outline and .../changed: what the agent reads before it maps

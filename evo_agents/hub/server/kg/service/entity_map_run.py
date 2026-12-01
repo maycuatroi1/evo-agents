@@ -64,7 +64,7 @@ async def _queue_agent(conn: AsyncConnection, ctx, who: tuple[int, str], body: d
     if queued is None:
         return None
     run_id, caps = queued
-    body["prompt"] = model.prompt(
+    body["prompt"] = kg_entity_map_db.ENTITY_MAP.prompt(
         project=ctx.project,
         run_id=ctx.id,
         sink=str(body.get("sink") or AGENT_SINK),
@@ -100,7 +100,7 @@ async def _queued(engine: AsyncEngine, ctx, blobs, data_dir, now: datetime, coun
     async with UnitOfWork(engine) as conn:
         latest = await repo.latest_build(conn, ctx.project_id)
         who = await kg_init.asker_of(conn, ctx)
-        before = await kg_entity_map_db.last_revs(conn, ctx.project_id)
+        before = await kg_entity_map_db.STORE.last_revs(conn, ctx.project_id)
     if latest is None:
         raise MapFailed("the project has no successful build to map")
     if who is None:
@@ -187,7 +187,7 @@ async def start(conn: AsyncConnection, user: Principal, project: str) -> tuple[E
     HTTPException 409 when the latest build is not of strategy entity-graph-agent."""
     access = await project_access(conn, user, project)
     writer(access, "asking for an entity map run of")
-    found = await kg_entity_map_db.active_of(conn, access.project_id)
+    found = await kg_entity_map_db.STORE.active_of(conn, access.project_id)
     if found is not None:
         return shown(found, access.name), False
     latest = await repo.latest_build(conn, access.project_id)
@@ -198,7 +198,7 @@ async def start(conn: AsyncConnection, user: Principal, project: str) -> tuple[E
             f"the latest build of project {access.name} is not of strategy entity-graph-agent: an entity map is read "
             "by that strategy alone; nothing was started",
         )
-    row, made = await kg_entity_map_db.create(
+    row, made = await kg_entity_map_db.STORE.create(
         conn,
         access.project_id,
         "manual",
@@ -250,7 +250,7 @@ async def read_graph(state, user: Principal, project: str, read) -> dict:
         member(access)
         graphs = await built_graphs(conn, access.project_id, GRAPHS_TRIED)
         audience = await reader_audience(conn, user) if graphs else frozenset()
-        before = await kg_entity_map_db.last_revs(conn, access.project_id)
+        before = await kg_entity_map_db.STORE.last_revs(conn, access.project_id)
     if not graphs:
         raise HTTPException(409, f"project {project} has no knowledge graph on the hub yet: build it first")
     sink = kg_run_access.sink(user, AGENT_SINK)

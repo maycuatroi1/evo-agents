@@ -35,7 +35,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 
 from evo_agents.hub.handoff import commits_of
-from evo_agents.hub.plans import step_key
+from evo_agents.hub.kg.eval.questions import Answers, PlanQuestions
 from evo_agents.kg.evaluate import (
     ALL_TYPES,
     DEFAULT_LIMIT,
@@ -143,13 +143,6 @@ class GraphCommits:
         return [path for path in wanted if f"{repo}:file:{path}" in held]
 
 
-def _step_repo(body: dict, step: dict) -> str | None:
-    if isinstance(step.get("repo"), str) and step["repo"]:
-        return step["repo"]
-    repos = [r.get("repo") for r in body.get("repos") or [] if isinstance(r, dict)]
-    return repos[0] if len(repos) == 1 and isinstance(repos[0], str) else None
-
-
 def evidence_branch(evidence: str) -> str | None:
     """The branch ``evidence`` says its commits are on (``repo@sha on feat/x``), if it names one."""
     found = BRANCH.search(evidence)
@@ -192,34 +185,33 @@ def step_answers(commits: GraphCommits, evidence: str, repo: str) -> tuple[list[
     return found, (FROM_EVIDENCE if found else None), named
 
 
-def step_question(
-    project: str, plan_id: str, body: dict, index: int, commits: GraphCommits
-) -> tuple[Question | None, Skipped | str | None]:
-    """The question step ``index`` of a plan gives and where its answers came from, or None and why it gives none
-    (None, None: not done, or neither a commit nor a pull request in its evidence)."""
-    step = body["steps"][index]
-    if not isinstance(step, dict) or step.get("status") != "done":
-        return None, None
-    evidence = str(step.get("evidence") or "")
-    shas = commits_of(evidence)
-    if not shas and not evidence_pulls(evidence):
-        return None, None
-    name = f"{plan_id}#{step_key(step, index)}"
-    repo = _step_repo(body, step)
-    if repo is None:
-        return None, Skipped(name, NO_REPO, "no repo named")
-    files, source, named = step_answers(commits, evidence, repo)
-    if not files:
+class CommitFiles:
+    """The answers of a step from the graph the hub built (``step_answers``): a step asks when its evidence names
+    commits or a pull request; a question is a ``Question``, a reason to skip one a ``Skipped``."""
+
+    def __init__(self, commits: GraphCommits) -> None:
+        self.commits = commits
+
+    def asks(self, evidence: str) -> bool:
+        return bool(commits_of(evidence) or evidence_pulls(evidence))
+
+    def answers(self, name: str, repo: str | None, evidence: str) -> Answers | Skipped:
+        if repo is None:
+            return Skipped(name, NO_REPO, "no repo named")
+        files, source, named = step_answers(self.commits, evidence, repo)
+        if files:
+            return Answers(files, source)
         if not named:
+            shas = commits_of(evidence)
             what = f"none of its {len(shas)} commit(s) is in the graph of {repo}" if shas else "no commit"
-            why = f"{what}, and no pull request or path of its evidence gives a file"
-            return None, Skipped(name, NOT_IN_GRAPH, why)
-        return None, Skipped(name, NO_FILE, f"its commits change no file of the graph of {repo}")
-    text = " ".join(str(step.get("title") or "").split())
-    if not text:
-        return None, Skipped(name, NO_TITLE, "no title")
-    question = Question(name, text, PLAN_STEP_TYPE, project, repo, tuple((repo, path) for path in files))
-    return question, source
+            return Skipped(name, NOT_IN_GRAPH, f"{what}, and no pull request or path of its evidence gives a file")
+        return Skipped(name, NO_FILE, f"its commits change no file of the graph of {repo}")
+
+    def untitled(self, name: str, text: str) -> Skipped:
+        return Skipped(name, NO_TITLE, f"no {text}")
+
+    def question(self, project: str, name: str, repo: str, text: str, found: Answers) -> Question:
+        return Question(name, text, PLAN_STEP_TYPE, project, repo, tuple((repo, path) for path in found.files))
 
 
 def plan_questions(
@@ -232,10 +224,9 @@ def plan_questions(
     skipped: list[Skipped] = []
     sources: Counter = Counter()
     held = set(leave_out)
+    asked = PlanQuestions(CommitFiles(commits))
     for plan_id, body in plans:
-        steps = body.get("steps") if isinstance(body, dict) and isinstance(body.get("steps"), list) else []
-        for index in range(len(steps)):
-            question, why = step_question(project, plan_id, body, index, commits)
+        for question, why in asked.of_plan(project, plan_id, body):
             if question is not None and question.id not in held:
                 questions.append(question)
                 sources[why] += 1

@@ -217,7 +217,7 @@ def prompt_of(world, run_id: int) -> str:
 def on_build(world, build: int, coverage: dict):
     async def call():
         async with world.client.app.state.engine.begin() as conn:
-            return await kg_entity_map_db.on_build(conn, project_id(world.db), build, coverage)
+            return await kg_entity_map_db.ENTITY_MAP.on_build(conn, project_id(world.db), build, coverage)
 
     return world.client.portal.call(call)
 
@@ -274,7 +274,7 @@ def test_the_run_ends_done_when_its_review_run_posted_a_map_and_failed_otherwise
 
     async def post():
         async with review.client.app.state.engine.begin() as conn:
-            return await kg_entity_map_db.posted(conn, agent_run)
+            return await kg_entity_map_db.STORE.posted(conn, agent_run)
 
     assert review.client.portal.call(post) == run_id
     set_run(db, agent_run, state="cancelled", finished_at=func.now())  # the map counts, not how the run ended
