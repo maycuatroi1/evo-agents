@@ -539,7 +539,7 @@ def test_a_load_collects_and_freezes_as_it_goes_so_no_collection_walks_the_whole
         walked.append(len(gc.get_objects()))  # the objects a full collection walks: all but the frozen ones
         return collect(*args)
 
-    monkeypatch.setattr(gc, "collect", counted)
+    monkeypatch.setattr(kg_snapshots.gc, "collect", counted)
     made = 6 * kg_snapshots.SETTLE
 
     def build():
@@ -636,7 +636,7 @@ def test_a_plugin_read_of_a_project_not_in_memory_waits_for_no_load(hub, tmp_pat
         await pool.open()
         engine = pooled_engine(pool)
         coordinator = kg_snapshots.SnapshotCoordinator(engine)
-        monkeypatch.setattr(kg_snapshots.SnapshotCoordinator, "api", coordinator)
+        monkeypatch.setattr(kg_snapshots, "serving", coordinator)
 
         async def plugin_read():
             async with engine.begin() as conn:
