@@ -41,6 +41,10 @@ and reads the answers a run of the project's agent pool posted (kind kg-entity-a
 (``evo_agents.hub.kg.build.entity_relay``).
 
 The cache can be deleted at any time: the next build fetches everything again and gets the same content hash.
+
+The job (``run_build``) reads a build's inputs in one transaction (``BuildInputs``) and runs ``HubBuild``: ``in_cache``
+builds, then the passes over the rows (``ROW_PASSES``, ``evo_agents.hub.kg.build.passes``), and ``record`` keeps the
+graph and starts what follows a build (``AFTER_BUILD``).
 """
 
 from __future__ import annotations
@@ -66,13 +70,11 @@ from evo_agents.hub import blob_gc, tables
 from evo_agents.hub.kg.build import asked as kg_asked
 from evo_agents.hub.kg.store import branches as kg_branches
 from evo_agents.hub.kg.store.branches import BranchStore
-from evo_agents.hub.kg.runs import entity_map_db as kg_entity_map_db
 from evo_agents.hub.kg.build import entity_maps as kg_entity_maps
 from evo_agents.hub.kg.build import entity_relay as kg_entity_relay
-from evo_agents.hub.kg.runs import eval_starter as kg_eval_starter
+from evo_agents.hub.kg.build.passes import ROW_PASSES, Kept, Passed, after_build
 from evo_agents.hub.kg.store import rows as kg_graph_rows
 from evo_agents.hub.kg.store.rows import GraphStore
-from evo_agents.hub.kg.runs import init_db as kg_init_db
 from evo_agents.hub.kg.store import semantic as kg_semantic
 from evo_agents.hub.kg.store import settings as kg_settings
 from evo_agents.hub.kg.sources import plugins as kg_sources
@@ -101,7 +103,6 @@ from evo_agents.kg import health as graph_health
 from evo_agents.kg import strategy as kg_strategy
 from evo_agents.kg.corpus import Corpus
 from evo_agents.kg.project import Project, load_project_at
-from evo_agents.kg.protocol import sha256 as sha256_of
 from evo_agents.kg.snapshot import StoreRows
 
 if TYPE_CHECKING:
@@ -328,103 +329,182 @@ def put_tuning(root: Path, tuning: settings.Tuning) -> None:
         path.unlink(missing_ok=True)
 
 
-def build_in_cache(
-    store: BlobStore,
-    data_dir: Path,
-    name: str,
-    config: dict,
-    ingests: list[Ingest],
-    sources: list | None = None,
-    learned: kg_asked.Learned | None = None,
-    semantic: kg_semantic.semantic.Settings | None = None,
-    tuning: settings.Tuning | None = None,
-    answers: list[str] | None = None,
-    uploads: list[kg_upload_sources.Held] | None = None,
-    keys: dict | None = None,
-    maps: list[str] | None = None,
-    vector_cache: kg_semantic.HubCache | None = None,
-    previous: StoreRows | None = None,
-    whole: Callable[[], StoreRows | None] | None = None,
-) -> Built:
-    """Everything a build does on disk: the config with the plugins' ``sources``, their items and the corpus fetched
-    from the blob store, the graph, whose rows ``record`` keeps in the hub's tables, and what the
-    build covers with the files of each git source, which ``record`` keeps. With ``learned``, the graph gets the
-    asked index of the project's searches (``kg_asked``), and its content hash folds in the index's digest, so a
-    build whose graph is the same but whose index is not is a new graph. With ``semantic`` settings that ask for
-    them, the graph gets the vectors of its rows (``kg_semantic``), embedded only when ``vector_cache``, the project's
-    in the hub's database (seeded once from its vectors.sqlite and graph.sqlite), else a cache of this build only,
-    lacks them, and the content hash folds in their digest and the mode, the same way. With ``tuning``, the project's
-    overrides are put in its settings.json first, so the build reads them as a local one does. ``answers``, the hashes
-    of the project's kg-entity-answers blobs, are the entities step's inbox, and the requests it defers are written
-    for ``record`` to keep (``kg_entity_relay``). ``uploads``: the newest upload read of each upload source, whose
-    items are fetched and held as a plugin's (``kg_upload_sources``). ``keys``: the key of the entities step's url
-    model, in memory (``evo_agents.hub.server.kg_entity_key``). ``maps``: the hashes of the project's kg-entity-map
-    blobs, put where the entity_map step reads them (``kg_entity_maps``). ``previous``: the rows of the graph the hub
-    keeps, which a build of the same corpus state and inputs takes again, and whose clusters a build starts from
-    (``build_graph``), with ``whole`` when they are only its head. Blocking."""
-    give_back()  # what the worker's last build and the tables it wrote still held, before this one
-    uploads = uploads or []
-    sources = (sources or []) + kg_upload_sources.load_all(store, data_dir, uploads, config["knowledge"], name)
-    write_config(data_dir, name, *knowledge_and_ontology(config, sources, tuning))
-    project = worker_project(data_dir, name)
-    drop_forgotten(project, ingests)
-    kg_sources.keep_sources(project, sources)
-    merged = prepare_corpus(store, project, ingests)
-    if tuning is not None:
-        put_tuning(project.root, tuning)
-        semantic = tuning.semantic_settings()
-    kg_entity_maps.write_maps(store, project.root, maps or [])
-    if vector_cache is not None and semantic is not None and semantic.indexes:
-        vector_cache.seed(project.root, semantic.model)  # before the build replaces the graph that holds them
-    inbox = kg_entity_relay.read_answers(store, answers) if answers else {}
-    outbox: list[dict] = []
-    rows, report = build_graph(
-        project, previous=previous, entity_inbox=inbox, entity_outbox=outbox, entity_keys=keys, whole=whole
-    )
-    give_back()  # what the build freed, before the model of its vectors loads on top of its rows
-    requests = kg_entity_relay.write_requests(project.root, outbox) if not report.skipped else None
-    asked = None
-    if learned is not None:
-        rows, asked = kg_asked.put(rows, learned)
-    graph_hash = str(rows.summary["content_hash"])  # the graph's own, without the asked index and the vectors
-    content_hash = graph_hash if asked is None else sha256_of(f"{graph_hash}\n{asked}")
-    vector_coverage = None
-    if semantic is not None:
-        aside = None
-        if semantic.indexes:  # the model loads: what it does not read is held packed under it
-            rows, aside = kg_semantic.set_aside(rows)
-            give_back()
-        rows, vectors = kg_semantic.index(rows, semantic, vector_cache)
-        if aside is not None:
-            rows = kg_semantic.taken_back(rows, aside)
-            del aside
-        if vectors.error:
-            log.warning("kg build without vectors", extra={"project": name, "error": vectors.error})
-        if vectors.digest is not None:
-            content_hash = sha256_of(f"{content_hash}\n{vectors.mode}\n{vectors.digest}")
-        if semantic.indexes:
-            vector_coverage = vectors.coverage(semantic.model)
-    give_back()  # what the build and the model of its vectors took, before the hub's tables take the graph's rows
-    coverage = graph_health.build_coverage(report.coverage, graph_rows.call_reach(rows), skipped=report.skipped)
-    kg_upload_sources.annotate(coverage, uploads)
-    if vector_coverage is not None:
-        coverage["vectors"] = vector_coverage
-    if requests is not None:
-        coverage["entity_requests"] = {"sha256": requests[1], "count": requests[3]}
-    return Built(
-        rows,
-        content_hash,
-        report.nodes,
-        report.edges,
-        len(ingests),
-        merged,
-        report.skipped,
-        coverage,
-        graph_health.source_files(project),
-        requests,
-        tuple(_corpus_items(project)),
-        previous.content_hash if report.skipped and previous is not None else None,
-    )
+@dataclass(frozen=True)
+class BuildInputs:
+    """What a build of project ``project`` reads from the hub before it starts, in one transaction (``read``): its
+    config (``knowledge``, ``ontology``) and the runs pushed for it, what the sources of the core plugins it enables
+    and the hub's own give (``kg_sources``), the asked index learned from its searches (``kg_asked``), its overrides
+    (``kg_settings``), the newest upload read of each upload source (``kg_upload_sources``), the head of the graph the
+    hub keeps (``GraphStore.head``), the hashes of its kg-entity-answers and kg-entity-map blobs (``kg_entity_relay``,
+    ``kg_entity_maps``), and the key of the entities step's url model, in memory (``_entity_key``) with the secret it
+    came from. ``vector_cache`` and ``whole`` read the hub from the thread of the build, on the hub's loop."""
+
+    project_id: int
+    project: str
+    config: dict
+    ingests: list[Ingest]
+    sources: list = dataclasses.field(default_factory=list)
+    learned: kg_asked.Learned | None = None
+    tuning: settings.Tuning | None = None
+    uploads: list[kg_upload_sources.Held] = dataclasses.field(default_factory=list)
+    previous: StoreRows | None = None
+    answers: list[str] = dataclasses.field(default_factory=list)
+    maps: list[str] = dataclasses.field(default_factory=list)
+    keys: dict | None = None
+    key_from: str | None = None
+    vector_cache: kg_semantic.HubCache | None = None
+    whole: Callable[[], StoreRows | None] | None = None
+
+    @property
+    def semantic(self) -> kg_semantic.semantic.Settings | None:
+        """The settings of the graph's vectors: the project's, none without tuning."""
+        return self.tuning.semantic_settings() if self.tuning is not None else None
+
+    @classmethod
+    async def read(
+        cls, context, project_id: int, project: str, config: dict, ingests: list[Ingest]
+    ) -> BuildInputs:
+        """The inputs of a build, read in one transaction; SourceFailure when a source fails. ``context`` is the
+        worker's HubContext: its engine and config, and the finder of the entities step's key."""
+        engine, loop, knowledge = context.engine, asyncio.get_running_loop(), config["knowledge"]
+        async with engine.connect() as conn:
+            sources = await kg_sources.read_sources(conn, engine, context.config, project_id, project, knowledge)
+            learned = await kg_asked.read(conn, project_id, project, knowledge)
+            tuning = await kg_settings.read(conn, project_id)
+            uploads = await kg_upload_sources.latest(conn, project_id)
+            keys, key_from = await _entity_key(conn, context, project_id, tuning)
+            previous = await GraphStore(conn, project_id).head()
+            answers = await kg_entity_relay.answer_hashes(conn, project_id)
+            maps = await kg_entity_maps.map_hashes(conn, project_id)
+        return cls(
+            project_id,
+            project,
+            config,
+            ingests,
+            sources,
+            learned,
+            tuning,
+            uploads,
+            previous,
+            answers,
+            maps,
+            keys,
+            key_from,
+            kg_semantic.HubCache(engine, loop, project_id),
+            whole_graph(engine, loop, project_id),
+        )
+
+
+class HubBuild:
+    """A build of ``project`` from ``inputs``, in the worker's cache under ``data_dir``, fetching from ``store``:
+    ``in_cache`` does all of it on disk, ``record`` keeps what it built in the hub's tables."""
+
+    def __init__(self, store: BlobStore, data_dir: Path, project: str, inputs: BuildInputs) -> None:
+        self.store, self.data_dir, self.project, self.inputs = store, data_dir, project, inputs
+
+    def in_cache(self) -> Built:
+        """Everything a build does on disk: the config with the plugins' and the uploads' sources (``kg_upload_sources``,
+        held as a plugin's), their items and the corpus fetched from the blob store, the graph (``build_graph``), then
+        ROW_PASSES on its rows, in their order, each folding what it adds into the content hash, and what the build
+        covers with the files of each git source, which ``record`` keeps. The project's overrides are put in its
+        settings.json first, so the build reads them as a local one does. The answers are the entities step's inbox,
+        and the requests it defers are written for ``record`` to keep (``kg_entity_relay``); the entity maps are put
+        where the entity_map step reads them (``kg_entity_maps``). Blocking."""
+        give_back()  # what the worker's last build and the tables it wrote still held, before this one
+        store, data_dir, name, inputs = self.store, self.data_dir, self.project, self.inputs
+        config, ingests, uploads, tuning = inputs.config, inputs.ingests, inputs.uploads, inputs.tuning
+        sources = inputs.sources + kg_upload_sources.load_all(store, data_dir, uploads, config["knowledge"], name)
+        write_config(data_dir, name, *knowledge_and_ontology(config, sources, tuning))
+        project = worker_project(data_dir, name)
+        drop_forgotten(project, ingests)
+        kg_sources.keep_sources(project, sources)
+        merged = prepare_corpus(store, project, ingests)
+        if tuning is not None:
+            put_tuning(project.root, tuning)
+        semantic = inputs.semantic
+        kg_entity_maps.write_maps(store, project.root, inputs.maps)
+        if inputs.vector_cache is not None and semantic is not None and semantic.indexes:
+            inputs.vector_cache.seed(project.root, semantic.model)  # before the build replaces the graph that holds them
+        inbox = kg_entity_relay.read_answers(store, inputs.answers) if inputs.answers else {}
+        outbox: list[dict] = []
+        previous = inputs.previous
+        rows, report = build_graph(
+            project,
+            previous=previous,
+            entity_inbox=inbox,
+            entity_outbox=outbox,
+            entity_keys=inputs.keys,
+            whole=inputs.whole,
+        )
+        give_back()  # what the build freed, before the model of its vectors loads on top of its rows
+        requests = kg_entity_relay.write_requests(project.root, outbox) if not report.skipped else None
+        passed = Passed(rows, str(rows.summary["content_hash"]))  # the graph's own hash, before the passes
+        del rows
+        for step in ROW_PASSES:
+            passed = step.apply(passed, inputs)
+        give_back()  # what the build and the model of its vectors took, before the hub's tables take the graph's rows
+        coverage = graph_health.build_coverage(
+            report.coverage, graph_rows.call_reach(passed.rows), skipped=report.skipped
+        )
+        kg_upload_sources.annotate(coverage, uploads)
+        coverage.update(passed.coverage)
+        if requests is not None:
+            coverage["entity_requests"] = {"sha256": requests[1], "count": requests[3]}
+        entities_coverage = coverage.get("entities")
+        if inputs.key_from is not None and isinstance(entities_coverage, dict):
+            entities_coverage["key_from"] = inputs.key_from
+        return Built(
+            passed.rows,
+            passed.content_hash,
+            report.nodes,
+            report.edges,
+            len(ingests),
+            merged,
+            report.skipped,
+            coverage,
+            graph_health.source_files(project),
+            requests,
+            tuple(_corpus_items(project)),
+            previous.content_hash if report.skipped and previous is not None else None,
+        )
+
+    async def record(self, engine, build_id: int, digest: str | None, built: Built) -> None:
+        """Mark build ``build_id`` succeeded with ``built`` and keep its graph in the hub's tables (see the module),
+        with the steps of AFTER_BUILD that run in its transaction; the others run once it committed."""
+        store, project_id = self.store, self.inputs.project_id
+        if built.requests is not None:
+            await asyncio.to_thread(store.put_file, built.requests[1], built.requests[0])
+        async with engine.begin() as conn:
+            await blob_gc.lock_shared(conn)
+            builds = tables.kg_builds
+            await conn.execute(
+                update(builds)
+                .values(
+                    status="succeeded",
+                    config_digest=digest,
+                    runs=built.runs,
+                    content_hash=built.content_hash,
+                    nodes=built.nodes,
+                    edges=built.edges,
+                    error=None,
+                    finished_at=func.now(),
+                    coverage=built.coverage,
+                )
+                .where(builds.c.id == build_id)
+            )
+            if built.requests is not None:
+                path, sha, size, _ = built.requests
+                await kg_entity_relay.hold(
+                    conn, store, project_id, sha, path, size, kg_entity_relay.REQUESTS_KIND, None
+                )
+            await keep_source_files(conn, project_id, build_id, built.files)
+            await keep_graph(conn, project_id, build_id, built)
+            # finished once its graph is written: now() is when the transaction began, before keep_graph read every
+            # row of the tables to write what changed, a minute on a large graph, and a reader is told at commit
+            await conn.execute(update(builds).values(finished_at=func.clock_timestamp()).where(builds.c.id == build_id))
+            await after_build(Kept(engine, conn, project_id, self.project, build_id, built), in_record=True)
+        await fill_run_facts(engine, kg_home_dir(self.data_dir) / self.project / "log", project_id)
+        await after_build(Kept(engine, None, project_id, self.project, build_id, built), in_record=False)
 
 
 def _corpus_items(project: Project) -> list:
@@ -498,48 +578,6 @@ def _failed_build(build_id: int, digest: str | None, runs: int, error: str):
     )
 
 
-async def record(engine, store: BlobStore, project_id: int, build_id: int, digest: str | None, built: Built) -> None:
-    """Mark build ``build_id`` succeeded with ``built`` and keep its graph in the hub's tables (see the module)."""
-    if built.requests is not None:
-        await asyncio.to_thread(store.put_file, built.requests[1], built.requests[0])
-    async with engine.begin() as conn:
-        await blob_gc.lock_shared(conn)
-        builds = tables.kg_builds
-        await conn.execute(
-            update(builds)
-            .values(
-                status="succeeded",
-                config_digest=digest,
-                runs=built.runs,
-                content_hash=built.content_hash,
-                nodes=built.nodes,
-                edges=built.edges,
-                error=None,
-                finished_at=func.now(),
-                coverage=built.coverage,
-            )
-            .where(builds.c.id == build_id)
-        )
-        if built.requests is not None:
-            path, sha, size, _ = built.requests
-            await kg_entity_relay.hold(conn, store, project_id, sha, path, size, kg_entity_relay.REQUESTS_KIND, None)
-        await keep_source_files(conn, project_id, build_id, built.files)
-        await keep_graph(conn, project_id, build_id, built)
-        # finished once its graph is written: now() is when the transaction began, before keep_graph read every row
-        # of the tables to write what changed, a minute on a large graph, and a reader is told of the build at commit
-        await conn.execute(update(builds).values(finished_at=func.clock_timestamp()).where(builds.c.id == build_id))
-        try:  # the Curator configures a new graph from its profile (kg_init); a failure never fails the build
-            async with conn.begin_nested():
-                await kg_init_db.on_build(conn, project_id, build_id, built.coverage)
-        except Exception:
-            log.exception("a kg init run was not queued", extra={"project_id": project_id, "build_id": build_id})
-        try:  # a run maps the entities to the code (strategy entity-graph-agent); a failure never fails the build
-            async with conn.begin_nested():
-                await kg_entity_map_db.on_build(conn, project_id, build_id, built.coverage)
-        except Exception:
-            log.exception("a kg entity map run was not queued", extra={"project_id": project_id, "build_id": build_id})
-
-
 async def keep_graph(conn: AsyncConnection, project_id: int, build_id: int, built: Built) -> None:
     """Keep the corpus items and the graph of a build in the hub's tables, only what changed, and notify the readers
     (``kg_graph_rows``). The head's content hash is the build's, which folds in the asked index and the vectors. A
@@ -598,27 +636,6 @@ async def _name_head(conn: AsyncConnection, project_id: int, build_id: int) -> N
         .values(content_hash=await _head_hash(conn, project_id), nodes=counts[0], edges=counts[1])
         .where(builds.c.id == build_id)
     )
-
-
-async def start_eval_set(engine, project_id: int, project: str, built: Built) -> None:
-    """A project with no question set gets version 1 from the commits of its first graph (``kg_eval_starter``). It
-    never fails the build: a question set is a convenience, and the next build tries again."""
-    try:
-        async with engine.connect() as conn:
-            if (
-                await conn.execute(
-                    select(tables.kg_eval_sets.c.version).where(tables.kg_eval_sets.c.project_id == project_id).limit(1)
-                )
-            ).first():
-                return
-            ceiling = await kg_eval_starter.ceiling_of(conn, project_id, project)
-        questions = await asyncio.to_thread(kg_eval_starter.questions_of, built.rows, ceiling)
-        async with engine.begin() as conn:
-            made = await kg_eval_starter.start(conn, project_id, project, questions)
-        if made:
-            log.info("kg eval set started", extra={"project": project, "questions": made})
-    except Exception as exc:
-        log.warning("kg eval set not started", extra={"project": project, "error": str(exc)[:300]})
 
 
 async def keep_source_files(conn: AsyncConnection, project_id: int, build_id: int, files: dict | None) -> None:
@@ -733,8 +750,6 @@ async def run_build(context, project: str, build_id: int | None, job_id: int | N
             )
         ).one_or_none()
         ingests = await _ingests(conn, project_id)
-        answers = await kg_entity_relay.answer_hashes(conn, project_id)
-        maps = await kg_entity_maps.map_hashes(conn, project_id)
     digest = found[0] if found else None
     log.info("kg build started", extra={"project": project, "build_id": build_id, "job_id": job_id})
     try:
@@ -743,38 +758,10 @@ async def run_build(context, project: str, build_id: int | None, job_id: int | N
                 f"project {project} has no knowledge config on the hub yet: run `evo-agents hub kg push`"
             )
         config = {"knowledge": found[1], "ontology": found[2]}
-        sources = await kg_sources.read_sources(engine, context.config, project_id, project, found[1])
-        async with engine.connect() as conn:
-            learned = await kg_asked.read(conn, project_id, project, found[1])
-            tuning = await kg_settings.read(conn, project_id)
-            uploads = await kg_upload_sources.latest(conn, project_id)
-            keys, key_from = await _entity_key(conn, context, project_id, tuning)
-            previous = await GraphStore(conn, project_id).head()
-        built = await asyncio.to_thread(
-            build_in_cache,
-            context.blobs,
-            context.data_dir,
-            project,
-            config,
-            ingests,
-            sources,
-            learned,
-            None,
-            tuning,
-            answers,
-            uploads,
-            keys,
-            maps,
-            kg_semantic.HubCache(engine, asyncio.get_running_loop(), project_id),
-            previous,
-            whole_graph(engine, asyncio.get_running_loop(), project_id),
-        )
-        entities_coverage = (built.coverage or {}).get("entities")
-        if key_from is not None and isinstance(entities_coverage, dict):
-            entities_coverage["key_from"] = key_from
-        await record(engine, context.blobs, project_id, build_id, digest, built)
-        await fill_run_facts(engine, kg_home_dir(context.data_dir) / project / "log", project_id)
-        await start_eval_set(engine, project_id, project, built)
+        inputs = await BuildInputs.read(context, project_id, project, config, ingests)
+        build = HubBuild(context.blobs, context.data_dir, project, inputs)
+        built = await asyncio.to_thread(build.in_cache)
+        await build.record(engine, build_id, digest, built)
         await _go_on(engine, manager, project_id, project, built.coverage)
     except asyncio.CancelledError:  # the worker is stopping and gave up waiting: say so, then let it stop
         await asyncio.shield(_stopped(engine, digest, len(ingests), build_id, project_id, project, manager))

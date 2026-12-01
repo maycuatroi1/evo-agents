@@ -66,7 +66,7 @@ class Hub:
 
 
 def hub_build(project, store: Store, answers: list[str], monkeypatch, tmp_path):
-    """A build as ``kg_build.build_in_cache`` runs it in the container: no claude, the answers blobs as the inbox."""
+    """A build as ``HubBuild.in_cache`` runs it in the container: no claude, the answers blobs as the inbox."""
     monkeypatch.setenv(claude_code.BINARY_ENV, str(tmp_path / "no-claude-in-the-container"))
     outbox: list[dict] = []
     rows, report = kg_build.build_graph(project, entity_inbox=relay.read_answers(store, answers), entity_outbox=outbox)

@@ -31,10 +31,10 @@ message names no content): the project keeps its latest graph. Source ids starti
 the knowledge config declares gives way to the plugin's.
 
 Projects that enable no such plugin build exactly as before: their config and corpus are left as they are. The hub
-reads one source of its own the same way, the problems of a project that has any (``kg_problems``, id
-``plugin.hub_problems``, plan problem-oriented-hub), the opportunities of a project that has any
-(``kg_opportunities``, id ``plugin.hub_opportunities``, plan opportunity-intake), and the decisions writers took on the
-graph (``kg_decisions``, id ``plugin.hub_decisions``, plan kg-map-and-review).
+reads sources of its own the same way (``HubSource``, the registry ``HUB_SOURCES``): the problems of a project that has
+any (``kg_problems``, id ``plugin.hub_problems``, plan problem-oriented-hub), the opportunities of a project that has
+any (``kg_opportunities``, id ``plugin.hub_opportunities``, plan opportunity-intake), and the decisions writers took on
+the graph (``kg_decisions``, id ``plugin.hub_decisions``, plan kg-map-and-review).
 
 A project's graph holds its group chats while it enables a core plugin whose source it grants ``chats:read`` (the
 core plugin chats; ``reads_chats``): a message then queues a build (``evo_agents.hub.server.chats.service.posting``),
@@ -47,7 +47,9 @@ import asyncio
 import inspect
 import logging
 import re
+from abc import ABC, abstractmethod
 from dataclasses import dataclass
+from typing import ClassVar
 
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
@@ -226,51 +228,73 @@ async def _read(engine: AsyncEngine, config, row, item: dict, project_id: int, p
     return found
 
 
-async def _hub_problems(engine: AsyncEngine, config, project_id: int, project: str, knowledge: dict) -> list:
-    """The hub's own source of the project's problems (``evo_agents.hub.kg.sources.problems``), as a plugin's source is read:
-    none for a project without a problem."""
-    base_url = getattr(config, "public_url", None)
-    async with engine.begin() as conn:
-        answer = await kg_problems.read(conn, project_id, project, base_url if isinstance(base_url, str) else None)
-    if not answer["items"]:
-        return []
-    return [checked(kg_problems.SOURCE, HUB, answer, knowledge, project)]
+class HubSource(ABC):
+    """A source of the hub's own, read from its database as a plugin's source is read (``checked``): ``source`` is its
+    id in the knowledge config, ``read`` its answer on the build's connection, which gives no item for a project that
+    has nothing of it. Not a ``Connector`` of the core (``evo_agents.kg.connectors.base``): a connector runs on a
+    machine and writes a run log, a hub source answers once, at build time, as a plugin's does."""
+
+    source: ClassVar[str]
+
+    @abstractmethod
+    async def read(self, conn: AsyncConnection, project_id: int, project: str, base_url: str | None) -> dict: ...
+
+    async def sources(
+        self, conn: AsyncConnection, project_id: int, project: str, base_url: str | None, knowledge: dict
+    ) -> list[PluginSource]:
+        """What the source gives a build: none for a project without anything of it."""
+        answer = await self.read(conn, project_id, project, base_url)
+        if not answer["items"]:
+            return []
+        return [checked(self.source, HUB, answer, knowledge, project)]
 
 
-async def _hub_opportunities(engine: AsyncEngine, config, project_id: int, project: str, knowledge: dict) -> list:
-    """The hub's own source of the project's opportunities (``evo_agents.hub.kg.sources.opportunities``): none for a project
-    without one."""
-    base_url = getattr(config, "public_url", None)
-    async with engine.begin() as conn:
-        answer = await kg_opportunities.read(conn, project_id, project, base_url if isinstance(base_url, str) else None)
-    if not answer["items"]:
-        return []
-    return [checked(kg_opportunities.SOURCE, HUB, answer, knowledge, project)]
+class ProblemsSource(HubSource):
+    """The project's problems (``evo_agents.hub.kg.sources.problems``)."""
+
+    source = kg_problems.SOURCE
+
+    async def read(self, conn: AsyncConnection, project_id: int, project: str, base_url: str | None) -> dict:
+        return await kg_problems.read(conn, project_id, project, base_url)
 
 
-async def _hub_decisions(engine: AsyncEngine, project_id: int, project: str, knowledge: dict) -> list:
-    """The hub's own source of the decisions writers took on the project's graph (``evo_agents.hub.kg.sources.decisions``):
-    none for a project without an active decision."""
-    async with engine.begin() as conn:
-        answer = await kg_decisions.read(conn, project_id)
-    if not answer["items"]:
-        return []
-    return [checked(kg_decisions.SOURCE, HUB, answer, knowledge, project)]
+class OpportunitiesSource(HubSource):
+    """The project's opportunities (``evo_agents.hub.kg.sources.opportunities``)."""
+
+    source = kg_opportunities.SOURCE
+
+    async def read(self, conn: AsyncConnection, project_id: int, project: str, base_url: str | None) -> dict:
+        return await kg_opportunities.read(conn, project_id, project, base_url)
 
 
-async def read_sources(engine: AsyncEngine, config, project_id: int, project: str, knowledge: dict) -> list:
+class DecisionsSource(HubSource):
+    """The decisions writers took on the project's graph (``evo_agents.hub.kg.sources.decisions``)."""
+
+    source = kg_decisions.SOURCE
+
+    async def read(self, conn: AsyncConnection, project_id: int, project: str, base_url: str | None) -> dict:
+        return await kg_decisions.read(conn, project_id)
+
+
+HUB_SOURCES: tuple[HubSource, ...] = (ProblemsSource(), OpportunitiesSource(), DecisionsSource())
+
+
+async def read_sources(
+    conn: AsyncConnection, engine: AsyncEngine, config, project_id: int, project: str, knowledge: dict
+) -> list:
     """What the source of each core plugin the project enables gives a build of its graph, by plugin name, then the
-    hub's sources of the project's problems and of its decisions when it has any; raises SourceFailure."""
-    async with engine.begin() as conn:
-        rows = await enabled_plugins(conn, project_id)
+    hub's own sources (HUB_SOURCES, in their order) read on ``conn``; raises SourceFailure. A plugin's source reads
+    the hub through ``engine``, in its CoreContext."""
     found = []
-    for row in rows:
+    for row in await enabled_plugins(conn, project_id):
         contributed = (row.manifest.get("contributes") or {}).get(POINT) or []
         if row.tier == "core" and contributed and contributed[0].get("python"):
             found.append(await _read(engine, config, row, contributed[0], project_id, project, knowledge))
-    found += await _hub_problems(engine, config, project_id, project, knowledge)
-    found += await _hub_opportunities(engine, config, project_id, project, knowledge)
-    return found + await _hub_decisions(engine, project_id, project, knowledge)
+    base_url = getattr(config, "public_url", None)
+    base_url = base_url if isinstance(base_url, str) else None
+    for source in HUB_SOURCES:
+        found += await source.sources(conn, project_id, project, base_url, knowledge)
+    return found
 
 
 async def reads_chats(conn: AsyncConnection, project_id: int) -> bool:
@@ -337,10 +361,12 @@ def keep_sources(project: Project, sources: list[PluginSource]) -> None:
 
 __all__ = [
     "CONNECTOR",
+    "HUB_SOURCES",
     "POINT",
     "SOURCE_PREFIX",
     "UPLOAD_CONNECTOR",
     "UPLOAD_PREFIX",
+    "HubSource",
     "PluginSource",
     "SourceFailure",
     "checked",
