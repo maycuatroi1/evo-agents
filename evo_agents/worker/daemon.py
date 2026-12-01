@@ -103,7 +103,7 @@ from evo_agents import __version__
 from evo_agents.guard_check import ENV as GUARD_ENV
 from evo_agents.hub import runs
 from evo_agents.plugins.runtimes import AcpRuntime
-from evo_agents.worker import checkouts, doctor_report, guard, health, interactive, skill_sync_loop
+from evo_agents.worker import checkouts, doctor_report, guard, health, interactive, memory_room, skill_sync_loop
 from evo_agents.worker.adapter import Adapter, detect_adapters, detect_runtimes
 from evo_agents.worker.background import spawn
 from evo_agents.worker.browser import session as browser_session
@@ -163,6 +163,7 @@ class Daemon:
         self.runtimes: dict[str, dict] = {}
         self.logins: dict[str, str] = {}  # each runtime's login, found with the runtimes (``health``)
         self.leased = health.load_leased(home.root)  # runtime -> whether its last agent authenticated with a lease
+        self.machine: str | None = None  # the machine's key (``health.machine_key``), read once; None when unreadable
         self.health: dict | None = None  # the heartbeat's health, from the last look; None before the first
         # what the container engine holds on the worktrees' drive (``Cleanup.engine_usage``), looked at with the runtimes
         self.engine_usage: dict | None = None
@@ -259,6 +260,12 @@ class Daemon:
             if self._engine_look is None or self._engine_look.done():  # a slow engine never holds up a heartbeat
                 self._engine_look = spawn(self._look_at_engine(), "engine-usage")
             self._runtimes_at = now
+        if self.machine is None:
+            self.machine = await asyncio.to_thread(health.machine_key)
+        try:  # the room is read again here, so the figures are never older than the look
+            room = await asyncio.to_thread(memory_room.read_room)
+        except Exception:
+            room = None
         self.health = await asyncio.to_thread(
             health.report,
             self.home.worktrees_dir,
@@ -266,6 +273,9 @@ class Daemon:
             self.cleaner.reserve_gb,
             self.cleaner.reported_headroom_gb,
             self.engine_usage,
+            room,
+            self.claims.held_for_memory,
+            self.claims.held_since,
         )
         if force or now - self._checkouts_at > CHECKOUTS_EVERY:
             found = await asyncio.to_thread(checkouts.discover, self.config)
