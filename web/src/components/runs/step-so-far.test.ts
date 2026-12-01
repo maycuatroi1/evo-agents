@@ -35,9 +35,25 @@ describe("step so far", () => {
       active: true,
       doneWhen: [],
     });
-    expect(so.now.map((item) => [item.text, item.agent?.id])).toEqual([["Running the tests", "a"]]);
+    expect(so.now.map((item) => [item.text, item.agent?.id])).toEqual([["Agent a", "a"]]);
     expect(so.done.map((item) => [item.text, item.source])).toEqual([["Added the card", "subagent"]]);
     expect(so.at).toBe(at(8));
+  });
+
+  it("so far: leaves out the subagents of earlier steps, keeps one still running, and marks a failed plan-step report", () => {
+    const so = stepSoFar({
+      events: [],
+      tasks: [
+        task("old", { status: "completed", startedAt: at(1), endedAt: at(3), summary: "step 5 work" }),
+        task("bg", { startedAt: at(2) }),
+        task("new", { status: "completed", startedAt: at(6), endedAt: at(8), result: "step: 11\nresult: fail\ncommits: none" }),
+      ],
+      active: true,
+      doneWhen: [],
+      since: Date.parse(at(4)),
+    });
+    expect(so.done.map((item) => [item.text, item.failed])).toEqual([["Agent new", true]]);
+    expect(so.now.map((item) => item.agent?.id)).toEqual(["bg"]);
   });
 
   it("so far: falls back to the step's done_when for Next, and says there is nothing when no source has anything", () => {

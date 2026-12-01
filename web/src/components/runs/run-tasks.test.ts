@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { RunEvent } from "./queries";
 import { taskBoard } from "./run-task-board";
-import { briefLines, commandName, eventsOfAgent, namesAgents, parentOf, reportAsk, runTasks, taskOf } from "./run-tasks";
+import { briefLines, commandName, eventsOfAgent, headline, namesAgents, parentOf, reportAsk, runTasks, taskOf } from "./run-tasks";
 
 let seq = 0;
 function sys(subtype: string, body: Record<string, unknown>, at?: string): RunEvent {
@@ -55,6 +55,15 @@ function planRun(): RunEvent[] {
 }
 
 describe("run tasks", () => {
+  it("headline: a report's first line of prose, past fences and headings; none for a report written as fields", () => {
+    expect(headline("```\nstep: 6\nresult: pass\n```")).toBeNull();
+    expect(headline("step: 7, Kết quả AC\nresult: pass")).toBeNull();
+    expect(headline("\n```\n## Found three callers\nmore")).toBe("Found three callers");
+    expect(headline("**Done**\nAdded the card")).toBe("Done");
+    expect(headline("Note: the cache was stale")).toBe("Note: the cache was stale");
+    expect(headline("")).toBeNull();
+  });
+
   it("follows each task from its start to its end, a subagent woken again running again", () => {
     const tasks = runTasks(planRun());
     const byId = new Map(tasks.map((task) => [task.id, task]));
@@ -100,7 +109,8 @@ describe("run tasks", () => {
     expect(board.running.commands.map((task) => task.id)).toEqual(["b2", "m1"]);
     expect(board.finished.agents.map((task) => task.id)).toEqual(["a1"]);
     expect(board.finished.commands.map((task) => task.id)).toEqual(["k1"]);
-    expect(board.finished.agents[0].summary).toBe("step: 1");
+    // A report written as fields has no headline; an earlier turn's line does not stand in for it.
+    expect(board.finished.agents[0].summary).toBeNull();
   });
 
   it("has nothing running once the run is no longer active", () => {

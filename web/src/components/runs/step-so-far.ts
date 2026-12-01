@@ -32,6 +32,9 @@ export type StepSoFar = {
   empty: boolean;
 };
 
+/** A plan-step report (`result: fail`) of a subagent that ended well but whose step did not pass. */
+const FAILED_REPORT = /^\s*result:\s*fail\b/im;
+
 const newer = (a: string | null, b: string | null) => (a === null ? b : b === null ? a : Date.parse(b) > Date.parse(a) ? b : a);
 
 /** The main agent's latest checklist: its entries, and when it was written. */
@@ -50,11 +53,14 @@ export function stepSoFar({
   tasks,
   active,
   doneWhen,
+  since = null,
 }: {
   events: readonly Pick<RunEvent, "kind" | "body" | "at">[];
   tasks: readonly RunTask[];
   active: boolean;
   doneWhen: readonly string[];
+  /** When the step began (ms, `stepStart`): a subagent that ended before it worked on an earlier step. */
+  since?: number | null;
 }): StepSoFar {
   const done: SoFarItem[] = [];
   const now: SoFarItem[] = [];
@@ -76,13 +82,15 @@ export function stepSoFar({
 
   for (const task of tasks) {
     if (task.kind !== "agent") continue;
-    const label = task.activity ?? task.name;
+    const running = task.status === "running" && active;
+    if (!running && since !== null && Date.parse(task.endedAt ?? task.startedAt) < since) continue;
     sources.add("subagent");
-    if (task.status === "running" && active) {
-      now.push({ key: `a${task.id}`, text: label, source: "subagent", agent: { name: task.name, id: task.id } });
+    if (running) {
+      // What it was handed, not its last tool call: the lanes below show that.
+      now.push({ key: `a${task.id}`, text: task.name, source: "subagent", agent: { name: task.name, id: task.id } });
       at = newer(at, task.startedAt);
     } else {
-      const failed = task.status === "failed";
+      const failed = task.status === "failed" || FAILED_REPORT.test(task.result ?? "");
       done.push({ key: `a${task.id}`, text: task.summary ?? task.name, source: "subagent", agent: { name: task.name, id: task.id }, failed });
       at = newer(at, task.endedAt ?? task.startedAt);
     }
