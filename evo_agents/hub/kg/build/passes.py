@@ -119,7 +119,7 @@ class InitRun:
 
     async def on_build(self, kept: Kept) -> None:
         assert kept.conn is not None
-        await kg_init_db.on_build(kept.conn, kept.project_id, kept.build_id, kept.built.coverage)
+        await kg_init_db.KG_INIT.on_build(kept.conn, kept.project_id, kept.build_id, kept.built.coverage)
 
 
 class EntityMapRun:
@@ -130,7 +130,7 @@ class EntityMapRun:
 
     async def on_build(self, kept: Kept) -> None:
         assert kept.conn is not None
-        await kg_entity_map_db.on_build(kept.conn, kept.project_id, kept.build_id, kept.built.coverage)
+        await kg_entity_map_db.ENTITY_MAP.on_build(kept.conn, kept.project_id, kept.build_id, kept.built.coverage)
 
 
 class StarterQuestions:

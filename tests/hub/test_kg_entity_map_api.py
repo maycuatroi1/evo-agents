@@ -144,7 +144,7 @@ def test_a_run_s_map_is_checked_kept_as_a_blob_and_read_by_the_next_build(hub, t
 
 def test_the_first_build_after_switching_to_the_strategy_queues_a_run_and_lets_a_writer_ask_for_one(hub, tmp_path):
     """kg_builds.coverage keeps entity_map.enabled: the first build under entity-graph-agent queues a run
-    (``kg_entity_map_db.on_build``), and ``hub kg entity-map --run`` finds the latest build of that strategy."""
+    (``kg_entity_map_db.ENTITY_MAP.on_build``), and ``hub kg entity-map --run`` finds the latest build of that strategy."""
     built(hub, tmp_path, strategy=False)
     got = hub.client.put(
         f"/v1/kg/{PROJECT}/settings", json={"values": {"strategy": "entity-graph-agent"}}, headers=hub.alice

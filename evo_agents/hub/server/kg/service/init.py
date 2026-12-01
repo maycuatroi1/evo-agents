@@ -245,7 +245,7 @@ async def _queued(engine: AsyncEngine, ctx, now: datetime, job: SimpleNamespace)
     async with UnitOfWork(engine) as conn:
         settings = await kg_settings.read(conn, ctx.project_id)
         optimize = await _last_optimize(conn, ctx.project_id)
-        body["prompt"] = kg_init.prompt(
+        body["prompt"] = kg_init_db.KG_INIT.prompt(
             project=ctx.project,
             run_id=ctx.id,
             why=list(ctx.why or []),
@@ -482,14 +482,14 @@ def shown(row, project: str) -> InitRun:
 
 async def _begin(conn: AsyncConnection, user: Principal, access, why_all: bool):
     """Queue a manual run for ``access``'s project; (the run, started), HTTPException 409 without a build or a config."""
-    found = await kg_init_db.active_of(conn, access.project_id)
+    found = await kg_init_db.STORE.active_of(conn, access.project_id)
     if found is not None:
         return found, False
     if not await repo.has_config(conn, access.project_id):
         raise HTTPException(409, f"project {access.name} has no knowledge config on the hub; nothing was started")
     latest = await repo.latest_build(conn, access.project_id)
     profile = ((latest.coverage or {}).get("profile") if latest else None) or None
-    row, made = await kg_init_db.create(
+    row, made = await kg_init_db.STORE.create(
         conn,
         access.project_id,
         "manual",

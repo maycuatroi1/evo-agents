@@ -1912,26 +1912,6 @@
                 }
             }
         ],
-        "./evo_agents/hub/kg/eval/health.py": [
-            {
-                "code": "reportArgumentType",
-                "range": {
-                    "startColumn": 31,
-                    "endColumn": 36,
-                    "lineCount": 1
-                }
-            }
-        ],
-        "./evo_agents/hub/kg/eval/plans.py": [
-            {
-                "code": "reportArgumentType",
-                "range": {
-                    "startColumn": 31,
-                    "endColumn": 36,
-                    "lineCount": 1
-                }
-            }
-        ],
         "./evo_agents/hub/kg/runs/questions.py": [
             {
                 "code": "reportArgumentType",

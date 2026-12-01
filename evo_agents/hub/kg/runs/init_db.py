@@ -6,100 +6,86 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Mapping
+from typing import Any
 
-from sqlalchemy import func, insert, select
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub import tables
 from evo_agents.hub.kg.runs import init as kg_init
+from evo_agents.hub.kg.runs.base import KgRun, RunStore
 from evo_agents.hub.tables_kg import INIT_ACTIVE
 
-log = logging.getLogger(__name__)
+
+class InitStore(RunStore):
+    """The kg_init runs, with the run that writes a run's starter questions and the profile each was given."""
+
+    async def of_questions_run(self, conn: AsyncConnection, run_id: int):
+        """The kg_init run whose starter questions review run ``run_id`` (lens kg_questions) writes, None when none is."""
+        t = self.table
+        query = select(t).where(t.c.questions_run_id == run_id).order_by(t.c.id.desc()).limit(1)
+        return (await conn.execute(query)).first()
+
+    async def last_profile(self, conn: AsyncConnection, project_id: int) -> Mapping | None:
+        """The profile the project's newest kg_init run was given; None when it never had a run."""
+        t = self.table
+        found = await conn.scalar(
+            select(t.c.profile)
+            .where(t.c.project_id == project_id, t.c.profile.is_not(None))
+            .order_by(t.c.id.desc())
+            .limit(1)
+        )
+        return found if isinstance(found, dict) else None
+
+    async def create(self, conn: AsyncConnection, project_id: int, via: str, why: list[str], **row: Any):
+        """Queue a run of ``project_id`` given ``profile`` (a keyword of ``row``, None by default): (the row, True), or
+        (the run in flight, False)."""
+        profile = row.pop("profile", None)
+        return await super().create(
+            conn, project_id, via, why, **row, profile=None if profile is None else dict(profile)
+        )
 
 
-async def active_of(conn: AsyncConnection, project_id: int):
-    t = tables.kg_init_runs
-    return (await conn.execute(select(t).where(t.c.project_id == project_id, t.c.state.in_(INIT_ACTIVE)))).one_or_none()
+STORE = InitStore(tables.kg_init_runs, INIT_ACTIVE)
 
 
-async def of_agent_run(conn: AsyncConnection, run_id: int):
-    """The kg_init run whose review run ``run_id`` is, None when none is."""
-    t = tables.kg_init_runs
-    return (await conn.execute(select(t).where(t.c.agent_run_id == run_id).order_by(t.c.id.desc()).limit(1))).first()
+class KgInit(KgRun):
+    """A build asks for a kg_init run when ``kg_init.wants_run`` says so: the project's first successful build with a
+    knowledge config, or a profile that moved far from the last run's. A project with no run yet and an earlier build
+    gets none: it waits to be called."""
+
+    store = STORE
+    queued = "kg init run queued"
+    log = logging.getLogger(__name__)
+
+    def wants_run(self, **facts: Any) -> tuple[str, list[str]] | None:
+        why = kg_init.wants_run(**facts)
+        return ("first_build" if facts["first_build"] else "profile", why) if why else None
+
+    def prompt(self, **facts: Any) -> str:
+        return kg_init.prompt(**facts)
+
+    async def facts(
+        self, conn: AsyncConnection, project_id: int, build_id: int, coverage: Mapping | None
+    ) -> dict[str, Any] | None:
+        profile = (coverage or {}).get("profile")
+        if not isinstance(profile, dict) or not profile:
+            return None
+        c, b = tables.kg_configs, tables.kg_builds
+        has_config = (await conn.execute(select(c.c.project_id).where(c.c.project_id == project_id))).first()
+        earlier = await conn.scalar(
+            select(func.count()).where(b.c.project_id == project_id, b.c.status == "succeeded", b.c.id != build_id)
+        )
+        previous = await STORE.last_profile(conn, project_id)
+        return {
+            "has_config": has_config is not None,
+            "first_build": not earlier,
+            "last_profile": previous,
+            "profile": profile,
+        }
+
+    def row(self, facts: Mapping[str, Any]) -> dict[str, Any]:
+        return {"profile": facts["profile"]}
 
 
-async def of_questions_run(conn: AsyncConnection, run_id: int):
-    """The kg_init run whose starter questions review run ``run_id`` (lens kg_questions) writes, None when none is."""
-    t = tables.kg_init_runs
-    return (
-        await conn.execute(select(t).where(t.c.questions_run_id == run_id).order_by(t.c.id.desc()).limit(1))
-    ).first()
-
-
-async def last_profile(conn: AsyncConnection, project_id: int) -> Mapping | None:
-    """The profile the project's newest kg_init run was given; None when it never had a run."""
-    t = tables.kg_init_runs
-    found = await conn.scalar(
-        select(t.c.profile)
-        .where(t.c.project_id == project_id, t.c.profile.is_not(None))
-        .order_by(t.c.id.desc())
-        .limit(1)
-    )
-    return found if isinstance(found, dict) else None
-
-
-async def create(
-    conn: AsyncConnection,
-    project_id: int,
-    via: str,
-    why: list[str],
-    *,
-    requested_by: int | None = None,
-    build_id: int | None = None,
-    profile: Mapping | None = None,
-):
-    """Queue a run of ``project_id``: (the row, True), or (the run in flight, False): one runs at a time."""
-    t = tables.kg_init_runs
-    values = {
-        "project_id": project_id,
-        "via": via,
-        "requested_by": requested_by,
-        "state": "queued",
-        "why": why,
-        "build_id": build_id,
-        "profile": None if profile is None else dict(profile),
-        "body": {},
-    }
-    try:
-        async with conn.begin_nested():
-            return (await conn.execute(insert(t).values(**values).returning(t))).one(), True
-    except IntegrityError:  # another call queued one in between
-        found = await active_of(conn, project_id)
-        if found is None:
-            raise
-        return found, False
-
-
-async def on_build(conn: AsyncConnection, project_id: int, build_id: int, coverage: Mapping | None) -> int | None:
-    """Queue a kg_init run after build ``build_id`` of the project succeeded with ``coverage``, when ``kg_init.wants_run``
-    says so: the project's first successful build with a knowledge config, or a profile that moved far from the last
-    run's. Its id, or None. A project with no run yet and an earlier build gets none: it waits to be called."""
-    profile = (coverage or {}).get("profile")
-    if not isinstance(profile, dict) or not profile:
-        return None
-    c, b = tables.kg_configs, tables.kg_builds
-    has_config = (await conn.execute(select(c.c.project_id).where(c.c.project_id == project_id))).first() is not None
-    earlier = await conn.scalar(
-        select(func.count()).where(b.c.project_id == project_id, b.c.status == "succeeded", b.c.id != build_id)
-    )
-    previous = await last_profile(conn, project_id)
-    why = kg_init.wants_run(has_config=has_config, first_build=not earlier, last_profile=previous, profile=profile)
-    if not why:
-        return None
-    via = "first_build" if not earlier else "profile"
-    if await active_of(conn, project_id) is not None:
-        return None
-    row, made = await create(conn, project_id, via, why, build_id=build_id, profile=profile)
-    log.info("kg init run queued", extra={"project_id": project_id, "id": row.id, "via": via})
-    return row.id if made else None
+KG_INIT = KgInit()

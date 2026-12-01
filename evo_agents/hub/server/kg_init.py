@@ -3,7 +3,7 @@ knowledge graph from its own data profile, without waiting for a person. A run i
 curator.collect moves it on each minute (``advance``):
 
 - ``queued``: asked for by the first successful build of a project with a knowledge config, by a profile that changed a
-  lot since the last run's (``evo_agents.hub.kg.runs.init_db.on_build``), or by a call (POST /v1/kg/{project}/init,
+  lot since the last run's (``evo_agents.hub.kg.runs.init_db.KG_INIT.on_build``), or by a call (POST /v1/kg/{project}/init,
   ``evo-agents hub kg init --project P``; POST /v1/admin/kg-init for every project, an admin's). A project with no eval
   set, or only its commits' set with under 30 questions, first gets a review run with lens kg_questions that writes the
   starter questions, waited for until it ends or for two hours (``evo_agents.hub.server.kg_questions``). The hub measures the

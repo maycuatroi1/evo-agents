@@ -817,7 +817,7 @@ async def review_prompt(conn: AsyncConnection, view) -> str:
     answering = await kg_answers.prompt_of(conn, view.id)
     if answering is not None:  # the run of a batch of an answer job: its questions, never the Curator's prompt
         return answering
-    asking = await kg_init_db.of_questions_run(conn, view.id)
+    asking = await kg_init_db.STORE.of_questions_run(conn, view.id)
     if asking is not None:  # the run that writes a kg_init run's starter questions: counts only, never an item
         return review.build_review_prompt(
             view.project,
@@ -828,7 +828,7 @@ async def review_prompt(conn: AsyncConnection, view) -> str:
             [],
             optimize=["", ((asking.body or {}).get("questions") or {}).get("prompt") or ""],
         )
-    mapping = await kg_entity_map_db.of_agent_run(conn, view.id)
+    mapping = await kg_entity_map_db.STORE.of_agent_run(conn, view.id)
     if mapping is not None:  # the review run of an entity map run: counts only, never an item
         return review.build_review_prompt(
             view.project,
@@ -839,7 +839,7 @@ async def review_prompt(conn: AsyncConnection, view) -> str:
             [],
             optimize=["", (mapping.body or {}).get("prompt") or ""],
         )
-    initiated = await kg_init_db.of_agent_run(conn, view.id)
+    initiated = await kg_init_db.STORE.of_agent_run(conn, view.id)
     if initiated is not None:  # the review run of a kg_init run: no night, its own lens and prompt
         earlier, playbook = await _remembered(conn, row, view.id, ["kg_init"])
         return review.build_review_prompt(

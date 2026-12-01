@@ -209,7 +209,7 @@ def test_the_first_build_queues_a_run_a_far_profile_queues_another_and_an_older_
 
     async def on_build(build_id, coverage):
         async with review.client.app.state.engine.begin() as conn:
-            return await kg_init_db.on_build(conn, pid, build_id, coverage)
+            return await kg_init_db.KG_INIT.on_build(conn, pid, build_id, coverage)
 
     call = review.client.portal.call
     sql(db, tables.kg_builds.delete())

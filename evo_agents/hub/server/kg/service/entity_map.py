@@ -33,6 +33,6 @@ async def keep_map(
     async with UnitOfWork(engine) as conn:
         await relay.hold(conn, store, access.project_id, sha, path, size, maps.MAP_KIND, user.user_id)
         await project_archive.refuse_archived(conn, access.project_id, "its graph is not built again")
-        await kg_entity_map_db.posted(conn, user.acts_for_run)  # the entity map run it belongs to, if any
+        await kg_entity_map_db.STORE.posted(conn, user.acts_for_run)  # the entity map run it belongs to, if any
         _, queued = await queue(jobs, conn, access.project_id, project, user.user_id)
     return queued
