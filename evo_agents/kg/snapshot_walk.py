@@ -165,6 +165,23 @@ def build(nodes, edges, src, dst, partitions) -> WalkGraph | None:
     )
 
 
+def _weigh_written(held: list[dict], fresh, arrays: tuple) -> None:
+    """Fill the entries of the edges a delta wrote (``fresh``, numbers in ``held``) of the per-edge arrays (w, conf,
+    coded, edge_dep) of ``carried``: one assignment per array, not one per edge."""
+    np = _np
+    assert np is not None
+    w, conf, coded, edge_dep = arrays
+    written = list(map(held.__getitem__, fresh.tolist()))
+    keys = list(map(_WEIGHED, written))  # an edge's weight is that of its relation, status and confidence
+    weighed = dict(zip(keys, written, strict=True))
+    numbered = {k: i for i, k in enumerate(weighed)}
+    got = np.array([_edge_of(e) for e in weighed.values()], dtype=np.float64).reshape(-1, 3)[
+        np.fromiter(map(numbered.__getitem__, keys), dtype=np.int64, count=len(keys))
+    ]
+    w[fresh], conf[fresh], coded[fresh] = got[:, 0], got[:, 1], got[:, 2] > 0
+    edge_dep[fresh] = list(map(deprecated, written))
+
+
 def carried(old: WalkGraph | None, carry, read: list[dict], held: list[dict], src, dst, index) -> WalkGraph | None:
     """The ``WalkGraph`` after a delta (``snapshot_carry.Carry``), from ``old``'s: the entries of the edges kept,
     renumbered (both numberings keep the order of ids and of ``edge_order``, so they stay in CSR order), the rows
@@ -189,16 +206,8 @@ def carried(old: WalkGraph | None, carry, read: list[dict], held: list[dict], sr
     edge_dep = np.zeros(count, dtype=bool)
     edge_dep[kept_edges] = old.edge_dep[was]
     fresh = np.flatnonzero(~kept_edges)
-    if len(fresh):  # one assignment per array, not one per edge
-        written = list(map(held.__getitem__, fresh.tolist()))
-        keys = list(map(_WEIGHED, written))  # an edge's weight is that of its relation, status and confidence
-        weighed = dict(zip(keys, written, strict=True))
-        numbered = {k: i for i, k in enumerate(weighed)}
-        got = np.array([_edge_of(e) for e in weighed.values()], dtype=np.float64).reshape(-1, 3)[
-            np.fromiter(map(numbered.__getitem__, keys), dtype=np.int64, count=len(keys))
-        ]
-        w[fresh], conf[fresh], coded[fresh] = got[:, 0], got[:, 1], got[:, 2] > 0
-        edge_dep[fresh] = list(map(deprecated, written))
+    if len(fresh):
+        _weigh_written(held, fresh, (w, conf, coded, edge_dep))
     kept_nodes = carry.node_old >= 0
     node_dep = np.zeros(n, dtype=bool)
     node_dep[kept_nodes] = old.node_dep[carry.node_old[kept_nodes]]

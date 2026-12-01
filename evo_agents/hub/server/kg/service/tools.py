@@ -158,16 +158,9 @@ async def tool_result(
                     found = await rankers.project_rankers(None, access.name, access.project_id, access.rules, enabled)
     with phase("branch"):
         arguments, branch = await on_branch(state, access.project_id, arguments) if graphs else (arguments, None)
-    if not graphs:
-        return {"content": [{"type": "text", "text": f"error: {why}"}], "isError": True}
-    if named is None:
-        message = (
-            f"error: project {project} has no knowledge graph named {arguments.get('graph')!r}: "
-            f"`evo-agents hub kg graph list --project {project}` lists them; {DEFAULT_GRAPH!r} reads every source"
-        )
-        return {"content": [{"type": "text", "text": message}], "isError": True}
-    if isinstance(branch, str):
-        return {"content": [{"type": "text", "text": branch}], "isError": True}
+    refused = _refusal(project, arguments, why if not graphs else None, named, branch)
+    if refused is not None:
+        return refused
     rules = access.rules
     assert audience is not None  # read above, as there are graphs
     with phase("policy"):
@@ -205,13 +198,35 @@ async def tool_result(
         _trace_later(state.engine, run_id, tool, graph if isinstance(graph, str) else None, result)
     if whole:
         return result
+    return await _reranked_and_noted(state, user, access, arguments, result, found)
+
+
+def _refusal(project: str, arguments: dict, why: str | None, named: dict | None, branch) -> dict | None:
+    """The error result ``tool_result`` answers with before reading the graph: no graph to read (``why``), a graph
+    name the project lacks (``named`` None) or a branch it cannot read (``branch`` a message); None to go on."""
+    if why is not None:
+        return {"content": [{"type": "text", "text": f"error: {why}"}], "isError": True}
+    if named is None:
+        message = (
+            f"error: project {project} has no knowledge graph named {arguments.get('graph')!r}: "
+            f"`evo-agents hub kg graph list --project {project}` lists them; {DEFAULT_GRAPH!r} reads every source"
+        )
+        return {"content": [{"type": "text", "text": message}], "isError": True}
+    if isinstance(branch, str):
+        return {"content": [{"type": "text", "text": branch}], "isError": True}
+    return None
+
+
+async def _reranked_and_noted(state, user: Principal, access, arguments: dict, result: dict, found) -> dict:
+    """``result`` reranked by the plugins' rankers ``found`` (None for none), with what it reveals noted on the
+    audience of ``user``'s run before it goes back, so a memory the agent writes after reading it carries it."""
     if found is not None:
         with phase("rerank"):
             result = await rankers.rerank_kg(state, access, arguments["query"], result, found)  # plugins' rankers
     scope = user.scope
     shown = run_audience.revealed(result) if scope is not None else frozenset()
-    if scope is not None and shown:  # noted before the result goes back, so a memory the agent writes after reading
-        with phase("note"):  # it carries it
+    if scope is not None and shown:
+        with phase("note"):
             async with UnitOfWork(state.engine) as conn:
                 await run_audience.note(conn, scope.run_id, shown)
     return result
