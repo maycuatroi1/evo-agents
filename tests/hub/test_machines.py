@@ -112,12 +112,19 @@ from sqlalchemy import func, insert, select  # noqa: E402
 from evo_agents.hub import jobs, tables  # noqa: E402
 from evo_agents.hub.worker import queue  # noqa: E402
 from tests.hub.live import sql  # noqa: E402
-from tests.hub.test_runs import HOST, add_worker, beat, client, hub  # noqa: E402, F401 (fixtures)
+from tests.hub.test_runs import HOST, OTHER, OWNER, add_worker, beat, client, hub  # noqa: E402, F401 (fixtures)
 
 
-def samples(db, key: str) -> list:
+def user_id(db, login: str) -> int:
+    ((found,),) = sql(db, select(tables.users.c.id).where(tables.users.c.login == login))
+    return found
+
+
+def samples(db, key: str, owner: str = OWNER) -> list:
     s = tables.machine_samples
-    query = select(s.c.minute, s.c.heartbeats, s.c.worker_ids, s.c.cpu_pct, s.c.disk_free_gb).where(s.c.machine == key)
+    query = select(s.c.minute, s.c.heartbeats, s.c.worker_ids, s.c.cpu_pct, s.c.disk_free_gb).where(
+        s.c.machine == key, s.c.owner_id == user_id(db, owner)
+    )
     return sql(db, query.order_by(s.c.minute))
 
 
@@ -127,11 +134,13 @@ def listed(client, headers) -> dict:  # noqa: F811
     return response.json()
 
 
-def put_samples(db, key: str, *ago: timedelta, worker_ids=(1,), cpu_pct: float = 40.0) -> None:
+def put_samples(db, key: str, *ago: timedelta, worker_ids=(1,), cpu_pct: float = 40.0, owner: str = OWNER) -> None:
     s = tables.machine_samples
+    owner_id = user_id(db, owner)
     for each in ago:
         minute = func.date_trunc("minute", func.now() - each)
-        row = {"machine": key, "minute": minute, "heartbeats": 2, "worker_ids": list(worker_ids), "cpu_pct": cpu_pct}
+        row = {"machine": key, "owner_id": owner_id, "minute": minute, "heartbeats": 2, "worker_ids": list(worker_ids)}
+        row["cpu_pct"] = cpu_pct
         sql(db, insert(s).values(**row, disk_free_gb=100.0))
 
 
@@ -178,6 +187,46 @@ def test_visitor_sees_only_machines_of_listed_workers(client, hub, hub_db):  # n
 
     assert client.post(f"/v1/workers/{theirs['id']}/revoke", headers=hub["other"]).status_code == 200
     assert listed(client, hub["other"])["machines"] == [], "a revoked worker is no machine's"
+
+
+def detail(client, key: str, headers) -> dict:  # noqa: F811
+    response = client.get(f"/v1/machines/{key}", params={"range": "7d"}, headers=headers)
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def test_members_on_one_hostname_see_only_their_own_samples(client, hub, hub_db):  # noqa: F811
+    mine = add_worker(client, hub["owner"], "mine")
+    theirs = add_worker(client, hub["other"], "theirs")
+    key = HOST["hostname"]
+    assert {w for _, _, ids, *_ in samples(hub_db, key) for w in ids} == {mine["id"]}
+    assert {w for _, _, ids, *_ in samples(hub_db, key, OTHER) for w in ids} == {theirs["id"]}
+    put_samples(hub_db, key, timedelta(hours=2), cpu_pct=90.0, owner=OTHER)
+
+    for headers, worker in ((hub["owner"], mine), (hub["other"], theirs)):
+        (machine,) = listed(client, headers)["machines"]
+        assert (machine["key"], machine["worker_counts"]["total"]) == (key, 1)
+        shown = detail(client, key, headers)
+        assert [w["id"] for w in shown["workers"]] == [worker["id"]]
+        assert sum(b["workers"] for b in shown["samples"]) >= 1
+    assert all(b["cpu_pct_max"] != 90.0 for b in detail(client, key, hub["owner"])["samples"])
+    assert any(b["cpu_pct_max"] == 90.0 for b in detail(client, key, hub["other"])["samples"])
+    assert sorted(m["owners"] for m in listed(client, hub["admin"])["machines"]) == [[OWNER, OTHER]]
+
+
+def test_forged_machine_key_neither_reads_nor_pollutes_samples(client, hub, hub_db):  # noqa: F811
+    mine = add_worker(client, hub["owner"], "mine")
+    forger = add_worker(client, hub["other"], "forger")
+    beat(client, mine, machine=FIRST, health=FIGURES)
+    put_samples(hub_db, FIRST, timedelta(hours=1), cpu_pct=77.0)
+    beat(client, forger, machine=FIRST, health={"cpu": {"cores": 1, "load5": 1.0}})
+
+    assert all(forger["id"] not in ids for _, _, ids, *_ in samples(hub_db, FIRST))
+    assert all(cpu != 100.0 for *_, cpu, _ in samples(hub_db, FIRST)), "the forger's figures stay out of mine"
+    forged = detail(client, FIRST, hub["other"])
+    assert [w["id"] for w in forged["workers"]] == [forger["id"]]
+    assert all(b["cpu_pct_max"] not in (50.0, 77.0) for b in forged["samples"]), "nor read mine"
+    assert any(b["cpu_pct_max"] == 77.0 for b in detail(client, FIRST, hub["owner"])["samples"])
 
 
 def test_prune_drops_samples_past_retention(client, hub, hub_db):  # noqa: F811

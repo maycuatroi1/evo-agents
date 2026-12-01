@@ -387,11 +387,14 @@ digits, `workers.machine`, schema 0278), and its hostname for a daemon that send
 its workers: a member sees the machines of the workers `GET /v1/workers` lists them (their own and those shared with
 them), not revoked; a hub admin every one. The ops queue groups `disk_low` by the same key (`host:<key>`).
 
-Samples: each heartbeat adds itself to the row of its machine's minute in `machine_samples`, one row a machine a
-minute however many daemons send (`evo_agents/hub/machine_samples.py`): the heartbeats of the minute, the workers that
-sent them, and the newest `cpu_pct` (`load5` over `cores`, at most 100), `load1`, `pressure_pct`, `memory_used_pct`
-(total less available, over total), `stall_pct` and `disk_free_gb`. The daily job `hub.prune_machine_samples` deletes
-the rows older than `EVO_HUB_WORKER_SAMPLE_DAYS` days (7 by default, 1 to 90).
+Samples: each heartbeat adds itself to the row of its machine's minute for the owner of its worker in
+`machine_samples`, one row a machine, owner and minute however many daemons send (`evo_agents/hub/machine_samples.py`):
+the heartbeats of the minute, the workers that sent them, and the newest `cpu_pct` (`load5` over `cores`, at most 100),
+`load1`, `pressure_pct`, `memory_used_pct` (total less available, over total), `stall_pct` and `disk_free_gb`. A
+machine's samples and its `cpu_saturated` state read only the rows of the owners of the workers the caller lists on it,
+so two members whose machines share a hostname, or a member who sends another's key, see none of the other's figures.
+The daily job `hub.prune_machine_samples` deletes the rows older than `EVO_HUB_WORKER_SAMPLE_DAYS` days (7 by default,
+1 to 90).
 
 States, in the order a list sorts them; a machine in none is healthy, and one marked `needs you` is one a person acts on:
 

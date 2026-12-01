@@ -21,7 +21,7 @@ browser_install_ended_at, browser_install_outcome (``runs.BROWSER_INSTALL_OUTCOM
 (``evo_agents.hub.server.browser.service.install``).
 machine (0278) is the key of its machine its daemon last sent, which groups the workers of one machine; NULL from a
 daemon that sends none, grouped by hostname (``evo_agents.hub.machines``). machine_samples holds one row a machine a
-minute of what their heartbeats said (``evo_agents.hub.machine_samples``).
+minute and owner of what their heartbeats said (``evo_agents.hub.machine_samples``).
 worker_projects lists the projects a worker takes runs of; worker_pairings holds the pairing codes a member creates
 for a machine to join with.
 """
@@ -127,11 +127,12 @@ def nightly_table(metadata: MetaData) -> Table:
 
 
 def machine_samples_table(metadata: MetaData) -> Table:
-    """machine_samples (0278), added to ``metadata``: one row a machine a minute (``evo_agents.hub.machine_samples``)."""
+    """machine_samples (0278), added to ``metadata``: one row a machine, owner and minute (``evo_agents.hub.machine_samples``)."""
     samples = Table(
         "machine_samples",
         metadata,
         Column("machine", Text, nullable=False),  # machines.key: its daemon's machine, else its hostname
+        Column("owner_id", BigInteger, nullable=False),  # the owner of the workers that sent its heartbeats
         Column("minute", DateTime(timezone=True), nullable=False),
         Column("heartbeats", Integer, nullable=False, server_default="0"),
         Column("worker_ids", ARRAY(BigInteger), nullable=False, server_default="{}"),
@@ -141,7 +142,8 @@ def machine_samples_table(metadata: MetaData) -> Table:
         Column("memory_used_pct", Float),
         Column("stall_pct", Float),
         Column("disk_free_gb", Float),
-        PrimaryKeyConstraint("machine", "minute", name="machine_samples_pkey"),
+        ForeignKeyConstraint(["owner_id"], ["users.id"], ondelete="CASCADE", name="machine_samples_owner_id_fkey"),
+        PrimaryKeyConstraint("machine", "owner_id", "minute", name="machine_samples_pkey"),
     )
     Index("machine_samples_minute_idx", samples.c.minute)
     return samples

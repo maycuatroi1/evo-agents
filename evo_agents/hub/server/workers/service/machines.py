@@ -111,7 +111,8 @@ def _order(machine: Machine) -> tuple:
 
 
 async def _verdicts(conn: AsyncConnection, groups: dict[str, list[Worker]], now: datetime) -> dict:
-    pressures = await samples.pressures(conn, list(groups), now)
+    owners = {key: {w.owner for w in group} for key, group in groups.items()}
+    pressures = await samples.pressures(conn, owners, now)
     return {key: machines.states(map(_facts, group), pressures[key], now) for key, group in groups.items()}
 
 
@@ -157,7 +158,7 @@ async def shown(engine: AsyncEngine, user: Principal, key: str, span: str) -> Ma
             raise NotFound(f"no worker you list runs on machine {key}: see evo-agents worker machines")
         now = await samples.now(conn)
         verdict = (await _verdicts(conn, {key: group}, now))[key]
-        buckets = await samples.buckets(conn, key, now - length, minutes)
+        buckets = await samples.buckets(conn, key, {w.owner for w in group}, now - length, minutes)
     return MachineDetail(
         **_machine(key, group, verdict),
         range=span,
