@@ -49,6 +49,7 @@ JOBS: tuple[Job, ...] = (
     curator.MemoryUpkeep(),
     curator.ContextAnswerReuse(),
     upkeep.PruneSignals(),
+    upkeep.PruneMachineSamples(),
     curator.ReplaySuite(),
     curator.AnalyzeFacets(),
     curator.IndexHistory(),

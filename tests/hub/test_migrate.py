@@ -6817,3 +6817,32 @@ def test_0277_gives_runs_a_follow_up_lets_step_runs_resume_and_going_back_drops_
     assert "'step'" not in _constraint(hub_db, "runs_resume_check")
     assert query(hub_db, select(r.c.resume_of_run_id).where(r.c.id == new)) == [(old,)]
     assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0277") :]
+
+
+def test_0278_gives_workers_their_machine_and_keeps_machine_samples_and_going_back_drops_them(hub_db):
+    """0278 adds workers.machine and the table machine_samples, one row a machine a minute; going back drops both."""
+    move_to(hub_db, "0277")
+    assert "machine" not in columns(hub_db, "workers") and columns(hub_db, "machine_samples") == set()
+    move_to(hub_db, "0278")
+    assert "machine" in columns(hub_db, "workers")
+    assert columns(hub_db, "machine_samples") == {
+        "machine",
+        "minute",
+        "heartbeats",
+        "worker_ids",
+        "cpu_pct",
+        "load1",
+        "pressure_pct",
+        "memory_used_pct",
+        "stall_pct",
+        "disk_free_gb",
+    }
+    s, minute = hub_tables.machine_samples, datetime(2026, 12, 1, 12, 0, tzinfo=UTC)
+    with live.connect(hub_db) as conn:
+        conn.execute(insert(s).values(machine="m-0123456789abcdef", minute=minute, worker_ids=[1]))
+        with pytest.raises(errors.UniqueViolation):
+            conn.execute(insert(s).values(machine="m-0123456789abcdef", minute=minute))
+    assert _index_named(hub_db, "machine_samples_minute_idx")
+    move_to(hub_db, "0277", down=True)
+    assert "machine" not in columns(hub_db, "workers") and columns(hub_db, "machine_samples") == set()
+    assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0278") :]

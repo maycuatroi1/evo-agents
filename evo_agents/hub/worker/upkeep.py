@@ -1,5 +1,5 @@
 """The worker's jobs that keep the hub's storage small: stale uploads, old audit rows, run events, digests,
-transcripts, signals and finished jobs; and ``hub.ping``."""
+transcripts, signals, samples of machines and finished jobs; and ``hub.ping``."""
 
 from __future__ import annotations
 
@@ -80,6 +80,17 @@ class PruneSignals(Job):
 
         found = hub(context)
         return await prune(hub_engine(context), found.config.signal_days)
+
+
+class PruneMachineSamples(Job):
+    name = jobs.PRUNE_MACHINE_SAMPLES
+    cron = "8 5 * * *"
+
+    async def run(self, context: JobContext, timestamp: int | None = None) -> dict:
+        from evo_agents.hub.machine_samples import prune
+
+        found = hub(context)
+        return await prune(hub_engine(context), found.config.worker_sample_days)
 
 
 class PruneRunEvents(Job):

@@ -7,7 +7,7 @@ from typing import Annotated
 
 from pydantic import BaseModel, Field, model_validator
 
-from evo_agents.hub import runs
+from evo_agents.hub import machines, runs
 from evo_agents.hub.server.runs.models import browser as browser_help
 from evo_agents.hub.server.runs.models.browser import BrowserInstallReport, BrowserInstallRequest, BrowserReport
 from evo_agents.hub.server.runs.models.limits import (
@@ -130,11 +130,46 @@ class DiskReport(BaseModel):
         description="of engine_gb, the gigabytes nothing uses, as the engine counts them; the daemon itself prunes "
         "only the build cache and untagged images of it, an unused tagged image staying for its owner",
     )
+    total_gb: float | None = Field(
+        None,
+        ge=0,
+        description="the size of the drive in gigabytes; null from an older daemon, or one that could not read it",
+    )
+
+
+class CpuReport(BaseModel):
+    """The machine's processors as the daemon last read them (plan worker-machine-health, criterion a1); a figure it
+    could not read is null."""
+
+    cores: int | None = Field(None, ge=1, le=4096, description="logical processors")
+    load1: float | None = Field(None, ge=0, description="load average over 1 minute")
+    load5: float | None = Field(None, ge=0, description="load average over 5 minutes")
+    load15: float | None = Field(None, ge=0, description="load average over 15 minutes")
+    pressure_pct: float | None = Field(
+        None, ge=0, le=100, description="Linux CPU pressure, some avg60, in percent; null elsewhere"
+    )
+
+
+class MemoryReport(BaseModel):
+    """The machine's memory as the daemon last read it (plan worker-machine-health, criterion a1); a figure it could
+    not read is null."""
+
+    total_mb: float | None = Field(None, ge=0, description="memory of the machine, in megabytes")
+    available_mb: float | None = Field(None, ge=0, description="memory available without swapping, in megabytes")
+    room_mb: float | None = Field(
+        None, ge=0, description="the room its claims count, as evo_agents.worker.memory_room reads it, in megabytes"
+    )
+    stall_pct: float | None = Field(
+        None, ge=0, le=100, description="Linux memory pressure, some avg60, in percent; null elsewhere"
+    )
+    held: bool | None = Field(None, description="whether the daemon holds new claims back for want of memory now")
+    held_since: datetime | None = Field(None, description="since when it holds them back; null while it does not")
 
 
 class HealthReport(BaseModel):
     """What the daemon last found of its machine's health (plan hub-steward, criterion a3): the free disk where its
-    worktrees go, and the login of each runtime as the runtime's own status command says it, never a credential."""
+    worktrees go, and the login of each runtime as the runtime's own status command says it, never a credential; and
+    its processors and memory (plan worker-machine-health). A key this hub does not know is left out."""
 
     disk: DiskReport | None = Field(None, description="null when the daemon could not read it")
     logins: dict[RuntimeName, Annotated[str, Field(pattern=RUN_KIND)]] = Field(
@@ -143,8 +178,11 @@ class HealthReport(BaseModel):
         description="each runtime's login: ok, signed in; unauthorized, its status command says it is not; missing, "
         "its program is not on the machine; unknown, the command gave no answer in time or one the daemon cannot read",
     )
+    cpu: CpuReport | None = Field(None, description="the machine's processors; null from an older daemon")
+    memory: MemoryReport | None = Field(None, description="the machine's memory; null from an older daemon")
 
 
+MACHINE_KEY = machines.KEY_PATTERN
 KG_PROJECT = r"^[a-z0-9][a-z0-9-]{0,99}$"  # a project's name, as evo_agents.hub.server.base.models.PROJECT_NAME
 KgSyncError = Annotated[str, Field(min_length=1, max_length=runs.KG_SYNC_ERROR_CHARS)]
 
@@ -263,6 +301,12 @@ class HeartbeatRequest(BaseModel):
         None,
         description="the free disk of its worktrees' drive and each runtime's login, as the daemon last looked; each "
         "heartbeat sets what the hub shows, and none clears it, as from an older daemon",
+    )
+    machine: str | None = Field(
+        None,
+        pattern=MACHINE_KEY,
+        description="the key of the machine: m- and the first 16 hex digits of the sha256 of its machine id, never the "
+        "id itself; the hub groups the workers of one machine by it, and by hostname for a daemon that sends none",
     )
 
     def stored(self) -> tuple[dict, dict]:

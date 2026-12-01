@@ -19,6 +19,9 @@ said of the Chromium its daemon starts for a run (``evo_agents.worker.browser``)
 The columns of 0146 keep its owner's Install browser as those of 0065 keep Update now: browser_install_requested_at,
 browser_install_ended_at, browser_install_outcome (``runs.BROWSER_INSTALL_OUTCOMES``) and browser_install_reason
 (``evo_agents.hub.server.browser.service.install``).
+machine (0278) is the key of its machine its daemon last sent, which groups the workers of one machine; NULL from a
+daemon that sends none, grouped by hostname (``evo_agents.hub.machines``). machine_samples holds one row a machine a
+minute of what their heartbeats said (``evo_agents.hub.machine_samples``).
 worker_projects lists the projects a worker takes runs of; worker_pairings holds the pairing codes a member creates
 for a machine to join with.
 """
@@ -30,8 +33,10 @@ from sqlalchemy import (
     Boolean,
     Column,
     DateTime,
+    Float,
     ForeignKeyConstraint,
     Index,
+    Integer,
     MetaData,
     PrimaryKeyConstraint,
     SmallInteger,
@@ -93,6 +98,7 @@ def workers_table(metadata: MetaData) -> Table:
         Column("doctor_medium", SmallInteger),  # 0108
         Column("doctor_findings", JSONB),  # 0108
         Column("health", JSONB),  # 0239: its free disk and runtimes' logins, as its last heartbeat said; NULL: none
+        Column("machine", Text),  # 0278: the key of its machine its daemon last sent (machines.KEY_PATTERN); NULL: none
         ForeignKeyConstraint(["owner_id"], ["users.id"], ondelete="RESTRICT", name="workers_owner_id_fkey"),
         ForeignKeyConstraint(["token_id"], ["tokens.id"], ondelete="RESTRICT", name="workers_token_id_fkey"),
         PrimaryKeyConstraint("id", name="workers_pkey"),
@@ -118,6 +124,27 @@ def nightly_table(metadata: MetaData) -> Table:
         Column("read_at", DateTime(timezone=True), nullable=False),
         PrimaryKeyConstraint("id", name="hub_nightly_pkey"),
     )
+
+
+def machine_samples_table(metadata: MetaData) -> Table:
+    """machine_samples (0278), added to ``metadata``: one row a machine a minute (``evo_agents.hub.machine_samples``)."""
+    samples = Table(
+        "machine_samples",
+        metadata,
+        Column("machine", Text, nullable=False),  # machines.key: its daemon's machine, else its hostname
+        Column("minute", DateTime(timezone=True), nullable=False),
+        Column("heartbeats", Integer, nullable=False, server_default="0"),
+        Column("worker_ids", ARRAY(BigInteger), nullable=False, server_default="{}"),
+        Column("cpu_pct", Float),
+        Column("load1", Float),
+        Column("pressure_pct", Float),
+        Column("memory_used_pct", Float),
+        Column("stall_pct", Float),
+        Column("disk_free_gb", Float),
+        PrimaryKeyConstraint("machine", "minute", name="machine_samples_pkey"),
+    )
+    Index("machine_samples_minute_idx", samples.c.minute)
+    return samples
 
 
 def worker_tables(metadata: MetaData) -> tuple[Table, Table, Table, Table]:

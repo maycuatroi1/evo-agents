@@ -30811,7 +30811,7 @@
     "openapi": "3.1.0",
     "info": {
       "title": "evo-agents hub",
-      "version": "0.77.1"
+      "version": "0.77.6"
     },
     "paths": {
       "/v1/health": {
@@ -46593,6 +46593,122 @@
                 }
               },
               "description": "Conflict"
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/v1/machines": {
+        "get": {
+          "tags": [
+            "workers"
+          ],
+          "summary": "List Machines",
+          "description": "The machines of the caller's workers and of those shared with them, those that need a person first, with what\nneeds one: machines in a state a person acts on and workers whose daemon cannot update itself.",
+          "operationId": "list_machines_v1_machines_get",
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Machines"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "Unauthorized",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/v1/machines/{key}": {
+        "get": {
+          "tags": [
+            "workers"
+          ],
+          "summary": "Show Machine",
+          "description": "One machine the caller's listed workers run on, with its workers and its samples over ``range`` in buckets of\n1, 5 or 30 minutes; 404 when none of them runs on it.",
+          "operationId": "show_machine_v1_machines__key__get",
+          "parameters": [
+            {
+              "name": "key",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 255,
+                "description": "its key, as GET /v1/machines lists it",
+                "title": "Key"
+              },
+              "description": "its key, as GET /v1/machines lists it"
+            },
+            {
+              "name": "range",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "enum": [
+                  "1h",
+                  "24h",
+                  "7d"
+                ],
+                "type": "string",
+                "description": "how far back its samples go: 1h, 24h or 7d",
+                "default": "24h",
+                "title": "Range"
+              },
+              "description": "how far back its samples go: 1h, 24h or 7d"
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/MachineDetail"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Not Found"
             },
             "422": {
               "description": "Validation Error",
@@ -132900,6 +133016,80 @@
           ],
           "title": "ContextAnswerWeeks"
         },
+        "CpuReport": {
+          "properties": {
+            "cores": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 4096.0,
+                  "minimum": 1.0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cores",
+              "description": "logical processors"
+            },
+            "load1": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "minimum": 0.0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Load1",
+              "description": "load average over 1 minute"
+            },
+            "load5": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "minimum": 0.0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Load5",
+              "description": "load average over 5 minutes"
+            },
+            "load15": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "minimum": 0.0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Load15",
+              "description": "load average over 15 minutes"
+            },
+            "pressure_pct": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 100.0,
+                  "minimum": 0.0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Pressure Pct",
+              "description": "Linux CPU pressure, some avg60, in percent; null elsewhere"
+            }
+          },
+          "type": "object",
+          "title": "CpuReport",
+          "description": "The machine's processors as the daemon last read them (plan worker-machine-health, criterion a1); a figure it\ncould not read is null."
+        },
         "CredentialLease": {
           "properties": {
             "id": {
@@ -136822,6 +137012,19 @@
               ],
               "title": "Engine Unused Gb",
               "description": "of engine_gb, the gigabytes nothing uses, as the engine counts them; the daemon itself prunes only the build cache and untagged images of it, an unused tagged image staying for its owner"
+            },
+            "total_gb": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "minimum": 0.0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Total Gb",
+              "description": "the size of the drive in gigabytes; null from an older daemon, or one that could not read it"
             }
           },
           "type": "object",
@@ -144400,11 +144603,33 @@
               "maxProperties": 50,
               "title": "Logins",
               "description": "each runtime's login: ok, signed in; unauthorized, its status command says it is not; missing, its program is not on the machine; unknown, the command gave no answer in time or one the daemon cannot read"
+            },
+            "cpu": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/CpuReport"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "the machine's processors; null from an older daemon"
+            },
+            "memory": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/MemoryReport"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "the machine's memory; null from an older daemon"
             }
           },
           "type": "object",
           "title": "HealthReport",
-          "description": "What the daemon last found of its machine's health (plan hub-steward, criterion a3): the free disk where its\nworktrees go, and the login of each runtime as the runtime's own status command says it, never a credential."
+          "description": "What the daemon last found of its machine's health (plan hub-steward, criterion a3): the free disk where its\nworktrees go, and the login of each runtime as the runtime's own status command says it, never a credential; and\nits processors and memory (plan worker-machine-health). A key this hub does not know is left out."
         },
         "HeartbeatAnswer": {
           "properties": {
@@ -144651,6 +144876,19 @@
                 }
               ],
               "description": "the free disk of its worktrees' drive and each runtime's login, as the daemon last looked; each heartbeat sets what the hub shows, and none clears it, as from an older daemon"
+            },
+            "machine": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^m-[0-9a-f]{16}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Machine",
+              "description": "the key of the machine: m- and the first 16 hex digits of the sha256 of its machine id, never the id itself; the hub groups the workers of one machine by it, and by hostname for a daemon that sends none"
             }
           },
           "type": "object",
@@ -152670,6 +152908,848 @@
           "title": "LostAttempt",
           "description": "The attempt before a plan, chat, author or step run that the hub lost on the worker claiming the run, whose\nagent's session the run may go on in."
         },
+        "Machine": {
+          "properties": {
+            "key": {
+              "type": "string",
+              "title": "Key",
+              "description": "what its daemons send as machine (m- and 16 hex digits), else its hostname"
+            },
+            "hostname": {
+              "type": "string",
+              "title": "Hostname"
+            },
+            "os": {
+              "type": "string",
+              "title": "Os"
+            },
+            "arch": {
+              "type": "string",
+              "title": "Arch"
+            },
+            "owners": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array",
+              "title": "Owners",
+              "description": "the logins of the members whose workers run on it"
+            },
+            "worker_counts": {
+              "$ref": "#/components/schemas/MachineWorkerCounts"
+            },
+            "slots": {
+              "$ref": "#/components/schemas/MachineSlots"
+            },
+            "cpu": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/MachineCpu"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "the newest figures its daemons sent; null when none sent any"
+            },
+            "memory": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/MachineMemory"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "disk": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/MachineDisk"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "last_heartbeat_at": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Last Heartbeat At"
+            },
+            "versions": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array",
+              "title": "Versions",
+              "description": "the versions of evo-agents its daemons run"
+            },
+            "states": {
+              "items": {
+                "type": "string",
+                "enum": [
+                  "offline_long",
+                  "offline",
+                  "no_runs_disk",
+                  "held_memory",
+                  "not_ready",
+                  "disk_low_soon",
+                  "cpu_saturated",
+                  "draining",
+                  "busy",
+                  "never_connected"
+                ]
+              },
+              "type": "array",
+              "title": "States",
+              "description": "its states in the order of machines.STATES; none: healthy"
+            },
+            "needs_you": {
+              "type": "boolean",
+              "title": "Needs You",
+              "description": "whether one of its states is one a person acts on"
+            }
+          },
+          "type": "object",
+          "required": [
+            "key",
+            "hostname",
+            "os",
+            "arch",
+            "owners",
+            "worker_counts",
+            "slots",
+            "cpu",
+            "memory",
+            "disk",
+            "last_heartbeat_at",
+            "versions",
+            "states",
+            "needs_you"
+          ],
+          "title": "Machine"
+        },
+        "MachineCpu": {
+          "properties": {
+            "cores": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cores"
+            },
+            "load1": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Load1"
+            },
+            "load5": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Load5"
+            },
+            "load15": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Load15"
+            },
+            "pressure_pct": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Pressure Pct",
+              "description": "the share of time tasks waited for a processor"
+            },
+            "pct": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Pct",
+              "description": "load5 against cores, in percent, at most 100"
+            }
+          },
+          "type": "object",
+          "title": "MachineCpu"
+        },
+        "MachineDaemon": {
+          "properties": {
+            "agent_version": {
+              "type": "string",
+              "title": "Agent Version"
+            },
+            "agent_commit": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Agent Commit"
+            },
+            "workers": {
+              "type": "integer",
+              "title": "Workers"
+            }
+          },
+          "type": "object",
+          "required": [
+            "agent_version",
+            "agent_commit",
+            "workers"
+          ],
+          "title": "MachineDaemon"
+        },
+        "MachineDetail": {
+          "properties": {
+            "key": {
+              "type": "string",
+              "title": "Key",
+              "description": "what its daemons send as machine (m- and 16 hex digits), else its hostname"
+            },
+            "hostname": {
+              "type": "string",
+              "title": "Hostname"
+            },
+            "os": {
+              "type": "string",
+              "title": "Os"
+            },
+            "arch": {
+              "type": "string",
+              "title": "Arch"
+            },
+            "owners": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array",
+              "title": "Owners",
+              "description": "the logins of the members whose workers run on it"
+            },
+            "worker_counts": {
+              "$ref": "#/components/schemas/MachineWorkerCounts"
+            },
+            "slots": {
+              "$ref": "#/components/schemas/MachineSlots"
+            },
+            "cpu": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/MachineCpu"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "the newest figures its daemons sent; null when none sent any"
+            },
+            "memory": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/MachineMemory"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "disk": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/MachineDisk"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "last_heartbeat_at": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Last Heartbeat At"
+            },
+            "versions": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array",
+              "title": "Versions",
+              "description": "the versions of evo-agents its daemons run"
+            },
+            "states": {
+              "items": {
+                "type": "string",
+                "enum": [
+                  "offline_long",
+                  "offline",
+                  "no_runs_disk",
+                  "held_memory",
+                  "not_ready",
+                  "disk_low_soon",
+                  "cpu_saturated",
+                  "draining",
+                  "busy",
+                  "never_connected"
+                ]
+              },
+              "type": "array",
+              "title": "States",
+              "description": "its states in the order of machines.STATES; none: healthy"
+            },
+            "needs_you": {
+              "type": "boolean",
+              "title": "Needs You",
+              "description": "whether one of its states is one a person acts on"
+            },
+            "range": {
+              "type": "string",
+              "enum": [
+                "1h",
+                "24h",
+                "7d"
+              ],
+              "title": "Range"
+            },
+            "bucket_minutes": {
+              "type": "integer",
+              "title": "Bucket Minutes"
+            },
+            "samples": {
+              "items": {
+                "$ref": "#/components/schemas/MachineSample"
+              },
+              "type": "array",
+              "title": "Samples",
+              "description": "oldest first; a bucket without a sample is left out"
+            },
+            "workers": {
+              "items": {
+                "$ref": "#/components/schemas/Worker"
+              },
+              "type": "array",
+              "title": "Workers"
+            },
+            "logins": {
+              "items": {
+                "$ref": "#/components/schemas/MachineLoginCount"
+              },
+              "type": "array",
+              "title": "Logins",
+              "description": "how many of its workers' runtimes said each state of login"
+            },
+            "daemons": {
+              "items": {
+                "$ref": "#/components/schemas/MachineDaemon"
+              },
+              "type": "array",
+              "title": "Daemons",
+              "description": "the versions its daemons run, with how many workers run each"
+            }
+          },
+          "type": "object",
+          "required": [
+            "key",
+            "hostname",
+            "os",
+            "arch",
+            "owners",
+            "worker_counts",
+            "slots",
+            "cpu",
+            "memory",
+            "disk",
+            "last_heartbeat_at",
+            "versions",
+            "states",
+            "needs_you",
+            "range",
+            "bucket_minutes",
+            "samples",
+            "workers",
+            "logins",
+            "daemons"
+          ],
+          "title": "MachineDetail"
+        },
+        "MachineDisk": {
+          "properties": {
+            "free_gb": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Free Gb"
+            },
+            "total_gb": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Total Gb"
+            },
+            "reserve_gb": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Reserve Gb"
+            },
+            "band": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Band",
+              "description": "ok or low (ops_events.disk_band); low: the hub gives its worker no run"
+            }
+          },
+          "type": "object",
+          "title": "MachineDisk"
+        },
+        "MachineLoginCount": {
+          "properties": {
+            "runtime": {
+              "type": "string",
+              "title": "Runtime"
+            },
+            "state": {
+              "type": "string",
+              "title": "State"
+            },
+            "workers": {
+              "type": "integer",
+              "title": "Workers"
+            }
+          },
+          "type": "object",
+          "required": [
+            "runtime",
+            "state",
+            "workers"
+          ],
+          "title": "MachineLoginCount"
+        },
+        "MachineMemory": {
+          "properties": {
+            "total_mb": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Total Mb"
+            },
+            "available_mb": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Available Mb"
+            },
+            "room_mb": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Room Mb",
+              "description": "what its daemon counts as left for one more run"
+            },
+            "stall_pct": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Stall Pct"
+            },
+            "held": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Held",
+              "description": "whether its daemon holds claims back for want of memory"
+            },
+            "held_since": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Held Since"
+            },
+            "used_pct": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Used Pct",
+              "description": "total less available against total, in percent"
+            }
+          },
+          "type": "object",
+          "title": "MachineMemory"
+        },
+        "MachineNeed": {
+          "properties": {
+            "key": {
+              "type": "string",
+              "title": "Key"
+            },
+            "states": {
+              "items": {
+                "type": "string",
+                "enum": [
+                  "offline_long",
+                  "offline",
+                  "no_runs_disk",
+                  "held_memory",
+                  "not_ready",
+                  "disk_low_soon",
+                  "cpu_saturated",
+                  "draining",
+                  "busy",
+                  "never_connected"
+                ]
+              },
+              "type": "array",
+              "title": "States"
+            }
+          },
+          "type": "object",
+          "required": [
+            "key",
+            "states"
+          ],
+          "title": "MachineNeed"
+        },
+        "MachineNeedsYou": {
+          "properties": {
+            "machines": {
+              "items": {
+                "$ref": "#/components/schemas/MachineNeed"
+              },
+              "type": "array",
+              "title": "Machines",
+              "description": "machines in a state a person acts on, in the order of the list"
+            },
+            "workers": {
+              "items": {
+                "$ref": "#/components/schemas/MachineWorkerNeed"
+              },
+              "type": "array",
+              "title": "Workers",
+              "description": "workers whose daemon cannot update itself or failed to"
+            }
+          },
+          "type": "object",
+          "required": [
+            "machines",
+            "workers"
+          ],
+          "title": "MachineNeedsYou"
+        },
+        "MachineSample": {
+          "properties": {
+            "at": {
+              "type": "string",
+              "format": "date-time",
+              "title": "At",
+              "description": "the start of the bucket"
+            },
+            "minutes": {
+              "type": "integer",
+              "title": "Minutes",
+              "description": "the minutes of it that have a sample"
+            },
+            "heartbeats": {
+              "type": "integer",
+              "title": "Heartbeats"
+            },
+            "workers": {
+              "type": "integer",
+              "title": "Workers",
+              "description": "the distinct workers that sent a heartbeat in it"
+            },
+            "cpu_pct": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cpu Pct"
+            },
+            "cpu_pct_max": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cpu Pct Max"
+            },
+            "pressure_pct": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Pressure Pct"
+            },
+            "memory_used_pct": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Memory Used Pct"
+            },
+            "memory_used_pct_max": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Memory Used Pct Max"
+            },
+            "stall_pct_max": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Stall Pct Max"
+            },
+            "disk_free_gb_min": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Disk Free Gb Min"
+            }
+          },
+          "type": "object",
+          "required": [
+            "at",
+            "minutes",
+            "heartbeats",
+            "workers"
+          ],
+          "title": "MachineSample"
+        },
+        "MachineSlots": {
+          "properties": {
+            "held": {
+              "type": "integer",
+              "title": "Held",
+              "description": "runs its workers hold now"
+            },
+            "total": {
+              "type": "integer",
+              "title": "Total",
+              "description": "the slots of its workers"
+            }
+          },
+          "type": "object",
+          "required": [
+            "held",
+            "total"
+          ],
+          "title": "MachineSlots"
+        },
+        "MachineWorkerCounts": {
+          "properties": {
+            "online": {
+              "type": "integer",
+              "title": "Online"
+            },
+            "draining": {
+              "type": "integer",
+              "title": "Draining"
+            },
+            "offline": {
+              "type": "integer",
+              "title": "Offline"
+            },
+            "total": {
+              "type": "integer",
+              "title": "Total"
+            }
+          },
+          "type": "object",
+          "required": [
+            "online",
+            "draining",
+            "offline",
+            "total"
+          ],
+          "title": "MachineWorkerCounts"
+        },
+        "MachineWorkerNeed": {
+          "properties": {
+            "id": {
+              "type": "integer",
+              "title": "Id"
+            },
+            "name": {
+              "type": "string",
+              "title": "Name"
+            },
+            "machine": {
+              "type": "string",
+              "title": "Machine"
+            },
+            "reason": {
+              "type": "string",
+              "enum": [
+                "self_update_unsupported",
+                "self_update_failed"
+              ],
+              "title": "Reason"
+            }
+          },
+          "type": "object",
+          "required": [
+            "id",
+            "name",
+            "machine",
+            "reason"
+          ],
+          "title": "MachineWorkerNeed"
+        },
+        "Machines": {
+          "properties": {
+            "machines": {
+              "items": {
+                "$ref": "#/components/schemas/Machine"
+              },
+              "type": "array",
+              "title": "Machines",
+              "description": "those needing a person first, then by key"
+            },
+            "needs_you": {
+              "$ref": "#/components/schemas/MachineNeedsYou"
+            }
+          },
+          "type": "object",
+          "required": [
+            "machines",
+            "needs_you"
+          ],
+          "title": "Machines"
+        },
         "MapKept": {
           "properties": {
             "entities": {
@@ -155522,6 +156602,91 @@
             "body"
           ],
           "title": "MemoryIn"
+        },
+        "MemoryReport": {
+          "properties": {
+            "total_mb": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "minimum": 0.0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Total Mb",
+              "description": "memory of the machine, in megabytes"
+            },
+            "available_mb": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "minimum": 0.0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Available Mb",
+              "description": "memory available without swapping, in megabytes"
+            },
+            "room_mb": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "minimum": 0.0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Room Mb",
+              "description": "the room its claims count, as evo_agents.worker.memory_room reads it, in megabytes"
+            },
+            "stall_pct": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 100.0,
+                  "minimum": 0.0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Stall Pct",
+              "description": "Linux memory pressure, some avg60, in percent; null elsewhere"
+            },
+            "held": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Held",
+              "description": "whether the daemon holds new claims back for want of memory now"
+            },
+            "held_since": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Held Since",
+              "description": "since when it holds them back; null while it does not"
+            }
+          },
+          "type": "object",
+          "title": "MemoryReport",
+          "description": "The machine's memory as the daemon last read it (plan worker-machine-health, criterion a1); a figure it could\nnot read is null."
         },
         "MemoryRevision": {
           "properties": {
@@ -202975,6 +204140,11 @@
               "type": "string",
               "title": "Hostname"
             },
+            "machine": {
+              "type": "string",
+              "title": "Machine",
+              "description": "the key of its machine, which groups the workers of one machine (GET /v1/machines/{key}): what its daemon sends, m- and 16 hex digits, else its hostname"
+            },
             "os": {
               "type": "string",
               "title": "Os"
@@ -203186,7 +204356,7 @@
                 }
               ],
               "title": "Health",
-              "description": "what its last heartbeat said of its machine's health: {disk: {free_gb, free_pct, reserve_gb, headroom_gb, engine_gb, engine_unused_gb, band}, logins: {<runtime>: ok, leased, unauthorized, missing or unknown}}; null when it said nothing of it, as an older daemon. band is low under its reserve (20 GB when it says none), ok again only over the reserve and its headroom, and the band it had in between; a worker whose band is low is given no run"
+              "description": "what its last heartbeat said of its machine's health: {disk: {free_gb, free_pct, reserve_gb, headroom_gb, engine_gb, engine_unused_gb, total_gb, band}, logins: {<runtime>: ok, leased, unauthorized, missing or unknown}, cpu: {cores, load1, load5, load15, pressure_pct}, memory: {total_mb, available_mb, room_mb, stall_pct, held, held_since}}, a key its daemon did not send left out; null when it said nothing of it, as an older daemon. band is low under its reserve (20 GB when it says none), ok again only over the reserve and its headroom, and the band it had in between; a worker whose band is low is given no run"
             },
             "allow_web_terminal": {
               "type": "boolean",
@@ -203263,6 +204433,7 @@
             "owner",
             "status",
             "hostname",
+            "machine",
             "os",
             "arch",
             "agent_version",
