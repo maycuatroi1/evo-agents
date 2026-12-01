@@ -197,6 +197,24 @@ function firstLine(value: unknown): string | null {
   return found ? found.split("\n", 1)[0].trim() || null : null;
 }
 
+const FENCE = /^(?:`{3,}|~{3,})/;
+const FIELD = /^[a-z][a-z0-9_]*:(?:\s|$)/;
+
+/**
+ * The line that says what a report found: its first line of prose, without a heading's `#` or bold `**`. Blank lines
+ * and code fences do not count. A report written as fields (`step: 5`, `result: pass`, the plan-step contract) has no
+ * such line, so null: the task's name says it better than its first field.
+ */
+export function headline(value: unknown): string | null {
+  const found = text(value);
+  if (!found) return null;
+  const lines = found.split("\n").map((line) => line.trim()).filter((line) => line && !FENCE.test(line));
+  if (lines.length === 0) return null;
+  if (lines.length > 1 && FIELD.test(lines[0]) && FIELD.test(lines[1])) return null;
+  const line = lines[0].replace(/^#{1,6}\s+/, "").replace(/^\*\*(.+?)\*\*:?$/, "$1").trim();
+  return line || null;
+}
+
 /** The run's tasks in the order they started. */
 export function runTasks(events: readonly RunEvent[]): RunTask[] {
   const tasks = new Map<string, Reading>();
@@ -282,7 +300,8 @@ export function runTasks(events: readonly RunEvent[]): RunTask[] {
         // How it ended, which task_updated may have said first (killed there is stopped here).
         task.status = ENDS[data.status as string] ?? "completed";
         task.endedAt ??= event.at;
-        task.summary = firstLine(data.summary) ?? task.summary;
+        // A new report replaces an earlier turn's even when it has no line of prose (headline null).
+        if (text(data.summary)) task.summary = task.kind === "agent" ? headline(data.summary) : firstLine(data.summary);
         if (task.kind === "agent") task.notified = text(data.summary) ?? task.notified;
         break;
       }
@@ -363,7 +382,7 @@ function finish(read: Reading[], calls: Map<string, StartCall>): RunTask[] {
       lastTool: null,
       toolUses: null,
       tokens: null,
-      summary: firstLine(callReport(call.output)),
+      summary: headline(callReport(call.output)),
       prompt: text(input.prompt),
       result: callReport(call.output),
       command: null,

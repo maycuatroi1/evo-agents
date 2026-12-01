@@ -10,6 +10,7 @@ import { browserApi } from "@/lib/api/browser";
 import { agentQuery } from "@/lib/agent-queries";
 import { cn } from "@/lib/utils";
 
+import { stepStart } from "./agent-lanes-model";
 import { isActiveState, type Run, type RunEvent } from "./queries";
 import { usePlanProgress } from "./run-plan-steps";
 import type { RunTask } from "./run-tasks";
@@ -93,7 +94,7 @@ export function StepSoFar({
   const key = run.step_key ?? current?.key ?? null;
   const step = (key !== null ? view?.steps.find((candidate) => candidate.key === key) : null) ?? null;
   const doneWhen = useMemo(() => (step ? doneWhenOf(step) : []), [step]);
-  const so = useMemo(() => stepSoFar({ events, tasks, active, doneWhen }), [events, tasks, active, doneWhen]);
+  const so = useMemo(() => stepSoFar({ events, tasks, active, doneWhen, since: stepStart(events) }), [events, tasks, active, doneWhen]);
   if (key === null) return null;
   const sources = so.sources.map((source: SoFarSource) => t(`from.${source}`));
   const line = so.empty
