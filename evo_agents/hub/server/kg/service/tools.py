@@ -13,15 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from evo_agents.hub.kg.build.build import no_graph_reason
 from evo_agents.hub.kg.serve import pool as kg_pool
-from evo_agents.hub.kg.serve.graph import (
-    BuiltGraph,
-    GraphUnavailable,
-    UnknownRefs,
-    answer,
-    mentioning,
-    node_kinds,
-    unknown,
-)
+from evo_agents.hub.kg.serve.graph import BuiltGraph, GraphUnavailable, ReadScope, UnknownRefs
 from evo_agents.hub.kg.serve.snapshots import Held, requests_waiting
 from evo_agents.hub.kg.store import branches as kg_branches
 from evo_agents.hub.kg.store import named_graphs as kg_named_graphs
@@ -184,22 +176,9 @@ async def tool_result(
             snapshot = await snapshot_view(state, access.project_id, graphs, ceiling)
     try:
         with pacing(busy=requests_waiting):
+            scope = ReadScope(project, rules.policy, ceiling, sink, graphs, snapshot)
             result = await kg_pool.run(
-                answer,
-                state.kg_handles,
-                (user.user_id, project),
-                project,
-                rules.policy,
-                ceiling,
-                sink,
-                graphs,
-                tool,
-                arguments,
-                explore,
-                tuning,
-                whole,
-                named,
-                snapshot,
+                scope.answer, state.kg_handles, (user.user_id, project), tool, arguments, explore, tuning, whole, named
             )
     except GraphUnavailable as exc:
         raise HTTPException(503, str(exc)) from None
@@ -294,18 +273,9 @@ async def unknown_refs(
     through = sink or (access.rules.hub_sink.sink if access.rules.hub_sink else CLI_SINK)
     ceiling = access.rules.ceiling(access.max_level, read_sink(access, through), audience)
     snapshot = await snapshot_view(state, access.project_id, graphs, ceiling)
-    looked = (
-        project,
-        access.rules.policy,
-        ceiling,
-        through,
-        graphs,
-        ids,
-        paths,
-        snapshot,
-    )
+    scope = ReadScope(project, access.rules.policy, ceiling, through, graphs, snapshot)
     try:
-        return await kg_pool.run(unknown, *looked)
+        return await kg_pool.run(scope.unknown, ids, paths)
     except GraphUnavailable as exc:
         return UnknownRefs(*every, str(exc))
 
@@ -321,9 +291,9 @@ async def visible_nodes(state, access: ProjectAccess, user: Principal, project: 
         raise HTTPException(409, f"project {project} has no knowledge graph on the hub yet: build it first")
     ceiling = access.rules.ceiling(access.max_level, read_sink(access, sink), audience)
     snapshot = await snapshot_view(state, access.project_id, graphs, ceiling)
-    looked = (project, access.rules.policy, ceiling, sink, graphs, ids, snapshot)
+    scope = ReadScope(project, access.rules.policy, ceiling, sink, graphs, snapshot)
     try:
-        return await kg_pool.run(node_kinds, *looked)
+        return await kg_pool.run(scope.node_kinds, ids)
     except (GraphUnavailable, ToolError) as exc:
         raise HTTPException(409, str(exc)) from None
 
@@ -332,7 +302,7 @@ async def delivery_evidence(
     state, user: Principal, project: str, codes: list[str]
 ) -> tuple[dict[str, list] | None, str | None]:
     """(what the project's latest readable graph shows of the delivery of each use case code of ``codes``, why not):
-    ``mentioning`` as ``user`` reads it through the project's hub sink (``evo_agents.hub.kg.serve.graph.HubSession.mentions``),
+    ``ReadScope.mentioning`` as ``user`` reads it through the project's hub sink (``evo_agents.hub.kg.serve.graph.HubSession.mentions``),
     for the baseline of a goal. Never raises for the graph: with no grant, no graph yet, none readable now or a graph
     of an older schema, the evidence is None and the reason says so."""
     if not codes:
@@ -345,8 +315,8 @@ async def delivery_evidence(
     through = access.rules.hub_sink.sink if access.rules.hub_sink else CLI_SINK
     ceiling = access.rules.ceiling(access.max_level, read_sink(access, through), audience)
     snapshot = await snapshot_view(state, access.project_id, graphs, ceiling)
-    looked = (project, access.rules.policy, ceiling, through, graphs, codes, snapshot)
+    scope = ReadScope(project, access.rules.policy, ceiling, through, graphs, snapshot)
     try:
-        return await kg_pool.run(mentioning, *looked), None
+        return await kg_pool.run(scope.mentioning, codes), None
     except (GraphUnavailable, ToolError) as exc:
         return None, str(exc)
