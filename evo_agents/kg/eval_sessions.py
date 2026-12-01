@@ -36,12 +36,11 @@ import os
 import re
 import shlex
 from collections import Counter
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
-from evo_agents.hub.memory_places import slug
 from evo_agents.infra.git import Git, GitError
 from evo_agents.kg.evaluate import SESSION_TYPE
 from evo_agents.kg.redact import redact_file
@@ -524,9 +523,10 @@ def _inside(path: str | None, places: Iterable[str]) -> bool:
     return path is not None and any(path == place or path.startswith(place.rstrip("/") + "/") for place in places)
 
 
-def transcripts(roots: Iterable[Path], places: list[str], since: float) -> list[Path]:
+def transcripts(roots: Iterable[Path], places: list[str], since: float, slug: Callable[[str], str]) -> list[Path]:
     """The transcripts, main and subagents', whose directory may hold sessions of ``places``, changed at or after
-    ``since``. The directory's name only picks: the session's own directory decides (``session_questions``)."""
+    ``since``; ``slug`` names the directory Claude Code keeps for a path. The directory's name only picks: the
+    session's own directory decides (``session_questions``)."""
     prefixes = {slug(place) for place in places}
     found = []
     for root in roots:
@@ -617,16 +617,22 @@ def _ask(calls: list[Call], repos: RepoMap, known: dict, out: SessionQuestions) 
 
 
 def session_questions(
-    project, roots: Iterable[Path], *, since: float, checkouts: dict[str, Path] | None = None
+    project,
+    roots: Iterable[Path],
+    *,
+    since: float,
+    slug: Callable[[str], str],
+    checkouts: dict[str, Path] | None = None,
 ) -> SessionQuestions:
     """The questions of ``project``'s sessions with tool calls since ``since`` (seconds of the epoch), read from the
-    Claude Code projects directories ``roots``; ``checkouts`` gives a repo's checkout instead of harness.yaml."""
+    Claude Code projects directories ``roots``, where ``slug`` names the directory of a path
+    (``evo_agents.hub.memory_places.slug``); ``checkouts`` gives a repo's checkout instead of harness.yaml."""
     sources = source_repos(project, checkouts)
     repos = repo_map({name: checkout for name, (checkout, _) in sources.items()})
     known = {name: tracked_files(checkout, refs) for name, (checkout, refs) in sources.items()}
     places = harness_places(project.harness.root)
     out, asked = SessionQuestions(), {}
-    for path in transcripts(roots, places, since):
+    for path in transcripts(roots, places, since, slug):
         cwd, calls = read_calls(path, since)
         if not _inside(cwd, places):
             continue

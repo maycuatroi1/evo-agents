@@ -36,10 +36,10 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import PurePosixPath
 
-from evo_agents.hub.kg_map import ViewCache
 from evo_agents.kg.freshness import Links
 from evo_agents.kg.pacing import paced
 from evo_agents.kg.snapshot import SnapshotView
+from evo_agents.kg.views.map import ViewCache
 from evo_agents.kg.visibility import Visibility
 
 ENTITY_PREFIX = "entity:"

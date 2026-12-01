@@ -1,6 +1,6 @@
 """``evo-agents kg eval-questions``: print a question set for ``kg eval`` (JSONL), from the done steps of the hub's
 plans (``evo_agents.hub.kg_eval``) or, with ``--from-sessions``, from how agents searched the code in the Claude Code
-transcripts of the harness (``evo_agents.hub.kg_eval_sessions``). What it read and left out goes to stderr."""
+transcripts of the harness (``evo_agents.kg.eval_sessions``). What it read and left out goes to stderr."""
 
 from __future__ import annotations
 
@@ -90,8 +90,9 @@ class KgEvalQuestions(KgCommand):
         return Result(None, Views(jsonl(questions), Stderr(Text(*said))))
 
     def from_sessions(self, ctx: KgContext) -> Result:
-        from evo_agents.hub.kg_eval_sessions import session_questions
+        from evo_agents.hub.memory_places import slug
         from evo_agents.hub.transcripts import claude_roots
+        from evo_agents.kg.eval_sessions import session_questions
         from evo_agents.kg.project import ProjectError, resolve_project
 
         args = ctx.args
@@ -103,7 +104,7 @@ class KgEvalQuestions(KgCommand):
         except (ValueError, ProjectError) as exc:
             raise Failed(str(exc), 2) from exc
         roots = [Path(path).expanduser() for path in args.transcripts] if args.transcripts else claude_roots()
-        found = session_questions(project, roots, since=time.time() - args.days * 86400, checkouts=overrides)
+        found = session_questions(project, roots, since=time.time() - args.days * 86400, slug=slug, checkouts=overrides)
         said = [
             f"{len(found.questions)} question(s) from {found.transcripts} transcript(s) of {project.name} in the last"
             f" {args.days} day(s); of {found.searches} search(es) of its repos, {found.no_identifier} named no"

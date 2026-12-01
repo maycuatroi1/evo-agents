@@ -10,11 +10,12 @@ from types import SimpleNamespace
 
 import pytest
 
-from evo_agents.hub import kg_coverage, kg_pipeline, kg_routes
+from evo_agents.hub import kg_pipeline, kg_routes
 from evo_agents.hub.cli import base as cli_base
 from evo_agents.hub.cli.kg import upload as kg_upload_cli
 from evo_agents.hub.client import HubError
 from evo_agents.hub.kg_routes import Uploads
+from evo_agents.kg import health as graph_health
 from tests.hub import pg
 
 needs_pg = pytest.mark.skipif(not pg.DSN, reason=pg.SKIP_REASON)
@@ -22,7 +23,7 @@ needs_pg = pytest.mark.skipif(not pg.DSN, reason=pg.SKIP_REASON)
 READ = {"state": "extracted", "files": 12, "build_id": 7, "uploaded_at": "t"}
 BUILT = {"id": 7, "status": "succeeded", "nodes": 40, "edges": 90, "coverage": {"sources": 1}}
 # as kg_builds.coverage keeps them: build_coverage drops the step's "enabled"
-ENTITIES = kg_coverage.build_coverage(
+ENTITIES = graph_health.build_coverage(
     {"entities": {"enabled": True, "nodes": 30, "edges": 55, "stopped": None, "failed": 0, "deferred": 0}},
     None,
     skipped=False,

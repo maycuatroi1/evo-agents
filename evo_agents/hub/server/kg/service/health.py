@@ -15,7 +15,7 @@ from pathlib import Path
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import kg_coverage, kg_health_eval, kg_labels, kg_review, kg_snapshots
+from evo_agents.hub import kg_coverage, kg_health_eval, kg_labels, kg_snapshots
 from evo_agents.hub.credentials import github_repo
 from evo_agents.hub.heap import give_back
 from evo_agents.hub.kg_graph import GraphUnavailable, HubSession, reading
@@ -43,6 +43,8 @@ from evo_agents.hub.server.plans import service as plan_service
 from evo_agents.hub.server.projects import ProjectAccess, project_access
 from evo_agents.hub.server.runs.service.views import visible_plans
 from evo_agents.hub.server.security import MACHINE, Principal
+from evo_agents.kg import health as graph_health
+from evo_agents.kg.views import review as kg_review
 
 log = logging.getLogger("evo_agents.hub.server.kg_health")  # the name its log lines had before the layers
 
@@ -137,14 +139,14 @@ async def measure_source(app, source: dict, held, origin: str | None, now: datet
     if not held.read_commit:
         why.append("the build names no commit this source read")
     if held.truncated:
-        why.append(f"the build keeps the first {kg_coverage.MAX_FILES} files of this source only")
+        why.append(f"the build keeps the first {graph_health.MAX_FILES} files of this source only")
     elif read["tree"] is None:
         why.append(f"GitHub cut the tree of {owner}/{name} at {read['head']['sha'][:12]}: its files are not compared")
     else:
         files = held.files if isinstance(held.files, dict) else {}
-        entry.update(kg_coverage.compare_files(source, read["tree"], files))
-        entry["evidence"] = kg_coverage.file_evidence(source.get("repo"), entry["samples"])
-        entry["off"] = kg_coverage.off_paths(source, read["tree"], files)
+        entry.update(graph_health.compare_files(source, read["tree"], files))
+        entry["evidence"] = graph_health.file_evidence(source.get("repo"), entry["samples"])
+        entry["off"] = graph_health.off_paths(source, read["tree"], files)
     entry["why"] = "; ".join(why) or None
     return entry
 
@@ -327,7 +329,7 @@ async def measure_review(
     engine: AsyncEngine, row, blobs, data_dir: Path | None, graphs, loaded: Held | None, failed: dict | None = None
 ) -> dict:
     """The open items per rule of the review queue of ``row``'s project, as its owner reads them through the hub
-    sink, the dismissed ones aside (``evo_agents.hub.kg_review``), on ``loaded``, or ``failed``."""
+    sink, the dismissed ones aside (``evo_agents.kg.views.review``), on ``loaded``, or ``failed``."""
     async with UnitOfWork(engine) as conn:
         access, sink, why = await owner_reads(conn, row, graphs)
         if why is not None:
@@ -371,7 +373,7 @@ async def measure_project(engine: AsyncEngine, row, *, github_app, blobs, data_d
     moment = _now(now)
     sources = [
         await measure_source(github_app, source, files.get(source["id"]), origins.get(source.get("repo")), moment)
-        for source in kg_coverage.git_sources(knowledge)
+        for source in graph_health.git_sources(knowledge)
     ]
     latest = graphs[0] if graphs else None
     build = (
@@ -441,7 +443,7 @@ def _builds(rows) -> dict:
         "succeeded": len(succeeded),
         "failed": states.get("failed", 0),
         "unchanged": unchanged,
-        "unchanged_rate": kg_coverage.ratio(unchanged, len(succeeded)),
+        "unchanged_rate": graph_health.ratio(unchanged, len(succeeded)),
         "series": series,
     }
 

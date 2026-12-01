@@ -10,7 +10,7 @@
 
 Access and visibility are those of the graph's other web reads (``evo_agents.hub.server.kg_web``): a grant on the
 project, the grant's ceiling with the member's audience, and every node through the session's ``Visibility``; sizes, links and
-labels are counted again over what the member can see (``evo_agents.hub.kg_map``).
+labels are counted again over what the member can see (``evo_agents.kg.views.map``).
 """
 
 from __future__ import annotations
@@ -20,12 +20,12 @@ from typing import Annotated
 from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
-from evo_agents.hub.kg_map import WHOLE_NODES
 from evo_agents.hub.kg_web import NotVisible, WebSession
 from evo_agents.hub.server.base.models import ProjectName
 from evo_agents.hub.server.errors import ErrorBody
 from evo_agents.hub.server.kg_web import GraphRef, no_graph, read_graph
 from evo_agents.hub.server.security import CurrentUser
+from evo_agents.kg.views.map import WHOLE_NODES
 
 NO_BUILD = "no build of this project succeeded yet"
 

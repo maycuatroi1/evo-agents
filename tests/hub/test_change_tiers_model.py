@@ -249,15 +249,15 @@ def test_tier_what_the_graph_cannot_tell_never_lowers_a_tier_nor_beats_a_protect
 
 
 def test_tier_the_measure_keeps_the_paths_a_source_is_off_by_whole_up_to_its_cap(monkeypatch):
-    from evo_agents.hub import kg_coverage
+    from evo_agents.kg import health as graph_health
 
     source = {"id": "code", "connector": "git", "repo": "evo-agents"}
     tree = {"a.py": "1", "b.py": "2", "new.py": "3"}
     held = {"a.py": "1", "b.py": "old", "gone.py": "4"}
-    found = kg_coverage.off_paths(source, tree, held)
+    found = graph_health.off_paths(source, tree, held)
     assert found == {"missing": ["new.py"], "stale": ["b.py"], "deleted": ["gone.py"], "cut": False}
-    monkeypatch.setattr(kg_coverage, "MAX_OFF_PATHS", 2)
-    assert kg_coverage.off_paths(source, tree, held) == {
+    monkeypatch.setattr(graph_health, "MAX_OFF_PATHS", 2)
+    assert graph_health.off_paths(source, tree, held) == {
         "missing": ["new.py"],
         "stale": ["b.py"],
         "deleted": [],

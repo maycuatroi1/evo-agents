@@ -28,11 +28,11 @@ if not pg.DSN:
 
 from fastapi.testclient import TestClient
 
-from evo_agents.hub import kg_map
 from evo_agents.hub.cli import base as cli_base
 from evo_agents.hub.cli.kg import clusters as kg_clusters_cli
 from evo_agents.hub.server.app import create_app
 from evo_agents.kg import clusters as kg_clusters
+from evo_agents.kg.views import map as kg_map
 from evo_agents.kg.visibility import Visibility
 from tests.hub.s3 import fake_s3
 from tests.hub.test_kg import InProcessHub, make_config, run_jobs

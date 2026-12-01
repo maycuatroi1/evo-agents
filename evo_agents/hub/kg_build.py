@@ -29,7 +29,7 @@ which the api's snapshots read, and the build row gets the content hash and the 
 null. The kg-graph blobs older builds uploaded stay until the retention (``evo_agents.hub.kg_prune``) deletes them. The
 row is written holding the blob lock shared (``evo_agents.hub.blob_gc``), as the entity requests it holds are blobs.
 
-A build that succeeds also keeps what it covers (``kg_builds.coverage``, ``evo_agents.hub.kg_coverage.build_coverage``:
+A build that succeeds also keeps what it covers (``kg_builds.coverage``, ``evo_agents.kg.health.build_coverage``:
 mentions resolved, ambiguous and dangling per source, the commit each git source read, the Python functions and
 methods no call edge reaches), and the files each git source holds in it, path and blob SHA (kg_source_files, one row a
 source, replaced by each build), which the measure of the graph's health compares with the default branches
@@ -66,7 +66,6 @@ from evo_agents.hub import (
     blob_gc,
     kg_asked,
     kg_branches,
-    kg_coverage,
     kg_entity_map_db,
     kg_entity_maps,
     kg_entity_relay,
@@ -99,6 +98,7 @@ from evo_agents.hub.kg_build_queue import (  # noqa: F401 (where its callers imp
 from evo_agents.hub.kg_ingest import ONTOLOGY_FILE, blob_refs
 from evo_agents.hub.kg_source_state import fill_run_facts
 from evo_agents.kg import graph_rows, settings
+from evo_agents.kg import health as graph_health
 from evo_agents.kg import strategy as kg_strategy
 from evo_agents.kg.corpus import Corpus
 from evo_agents.kg.project import Project, load_project_at
@@ -135,8 +135,8 @@ class Built:
     runs: int
     merged: int  # runs merged by this build; the others were in the cache already
     skipped: bool = False  # the cache's graph was current: nothing was built
-    coverage: dict | None = None  # what kg_builds.coverage keeps (``kg_coverage.build_coverage``)
-    files: dict | None = None  # the files of each git source (``kg_coverage.source_files``)
+    coverage: dict | None = None  # what kg_builds.coverage keeps (``evo_agents.kg.health.build_coverage``)
+    files: dict | None = None  # the files of each git source (``evo_agents.kg.health.source_files``)
     requests: tuple | None = None  # the deferred entity requests: path, sha256, size, count (``kg_entity_relay``)
     items: tuple = ()  # the live items of its corpus, as kg_corpus_items keeps them (``kg_graph_rows``)
     read: str | None = None  # a skipped build's: the content hash of the head of main it took its rows from
@@ -406,7 +406,7 @@ def build_in_cache(
         if semantic.indexes:
             vector_coverage = vectors.coverage(semantic.model)
     give_back()  # what the build and the model of its vectors took, before the hub's tables take the graph's rows
-    coverage = kg_coverage.build_coverage(report.coverage, graph_rows.call_reach(rows), skipped=report.skipped)
+    coverage = graph_health.build_coverage(report.coverage, graph_rows.call_reach(rows), skipped=report.skipped)
     kg_upload_sources.annotate(coverage, uploads)
     if vector_coverage is not None:
         coverage["vectors"] = vector_coverage
@@ -421,7 +421,7 @@ def build_in_cache(
         merged,
         report.skipped,
         coverage,
-        kg_coverage.source_files(project),
+        graph_health.source_files(project),
         requests,
         tuple(_corpus_items(project)),
         previous.content_hash if report.skipped and previous is not None else None,
@@ -622,8 +622,8 @@ async def start_eval_set(engine, project_id: int, project: str, built: Built) ->
 
 
 async def keep_source_files(conn: AsyncConnection, project_id: int, build_id: int, files: dict | None) -> None:
-    """Make kg_source_files the files of each git source of build ``build_id`` (``kg_coverage.source_files``): a row
-    each, and none for a source the build no longer has. Nothing when the build says nothing of them."""
+    """Make kg_source_files the files of each git source of build ``build_id`` (``evo_agents.kg.health.source_files``):
+    a row each, and none for a source the build no longer has. Nothing when the build says nothing of them."""
     if files is None:
         return
     held = tables.kg_source_files

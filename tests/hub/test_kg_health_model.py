@@ -22,6 +22,7 @@ from evo_agents.hub.kg_graph import BuiltGraph
 from evo_agents.hub.kg_snapshots import Held
 from evo_agents.hub.server import kg_health
 from evo_agents.kg import graph_rows
+from evo_agents.kg import health as graph_health
 from evo_agents.kg.health import is_test_path
 from evo_agents.kg.review import ONTOLOGY_RULES, RULES
 from evo_agents.kg.snapshot import Snapshot
@@ -60,7 +61,7 @@ def test_a_builds_coverage_keeps_the_mentions_of_each_source_the_commit_read_and
         "warnings": ["ignored"],
     }
     reach = {"functions": 4, "uncalled_functions": 1, "uncalled_function_ratio": 0.25}
-    assert kg_coverage.build_coverage(coverage, reach, skipped=True) == {
+    assert graph_health.build_coverage(coverage, reach, skipped=True) == {
         "sources": [
             {
                 "id": "app",
@@ -97,7 +98,7 @@ def test_a_builds_coverage_keeps_the_mentions_of_each_source_the_commit_read_and
         "python": reach,
         "skipped": True,
     }
-    assert kg_coverage.build_coverage(None, None, skipped=False)["sources"] == []
+    assert graph_health.build_coverage(None, None, skipped=False)["sources"] == []
 
 
 @pytest.mark.parametrize(
@@ -139,16 +140,16 @@ def test_a_built_graph_says_which_python_methods_no_call_reaches_and_which_files
     }
     head = git(demo.app, "rev-parse", "HEAD").strip()
     tree = dict((line.split("\t")[1], line.split()[2]) for line in git(demo.app, "ls-tree", "-r", "HEAD").splitlines())
-    assert kg_coverage.source_files(demo.project) == {"app": {"commit": head, "files": tree, "truncated": False}}
-    kept = kg_coverage.build_coverage(report.coverage, reach, skipped=report.skipped)
+    assert graph_health.source_files(demo.project) == {"app": {"commit": head, "files": tree, "truncated": False}}
+    kept = graph_health.build_coverage(report.coverage, reach, skipped=report.skipped)
     app = next(source for source in kept["sources"] if source["id"] == "app")
     assert app["read"]["commit"] == head and app["items"] >= len(tree) and kept["python"] == reach
-    assert kept["resolved_ratio"] == kg_coverage.ratio(kept["resolved"], kept["mentions"])
+    assert kept["resolved_ratio"] == graph_health.ratio(kept["resolved"], kept["mentions"])
 
 
 def test_a_git_source_of_more_files_than_a_build_keeps_says_its_list_is_cut(demo, monkeypatch):
-    monkeypatch.setattr(kg_coverage, "MAX_FILES", 2)
-    found = kg_coverage.source_files(demo.project)["app"]
+    monkeypatch.setattr(graph_health, "MAX_FILES", 2)
+    found = graph_health.source_files(demo.project)["app"]
     assert found["truncated"] is True and list(found["files"]) == ["app/__init__.py", "app/search.py"]
 
 
@@ -167,7 +168,7 @@ def test_files_compare_with_the_default_branch_as_the_source_reads_its_tree():
     }
     held = {"app/a.py": "a1", "app/b.py": "b1", "app/gone.py": "g1", ".claude/CLAUDE.md": "c1"}
     source = {"id": "app", "exclude": ["fixtures/*"], "allow": [".claude/CLAUDE.md"]}
-    assert kg_coverage.compare_files(source, tree, held) == {
+    assert graph_health.compare_files(source, tree, held) == {
         "tree_files": 5,
         "graph_files": 4,
         "missing": 2,
@@ -175,15 +176,15 @@ def test_files_compare_with_the_default_branch_as_the_source_reads_its_tree():
         "deleted": 1,
         "samples": {"missing": ["app/new.py", "logo.png"], "stale": ["app/b.py"], "deleted": ["app/gone.py"]},
     }
-    selected_only = kg_coverage.compare_files({**source, "assets": False}, tree, held)  # a png is not selected
+    selected_only = graph_health.compare_files({**source, "assets": False}, tree, held)  # a png is not selected
     assert selected_only["tree_files"] == 4 and selected_only["samples"]["missing"] == ["app/new.py"]
     samples = selected_only["samples"]
-    assert kg_coverage.file_evidence("evo-agents", samples) == [
+    assert graph_health.file_evidence("evo-agents", samples) == [
         "code:evo-agents:app/new.py",
         "code:evo-agents:app/b.py",
         "code:evo-agents:app/gone.py",
     ]
-    assert kg_coverage.file_evidence(None, samples) == []
+    assert graph_health.file_evidence(None, samples) == []
 
 
 def test_the_lag_of_a_graph_is_the_age_of_the_oldest_commit_it_has_not_read():
@@ -441,7 +442,7 @@ def test_the_eval_asks_the_done_steps_whose_commits_the_graph_read(demo):
     questions, skipped, available, sources = kg_health_eval.plan_questions("demo", bodies, commits)
     assert available == 1 and [q.id for q in questions] == ["demo#1"] and sources == {"commits": 1}
     assert questions[0].files == tuple(
-        ("app", path) for path in sorted(kg_coverage.source_files(demo.project)["app"]["files"])
+        ("app", path) for path in sorted(graph_health.source_files(demo.project)["app"]["files"])
     )
     assert [str(s) for s in skipped] == [
         "unread#1: none of its 1 commit(s) is in the graph of app, and no pull request or path of its evidence "

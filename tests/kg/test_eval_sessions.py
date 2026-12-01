@@ -10,8 +10,8 @@ from pathlib import Path
 import pytest
 
 from evo_agents.cli import main
-from evo_agents.hub import kg_eval_sessions as ks
 from evo_agents.hub.memory_places import slug
+from evo_agents.kg import eval_sessions as ks
 from evo_agents.kg import evaluate as ev
 from evo_agents.kg.project import load_project_at
 from tests.kg.projects import commit, git, write
@@ -279,7 +279,7 @@ def test_questions_from_sessions_name_the_files_opened_after_each_search(cluster
     # another harness whose name only starts the same: left out by the directory its session ran in
     transcript(projects, tmp_path / "northwind-harness2", [bash(f"cd {api} && git grep FOREIGN_NAME", root)])
 
-    found = ks.session_questions(project, [projects], since=SINCE)
+    found = ks.session_questions(project, [projects], since=SINCE, slug=slug)
     assert (found.transcripts, found.searches, found.no_identifier, found.unanswered) == (3, 5, 1, 1)
     by_text = {q["question"]: q for q in found.questions}
     assert sorted(by_text) == ["BillingRun invoice_total", "InvoiceLine"]
@@ -295,7 +295,7 @@ def test_questions_from_sessions_name_the_files_opened_after_each_search(cluster
     # the id is the hash of the repo and the terms, whatever their case: the question keeps its part for good
     assert billing["id"] == ks.question_id("northwind-api", "billingrun INVOICE_TOTAL")
     assert billing["id"].startswith("session-") and len({q["id"] for q in found.questions}) == 2
-    assert ks.session_questions(project, [projects], since=SINCE).questions == found.questions
+    assert ks.session_questions(project, [projects], since=SINCE, slug=slug).questions == found.questions
     assert ev.parse_questions(json.dumps(q) for q in found.questions)[0].files[0] == ("northwind-api", "app/invoice.py")
 
 
@@ -339,7 +339,7 @@ def test_eval_questions_command_prints_a_session_set_kg_eval_reads(cluster, tmp_
 
 
 def test_a_term_that_reads_as_a_secret_never_makes_a_question():
-    from evo_agents.hub.kg_eval_sessions import terms_of
+    from evo_agents.kg.eval_sessions import terms_of
 
     token = "ghp_" + "A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8"
     assert terms_of([f"{token}\\|lumen_cards"]) == ["lumen_cards"]

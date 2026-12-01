@@ -1,7 +1,7 @@
 """The review queue of a project's knowledge graph for the hub's web page and ``evo-agents hub kg review``.
 
 - GET /v1/kg/{project}/review?rule=&cluster=&state=: the items of the latest build's review queue the member can see
-  (``evo_agents.hub.kg_review``), open ones by default, ``dismissed`` or ``all`` on asking, of one rule or one cluster
+  (``evo_agents.kg.views.review``), open ones by default, ``dismissed`` or ``all`` on asking, of one rule or one cluster
   when given, with how many each rule has open and dismissed, and whether the member may dismiss.
 - POST /v1/kg/{project}/review/{fingerprint}/dismiss {reason}: a writer dismisses an item they can see, with a reason.
   The dismissal is kept by the item's fingerprint, so it holds in every later build that finds the same item;

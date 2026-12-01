@@ -1,4 +1,4 @@
-"""The entity graph the hub's web pages read (``evo_agents.hub.kg_entity_graph`` through ``WebSession``).
+"""The entity graph the hub's web pages read (``evo_agents.kg.views.entities`` through ``WebSession``).
 
 Checked on the snapshot of a graph built here, without a hub: the overview ranks entities by the documents that mention them and
 keeps the relations between those it shows; the neighbourhood stops at its depth and node limit and says what it
@@ -15,12 +15,12 @@ import pytest
 
 pytest.importorskip("sqlalchemy", reason="the hub's graph needs the hub-server extra, evo-ak[hub-server]")
 
-from evo_agents.hub import kg_entity_graph
 from evo_agents.hub.kg_graph import BuiltGraph
 from evo_agents.hub.kg_web import NotVisible, WebSession
 from evo_agents.kg.graph_model import Graph, edge_id, label_columns
 from evo_agents.kg.graph_rows import graph_rows
 from evo_agents.kg.snapshot import Snapshot, SnapshotView
+from evo_agents.kg.views import entities as kg_entity_graph
 from evo_agents.schema.policy import Label, Policy
 
 PROJECT = "ents"
