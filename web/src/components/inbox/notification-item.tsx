@@ -18,8 +18,8 @@ import { Ago } from "@/components/data/ago";
 import { cn } from "@/lib/utils";
 
 import { isNoticeKind, NOTICE_LOOK, NoticeKindBadge } from "./badges";
-import { isBranchNotice, isOpenProposal, isWaiting, mergeAsk } from "./model";
-import { BranchFacts, PluginNoticeFacts } from "./notice-facts";
+import { isBranchNotice, isOpenProposal, isWaiting, machineFacts, mergeAsk } from "./model";
+import { BranchFacts, MachineStoppedFacts, PluginNoticeFacts } from "./notice-facts";
 import type { Notification } from "./queries";
 
 /** The answer a notice of the merge queue asks of an admin: loaded only with such a notice, so the Inbox stays light. */
@@ -125,17 +125,21 @@ export function useFollow(
 
 /**
  * What a notification says beyond its title: the repo, branch and commits of a push or merge, the plugin of a plugin's
- * notice, the body (folded to three lines), the files it carries and the answer a notice of the merge queue asks.
+ * notice, the body (folded to three lines), or in its place why the machine of a machine_stopped notice takes no run,
+ * the files it carries and the answer a notice of the merge queue asks.
  */
 export function NotificationContent({ notification, onRead }: { notification: Notification; onRead: (id: number) => void }) {
   const tFiles = useTranslations("outputs.strip");
   const decision = notification.kind === "decision";
   const asked = decision || (notification.kind === "proposal" && notification.proposal_id != null);
+  const facts = machineFacts(notification.details);
+  const machine = notification.notice_kind === "machine_stopped" && facts.state !== null && facts.hostname !== null;
   return (
     <>
       {!asked && isBranchNotice(notification) ? <BranchFacts notification={notification} /> : null}
       {!asked && notification.notice_kind === "plugin_notice" ? <PluginNoticeFacts notification={notification} /> : null}
-      {!decision && notification.body ? <FoldedText text={notification.body} /> : null}
+      {machine ? <MachineStoppedFacts notification={notification} /> : null}
+      {!decision && !machine && notification.body ? <FoldedText text={notification.body} /> : null}
       <OutputStrip outputs={notification.outputs ?? []} label={tFiles(decision ? "question" : "notice")} testId="notification-files" />
       {!asked && mergeAsk(notification) !== null ? <MergeNoticeActions notification={notification} onRead={onRead} /> : null}
     </>
@@ -145,13 +149,14 @@ export function NotificationContent({ notification, onRead }: { notification: No
 const LINK = "inline-flex min-h-7 items-center gap-1 text-sm text-brand underline-offset-4 hover:underline max-md:min-h-11";
 
 /** The notices of no run that lead to a page of the hub, with the words of their link. */
-const PAGE_LINKS: ReadonlyMap<string, "openBaseline" | "openPluginNotice" | "openLogin" | "openReview" | "openThread"> = new Map([
+const PAGE_LINKS: ReadonlyMap<string, "openBaseline" | "openPluginNotice" | "openLogin" | "openReview" | "openThread" | "openMachine"> = new Map([
   ["canvas_baseline", "openBaseline"],
   ["plugin_notice", "openPluginNotice"],
   ["browser_needs_login", "openLogin"],
   ["srs_review", "openReview"],
   ["srs_reviewed", "openReview"],
   ["srs_comment", "openThread"],
+  ["machine_stopped", "openMachine"],
 ]);
 
 /**

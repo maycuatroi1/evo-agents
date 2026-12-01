@@ -69,6 +69,7 @@ export const NOTICE_KINDS = [
   "cron_paused",
   "run_admin_action",
   "kg_build_halted",
+  "machine_stopped",
 ] as const satisfies readonly NoticeKind[];
 export const DECISION_STATES = ["open", "answered", "expired", "cancelled"] as const satisfies readonly DecisionState[];
 export const DECISION_CATEGORIES = [

@@ -8171,7 +8171,8 @@
       "ops_digest": "The daily digest of a system's ops",
       "cron_paused": "A cron job paused: its owner lost a role or seat, or its runs failed",
       "run_admin_action": "An admin of the project acted on a run you dispatched",
-      "kg_build_halted": "Knowledge graph builds of a project keep stopping and are no longer queued again"
+      "kg_build_halted": "Knowledge graph builds of a project keep stopping and are no longer queued again",
+      "machine_stopped": "A machine stopped taking runs"
     },
     "item": {
       "unread": "Unread",
@@ -8202,7 +8203,15 @@
       "openProposal": "Open proposal #{id}",
       "openTriage": "Open triage thread",
       "openLogin": "Log in",
-      "openThread": "Open the thread"
+      "openThread": "Open the thread",
+      "openMachine": "Open the machine",
+      "machine": {
+        "stopped": "{workers, plural, =0 {{host} takes no run.} one {{host} and its worker take no run.} other {{host} and its # workers take no run.}}",
+        "no_runs_disk": "Its free disk, {free, number} GB, is under the reserve of {reserve, number} GB.",
+        "offline": "No worker on it has sent a heartbeat since {since}.",
+        "offlineNever": "No worker on it has sent a heartbeat for 15 minutes.",
+        "held_memory": "Its daemon has held runs back for want of memory for 10 minutes; {room, number} MB is free for a run."
+      }
     },
     "sheet": {
       "title": "Decision #{id}",
@@ -8435,6 +8444,10 @@
         "run_outputs": {
           "label": "Files from your runs",
           "hint": "The files an agent sends while it works on a run you dispatched, a minute at a time."
+        },
+        "machine_stopped": {
+          "label": "Machines that stop taking runs",
+          "hint": "Once a stop, when a machine of your workers is low on disk, offline for 15 minutes or held back for want of memory for 10."
         }
       },
       "saved": "{on, select, true {You get the notice again} other {You no longer get the notice}}: {kind}",
@@ -13360,6 +13373,7 @@
         "run_failed": "By default, pushed for the runs you dispatched.",
         "release": "By default, pushed when a release goes wrong.",
         "merge_paused": "By default, pushed: it stops the deploys of a repo.",
+        "machine_stopped": "By default, pushed: a machine of your workers takes no run.",
         "today": "Sent at the time you choose for it, after you were away."
       },
       "more": "{count, plural, one {# more kind} other {# more kinds}}",

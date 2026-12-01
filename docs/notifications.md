@@ -368,11 +368,12 @@ A notice needs no answer (`NOTICE_KINDS`):
 | `run_outputs` | a run's agent sent files, or left them in its outputs directory (`docs/hub.md`, "Outputs of runs"), to the run's owner, gathered a minute a run (below) | the run, the files' names, sizes and captions; `details.outputs` their ids, and the Inbox lists them as `outputs` |
 | `autonomy` | a class in notify acted for a run (the hub's gate, or the worker's hook through `POST /v1/worker/runs/{id}/autonomy-acts`), to the run's principal and to the person they report to when they are an intern; and a stop of autonomy S4 cancelled the member's runs, or was lifted (`docs/autonomy.md`) | the class, the act, the run and its agent; a stop's scope, reason and the runs it cancelled; never a credential |
 | `worker_doctor` | the doctor report of a worker shared with units of the org chart has a high finding and the one before had none (`docs/workers.md`, Shared workers), to the worker's owner; the worker takes no run of those units' members until a report has none | the worker, the codes of the high findings, and a link to the worker's page; never a credential |
+| `machine_stopped` | a machine of the member's workers stopped taking runs: `no_runs_disk`, offline for more than 15 minutes, or held back for want of memory for 10 minutes, once a stop of the machine, sent by `hub.machine_notices` (`docs/workers.md`, When a machine stops taking runs) | the machine's key and hostname, the state, the workers on it, its last heartbeat, and the free disk and reserve or the memory free for a run; a link to the machine's page; the web writes the words from `details` |
 | `today` | the summary push of Today (Today and its summary push, below): a member with a push device, away from the hub for 8 hours, at their `digest_at` in their time zone, once a local day, when something changed since they last looked | the sentence of Today, which counts things and names none; no project; read when it is stored and delivered to the member's push devices alone, so the Inbox keeps a record and no channel repeats it |
 
 A worker sends only the first four (`runs.WORKER_NOTICE_KINDS`); the hub alone sends `curator_brief`,
 `curator_paused`, `release`, `merge_paused`, `loop_paused`, `goal_review`, `loop_brief`, `plugin_notice`, `author_waiting`, `pm_daily`,
-`pm_escalation`, `chat_mention`, `chat_added`, `run_outputs`, `worker_doctor` and `today`, and the `merge_default_branch` of its merge queue. A
+`pm_escalation`, `chat_mention`, `chat_added`, `run_outputs`, `worker_doctor`, `machine_stopped` and `today`, and the `merge_default_branch` of its merge queue. A
 release run that fails sends no
 `run_failed` and opens no triage thread of its own: its cycle stops and asks the owner instead. A chat's notice is
 kept in the project of one of its agents, a restricted one first, so a member who loses the grant on it stops getting
@@ -423,7 +424,8 @@ notice the web has not been sent yet, and a notice left with no file goes, its d
 `outputs` (`RunOutput`, as `docs/hub.md` describes it): the files of a `run_outputs` still there, with the run's URLs
 of their bytes, and the files of a decision, with the decision's.
 
-A member turns `run_outputs` off for themselves (`runs.MUTABLE_NOTICE_KINDS`, schema 0090's `notification_mutes`):
+A member turns `run_outputs` and `machine_stopped` off for themselves (`runs.MUTABLE_NOTICE_KINDS`, schema 0090's
+`notification_mutes`, which takes `machine_stopped` since 0279):
 the hub then stores no such notice for them, on any channel, and their decisions and every other notice still come.
 `GET /v1/me/notification-settings` answers each kind a member may turn off with whether it is on, and `PUT` with
 `{"notices": [{"kind": "run_outputs", "on": false}]}` sets the kinds it names, audited `notification.settings` with
@@ -640,8 +642,8 @@ a tier for a kind, the hub's default holds:
 
 - `interrupt` for a decision asked of the member (the person who answers it, `asked_of` above), a `run_failed` of a
   run they dispatched (not a run of the Curator's night shift, which its morning brief reports), a `release` notice of
-  a release that went wrong (any event but `published`) and every `merge_paused`, the breaker that stops a merge queue
-  and its deploys;
+  a release that went wrong (any event but `published`), every `merge_paused`, the breaker that stops a merge queue
+  and its deploys, and every `machine_stopped`, a machine of the member's that takes no run;
 - `brief` for every other notification, a decision asked of someone else included, and for a kind added later, which
   needs no change of code to get it.
 

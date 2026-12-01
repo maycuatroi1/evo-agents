@@ -47,6 +47,17 @@ class HubTurn(Job):
         return await found.hub_turn(hub_engine(context), found.config, found.blobs, found.sealer, run_id)
 
 
+class MachineNotices(Job):
+    name = jobs.MACHINE_NOTICES
+    cron = "* * * * *"
+    locked = True  # one pass at a time, so two never tell the same stop
+
+    async def run(self, context: JobContext, timestamp: int | None = None) -> dict:
+        from evo_agents.hub.server.workers.service.machine_notices import sweep
+
+        return await sweep(hub_engine(context))
+
+
 class RecoverRuns(Job):
     name = jobs.RECOVER_RUNS
     queue = jobs.LEASE

@@ -21,7 +21,9 @@ browser_install_ended_at, browser_install_outcome (``runs.BROWSER_INSTALL_OUTCOM
 (``evo_agents.hub.server.browser.service.install``).
 machine (0278) is the key of its machine its daemon last sent, which groups the workers of one machine; NULL from a
 daemon that sends none, grouped by hostname (``evo_agents.hub.machines``). machine_samples holds one row a machine a
-minute and owner of what their heartbeats said (``evo_agents.hub.machine_samples``).
+minute and owner of what their heartbeats said (``evo_agents.hub.machine_samples``). machine_stops (0279) holds one row
+a machine and owner while the machine takes no run, the stop its owner got the notice machine_stopped of
+(``evo_agents.hub.server.workers.service.machine_notices``).
 worker_projects lists the projects a worker takes runs of; worker_pairings holds the pairing codes a member creates
 for a machine to join with.
 """
@@ -193,3 +195,18 @@ def worker_tables(metadata: MetaData) -> tuple[Table, Table, Table, Table]:
     )
     Index("worker_pairings_owner_idx", worker_pairings.c.owner_id, postgresql_where=worker_pairings.c.used_at.is_(None))
     return workers, worker_projects, worker_pairings, nightly_table(metadata)
+
+
+def machine_stops_table(metadata: MetaData) -> Table:
+    """machine_stops (0279), added to ``metadata``: one row a machine and owner while a stop of it goes on
+    (``evo_agents.hub.server.workers.service.machine_notices``)."""
+    return Table(
+        "machine_stops",
+        metadata,
+        Column("machine", Text, nullable=False),  # machines.key
+        Column("owner_id", BigInteger, nullable=False),
+        Column("state", Text, nullable=False),  # the state of machines.STOPPED the stop opened in
+        Column("opened_at", DateTime(timezone=True), nullable=False),
+        ForeignKeyConstraint(["owner_id"], ["users.id"], ondelete="CASCADE", name="machine_stops_owner_id_fkey"),
+        PrimaryKeyConstraint("machine", "owner_id", name="machine_stops_pkey"),
+    )

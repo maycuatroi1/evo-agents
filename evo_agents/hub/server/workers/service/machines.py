@@ -51,7 +51,7 @@ def _grouped(found: list[Worker]) -> dict[str, list[Worker]]:
     return groups
 
 
-def _facts(worker: Worker) -> machines.WorkerFacts:
+def worker_facts(worker: Worker) -> machines.WorkerFacts:
     return machines.WorkerFacts(
         id=worker.id,
         status=worker.status,
@@ -113,7 +113,7 @@ def _order(machine: Machine) -> tuple:
 async def _verdicts(conn: AsyncConnection, groups: dict[str, list[Worker]], now: datetime) -> dict:
     owners = {key: {w.owner for w in group} for key, group in groups.items()}
     pressures = await samples.pressures(conn, owners, now)
-    return {key: machines.states(map(_facts, group), pressures[key], now) for key, group in groups.items()}
+    return {key: machines.states(map(worker_facts, group), pressures[key], now) for key, group in groups.items()}
 
 
 async def listed(engine: AsyncEngine, user: Principal) -> Machines:
@@ -127,7 +127,7 @@ async def listed(engine: AsyncEngine, user: Principal) -> Machines:
         MachineWorkerNeed(id=w.id, name=w.name, machine=w.machine, reason=reason)
         for machine in found
         for w in groups[machine.key]
-        if (reason := machines.stuck(_facts(w)))
+        if (reason := machines.stuck(worker_facts(w)))
     ]
     needs = [MachineNeed(key=m.key, states=[s for s in m.states if s in machines.NEEDS_YOU]) for m in found]
     return Machines(machines=found, needs_you=MachineNeedsYou(machines=[n for n in needs if n.states], workers=stuck))

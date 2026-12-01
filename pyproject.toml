@@ -256,6 +256,7 @@ ignore_imports = [
     "evo_agents.hub.worker -> evo_agents.hub.server.credentials.models.sealing",
     "evo_agents.hub.worker.** -> evo_agents.hub.server.seller.service.signals",
     "evo_agents.hub.worker.** -> evo_agents.hub.server.webhooks.service.delivery",
+    "evo_agents.hub.worker.** -> evo_agents.hub.server.workers.service.machine_notices",
 ]
 broken_contract_guidance = """\
 The client side of evo_agents.hub (CLI commands, client, MCP proxy, plugin hooks) installs without the hub-server \

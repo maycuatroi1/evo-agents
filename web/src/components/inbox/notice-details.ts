@@ -22,3 +22,31 @@ export function pluginFacts(details: Notification["details"]): PluginFacts {
   const text = (value: unknown) => (typeof value === "string" && value.trim() !== "" ? value : null);
   return { plugin: text(details?.plugin), topic: text(details?.topic) };
 }
+
+export type MachineFacts = {
+  hostname: string | null;
+  state: "no_runs_disk" | "offline" | "held_memory" | null;
+  workers: number;
+  lastHeartbeatAt: string | null;
+  freeGb: number | null;
+  reserveGb: number | null;
+  roomMb: number | null;
+};
+
+const MACHINE_STATES = ["no_runs_disk", "offline", "held_memory"] as const;
+
+/** The machine a `machine_stopped` notice names, why it takes no run and its figures, from `details`. */
+export function machineFacts(details: Notification["details"]): MachineFacts {
+  const text = (value: unknown) => (typeof value === "string" && value.trim() !== "" ? value : null);
+  const figure = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? value : null);
+  const state = MACHINE_STATES.find((known) => known === details?.state) ?? null;
+  return {
+    hostname: text(details?.hostname) ?? text(details?.machine),
+    state,
+    workers: Array.isArray(details?.worker_ids) ? details.worker_ids.length : 0,
+    lastHeartbeatAt: text(details?.last_heartbeat_at),
+    freeGb: figure(details?.free_gb),
+    reserveGb: figure(details?.reserve_gb),
+    roomMb: figure(details?.room_mb),
+  };
+}

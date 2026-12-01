@@ -41,3 +41,34 @@ describe("a run_failed notice", () => {
     expect(screen.getByTestId("notification-run-link")).toHaveAttribute("href", "/p/demo/runs/12");
   });
 });
+
+/** A `machine_stopped` notice says in the member's language why the machine takes no run and links to its page. */
+
+const stopped = (details: Record<string, unknown> | null) =>
+  ({
+    ...notice("/workers/machines/lumen-build-1"),
+    notice_kind: "machine_stopped",
+    title: "Machine lumen-build-1 stopped taking runs",
+    body: "Machine lumen-build-1 takes no run: its free disk is under the reserve. Its page says what to do.",
+    run_id: null,
+    project: null,
+    details,
+  }) as unknown as Notification;
+
+describe("a machine_stopped notice", () => {
+  it("writes the stop from its figures and links to the machine", () => {
+    show(stopped({ machine: "lumen-build-1", hostname: "lumen-build-1", state: "no_runs_disk", worker_ids: [4, 7], free_gb: 2.5, reserve_gb: 10 }));
+    const facts = screen.getByTestId("notice-machine-facts");
+    expect(facts).toHaveAttribute("data-state", "no_runs_disk");
+    expect(facts).toHaveTextContent("lumen-build-1 và 2 worker của nó không nhận run.");
+    expect(facts).toHaveTextContent("Đĩa trống còn 2,5 GB, dưới mức dự trữ 10 GB.");
+    expect(screen.queryByText(/its free disk is under the reserve/)).toBeNull();
+    expect(screen.getByTestId("notification-link")).toHaveAttribute("href", "/workers/machines/lumen-build-1");
+  });
+
+  it("keeps the hub's body when its details are not a stop it knows", () => {
+    show(stopped({ machine: "lumen-build-1", state: "a_state_of_later" }));
+    expect(screen.queryByTestId("notice-machine-facts")).toBeNull();
+    expect(screen.getByText(/its free disk is under the reserve/)).toBeInTheDocument();
+  });
+});

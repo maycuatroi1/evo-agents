@@ -12,7 +12,8 @@ A tier the member chose for a kind (``tiers``) holds for every notification of t
 default (``default_tier``) holds: interrupt for a decision asked of the member (the person who answers it,
 ``decisions.repository.asked_person``), for a run_failed of a run they dispatched (not one of CURATOR_KINDS, which the
 night shift queues on its own), for a release notice of a release that went wrong (any event but ``published``) and for
-merge_paused, the breaker of a merge queue that stopped a deploy; brief for every other notification, those of a kind
+merge_paused, the breaker of a merge queue that stopped a deploy, and for machine_stopped, a machine of the member's
+that stopped taking runs; brief for every other notification, those of a kind
 added later included. DEFAULT_INTERRUPTS are the kinds whose default is interrupt for some of their notifications.
 
 **Quiet hours.** A member may set quiet hours, from ``quiet_start`` to ``quiet_end`` (HH:MM, past midnight when the end
@@ -69,7 +70,7 @@ def default_tier(facts: Facts) -> str:
         return INTERRUPT if mine else BRIEF
     if facts.kind == "release":
         return BRIEF if facts.event == RELEASED else INTERRUPT
-    if facts.kind == "merge_paused":
+    if facts.kind in ("merge_paused", runs.MACHINE_STOPPED_NOTICE):
         return INTERRUPT
     return BRIEF
 

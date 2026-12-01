@@ -177,7 +177,8 @@ def before_tiers(settings: dict) -> dict:
 
 def test_a_member_turns_the_notice_off_and_still_gets_questions(client, hub, hub_db):
     path = "/v1/me/notification-settings"
-    shown = {"notices": [{"kind": "run_outputs", "on": True}], "hide_details": False}
+    every = [{"kind": "run_outputs", "on": True}, {"kind": "machine_stopped", "on": True}]
+    shown = {"notices": every, "hide_details": False}
     assert before_tiers(client.get(path, headers=hub["owner"]).json()) == shown
     for bad in ({"notices": [{"kind": "plan_finished", "on": False}]}, {"notices": []}):
         assert client.put(path, json=bad, headers=hub["owner"]).status_code == 422, bad
@@ -185,7 +186,7 @@ def test_a_member_turns_the_notice_off_and_still_gets_questions(client, hub, hub
     assert client.put(path, json=twice, headers=hub["owner"]).status_code == 422
     off = client.put(path, json={"notices": [{"kind": "run_outputs", "on": False}]}, headers=hub["owner"])
     assert off.status_code == 200, off.text
-    assert before_tiers(off.json()) == {"notices": [{"kind": "run_outputs", "on": False}], "hide_details": False}
+    assert before_tiers(off.json()) == {"notices": [{**every[0], "on": False}, every[1]], "hide_details": False}
     again = client.put(path, json={"notices": [{"kind": "run_outputs", "on": False}]}, headers=hub["owner"])
     assert again.status_code == 200, "turning it off twice is no error"
     assert client.get(path, headers=hub["other"]).json()["notices"][0]["on"] is True, "another member's stays on"

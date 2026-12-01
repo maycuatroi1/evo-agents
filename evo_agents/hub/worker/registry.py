@@ -21,6 +21,7 @@ JOBS: tuple[Job, ...] = (
     kg.RecoverKgBuilds(),
     kg.PruneKgArtifacts(),
     runs.RecoverRuns(),
+    runs.MachineNotices(),
     runs.DeliverNotifications(),
     curator.FireSchedules(),
     curator.CuratorCollect(),

@@ -249,7 +249,7 @@ export function notificationOfDecision(notifications: readonly Notification[], i
   return notifications.find((notification) => notification.kind === "decision" && notification.decision_id === id) ?? null;
 }
 
-export { type NoticeFacts, noticeFacts, type PluginFacts, pluginFacts } from "./notice-details";
+export { type MachineFacts, machineFacts, type NoticeFacts, noticeFacts, type PluginFacts, pluginFacts } from "./notice-details";
 
 /**
  * A notice of a push or merge into a default branch, or of a repo's merge queue that stopped: it names the repo, the

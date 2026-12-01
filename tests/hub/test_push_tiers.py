@@ -47,7 +47,7 @@ from tests.hub.test_runs import OTHER, OWNER, PROJECT, members
 
 PATH = "/v1/me/notification-settings"
 DELIVERIES, STORED = tables.notification_deliveries, tables.notifications
-DEFAULT_INTERRUPTS = {"decision", "run_failed", "release", "merge_paused"}
+DEFAULT_INTERRUPTS = {"decision", "run_failed", "release", "merge_paused", "machine_stopped"}
 
 
 def settings(client, headers) -> dict:
@@ -141,7 +141,7 @@ def quiet_later(client, headers) -> None:
 
 def test_settings_show_every_kind_with_the_hubs_tier_no_quiet_hours_and_the_hubs_time_zone(client, hub):
     shown = settings(client, hub["owner"])
-    assert shown["notices"] == [{"kind": "run_outputs", "on": True}] and shown["hide_details"] is False
+    assert {"kind": "run_outputs", "on": True} in shown["notices"] and shown["hide_details"] is False
     tiers = tiers_of(shown)
     assert list(tiers) == ["decision", "proposal", *runs.NOTICE_KINDS]
     assert {kind for kind, (tier, _) in tiers.items() if tier == INTERRUPT} == DEFAULT_INTERRUPTS
@@ -185,7 +185,7 @@ def test_a_member_sets_tiers_quiet_hours_time_zone_and_summary_and_a_put_leaves_
     assert later["hide_details"] is True and later["quiet_hours"] == shown["quiet_hours"]
     assert tiers_of(later)["decision"] == ("off", True) and tiers_of(later)["release"] == ("brief", True)
     muted = chosen(client, hub["owner"], notices=[{"kind": "run_outputs", "on": False}])
-    assert muted["notices"] == [{"kind": "run_outputs", "on": False}], "turning run_outputs off still works"
+    assert {"kind": "run_outputs", "on": False} in muted["notices"], "turning run_outputs off still works"
     assert {k: v for k, v in muted.items() if k != "notices"} == {k: v for k, v in later.items() if k != "notices"}
 
     back = chosen(

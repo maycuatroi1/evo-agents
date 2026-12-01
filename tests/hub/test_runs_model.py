@@ -395,8 +395,9 @@ def test_decisions_and_notices_the_plan_names():
         "cron_paused",
         "run_admin_action",
         "kg_build_halted",
+        "machine_stopped",
     )
-    assert (runs.MUTABLE_NOTICE_KINDS, runs.OUTPUT_NOTICE_SECONDS) == (("run_outputs",), 60)
+    assert (runs.MUTABLE_NOTICE_KINDS, runs.OUTPUT_NOTICE_SECONDS) == (("run_outputs", "machine_stopped"), 60)
     assert runs.NOTIFICATION_KINDS == ("decision", "notice", "proposal")
     assert runs.DECISION_STATES == ("open", "answered", "expired", "cancelled")
     assert runs.DELIVERY_STATES == ("pending", "delivered", "failed")

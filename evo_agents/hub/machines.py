@@ -15,6 +15,11 @@ busy, a worker holds a run; never_connected, no worker of it has sent a heartbea
 offline machine says nothing of its figures, which are as old as its last heartbeat. ``needs_you`` keeps the states a
 person acts on (NEEDS_YOU), offline only once it lasted OFFLINE_NEEDS_YOU_AFTER.
 
+A machine takes no run in the states of STOPPED. A stop opens when one of them is among its needs (``stop``: offline
+past OFFLINE_NEEDS_YOU_AFTER, held_memory after HELD_MEMORY_AFTER, no_runs_disk at once), which the notice
+machine_stopped tells its owner once, and goes on while any of them, or offline_long, is among its states
+(``stopping``); the next stop after it ends is told again.
+
 Pure functions on plain values; nothing here imports ``evo_agents.hub.server``.
 """
 
@@ -41,6 +46,7 @@ STATES = (
     "busy",
     "never_connected",
 )
+STOPPED = ("offline", "no_runs_disk", "held_memory")  # the states in which a machine takes no run
 NEEDS_YOU = ("offline_long", "offline", "no_runs_disk", "held_memory", "not_ready", "disk_low_soon")
 OFFLINE_LONG = timedelta(days=7)
 OFFLINE_NEEDS_YOU_AFTER = timedelta(minutes=15)
@@ -183,6 +189,17 @@ def states(workers: Iterable[WorkerFacts], samples: Sequence[Sample], now: datet
     return Verdict(found, [state for state in found if state in NEEDS_YOU])
 
 
+def stop(verdict: Verdict) -> str | None:
+    """The state for which a stop of the machine of ``verdict`` opens: the first of STOPPED among its needs; None when
+    none is."""
+    return next((state for state in verdict.needs_you if state in STOPPED), None)
+
+
+def stopping(verdict: Verdict) -> bool:
+    """Whether a stop of the machine of ``verdict`` goes on: a state of STOPPED, or offline_long, is among its states."""
+    return any(state in STOPPED or state == "offline_long" for state in verdict.states)
+
+
 def stuck(worker: WorkerFacts) -> str | None:
     """Why a worker needs a person whatever its machine: its daemon cannot update itself, or its last update failed;
     None when neither."""
@@ -205,6 +222,7 @@ __all__ = [
     "OFFLINE_NEEDS_YOU_AFTER",
     "SELF_UPDATE_REASONS",
     "STATES",
+    "STOPPED",
     "Sample",
     "Verdict",
     "WorkerFacts",
@@ -214,5 +232,7 @@ __all__ = [
     "memory_used_pct",
     "sample_figures",
     "states",
+    "stop",
+    "stopping",
     "stuck",
 ]

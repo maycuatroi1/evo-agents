@@ -10,7 +10,8 @@ or to a chat message its run's agent wrote, one of the two per row, so the quest
 hub refuses outputs of source tool and the machines send none.
 
 notification_mutes (0090) holds the notices each member turned off, one row a member and kind: the notice of a run's
-files (``runs.OUTPUT_NOTICE``) is the one kind a member may turn off today (``runs.MUTABLE_NOTICE_KINDS``).
+files (``runs.OUTPUT_NOTICE``) and, since 0279, that of a machine that stopped taking runs
+(``runs.MACHINE_STOPPED_NOTICE``) are the kinds a member may turn off (``runs.MUTABLE_NOTICE_KINDS``).
 """
 
 from __future__ import annotations
