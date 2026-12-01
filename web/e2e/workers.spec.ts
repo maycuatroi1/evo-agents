@@ -49,7 +49,7 @@ test("the list shows each worker's status, filters by status and search, and ref
   await api.POST("/v1/workers/{worker_id}/drain", { params: { path: { worker_id: drained.id } } });
   await api.POST("/v1/workers/{worker_id}/revoke", { params: { path: { worker_id: revoked.id } } });
 
-  await page.goto("/workers");
+  await page.goto("/workers?view=workers");
   const main = page.locator("#main");
   await expect(main.getByTestId("summary-idle").locator("dd").first()).toHaveText("1");
   await expect(main.getByTestId("summary-offline").locator("dd").first()).toHaveText("1");
@@ -98,7 +98,7 @@ test("registering with a pairing code: the code counts down, and the dialog foll
   const [writable, readOnly] = me.projects;
   const name = uniqueName("laptop");
 
-  await page.goto("/workers");
+  await page.goto("/workers?view=workers");
   await page.getByTestId("workers-register").click();
   const dialog = page.getByTestId("register-dialog");
   await expect(dialog.getByRole("heading", { name: "Register a worker" })).toBeVisible();
@@ -336,7 +336,7 @@ test("the owner changes a worker's slots, labels, plugins and name, and the hub'
   expect(await claimRun(live)).not.toBeNull(); // the hub counts the held runs against the new slots
 
   // The list shows the new values.
-  await page.goto("/workers");
+  await page.goto("/workers?view=workers");
   await expect(row(page, renamed)).toContainText("2/2");
   await page.locator("#main").getByTestId("workers-search").fill("linux"); // a new label
   await expect(page.locator("#main").getByTestId("workers-table").locator("tbody tr")).toHaveCount(1);
@@ -460,7 +460,7 @@ test("the list and a worker's page say only what went wrong with its updates", a
   await heartbeat(manual.id, { selfUpdate: { state: "unsupported", reason: "not started by launchd or systemd" } });
   await heartbeat(stuck.id, { agentCommit: AGENT_COMMIT, selfUpdate: { state: "waiting", nightly_commit: NIGHTLY_COMMIT }, selfUpdateHours: 13 });
 
-  await page.goto("/workers");
+  await page.goto("/workers?view=workers");
   await expect(row(page, failed.name).getByTestId("worker-update")).toHaveText("Update failed");
   await expect(row(page, failed.name).getByTestId("worker-update")).toHaveAttribute("data-problem", "failed");
   await expect(row(page, manual.name).getByTestId("worker-update")).toHaveText("Can't self-update");
@@ -490,7 +490,7 @@ test("the list and a worker's page say only what went wrong with its updates", a
   // Its owner locks it to keep it where it is: the note and the pill go.
   await main.getByRole("switch", { name: "Lock version" }).click();
   await expect(main.getByTestId("worker-update-waiting")).toHaveCount(0);
-  await page.goto("/workers");
+  await page.goto("/workers?view=workers");
   await expect(row(page, stuck.name).getByTestId("worker-status")).toHaveText("Idle");
   await expect(row(page, stuck.name).getByTestId("worker-update")).toHaveCount(0);
   await expect(row(page, failed.name).getByTestId("worker-update")).toHaveText("Update failed");
@@ -602,7 +602,7 @@ test.describe("in Vietnamese", () => {
     const me = await member([{ role: "writer", maxLevel: "internal" }]);
     const worker = await registerWorker(me, { name: uniqueName("vi"), projects: [me.projects[0]] });
     await heartbeat(worker.id);
-    await page.goto("/workers");
+    await page.goto("/workers?view=workers");
     await expect(page.locator("#main").getByRole("heading", { level: 1, name: "Worker" })).toBeVisible();
     await expect(row(page, worker.name).getByTestId("worker-status")).toHaveText("Rảnh");
     await page.getByTestId("workers-register").click();

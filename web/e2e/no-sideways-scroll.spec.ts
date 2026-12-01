@@ -186,7 +186,8 @@ for (const width of WIDTHS) {
       checkouts: { [LONG]: { path: `~/github/${LONG}/${LONG}`, branch: LONG } },
     });
     await noSidewaysScroll(page, [width], [
-      { path: "/workers", ready: shown("workers-table") },
+      { path: "/workers", ready: shown("machines-table") },
+      { path: "/workers?view=workers", ready: shown("workers-table") },
       { path: `/workers/${worker.id}`, ready: shown("heartbeat-strip") },
     ]);
   });

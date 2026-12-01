@@ -33,7 +33,7 @@ test("another member sees nothing of my worker, on the pages or through the API"
   const other = await member([{ role: "writer", maxLevel: "internal" }]);
   await admin.grant(project, other.login, "writer", "internal");
 
-  await page.goto("/workers");
+  await page.goto("/workers?view=workers");
   await expect(page.locator("#main").getByTestId("state-empty")).toBeVisible();
   await expect(page.locator(`[data-worker-name="${worker.name}"]`)).toHaveCount(0);
   await page.goto(`/workers/${worker.id}`);
@@ -69,7 +69,7 @@ test("a reader cannot create a pairing code, in the dialog or through the API", 
   const me = await member([{ role: "reader", maxLevel: "internal" }]);
   const project = me.projects[0];
 
-  await page.goto("/workers");
+  await page.goto("/workers?view=workers");
   await page.getByTestId("workers-register").click();
   const dialog = page.getByTestId("register-dialog");
   await expect(dialog.getByTestId("register-no-projects")).toContainText("writer role");
@@ -99,7 +99,7 @@ test("a hub admin sees every worker and may drain it, but only its owner resumes
   const { owner, worker } = await ownerWithWorker(admin);
   await signInAs(ADMIN_ACCOUNT);
 
-  await page.goto("/workers");
+  await page.goto("/workers?view=workers");
   const row = page.locator("#main").getByTestId("workers-table").locator("tbody tr").filter({
     has: page.locator(`[data-worker-name="${worker.name}"]`),
   });

@@ -31,14 +31,16 @@ test("Today, Workers and a project's Runs arrive from the server with their data
   const live = await liveWorker(me, project, uniqueName("ssr"));
   const [run] = await dispatch(me, project, ["2"]);
 
-  // Today: the overview (the metric strip and the Projects card) and the workers list (the Fleet card).
+  // Today: the overview (the metric strip and the Projects card) and the machines list (the Fleet card).
   const home = await html(page.request, "/today");
   expect.soft(holds(home, new RegExp(`data-testid="home-project"[^>]*data-project="${project}"`)), "Today's Projects card").toBe(true);
-  expect.soft(holds(home, new RegExp(`data-testid="fleet-worker"[^>]*data-worker-id="${live.worker.id}"`)), "Today's Fleet card").toBe(true);
+  expect.soft(holds(home, new RegExp(`data-testid="fleet-machine"[^>]*data-machine-key="${live.worker.name}\\.local"`)), "Today's Fleet card").toBe(true);
   expect.soft(holds(home, 'data-testid="home-metrics"'), "Today's metric strip").toBe(true);
 
-  // Workers: the list the sidebar's fleet line also reads.
-  const workers = await html(page.request, "/workers");
+  // Workers: the machines the sidebar's fleet line also reads, and the workers list behind the toggle.
+  const machines = await html(page.request, "/workers");
+  expect.soft(holds(machines, `data-machine-name="${live.worker.name}.local"`), "the machines list").toBe(true);
+  const workers = await html(page.request, "/workers?view=workers");
   expect.soft(holds(workers, `data-worker-name="${live.worker.name}"`), "the workers list").toBe(true);
 
   // A project's runs: the summary the sidebar's run count also reads, and the list (the run is queued, and the page

@@ -49,7 +49,7 @@ test.describe("workers screenshots", () => {
         [375, 812, "-375"],
       ] as const) {
         await page.setViewportSize({ width, height });
-        await page.goto("/workers");
+        await page.goto("/workers?view=workers");
         await expect(main.getByTestId("worker-update")).toHaveCount(2);
         await page.screenshot({ path: path.join(dir ?? "", `workers-list${suffix}-${scheme}.png`), fullPage: true });
 

@@ -237,11 +237,12 @@
       "unreadChats": "{count, plural, other {# tin chat chưa đọc}}"
     },
     "fleet": {
-      "onlineBusy": "<b>{online, plural, other {# worker online}}</b>, {busy} đang chạy",
-      "onlineIdle": "<b>{online, plural, other {# worker online}}</b>, không worker nào đang chạy",
-      "offline": "<b>Không có worker nào online</b>, {registered} đã đăng ký",
-      "none": "Chưa có worker nào",
-      "error": "Không đọc được danh sách worker"
+      "need": "<b>{count, plural, other {# máy cần bạn}}</b>, {online} trên {total} online",
+      "machines": "<b>{total, plural, other {# máy}}</b>, {runs, plural, other {# run}}",
+      "noMachine": "<b>Không máy nào online</b>, {total} đã đăng ký",
+      "noneYet": "Chưa có máy nào",
+      "tooltipNeed": "Worker, {count} cần bạn",
+      "errorMachines": "Không đọc được danh sách máy"
     },
     "curator": "Curator",
     "releases": "Phát hành",
@@ -586,17 +587,12 @@
       "rerunning": "Đang chạy lại"
     },
     "fleet": {
-      "title": "Worker của bạn",
+      "title": "Máy của bạn",
       "all": "Mọi worker",
-      "busy": "Bận {held}/{slots}",
-      "line": "{runtimes}, {os} {arch}",
-      "noRuntime": "chưa báo runtime nào",
-      "heartbeat": "heartbeat gần nhất <time></time>",
-      "never": "chưa có heartbeat",
-      "emptyTitle": "Bạn chưa có worker nào",
+      "emptyTitle": "Bạn chưa có máy nào",
       "emptyText": "Đăng ký một máy ở trang Worker.",
       "register": "Đăng ký worker",
-      "error": "Không đọc được danh sách worker của bạn.",
+      "error": "Không đọc được danh sách máy của bạn.",
       "retry": "Thử lại"
     },
     "projects": {
@@ -3259,6 +3255,144 @@
         "saved": "Đã lưu pool {name}",
         "savedText": "Các node nhận thay đổi ở heartbeat kế tiếp."
       }
+    },
+    "machines": {
+      "view": {
+        "label": "Hiển thị",
+        "machines": "Máy",
+        "workers": "Worker"
+      },
+      "countTag": "{workers, plural, other {# worker}} trên {machines, plural, other {# máy}}",
+      "title": "Máy",
+      "caption": "Các máy, máy cần bạn xếp trước",
+      "search": {
+        "label": "Tìm máy và worker",
+        "placeholder": "Máy, worker, chủ hoặc label",
+        "clear": "Xoá ô tìm"
+      },
+      "facets": {
+        "label": "Trạng thái",
+        "all": "Tất cả",
+        "needs_you": "Cần bạn",
+        "busy": "Đang chạy",
+        "offline": "Offline"
+      },
+      "listSummary": "{machines, plural, other {# máy}}, {workers, plural, other {# worker}}.",
+      "revokedHidden": "{count, plural, other {Ẩn # worker đã thu hồi.}}",
+      "noResults": "Không máy nào khớp bộ lọc",
+      "columns": {
+        "machine": "Máy",
+        "status": "Trạng thái",
+        "slots": "Slot",
+        "cpu": "CPU",
+        "memory": "Bộ nhớ",
+        "disk": "Ổ đĩa",
+        "workers": "Worker",
+        "heartbeat": "Heartbeat"
+      },
+      "hostLine": "{os} {arch}, {owners}",
+      "states": {
+        "offline_long": "Offline {days, plural, other {# ngày}}",
+        "offline": "Offline",
+        "no_runs_disk": "Ngừng run: ổ đĩa",
+        "held_memory": "Giữ lại: bộ nhớ",
+        "not_ready": "Chưa sẵn sàng",
+        "disk_low_soon": "Ổ đĩa sắp đầy",
+        "cpu_saturated": "CPU quá tải",
+        "draining": "Đang drain",
+        "busy": "{runs, plural, other {# run}}",
+        "never_connected": "Chưa từng kết nối"
+      },
+      "more": "+{count}",
+      "healthy": "Ổn, đang rảnh",
+      "slotsLabel": "Đang dùng {held} trên {total} slot",
+      "cpuCap": "tải {load}, {cores, plural, other {# nhân}}",
+      "cpuPressure": "áp lực {pressure}%",
+      "memoryCap": "{used} trên {total} GB",
+      "memoryStall": "nghẽn {stall}%",
+      "diskFree": "Trống {free} GB",
+      "diskOf": "trên {total}",
+      "diskTick": "Qua vạch này thì ngừng run: dự trữ {reserve} GB",
+      "noReportSince": "Không có báo cáo từ {date}.",
+      "noHealth": "Daemon {version} không gửi báo cáo sức khoẻ.",
+      "noHealthAny": "Các daemon của máy không gửi báo cáo sức khoẻ.",
+      "versions": "{count, plural, other {# phiên bản}}",
+      "expand": "Hiện các worker của {name}",
+      "collapse": "Ẩn các worker của {name}",
+      "inner": {
+        "caption": "Các worker của {name}",
+        "worker": "Worker",
+        "status": "Trạng thái",
+        "slots": "Slot",
+        "daemon": "Daemon",
+        "runtimes": "Runtime sẵn sàng",
+        "heartbeat": "Heartbeat",
+        "noReport": "Chưa báo",
+        "showAll": "Xem cả {count} worker",
+        "open": "Mở {name}"
+      },
+      "mobileMeta": "{workers, plural, other {# worker}}, {held} / {total} slot, <time></time>",
+      "mobileOffline": "{workers, plural, other {# worker}}, heartbeat cuối <time></time>, không có báo cáo sức khoẻ",
+      "mobileNever": "{workers, plural, other {# worker}}, chưa có heartbeat",
+      "short": {
+        "cpu": "CPU {pct}%",
+        "memory": "RAM {pct}%",
+        "disk": "Đĩa {free} GB"
+      },
+      "metrics": {
+        "label": "Đội máy",
+        "online": "Máy online",
+        "allOnline": "máy nào cũng trả lời",
+        "offlineMeta": "{count} máy offline, heartbeat cuối <time></time>",
+        "offlineNever": "{count} máy offline, chưa từng có heartbeat",
+        "slots": "Slot đang dùng",
+        "slotsOn": "Trên {names}",
+        "slotsNone": "không giữ run nào",
+        "disk": "Ổ đĩa trống ít nhất",
+        "diskMeta": "{name}, dưới {reserve} GB thì ngừng run",
+        "diskName": "{name}",
+        "memory": "Bộ nhớ dùng nhiều nhất",
+        "memoryCalm": "{name}, không nghẽn",
+        "memoryStall": "{name}, nghẽn {stall}%",
+        "none": "chưa có báo cáo"
+      },
+      "needs": {
+        "title": "Cần bạn",
+        "head": {
+          "offline_long": ", offline {days, plural, other {# ngày}}.",
+          "offline": ", offline.",
+          "no_runs_disk": ", ngừng run vì ổ đĩa: ",
+          "disk_low_soon": ", ổ đĩa sắp đầy: ",
+          "held_memory": ", giữ run lại vì bộ nhớ: ",
+          "not_ready": ", chưa sẵn sàng.",
+          "worker": ", không tự cập nhật được."
+        },
+        "diskFigure": "trống {free} GB trên {total} GB.",
+        "diskFigureNoTotal": "trống {free} GB.",
+        "memoryFigure": "dùng {pct}%, nghẽn {stall}%.",
+        "memoryFigureNoStall": "dùng {pct}%.",
+        "line": {
+          "offline_long": "Heartbeat cuối {date}, daemon {version}. Thu hồi, hoặc chạy lại daemon của máy.",
+          "offline": "Heartbeat cuối <time></time>. Kiểm tra máy và service worker của nó.",
+          "no_runs_disk": "Dưới {reserve} GB thì {workers, plural, other {# worker}} của máy không nhận run. Hãy dọn bớt ổ đĩa.",
+          "disk_low_soon": "Dưới {reserve} GB thì {workers, plural, other {# worker}} của máy không nhận run. Hãy dọn trước khi run dừng.",
+          "held_memory": "Các daemon đang giữ run mới lại. Giảm slot, hoặc xem run nào chiếm bộ nhớ.",
+          "not_ready": "Báo cáo doctor có lỗi hoặc đã quá cũ. Chạy doctor và sửa điều nó tìm thấy.",
+          "self_update_unsupported": "Daemon {version} không tự cập nhật được. Cài lại trên {host}, hoặc thu hồi nó.",
+          "self_update_failed": "Lần cập nhật gần nhất thất bại. Cài lại trên {host}, hoặc thu hồi nó."
+        },
+        "cleanup": "Chép lệnh dọn dẹp",
+        "copied": "Đã chép lệnh dọn dẹp. Chạy nó trên {name}.",
+        "revoke": "Thu hồi",
+        "openMachine": "Mở máy",
+        "openWorker": "Mở worker",
+        "revokeTitle": "Thu hồi các worker của {name}?",
+        "revokeText": "{count, plural, other {# worker}} của máy dừng hẳn và rời danh sách. Gõ tên máy để xác nhận.",
+        "revokeConfirm": "Thu hồi",
+        "revokePending": "Đang thu hồi…",
+        "revoked": "Đã thu hồi {count, plural, other {# worker}} của {name}."
+      },
+      "countLabel": "{count, plural, other {# máy}}"
     }
   },
   "secrets": {

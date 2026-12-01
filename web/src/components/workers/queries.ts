@@ -25,6 +25,10 @@ export type PoolUpdate = Schemas["PoolUpdate"];
 export type JoinToken = Schemas["JoinToken"];
 export type IssuedJoinToken = Schemas["IssuedJoinToken"];
 export type JoinTokenRequest = Schemas["JoinTokenRequest"];
+export type Machine = Schemas["Machine"];
+export type Machines = Schemas["Machines"];
+export type MachineState = Machine["states"][number];
+export type MachineWorkerNeed = Schemas["MachineWorkerNeed"];
 
 /** The list and a worker's page poll the hub this often, so a heartbeat or a drain shows within seconds. */
 export const WORKERS_REFRESH_MS = 10_000;
@@ -42,6 +46,7 @@ export const MAX_SLOTS = 16;
 export const workerKeys = {
   all: ["workers"] as const,
   list: ["workers", "list"] as const,
+  machines: ["workers", "machines"] as const,
   one: (id: number) => ["workers", "one", id] as const,
   pairing: (id: number) => ["workers", "pairing", id] as const,
   pools: ["workers", "pools"] as const,
@@ -63,6 +68,17 @@ export const workersQuery = (api: ApiSource, revoked = true) =>
       recordHeartbeats(workers, Date.now());
       return workers;
     },
+    refetchInterval: WORKERS_REFRESH_MS,
+  });
+
+/**
+ * The machines the visitor's listed workers run on (GET /v1/machines, docs/workers.md), those that need a person first,
+ * with what needs one. Under `workerKeys.all`, so a write to a worker reloads it too.
+ */
+export const machinesQuery = (api: ApiSource) =>
+  queryOptions({
+    queryKey: workerKeys.machines,
+    queryFn: ({ signal }) => call(api().GET("/v1/machines", { signal })),
     refetchInterval: WORKERS_REFRESH_MS,
   });
 
@@ -174,6 +190,11 @@ export const WORKERS_HREF = "/workers" as Route;
 
 export function workerHref(id: number): Route {
   return `/workers/${id}` as Route;
+}
+
+/** A machine's page (plan worker-machine-health, step 5), by its key. */
+export function machineHref(key: string): Route {
+  return `/workers/machines/${encodeURIComponent(key)}` as Route;
 }
 
 export const POOLS_HREF = "/workers/pools" as Route;

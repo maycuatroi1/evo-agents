@@ -6,6 +6,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createApiClient } from "@/lib/api/client";
 import { queryKeys } from "@/lib/queries";
+import { machine, machines } from "@/test/fixtures/machines";
 import { renderVi } from "@/test/render";
 
 import { HomePage } from "./home-page";
@@ -112,14 +113,14 @@ function overview(extra: Partial<Overview> = {}): Overview {
   };
 }
 
-function setup(data: Overview, { admin = false, workers = [] as unknown[] } = {}) {
+function setup(data: Overview, { admin = false, fleet = machines([]) as unknown } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity }, mutations: { retry: false } } });
   const whoami = { login: "octo", admin, token: {}, grants: data.projects.map((project) => ({ project: project.name, role: project.role, max_level: project.max_level })) };
   client.setQueryData(queryKeys.whoami, whoami);
   client.setQueryData(queryKeys.overview, data);
   api.answers["/v1/me/overview"] = data;
   api.answers["/v1/auth/whoami"] = whoami;
-  api.answers["/v1/workers"] = workers;
+  api.answers["/v1/machines"] = fleet;
   renderVi(
     <QueryClientProvider client={client}>
       <HomePage initialError={null} />
@@ -294,19 +295,23 @@ describe("HomePage", () => {
     expect(within(projects[0]).getByRole("link", { name: "Mở dự án demo" })).toHaveAttribute("href", "/p/demo");
   });
 
-  it("shows the visitor's own workers in the Fleet card", async () => {
+  it("shows the machines the visitor's workers run on in the Fleet card, one per row with three small meters", async () => {
     setup(overview(), {
-      workers: [
-        { id: 1, name: "mini", owner: "octo", status: "online", held_runs: 1, slots: 1, os: "macOS 15", arch: "arm64", runtimes: { "claude-code": { available: true } }, created_at: "2026-10-01T00:00:00Z", last_heartbeat_at: "2026-10-07T01:00:00Z" },
-        { id: 2, name: "theirs", owner: "hubot", status: "online", held_runs: 0, slots: 1, os: "Linux", arch: "x86_64", runtimes: {}, created_at: "2026-10-01T00:00:00Z", last_heartbeat_at: null },
-      ],
+      fleet: machines([
+        machine({ key: "m-1", hostname: "lumen-01", states: ["busy"], slots: { held: 1, total: 4 } }),
+        machine({ key: "m-2", hostname: "lumen-02" }),
+        machine({ key: "m-3", hostname: "lumen-03", owners: ["hubot"] }),
+      ]),
     });
     const fleet = screen.getByTestId("fleet");
-    const workers = await within(fleet).findAllByTestId("fleet-worker");
-    expect(workers).toHaveLength(1);
-    expect(workers[0]).toHaveAttribute("data-status", "busy");
-    expect(within(workers[0]).getByTestId("worker-status")).toHaveTextContent("Bận 1/1");
-    expect(workers[0]).toHaveTextContent("Claude Code, macOS 15 arm64, heartbeat gần nhất");
+    const rows = await within(fleet).findAllByTestId("fleet-machine");
+    expect(rows.map((row) => row.getAttribute("data-machine-key"))).toEqual(["m-1", "m-2"]);
+    expect(rows[0]).toHaveAttribute("data-status", "busy");
+    expect(within(rows[0]).getByTestId("machine-state")).toHaveTextContent("1 run");
+    expect(rows[1]).toHaveAttribute("data-status", "healthy");
+    expect(within(rows[1]).queryByTestId("machine-state")).toBeNull();
+    expect(within(rows[1]).getByTestId("machine-healthy")).toHaveClass("sr-only");
+    for (const id of ["machine-cpu", "machine-memory", "machine-disk"]) expect(within(rows[1]).getByTestId(id)).toBeInTheDocument();
   });
 
   it("tells a member without a grant who grants roles or sends invite links, with their login to send", () => {
