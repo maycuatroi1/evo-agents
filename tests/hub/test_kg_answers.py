@@ -145,7 +145,7 @@ if pg.DSN:
     from evo_agents.hub import tables
     from evo_agents.hub.kg.runs import init as init_model
     from evo_agents.hub.server import collect, security
-    from evo_agents.hub.server import kg_answers as served
+    from evo_agents.hub.server.kg.service import passes as kg_passes
     from tests.hub.live import sql
     from tests.hub.test_curator import PROJECT, night, set_run  # noqa: F401 (night is a fixture)
     from tests.hub.test_kg_pipeline import AppHub
@@ -160,7 +160,7 @@ def base() -> str:
 
 
 def advanced(world, now=None) -> dict:
-    return world.client.portal.call(partial(served.advance, world.client.app.state.engine, now=now))
+    return world.client.portal.call(partial(kg_passes.advance_answers, world.client.app.state.engine, now=now))
 
 
 def prompt_of(world, run_id: int) -> str:

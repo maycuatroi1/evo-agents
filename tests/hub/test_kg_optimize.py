@@ -1,7 +1,7 @@
 """The KG optimize loop (plan kg-retrieval-quality, criterion a7): the gates and the noise of
 ``evo_agents.hub.kg.runs.optimize`` without the database, and on Postgres the run a writer asks for (one in flight a
 project, a second call answering with it), the night's run that holds the night's review and adds the kg_health lens,
-each phase ``kg_optimize.advance`` moves a run through with a measure the test gives, the numbers a run that made the
+each phase ``kg_passes.advance_optimize`` moves a run through with a measure the test gives, the numbers a run that made the
 holdout worse hands to the next kg_init run (it undoes nothing, changes no mode), the report the owner gets and the morning brief's line, and the asked weight the next build reads."""
 
 from datetime import timedelta
@@ -103,8 +103,12 @@ if pg.DSN:
 
     from evo_agents.hub import tables
     from evo_agents.hub.kg.build import asked as kg_asked
-    from evo_agents.hub.server import brief, kg_health, kg_optimize, kg_review
+    from evo_agents.hub.server import brief
     from evo_agents.hub.server.collect import collect, review_prompt
+    from evo_agents.hub.server.kg.routes import optimize as kg_optimize
+    from evo_agents.hub.server.kg.service import health as kg_health
+    from evo_agents.hub.server.kg.service import passes as kg_passes
+    from evo_agents.hub.server.kg.service import review as kg_review
     from tests.hub.live import sql
     from tests.hub.test_curator import NIGHT, OWNER, PROJECT, count, night, set_run, user_id  # noqa: F401
     from tests.hub.test_review_runs import collected, review  # noqa: F401 (review is a fixture)
@@ -167,20 +171,20 @@ class Measures:
 
 
 def advanced(world, measure, now=None) -> dict:
-    return world.client.portal.call(partial(kg_optimize.advance, world.client.app.state.engine, measure=measure,
+    return world.client.portal.call(partial(kg_passes.advance_optimize, world.client.app.state.engine, measure=measure,
                                             now=now))  # fmt: skip
 
 
 def applying(monkeypatch, numbers: list[int]) -> list:
-    """kg_review.apply_review, which reads the graph, as a fake that decides ``numbers``; the calls it got."""
+    """kg_review.apply, which reads the graph, as a fake that decides ``numbers``; the calls it got."""
     calls = []
 
-    async def apply_review(request, project, body, user):
+    async def apply_review(engine, read, decide, user, project, body):
         calls.append((project, body.origin, body.run_id, user.login))
         decisions = [SimpleNamespace(number=n) for n in numbers]
         return SimpleNamespace(rev=len(numbers), left=0, items=[SimpleNamespace(decisions=decisions)])
 
-    monkeypatch.setattr(kg_review, "apply_review", apply_review)
+    monkeypatch.setattr(kg_review, "apply", apply_review)
     return calls
 
 
@@ -339,7 +343,7 @@ def test_the_night_run_holds_the_review_until_measured_then_adds_the_kg_health_l
         return None
 
     monkeypatch.setattr(kg_health, "measure", unmeasured)
-    monkeypatch.setattr(kg_optimize, "advance", unmeasured)
+    monkeypatch.setattr(kg_passes, "advance_optimize", unmeasured)
     measuring = client.portal.call(partial(collect, client.app.state.engine, now=NIGHT, data_dir=tmp_path))
     assert measuring == {"collected": 1, "reopened": 0}  # the job's pass, which measures: the review waits
     o = tables.kg_optimize_runs
@@ -371,11 +375,11 @@ def test_a_failing_measure_ends_the_run_failed_with_a_report(review):
 
 @needs_pg
 def test_the_job_applies_the_review_through_the_route_that_reads_the_query(review, tmp_path):
-    """The run applies the review queue's fixes through the route's code (``kg_review.apply_review``), which reads the
+    """The run applies the review queue's fixes through the route's code (``kg_review.apply`` with ``read_queue``), which reads the
     request's ``branch`` query: the job's request has an empty query (KG optimize run #44 failed on its missing one)."""
     db = review.db
     configured(review)
     ctx = SimpleNamespace(owner_id=user_id(db, OWNER), owner=OWNER, project=PROJECT, agent_run_id=None)
     body: dict = {}
-    review.client.portal.call(partial(kg_optimize._apply, review.client.app.state.engine, ctx, None, tmp_path, body))
+    review.client.portal.call(partial(kg_passes._apply, review.client.app.state.engine, ctx, None, tmp_path, body))
     assert "numbers" in body["decisions"], body

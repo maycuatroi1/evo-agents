@@ -1,7 +1,7 @@
 """The entity maps runs posted to the hub (``evo_agents.kg.entity_map``), kept for the builds of strategy
 entity-graph-agent.
 
-A run of the project posts a map (POST /v1/kg/P/entity-map, ``evo_agents.hub.server.kg_entity_map``), whose entries
+A run of the project posts a map (POST /v1/kg/P/entity-map, ``evo_agents.hub.server.kg.routes.entity_map``), whose entries
 the hub checks against its latest build as the run's sink reads it; the hub keeps what passed as one blob of kind
 MAP_KIND, as it keeps the entities step's answers (``kg_entity_relay``), and queues a build. Every build reads every
 map the project holds (``map_hashes``): ``write_maps`` puts them as the files of ``entity_map.MAPS_DIR`` under the

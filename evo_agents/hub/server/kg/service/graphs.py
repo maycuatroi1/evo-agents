@@ -1,4 +1,4 @@
-"""A project's named graphs (``evo_agents.hub.server.kg_graphs``): who may change them, and the transaction of each
+"""A project's named graphs (``evo_agents.hub.server.kg.routes.graphs``): who may change them, and the transaction of each
 read and write with its audit row. ``evo_agents.hub.kg.store.named_graphs`` keeps their rows."""
 
 from __future__ import annotations

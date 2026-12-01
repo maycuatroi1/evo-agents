@@ -23,7 +23,7 @@ from evo_agents.hub.kg.store import rows as kg_graph_rows
 from evo_agents.hub.kg.store import settings as kg_settings
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.kg.repository.graph import built_graphs
-from evo_agents.hub.server.kg_audience import reader_audience
+from evo_agents.hub.server.kg.service.audience import reader_audience
 from evo_agents.hub.server.project_registry.models.projects import ProjectAccess, not_found
 from evo_agents.hub.server.project_registry.repository import projects as project_rows
 from evo_agents.hub.server.project_registry.service.access import access_from

@@ -95,7 +95,7 @@ from evo_agents.hub.server.changes.models.views import Change
 from evo_agents.hub.server.changes.service import tiers as change_tiers
 from evo_agents.hub.server.changes.service.tiers import graph_view
 from evo_agents.hub.server.history.service import search as history_search
-from evo_agents.hub.server.kg_audience import person_audience
+from evo_agents.hub.server.kg.service.audience import person_audience
 from evo_agents.hub.server.memories.service import promotion as memory_promotion
 from evo_agents.hub.server.plans import service as plan_service
 from evo_agents.hub.server.probes.service import fixes as probe_fixes

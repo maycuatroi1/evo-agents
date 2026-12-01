@@ -3,7 +3,7 @@ calls the OpenAI-compatible endpoint itself with the key it was handed in memory
 ``entity_keys``), never through the environment; items above the sink's clearance are not sent; the ceilings hold; the
 key is in no coverage, log line, graph, memo or prompt, and an error that quotes it is kept without it. The built-in
 strategy multi-hop-api is that model, and multi-hop keeps Claude Code. The hub's side that opens the key from a secret
-(``evo_agents.hub.server.kg_entity_key``) runs against Postgres when EVO_HUB_TEST_DSN is set."""
+(``evo_agents.hub.server.kg.repository.entity_key``) runs against Postgres when EVO_HUB_TEST_DSN is set."""
 
 import asyncio
 import gzip
@@ -217,7 +217,7 @@ def find(db, sealer, project, mapping=MAPPING):
     from sqlalchemy.ext.asyncio import create_async_engine
     from sqlalchemy.pool import NullPool
 
-    from evo_agents.hub.server import kg_entity_key
+    from evo_agents.hub.server.kg.repository import entity_key as kg_entity_key
 
     async def run():
         engine = create_async_engine(
@@ -341,7 +341,7 @@ def opened(data: bytes | None) -> bytes:
 
 
 def kg_hub_context(*args, sealer, **kwargs):
-    from evo_agents.hub.server.kg_entity_key import find
+    from evo_agents.hub.server.kg.repository.entity_key import find
     from evo_agents.hub.worker import HubContext
 
     return HubContext(*args, sealer=sealer, entity_key=find, **kwargs)

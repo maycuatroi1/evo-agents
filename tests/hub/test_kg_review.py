@@ -1,4 +1,4 @@
-"""The review queue routes of the knowledge graph (``evo_agents.hub.server.kg_review``) and ``evo-agents hub kg
+"""The review queue routes of the knowledge graph (``evo_agents.hub.server.kg.routes.review``) and ``evo-agents hub kg
 review``.
 
 Checked here: the queue lists the items of the latest build a member can see, by rule then most connected first, with
@@ -37,7 +37,7 @@ from evo_agents.hub.cli import base as cli_base
 from evo_agents.hub.cli.kg import review as kg_review_cli
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.app import create_app
-from evo_agents.hub.server.kg_review import Rule
+from evo_agents.hub.server.kg.routes.review import Rule
 from evo_agents.kg import clusters as kg_clusters
 from evo_agents.kg.review import RULES
 from tests.hub.s3 import fake_s3

@@ -1,4 +1,4 @@
-"""POST /v1/kg/{project}/grep-links (``evo_agents.hub.server.kg_grep``): what the hub's graph links to the lines a grep
+"""POST /v1/kg/{project}/grep-links (``evo_agents.hub.server.kg.routes.grep``): what the hub's graph links to the lines a grep
 matched, the note of ``evo-agents kg hook post-search``.
 
 The demo project of ``tests.kg.projects`` is built in memory (``tests.kg.built``), its app repo labelled customer, and
@@ -26,8 +26,8 @@ from sqlalchemy import func, insert, literal, select
 from evo_agents.hub import tables
 from evo_agents.hub.config import HubConfig
 from evo_agents.hub.kg.store import rows as kg_graph_rows
-from evo_agents.hub.server import kg_run_access
 from evo_agents.hub.server.app import create_app
+from evo_agents.hub.server.kg.repository import run_access as kg_run_access
 from tests.hub.test_kg_postgres_build import make_engine
 from tests.kg.built import rows_of, sync_build
 from tests.kg.projects import commit, make_project, write

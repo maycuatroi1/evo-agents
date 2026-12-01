@@ -1,4 +1,4 @@
-"""The runs that map a project's entities to its code (``evo_agents.hub.server.kg_entity_map_run`` says what they
+"""The runs that map a project's entities to its code (``evo_agents.hub.server.kg.routes.entity_map_run`` says what they
 do): the phases ``advance`` moves a run through, starting and listing the runs, and the read of the latest graph the
 agent's outline and changed items come from. Each phase and each request opens its own transactions with UnitOfWork;
 the queries are ``kg.repository.entity_map_run``'s and ``evo_agents.hub.kg.runs.entity_map_db``'s."""
@@ -20,7 +20,7 @@ from evo_agents.hub.kg.runs import entity_map as model
 from evo_agents.hub.kg.runs import entity_map_db as kg_entity_map_db
 from evo_agents.hub.kg.serve.graph import GraphUnavailable, ReadScope
 from evo_agents.hub.memory import AGENT_SINK
-from evo_agents.hub.server import audit, kg_init, kg_run_access
+from evo_agents.hub.server import audit
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.kg import (
     GRAPHS_TRIED,
@@ -40,6 +40,9 @@ from evo_agents.hub.server.kg.models.entity_map_run import (
     shown,
 )
 from evo_agents.hub.server.kg.repository import entity_map_run as repo
+from evo_agents.hub.server.kg.repository import run_access as kg_run_access
+from evo_agents.hub.server.kg.repository.init import asker_of
+from evo_agents.hub.server.kg.service.init import queue_repoless
 from evo_agents.hub.server.projects import project_access
 from evo_agents.hub.server.security import Principal
 from evo_agents.hub.tables_kg import ENTITY_MAP_ACTIVE
@@ -58,9 +61,7 @@ async def _queue_agent(conn: AsyncConnection, ctx, who: tuple[int, str], body: d
     from evo_agents.hub.server.run_state import notify_queued, write_event
 
     title = f"KG entity map of {ctx.project}"
-    queued = await kg_init.queue_repoless(
-        conn, ctx.project_id, ctx.project, who[0], title, body.setdefault("notes", [])
-    )
+    queued = await queue_repoless(conn, ctx.project_id, ctx.project, who[0], title, body.setdefault("notes", []))
     if queued is None:
         return None
     run_id, caps = queued
@@ -99,7 +100,7 @@ async def _queued(engine: AsyncEngine, ctx, blobs, data_dir, now: datetime, coun
     """A run not yet given to an agent: read what its sink reads, write the prompt, queue the review run."""
     async with UnitOfWork(engine) as conn:
         latest = await repo.latest_build(conn, ctx.project_id)
-        who = await kg_init.asker_of(conn, ctx)
+        who = await asker_of(conn, ctx)
         before = await kg_entity_map_db.STORE.last_revs(conn, ctx.project_id)
     if latest is None:
         raise MapFailed("the project has no successful build to map")

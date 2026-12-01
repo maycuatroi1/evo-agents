@@ -174,7 +174,7 @@ def test_a_query_is_answered_with_the_tuning_of_the_project(monkeypatch):
 
 
 def test_a_measure_asks_with_the_current_and_the_candidate_tuning_and_leaves_build_keys_out(monkeypatch):
-    from evo_agents.hub.server import kg_settings as route
+    from evo_agents.hub.server.kg.routes import settings as route
 
     used = []
 
@@ -209,7 +209,7 @@ def test_a_measure_asks_with_the_current_and_the_candidate_tuning_and_leaves_bui
 
 
 def _measure_with(monkeypatch, by_type, questions=None):
-    from evo_agents.hub.server import kg_settings as route
+    from evo_agents.hub.server.kg.routes import settings as route
 
     class Opened:
         tuning = kg.DEFAULT
@@ -251,7 +251,7 @@ def test_a_measure_over_two_question_types_returns_n_and_hit_of_each_for_both_se
 
 
 def test_a_measure_without_an_eval_set_or_a_question_has_no_by_type_and_says_why(monkeypatch):
-    from evo_agents.hub.server import kg_settings as route
+    from evo_agents.hub.server.kg.routes import settings as route
 
     access = SimpleNamespace(rules=SimpleNamespace(ceiling=lambda *a: None, policy=None), max_level=None)
     none = route._measure("p", access, "cli", frozenset(), [None], None, kg.DEFAULT, kg.DEFAULT, "tune", 5)

@@ -1,4 +1,4 @@
-"""A project's retrieval question sets (``evo_agents.hub.server.kg_eval_sets``): checking a set, the transaction that
+"""A project's retrieval question sets (``evo_agents.hub.server.kg.routes.eval_sets``): checking a set, the transaction that
 keeps it as the next version, what a reader may read of it, and the latest set with its holdout answers, which only
 the hub's evaluation reads."""
 
@@ -10,10 +10,11 @@ from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from evo_agents.hub.kg.runs.eval_starter import ANSWER_KEYS, QUESTION_KEYS, clean, set_digest
-from evo_agents.hub.server import audit, kg_run_access
+from evo_agents.hub.server import audit
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.kg.models.eval_sets import EvalSetBody, EvalSetPut, EvalSetView
 from evo_agents.hub.server.kg.repository import eval_sets as repository
+from evo_agents.hub.server.kg.repository import run_access as kg_run_access
 from evo_agents.hub.server.plans import service as plan_service
 from evo_agents.hub.server.projects import project_access
 from evo_agents.hub.server.security import holds

@@ -1,4 +1,4 @@
-"""The build the hub's web pages of a project's graph read (``evo_agents.hub.server.kg_web``)."""
+"""The build the hub's web pages of a project's graph read (``evo_agents.hub.server.kg.routes.web``)."""
 
 from __future__ import annotations
 

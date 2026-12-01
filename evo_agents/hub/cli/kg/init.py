@@ -3,12 +3,12 @@
 ``init --project P`` asks the hub for a kg_init run (POST /v1/kg/{project}/init, the writer role): the hub measures the
 starter questions, gives the Curator the data profile, the build's coverage, the strategies and the measures as a review
 run on the project's default agent pool, and the Curator decides and applies without waiting for a person
-(``evo_agents.hub.server.kg_init``). One run of a project is in flight at a time: asked again, the hub answers with that
+(``evo_agents.hub.server.kg.routes.init``). One run of a project is in flight at a time: asked again, the hub answers with that
 run. ``--all`` (a hub admin) asks for every project with a knowledge config. ``--status`` lists the project's runs,
 newest first, each with its state and decisions (GET). ``--decide FILE`` is what the Curator's agent runs to record its
 decision, a JSON object (``evo_agents.kg.init_run``), in the run in flight or ``--run ID``. ``--questions FILE`` is what
 the agent of the run that writes the starter questions (lens kg_questions) runs to send them, one JSON object a line or a
-JSON array; the hub checks every answer against the graph before it keeps them (``evo_agents.hub.server.kg_questions``).
+JSON array; the hub checks every answer against the graph before it keeps them (``evo_agents.hub.server.kg.routes.questions``).
 ``--json`` prints the hub's answer. Standard library only.
 """
 

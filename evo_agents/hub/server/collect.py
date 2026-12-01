@@ -26,7 +26,7 @@ across sessions; the turns of the person that correct the agent; the open items 
 open_questions); the steps of active plans that have not moved for STUCK_DAYS; the runs, sessions and decisions of the
 span; and what the worker on duty last said of keeping the project's graph fresh (``kg_sync_figures``), a sync that
 failed with its error;
-and the health of the project's knowledge graph (``kg_health``, ``evo_agents.hub.server.kg_health``): how far each git
+and the health of the project's knowledge graph (``kg_health``, ``evo_agents.hub.server.kg.routes.health``): how far each git
 source lags its default branch and the files it lacks or holds stale, at the latest measure, what the builds of the span
 covered, and what agents got from the graph; and the ``runtime`` and the ``harness`` of the sessions and runs
 (``evo_agents.hub.server.runtime_figures``): their tokens, the prompt cache, the context, the compactions, the cost of
@@ -81,23 +81,17 @@ from evo_agents.hub.kg.runs import init_db as kg_init_db
 from evo_agents.hub.kg.runs import optimize as optimize_model
 from evo_agents.hub.kg.store import labels as kg_labels
 from evo_agents.hub.plugin_calls import enabled_in
-from evo_agents.hub.server import (
-    audit,
-    facet_figures,
-    kg_answers,
-    kg_health,
-    kg_init,
-    kg_optimize,
-    kg_pipeline,
-    product_figures,
-    review_trigger,
-    runtime_figures,
-)
-from evo_agents.hub.server import kg_entity_map_run as entity_map_runs
+from evo_agents.hub.server import audit, facet_figures, product_figures, review_trigger, runtime_figures
 from evo_agents.hub.server.curator.service import threads as curator_threads
 from evo_agents.hub.server.facet_figures import Cause, cut, rate
 from evo_agents.hub.server.goals import service as project_goals
 from evo_agents.hub.server.history.service import runs as history_figures
+from evo_agents.hub.server.kg.repository import answers as kg_answer_runs
+from evo_agents.hub.server.kg.service import answers as kg_answers
+from evo_agents.hub.server.kg.service import health as kg_health
+from evo_agents.hub.server.kg.service import optimize as kg_optimize
+from evo_agents.hub.server.kg.service import passes as kg_passes
+from evo_agents.hub.server.kg.service import pipeline as kg_pipeline
 from evo_agents.hub.server.memories.service import promotion as memory_promotion
 from evo_agents.hub.server.night_duty import Duty
 from evo_agents.hub.server.projects import ProjectAccess
@@ -133,7 +127,9 @@ def _ended_runs(project_id: int, plans: list[str], since: datetime, until: datet
         r.c.project_id == project_id,
         r.c.kind != "local",
         (r.c.plan_id.in_(plans)) | (r.c.kind == "review"),
-        r.c.id.not_in(kg_answers.answer_runs()),  # the runs of answer jobs ask a writer's questions, not the night's
+        r.c.id.not_in(
+            kg_answer_runs.answer_runs()
+        ),  # the runs of answer jobs ask a writer's questions, not the night's
         r.c.finished_at >= since,
         r.c.finished_at < until,
     )
@@ -954,17 +950,18 @@ async def collect(
             lambda: kg_health.measure(engine, github_app=github_app, blobs=blobs, data_dir=data_dir, now=now),
         )
         optimized = await _side(  # by the database's clock
-            "moving the KG optimize runs on failed", lambda: kg_optimize.advance(engine, blobs=blobs, data_dir=data_dir)
+            "moving the KG optimize runs on failed",
+            lambda: kg_passes.advance_optimize(engine, blobs=blobs, data_dir=data_dir),
         )
         initiated = await _side(
-            "moving the kg_init runs on failed", lambda: kg_init.advance(engine, blobs=blobs, data_dir=data_dir)
+            "moving the kg_init runs on failed", lambda: kg_passes.advance_init(engine, blobs=blobs, data_dir=data_dir)
         )
         mapped = await _side(
             "moving the kg entity map runs on failed",
-            lambda: entity_map_runs.advance(engine, blobs=blobs, data_dir=data_dir),
+            lambda: kg_passes.advance_entity_map(engine, blobs=blobs, data_dir=data_dir),
         )
     told = await _side("telling the end of the kg uploads' flows failed", lambda: kg_pipeline.tell(engine))
-    answered = await _side("moving the kg answer jobs on failed", lambda: kg_answers.advance(engine))
+    answered = await _side("moving the kg answer jobs on failed", lambda: kg_passes.advance_answers(engine))
     async with engine.begin() as conn:
         due = (await conn.execute(due_schedules(now))).all()
         reopened = await reopen_deferred(conn)

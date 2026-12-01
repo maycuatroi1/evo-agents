@@ -7,7 +7,7 @@ through. The routes, under /v1/kg/{project}/uploads:
 
 - POST: start an upload, or resume the one in flight for the same archive (project, sender, SHA-256, source). With
   ``new_project`` (``hub kg upload --new-project``) it first creates the project, with no harness, in the same
-  transaction (``evo_agents.hub.server.kg_upload_project``). The hub checks the writer role, that the project is not
+  transaction (``evo_agents.hub.server.kg.service.upload_project``). The hub checks the writer role, that the project is not
   archived, the size against the hub's limit (413) and the label against what the hub sink clears (403 or 422, as a
   push), before the client sends any byte of the archive. It answers with the part size, the number of parts and the
   parts the store already has, so a client cut off before sends only the others.
@@ -50,7 +50,7 @@ from evo_agents.hub.server.kg.service.uploads import part_size as part_size
 from evo_agents.hub.server.kg.service.uploads import part_sizes as part_sizes
 from evo_agents.hub.server.security import CurrentUser
 
-log = logging.getLogger(__name__)
+log = logging.getLogger("evo_agents.hub.server.kg_uploads")  # the name its log lines had before the layers
 
 REFUSALS = {code: {"model": ErrorBody} for code in (403, 404, 409, 413, 422, 503)}
 

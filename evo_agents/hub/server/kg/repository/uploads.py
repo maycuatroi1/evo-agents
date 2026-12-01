@@ -1,4 +1,4 @@
-"""The SQL of the archives a writer uploads as sources of a project's graph (``evo_agents.hub.server.kg_uploads`` and
+"""The SQL of the archives a writer uploads as sources of a project's graph (``evo_agents.hub.server.kg.routes.uploads`` and
 ``kg_upload_relay``): the rows of ``kg_uploads``, with the sender's login and the status of the build that followed."""
 
 from __future__ import annotations

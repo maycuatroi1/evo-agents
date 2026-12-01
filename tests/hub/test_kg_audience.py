@@ -1,5 +1,5 @@
 """Every read of a project's knowledge graph on the hub holds the reader's audience, computed from the database at that
-read (``evo_agents.hub.server.kg_audience``), as criterion a3 of plan chat-history-in-kg names it.
+read (``evo_agents.hub.server.kg.service.audience``), as criterion a3 of plan chat-history-in-kg names it.
 
 Checked through the kg_* tools of REST and /mcp, kg_more, and the web's graph routes: a member of the project in no chat
 sees no node, edge, count or search result of one; a member who joined a chat after the agent of another project left
@@ -35,7 +35,7 @@ from evo_agents.hub import tables
 from evo_agents.hub.access import ProjectRules
 from evo_agents.hub.config import HubConfig
 from evo_agents.hub.server.app import create_app
-from evo_agents.hub.server.kg_audience import person_audience, reader_audience
+from evo_agents.hub.server.kg.service.audience import person_audience, reader_audience
 from evo_agents.hub.server.security import Principal, RunScope
 from evo_agents.kg import serve
 from evo_agents.schema.policy import Label

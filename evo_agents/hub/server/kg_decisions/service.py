@@ -17,6 +17,8 @@ from evo_agents.hub.server.base.auditor import Auditor
 from evo_agents.hub.server.base.errors import Conflict, NotFound, Unprocessable
 from evo_agents.hub.server.base.scope import Noun, ProjectScope
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
+from evo_agents.hub.server.kg.models.web import GraphRef
+from evo_agents.hub.server.kg.service.web import no_graph, read_asked
 from evo_agents.hub.server.kg_decisions import repository
 from evo_agents.hub.server.kg_decisions.models import (
     Fix,
@@ -25,7 +27,6 @@ from evo_agents.hub.server.kg_decisions.models import (
     KgDecisionStep,
     NewKgDecision,
 )
-from evo_agents.hub.server.kg_web import GraphRef, no_graph, read_graph
 from evo_agents.hub.server.projects import ProjectAccess
 from evo_agents.hub.server.security import Principal, holds
 from evo_agents.schema.ontology import known_relations
@@ -98,7 +99,7 @@ def _asked(rows) -> tuple[list[str], list[tuple]]:
 
 async def _found(request: Request, user, project: str, rows) -> tuple[dict, GraphRef | None]:
     nodes, edges = _asked(rows)
-    found, ref = await read_graph(request, user, project, lambda session: session.decision_subjects(nodes, edges))
+    found, ref = await read_asked(request, user, project, lambda session: session.decision_subjects(nodes, edges))
     return found or {}, ref
 
 

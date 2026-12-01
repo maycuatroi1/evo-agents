@@ -1,4 +1,4 @@
-"""Reading a project's graph for the hub's web pages (``evo_agents.hub.server.kg_web``): who may, the scope of a
+"""Reading a project's graph for the hub's web pages (``evo_agents.hub.server.kg.routes.web``): who may, the scope of a
 named graph, and ``read_graph``, which reads the latest build with the grant's label alone."""
 
 from __future__ import annotations
@@ -17,8 +17,8 @@ from evo_agents.hub.kg.store import named_graphs as kg_named_graphs
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.kg.models.web import GRAPHS_TRIED, GraphRef
 from evo_agents.hub.server.kg.repository.graph import built_graphs
+from evo_agents.hub.server.kg.service.audience import reader_audience
 from evo_agents.hub.server.kg.service.tools import snapshot_view
-from evo_agents.hub.server.kg_audience import reader_audience
 from evo_agents.hub.server.projects import ProjectAccess, project_access
 from evo_agents.kg.graph_scope import DEFAULT_GRAPH, GraphScope
 from evo_agents.kg.pacing import pacing
@@ -73,6 +73,18 @@ async def read_graph(state, user, project: str, reader, branch: str = ""):
         log.error("kg graph unreadable", extra={"project": project, "build_id": graphs[0].build_id})
         raise HTTPException(503, f"the graph of project {project} cannot be read: {exc}") from None
     return data, _ref(graph, graphs[0])
+
+
+async def read_asked(request, user, project: str, reader):
+    """``read_graph`` for a request: its ``branch`` query parameter names the draft branch to read."""
+    branch = (request.query_params.get("branch") or "").strip()
+    return await read_graph(request.app.state, user, project, reader, branch)
+
+
+def no_graph(project: str) -> HTTPException:
+    return HTTPException(
+        404, f"project {project} has no graph on the hub yet: push its runs with `evo-agents hub kg push`"
+    )
 
 
 async def named_scope(engine: AsyncEngine, user, project: str, graph: str | None) -> GraphScope | None:

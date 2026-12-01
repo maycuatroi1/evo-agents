@@ -1,6 +1,6 @@
 """A project made from an upload (plan kg-upload-archive): ``evo-agents hub kg upload FILE --new-project P [--label
 L]``, and the web's "New project from data", create project P with no harness and start the upload into it, in the
-transaction of POST /v1/kg/{project}/uploads with ``new_project`` true (``evo_agents.hub.server.kg_uploads``).
+transaction of POST /v1/kg/{project}/uploads with ``new_project`` true (``evo_agents.hub.server.kg.routes.uploads``).
 
 The project gets what ``evo-agents harness init`` writes for a new harness, without its sources: the default ladder
 (``evo_agents.schema.policy``), one hub sink HUB_SINK that clears L, one Claude Code sink AGENT_SINK that clears only

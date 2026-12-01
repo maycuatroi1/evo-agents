@@ -3,13 +3,13 @@ what was sent.
 
 ``upload FILE --project P [--source NAME] [--label L]`` sends a .zip, .tar, .tar.gz or .tgz (the writer role);
 ``--new-project P`` in place of ``--project P`` has the hub create P first, with no harness, as its creator's
-(``evo_agents.hub.server.kg_upload_project``), which takes what registering a project takes. It
+(``evo_agents.hub.server.kg.service.upload_project``), which takes what registering a project takes. It
 hashes the file, asks the hub to start the upload (POST /v1/kg/{project}/uploads), which checks the size, the role and
 the label against what the project's hub sink clears before any byte of the archive leaves this machine, then PUTs
 the parts the hub does not hold yet straight to the blob store, PARALLEL at a time, each through a presigned URL and
 tried again under ``push.PUT_RETRY``, and asks the hub to join them (``evo_agents.hub.kg.client.routes.send``). Run again after an
 interruption, it sends only the parts that are missing. Then it follows the flow after the upload (GET
-/v1/kg/{project}/uploads/{id}/pipeline, ``evo_agents.hub.server.kg_pipeline``) every POLL_SECONDS: it prints
+/v1/kg/{project}/uploads/{id}/pipeline, ``evo_agents.hub.server.kg.routes.pipeline``) every POLL_SECONDS: it prints
 "Knowledge graph build in progress" with the phase each time the phase or what it waits for changes, and "Knowledge
 graph ready" once the Curator's kg_init run after the build (and the rebuild it queued) ended, exit 0; a phase that
 failed is printed with its reason, exit 1. ``--no-wait`` returns once the parts are joined, as before. ``pipeline

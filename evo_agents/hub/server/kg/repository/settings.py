@@ -1,4 +1,4 @@
-"""The SQL of a project's KG settings and named graphs (``evo_agents.hub.server.kg_settings``, ``kg_graphs``) beyond
+"""The SQL of a project's KG settings and named graphs (``evo_agents.hub.server.kg.routes.settings``, ``kg_graphs``) beyond
 their own stores: the project a run belongs to and the logins of the members who changed them."""
 
 from __future__ import annotations

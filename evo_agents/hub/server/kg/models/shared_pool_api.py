@@ -1,4 +1,4 @@
-"""The shape of the shared KG pool of the hub (``evo_agents.hub.server.kg_shared_pool_api``)."""
+"""The shape of the shared KG pool of the hub (``evo_agents.hub.server.kg.routes.shared_pool_api``)."""
 
 from __future__ import annotations
 

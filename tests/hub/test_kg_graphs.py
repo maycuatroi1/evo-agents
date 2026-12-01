@@ -1,5 +1,5 @@
 """Named graphs of a project (``docs/kg.md``, Named graphs): ``evo_agents.kg.graph_scope``, ``evo_agents.hub.
-kg_named_graphs``, the routes of ``evo_agents.hub.server.kg_graphs`` and ``evo-agents hub kg graph``.
+kg_named_graphs``, the routes of ``evo_agents.hub.server.kg.routes.graphs`` and ``evo-agents hub kg graph``.
 
 Checked here, on the fixture of ``tests.hub.kg_fixture`` (two sources: docs and deals) built in memory and read through the hub's engine: a kg
 tool call without ``graph`` answers exactly as one with ``graph="default"``; with a named graph, kg_search,

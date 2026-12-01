@@ -1,4 +1,4 @@
-"""The limits of the health of a project's knowledge graph (``evo_agents.hub.server.kg_health`` says what it measures),
+"""The limits of the health of a project's knowledge graph (``evo_agents.hub.server.kg.routes.health`` says what it measures),
 the signals its eval pushes, and the shape GET /v1/projects/{p}/curator/kg-health answers with."""
 
 from __future__ import annotations

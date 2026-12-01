@@ -160,9 +160,9 @@ if pg.DSN:
     from evo_agents.hub import tables
     from evo_agents.hub.kg.runs import entity_map_db as kg_entity_map_db
     from evo_agents.hub.kg.runs import init as kg_init
-    from evo_agents.hub.server import kg_entity_map_run as server
-    from evo_agents.hub.server import kg_run_access
     from evo_agents.hub.server.collect import review_prompt
+    from evo_agents.hub.server.kg.repository import run_access as kg_run_access
+    from evo_agents.hub.server.kg.service import passes as kg_passes
     from tests.hub.live import sql
     from tests.hub.test_curator import PROJECT, night, set_run  # noqa: F401 (night is a fixture)
     from tests.hub.test_kg_optimize import built, project_id
@@ -202,7 +202,7 @@ def map_row(db, run_id: int | None = None) -> dict:
 
 def advanced(world, count=reads, now=None) -> dict:
     engine = world.client.app.state.engine
-    return world.client.portal.call(partial(server.advance, engine, count=count, now=now))
+    return world.client.portal.call(partial(kg_passes.advance_entity_map, engine, count=count, now=now))
 
 
 def prompt_of(world, run_id: int) -> str:

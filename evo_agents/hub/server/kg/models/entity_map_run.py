@@ -1,4 +1,4 @@
-"""The limits of the runs that map a project's entities to its code (``evo_agents.hub.server.kg_entity_map_run``)
+"""The limits of the runs that map a project's entities to its code (``evo_agents.hub.server.kg.routes.entity_map_run``)
 and the shape of a run its routes answer with."""
 
 from __future__ import annotations

@@ -1,4 +1,4 @@
-"""The SQL of a project's review queue (``evo_agents.hub.server.kg_review``): its dismissals, kept by fingerprint,
+"""The SQL of a project's review queue (``evo_agents.hub.server.kg.routes.review``): its dismissals, kept by fingerprint,
 with the login of the member who made each (none for a core plugin's), and the project of the run a loop names."""
 
 from __future__ import annotations

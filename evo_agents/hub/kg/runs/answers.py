@@ -1,5 +1,5 @@
 """The answers of a file of questions asked of a project's graph (plan kg-zip-to-answers, criterion a6), without the
-database. ``evo_agents.hub.server.kg_answers`` holds the routes, the job that asks them, and ``evo_agents.hub.
+database. ``evo_agents.hub.server.kg.routes.answers`` holds the routes, the job that asks them, and ``evo_agents.hub.
 cli.kg.answer`` the command ``evo-agents hub kg answer``.
 
 A writer sends a file of up to MAX_QUESTIONS questions, one JSON object a line with ``id`` and ``question``. The hub

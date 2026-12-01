@@ -47,7 +47,7 @@ class Store:
 
 
 class Hub:
-    """GET requests and POST answers as the routes of ``evo_agents.hub.server.kg_entities`` answer them."""
+    """GET requests and POST answers as the routes of ``evo_agents.hub.server.kg.routes.entities`` answer them."""
 
     def __init__(self, store: Store, requests: bytes):
         self.store, self.requests, self.answers, self.posts = store, requests, [], 0

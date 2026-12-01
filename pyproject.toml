@@ -1524,7 +1524,7 @@ forbidden_modules = [
     "evo_agents.kg.cli.bench",
     "evo_agents.kg.cli.rank",
     "evo_agents.hub.kg.eval.health",
-    "evo_agents.hub.server.kg_eval_sets",
+    "evo_agents.hub.server.kg.routes.eval_sets",
 ]
 broken_contract_guidance = """\
 What ranks and serves the graph never reads a question set: a ranking tuned on the answers it is scored with scores \
@@ -1580,7 +1580,7 @@ branding and dlp_policy; each passes the request's parts and the app's engine to
 (users and grants, the audit trail and tokens, features, branding, the DLP policy and its enforcement), which opens \
 the transaction with UnitOfWork, checks the caller and decides; the repository holds the SQL; the models (the API's \
 shapes and limits, Blocked) import none of them. Neither the models nor the repository import a module of the hub \
-that reaches the flat route modules (security, auth, kg_scrub, hub_settings, projects): a chain through one of them \
+that reaches the flat route modules (security, auth, kg.repository.scrub, hub_settings, projects): a chain through one of them \
 comes back to the service. Move the code that reaches up into the layer that needs it: a check or a message into the \
 service, a query into the repository, a shape into the models. A new module of the package goes into one of the \
 four layers. See docs/structure.md, section Package boundaries."""

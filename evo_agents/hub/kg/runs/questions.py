@@ -1,8 +1,8 @@
 """The run that writes a project's starter questions when its data has no commit history to ask from (plan
-kg-upload-archive, criterion a6), without the database. ``evo_agents.hub.server.kg_questions`` holds the phase of the
+kg-upload-archive, criterion a6), without the database. ``evo_agents.hub.server.kg.routes.questions`` holds the phase of the
 kg_init run that queues it and the route its agent sends the questions to.
 
-The Curator's kg_init run measures the starter questions before it decides (``evo_agents.hub.server.kg_init``). A
+The Curator's kg_init run measures the starter questions before it decides (``evo_agents.hub.server.kg.routes.init``). A
 project with git history gets them from its commits on its first build (``evo_agents.hub.kg.runs.eval_starter``); an
 uploaded archive has no commit, so its project would be configured blind. When a kg_init run starts and the project has
 no eval set, or only the commits' set with fewer than MIN_COMMIT_QUESTIONS, the hub queues a review run with lens

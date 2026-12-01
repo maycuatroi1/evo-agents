@@ -1,4 +1,4 @@
-"""The flow after an archive's upload (``evo_agents.hub.server.kg_pipeline``): reading where it stands from the rows
+"""The flow after an archive's upload (``evo_agents.hub.server.kg.routes.pipeline``): reading where it stands from the rows
 ``evo_agents.hub.kg.runs.pipeline`` derives it from, who may read it, and ``tell``, the notice once it ends, one transaction
 per upload."""
 

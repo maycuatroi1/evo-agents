@@ -79,7 +79,7 @@ def old_graph_file(
 
 def test_graph_secrets_counts_the_rows_of_a_graph_file_holding_one(tmp_path):
     pytest.importorskip("fastapi", reason="the hub's scrub needs the hub-server extra, evo-ak[hub-server]")
-    from evo_agents.hub.server.kg_scrub import graph_secrets
+    from evo_agents.hub.server.kg.repository.scrub import graph_secrets
 
     path = old_graph_file(
         tmp_path / "old-graph.db",

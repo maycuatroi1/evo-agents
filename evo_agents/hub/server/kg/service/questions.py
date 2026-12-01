@@ -1,5 +1,5 @@
 """The run that writes a project's starter questions before its kg_init run measures them
-(``evo_agents.hub.server.kg_questions`` has the route, the graph reads and the plan): the phase of the kg_init run, and
+(``evo_agents.hub.server.kg.routes.questions`` has the route, the graph reads and the plan): the phase of the kg_init run, and
 keeping the questions sent as the next version of the project's eval set. ``evo_agents.hub.kg.runs.questions`` holds the
 rules without the database."""
 
@@ -21,7 +21,7 @@ from evo_agents.hub.server.kg import built_graphs
 from evo_agents.hub.server.kg.models.questions import Count, QuestionsOut, Queue
 from evo_agents.hub.server.kg.repository import eval_sets as sets
 from evo_agents.hub.server.kg.repository import questions as repository
-from evo_agents.hub.server.kg_audience import agent_audience
+from evo_agents.hub.server.kg.service.audience import agent_audience
 from evo_agents.hub.server.projects import project_access
 from evo_agents.hub.server.security import Principal, holds
 from evo_agents.hub.tables_kg import INIT_ACTIVE

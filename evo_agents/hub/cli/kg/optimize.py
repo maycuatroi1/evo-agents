@@ -2,7 +2,7 @@
 
 ``optimize --project P`` asks the hub for a KG optimize run (POST /v1/kg/{project}/optimize, the writer role): at any
 hour, under the review cost cap of the project's charter. The hub measures the graph, gives a review run to the worker
-on duty, and measures again after the next build (``evo_agents.hub.server.kg_optimize``); the owner of the night shift
+on duty, and measures again after the next build (``evo_agents.hub.server.kg.routes.optimize``); the owner of the night shift
 gets the report. One run of a project is in flight at a time: asked again, the hub answers with that run. ``--status``
 lists the project's runs, newest first, with each one's summary (GET). ``--json`` prints the hub's answer. Standard
 library only.

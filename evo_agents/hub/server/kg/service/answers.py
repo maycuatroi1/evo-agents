@@ -1,4 +1,4 @@
-"""The answer jobs of a project (``evo_agents.hub.server.kg_answers`` has the routes and the plan): who may read, ask,
+"""The answer jobs of a project (``evo_agents.hub.server.kg.routes.answers`` has the routes and the plan): who may read, ask,
 reply and stop, the counts of a job, and the pass that moves the running jobs; each route's work in one transaction.
 ``evo_agents.hub.kg.runs.answers`` holds the rules without the database."""
 

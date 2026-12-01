@@ -39,8 +39,8 @@ from evo_agents.hub.server.base.auditor import Auditor
 from evo_agents.hub.server.base.errors import Forbidden, Unprocessable
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.changes.service.tiers import GraphReader, impact_as_owner
-from evo_agents.hub.server.kg_audience import agent_audience
-from evo_agents.hub.server.kg_health import owner_access
+from evo_agents.hub.server.kg.service.audience import agent_audience
+from evo_agents.hub.server.kg.service.health import owner_access
 from evo_agents.hub.server.mcp_text import memory_about
 from evo_agents.hub.server.memories import repository
 from evo_agents.hub.server.memories.models import INDEX_BYTES, RESTORE, Memory

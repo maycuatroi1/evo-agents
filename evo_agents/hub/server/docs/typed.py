@@ -25,7 +25,7 @@ the build as dangling.
 The label of the document's item is its stored label joined with what it declares: the higher of the two levels on the
 project's ladder (a level the ladder lacks reads as its highest), and an audience of the chats it names. A brand space is
 a group chat whose members are the space's members, so ``chat:<id>`` is the audience the hub already gives a chat's
-messages, and a reader holds it while they are in that chat (``evo_agents.hub.server.kg_audience``). An audience entry
+messages, and a reader holds it while they are in that chat (``evo_agents.hub.server.kg.service.audience``). An audience entry
 that is not ``chat:<id>`` cannot be read, and the document is left out of the graph rather than shown to the whole
 project (fail closed). What the block declares wrongly in other ways is skipped. The block itself is no text of the
 graph: search reads the body below it.

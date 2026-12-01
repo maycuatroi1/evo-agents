@@ -26,8 +26,8 @@ from evo_agents.hub.kg.store import branches as store
 from evo_agents.hub.server.base.models import ProjectName
 from evo_agents.hub.server.errors import ErrorBody, error_response
 from evo_agents.hub.server.kg.models.branches import BranchCreate, BranchesOut, BranchOps, BranchOut, BranchResult
+from evo_agents.hub.server.kg.routes.graphs import may_change
 from evo_agents.hub.server.kg.service import branches as service
-from evo_agents.hub.server.kg_graphs import may_change
 from evo_agents.hub.server.security import CurrentUser
 
 router = APIRouter(

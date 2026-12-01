@@ -1,4 +1,4 @@
-"""The health of a project's knowledge graph (``evo_agents.hub.server.kg_health`` says what a measure holds): which
+"""The health of a project's knowledge graph (``evo_agents.hub.server.kg.routes.health`` says what a measure holds): which
 projects are due, the measure of each git source against the forge, the eval and the review of the graph as the night
 shift's owner reads it, the signals the eval pushes, the night's figures, and the history the route lists. Each step
 of the job opens its own transactions with UnitOfWork; the queries are ``kg.repository.health``'s."""
@@ -39,8 +39,8 @@ from evo_agents.hub.server.kg.models.health import (
 )
 from evo_agents.hub.server.kg.repository import health as repository
 from evo_agents.hub.server.kg.repository.graph import built_graphs
+from evo_agents.hub.server.kg.service.audience import agent_audience
 from evo_agents.hub.server.kg.service.eval_sets import latest_set
-from evo_agents.hub.server.kg_audience import agent_audience
 from evo_agents.hub.server.merge.service import pulls
 from evo_agents.hub.server.plans import service as plan_service
 from evo_agents.hub.server.projects import ProjectAccess, project_access

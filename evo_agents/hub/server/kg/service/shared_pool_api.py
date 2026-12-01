@@ -1,4 +1,4 @@
-"""The shared KG pool of the hub (``evo_agents.hub.server.kg_shared_pool_api``): what is named, and the one transaction
+"""The shared KG pool of the hub (``evo_agents.hub.server.kg.routes.shared_pool_api``): what is named, and the one transaction
 of naming a member's pool or none, each change audited as ``worker_pool.kg_shared``."""
 
 from __future__ import annotations

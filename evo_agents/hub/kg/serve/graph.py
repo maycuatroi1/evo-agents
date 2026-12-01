@@ -10,7 +10,7 @@ checkout to count again).
 
 ``HubSession`` is ``evo_agents.kg.serve.Session`` over such a snapshot, with the hub's read rule as its clearance: the
 meet of the caller's grant and the sink's clearance (``ProjectRules.ceiling``), whose audience is the caller's, as the
-hub computed it for this call (``evo_agents.hub.server.kg_audience``). The tools, their schemas, CAP_CHARS and kg_more
+hub computed it for this call (``evo_agents.hub.server.kg.service.audience``). The tools, their schemas, CAP_CHARS and kg_more
 are the local server's; the handles kg_more continues live in this process for HANDLE_TTL, per user and project, and
 continue only for a caller whose audience still holds what the result revealed.
 

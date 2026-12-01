@@ -1,4 +1,4 @@
-"""``evo-agents hub admin kg-pool``: the shared KG pool of the hub (``evo_agents.hub.server.kg_shared_pool_api``), a hub
+"""``evo-agents hub admin kg-pool``: the shared KG pool of the hub (``evo_agents.hub.server.kg.routes.shared_pool_api``), a hub
 admin's.
 
 With no option it prints the pool named now, its owner and the projects it serves. ``--set OWNER/POOL`` names that

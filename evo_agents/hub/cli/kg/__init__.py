@@ -5,7 +5,7 @@ project of this machine, ``--all`` every project of projects.json the hub takes 
 stderr, a line per run and per batch of blobs, and its outcome on stdout. ``builds`` lists a project's builds and the
 jobs still queued; ``build`` (the writer role) queues one and with ``--wait`` waits until it has finished, exiting 1
 when it failed. ``health`` prints the health of a project's graph over time as the hub measures it
-(``evo_agents.hub.server.kg_health``): for each git source of the latest measure the commit read, how many commits of
+(``evo_agents.hub.server.kg.routes.health``): for each git source of the latest measure the commit read, how many commits of
 the default branch it lacks and for how long, the files missing, stale and deleted, then the retrieval evaluation and
 the builds that changed nothing. ``forget-source`` (the writer role) takes every run of one or more sources off the
 hub and queues a build without them (``evo_agents.hub.server.kg``), which a source must go through before
@@ -13,7 +13,7 @@ knowledge.yaml drops it; at a terminal it asks first unless ``--yes``. ``prune``
 built graphs now (``evo_agents.hub.kg.build.prune``): the artifacts of graphs older than each project's ``--keep`` newest
 leave the bucket, and ``--dry-run`` only says which.
 ``scrub`` (a hub admin) reads the graph in the hub's tables and every graph file and source blob of a project, or of
-every project, page by page (``evo_agents.hub.server.kg_scrub``) and lists those holding a secret by hash, kind and the
+every project, page by page (``evo_agents.hub.server.kg.repository.scrub``) and lists those holding a secret by hash, kind and the
 kinds of secret, never a value; ``--purge`` says what it is about to delete, asks (or takes ``--yes``), and has the hub
 delete the old ones.
 ``clusters`` lists the clusters of a project's graph the caller can see, and ``clusters show ID`` one of them

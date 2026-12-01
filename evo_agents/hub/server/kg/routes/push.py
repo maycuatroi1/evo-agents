@@ -45,7 +45,7 @@ totals count messages most members may not read, and kg_status and the web's gra
 Reading: POST /v1/kg/{project}/tools/{tool} {arguments, sink} answers one of the seven kg_* tools of ``kg serve`` for a
 member, from the latest successful build whose graph the hub's tables hold (``evo_agents.hub.kg.serve.graph``), with the hub's read rule:
 the meet of the member's grant and the sink's clearance, holding the audience the database gives the member at this
-call (``evo_agents.hub.server.kg_audience``). The sink defaults to Claude Code's; ``cli``, when the project
+call (``evo_agents.hub.server.kg.service.audience``). The sink defaults to Claude Code's; ``cli``, when the project
 declares no such sink, reads through the hub sink, as the local ``cli`` sink reads everything on the machine. The answer
 is the MCP tool result, an error included; a graph that cannot be fetched is 503, and one whose bytes are not those the
 build recorded is 502 and is never opened. The kg_* tools of /mcp (``evo_agents.hub.server.mcp``) answer through the
@@ -53,11 +53,6 @@ same ``tool_result``, so the REST route and MCP read and filter alike; for the a
 reveals is noted as what the run was shown before the result goes back (``run_audience``). ``unknown_refs`` reads the
 same graph with the same rule for a plugin's tool that only needs to know which node ids and paths it lacks
 (``plugin_calls.CoreContext.graph_refs``).
-
-The package has four layers, which lint-imports keeps in this order (contract hub-kg-layers in pyproject.toml): the
-routes here pass the request's parts and the app's engine to ``service``, which opens the transaction, checks and
-decides, and reads and writes through ``repository``; ``models`` holds the request and response models and the
-limits. The names other modules import from here (``built_graphs``, ``tool_result``, ``member``, ...) live there.
 """
 
 from __future__ import annotations
@@ -79,49 +74,35 @@ from evo_agents.hub.blobs import BlobStore, BlobStoreUnavailable, Upload, blob_k
 from evo_agents.hub.kg.protocol import LogProblem, RunLog, read_run_log, refusal
 from evo_agents.hub.kg.serve.graph import TOOL_NAMES
 from evo_agents.hub.kg.store.source_state import SourceState
-from evo_agents.hub.server import kg_run_access
 from evo_agents.hub.server.base.models import ProjectName
 from evo_agents.hub.server.blobs import Mismatch, blob_store, commit_uploads
 from evo_agents.hub.server.errors import ErrorBody, error_response
-from evo_agents.hub.server.kg.models.graph import BUILDS_LIMIT as BUILDS_LIMIT
-from evo_agents.hub.server.kg.models.graph import CLI_SINK as CLI_SINK
-from evo_agents.hub.server.kg.models.graph import GRAPHS_TRIED as GRAPHS_TRIED
-from evo_agents.hub.server.kg.models.graph import LOG_KIND as LOG_KIND
-from evo_agents.hub.server.kg.models.graph import MAX_CHECK as MAX_CHECK
-from evo_agents.hub.server.kg.models.graph import MISSING_SHOWN as MISSING_SHOWN
-from evo_agents.hub.server.kg.models.graph import BlobCheck as BlobCheck
-from evo_agents.hub.server.kg.models.graph import Build as Build
-from evo_agents.hub.server.kg.models.graph import Builds as Builds
-from evo_agents.hub.server.kg.models.graph import Job as Job
-from evo_agents.hub.server.kg.models.graph import MissingBlobs as MissingBlobs
-from evo_agents.hub.server.kg.models.graph import Queued as Queued
-from evo_agents.hub.server.kg.models.graph import RunCommitted as RunCommitted
-from evo_agents.hub.server.kg.models.graph import RunPush as RunPush
-from evo_agents.hub.server.kg.models.graph import Runs as Runs
-from evo_agents.hub.server.kg.models.graph import RunState as RunState
-from evo_agents.hub.server.kg.models.graph import Sha256 as Sha256
-from evo_agents.hub.server.kg.models.graph import Sink as Sink
-from evo_agents.hub.server.kg.models.graph import ToolCall as ToolCall
-from evo_agents.hub.server.kg.models.graph import ToolResult as ToolResult
-from evo_agents.hub.server.kg.repository.graph import built_graphs as built_graphs
-from evo_agents.hub.server.kg.repository.graph import find_builds as find_builds
-from evo_agents.hub.server.kg.repository.graph import graph_kept as graph_kept
+from evo_agents.hub.server.kg.models.graph import (
+    BUILDS_LIMIT,
+    LOG_KIND,
+    MISSING_SHOWN,
+    BlobCheck,
+    Build,
+    Builds,
+    MissingBlobs,
+    Queued,
+    RunCommitted,
+    RunPush,
+    Runs,
+    RunState,
+    ToolCall,
+    ToolResult,
+)
+from evo_agents.hub.server.kg.repository import run_access as kg_run_access
 from evo_agents.hub.server.kg.service import graph as service
-from evo_agents.hub.server.kg.service.graph import hub_ceiling as hub_ceiling
-from evo_agents.hub.server.kg.service.graph import member as member
-from evo_agents.hub.server.kg.service.graph import writer as writer
-from evo_agents.hub.server.kg.service.tools import delivery_evidence as delivery_evidence
-from evo_agents.hub.server.kg.service.tools import read_sink as read_sink
-from evo_agents.hub.server.kg.service.tools import snapshot_view as snapshot_view
-from evo_agents.hub.server.kg.service.tools import tool_result as tool_result
-from evo_agents.hub.server.kg.service.tools import unknown_refs as unknown_refs
-from evo_agents.hub.server.kg.service.tools import visible_nodes as visible_nodes
-from evo_agents.hub.server.kg_audience import reader_audience as reader_audience
+from evo_agents.hub.server.kg.service.tools import (
+    tool_result,
+)
 from evo_agents.hub.server.security import CurrentUser
 from evo_agents.kg import call_timing
 from evo_agents.schema.policy import Label, Policy
 
-log = logging.getLogger(__name__)
+log = logging.getLogger("evo_agents.hub.server.kg")  # the name its log lines had before the layers
 
 REFUSALS: dict[int | str, dict[str, Any]] = {code: {"model": ErrorBody} for code in (403, 404, 409, 422, 503)}
 

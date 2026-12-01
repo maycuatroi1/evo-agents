@@ -1,4 +1,4 @@
-"""The shapes of a project's KG settings (``evo_agents.hub.server.kg_settings``): what they are, a change of them, and
+"""The shapes of a project's KG settings (``evo_agents.hub.server.kg.routes.settings``): what they are, a change of them, and
 the measure of a candidate on the project's question set."""
 
 from __future__ import annotations

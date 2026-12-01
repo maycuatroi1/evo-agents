@@ -1,4 +1,4 @@
-"""A project's kg_init runs (``evo_agents.hub.server.kg_init`` says what they do): the phases ``advance`` moves a run
+"""A project's kg_init runs (``evo_agents.hub.server.kg.routes.init`` says what they do): the phases ``advance`` moves a run
 through, queueing the review run, recording the Curator's decision, and starting and listing the runs. Each phase and
 each request opens its own transactions with UnitOfWork; the queries are ``kg.repository.init``'s and
 ``evo_agents.hub.kg.runs.init_db``'s. What reads the graph (the starter measure, the questions run's phase) is handed in by
@@ -40,9 +40,9 @@ from evo_agents.hub.server.kg.models.init import (
 from evo_agents.hub.server.kg.models.questions import Count
 from evo_agents.hub.server.kg.repository import init as repo
 from evo_agents.hub.server.kg.repository.init import asker_of
+from evo_agents.hub.server.kg.service.audience import agent_audience
 from evo_agents.hub.server.kg.service.questions import OwnerReads
 from evo_agents.hub.server.kg.service.questions import shown as questions_shown
-from evo_agents.hub.server.kg_audience import agent_audience
 from evo_agents.hub.server.projects import project_access
 from evo_agents.hub.server.security import Principal, holds
 from evo_agents.hub.tables_kg import INIT_ACTIVE

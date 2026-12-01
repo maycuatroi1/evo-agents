@@ -20,7 +20,7 @@ config:
   does not know, a tree GitHub cut: the entry says why (``why``) and keeps what was read;
 
 and, once for the project, ``eval``: the retrieval evaluation of the latest build's graph (``kg_health_eval``), of the
-holdout part of the project's question set (``evo_agents.hub.server.kg_eval_sets``) and the plans the schedule's owner
+holdout part of the project's question set (``evo_agents.hub.server.kg.routes.eval_sets``) and the plans the schedule's owner
 may read, asked as that owner's agents read the graph: through the agent sink (``kg_health_eval.AGENT_SINK``) when
 the policy declares it, else the project's hub sink, with the owner's audience (``kg_audience.agent_audience``: the
 chats they are cleared for). The same questions of the same graph read with the same audience keep the score of the

@@ -1,5 +1,5 @@
 """Old copies of secrets on the hub: built graphs and source blobs that hold one, found and deleted by a hub admin
-(``evo_agents.hub.server.kg_scrub``, ``evo-agents hub kg scrub``).
+(``evo_agents.hub.server.kg.repository.scrub``, ``evo-agents hub kg scrub``).
 
 A machine pushed a run whose document held a password (its connector did not redact it) and the worker built a graph
 from it; then a run with the value replaced, and a second build. Checked here: a scan, page by page, finds the first
@@ -330,7 +330,7 @@ def test_the_scan_of_the_graph_tables_reads_its_rows_in_batches_off_the_event_lo
     import threading
 
     from evo_agents.hub.kg.store import rows as kg_graph_rows
-    from evo_agents.hub.server import kg_scrub
+    from evo_agents.hub.server.kg.repository import scrub as kg_scrub
     from evo_agents.kg.snapshot import StoreRows
     from tests.hub.live import add_project
     from tests.hub.test_kg_postgres_build import make_engine

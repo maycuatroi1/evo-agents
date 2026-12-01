@@ -25,7 +25,7 @@ from __future__ import annotations
 
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub.server import kg_shared_pool
+import evo_agents.hub.server.kg.repository.shared_pool as kg_shared_pool  # first: it loads runs before the models
 from evo_agents.hub.server.agents.models.placement import EMPTY_NOTICE, Home
 from evo_agents.hub.server.agents.repository import placement as repository
 from evo_agents.hub.server.profile_store import POOL_PREFIX

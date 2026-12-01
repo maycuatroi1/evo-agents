@@ -1,5 +1,5 @@
 """Draft branches of a project's graph (plan kg-centralized-on-hub, criterion a5): ``evo_agents.kg.branch_ops``,
-``evo_agents.hub.kg.store.branches``, the routes of ``evo_agents.hub.server.kg_branches`` and ``evo-agents hub kg branch``.
+``evo_agents.hub.kg.store.branches``, the routes of ``evo_agents.hub.server.kg.routes.branches`` and ``evo-agents hub kg branch``.
 
 Checked without a database: an operation is checked and normalized, applying ones leaves the rows of main as they
 were, the edge id is the store's, the diff counts what changed, the CLI reads its operations from a file. With a test

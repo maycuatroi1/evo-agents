@@ -23,7 +23,7 @@ hold a commit (``commit_pulls``), and closes a pull request or moves its base (`
 ``open_pull`` tries again, after HEAD_WAITS, while GitHub's errors say the head branch is not there (field ``head``),
 as it may not be for a moment after the push; any other refusal is final.
 
-For the measure of a knowledge graph's health (``evo_agents.hub.server.kg_health``) the workers' App reads, with
+For the measure of a knowledge graph's health (``evo_agents.hub.server.kg.routes.health``) the workers' App reads, with
 ``contents: read``, the commit a default branch points at (``branch_head``), the files of a commit's tree
 (``tree``), and how many commits of the branch a commit lacks (``compare``); for the range of a release
 (``evo_agents.hub.server.releases.service.github``), the commits a commit has that the newest release tag lacks

@@ -87,7 +87,7 @@ class GraphHub:
         raise HubError(f"HTTP 404: {method} {path}")
 
     def grep_links(self, name: str, body: dict) -> list[str]:
-        """POST grep-links as the hub answers it (``evo_agents.hub.server.kg_grep``), with the session's (level,
+        """POST grep-links as the hub answers it (``evo_agents.hub.server.kg.routes.grep``), with the session's (level,
         location) clearance, none for a sink knowledge.yaml does not declare; 409 without a graph."""
         session = self.session(name, body.get("sink"))
         if isinstance(session, NoGraph):

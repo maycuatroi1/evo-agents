@@ -1,4 +1,4 @@
-"""The SQL of the worker on duty's graph routes (``evo_agents.hub.server.kg_worker``): the runs the hub holds of a
+"""The SQL of the worker on duty's graph routes (``evo_agents.hub.server.kg.routes.worker``): the runs the hub holds of a
 project, ingested and pending, and an ingested run's log."""
 
 from __future__ import annotations

@@ -1,4 +1,4 @@
-"""The shapes and limits of a project's kg_init runs (``evo_agents.hub.server.kg_init`` says what they do), and the
+"""The shapes and limits of a project's kg_init runs (``evo_agents.hub.server.kg.routes.init`` says what they do), and the
 callables the job is handed for what it reads of the graph."""
 
 from __future__ import annotations

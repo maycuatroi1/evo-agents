@@ -1,4 +1,4 @@
-"""The routes of the shared KG pool (``evo_agents.hub.server.kg_shared_pool``), a hub admin's
+"""The routes of the shared KG pool (``evo_agents.hub.server.kg.repository.shared_pool``), a hub admin's
 (``evo-agents hub admin kg-pool``):
 
 - GET /v1/admin/kg-pool: the pool named now, its owner and the projects it serves; pool null while none is.

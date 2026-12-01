@@ -14,12 +14,12 @@ from evo_agents.hub.kg.sources import uploads as kg_upload_sources
 from evo_agents.hub.server.base.models import ProjectName
 from evo_agents.hub.server.blobs import blob_store
 from evo_agents.hub.server.errors import ErrorBody
-from evo_agents.hub.server.kg import REFUSALS, SourceId
 from evo_agents.hub.server.kg.models.config import ConfigSaved, KgConfig, SourceForgotten
+from evo_agents.hub.server.kg.routes.push import REFUSALS, SourceId
 from evo_agents.hub.server.kg.service import config as service
 from evo_agents.hub.server.security import CurrentUser
 
-log = logging.getLogger(__name__)
+log = logging.getLogger("evo_agents.hub.server.kg_config")  # the name its log lines had before the layers
 
 router = APIRouter(prefix="/v1/kg", tags=["kg"], responses={401: {"model": ErrorBody}, 404: {"model": ErrorBody}})
 

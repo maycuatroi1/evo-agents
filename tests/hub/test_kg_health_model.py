@@ -22,7 +22,7 @@ from evo_agents.hub.kg.eval import coverage as kg_coverage
 from evo_agents.hub.kg.eval import health as kg_health_eval
 from evo_agents.hub.kg.serve.graph import BuiltGraph
 from evo_agents.hub.kg.serve.snapshots import Held
-from evo_agents.hub.server import kg_health
+from evo_agents.hub.server.kg.routes import health as kg_health
 from evo_agents.kg import graph_rows
 from evo_agents.kg import health as graph_health
 from evo_agents.kg.health import is_test_path

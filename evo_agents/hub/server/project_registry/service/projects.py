@@ -167,7 +167,7 @@ async def refuse_agent_handle(conn: AsyncConnection, name: str) -> None:
 async def create_project(conn: AsyncConnection, user: Principal, project: str, fields: dict, top: str) -> int | None:
     """Insert the new project ``project`` as a hub admin, or as a member spending a right to register one, who becomes
     its admin at level ``top``; None when another request registered it a moment ago, and the right stays unused.
-    ``register`` and a project made from an upload (``evo_agents.hub.server.kg_upload_project``) call it."""
+    ``register`` and a project made from an upload (``evo_agents.hub.server.kg.service.upload_project``) call it."""
     right = None if user.admin else await invites.register_right(conn, user)
     if not user.admin and right is None:
         raise HTTPException(403, refusal(project))

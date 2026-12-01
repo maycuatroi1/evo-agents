@@ -1,5 +1,5 @@
 """The shapes and limits of the archives a writer uploads as sources of a project's graph
-(``evo_agents.hub.server.kg_uploads``): what starting an upload asks and answers, the presigned parts, and an upload
+(``evo_agents.hub.server.kg.routes.uploads``): what starting an upload asks and answers, the presigned parts, and an upload
 as ``hub kg uploads`` lists it."""
 
 from __future__ import annotations

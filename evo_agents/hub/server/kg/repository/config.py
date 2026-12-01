@@ -1,4 +1,4 @@
-"""The SQL of a project's knowledge config and of taking a source off the hub (``evo_agents.hub.server.kg_config``):
+"""The SQL of a project's knowledge config and of taking a source off the hub (``evo_agents.hub.server.kg.routes.config``):
 the sources the hub holds runs of, the config row, and the runs of a source with the rows of their logs."""
 
 from __future__ import annotations

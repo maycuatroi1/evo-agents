@@ -211,7 +211,7 @@ async def queued_jobs(conn: AsyncConnection, project: str) -> list[Job]:
 
 async def built_graphs(conn: AsyncConnection, project_id: int, limit: int) -> list[BuiltGraph]:
     """The successful builds of a project whose graph the hub's tables hold or held (``graph_kept``), newest first, at
-    most ``limit``: what the tools here and the web's graph pages (``evo_agents.hub.server.kg_web``) read from. It
+    most ``limit``: what the tools here and the web's graph pages (``evo_agents.hub.server.kg.routes.web``) read from. It
     lives here rather than in ``evo_agents.hub.kg.serve.graph``, which imports no database library."""
     builds = tables.kg_builds
     query = (

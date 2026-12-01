@@ -1,4 +1,4 @@
-"""The health of each charter's knowledge graph on the hub (``evo_agents.hub.server.kg_health``), what each build keeps of
+"""The health of each charter's knowledge graph on the hub (``evo_agents.hub.server.kg.routes.health``), what each build keeps of
 it (``evo_agents.hub.kg.build.build``), the night's figures that carry it, and the lens kg_health.
 
 The checks step 7 of the history-driven-curator plan names: a build on the hub keeps its coverage (mentions resolved,
@@ -32,8 +32,8 @@ from evo_agents.hub.kg.client.push import Pusher
 from evo_agents.hub.kg.eval.coverage import REVIEW_WORDS
 from evo_agents.hub.kg.protocol import knowledge_config
 from evo_agents.hub.migrate import migrate
-from evo_agents.hub.server import kg_health
 from evo_agents.hub.server.collect import collect
+from evo_agents.hub.server.kg.routes import health as kg_health
 from evo_agents.hub.server.kg.service import health as health_service
 from evo_agents.kg.project import load_project_at
 from evo_agents.kg.review import RULES
@@ -566,7 +566,7 @@ def test_the_eval_set_is_versioned_on_the_hub_and_its_holdout_answers_stay_there
     assert narrow.status_code == 404
 
     async def held():
-        from evo_agents.hub.server import kg_eval_sets
+        from evo_agents.hub.server.kg.routes import eval_sets as kg_eval_sets
 
         async with world.app.state.engine.begin() as conn:
             found = await kg_eval_sets.latest_set(conn, project_id(world.db))

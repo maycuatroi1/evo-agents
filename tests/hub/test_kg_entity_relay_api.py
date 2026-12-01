@@ -1,4 +1,4 @@
-"""The routes of the entities step's requests and answers on the hub (``evo_agents.hub.server.kg_entities``): a writer
+"""The routes of the entities step's requests and answers on the hub (``evo_agents.hub.server.kg.routes.entities``): a writer
 reads the requests of the latest build, only the agent of a run posts answers, the hub keeps those to a request as a
 blob it holds and queues a build."""
 

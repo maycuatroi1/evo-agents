@@ -1,5 +1,5 @@
 """The shapes of a project's knowledge config and of a source taken off the hub
-(``evo_agents.hub.server.kg_config``)."""
+(``evo_agents.hub.server.kg.routes.config``)."""
 
 from __future__ import annotations
 

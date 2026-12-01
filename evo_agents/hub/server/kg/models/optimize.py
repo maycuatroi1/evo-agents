@@ -1,4 +1,4 @@
-"""The limits of the KG optimize loop (``evo_agents.hub.server.kg_optimize``) and the shape of a run its routes answer
+"""The limits of the KG optimize loop (``evo_agents.hub.server.kg.routes.optimize``) and the shape of a run its routes answer
 with."""
 
 from __future__ import annotations

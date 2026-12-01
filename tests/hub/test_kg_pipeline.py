@@ -163,8 +163,8 @@ if pg.DSN:
 
     from evo_agents.hub import tables
     from evo_agents.hub.kg.build import build as kg_build
-    from evo_agents.hub.server import kg_pipeline as served
     from evo_agents.hub.server.app import create_app
+    from evo_agents.hub.server.kg.routes import pipeline as served
     from tests.hub import live
     from tests.hub.test_blobs import make_config, member
 

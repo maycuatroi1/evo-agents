@@ -1,4 +1,4 @@
-"""The SQL of the flow after an archive's upload (``evo_agents.hub.server.kg_pipeline``): the upload, the builds and
+"""The SQL of the flow after an archive's upload (``evo_agents.hub.server.kg.routes.pipeline``): the upload, the builds and
 kg_init runs it went through, the uploads nobody was told of, and the admins a notice goes to."""
 
 from __future__ import annotations

@@ -13,7 +13,7 @@ Keys in the bucket:
   sealed copy and copies that one to the blob key, so a client that PUTs again while its URL still works cannot
   slip other bytes in between the check and the copy.
 - ``kg-archives/<upload_id>``: an archive a writer uploads as a source of a project's graph (``hub kg upload``,
-  ``evo_agents.hub.server.kg_uploads``), too large for one PUT behind a proxy that caps a request's body. The client
+  ``evo_agents.hub.server.kg.routes.uploads``), too large for one PUT behind a proxy that caps a request's body. The client
   sends it as an S3 multipart upload, one presigned URL per part of PART_SIZE; the store keeps the parts it has, so a
   client that was cut off asks which ones and sends only the others. A multipart upload not completed after
   STALE_AFTER is aborted by the cleanup job (``evo_agents.hub.kg.build.upload_prune``).

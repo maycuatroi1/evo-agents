@@ -161,7 +161,7 @@ def member_routes(project: str) -> tuple[str, str]:
 
 
 def worker_routes(project: str) -> tuple[str, str]:
-    """Where the worker on duty for ``project`` pushes with its own token (``evo_agents.hub.server.kg_worker``): the
+    """Where the worker on duty for ``project`` pushes with its own token (``evo_agents.hub.server.kg.routes.worker``): the
     same steps under /v1/worker/kg/{project}, blobs included."""
     base = route("worker/kg", project)
     return base, f"{base}/blobs"

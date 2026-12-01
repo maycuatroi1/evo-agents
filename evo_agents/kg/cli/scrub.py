@@ -1,5 +1,5 @@
 """``evo-agents kg scrub``: old copies of secrets of a project on the hub (``evo-agents hub kg scrub``, which a hub
-admin runs; ``evo_agents.hub.server.kg_scrub``), for the project of the current directory, ``--project``, or every
+admin runs; ``evo_agents.hub.server.kg.repository.scrub``), for the project of the current directory, ``--project``, or every
 project with ``--all``.
 
 By default it only reads: the graph in the hub's tables, and the old graph files and source blobs holding a secret, by

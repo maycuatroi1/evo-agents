@@ -53,7 +53,7 @@ from evo_agents.hub.server import run_audience
 from evo_agents.hub.server.base.auditor import Auditor
 from evo_agents.hub.server.base.errors import Conflict, Unprocessable
 from evo_agents.hub.server.history.service.readers import owner_access
-from evo_agents.hub.server.kg_audience import person_audience
+from evo_agents.hub.server.kg.service.audience import person_audience
 from evo_agents.hub.server.mcp_text import memory_about
 from evo_agents.hub.server.memories import repository
 from evo_agents.hub.server.memories.models import BODY_BYTES, PROMPT_ROWS, PUT, SHARED_ROWS, PromotionIn, Row

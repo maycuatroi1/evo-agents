@@ -1,7 +1,7 @@
-"""The review queue of a project's graph (``evo_agents.hub.server.kg_review``): who may read and change it, the
+"""The review queue of a project's graph (``evo_agents.hub.server.kg.routes.review``): who may read and change it, the
 dismissals laid over the items the member sees, and the fixes a writer's loop applies as decisions.
 
-The routes pass in ``read``, which reads the latest build's queue for the member (``kg_web.read_graph``: data and
+The routes pass in ``read``, which reads the latest build's queue for the member (``read_queue``: data and
 GraphRef, None for no build), and ``decide``, which takes fixes as decisions (``kg_decisions.service.apply_fixes``
 bound to the request). Each transaction is a UnitOfWork; the graph is read between them, as a web read is."""
 
@@ -13,6 +13,7 @@ from typing import Any
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
+from evo_agents.hub.kg.serve.web import WebSession
 from evo_agents.hub.kg.sources.decisions import plugin_actor
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
@@ -31,7 +32,7 @@ from evo_agents.hub.server.kg.models.review import (
 )
 from evo_agents.hub.server.kg.models.web import GraphRef
 from evo_agents.hub.server.kg.repository import review as repository
-from evo_agents.hub.server.kg.service.web import require_reader
+from evo_agents.hub.server.kg.service.web import no_graph, read_asked, require_reader
 from evo_agents.hub.server.kg_decisions.models import Fix, KgDecision
 from evo_agents.hub.server.projects import ProjectAccess, project_access
 from evo_agents.hub.server.security import holds
@@ -39,6 +40,15 @@ from evo_agents.kg.review import RULES
 
 Read = Callable[[], Awaitable[tuple[Any, GraphRef | None]]]  # the data is a dict whenever the GraphRef is set
 Decide = Callable[..., Awaitable[tuple[list[tuple[Fix, KgDecision | None]], list[Fix], int]]]
+
+
+async def read_queue(request, user, project: str, *, required: bool):
+    """The review queue of the latest build for ``user`` and that build, as ``service.web.read_asked`` reads it; 404
+    when no build succeeded yet and ``required``. Bound to the request, it is the ``read`` of the functions here."""
+    data, ref = await read_asked(request, user, project, WebSession.review)
+    if required and ref is None:
+        raise no_graph(project)
+    return data, ref
 
 
 async def _dismissals(conn: AsyncConnection, project_id: int) -> dict[str, Dismissal]:
