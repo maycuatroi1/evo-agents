@@ -104,6 +104,27 @@ def test_figures_of_a_sample():
     assert machines.cpu_pct({"cores": 2, "load5": 9.0}) == 100.0
 
 
+def test_heartbeat_counts_minutes_bars_and_gaps():
+    until = NOW.replace(second=0)
+    first = until - timedelta(hours=2)
+    seen = [first + timedelta(minutes=n) for n in range(120) if n not in (30, 31, 32, 90)]
+    beat = machines.heartbeat(seen, first, NOW + timedelta(seconds=40))
+    end = until + timedelta(minutes=1)  # the current minute is in, not missed while it has no sample
+    assert (beat.since, beat.until) == (end - timedelta(hours=24), end)
+    assert (beat.received, beat.missed, beat.gap_count) == (116, 4, 2)
+    assert machines.heartbeat([*seen, until], first, NOW).received == 117
+    assert len(beat.bars) == 96 and all(bar["received"] + bar["missed"] <= 15 for bar in beat.bars)
+    assert beat.bars[0] == {"at": beat.since, "received": 0, "missed": 0}  # before the first sample: not recorded
+    assert beat.gaps == [
+        {"start": first + timedelta(minutes=30), "minutes": 3},
+        {"start": first + timedelta(minutes=90), "minutes": 1},
+    ]
+    never = machines.heartbeat([], None, NOW)
+    assert (never.received, never.missed, never.gaps) == (0, 0, [])
+    silent = machines.heartbeat([], NOW - timedelta(days=3), NOW)
+    assert (silent.missed, silent.gap_count, silent.gaps[0]["minutes"]) == (1439, 1, 1439)
+
+
 if not pg.DSN:
     pytest.skip(pg.SKIP_REASON, allow_module_level=True)
 
@@ -267,6 +288,32 @@ def test_machine_range_returns_samples(client, hub, hub_db):  # noqa: F811
     assert week["bucket_minutes"] == 30 and max(b["cpu_pct_max"] or 0 for b in week["samples"]) == 90.0
     assert [d["workers"] for d in week["daemons"]] == [1]
     assert client.get(f"/v1/machines/{FIRST}?range=2d", headers=hub["owner"]).status_code == 422
+
+
+def test_machine_heartbeat_comes_from_recorded_minutes(client, hub, hub_db):  # noqa: F811
+    one = add_worker(client, hub["owner"], "one")
+    two = add_worker(client, hub["owner"], "two")
+    disk = {"free_gb": 28.0, "free_pct": 5.8, "reserve_gb": 20.0, "engine_gb": 81.4, "engine_unused_gb": 47.1}
+    beat(client, one, machine=FIRST, health={"disk": disk})
+    beat(client, two, machine=FIRST)
+    put_samples(hub_db, FIRST, timedelta(minutes=10), timedelta(minutes=8), worker_ids=(one["id"],))
+    put_samples(hub_db, FIRST, timedelta(minutes=5), worker_ids=(two["id"],))
+
+    def heartbeat(**query) -> dict:
+        response = client.get(f"/v1/machines/{FIRST}", params={"range": "1h", **query}, headers=hub["owner"])
+        assert response.status_code == 200, response.text
+        return response.json()
+
+    found = heartbeat()
+    assert found["disk"]["engine_unused_gb"] == 47.1 and found["disk"]["engine_gb"] == 81.4
+    beat_of = found["heartbeat"]
+    assert len(beat_of["bars"]) == 96 and beat_of["received"] == 4  # three put minutes and the one of the beats
+    assert beat_of["missed"] >= 6 and beat_of["gaps"][0]["minutes"] == 1  # 9 minutes ago missed, 8 heard
+    assert heartbeat(worker=two["id"])["heartbeat"]["received"] == 2
+    other = add_worker(client, hub["owner"], "elsewhere")
+    beat(client, other, machine=SECOND)
+    missing = client.get(f"/v1/machines/{FIRST}", params={"worker": other["id"]}, headers=hub["owner"])
+    assert missing.status_code == 404
 
 
 def test_needs_you_lists_machines_and_stuck_workers(client, hub, hub_db):  # noqa: F811

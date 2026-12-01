@@ -32,14 +32,12 @@ import { browserApi } from "@/lib/api/browser";
 import type { ApiErrorInfo } from "@/lib/api/errors";
 import { whoamiQuery } from "@/lib/queries";
 
-import { Ago } from "./ago";
 import { ChipList } from "./badges";
 import { BrowserLine } from "./browser-line";
 import { CheckoutList } from "./checkout-list";
 import { ConfirmByName } from "./confirm-by-name";
 import { DispatchFromSwitch } from "./dispatch-from-switch";
-import { HeartbeatStrip } from "./heartbeat-strip";
-import { useRecordPrefetched, useWorkerFailure, useWorkerWrite } from "./hooks";
+import { useWorkerFailure, useWorkerWrite } from "./hooks";
 import { dispatchKey, readRuntimes, type RuntimeInfo, workerView } from "./model";
 import { Note } from "./note";
 import {
@@ -47,16 +45,16 @@ import {
   poolHref,
   type Worker,
   type WorkerAction,
-  workerKeys,
   workerQuery,
 } from "./queries";
 import { SectionCard } from "./section-card";
 import { UpdateNotes, VersionCard } from "./version-card";
+import { WorkerHeartbeat } from "./worker-heartbeat";
 import { WorkerSettings } from "./worker-settings";
 import { WorkerSharing } from "./worker-sharing";
 
 /**
- * One worker: its runtimes and browser (Install browser for its owner), scope, checkouts and version, the last hour of heartbeats, its latest runs, drain, resume
+ * One worker: its runtimes and browser (Install browser for its owner), scope, checkouts and version, the last 24 hours of heartbeats as the hub recorded them, a link to its machine, its latest runs, drain, resume
  * and revoke, and, for its owner, whom it is shared with and what its doctor found, its settings with the version
  * lock and the switch that keeps it to runs dispatched from the web.
  */
@@ -64,7 +62,6 @@ export function WorkerDetail({ id, initialError }: { id: number; initialError: A
   const t = useTranslations("workers.detail");
   // The page's main query: the top bar says from it whether the page is current (every 10 seconds).
   const state = useHubQuery(workerQuery(browserApi, id), initialError, { live: true });
-  useRecordPrefetched(workerKeys.one(id), (data) => [data as Worker]);
   if (state.status === "error" && state.error.status === 404) {
     return <NotFoundState title={t("notFoundTitle")} description={t("notFoundDescription")} />;
   }
@@ -118,25 +115,7 @@ function WorkerPage({ worker }: { worker: Worker }) {
           <WorkerRuns worker={worker} />
         </CardContent>
       </Card>
-      <Card data-testid="worker-heartbeat">
-        <CardHeader className="sm:grid-cols-[1fr_auto]">
-          <CardTitle>
-            <h2>{t("heartbeat.title")}</h2>
-          </CardTitle>
-          <p className="text-sm text-muted-foreground sm:col-start-2 sm:row-start-1 sm:self-center" data-testid="worker-last-heartbeat">
-            {worker.last_heartbeat_at ? (
-              <>
-                {t("heartbeat.last")} <Ago value={worker.last_heartbeat_at} never="" />
-              </>
-            ) : (
-              t("heartbeat.never")
-            )}
-          </p>
-        </CardHeader>
-        <CardContent>
-          <HeartbeatStrip workerId={worker.id} createdAt={worker.created_at} />
-        </CardContent>
-      </Card>
+      <WorkerHeartbeat worker={worker} />
       <CheckoutList worker={worker} />
       {isOwner && view !== "revoked" ? <WorkerSharing worker={worker} /> : null}
       {isOwner ? <WorkerSettings worker={worker} /> : null}

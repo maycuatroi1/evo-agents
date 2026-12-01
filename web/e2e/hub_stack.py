@@ -25,6 +25,8 @@ runs no probe session. POST /workers/heartbeat {worker_id, runtimes, checkouts, 
 self_update_hours, features, browser} records what a worker daemon's heartbeat would (its time, the runtimes and checkouts it
 reports, the commit its install was built from and what it says of updating itself, which the hub has kept for
 ``self_update_hours``, and the features it says), without the worker's token the heartbeat route needs. POST
+/machines/history {worker_id, hours, disk_from, disk_to, gaps} fills in the minute samples of that worker's machine
+over the last ``hours``, for the charts and the heartbeat of the machine page. POST
 /workers/pool {worker_id, agent} makes a member's worker a node of the pool of agent ``agent``, where alone a run of
 that agent goes (``join_agent_pool``), and POST /pools/owner {agent, login} gives that pool to a member, as the pool of
 a project's default agent is the member's who registered it (``own_agent_pool``).
@@ -349,6 +351,57 @@ def stamp_heartbeat(dsn: str, body: dict) -> dict:
     if row is None:
         raise LookupError(f"no worker {body['worker_id']}")
     return {"worker_id": row[0], "last_heartbeat_at": row[1].isoformat()}
+
+
+def seed_machine_history(dsn: str, body: dict) -> dict:
+    """``hours`` of minute samples for the machine of worker ``worker_id`` and its owner, as its heartbeats would have
+    left them (``evo_agents.hub.machine_samples``): CPU and memory on a slow wave, free disk going from ``disk_from`` to
+    ``disk_to`` GB, and no sample in each [minutes_ago, minutes] of ``gaps``. The minute holding now is left to the
+    heartbeat. 404 for a worker the stack does not have."""
+    import math
+
+    import psycopg
+
+    hours = float(body.get("hours") or 24)
+    disk_from, disk_to = float(body.get("disk_from") or 40), float(body.get("disk_to") or 30)
+    gaps = [(int(ago), int(minutes)) for ago, minutes in body.get("gaps") or []]
+    total = int(hours * 60)
+    with psycopg.connect(dsn, autocommit=True) as conn:
+        row = conn.execute(
+            "SELECT coalesce(machine, hostname), owner_id FROM workers WHERE id = %s", (int(body["worker_id"]),)
+        ).fetchone()
+        if row is None:
+            raise LookupError(f"no worker {body['worker_id']}")
+        machine, owner_id = row
+        rows = []
+        for ago in range(total, 0, -1):
+            if any(start >= ago > start - minutes for start, minutes in gaps):
+                continue
+            share = (total - ago) / total
+            wave = math.sin(ago / 90) + 0.4 * math.sin(ago / 17)
+            rows.append(
+                (
+                    machine,
+                    owner_id,
+                    ago,
+                    int(body["worker_id"]),
+                    max(min(22 + 14 * wave, 100), 0),
+                    2.6 + wave,
+                    4 + 3 * wave,
+                    max(min(64 + 5 * wave, 100), 0),
+                    0.0,
+                    disk_from + (disk_to - disk_from) * share,
+                )
+            )
+        with conn.cursor() as cursor:
+            cursor.executemany(
+                "INSERT INTO machine_samples (machine, owner_id, minute, heartbeats, worker_ids, cpu_pct, load1,"
+                " pressure_pct, memory_used_pct, stall_pct, disk_free_gb)"
+                " VALUES (%s, %s, date_trunc('minute', now()) - make_interval(mins => %s), 1, ARRAY[%s]::bigint[],"
+                " %s, %s, %s, %s, %s, %s) ON CONFLICT DO NOTHING",
+                rows,
+            )
+    return {"machine": machine, "samples": len(rows)}
 
 
 def join_agent_pool(dsn: str, body: dict) -> dict:
@@ -872,6 +925,11 @@ def control_server(
             elif self.path == "/workers/heartbeat":
                 try:
                     self._reply(200, stamp_heartbeat(dsn, body))
+                except LookupError as exc:
+                    self._reply(404, {"error": str(exc)})
+            elif self.path == "/machines/history":
+                try:
+                    self._reply(200, seed_machine_history(dsn, body))
                 except LookupError as exc:
                     self._reply(404, {"error": str(exc)})
             elif self.path == "/workers/pool":

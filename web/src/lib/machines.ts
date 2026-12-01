@@ -137,8 +137,23 @@ export function revocableWorkers(workers: readonly Worker[], viewer: { login: st
   return workers.filter((worker) => worker.status !== "revoked" && (viewer.admin || worker.owner === viewer.login));
 }
 
-function needAction(state: MachineState): NeedAction {
-  if (DISK_STATES.includes(state)) return "cleanup";
+/** What Docker keeps that no container uses, which the cleanup command frees; null when its daemon does not say. */
+export function dockerUnusedGb(disk: Machine["disk"]): number | null {
+  const unused = disk?.engine_unused_gb;
+  return typeof unused === "number" && Number.isFinite(unused) ? unused : null;
+}
+
+/**
+ * Whether the cleanup command is worth offering: Docker keeps space no container uses, or its daemon does not say (an
+ * older daemon, a machine without Docker reports nothing). 0 GB unused leaves nothing for it to free.
+ */
+export function offersCleanup(disk: Machine["disk"]): boolean {
+  const unused = dockerUnusedGb(disk);
+  return unused === null || unused >= 0.1;
+}
+
+function needAction(machine: Machine, state: MachineState): NeedAction {
+  if (DISK_STATES.includes(state)) return offersCleanup(machine.disk) ? "cleanup" : "open-machine";
   if (state === "offline_long") return "revoke";
   return "open-machine";
 }
@@ -156,7 +171,7 @@ export function needItems(data: Machines, workers: readonly Worker[] = []): Need
       key: `machine:${need.key}`,
       machine,
       state,
-      action: needAction(state),
+      action: needAction(machine, state),
       workers: machine.worker_counts.total,
     });
   }

@@ -4,9 +4,8 @@ import type { Route } from "next";
 import { type ApiClient, call } from "@/lib/api/client";
 import { csrfHeaders } from "@/lib/api/csrf";
 import type { components } from "@/lib/api/schema";
+import type { MachineRange } from "@/lib/machine-page";
 import type { ApiSource } from "@/lib/queries";
-
-import { recordHeartbeats } from "./heartbeats";
 
 /**
  * What the workers pages read and write (docs/workers.md). A member sees their own workers; a hub admin sees every
@@ -29,6 +28,7 @@ export type Machine = Schemas["Machine"];
 export type Machines = Schemas["Machines"];
 export type MachineState = Machine["states"][number];
 export type MachineWorkerNeed = Schemas["MachineWorkerNeed"];
+export type MachineDetail = Schemas["MachineDetail"];
 
 /** The list and a worker's page poll the hub this often, so a heartbeat or a drain shows within seconds. */
 export const WORKERS_REFRESH_MS = 10_000;
@@ -47,6 +47,8 @@ export const workerKeys = {
   all: ["workers"] as const,
   list: ["workers", "list"] as const,
   machines: ["workers", "machines"] as const,
+  machine: (key: string, range: MachineRange, worker?: number) =>
+    ["workers", "machines", "one", key, range, worker ?? null] as const,
   one: (id: number) => ["workers", "one", id] as const,
   pairing: (id: number) => ["workers", "pairing", id] as const,
   pools: ["workers", "pools"] as const,
@@ -54,20 +56,12 @@ export const workerKeys = {
   tokens: (name: string) => ["workers", "pools", "tokens", name.toLowerCase()] as const,
 };
 
-/**
- * Every worker the visitor may see (revoked ones included by default, omitted in the shell's fleet summary). Each
- * answer read in the browser is also an observation of the workers' heartbeats (heartbeats.ts).
- */
+/** Every worker the visitor may see (revoked ones included by default, omitted in the shell's fleet summary). */
 export const workersQuery = (api: ApiSource, revoked = true) =>
   queryOptions({
     queryKey: revoked ? workerKeys.list : ([...workerKeys.list, "live"] as const),
-    queryFn: async ({ signal }) => {
-      const workers = await call(
-        api().GET("/v1/workers", { ...(revoked ? { params: { query: { revoked: true } } } : {}), signal }),
-      );
-      recordHeartbeats(workers, Date.now());
-      return workers;
-    },
+    queryFn: ({ signal }) =>
+      call(api().GET("/v1/workers", { ...(revoked ? { params: { query: { revoked: true } } } : {}), signal })),
     refetchInterval: WORKERS_REFRESH_MS,
   });
 
@@ -82,14 +76,28 @@ export const machinesQuery = (api: ApiSource) =>
     refetchInterval: WORKERS_REFRESH_MS,
   });
 
+/**
+ * One machine (GET /v1/machines/{key}): its figures, its workers, its samples over `range` bucketed by the hub, and
+ * the heartbeat of the last 24 hours from the minutes the hub recorded. With `worker`, the heartbeat is that worker's
+ * own minutes (the worker page); the hub answers 404 for a worker of another machine.
+ */
+export const machineQuery = (api: ApiSource, key: string, range: MachineRange, worker?: number) =>
+  queryOptions({
+    queryKey: workerKeys.machine(key, range, worker),
+    queryFn: ({ signal }) =>
+      call(
+        api().GET("/v1/machines/{key}", {
+          params: { path: { key }, query: { range, ...(worker === undefined ? {} : { worker }) } },
+          signal,
+        }),
+      ),
+    refetchInterval: WORKERS_REFRESH_MS,
+  });
+
 export const workerQuery = (api: ApiSource, id: number) =>
   queryOptions({
     queryKey: workerKeys.one(id),
-    queryFn: async ({ signal }) => {
-      const worker = await call(api().GET("/v1/workers/{worker_id}", { params: { path: { worker_id: id } }, signal }));
-      recordHeartbeats([worker], Date.now());
-      return worker;
-    },
+    queryFn: ({ signal }) => call(api().GET("/v1/workers/{worker_id}", { params: { path: { worker_id: id } }, signal })),
     refetchInterval: WORKERS_REFRESH_MS,
   });
 

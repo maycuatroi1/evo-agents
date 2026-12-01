@@ -422,7 +422,13 @@ machines, `needs_you` lists the workers whose daemon cannot update itself (`self
 `GET /v1/machines/{key}?range=1h|24h|7d` (24h by default) adds `samples` in buckets of 1, 5 or 30 minutes (averages,
 peaks, the lowest free disk, the minutes and heartbeats each holds and its distinct workers), `workers` as `GET
 /v1/workers` shows them, `logins` (how many workers said each state of each runtime's login) and `daemons` (the
-versions they run); 404 when none of the caller's listed workers runs on it.
+versions they run), and `heartbeat`: the 1,440 minutes up to the current one, whatever the range, as minutes received
+and missed (the current minute counts once it has a sample and is never missed), 96 `bars` of 15 minutes and the newest 20 `gaps` (runs of missed minutes, with `gap_count`). A
+minute with a sample had a heartbeat; one without, after the first sample the hub keeps, missed it; one before that
+was not recorded. `?worker=<id>` keeps the heartbeat to that worker's minutes (the worker page reads it so). `disk`
+also carries `headroom_gb`, and `engine_gb` and `engine_unused_gb` when the daemon reads its container engine: what
+`docker image prune --all --filter until=72h` can free. 404 when none of the caller's listed workers runs on it, or
+`worker` is not one of them.
 
 `evo-agents worker machines [--json]` prints one line a machine, then what needs you; `--json` prints the answer of
 `GET /v1/machines` as it is. It needs `hub login` only.

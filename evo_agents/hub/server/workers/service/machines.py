@@ -20,6 +20,7 @@ from evo_agents.hub.server.workers.models.machines import (
     MachineDaemon,
     MachineDetail,
     MachineDisk,
+    MachineHeartbeat,
     MachineLoginCount,
     MachineMemory,
     MachineNeed,
@@ -148,17 +149,24 @@ def _daemons(group: list[Worker]) -> list[MachineDaemon]:
     ]
 
 
-async def shown(engine: AsyncEngine, user: Principal, key: str, span: str) -> MachineDetail:
-    """Machine ``key`` as ``user`` sees it, with its samples over ``span`` (RANGES); 404 when none of the workers
-    ``user`` lists runs on it."""
+async def shown(engine: AsyncEngine, user: Principal, key: str, span: str, worker: int | None = None) -> MachineDetail:
+    """Machine ``key`` as ``user`` sees it, with its samples over ``span`` (RANGES) and its heartbeat over the last 24
+    hours, that of its worker ``worker`` alone when given; 404 when none of the workers ``user`` lists runs on it, or
+    ``worker`` is not one of them."""
     length, minutes = RANGES[span]
     async with UnitOfWork(engine) as conn:
         group = _grouped(await _listed(conn, user)).get(key)
         if not group:
             raise NotFound(f"no worker you list runs on machine {key}: see evo-agents worker machines")
+        if worker is not None and all(w.id != worker for w in group):
+            raise NotFound(f"worker {worker} is not one of machine {key}'s that you list")
         now = await samples.now(conn)
         verdict = (await _verdicts(conn, {key: group}, now))[key]
-        buckets = await samples.buckets(conn, key, {w.owner for w in group}, now - length, minutes)
+        owners = {w.owner for w in group}
+        buckets = await samples.buckets(conn, key, owners, now - length, minutes)
+        since = now - timedelta(minutes=machines.HEARTBEAT_MINUTES + 1)
+        beats, first = await samples.heartbeat_minutes(conn, key, owners, since, worker)
+    beat = machines.heartbeat(beats, first, now)
     return MachineDetail(
         **_machine(key, group, verdict),
         range=span,
@@ -167,4 +175,5 @@ async def shown(engine: AsyncEngine, user: Principal, key: str, span: str) -> Ma
         workers=group,
         logins=_logins(group),
         daemons=_daemons(group),
+        heartbeat=MachineHeartbeat(**vars(beat)),
     )

@@ -1,4 +1,4 @@
-import type { Machine, Machines, Worker } from "@/components/workers/queries";
+import type { Machine, MachineDetail, Machines, Worker } from "@/components/workers/queries";
 
 /** A machine as GET /v1/machines gives it: healthy and idle, 16 cores, 32 GB of memory, 231 GB of disk. */
 export function machine(overrides: Partial<Machine> = {}): Machine {
@@ -72,4 +72,52 @@ export function machineWorker(overrides: Partial<Worker> = {}): Worker {
     revoked_at: null,
     ...overrides,
   } as Worker;
+}
+
+type Sample = MachineDetail["samples"][number];
+
+/** A bucket of samples as GET /v1/machines/{key} gives it, `minutesAgo` before 2026-12-01T10:00Z. */
+export function machineSample(minutesAgo: number, overrides: Partial<Sample> = {}): Sample {
+  return {
+    at: new Date(Date.parse("2026-12-01T10:00:00Z") - minutesAgo * 60_000).toISOString(),
+    minutes: 5,
+    heartbeats: 20,
+    workers: 1,
+    cpu_pct: 19,
+    cpu_pct_max: 25,
+    pressure_pct: 4,
+    memory_used_pct: 67,
+    memory_used_pct_max: 70,
+    stall_pct_max: 0,
+    disk_free_gb_min: 138,
+    ...overrides,
+  };
+}
+
+/**
+ * One machine as GET /v1/machines/{key} gives it over 24 hours: `machine()` with its workers, samples every 5 minutes
+ * and a heartbeat whose 96 bars all received, the last minute at 10:00.
+ */
+export function machineDetail(overrides: Partial<MachineDetail> = {}): MachineDetail {
+  const until = Date.parse("2026-12-01T10:01:00Z");
+  const since = until - 24 * 3_600_000;
+  return {
+    ...machine(),
+    range: "24h",
+    bucket_minutes: 5,
+    samples: Array.from({ length: 288 }, (_, index) => machineSample((287 - index) * 5)),
+    workers: [machineWorker()],
+    logins: [{ runtime: "claude-code", state: "ok", workers: 1 }],
+    daemons: [{ agent_version: "0.77.6", agent_commit: null, workers: 1 }],
+    heartbeat: {
+      since: new Date(since).toISOString(),
+      until: new Date(until).toISOString(),
+      received: 1440,
+      missed: 0,
+      bars: Array.from({ length: 96 }, (_, index) => ({ at: new Date(since + index * 900_000).toISOString(), received: 15, missed: 0 })),
+      gaps: [],
+      gap_count: 0,
+    },
+    ...overrides,
+  };
 }

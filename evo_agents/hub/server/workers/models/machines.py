@@ -51,6 +51,11 @@ class MachineDisk(BaseModel):
     free_gb: float | None = None
     total_gb: float | None = None
     reserve_gb: float | None = None
+    headroom_gb: float | None = Field(
+        None, description="over the reserve and this, a machine whose disk was low takes runs again"
+    )
+    engine_gb: float | None = Field(None, description="what the container engine (Docker) keeps on its disk")
+    engine_unused_gb: float | None = Field(None, description="of that, what no container uses: what a prune can free")
     band: str | None = Field(None, description="ok or low (ops_events.disk_band); low: the hub gives its worker no run")
 
 
@@ -119,6 +124,29 @@ class MachineDaemon(BaseModel):
     workers: int
 
 
+class MachineHeartbeatBar(BaseModel):
+    at: datetime = Field(description="the start of its 15 minutes")
+    received: int = Field(description="its minutes with a heartbeat")
+    missed: int = Field(
+        description="its minutes without one, after the first the hub recorded; the rest are not recorded"
+    )
+
+
+class MachineHeartbeatGap(BaseModel):
+    start: datetime
+    minutes: int
+
+
+class MachineHeartbeat(BaseModel):
+    since: datetime = Field(description="the start of the first of its minutes")
+    until: datetime = Field(description="the end of the last: the start of the current minute, which it leaves out")
+    received: int = Field(description="its minutes with a heartbeat")
+    missed: int = Field(description="its minutes without one after the first recorded")
+    bars: list[MachineHeartbeatBar] = Field(description="96 bars of 15 minutes, oldest first")
+    gaps: list[MachineHeartbeatGap] = Field(description="the newest 20 runs of missed minutes, oldest first")
+    gap_count: int = Field(description="how many runs of missed minutes it had in all")
+
+
 class MachineDetail(Machine):
     range: Range
     bucket_minutes: int
@@ -126,3 +154,7 @@ class MachineDetail(Machine):
     workers: list[Worker]
     logins: list[MachineLoginCount] = Field(description="how many of its workers' runtimes said each state of login")
     daemons: list[MachineDaemon] = Field(description="the versions its daemons run, with how many workers run each")
+    heartbeat: MachineHeartbeat = Field(
+        description="its heartbeats over the last 24 hours, whatever the range, from the minutes the hub recorded; of "
+        "one of its workers when the query names it"
+    )

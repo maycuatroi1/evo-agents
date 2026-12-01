@@ -14,10 +14,9 @@ import { Button } from "@/components/ui/button";
 import { browserApi } from "@/lib/api/browser";
 import type { ApiErrorInfo } from "@/lib/api/errors";
 
-import { useRecordPrefetched } from "./hooks";
 import { MachinesView, usePageView } from "./machines-view";
 import { summarize } from "./model";
-import { machinesQuery, POOLS_HREF, type Worker, workerKeys, workersQuery } from "./queries";
+import { machinesQuery, POOLS_HREF, workersQuery } from "./queries";
 import { RegisterDialog } from "./register-dialog";
 import { Summary, WorkerList } from "./workers-list";
 
@@ -32,7 +31,6 @@ export function WorkersPage({ initialError }: { initialError: ApiErrorInfo | nul
   const machines = useHubQuery(machinesQuery(browserApi), initialError);
   const [view] = usePageView();
   const [registering, setRegistering] = useState(false);
-  useRecordPrefetched(workerKeys.list, (data) => data as Worker[]);
   const live = state.status === "success" ? state.data.filter((worker) => worker.status !== "revoked").length : null;
   const machineCount = machines.status === "success" ? machines.data.machines.length : null;
 

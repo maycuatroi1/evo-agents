@@ -336,9 +336,6 @@
     "src/components/workers/confirm-by-name.tsx": [
       "src/components/admin/notice.tsx"
     ],
-    "src/components/workers/heartbeat-strip.tsx": [
-      "src/components/kg/use-now.ts"
-    ],
     "src/components/workers/hooks.ts": [
       "src/components/admin/notice.tsx"
     ],
