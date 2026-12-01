@@ -33,6 +33,7 @@ function worker(overrides: Partial<Worker> = {}): Worker {
     owner: "octo",
     status: "online",
     hostname: "binh-mbp.local",
+    machine: "binh-mbp.local",
     os: "macOS 15",
     arch: "arm64",
     agent_version: "0.22.0",
