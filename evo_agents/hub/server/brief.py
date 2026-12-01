@@ -402,6 +402,8 @@ def compose(project: str, facts: dict, zone: str) -> tuple[str, str]:
     decisions, proposals = facts["decisions"], facts["proposals"]
     waiting = f"{_count(decisions['open'], 'decision')} and {_count(proposals['open'], 'proposal')} waiting"
     title = f"Morning brief of {project}: {_count(counted['total'], 'run')}, {cost}, {waiting}"
+    if facts["paused"]:
+        title += ", night shift paused"
     if not pool["ready"]:
         title += f", pool {pool['name']} has no node ready"
     window, pacing = facts.get("window"), facts.get("pacing")

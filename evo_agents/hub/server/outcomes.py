@@ -25,8 +25,9 @@ owner of each schedule (the notice ``curator_paused``), writes the hub event ``c
 audits curator.circuit. A job of the night is a run of the
 schedule for that night, which went wrong when it ended failed of a cause of the agent's (an empty or unknown cause
 included) and right when it ended done (a cancelled run, a lost one the hub tries again, and one that failed of an infra
-cause, ``curator.INFRA_CAUSES``, count neither way: ``infra_breaker`` holds off the kinds of run of its dependency), or an outcome ``revert`` the hub recorded for the project in the night's
-span, which went wrong. ``evo-agents hub curator resume`` lets the night shift run again.
+cause, ``curator.INFRA_CAUSES``, count neither way: ``infra_breaker`` holds off the kinds of run of its dependency;
+nor does one whose agent never started, ``curator.UNSTARTED_CAUSES``), or an outcome ``revert`` the hub recorded for the
+project in the night's span, which went wrong. ``evo-agents hub curator resume`` lets the night shift run again.
 """
 
 from __future__ import annotations
@@ -305,7 +306,8 @@ async def measure_outcomes(engine: AsyncEngine, *, now: datetime | None = None) 
 async def _night_jobs(conn: AsyncConnection, due, night: date, since: datetime) -> list[tuple]:
     """The night's jobs of schedule ``due`` since ``since``, oldest first: (when, went wrong, what), what being
     ``run:<id>`` or ``revert:<proposal id>``. A run that failed of an infra cause (``curator.INFRA_CAUSES``) is no job:
-    ``infra_breaker`` holds off the kinds of run of its dependency instead."""
+    ``infra_breaker`` holds off the kinds of run of its dependency instead; nor is one whose agent never started
+    (``curator.UNSTARTED_CAUSES``)."""
     r, lg = tables.runs, tables.curator_ledger
     first, last = curator.night_bounds(due.body, night)  # the window's start to the next one, or the period
     ran = await conn.execute(
@@ -319,7 +321,7 @@ async def _night_jobs(conn: AsyncConnection, due, night: date, since: datetime) 
     jobs = [
         (row.finished_at, row.state == "failed", f"run:{row.id}")
         for row in ran
-        if not (row.state == "failed" and curator.is_infra(row.failure_cause))  # a dependency's, the infra breaker's
+        if not (row.state == "failed" and curator.breaks_nothing(row.failure_cause))  # a dependency's or a worker's
     ]
     local = func.timezone(curator.zone_of(due.body), lg.c.created_at)
     reverted = await conn.execute(
