@@ -1524,9 +1524,9 @@ the fire's reason, and its outcome is `refused`:
 The runs carry `cron_job_id`, the owner as `dispatched_by`, and `dispatched_via` `machine`, as a run that the owner's
 token dispatches. A worker set to take only runs dispatched from the web therefore takes none of them. When the last
 three runs of a job that ended since its creation or resume all failed, the hub pauses the job and the owner gets a
-`cron_paused` notice. A failure of an infrastructure cause (`curator.INFRA_CAUSES`) does not count, as for the night
-shift. Resuming a job (`resumed_at`, migration 0245) starts both the minutes it fires at and the count of its breaker
-from then.
+`cron_paused` notice. A failure of an infrastructure cause (`curator.INFRA_CAUSES`), or of `checkout`
+(`curator.UNSTARTED_CAUSES`), does not count, as for the night shift. Resuming a job (`resumed_at`, migration 0245)
+starts both the minutes it fires at and the count of its breaker from then.
 
 Who may do what:
 
@@ -3578,8 +3578,9 @@ not, so a night that ends on two failures still pauses. `evo-agents hub curator 
 the count again.
 
 A run that failed of an infra cause (`curator.INFRA_CAUSES`: `account_auth`, `rate_limit`, `network`, `hub_5xx`,
-`worker_stopped`, `lease_lost`, `runtime`, `missing_tool`) does not count toward the row; an empty or unknown cause
-counts as the agent's. The hub gives each run of the night shift that ended failed a `failure_cause`: the review,
+`worker_stopped`, `lease_lost`, `runtime`, `missing_tool`) does not count toward the row, nor does one whose agent
+never started because its checkout failed (`curator.UNSTARTED_CAUSES`: `checkout`); an empty or unknown cause counts
+as the agent's. The hub gives each run of the night shift that ended failed a `failure_cause`: the review,
 judge, replay, history and probe runs are in `run_state.CAUSED_KINDS`, so the cause the run reported, or the one the
 hub infers from its events, is kept. Instead, `infra_breaker.infra_of` holds off only the kinds of run that use the
 failing dependency, under the schedule's row lock, before the job queues anything: the hub (`network`, `hub_5xx`)

@@ -54,8 +54,9 @@ The circuit breaker stops a night shift that keeps failing: once the charter's `
 jobs of one night failed in a row (``failed_in_a_row``), a run of the schedule that ended failed or a merged change of
 the project whose figures the hub found worse (an outcome ``revert``), the hub pauses the project's schedules and tells
 their owner (``evo_agents.hub.server.outcomes``). A run that ended done breaks the row; a cancelled one, or a lost one
-the hub tries again, leaves it as it is, and so does a run that failed of a cause of INFRA_CAUSES: the agent did not
-get it wrong, a dependency of the run did. Resuming the night shift starts the count again.
+the hub tries again, leaves it as it is, and so does a run that failed of a cause of INFRA_CAUSES (the agent did not
+get it wrong, a dependency of the run did) or of UNSTARTED_CAUSES (its worker could not make the checkout, so the
+agent never started). Resuming the night shift starts the count again.
 
 A dependency that fails so is held off alone (``outages``): the hub (``hub``, for HUB_CAUSES) or the runtime of the run
 with its account (``runtime:<name>``). The kinds of run that use it wait the backoff of the charter's
@@ -135,9 +136,21 @@ INFRA_CAUSES = (
     "runtime",
     "missing_tool",
 )
+# The causes of a failed run whose agent never started because its worker could not make the checkout (a fetch or a
+# worktree that hung on a loaded machine). They point at that worker, not at a dependency the infra breaker holds
+# off, so they leave the circuit breaker as it is without holding off any kind of run.
+UNSTARTED_CAUSES = ("checkout",)
 # The causes of a failed run review.trigger does not count as new evidence: those of a dependency, and those of a
 # worker, its account or its setup; any other is the agent's.
-ENVIRONMENT_RUN_CAUSES = (*INFRA_CAUSES, "credentials", "environment", "no_worker", "worker_revoked", "origin")
+ENVIRONMENT_RUN_CAUSES = (
+    *INFRA_CAUSES,
+    *UNSTARTED_CAUSES,
+    "credentials",
+    "environment",
+    "no_worker",
+    "worker_revoked",
+    "origin",
+)
 REVIEW_TRIGGER_NEW = (1, 1000)  # review.trigger.min_new
 REVIEW_TRIGGER_GAP_HOURS = (0, MAX_REVIEW_DAYS * 24)  # review.trigger.min_gap_hours
 REVIEW_TRIGGER_DAYS = (1, MAX_REVIEW_DAYS)  # review.trigger.max_gap_days
@@ -355,6 +368,12 @@ def failed_in_a_row(bad: list[bool]) -> int:
 def is_infra(cause: str | None) -> bool:
     """Whether a run that failed of ``cause`` failed for a dependency of it (INFRA_CAUSES), not for its agent."""
     return cause in INFRA_CAUSES
+
+
+def breaks_nothing(cause: str | None) -> bool:
+    """Whether a run that failed of ``cause`` stays out of a circuit breaker's count: a dependency failed
+    (INFRA_CAUSES) or its agent never started (UNSTARTED_CAUSES)."""
+    return cause in INFRA_CAUSES or cause in UNSTARTED_CAUSES
 
 
 def dependency_of(cause: str | None, runtime: str) -> str | None:

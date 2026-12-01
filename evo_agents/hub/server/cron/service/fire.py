@@ -29,8 +29,8 @@ as the owner, in a savepoint, and a refusal of the hub's checks is the fire's re
 
 The runs it queues carry ``cron_job_id`` and are dispatched ``via`` machine, as the owner's tokens dispatch. The
 breaker: when the latest BREAKER_FAILURES runs of a job that ended since its creation or resume all failed, of a cause
-of the job's (a cause of ``curator.INFRA_CAUSES`` is not counted, as for the night shift), the job pauses and its owner
-gets a ``cron_paused`` notice.
+of the job's (a cause of ``curator.INFRA_CAUSES`` or ``curator.UNSTARTED_CAUSES`` is not counted, as for the night
+shift), the job pauses and its owner gets a ``cron_paused`` notice.
 """
 
 from __future__ import annotations
@@ -261,7 +261,7 @@ async def _breaker(conn: AsyncConnection, job: cron_store.Job) -> str | None:
     ended = [
         row
         for row in await store.ended_runs(conn, job.id, job.resumed_at or job.created_at)
-        if not (row.state == "failed" and curator.is_infra(row.failure_cause))  # a dependency's failure, not the job's
+        if not (row.state == "failed" and curator.breaks_nothing(row.failure_cause))  # not the job's failure
     ][:BREAKER_FAILURES]
     if len(ended) < BREAKER_FAILURES or any(row.state != "failed" for row in ended):
         return None

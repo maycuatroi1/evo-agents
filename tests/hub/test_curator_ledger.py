@@ -675,8 +675,13 @@ def test_circuit_a_done_run_breaks_the_row_and_a_cancelled_one_counts_neither_wa
     cancelled = scheduled(hub_db)[-1]["id"]
     assert control(client, headers["owner"], cancelled, "cancel").status_code == 200
     assert fire(client, NIGHT) == {"queued": 1}  # failed, done, failed, cancelled
+    unstarted = scheduled(hub_db)[-1]["id"]
+    assert claim(client, night.worker)["id"] == unstarted
+    said = report(client, night.worker, unstarted, "failed", error="git worktree hung", failure_cause="checkout")
+    assert said.status_code == 200, said.text
+    assert fire(client, NIGHT) == {"queued": 1}  # ..., cancelled, checkout: its agent never started, nothing held off
     ended(client, night.worker, scheduled(hub_db)[-1]["id"])
-    assert fire(client, NIGHT) == {"circuit": 1}  # failed, done, failed, cancelled, failed
+    assert fire(client, NIGHT) == {"circuit": 1}  # failed, done, failed, cancelled, checkout, failed
     assert notices(hub_db, "curator_paused")[0][2]["failed_in_a_row"] == 2
 
 

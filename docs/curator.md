@@ -1125,12 +1125,13 @@ and starts the count again.
 
 A run of the night shift (review, history, judge, replay, probe, Builder or plan run) that ended failed carries a
 `failure_cause`. The infra causes, `account_auth`, `rate_limit`, `network`, `hub_5xx`, `worker_stopped`, `lease_lost`,
-`runtime` and `missing_tool`, say a dependency broke, not the agent: they do not count toward `max_failed_in_a_row`,
-and an empty or unknown cause counts as the agent's. The dependency of `network` and `hub_5xx` is the hub, which every
-kind of run uses; the dependency of the other infra causes is the run's runtime with its account, which the kinds the
-charter runs on it use (`reviewer.runtime` for the review and history runs, `builder.runtime` for the Builder, plan and
-replay runs, `probes.models` for the probes; the Judge takes another runtime while its own waits). While a dependency
-fails, the night shift queues none of the kinds of run that use it and the others go on:
+`runtime` and `missing_tool`, say a dependency broke, not the agent: they do not count toward `max_failed_in_a_row`, and
+an empty or unknown cause counts as the agent's. Nor does `checkout` count: the worker could not make the run's worktree
+or fetch, so its agent never started; it holds nothing off either. The dependency of `network` and `hub_5xx` is the hub,
+which every kind of run uses; the dependency of the other infra causes is the run's runtime with its account, which the
+kinds the charter runs on it use (`reviewer.runtime` for the review and history runs, `builder.runtime` for the Builder,
+plan and replay runs, `probes.models` for the probes; the Judge takes another runtime while its own waits). While a
+dependency fails, the night shift queues none of the kinds of run that use it and the others go on:
 
 - after its nth failure in a row, they wait `circuit_breaker.infra.backoff_minutes[n]` (the last entry past the end),
   jittered by 20% either way;
