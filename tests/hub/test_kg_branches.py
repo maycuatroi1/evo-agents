@@ -325,14 +325,14 @@ def test_a_branch_merged_while_a_build_of_nothing_new_runs_stays_on_main(hub, tm
         {"op": "edge.put", "src": guide, "rel": "mentions", "dst": "concept:mango"},
     ]
     assert _post(hub, f"{_base('late')}/ops", {"ops": ops}).status_code == 200
-    original, merged = kg_build.build_in_cache, []
+    original, merged = kg_build.HubBuild.in_cache, []
 
-    def merging(*args, **kwargs):
-        built = original(*args, **kwargs)
+    def merging(self):
+        built = original(self)
         merged.append(_post(hub, f"{_base('late')}/merge"))  # after the build read main, before it keeps its graph
         return built
 
-    monkeypatch.setattr(kg_build, "build_in_cache", merging)
+    monkeypatch.setattr(kg_build.HubBuild, "in_cache", merging)
     assert hub.client.post(f"/v1/kg/{PROJECT}/builds", headers=hub.alice).status_code == 202
     caplog.clear()
     with caplog.at_level("INFO", logger="evo_agents.hub.kg.build.build"):
