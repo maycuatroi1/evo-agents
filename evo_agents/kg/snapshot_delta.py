@@ -5,7 +5,7 @@ one's parts. The nodes and edges not touched keep their dicts, the text index cu
 again, as one node added renumbers those after it.
 
 A delta names every key it touched, of each kind of row, and gives the rows those keys hold now: a key touched
-without a row is gone. ``evo_agents.hub.kg_graph_delta`` reads one from the hub's tables."""
+without a row is gone. ``evo_agents.hub.kg.store.delta`` reads one from the hub's tables."""
 
 from __future__ import annotations
 

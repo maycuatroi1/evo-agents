@@ -1,6 +1,6 @@
 """The run that writes a project's starter questions before its kg_init run measures them
 (``evo_agents.hub.server.kg_questions`` has the route, the graph reads and the plan): the phase of the kg_init run, and
-keeping the questions sent as the next version of the project's eval set. ``evo_agents.hub.kg_questions`` holds the
+keeping the questions sent as the next version of the project's eval set. ``evo_agents.hub.kg.runs.questions`` holds the
 rules without the database."""
 
 from __future__ import annotations
@@ -12,9 +12,9 @@ from datetime import datetime
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import kg_questions as model
 from evo_agents.hub import runs
-from evo_agents.hub.kg_eval_starter import set_digest
+from evo_agents.hub.kg.runs import questions as model
+from evo_agents.hub.kg.runs.eval_starter import set_digest
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.kg import built_graphs

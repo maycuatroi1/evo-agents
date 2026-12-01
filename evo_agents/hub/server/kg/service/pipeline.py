@@ -1,5 +1,5 @@
 """The flow after an archive's upload (``evo_agents.hub.server.kg_pipeline``): reading where it stands from the rows
-``evo_agents.hub.kg_pipeline`` derives it from, who may read it, and ``tell``, the notice once it ends, one transaction
+``evo_agents.hub.kg.runs.pipeline`` derives it from, who may read it, and ``tell``, the notice once it ends, one transaction
 per upload."""
 
 from __future__ import annotations
@@ -9,8 +9,8 @@ import logging
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import kg_pipeline as model
-from evo_agents.hub.kg_build import REPLACED
+from evo_agents.hub.kg.build.build import REPLACED
+from evo_agents.hub.kg.runs import pipeline as model
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.kg.models.pipeline import MAX_EARLIER_INITS, MAX_REQUEUED, MAX_TOLD, KgPipeline
 from evo_agents.hub.server.kg.repository import pipeline as repository

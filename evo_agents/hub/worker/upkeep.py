@@ -62,8 +62,8 @@ class CleanupUploads(Job):
     cron = "17 * * * *"
 
     async def run(self, context: JobContext, timestamp: int | None = None) -> dict:
-        from evo_agents.hub import kg_upload_prune
         from evo_agents.hub.attachment_prune import remove_stale
+        from evo_agents.hub.kg.build import upload_prune as kg_upload_prune
 
         found = hub(context)
         removed = await remove_stale_uploads(found.blobs, hub_engine(context))

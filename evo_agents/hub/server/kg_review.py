@@ -27,7 +27,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Query, Request
 from fastapi import Path as PathParam
 
-from evo_agents.hub.kg_web import WebSession
+from evo_agents.hub.kg.serve.web import WebSession
 from evo_agents.hub.server.base.models import ProjectName
 from evo_agents.hub.server.errors import ErrorBody
 from evo_agents.hub.server.kg.models.review import (

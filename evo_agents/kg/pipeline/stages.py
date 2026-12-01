@@ -11,7 +11,7 @@ Outputs are lists of facts (JSON-serializable dicts, memoized):
     {"t": "issue", "message", "unit"}                     reported in coverage, never fatal
 
 An item of any kind may declare nodes and edges of its own in ``props.graph`` (``declared``): a source the hub reads
-itself, such as a core plugin's (``evo_agents.hub.kg_sources``), states what it knows instead of leaving it to the
+itself, such as a core plugin's (``evo_agents.hub.kg.sources.plugins``), states what it knows instead of leaving it to the
 link stage, and every such fact is ``declared``.
 
 ``units`` are ownership units: ``<item_id>#<anchor>`` for a fragment, ``<item_id>#`` for the whole item.
@@ -47,7 +47,7 @@ STRUCTURE = Stage("structure", STRUCTURE_VERSION)  # what an item declares and w
 # and repo (``map_item``). A document of the hub (kind ``doc``: of the features docs and srs) keeps its slug and version,
 # and a document of the feature docs that version's author.
 # A commit's node also keeps ``time``, its committer time as UTC text that sorts (``normalize_time``), so the
-# commits that changed a file can be read newest first (``evo_agents.hub.kg_graph``).
+# commits that changed a file can be read newest first (``evo_agents.hub.kg.serve.graph``).
 NODE_PROPS = {
     "commit": ("sha", "files", "merge", "author_email"),
     "pr": ("number", "status", "head", "base", "merge_commit"),
@@ -245,7 +245,7 @@ def _step_text(step: dict) -> list[tuple[str, str]]:
 
 def _plan_problems(pid: str, data: dict, unit: str) -> list[dict]:
     """The plan ``addresses`` each problem of its hub project it names (``problems``): the node the hub's source of
-    problems declares (``evo_agents.hub.kg_problems``), which the edge needs, so without it there is no edge."""
+    problems declares (``evo_agents.hub.kg.sources.problems``), which the edge needs, so without it there is no edge."""
     found = data.get("problems") if isinstance(data.get("problems"), list) else []
     facts = []
     for code in found:

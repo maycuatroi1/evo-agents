@@ -160,7 +160,7 @@ def hub_project_args(args: argparse.Namespace) -> argparse.Namespace:
 def on_hub(args: argparse.Namespace, command, **extra: Any) -> int:
     """Run the ``evo-agents hub kg`` command ``command`` for the hub's name of ``args.project``, with ``--json`` as
     given and ``extra``."""
-    from evo_agents.hub.kg_remote import hub_name
+    from evo_agents.hub.kg.client.remote import hub_name
 
     try:
         name = hub_name(args.project)

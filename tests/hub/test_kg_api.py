@@ -12,7 +12,7 @@ summary only for the sources the member can see; the build list the status page 
 times, errors and the jobs still queued; 401, 403, 404 and a project without a build.
 
 One hub serves every test of the module (they only read): the fixture of ``tests.hub.kg_fixture`` pushed by a writer
-through ``evo_agents.hub.kg_push`` and built by the worker's job in this process, the blob store being moto's server
+through ``evo_agents.hub.kg.client.push`` and built by the worker's job in this process, the blob store being moto's server
 (``tests.hub.s3``). Nothing touches ~/.evo/kg.
 """
 
@@ -475,7 +475,8 @@ def test_the_grant_and_builds_a_kg_call_keeps_are_dropped_by_a_write_to_any_tabl
     from sqlalchemy import Table, event
     from sqlalchemy.sql import util as sql_util
 
-    from evo_agents.hub import cache, kg_graph_rows
+    from evo_agents.hub import cache
+    from evo_agents.hub.kg.store import rows as kg_graph_rows
     from evo_agents.hub.server.kg.repository.graph import built_graphs
     from evo_agents.hub.server.kg.service import held_reads
     from evo_agents.hub.server.project_registry.repository.projects import access_row

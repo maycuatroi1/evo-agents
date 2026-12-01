@@ -52,10 +52,11 @@ from fastapi import HTTPException
 from pydantic import ValidationError
 from starlette.requests import Request
 
-from evo_agents.hub import kg_snapshots, outputs, profiles, runs, system_context
+from evo_agents.hub import outputs, profiles, runs, system_context
 from evo_agents.hub.blobs import BlobStoreUnavailable, blob_key
 from evo_agents.hub.jobs import JobQueue
-from evo_agents.hub.kg_graph import Handles
+from evo_agents.hub.kg.serve import snapshots as kg_snapshots
+from evo_agents.hub.kg.serve.graph import Handles
 from evo_agents.hub.memory import AGENT_SINK
 from evo_agents.hub.memory_files import memory_type
 from evo_agents.hub.memory_places import HARNESS

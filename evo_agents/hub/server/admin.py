@@ -17,7 +17,7 @@ naming the project, the login and the role, never anything the grant gives acces
 to reader, gives back the credential leases still out of every run the member dispatched in the project
 (``credentials.end_member_leases``), whose worker can no longer ask for them.
 
-POST /v1/admin/kg/prune runs the retention of built graphs now (``evo_agents.hub.kg_prune``), as the worker does every
+POST /v1/admin/kg/prune runs the retention of built graphs now (``evo_agents.hub.kg.build.prune``), as the worker does every
 hour: for one project or every one, keeping the artifacts of the ``keep`` newest graphs of each (default
 EVO_HUB_KG_KEEP_ARTIFACTS). With ``dry_run`` it answers what it would delete and changes nothing.
 
@@ -145,7 +145,7 @@ async def overview(request: Request) -> AdminOverview:
 @router.post("/kg/prune", response_model=KgPruned, responses={**MISSING, 503: {"model": ErrorBody}})
 async def prune_kg(request: Request, body: PruneRequest, user: AdminUser) -> KgPruned:
     """Delete the artifacts of graphs older than each project's ``keep`` newest; the builds keep their records."""
-    from evo_agents.hub.kg_prune import UnknownProject, prune
+    from evo_agents.hub.kg.build.prune import UnknownProject, prune
 
     state = request.app.state
     if state.blobs is None:

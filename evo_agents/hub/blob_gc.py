@@ -5,7 +5,7 @@ of an ingested or pending kg run, a part of a session's transcript, a group chat
 output of a run (``run_outputs.sha256``), a file attached to a message (``attachments.sha256``), one of the two
 versions of a browser identity's profile it keeps (``browser_identities.sha256`` and ``previous_sha256``), or an image
 of a project's documents (``docs_images.sha256``, never dropped). Whoever drops
-references (the retention of built graphs, ``evo_agents.hub.kg_prune``; the deletion of transcripts,
+references (the retention of built graphs, ``evo_agents.hub.kg.build.prune``; the deletion of transcripts,
 ``evo_agents.hub.server.transcripts``; a chat's image replaced or taken off,
 ``evo_agents.hub.server.chats.service.images``; an output deleted, or dropped with its run's events,
 ``evo_agents.hub.output_prune``; an attachment deleted, gone stale or dropped with its run's events,

@@ -8,7 +8,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from evo_agents.hub import kg_optimize as model
+from evo_agents.hub.kg.runs import optimize as model
 
 LOOP = "kg-optimize"  # the origin of its decisions (kg_review.LOOP)
 MAX_TUNE = 300  # tune questions asked at each weight

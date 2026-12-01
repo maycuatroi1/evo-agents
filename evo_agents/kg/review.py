@@ -39,7 +39,7 @@ the review: a deprecated node or edge, two node ids merged into one, a node a de
   it, or links its source to one of the files with the same relation.
 
 Each open item may carry its fix in ``detail.fix``: the decisions that would close it, each ``{kind, src, rel, dst,
-reason}`` as the hub takes one (``evo_agents.hub.kg_decisions``), proposed only when one target is plausible.
+reason}`` as the hub takes one (``evo_agents.hub.kg.sources.decisions``), proposed only when one target is plausible.
 
 - ``dangling_mention``, ``ambiguous_match`` of mentions: link the item (``mentions``) to the one file whose base name
   and directory name are a sample's (a moved file), the one symbol of the item's repo with a sample's name, or for
@@ -158,7 +158,7 @@ SYMBOLISH = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*")
 
 
 def decision(kind: str, src: str, rel: str | None, dst: str | None, reason: str) -> dict:
-    """One decision of a fix, as the hub takes one (``evo_agents.hub.kg_decisions``)."""
+    """One decision of a fix, as the hub takes one (``evo_agents.hub.kg.sources.decisions``)."""
     return {"kind": kind, "src": src, "rel": rel, "dst": dst, "reason": reason}
 
 

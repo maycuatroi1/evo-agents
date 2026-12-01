@@ -14,9 +14,11 @@ from pathlib import Path
 import pytest
 
 from evo_agents.cli import main
-from evo_agents.hub import kg_push
 from evo_agents.hub.client import Hub, HubError, Unreachable
-from evo_agents.hub.kg_ingest import (
+from evo_agents.hub.kg.client import push as kg_push
+from evo_agents.hub.kg.client.push import Pusher, batches, commit_timeout, log_timeout, transient, unanswered
+from evo_agents.hub.kg.client.remote import RemoteSession, open_session
+from evo_agents.hub.kg.protocol import (
     LogProblem,
     config_problems,
     knowledge_config,
@@ -26,8 +28,6 @@ from evo_agents.hub.kg_ingest import (
     run_id_of,
     without_names,
 )
-from evo_agents.hub.kg_push import Pusher, batches, commit_timeout, log_timeout, transient, unanswered
-from evo_agents.hub.kg_remote import RemoteSession, open_session
 from evo_agents.kg.project import load_project_at
 from evo_agents.kg.serve import Session
 from evo_agents.kg.sync import sync_project

@@ -17679,7 +17679,7 @@ export interface components {
         };
         /**
          * BranchResult
-         * @description What a write, the diff or the check returned (``evo_agents.hub.kg_branches``).
+         * @description What a write, the diff or the check returned (``evo_agents.hub.kg.store.branches``).
          */
         BranchResult: {
             [key: string]: unknown;

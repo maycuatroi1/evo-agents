@@ -56,7 +56,8 @@ from datetime import UTC, datetime
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from evo_agents.hub import chat_runs as rules
-from evo_agents.hub import chats, kg_labels, runs, system_context
+from evo_agents.hub import chats, runs, system_context
+from evo_agents.hub.kg.store import labels as kg_labels
 from evo_agents.hub.server import audit, cross_labels, run_waits
 from evo_agents.hub.server.agent_accounts.service.mask import mask_run, mask_values
 from evo_agents.hub.server.agents.models.asks import (

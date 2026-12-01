@@ -2,7 +2,7 @@
 and the worker's build of it, run inside ``hub_stack.py`` so a test sees a built graph without a worker running.
 
 - POST /kg/seed {project, login, id, extra}: as that member (a writer the test granted on the project, which it
-  registered with ``kg_fixture.registration``), push the fixture through the API (``evo_agents.hub.kg_push``, the blob
+  registered with ``kg_fixture.registration``), push the fixture through the API (``evo_agents.hub.kg.client.push``, the blob
   uploads going to the stack's fake S3), then run the build the push queued. ``extra``, a note key, adds a note to the
   fixture, so seeding the same project again with another key pushes a run that changes the graph.
 - POST /kg/build {project, login, id, run}: queue a build as that member (POST /v1/kg/{project}/builds); with
@@ -11,7 +11,7 @@ and the worker's build of it, run inside ``hub_stack.py`` so a test sees a built
   extracting is read into its source's items), then the build each read upload of ``project`` queued, run. The answer
   is GET /v1/kg/{project}/uploads as that member sees it.
 
-A build runs as the worker's job does, through ``evo_agents.hub.kg_build.run_build`` against the stack's database
+A build runs as the worker's job does, through ``evo_agents.hub.kg.build.build.run_build`` against the stack's database
 and blob store, and its procrastinate job is then marked done, the way the worker finishes one. Nothing else takes
 jobs here, so a build a test queues without ``run`` stays queued. Each answer is the build as
 GET /v1/kg/{project}/builds/{id} returns it.
@@ -90,7 +90,7 @@ class KgSeeder:
     async def _extract(self) -> None:
         """One pass of ``hub.extract_uploads`` as the worker runs it, its builds queued through procrastinate."""
         from evo_agents.hub.blobs import BlobStore
-        from evo_agents.hub.kg_upload_extract import extract_pending
+        from evo_agents.hub.kg.build.upload_extract import extract_pending
         from evo_agents.hub.worker import HubContext, connector, queue
 
         config = self.config()
@@ -109,7 +109,7 @@ class KgSeeder:
     async def _run(self, project: str, build_id: int, job_id: int | None) -> None:
         from evo_agents.hub.blobs import BlobStore
         from evo_agents.hub.db import open_pool
-        from evo_agents.hub.kg_build import run_build
+        from evo_agents.hub.kg.build.build import run_build
         from evo_agents.hub.worker import HubContext
 
         config = self.config()

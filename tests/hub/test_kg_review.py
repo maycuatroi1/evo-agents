@@ -283,7 +283,7 @@ def test_a_writer_takes_back_a_dismissal_a_core_plugin_made_and_the_item_is_open
 def fixed_queue(monkeypatch, hub) -> dict:
     """The queue, its three first open items given fixes on their own nodes and the fourth a report: what the route
     reads in place of the build's own (whose fixture has no fix)."""
-    from evo_agents.hub.kg_web import WebSession
+    from evo_agents.hub.kg.serve.web import WebSession
 
     real = WebSession.review
     shown = [i for i in queue(hub, "wendy")["items"] if CONTRACT not in json.dumps(i)][:4]

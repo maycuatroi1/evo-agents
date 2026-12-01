@@ -27,13 +27,15 @@ from datetime import datetime
 
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import kg_decisions, kg_snapshots, runs
+from evo_agents.hub import runs
 from evo_agents.hub.access import ProjectRules
 from evo_agents.hub.config import HubConfig
 from evo_agents.hub.jobs import JobQueue
-from evo_agents.hub.kg_build import queue_if_configured
-from evo_agents.hub.kg_graph import GraphUnavailable
-from evo_agents.hub.kg_web import GraphProblem, WebSession, read
+from evo_agents.hub.kg.build.build import queue_if_configured
+from evo_agents.hub.kg.serve import snapshots as kg_snapshots
+from evo_agents.hub.kg.serve.graph import GraphUnavailable
+from evo_agents.hub.kg.serve.web import GraphProblem, WebSession, read
+from evo_agents.hub.kg.sources import decisions as kg_decisions
 from evo_agents.hub.redact import redact
 from evo_agents.hub.server import audit as audit_log
 from evo_agents.hub.server.core_plugin_api.models.decision import (

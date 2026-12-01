@@ -25,7 +25,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub import tables
 from evo_agents.hub.access import HUB_KIND, ProjectRules, Refused
-from evo_agents.hub.kg_ingest import config_digest
+from evo_agents.hub.kg.protocol import config_digest
 from evo_agents.hub.server import audit, invites
 from evo_agents.hub.server.admin import upsert_grant
 from evo_agents.hub.server.profile_store import ensure_default

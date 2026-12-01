@@ -7,7 +7,7 @@ clearance and its audience within the reader's (``Visibility.label``). A node a 
 nodes and edges of its sources (``evo_agents.kg.graph_scope``). When the highest label of the build is within the
 clearance and its audiences within the reader's, every element is visible (``sees_all``) and no label is compared.
 
-The kg_* tools of a session (``evo_agents.kg.serve``), the hub's web reads of a graph (``evo_agents.hub.kg_web``) and
+The kg_* tools of a session (``evo_agents.kg.serve``), the hub's web reads of a graph (``evo_agents.hub.kg.serve.web``) and
 the searches of a snapshot (``evo_agents.kg.snapshot_search``) all read through one: the session makes the one of a
 call (``Visibility.asking``) and the one it reads a store with (``Visibility.reading``).
 """

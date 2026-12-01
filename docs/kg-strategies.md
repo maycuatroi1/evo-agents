@@ -124,7 +124,7 @@ settings:
 
 On the hub, the build container has no `claude`. A hub build calls nothing: it defers each item its memo lacks
 (`coverage["entities"]["deferred"]`) and keeps those requests, with the text the sink cleared, as a blob the hub holds
-(`entity_requests` in the build's coverage, `evo_agents/hub/kg_entity_relay.py`). The prompt of the project's nightly
+(`entity_requests` in the build's coverage, `evo_agents/hub/kg/build/entity_relay.py`). The prompt of the project's nightly
 review run, which runs on the project's default agent pool, then asks it to run `evo-agents hub kg entities --project
 P`. That command reads the requests (`GET /v1/kg/P/entities/requests`, the writer role), asks Claude Code for each on
 the run's login (the lease of the pool's account, never a personal key), and posts the answers in batches

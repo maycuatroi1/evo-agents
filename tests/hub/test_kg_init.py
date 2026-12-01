@@ -4,7 +4,7 @@ the phases ``kg_init.advance`` moves a run through, the prompt (no item text), a
 
 import pytest
 
-from evo_agents.hub import kg_init as model
+from evo_agents.hub.kg.runs import init as model
 from tests.hub import pg
 
 # Without the database
@@ -144,7 +144,9 @@ if pg.DSN:
 
     from sqlalchemy import func, select, update
 
-    from evo_agents.hub import kg_init_db, kg_settings, runs, tables
+    from evo_agents.hub import runs, tables
+    from evo_agents.hub.kg.runs import init_db as kg_init_db
+    from evo_agents.hub.kg.store import settings as kg_settings
     from evo_agents.hub.server import kg_init
     from evo_agents.hub.server.collect import review_prompt
     from tests.hub.live import sql

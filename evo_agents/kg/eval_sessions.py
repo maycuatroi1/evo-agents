@@ -1,6 +1,6 @@
 """Questions for ``evo-agents kg eval`` from how agents searched the code (``kg eval-questions --from-sessions``).
 
-The questions of ``evo_agents.hub.kg_eval`` are the titles of plan steps, which the graph holds word for word as Step
+The questions of ``evo_agents.hub.kg.eval.plans`` are the titles of plan steps, which the graph holds word for word as Step
 nodes, so they flatter it. These come from the Claude Code transcripts of the harness instead. A Bash call that
 searches one sibling repo (``git grep``, ``grep -r``/``-R`` or ``rg``, after a ``cd`` into the repo, with ``git -C
 REPO`` or on a path in it) asks the identifiers its patterns name, and the files of that repo the agent opened in the

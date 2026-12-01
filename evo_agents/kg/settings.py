@@ -15,7 +15,7 @@ values in effect; a settings file holds only what differs from the default. Two 
 
 On this machine the file is ``<kg home>/<project>/settings.json``; ``semantic.json`` stays the home of the semantic mode
 and model and is read with it. On the hub the values are the project's row of kg_settings, and its semantic mode and
-model are its row of kg_semantic (``evo_agents.hub.kg_settings``). Standard library only.
+model are its row of kg_semantic (``evo_agents.hub.kg.store.settings``). Standard library only.
 """
 
 from __future__ import annotations

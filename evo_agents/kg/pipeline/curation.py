@@ -1,4 +1,4 @@
-"""Curation: the decisions writers of a project took on the hub (``evo_agents.hub.kg_decisions``), applied at the
+"""Curation: the decisions writers of a project took on the hub (``evo_agents.hub.kg.sources.decisions``), applied at the
 binding stage of the next build.
 
 The hub gives them as one binding item whose props say ``curation: true`` and whose YAML body lists the active

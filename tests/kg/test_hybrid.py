@@ -13,7 +13,7 @@ pytest.importorskip("sqlalchemy", reason="the hub's semantic mode needs the hub-
 np = pytest.importorskip("numpy", reason="the semantic vectors need the semantic extra, evo-ak[semantic]")
 
 from evo_agents.cli import main  # noqa: E402
-from evo_agents.hub import kg_semantic  # noqa: E402
+from evo_agents.hub.kg.store import semantic as kg_semantic  # noqa: E402
 from evo_agents.kg import graph_rows, semantic  # noqa: E402
 from tests.kg import built  # noqa: E402
 from tests.kg.built import rows_of, sync_build, view_of  # noqa: E402

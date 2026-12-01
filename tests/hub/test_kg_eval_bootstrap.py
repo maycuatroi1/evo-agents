@@ -1,4 +1,4 @@
-"""The question set a project gets from its first graph (``evo_agents.hub.kg_eval_starter``, plan
+"""The question set a project gets from its first graph (``evo_agents.hub.kg.runs.eval_starter``, plan
 kg-data-profile-curator, criterion a2): the questions out of the rows of the graph alone, as the hub has no checkout,
 and the rule that only a project with no set gets one. The statements run against a fake connection; the database is the
 tables of ``kg_eval_sets``, which ``tests.hub.test_kg_health`` covers on Postgres."""
@@ -11,7 +11,7 @@ import pytest
 
 pytest.importorskip("sqlalchemy")
 
-from evo_agents.hub import kg_eval_starter as starter
+from evo_agents.hub.kg.runs import eval_starter as starter
 from evo_agents.hub.server import kg_eval_sets
 from evo_agents.kg.evaluate import QuestionSet, parse_set
 from tests.kg import built

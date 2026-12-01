@@ -1,5 +1,5 @@
 """The messages of the hub's group chats as the items of a project's knowledge graph: what a source of the chats
-answers a build of the graph (``evo_agents.hub.kg_sources``), the core plugin chats' through the API of core plugins
+answers a build of the graph (``evo_agents.hub.kg.sources.plugins``), the core plugin chats' through the API of core plugins
 (``core_plugin_api.chat_history_items``). The label rule of chats stays here, beside ``chats.service.access``, so a
 plugin hands the hub's items on and never decides who reads a message.
 

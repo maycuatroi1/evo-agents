@@ -528,7 +528,7 @@ def _digest(rows: list[tuple[str, list]]) -> str:
 
 
 class LogHome(Protocol):
-    """Where a run's log goes: a corpus, or the spool of a sync against the hub (``evo_agents.hub.kg_hub_sync``)."""
+    """Where a run's log goes: a corpus, or the spool of a sync against the hub (``evo_agents.hub.kg.client.sync``)."""
 
     log_dir: Path
 

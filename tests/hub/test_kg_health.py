@@ -1,5 +1,5 @@
 """The health of each charter's knowledge graph on the hub (``evo_agents.hub.server.kg_health``), what each build keeps of
-it (``evo_agents.hub.kg_build``), the night's figures that carry it, and the lens kg_health.
+it (``evo_agents.hub.kg.build.build``), the night's figures that carry it, and the lens kg_health.
 
 The checks step 7 of the history-driven-curator plan names: a build on the hub keeps its coverage (mentions resolved,
 ambiguous and dangling, the commit each git source read, the Python methods no call reaches) and the files of each git
@@ -28,9 +28,9 @@ if not pg.DSN:
 from sqlalchemy import delete, func, insert, select
 
 from evo_agents.hub import tables
-from evo_agents.hub.kg_coverage import REVIEW_WORDS
-from evo_agents.hub.kg_ingest import knowledge_config
-from evo_agents.hub.kg_push import Pusher
+from evo_agents.hub.kg.client.push import Pusher
+from evo_agents.hub.kg.eval.coverage import REVIEW_WORDS
+from evo_agents.hub.kg.protocol import knowledge_config
 from evo_agents.hub.migrate import migrate
 from evo_agents.hub.server import kg_health
 from evo_agents.hub.server.collect import collect
@@ -638,7 +638,8 @@ def test_the_eval_asks_the_holdout_set_through_the_agent_sink_and_pushes_its_sig
 
 
 def test_the_review_queue_is_counted_on_the_snapshot_of_the_hubs_tables(world, tmp_path):  # noqa: F811
-    from evo_agents.hub import kg_graph_rows, kg_snapshots
+    from evo_agents.hub.kg.serve import snapshots as kg_snapshots
+    from evo_agents.hub.kg.store import rows as kg_graph_rows
     from evo_agents.kg import review
     from evo_agents.kg.graph_rows import graph_rows
     from evo_agents.kg.snapshot import rows_clusters
@@ -672,7 +673,7 @@ def test_a_measure_loads_the_snapshot_of_the_graph_once_and_gives_its_memory_bac
     """The eval and the review each loaded the snapshot of the graph: on the largest graph a load takes more than
     3 GiB while it is made, and the job curator.collect reached the 4 GiB of the worker's container, which killed it.
     They read one snapshot now, and its memory goes back to the system once the project is measured."""
-    from evo_agents.hub import kg_snapshots
+    from evo_agents.hub.kg.serve import snapshots as kg_snapshots
 
     graph_of(world)
     loads, given = [], []
@@ -693,7 +694,7 @@ def test_a_measure_loads_the_snapshot_of_the_graph_once_and_gives_its_memory_bac
 def test_no_snapshot_is_loaded_for_an_owner_who_may_not_read_the_graph(world, tmp_path, monkeypatch):  # noqa: F811
     """Neither the eval nor the review reads the graph when its owner holds no grant on the project: loading it
     anyway would cost the memory of a snapshot for nothing."""
-    from evo_agents.hub import kg_snapshots
+    from evo_agents.hub.kg.serve import snapshots as kg_snapshots
 
     graph_of(world)
     loads = []

@@ -190,6 +190,7 @@ asyncio_default_fixture_loop_scope = "function"
 # `pytest -m structure tests/test_structure.py` fails a change that adds an entry main does not have.
 [tool.importlinter]
 root_package = "evo_agents"
+include_external_packages = true
 
 [[tool.importlinter.contracts]]
 id = "worker-not-hub-server"
@@ -215,7 +216,7 @@ ignore_imports = [
 ]
 broken_contract_guidance = """\
 The knowledge graph builds and serves on a core install, without the hub or the worker. Keep the hub's side in \
-evo_agents.hub (cli.kg, kg_push, kg_build) and have it call evo_agents.kg, not the reverse; a type both need goes \
+evo_agents.hub (cli.kg, kg.client.push, kg.build.build) and have it call evo_agents.kg, not the reverse; a type both need goes \
 into evo_agents.kg. See docs/structure.md, section Package boundaries."""
 
 [[tool.importlinter.contracts]]
@@ -229,9 +230,9 @@ ignore_imports = [
     "evo_agents.hub.cli -> evo_agents.hub.server.app",
     "evo_agents.hub.openapi -> evo_agents.hub.server.app",
     # The audit row of a pruned graph build.
-    "evo_agents.hub.kg_prune -> evo_agents.hub.server.audit",
+    "evo_agents.hub.kg.build.prune -> evo_agents.hub.server.audit",
     # The notice to a project's admins that its graph builds stopped being queued.
-    "evo_agents.hub.kg_build -> evo_agents.hub.server.notifications.service.deliveries",
+    "evo_agents.hub.kg.build.build -> evo_agents.hub.server.notifications.service.deliveries",
     # `hub deliver`, the event bus's delivery process, runs the pass of the notifications.
     "evo_agents.hub.deliverer -> evo_agents.hub.server.notifications.service.deliveries",
     # `hub worker`, the hub's job runner, runs jobs whose code lives with the server.
@@ -1462,6 +1463,37 @@ import (a type into evo_agents.kg or evo_agents.schema, a client helper into evo
 package pass it down as an argument. See docs/structure.md, section Package boundaries."""
 
 [[tool.importlinter.contracts]]
+id = "hub-kg-client-standalone"
+name = "The knowledge graph client, its evaluation and the kg/1 protocol run without the hub-server extra"
+type = "forbidden"
+source_modules = ["evo_agents.hub.kg.client", "evo_agents.hub.kg.eval", "evo_agents.hub.kg.protocol"]
+forbidden_modules = [
+    "evo_agents.hub.kg.store",
+    "evo_agents.hub.kg.build",
+    "evo_agents.hub.kg.serve",
+    "evo_agents.hub.server",
+    "sqlalchemy",
+]
+broken_contract_guidance = """\
+A member machine and a worker install evo-agents without the hub-server extra, yet push their runs, \
+sync the hub's graph and grade it with evo_agents.hub.kg.client, evo_agents.hub.kg.eval and \
+evo_agents.hub.kg.protocol. These import none of the graph's tables (store), the hub worker's jobs (build), the api's \
+reads (serve), the server or sqlalchemy, which only the extra installs. See docs/structure.md, section Package \
+boundaries."""
+
+[[tool.importlinter.contracts]]
+id = "hub-kg-core-layers"
+name = "The hub's knowledge graph goes from serve and build to runs and sources to store to protocol, never back"
+type = "layers"
+containers = ["evo_agents.hub.kg"]
+layers = ["serve | build", "runs | sources", "store", "protocol"]
+broken_contract_guidance = """\
+The api's reads (serve) and the hub worker's jobs (build) stand on the runs the hub opens after a \
+build (runs) and the sources it keeps (sources), which stand on the graph's tables (store), which stand on the kg/1 \
+push protocol (protocol). serve and build do not import each other, nor do runs and sources. See docs/structure.md, \
+section Package boundaries."""
+
+[[tool.importlinter.contracts]]
 id = "kg-ranking-not-eval"
 name = "The ranking and the serving of the knowledge graph do not import its evaluation"
 type = "forbidden"
@@ -1483,15 +1515,15 @@ source_modules = [
     "evo_agents.kg.text",
     "evo_agents.kg.budget",
     "evo_agents.kg.views",
-    "evo_agents.hub.kg_graph",
-    "evo_agents.hub.kg_web",
+    "evo_agents.hub.kg.serve.graph",
+    "evo_agents.hub.kg.serve.web",
 ]
 forbidden_modules = [
     "evo_agents.kg.evaluate",
     "evo_agents.kg.bench",
     "evo_agents.kg.cli.bench",
     "evo_agents.kg.cli.rank",
-    "evo_agents.hub.kg_health_eval",
+    "evo_agents.hub.kg.eval.health",
     "evo_agents.hub.server.kg_eval_sets",
 ]
 broken_contract_guidance = """\

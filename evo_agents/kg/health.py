@@ -1,5 +1,5 @@
 """What a built graph says of its own health, computed on its rows and files, for the hub's measure of a graph's health
-(``evo_agents.hub.server.kg_health``, with what the hub reads of the facets in ``evo_agents.hub.kg_coverage``).
+(``evo_agents.hub.server.kg_health``, with what the hub reads of the facets in ``evo_agents.hub.kg.eval.coverage``).
 
 Call reach: the Python functions and methods outside tests, and how many of them no live ``calls`` edge leads into. A
 method that nothing calls in the graph is one ``kg_impact`` finds no caller of, whether none exists or the extractor

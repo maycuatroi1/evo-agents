@@ -13,7 +13,8 @@ pytest.importorskip("sqlalchemy")  # macOS and Windows install no hub-server ext
 
 from sqlalchemy import insert
 
-from evo_agents.hub import kg_snapshots, tables
+from evo_agents.hub import tables
+from evo_agents.hub.kg.serve import snapshots as kg_snapshots
 from tests.hub import pg
 
 needs_pg = pytest.mark.skipif(not pg.DSN, reason=pg.SKIP_REASON)

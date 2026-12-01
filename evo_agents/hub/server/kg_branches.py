@@ -1,4 +1,4 @@
-"""Draft branches of a project's graph (``docs/kg.md``, Draft branches; ``evo_agents.hub.kg_branches``).
+"""Draft branches of a project's graph (``docs/kg.md``, Draft branches; ``evo_agents.hub.kg.store.branches``).
 
 - GET /v1/kg/{project}/branches?status=: the project's branches, newest first.
 - POST /v1/kg/{project}/branches {name}: a writer, or the agent of a run of the project, opens one from main.
@@ -22,7 +22,7 @@ from fastapi import APIRouter, Query, Request
 from fastapi import Path as PathParam
 from fastapi.responses import JSONResponse
 
-from evo_agents.hub import kg_branches as store
+from evo_agents.hub.kg.store import branches as store
 from evo_agents.hub.server.base.models import ProjectName
 from evo_agents.hub.server.errors import ErrorBody, error_response
 from evo_agents.hub.server.kg.models.branches import BranchCreate, BranchesOut, BranchOps, BranchOut, BranchResult

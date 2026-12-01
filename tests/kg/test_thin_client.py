@@ -1,6 +1,6 @@
 """The thin client of the knowledge graph. Its sync half: ``kg sync`` and its --build, --accept-removals and --due work
 from what the hub holds of each source (GET .../sources/{s}/state) and keep no corpus on the machine
-(``evo_agents.hub.kg_hub_sync``); ``kg build`` and ``kg init`` ask the hub, which alone builds. Its read half:
+(``evo_agents.hub.kg.client.sync``); ``kg build`` and ``kg init`` ask the hub, which alone builds. Its read half:
 ``kg query``, ``kg serve``, ``kg status``, ``kg profile``, ``kg settings`` and ``kg semantic`` ask the hub, and a corpus
 left on the machine answers none of them."""
 
@@ -12,7 +12,7 @@ import pytest
 import yaml
 
 from evo_agents.cli import main
-from evo_agents.hub.kg_hub_sync import HubSync, sync_due
+from evo_agents.hub.kg.client.sync import HubSync, sync_due
 from evo_agents.kg.project import load_project_at
 from tests.kg.conftest import FakeSource, doc
 
@@ -192,8 +192,8 @@ def test_without_a_hub_login_kg_sync_says_so(tmp_path, kg_env, capsys):
 
 
 def test_runs_no_build_read_yet_get_a_build_first_from_a_member_and_none_from_the_worker(tmp_path, kg_env, hub_for):
-    from evo_agents.hub.kg_hub_sync import UnreadRuns
-    from evo_agents.hub.kg_push import worker_routes
+    from evo_agents.hub.kg.client.push import worker_routes
+    from evo_agents.hub.kg.client.sync import UnreadRuns
 
     hub = hub_for(PROJECT).hubs[PROJECT]
     FakeSource(tmp_path / "fake-docs.json").set(items=[doc("a")])

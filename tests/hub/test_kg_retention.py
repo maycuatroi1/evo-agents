@@ -1,6 +1,6 @@
 """The graph files older builds uploaded leave the bucket: the retention deletes the artifacts of older graphs
-(``evo_agents.hub.kg_prune``, ``evo_agents.hub.blob_gc``). A build keeps its graph in the hub's tables and uploads no
-file (``evo_agents.hub.kg_build``), so each test gives its builds the artifact such a build had by hand
+(``evo_agents.hub.kg.build.prune``, ``evo_agents.hub.blob_gc``). A build keeps its graph in the hub's tables and uploads no
+file (``evo_agents.hub.kg.build.build``), so each test gives its builds the artifact such a build had by hand
 (``seed_artifact``): bytes in the bucket, a kg-graph row in ``blobs`` and the build's ``artifact_*`` columns.
 
 Checked here: a prune keeps
@@ -38,7 +38,7 @@ from evo_agents.hub.client import Hub
 from evo_agents.hub.config import MAX_KG_KEEP_ARTIFACTS
 from evo_agents.hub.db import make_engine, open_pool
 from evo_agents.hub.jobs import PRUNE_KG_ARTIFACTS, JobQueue
-from evo_agents.hub.kg_prune import prune
+from evo_agents.hub.kg.build.prune import prune
 from evo_agents.hub.skills import pack
 from evo_agents.hub.worker import HubContext, connector, queue
 from tests.hub.s3 import put_presigned

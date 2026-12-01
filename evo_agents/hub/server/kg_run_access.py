@@ -108,7 +108,7 @@ def sink(user, asked: str | None) -> str | None:
     for anyone else."""
     if getattr(user, "kg_project", None) is None:
         return asked
-    from evo_agents.hub.kg_health_eval import AGENT_SINK  # it reads the evaluation: imported when used
+    from evo_agents.hub.kg.eval.health import AGENT_SINK  # it reads the evaluation: imported when used
 
     return AGENT_SINK
 

@@ -1,7 +1,7 @@
 """The runs that map a project's entities to its code (``evo_agents.hub.server.kg_entity_map_run`` says what they
 do): the phases ``advance`` moves a run through, starting and listing the runs, and the read of the latest graph the
 agent's outline and changed items come from. Each phase and each request opens its own transactions with UnitOfWork;
-the queries are ``kg.repository.entity_map_run``'s and ``evo_agents.hub.kg_entity_map_db``'s."""
+the queries are ``kg.repository.entity_map_run``'s and ``evo_agents.hub.kg.runs.entity_map_db``'s."""
 
 from __future__ import annotations
 
@@ -15,9 +15,10 @@ from fastapi import HTTPException
 from sqlalchemy import func
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import curator, kg_entity_map_db, runs
-from evo_agents.hub import kg_entity_map_run as model
-from evo_agents.hub.kg_graph import GraphUnavailable, read_labelled
+from evo_agents.hub import curator, runs
+from evo_agents.hub.kg.runs import entity_map as model
+from evo_agents.hub.kg.runs import entity_map_db as kg_entity_map_db
+from evo_agents.hub.kg.serve.graph import GraphUnavailable, read_labelled
 from evo_agents.hub.memory import AGENT_SINK
 from evo_agents.hub.server import audit, kg_init, kg_run_access
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork

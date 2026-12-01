@@ -1,7 +1,7 @@
 """The plans of the hub, for the harness connector of a harness whose harness.yaml names a hub project.
 
 There the hub holds the plans and ``plans/`` only copies, which lag whenever nobody exported since the last change.
-``kg sync`` hands the connector a reader (``ConnectorContext.plans``, ``evo_agents.hub.kg_plans.reader``, which this
+``kg sync`` hands the connector a reader (``ConnectorContext.plans``, ``evo_agents.hub.kg.client.plans.reader``, which this
 package does not import): ``reader(harness, project, held)`` gives None on a machine not signed in to a hub,
 ``{"error": ...}`` when the hub could not be read, else ``{"plans": [...]}``, each plan with its ``plan_id``,
 ``area``, ``revision``, ``digest``, ``label``, ``text`` (its copy at that revision, as ``hub plan export`` writes it),

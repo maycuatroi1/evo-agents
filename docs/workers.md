@@ -3196,7 +3196,7 @@ a time in a thread. A look:
    source and `exec` connectors are read on members' machines alone and are left out. A git source with no `ref`, with
    another ref or with `path:` is reported `skipped`, with the reason. One whose repo has no checkout here is `failed`.
 3. For each source, reads what the hub holds of it (`GET /v1/worker/kg/{project}/sources/{source}/state`) and syncs
-   it from that state as `kg sync` does on a member's machine (`evo_agents/hub/kg_hub_sync.py`, `docs/hub.md`, kg sync
+   it from that state as `kg sync` does on a member's machine (`evo_agents/hub/kg/client/sync.py`, `docs/hub.md`, kg sync
    against the hub), as `fetch: true` reads it, holding the daemon's lock of the checkout as a run does: the cursor,
    the epoch and the live items the deletions of a complete listing are worked out from are the hub's, whichever
    machine pushed them. A source whose newest run on the hub read the commit at the tip already is not read again; one

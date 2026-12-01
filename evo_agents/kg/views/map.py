@@ -18,7 +18,7 @@ nodes, and the explorer of the web asks for the map, a cluster and the whole gra
 last views computed, each by the artifact it read and everything ``Visibility.label`` compares with, so two readers who
 see differently never share one.
 
-Blocking, like ``evo_agents.hub.kg_web``: called from a WebSession method in the api's thread.
+Blocking, like ``evo_agents.hub.kg.serve.web``: called from a WebSession method in the api's thread.
 """
 
 from __future__ import annotations

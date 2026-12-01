@@ -1,4 +1,4 @@
-"""The reads of a graph that the entity map run makes as the run's sink (``evo_agents.hub.kg_entity_map_run``): rows
+"""The reads of a graph that the entity map run makes as the run's sink (``evo_agents.hub.kg.runs.entity_map``): rows
 of the one build of a snapshot view (``evo_agents.kg.snapshot.SnapshotView``) that a reader up to a ceiling (level,
 location) and the view's audience sees. The hub module turns the rows into what the agent reads.
 

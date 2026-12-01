@@ -18,10 +18,10 @@ through. The routes, under /v1/kg/{project}/uploads:
 - GET: the uploads of the project the caller's grant sees, newest first, with their state, size, the files read,
   skipped and kept as assets by reason, the first such paths (to a grant that sees the upload's label only), the
   upload that replaced it, and the build that followed. The worker fills these when it reads the archive
-  (``evo_agents.hub.kg_upload_extract``).
+  (``evo_agents.hub.kg.build.upload_extract``).
 
 Only the sender continues an upload. One still ``uploading`` and untouched for STALE_AFTER is marked failed and its
-parts dropped by the worker's cleanup job (``evo_agents.hub.kg_upload_prune``).
+parts dropped by the worker's cleanup job (``evo_agents.hub.kg.build.upload_prune``).
 """
 
 from __future__ import annotations

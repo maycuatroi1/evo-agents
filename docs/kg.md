@@ -357,11 +357,11 @@ the run's own project lets in still applies to what it returns (`docs/hub.md`, A
 
 A draft branch is a project's graph on the hub with changes applied that main does not have yet: a writer, or the
 agent of a run of the project, opens one from main, applies operations to it, reads it as the tools and the web's graph
-pages read main, checks it, then merges it into main or drops it (`evo_agents/hub/kg_branches.py`, plan
+pages read main, checks it, then merges it into main or drops it (`evo_agents/hub/kg/store/branches.py`, plan
 kg-centralized-on-hub criterion a5). Main does not change until the merge.
 
 An apply, a diff, a check and a merge read only the part of main the branch's operations reach
-(`evo_agents/hub/kg_branch_scope.py`): the nodes they name with their full-text rows, every edge at those nodes and
+(`evo_agents/hub/kg/store/branch_scope.py`): the nodes they name with their full-text rows, every edge at those nodes and
 the node at its other end, the edges of the ontology's acyclic relations reachable from them, and the nodes of a kind
 with keys that they name or make. The rest of the graph is the same on main and on the branch, so the diff, the rule
 violations the branch adds and what a merge writes are those of the whole graph; `check` lists the violations within
@@ -555,7 +555,7 @@ digest, written like `node_fts`: only the files whose text changed. A graph buil
 and `kg_search` reads it as holding nothing.
 
 The index is built in memory with each snapshot, from the full-text and code rows the hub keeps of the build
-(`kg_text_rows`, `evo_agents/hub/kg_graph_rows.py`); a build writes only the rows that are new or changed. The build's
+(`kg_text_rows`, `evo_agents/hub/kg/store/rows.py`); a build writes only the rows that are new or changed. The build's
 content hash covers the graph's schema and what the index holds, so two builds with the same hash answer searches
 alike. Each row keeps the audience of its node (`label_aud`, `evo_agents/schema/policy.py`), and `node_fts_aud` holds the
 index rows of nodes with an audience apart, so they never weigh in the ranking a reader without that audience gets.
@@ -572,10 +572,10 @@ once per build into numbered policies, and once per reader into one byte per pol
 so a read looks a byte up per element instead of evaluating its label.
 
 On the hub, `kg_search`, `kg_context`, `kg_impact`, `kg_path` and the web's graph reads run on a bounded thread pool
-(`evo_agents/hub/kg_pool.py`, 2 to 8 threads), off the asyncio loop, so a burst of reads does not stall the loop or the
+(`evo_agents/hub/kg/serve/pool.py`, 2 to 8 threads), off the asyncio loop, so a burst of reads does not stall the loop or the
 workers' heartbeats. A build that changed few rows puts what it changed in its notice (`changes`, compressed JSON), and
 the hub's snapshot coordinator applies it to the snapshot in memory (`Snapshot.apply_changes`,
-`evo_agents/kg/snapshot_delta.py`, `evo_agents/hub/kg_graph_delta.py`): only the changed rows are read again and only
+`evo_agents/kg/snapshot_delta.py`, `evo_agents/hub/kg/store/delta.py`): only the changed rows are read again and only
 the new text is cut into tokens. A notice without changes (too large, embeddings changed, no base snapshot, or the head
 moved on) reads the whole build as before.
 
@@ -608,7 +608,7 @@ Past its seeds, `kg_context` chooses the nodes that fill `budget_tokens` (`evo_a
 The evo-kg plugin runs `evo-agents kg hook post-search` after Grep, and after a Bash command whose pipeline starts with
 `rg` or `grep` (`evo_agents/kg/post_search.py`, `evo_agents/kg/grep_command.py`). The hook reads the result on this
 machine, maps its paths to (repo, path) of the bound project, and asks the hub what the project's graph links to those
-lines (`POST /v1/kg/{project}/grep-links`, `evo_agents/hub/kg_grep_hook.py`, `evo_agents/hub/server/kg_grep.py`,
+lines (`POST /v1/kg/{project}/grep-links`, `evo_agents/hub/kg/client/grep_hook.py`, `evo_agents/hub/server/kg_grep.py`,
 `evo_agents/kg/grep_links.py`); no graph is read on this machine. When a matched line falls in a node of the graph,
 it adds a note beside the result, never in it:
 
@@ -663,7 +663,7 @@ keeps the plans it held.
 
 **Plans.** In a harness whose harness.yaml names a hub project, the hub holds the plans and `plans/` only copies of
 them, which lag whenever nobody exported. `kg sync` then has the harness connector read the plans through the hub
-(`evo_agents/hub/kg_plans.py`, `evo_agents/kg/connectors/hub_plans.py`): each plan the signed-in member sees becomes
+(`evo_agents/hub/kg/client/plans.py`, `evo_agents/kg/connectors/hub_plans.py`): each plan the signed-in member sees becomes
 the item `plans/<area>/<id>.yaml` holding its copy at the revision the hub holds, whatever the file on disk says,
 with the hub's label on it (which raises the source's label, never lowers it) and a link to its page on the hub. One
 request lists the revisions; a plan is fetched only when its revision is new to the source's cursor or its copy on
@@ -716,7 +716,7 @@ on a source, or `EVO_KG_PULLS=0` on the machine, turns the reading off; the test
 ## Sources the hub keeps
 
 A build of a project's graph on the hub also reads the data the hub keeps in its own database, beside what machines
-push (`evo_agents/hub/kg_sources.py`, extension point `kg_sources` of `docs/plugins.md`). Each such source has an id
+push (`evo_agents/hub/kg/sources/plugins.py`, extension point `kg_sources` of `docs/plugins.md`). Each such source has an id
 starting with `plugin.`, gives each item the label of the row it came from, so the sink rules apply to it as to any
 item, and queues a build when its data changes:
 
@@ -822,7 +822,7 @@ changes the structure or link versions is cold.
 
 A machine keeps no corpus, memo or graph since the hub holds them, so there is no retention on it: `kg sync --due
 --all`, the LaunchAgent's command, only syncs. `evo-agents kg prune` runs the hub's retention of built graphs
-(`evo_agents/hub/kg_prune.py`) for the project of the current directory, `--project` or `--all`: it counts the
+(`evo_agents/hub/kg/build/prune.py`) for the project of the current directory, `--project` or `--all`: it counts the
 artifacts of the graphs older than the `--keep` newest, and `--delete` deletes them. It needs a hub admin, as
 `evo-agents hub kg prune`, which also takes `--graph-files`. Files a release before this one left in `~/.evo/kg/`
 stay until their owner deletes them.
@@ -986,7 +986,7 @@ or undoing a decision queues a build.
 
 **How a build applies them.** The hub gives the active decisions to the build as one item of its own source
 `plugin.hub_decisions`, a binding item marked `curation`, with the project's default label
-(`evo_agents/hub/kg_decisions.py`). The binding stage reads it (`evo_agents/kg/pipeline/curation.py`): merges join
+(`evo_agents/hub/kg/sources/decisions.py`). The binding stage reads it (`evo_agents/kg/pipeline/curation.py`): merges join
 like `same_as`, links become `declared` edges, and deprecations mark their node or edge once the graph is assembled. A
 decision whose ids the graph does not hold is skipped, never an error. A project with no active decision gets no item.
 

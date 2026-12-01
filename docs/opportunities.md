@@ -12,7 +12,7 @@ shows it is there is kept with it. A project with no opportunity works as before
 | the tables | `evo_agents/hub/tables_opportunities.py` (schema 0143) |
 | the commands | `evo_agents/hub/cli/opportunity.py` |
 | the MCP tools `opportunity_list`, `opportunity_show`, `opportunity_evidence` | `evo_agents/hub/mcp_tools.py`, `evo_agents/hub/server/opportunity_mcp.py` |
-| the knowledge graph | `evo_agents/hub/kg_opportunities.py`, `evo_agents/hub/kg_sources.py` |
+| the knowledge graph | `evo_agents/hub/kg/sources/opportunities.py`, `evo_agents/hub/kg/sources/plugins.py` |
 | @builder's proposals of kind `opportunity` | `evo_agents/core_plugins/builder/opportunity_changes.py` |
 
 ## An opportunity

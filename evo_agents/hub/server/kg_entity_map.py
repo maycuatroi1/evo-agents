@@ -1,4 +1,4 @@
-"""The entity maps of strategy entity-graph-agent on the hub (``evo_agents.hub.kg_entity_maps``).
+"""The entity maps of strategy entity-graph-agent on the hub (``evo_agents.hub.kg.build.entity_maps``).
 
 - POST /v1/kg/{project}/entity-map {format: "evo-entity-map/1", model, entities, relations}: the agent of a run of
   this project (a run's token, ``Principal.acts_for_run``) with the writer role posts the map it made of the project
@@ -20,8 +20,8 @@ from pathlib import Path
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
 
-from evo_agents.hub import kg_entity_maps as maps
 from evo_agents.hub.blobs import BlobStoreUnavailable
+from evo_agents.hub.kg.build import entity_maps as maps
 from evo_agents.hub.memory import AGENT_SINK
 from evo_agents.hub.server import kg_run_access
 from evo_agents.hub.server.base.models import ProjectName

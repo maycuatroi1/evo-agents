@@ -1,7 +1,7 @@
 """The health of a knowledge graph as the hub models it, without a database: what a build covers and the files of its
-git sources (``evo_agents.hub.kg_coverage``, ``evo_agents.kg.health``), the files against a default branch, what the
+git sources (``evo_agents.hub.kg.eval.coverage``, ``evo_agents.kg.health``), the files against a default branch, what the
 facets say agents got from the graph, the lens kg_health and its metrics in the ledger, and the retrieval evaluation
-of a graph from its own commits (``evo_agents.hub.kg_health_eval``).
+of a graph from its own commits (``evo_agents.hub.kg.eval.health``).
 
 Graphs are built from a small harness with a git repo (``tests.kg.projects``) under the test's directory; nothing
 touches ~/.evo/kg."""
@@ -17,9 +17,11 @@ import pytest
 
 pytest.importorskip("sqlalchemy", reason="the hub's graph health needs the hub-server extra, evo-ak[hub-server]")
 
-from evo_agents.hub import kg_coverage, kg_health_eval, ledger, review
-from evo_agents.hub.kg_graph import BuiltGraph
-from evo_agents.hub.kg_snapshots import Held
+from evo_agents.hub import ledger, review
+from evo_agents.hub.kg.eval import coverage as kg_coverage
+from evo_agents.hub.kg.eval import health as kg_health_eval
+from evo_agents.hub.kg.serve.graph import BuiltGraph
+from evo_agents.hub.kg.serve.snapshots import Held
 from evo_agents.hub.server import kg_health
 from evo_agents.kg import graph_rows
 from evo_agents.kg import health as graph_health

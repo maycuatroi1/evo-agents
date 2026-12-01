@@ -1,5 +1,5 @@
 """The kg/1 items of one file of an uploaded archive (``evo_agents.kg.archive``), as the hub's extraction of an upload
-(``evo_agents.hub.kg_upload_extract``) gives them to the source of the upload.
+(``evo_agents.hub.kg.build.upload_extract``) gives them to the source of the upload.
 
 Each file is one item, ``<source>:file:<path>``, titled by its path, with ``props.path`` and ``props.bytes``:
 

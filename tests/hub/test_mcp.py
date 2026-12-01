@@ -939,7 +939,7 @@ def keep_rows(db, project_id: int, build_id: int, rows) -> None:
     """The rows of a build (``StoreRows``) in the hub's graph tables (``kg_graph_rows``) as build ``build_id``."""
     import asyncio
 
-    from evo_agents.hub import kg_graph_rows
+    from evo_agents.hub.kg.store import rows as kg_graph_rows
     from tests.hub.test_kg_postgres_build import make_engine
 
     async def keep():
@@ -1377,7 +1377,7 @@ def test_plan_step_with_the_local_run_header_records_the_revision_as_that_runs(h
 
 def test_the_hub_backend_of_kg_query_asks_for_the_data():
     from evo_agents.hub.client import Hub
-    from evo_agents.hub.kg_remote import RemoteSession
+    from evo_agents.hub.kg.client.remote import RemoteSession
 
     hub = FakeHub(mcp_reply)
     try:
@@ -2039,7 +2039,7 @@ def test_inside_a_run_the_proxy_sends_the_worker_token_and_x_evo_run_instead_of_
 def test_inside_a_run_kg_serve_asks_the_hub_as_the_agent_of_the_run(tmp_path, monkeypatch):
     """evo-kg serves the kg_* tools of a run whose session has it: on a machine that is not signed in and knows no
     project for the worktree, it still reads the run's graph on the hub, as evo-hub did."""
-    from evo_agents.hub.kg_remote import BACKENDS, RemoteSession, open_session
+    from evo_agents.hub.kg.client.remote import BACKENDS, RemoteSession, open_session
     from evo_agents.worker.home import WorkerConfig, WorkerHome
 
     fake = FakeHub(mcp_reply)

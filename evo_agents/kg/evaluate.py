@@ -15,7 +15,7 @@ A set may open with a header line, ``{"set": "evo-agents", "version": 3}``: the 
 names. The hub keeps a project's versioned set (``evo-agents hub kg eval-set push|pull``), and ``pull`` writes that
 header. Each question falls in one part of the set by the hash of its id (``split_of``): HOLDOUT_SHARE of them in
 ``holdout``, the rest in ``tune``, the same on every machine and on the hub. Ranking is tuned on ``tune``
-(``--split tune``); ``holdout`` is what the hub's nightly evaluation asks (``evo_agents.hub.kg_health_eval``), and the
+(``--split tune``); ``holdout`` is what the hub's nightly evaluation asks (``evo_agents.hub.kg.eval.health``), and the
 ranking code may not import this module (lint-imports, contract kg-ranking-not-eval).
 
 Each question goes through each method with the same fixed budget:
@@ -91,7 +91,7 @@ HIT_K = 5  # hit@5, capped Recall@5 and the tokens per hit and per answer found 
 TUNE, HOLDOUT = "tune", "holdout"
 SPLITS = (TUNE, HOLDOUT)
 HOLDOUT_SHARE = 0.3  # of the questions of a set, by the hash of their id: changing it moves questions between parts
-# `kg eval-questions` (evo_agents.hub.kg_eval): the type of its questions, what of a step asks, the most files a step
+# `kg eval-questions` (evo_agents.hub.kg.eval.plans): the type of its questions, what of a step asks, the most files a step
 # may change and still make one question; with --from-sessions (evo_agents.kg.eval_sessions) the type of its
 # questions and the days of transcripts it reads. Here so that building the command line imports nothing of the hub.
 PLAN_STEP_TYPE = "plan-step"

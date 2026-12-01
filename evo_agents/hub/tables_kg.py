@@ -6,15 +6,15 @@ as its own attributes (``tables.kg_ingests``, ``tables.kg_configs``, ``tables.kg
 kg_ingests (0001) holds the connector runs machines pushed, with what each log says of its source (0252, 0253),
 kg_configs (0006) the knowledge config the build reads, kg_pending_runs (0006) the runs waiting for their blobs, and
 kg_builds (0006, 0008) each build with its artifact
-(``evo_agents.hub.server.kg``, ``evo_agents.hub.kg_build``). kg_builds.coverage, kg_source_files and kg_health (0055)
+(``evo_agents.hub.server.kg``, ``evo_agents.hub.kg.build.build``). kg_builds.coverage, kg_source_files and kg_health (0055)
 say how healthy the graph is over time: what each build covers, the files each git source holds in the latest
 build, and each measure of the graph against the default branches on the forge (``evo_agents.hub.server.kg_health``).
 kg_review_dismissals (0141) holds the items of the review queue writers dismissed (``evo_agents.kg.review``); 0199 lets
 a dismissal name the seventh rule, conflicting_claim, and 0249 the five rules of the ontology.
 kg_decisions and kg_decision_events (0142) hold the decisions writers took on the graph and the proposals agents made,
-with each step of their history (``evo_agents.hub.kg_decisions``). kg_query_labels (0178) holds each kg_search of a
+with each step of their history (``evo_agents.hub.kg.sources.decisions``). kg_query_labels (0178) holds each kg_search of a
 session or a run with what the agent opened after it, under the label of the session or the run
-(``evo_agents.hub.kg_labels``), as ``tables.kg_query_labels``. kg_eval_sets (0179) holds each version of a project's
+(``evo_agents.hub.kg.store.labels``), as ``tables.kg_query_labels``. kg_eval_sets (0179) holds each version of a project's
 retrieval question set (``evo_agents.hub.server.kg_eval_sets``), as ``tables.kg_eval_sets``. kg_optimize_runs (0182)
 holds each run of the KG optimize loop (``evo_agents.hub.server.kg_optimize``), as ``tables.kg_optimize_runs``.
 kg_uploads (0200) holds each archive a writer sends as a source with ``hub kg upload``
@@ -106,7 +106,7 @@ def _ingest_tables(metadata: MetaData) -> tuple[Table, Table, Table]:
 
 
 def _run_facts() -> tuple[Column, ...]:
-    """What a run's log says of its source (``evo_agents.hub.kg_ingest.RunFacts``, 0252): read when the run is pushed,
+    """What a run's log says of its source (``evo_agents.hub.kg.protocol.RunFacts``, 0252): read when the run is pushed,
     or by the next build for a run pushed before 0252, whose ``status`` is null until then."""
     return (
         Column("status", Text),
@@ -238,7 +238,7 @@ def review_dismissals(metadata: MetaData) -> Table:
 def decision_tables(metadata: MetaData) -> tuple[Table, Table]:
     """(kg_decisions, kg_decision_events) (0142), added to ``metadata``: each decision of a project's graph, by its
     number in the project, and each step of its history, by the project's revision it made
-    (``evo_agents.hub.kg_decisions``)."""
+    (``evo_agents.hub.kg.sources.decisions``)."""
     decisions = Table(
         "kg_decisions",
         metadata,
@@ -287,7 +287,7 @@ def decision_tables(metadata: MetaData) -> tuple[Table, Table]:
 
 def query_labels(metadata: MetaData) -> Table:
     """kg_query_labels (0178), added to ``metadata``: each kg_search of a session or a run as its facet read it, with
-    the label of the session or the run (``evo_agents.hub.kg_labels``)."""
+    the label of the session or the run (``evo_agents.hub.kg.store.labels``)."""
     name = "kg_query_labels"
     return Table(
         name,
@@ -372,7 +372,7 @@ def semantic_settings(metadata: MetaData) -> Table:
 
 def vector_cache(metadata: MetaData) -> Table:
     """kg_vector_cache (0254), added to ``metadata``: the vectors a project's builds embedded, by model and digest of
-    the text (``evo_agents.hub.kg_semantic.HubCache``), so a build embeds only the rows whose text changed. A build
+    the text (``evo_agents.hub.kg.store.semantic.HubCache``), so a build embeds only the rows whose text changed. A build
     forgets the vectors no row of its graph has."""
     name = "kg_vector_cache"
     return Table(

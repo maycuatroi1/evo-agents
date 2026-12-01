@@ -7,7 +7,7 @@ from __future__ import annotations
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import kg_settings as store
+from evo_agents.hub.kg.store import settings as store
 from evo_agents.hub.server import audit, project_archive
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.kg.models.entities_setup import (

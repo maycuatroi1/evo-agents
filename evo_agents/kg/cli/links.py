@@ -107,7 +107,7 @@ class LinksPropose(KgCommand):
         if args.review is not None:
             review = json.loads(args.review.read_text(encoding="utf-8")).get("items") or []
         elif args.hub:
-            from evo_agents.hub.kg_links import read_review
+            from evo_agents.hub.kg.client.links import read_review
 
             review = read_review(project.name)
         say(f"{project.name}: {len(g.ids)} nodes, {len(g.parsed)} parsed edges; training {args.model}")
@@ -126,7 +126,7 @@ class LinksPropose(KgCommand):
         proposed = links.proposals(links.score(model, g, found), threshold)
         sent: list[dict] = []
         if args.hub:
-            from evo_agents.hub.kg_links import send
+            from evo_agents.hub.kg.client.links import send
 
             sent = send(project.name, proposed[: args.max], dry_run=args.dry_run)
         result = {

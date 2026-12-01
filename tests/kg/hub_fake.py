@@ -1,7 +1,7 @@
 """An in-memory hub of the kg routes, member's and worker's, for the tests of ``kg sync`` and the worker's sync against
-the hub (``evo_agents.hub.kg_hub_sync``): the runs it ingested are merged into a corpus as the hub's build merges them,
+the hub (``evo_agents.hub.kg.client.sync``): the runs it ingested are merged into a corpus as the hub's build merges them,
 at once, so the state of a source it answers (GET .../sources/{s}/state) is that of a hub whose every run is built.
-Its facts are those ``evo_agents.hub.kg_source_state`` gives: the newest run and the newest ok one, the cursor of the
+Its facts are those ``evo_agents.hub.kg.store.source_state`` gives: the newest run and the newest ok one, the cursor of the
 newest run that sent one, the lineage of the highest (epoch, run id), the live items, and the held removals of each
 scope of the newest ok run that listed it."""
 
@@ -17,7 +17,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 from evo_agents.hub.client import HubError
-from evo_agents.hub.kg_ingest import blob_refs
+from evo_agents.hub.kg.protocol import blob_refs
 from evo_agents.kg.corpus import Corpus
 
 
@@ -152,7 +152,7 @@ class KgHub:
         return {"run_id": run_id, "status": "ingested", "created": True, "build": None, "queued": False}
 
     def state(self, source: str, scope: str | None = None, items: bool = True) -> dict:
-        """GET .../sources/{source}/state, as ``evo_agents.hub.kg_source_state.source_state`` answers it."""
+        """GET .../sources/{source}/state, as ``evo_agents.hub.kg.store.source_state.source_state`` answers it."""
         runs = sorted((run_id, run) for run_id, run in self.ingested.items() if run["source"] == source)
 
         def info(found):

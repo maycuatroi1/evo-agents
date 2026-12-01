@@ -14,7 +14,7 @@ none from a repo of the bench's holdout or test part (``tasks.repo_split``):
   on the tune part; docs/kg-bench.md);
 - ``plan``: a `kg eval-questions` set of a local project (its plans' steps, each to the files its commits changed),
   the questions of its tune split only (``evaluate.split_of``), so the project's holdout stays unseen;
-- ``click``: a project's kg_search labels as the hub keeps them (``evo_agents.hub.kg_labels``, one JSON object per
+- ``click``: a project's kg_search labels as the hub keeps them (``evo_agents.hub.kg.store.labels``, one JSON object per
   line), each clicked file weighed by the inverse propensity of its rank (``evo_agents.kg.asked.propensities``).
 
 Each label is asked the way kg_search asks it with the model on (the text search, then ``locate``), and each node the

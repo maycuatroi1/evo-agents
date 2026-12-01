@@ -1,5 +1,5 @@
 """A build's notice names the rows it changed, and the api applies them to the snapshot it holds instead of reading
-every row again (``evo_agents.hub.kg_graph_delta``, plan kg-sound-fast-optimal criterion a3): the snapshot it makes
+every row again (``evo_agents.hub.kg.store.delta``, plan kg-sound-fast-optimal criterion a3): the snapshot it makes
 is the one a full read makes, in under 500 ms; a notice of a build the snapshot held does not follow, or one a later
 build overtook, is read whole."""
 
@@ -19,8 +19,10 @@ from tests.hub import pg
 if not pg.DSN:
     pytest.skip(pg.SKIP_REASON, allow_module_level=True)
 
-from evo_agents.hub import kg_graph_delta, kg_graph_rows, kg_snapshots
-from evo_agents.hub.kg_graph_rows import MAIN
+from evo_agents.hub.kg.serve import snapshots as kg_snapshots
+from evo_agents.hub.kg.store import delta as kg_graph_delta
+from evo_agents.hub.kg.store import rows as kg_graph_rows
+from evo_agents.hub.kg.store.rows import MAIN
 from evo_agents.kg.snapshot import Snapshot
 from evo_agents.kg.snapshot_search import SnapshotSearch
 from tests.hub.test_kg import Machine, doc, hub, push  # noqa: F401 (hub is a fixture)
@@ -91,7 +93,7 @@ def follow_a_notice(hub, tmp_path, caplog, notices) -> float:
     assert note is not None and note.base == first["content_hash"] and note.content_hash == second["content_hash"]
     assert note.nodes and note.text
     notice = {"project_id": pid, "branch_id": MAIN, "build_id": second["id"], "changes": changes}
-    with caplog.at_level(logging.INFO, logger="evo_agents.hub.kg_snapshots"):
+    with caplog.at_level(logging.INFO, logger="evo_agents.hub.kg.serve.snapshots"):
         caplog.clear()
         got, full, took = asyncio.run(_follow_from(hub.db, pid, held_before, notice))
     assert [r.getMessage() for r in caplog.records].count("kg snapshot changes applied") == 1
@@ -118,7 +120,7 @@ def test_a_notice_of_a_build_the_snapshot_held_does_not_follow_is_read_whole(hub
     )
     for named, why in reasoned:
         notice = {"project_id": pid, "branch_id": MAIN, "build_id": second["id"], "changes": named}
-        with caplog.at_level(logging.INFO, logger="evo_agents.hub.kg_snapshots"):
+        with caplog.at_level(logging.INFO, logger="evo_agents.hub.kg.serve.snapshots"):
             caplog.clear()
             got, full, _ = asyncio.run(_follow_from(hub.db, pid, held_before, notice))
         assert "kg snapshot changes applied" not in [r.getMessage() for r in caplog.records]
@@ -139,7 +141,7 @@ def test_a_head_a_later_build_moved_is_read_whole(hub, tmp_path, caplog, notices
     assert push(hub, laptop).ok
     third, _ = build(hub, caplog)
     notice = {"project_id": pid, "branch_id": MAIN, "build_id": second["id"], "changes": changes}
-    with caplog.at_level(logging.INFO, logger="evo_agents.hub.kg_snapshots"):
+    with caplog.at_level(logging.INFO, logger="evo_agents.hub.kg.serve.snapshots"):
         caplog.clear()
         got, full, _ = asyncio.run(_follow_from(hub.db, pid, held_before, notice))
     assert "kg snapshot changes applied" not in [r.getMessage() for r in caplog.records]
@@ -309,7 +311,7 @@ def test_a_build_that_embedded_rows_again_is_applied_with_its_vectors(hub, tmp_p
     note = kg_graph_delta.note_of(changes)
     assert note is not None and set(note.vectors) == {ids[0], f"{ids[1]}#p1", ids[2]}
     notice = {"project_id": pid, "branch_id": MAIN, "build_id": first["id"], "changes": changes}
-    with caplog.at_level(logging.INFO, logger="evo_agents.hub.kg_snapshots"):
+    with caplog.at_level(logging.INFO, logger="evo_agents.hub.kg.serve.snapshots"):
         caplog.clear()
         got, full, _ = asyncio.run(_follow_from(hub.db, pid, held, notice))
     assert reasons(caplog) == [] and "kg snapshot changes applied" in [r.getMessage() for r in caplog.records]
@@ -348,7 +350,7 @@ def test_vectors_of_another_model_are_read_whole_with_the_reason(hub, tmp_path, 
     asyncio.run(_write(hub.db, pid, first["id"], other))
     assert sent == [(None, kg_graph_rows.VECTORS)]
     notice = {"project_id": pid, "branch_id": MAIN, "build_id": first["id"], "reload": kg_graph_rows.VECTORS}
-    with caplog.at_level(logging.INFO, logger="evo_agents.hub.kg_snapshots"):
+    with caplog.at_level(logging.INFO, logger="evo_agents.hub.kg.serve.snapshots"):
         caplog.clear()
         got, _, _ = asyncio.run(_follow_from(hub.db, pid, held, notice))
     assert reasons(caplog) == [f"notice: {kg_graph_rows.VECTORS}"]
@@ -429,7 +431,7 @@ def test_a_read_that_found_the_build_before_its_notice_waits_for_it_and_applies_
             await coordinator.close()
             await engine.dispose()
 
-    with caplog.at_level(logging.INFO, logger="evo_agents.hub.kg_snapshots"):
+    with caplog.at_level(logging.INFO, logger="evo_agents.hub.kg.serve.snapshots"):
         caplog.clear()
         got, full = asyncio.run(run())
     assert "kg snapshot changes applied" in [r.getMessage() for r in caplog.records] and reasons(caplog) == []
@@ -456,7 +458,7 @@ def test_a_read_whose_notice_never_comes_reads_every_row_after_notice_wait(hub, 
             await coordinator.close()
             await engine.dispose()
 
-    with caplog.at_level(logging.INFO, logger="evo_agents.hub.kg_snapshots"):
+    with caplog.at_level(logging.INFO, logger="evo_agents.hub.kg.serve.snapshots"):
         caplog.clear()
         got = asyncio.run(run())
     assert reasons(caplog) == [kg_snapshots.CAUGHT_UP] and got.build_id == second["id"]
@@ -481,7 +483,7 @@ def test_a_reconnection_with_the_head_unchanged_reads_no_row_and_a_reason_is_log
             await coordinator.close()
             await engine.dispose()
 
-    with caplog.at_level(logging.INFO, logger="evo_agents.hub.kg_snapshots"):
+    with caplog.at_level(logging.INFO, logger="evo_agents.hub.kg.serve.snapshots"):
         caplog.clear()
         got = asyncio.run(run(None))
         assert got is held and reasons(caplog) == []

@@ -3,7 +3,7 @@ the command tree.
 
 ``session-start`` prints a short note on the bound project; ``post-tool`` joins the labels of an evo-kg result into
 the session label; ``post-search`` says what the graph links to the lines a Grep, rg or grep matched, as the hub
-answers it (``evo_agents.hub.kg_grep_hook``; ``evo_agents.cli.main`` runs it before building any parser).
+answers it (``evo_agents.hub.kg.client.grep_hook``; ``evo_agents.cli.main`` runs it before building any parser).
 """
 
 from __future__ import annotations
@@ -39,7 +39,7 @@ class SessionStart(KgCommand):
 
     def run(self, ctx: KgContext) -> Result:
         from evo_agents.hub.client import HubError
-        from evo_agents.hub.kg_remote import PROBE_TIMEOUT, hub_status
+        from evo_agents.hub.kg.client.remote import PROBE_TIMEOUT, hub_status
         from evo_agents.kg.sessions import current_session_id, describe, read_session
         from evo_agents.kg.status import render_brief
 
@@ -86,7 +86,7 @@ class PostSearch(KgCommand):
         add_arguments(parser)
 
     def run(self, ctx: KgContext) -> Result:
-        from evo_agents.hub.kg_grep_hook import run
+        from evo_agents.hub.kg.client.grep_hook import run
 
         return Result(None, status=run(ctx.args))
 

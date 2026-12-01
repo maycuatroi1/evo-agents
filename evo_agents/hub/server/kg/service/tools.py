@@ -11,10 +11,20 @@ from collections.abc import Callable
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from evo_agents.hub import kg_branches, kg_named_graphs, kg_pool
-from evo_agents.hub.kg_build import no_graph_reason
-from evo_agents.hub.kg_graph import BuiltGraph, GraphUnavailable, UnknownRefs, answer, mentioning, node_kinds, unknown
-from evo_agents.hub.kg_snapshots import Held, requests_waiting
+from evo_agents.hub.kg.build.build import no_graph_reason
+from evo_agents.hub.kg.serve import pool as kg_pool
+from evo_agents.hub.kg.serve.graph import (
+    BuiltGraph,
+    GraphUnavailable,
+    UnknownRefs,
+    answer,
+    mentioning,
+    node_kinds,
+    unknown,
+)
+from evo_agents.hub.kg.serve.snapshots import Held, requests_waiting
+from evo_agents.hub.kg.store import branches as kg_branches
+from evo_agents.hub.kg.store import named_graphs as kg_named_graphs
 from evo_agents.hub.server import rankers, run_audience
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.kg.models.graph import CLI_SINK, GRAPHS_TRIED
@@ -54,7 +64,7 @@ async def readable_graphs(engine: AsyncEngine, user: Principal, project: str):
 
 async def named_graph(reads: held_reads.Reads, project_id: int, arguments) -> dict[str, frozenset[str]] | None:
     """The named graph a kg tool call's ``graph`` names, to its sources: ``{}`` for none or ``default``, None for a
-    name the project has no graph of (``evo_agents.hub.kg_named_graphs``). The session checks the argument's type."""
+    name the project has no graph of (``evo_agents.hub.kg.store.named_graphs``). The session checks the argument's type."""
     graph = arguments.get("graph") if isinstance(arguments, dict) else None
     if not isinstance(graph, str) or graph.strip() in ("", DEFAULT_GRAPH):
         return {}
@@ -88,7 +98,7 @@ async def snapshot_view(state, project_id: int, graphs: list[BuiltGraph], ceilin
 
 async def on_branch(state, project_id: int, arguments) -> tuple[dict, Held | str | None]:
     """(``arguments`` without ``branch``, the snapshot of the draft branch it names or an error to answer with):
-    None for no branch or ``main`` (``evo_agents.hub.kg_branches``). Called with no connection held, as the
+    None for no branch or ``main`` (``evo_agents.hub.kg.store.branches``). Called with no connection held, as the
     snapshot of a branch can take minutes to make."""
     if not isinstance(arguments, dict) or "branch" not in arguments:
         return arguments, None
@@ -322,7 +332,7 @@ async def delivery_evidence(
     state, user: Principal, project: str, codes: list[str]
 ) -> tuple[dict[str, list] | None, str | None]:
     """(what the project's latest readable graph shows of the delivery of each use case code of ``codes``, why not):
-    ``mentioning`` as ``user`` reads it through the project's hub sink (``evo_agents.hub.kg_graph.HubSession.mentions``),
+    ``mentioning`` as ``user`` reads it through the project's hub sink (``evo_agents.hub.kg.serve.graph.HubSession.mentions``),
     for the baseline of a goal. Never raises for the graph: with no grant, no graph yet, none readable now or a graph
     of an older schema, the evidence is None and the reason says so."""
     if not codes:

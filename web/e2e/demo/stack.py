@@ -369,7 +369,7 @@ class Demo:
         raise KeyError(path)
 
     def kg(self, body: dict) -> dict:
-        from evo_agents.hub.kg_push import Pusher
+        from evo_agents.hub.kg.client.push import Pusher
         from evo_agents.kg.project import load_project_at
         from evo_agents.kg.sync import sync_project
 

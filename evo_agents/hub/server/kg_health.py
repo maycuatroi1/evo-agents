@@ -1,6 +1,6 @@
 """The health of each charter's knowledge graph, measured on the hub without any model, and the part of the night's
-figures it gives (``kg_health``). ``evo_agents.hub.kg_coverage`` holds the model, ``evo_agents.hub.kg_build`` keeps
-what each build covers and the files of its git sources, and ``evo_agents.hub.kg_health_eval`` scores retrieval.
+figures it gives (``kg_health``). ``evo_agents.hub.kg.eval.coverage`` holds the model, ``evo_agents.hub.kg.build.build`` keeps
+what each build covers and the files of its git sources, and ``evo_agents.hub.kg.eval.health`` scores retrieval.
 
 ``measure`` runs in each pass of the job ``curator.collect`` (``evo_agents.hub.server.collect``): every project with a
 night shift (a schedule of kind night_shift, its curator feature on) and a knowledge config on the hub whose last

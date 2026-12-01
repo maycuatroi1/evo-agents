@@ -209,7 +209,7 @@ def _freeing(given: queue.SimpleQueue, busy: Callable[[], bool] | None = None) -
 def give_back() -> None:
     """Hand the memory the C allocator keeps free back to the system (glibc's ``malloc_trim``; nothing elsewhere).
     The allocator keeps what a snapshot freed for the next one, a gigabyte and more after a large graph: the api's
-    resident memory, which its limit and its pressure (``evo_agents.hub.kg_snapshots``) count, would stay as high as
+    resident memory, which its limit and its pressure (``evo_agents.hub.kg.serve.snapshots``) count, would stay as high as
     if it still held the graph."""
     trim = _malloc_trim()
     if trim is not None:

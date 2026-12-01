@@ -1,5 +1,5 @@
 """What agents asked before they read a node: the words of the kg_search queries whose results led to it, learned from
-the hub's labels (``evo_agents.hub.kg_labels``) and written into the graph as the ``node_asked`` index
+the hub's labels (``evo_agents.hub.kg.store.labels``) and written into the graph as the ``node_asked`` index
 (``graph_rows.with_asked``), which the search (``evo_agents.kg.snapshot_text``) reads as one more column of the text a
 node matches.
 

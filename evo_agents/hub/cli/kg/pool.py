@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from evo_agents.clikit import Arg, Result, Text, UsageError, returns_object
 from evo_agents.hub.cli.base import HubCommand, HubContext
-from evo_agents.hub.kg_routes import KgAdmin
+from evo_agents.hub.kg.client.routes import KgAdmin
 
 __all__ = ["KG_POOL"]
 

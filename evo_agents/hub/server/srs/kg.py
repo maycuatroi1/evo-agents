@@ -1,5 +1,5 @@
 """The plugin's source of its project's knowledge graph, the contribution ``documents`` to extension point kg_sources
-(``evo_agents.hub.kg_sources``): the approved baseline of each document, never a draft nor a version in review. The
+(``evo_agents.hub.kg.sources.plugins``): the approved baseline of each document, never a draft nor a version in review. The
 baseline (``baseline``) is the version approved last with each use case the reviews approved since in place of its own:
 the revision of it the newest release holds (``revisions``), with the business rules under it as that revision reads; a
 use case approved but absent from that version joins it under its parent heading (at the top when that heading is not
@@ -52,7 +52,7 @@ from evo_agents.hub.tables_srs import KG_NODE_KINDS, kg_node_id
 from evo_agents.kg.ids import utc_text
 
 DOCUMENT = "document"  # the kind in an item's id: plugin.srs:document:<slug>
-PATTERN_CHARS = 500  # the longest pattern of an identifier (evo_agents.hub.kg_sources.MAX_PATTERN_CHARS)
+PATTERN_CHARS = 500  # the longest pattern of an identifier (evo_agents.hub.kg.sources.plugins.MAX_PATTERN_CHARS)
 ALIAS_ENTRIES = 40  # the identifiers that alias codes take, of the 50 a source may answer (MAX_IDENTIFIERS)
 PENDING_STATES = ("draft", "in_review")  # the states of a version whose use cases are not approved yet
 
@@ -385,7 +385,7 @@ async def read(conn: AsyncConnection, source: str, project_id: int, project: str
 
 
 async def kg_source(params: dict, context: CoreContext) -> dict:
-    """The contribution ``documents``: ``params`` names the source and the project (``evo_agents.hub.kg_sources``);
+    """The contribution ``documents``: ``params`` names the source and the project (``evo_agents.hub.kg.sources.plugins``);
     the hub's config, when the call carries it, gives the public URL its documents' pages are at."""
     if context.engine is None or context.project_id is None:
         return {"items": [], "identifiers": []}

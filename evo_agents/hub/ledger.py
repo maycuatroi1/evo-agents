@@ -36,8 +36,9 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
 
-from evo_agents.hub import kg_coverage, runtime_metrics
+from evo_agents.hub import runtime_metrics
 from evo_agents.hub.judge import slug
+from evo_agents.hub.kg.eval import coverage as kg_coverage
 
 ACTORS = ("curator", "agent", "user")
 ACTIONS = (

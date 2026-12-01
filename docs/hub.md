@@ -4268,7 +4268,7 @@ epoch of the run whose (epoch, run id) is highest, and the source's live items w
 latest build's corpus, optionally only the ids that start with `?scope=` (at most 200000, `items_cut` past that), or
 none with `?items=false`, for a caller that reads only the runs (`kg sync --due`). Runs pushed since that build are not
 in the items yet. A run pushed before 0252 counts in `unread` until the next build
-reads its log and fills its facts in (`fill_run_facts` of `evo_agents/hub/kg_source_state.py`), or marks it `failed`
+reads its log and fills its facts in (`fill_run_facts` of `evo_agents/hub/kg/store/source_state.py`), or marks it `failed`
 when its log cannot be fetched or read, so `unread` is 0 after the first build that succeeds. While it is not 0, a
 caller that needs those runs asks for a build and reads again; the worker on duty, which may not ask for one, reports
 the source `skipped` and reads it at a later look, once a build read them. `unbuilt` counts the runs of the source the hub
@@ -4279,7 +4279,7 @@ which `kg sync --accept-removals` applies. A run that lists a scope completely w
 that holds none of it clears that scope's hold, as the run of `--accept-removals` does for the scopes it applies; a
 run that does not list a scope leaves its hold as it is.
 
-**kg sync against the hub.** `evo-agents kg sync` keeps no corpus on the machine (`evo_agents/hub/kg_hub_sync.py`): for
+**kg sync against the hub.** `evo-agents kg sync` keeps no corpus on the machine (`evo_agents/hub/kg/client/sync.py`): for
 each source it reads that state, gives the connector the hub's cursor, takes the epoch from the hub's lineage, works the
 removals of a complete listing out from the hub's live items, writes the run's log and blobs to a spool under the
 project's kg home, pushes them as `hub kg push` does, and deletes the spool. `--accept-removals` pushes a run of
@@ -4335,7 +4335,7 @@ an audit row `kg.forget` (`<project> source=<id> runs=<n>`) and queues a build; 
 objects from the bucket. The blobs the
 runs referred to stay the project's, as those of superseded runs do; `evo-agents hub kg scrub --purge` deletes those
 holding a secret. The worker's build cache cannot take a merged run back, so a build that finds a run the hub no
-longer lists starts its cache again and fetches what it needs (`evo_agents/hub/kg_build.py`). A source the hub
+longer lists starts its cache again and fetches what it needs (`evo_agents/hub/kg/build/build.py`). A source the hub
 config still declares comes back with the next push of a machine that holds its runs; `forget-source` warns when that
 is the case. Taking off a source the hub holds no run of changes nothing.
 
@@ -4359,7 +4359,7 @@ resumes the same upload (same project, sender, SHA-256 and source): the hub says
 the others are sent. `evo-agents hub kg uploads --project demo [--json]` lists the uploads the caller's grant sees
 (`GET .../uploads`): state (`uploading`, `extracting`, `extracted`, `failed`), size, files read, files skipped by reason,
 and the build that followed. An upload still `uploading` and untouched for 24 hours is marked `failed` by the hourly
-`hub.cleanup_uploads`, which also aborts its multipart upload and drops its parts (`evo_agents/hub/kg_upload_prune.py`).
+`hub.cleanup_uploads`, which also aborts its multipart upload and drops its parts (`evo_agents/hub/kg/build/upload_prune.py`).
 
 ```sh
 evo-agents hub kg upload ./lumen-handbook.zip --project demo --label internal
@@ -4399,7 +4399,7 @@ evo-agents hub kg upload ./lumen-records.zip --new-project lumen-records --label
 ```
 
 **Reading an uploaded archive.** Every minute the worker job `hub.extract_uploads` reads each upload in `extracting`,
-oldest first (`evo_agents/hub/kg_upload_extract.py`). It fetches the archive into a temporary file under the hub's data
+oldest first (`evo_agents/hub/kg/build/upload_extract.py`). It fetches the archive into a temporary file under the hub's data
 directory and fails the upload when its size or SHA-256 is not the one sent. It then walks the archive entry by entry
 without unpacking it (`evo_agents/kg/archive.py`). Names are read as UTF-8 or, in a zip without the UTF-8 flag, as
 cp437, and normalized to NFC. An entry is skipped, and counted by reason, when its path is unsafe (`unsafe_path`), it is
@@ -4426,7 +4426,7 @@ grant sees the upload's label; the log holds upload ids, counts and reasons, nev
 after that build) and `entities`. Entities run in the build when the project's strategy already turns them on, and
 otherwise in the rebuild the Curator's decision queues, so they follow the Curator. `GET
 /v1/kg/{project}/uploads/{id}/pipeline` (`evo_agents/hub/server/kg_pipeline.py`, phases derived in
-`evo_agents/hub/kg_pipeline.py`) answers the flow's state (`running`, `ready`, `failed`, or `replaced` when a later
+`evo_agents/hub/kg/runs/pipeline.py`) answers the flow's state (`running`, `ready`, `failed`, or `replaced` when a later
 upload of the source was read first), the phase running or failed, each phase with its state (`pending`, `running`,
 `done`, `skipped`, `failed`) and detail, the reason of a failure, and the build, kg_init run and rebuild it went through.
 Any grant on the project that sees the upload's label reads it; 404 otherwise. The flow is `ready` once every phase is done
@@ -4452,7 +4452,7 @@ evo-agents hub kg pipeline --project demo --json
 **Answering a file of questions.** `evo-agents hub kg answer --project P --questions Q.jsonl [--out answers.jsonl]
 [--batch N]` sends a file of at most 5,000 questions, one JSON object a line with `id` (a string or an integer, unique)
 and `question`, to `POST /v1/kg/{project}/answers` (the writer role; `evo_agents/hub/server/kg_answers.py`, the model
-in `evo_agents/hub/kg_answers.py`, tables `kg_answer_jobs` and `kg_answers` of migration 0207; a run's token only when
+in `evo_agents/hub/kg/runs/answers.py`, tables `kg_answer_jobs` and `kg_answers` of migration 0207; a run's token only when
 its owner's run reach holds `answers`, `docs/credentials.md`). The hub keeps them as a
 job and asks them in batches of N (50 by default, at most 200): each batch is a review run without a repo on the
 project's KG pool, under the charter's review cost cap, whose Claude Code agent reads the graph with kg_search,
@@ -4497,7 +4497,7 @@ for each git source its status (`ok`, `failed` or `skipped`), the commit it hold
 failed. The night's figures of the project repeat it (The Curator's review).
 
 **The graph's health.** Each build that succeeds keeps what it covers in `kg_builds.coverage` (schema 0055,
-`evo_agents/hub/kg_coverage.py`): per source its items and mentions and how many resolved, stayed ambiguous or
+`evo_agents/hub/kg/eval/coverage.py`): per source its items and mentions and how many resolved, stayed ambiguous or
 dangled, with their shares; the commit each git source read (the field `kg_status` shows); the Python functions and
 methods outside tests that no `calls` edge reaches (`evo_agents/kg/health.py`); and whether nothing had changed. It
 also keeps, in `kg_source_files`, the files each git source holds in that build, each path with its blob SHA, one row a
@@ -4513,7 +4513,7 @@ over the default exclusions, and with `assets: false` only what it selects): `mi
 build holds, a repo
 off GitHub, a hub without the App, an App not installed on the repo, a commit GitHub does not know or a tree it cuts
 gives the reason (`why`) and keeps what was read. Once for the project, a measure scores retrieval on the latest
-build's graph (`evo_agents/hub/kg_health_eval.py`), the way `evo-agents kg eval` scores it, with the plan-step
+build's graph (`evo_agents/hub/kg/eval/health.py`), the way `evo-agents kg eval` scores it, with the plan-step
 questions `kg eval-questions` makes, built from the plans the charter's owner may read and the graph's own commits
 (there is no checkout on the hub, so a commit's files are its `changes` edges): at most 300 questions, a sample fixed by
 the hash of their ids, asked of `kg_search` as the owner reads the graph through the hub sink; Recall@1 and @5, MRR,
@@ -4535,7 +4535,7 @@ evo-agents hub kg health --project demo --json     # the measures and the builds
 ```
 
 **Where the graph is kept.** A build uploads no graph file. It writes the graph's rows into the hub's tables (schema
-0248, `evo_agents/hub/kg_graph_rows.py`): `kg_nodes`, `kg_edges`, `kg_text_rows`, `kg_embeddings`, `kg_provenance`,
+0248, `evo_agents/hub/kg/store/rows.py`): `kg_nodes`, `kg_edges`, `kg_text_rows`, `kg_embeddings`, `kg_provenance`,
 `kg_asked`, `kg_review_rows` and the corpus items in `kg_corpus_items`, each row keyed by project and branch (the main
 branch for now), changing only the rows that differ from the graph before. In the same transaction it points
 `kg_graph_heads` at the build, with its content hash, and notifies the channel `kg_graph`. A build whose content hash
@@ -4545,7 +4545,7 @@ an upgrade that changes either writes the rows again. The tables start empty at 
 (`hub.recover_kg_builds`, every five minutes) queues one build of each project whose newest build succeeded before
 0248, with a graph file and no head, so every project that had a graph serves it again once that build ends.
 
-The api reads the graph from a snapshot held in memory (`evo_agents/hub/kg_snapshots.py`): per project, the main
+The api reads the graph from a snapshot held in memory (`evo_agents/hub/kg/serve/snapshots.py`): per project, the main
 branch's rows as the tables keep them, loaded on the project's first read. On a `kg_graph` notification it builds the
 new snapshot in the background and swaps it in at once, so a reader keeps the snapshot it was given and never waits for
 a build; after its listener reconnects it reads every project it holds again. Each reader sees the snapshot through

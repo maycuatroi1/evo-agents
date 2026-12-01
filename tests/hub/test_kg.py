@@ -13,7 +13,7 @@ never opened; with the blob store down, kg_* answer from the cached graph. Also 
 The api runs in this process (TestClient), the worker too (procrastinate's worker on this process's loop, the
 ``hub.kg_build`` task of ``evo_agents.hub.worker``), and the blob store is moto's server in this process
 (``tests.hub.s3``). Machines are harnesses with the fake connector of ``tests.kg.fakes`` and a kg home of their own;
-they push through ``evo_agents.hub.kg_push`` with ``Hub.call`` routed to the app, and their presigned PUTs go to
+they push through ``evo_agents.hub.kg.client.push`` with ``Hub.call`` routed to the app, and their presigned PUTs go to
 the fake S3 over HTTP. The CLI tests run ``hub serve`` as a process of its own. Nothing touches ~/.evo/kg."""
 
 from __future__ import annotations
@@ -43,14 +43,15 @@ if not pg.DSN:
 from fastapi.testclient import TestClient
 from sqlalchemy import Text, cast, column, delete, func, insert, select, table, update
 
-from evo_agents.hub import kg_build as hub_kg_build
-from evo_agents.hub import kg_push, tables
+from evo_agents.hub import tables
 from evo_agents.hub.blobs import BlobStore, blob_key
 from evo_agents.hub.client import Hub, HubError, Unreachable
 from evo_agents.hub.config import HubConfig
-from evo_agents.hub.kg_build import worker_project
-from evo_agents.hub.kg_graph_rows import MAIN
-from evo_agents.hub.kg_push import Pusher
+from evo_agents.hub.kg.build import build as hub_kg_build
+from evo_agents.hub.kg.build.build import worker_project
+from evo_agents.hub.kg.client import push as kg_push
+from evo_agents.hub.kg.client.push import Pusher
+from evo_agents.hub.kg.store.rows import MAIN
 from evo_agents.hub.server.app import create_app
 from evo_agents.hub.worker import HubContext, connector, queue
 from evo_agents.kg import build as kg_build_module
@@ -681,7 +682,7 @@ def test_committing_a_run_while_blobs_are_missing_is_422(hub, tmp_path):
     )
     (ticket,) = asked["uploads"]
     assert put_presigned(ticket["url"], data) == 200
-    from evo_agents.hub.kg_ingest import knowledge_config
+    from evo_agents.hub.kg.protocol import knowledge_config
 
     hub.as_alice.call("PUT", f"/v1/kg/{PROJECT}/config", knowledge_config(laptop.project()))
     state = hub.as_alice.call(
@@ -786,7 +787,7 @@ def test_deleting_the_worker_cache_and_building_again_gives_the_same_content_has
     shutil.rmtree(hub.worker_dir)
     response = hub.client.post(f"/v1/kg/{PROJECT}/builds", headers=hub.alice)
     assert response.status_code == 202 and response.json()["queued"] is True
-    with caplog.at_level("INFO", logger="evo_agents.hub.kg_build"):
+    with caplog.at_level("INFO", logger="evo_agents.hub.kg.build.build"):
         run_jobs(hub.db, hub.s3, hub.worker_dir)
     second = latest(hub)
     assert second["id"] != first["id"] and second["status"] == "succeeded"
@@ -810,7 +811,7 @@ def test_a_build_with_nothing_new_builds_nothing_and_points_at_the_same_artifact
         patched.setattr(kg_build_module, "run_pipeline", lambda *a, **kw: pytest.fail("built an unchanged corpus"))
         response = hub.client.post(f"/v1/kg/{PROJECT}/builds", headers=hub.alice)
         assert response.status_code == 202 and response.json()["queued"] is True
-        with caplog.at_level("INFO", logger="evo_agents.hub.kg_build"):
+        with caplog.at_level("INFO", logger="evo_agents.hub.kg.build.build"):
             run_jobs(hub.db, hub.s3, hub.worker_dir)
     second = latest(hub)
     assert second["id"] != first["id"] and second["status"] == "succeeded", second
@@ -823,7 +824,7 @@ def test_a_build_with_nothing_new_builds_nothing_and_points_at_the_same_artifact
     laptop.sync("docs", doc("guide", "Edited.", rev="2"), doc("setup", "Install it."))
     assert push(hub, laptop).ok
     caplog.clear()
-    with caplog.at_level("INFO", logger="evo_agents.hub.kg_build"):
+    with caplog.at_level("INFO", logger="evo_agents.hub.kg.build.build"):
         run_jobs(hub.db, hub.s3, hub.worker_dir)
     third = latest(hub)
     assert third["status"] == "succeeded" and third["content_hash"] != first["content_hash"]
@@ -899,7 +900,7 @@ def test_a_failed_build_is_recorded_and_the_worker_goes_on_with_the_next_job(hub
     (log,) = laptop.logs()
     hub.s3.client().delete_object(Bucket=hub.s3.bucket, Key=blob_key(sha(log.read_bytes())))
 
-    with caplog.at_level("INFO", logger="evo_agents.hub.kg_build"):
+    with caplog.at_level("INFO", logger="evo_agents.hub.kg.build.build"):
         run_jobs(hub.db, hub.s3, hub.worker_dir)  # returns: the worker survived both failures
     (beta_build,) = hub.as_alice.call("GET", "/v1/kg/beta/builds")["builds"]
     assert beta_build["status"] == "failed" and beta_build["finished_at"]
@@ -917,7 +918,7 @@ def test_a_failed_build_is_recorded_and_the_worker_goes_on_with_the_next_job(hub
 
 
 def test_the_knowledge_config_must_fit_the_registered_project(hub, tmp_path):
-    from evo_agents.hub.kg_ingest import knowledge_config
+    from evo_agents.hub.kg.protocol import knowledge_config
 
     config = knowledge_config(Machine(tmp_path, "laptop").project())
     path = f"/v1/kg/{PROJECT}/config"
@@ -1065,7 +1066,7 @@ def test_a_forgotten_source_leaves_the_worker_cache_even_while_the_config_declar
 
     response = forget(hub)
     assert response.status_code == 200 and response.json()["declared"] is True
-    with caplog.at_level("INFO", logger="evo_agents.hub.kg_build"):
+    with caplog.at_level("INFO", logger="evo_agents.hub.kg.build.build"):
         run_jobs(hub.db, hub.s3, hub.worker_dir)
         served(hub)
     second = latest(hub)
@@ -1085,7 +1086,7 @@ def test_a_forgotten_source_leaves_the_worker_cache_even_while_the_config_declar
 def test_logs_that_are_not_a_run_of_the_project_are_refused_and_discarded(hub, tmp_path):
     laptop = Machine(tmp_path, "laptop")
     (run_id,) = laptop.sync("docs", doc("guide", "How the app works."))
-    from evo_agents.hub.kg_ingest import knowledge_config
+    from evo_agents.hub.kg.protocol import knowledge_config
 
     hub.as_alice.call("PUT", f"/v1/kg/{PROJECT}/config", knowledge_config(laptop.project()))
     (log,) = laptop.logs()
@@ -1398,7 +1399,7 @@ def recover(hub, data_dir: Path) -> dict:
     """One pass of ``hub.recover_kg_builds``."""
     from evo_agents.hub.db import make_engine, open_pool
     from evo_agents.hub.jobs import JobQueue
-    from evo_agents.hub.kg_build import recover_stalled
+    from evo_agents.hub.kg.build.build import recover_stalled
 
     async def main():
         pool = await open_pool(make_config(hub.db, data_dir, hub.s3))
@@ -1413,7 +1414,7 @@ def recover(hub, data_dir: Path) -> dict:
 
 def test_a_build_whose_worker_died_is_failed_and_queued_again(hub, tmp_path):
     from evo_agents.hub import jobs as hub_jobs
-    from evo_agents.hub.kg_build_queue import STALLED
+    from evo_agents.hub.kg.build.queue import STALLED
 
     periodic = {p.task.name: p for p in queue.periodic_registry.periodic_tasks.values()}
     assert periodic[hub_jobs.RECOVER_KG_BUILDS].cron == "*/5 * * * *"
@@ -1462,7 +1463,7 @@ def test_a_project_whose_builds_keep_killing_their_worker_is_not_queued_again_an
     died the same way, a hundred times in a row. After DIED_IN_A_ROW builds in a row ended so the pass queues none, says
     why on the build and tells the project's admins once; a build queued by hand, or one that succeeds, starts a new
     row."""
-    from evo_agents.hub.kg_build_queue import DIED_IN_A_ROW, HALTED, ORPHANED, STALLED
+    from evo_agents.hub.kg.build.queue import DIED_IN_A_ROW, HALTED, ORPHANED, STALLED
 
     assert DIED_IN_A_ROW == 3
     builds, users = tables.kg_builds, tables.users
@@ -1520,7 +1521,7 @@ def test_a_project_whose_builds_keep_killing_their_worker_is_not_queued_again_an
 def test_builds_their_worker_stopped_cleanly_do_not_count_in_the_row(hub, tmp_path):
     """A deploy stops worker-kg during a long build: ``_stopped`` records STOPPED and queues the next build. Two such
     stops, then one lost machine, are not three builds that killed their worker: the pass queues the next build."""
-    from evo_agents.hub.kg_build import STOPPED
+    from evo_agents.hub.kg.build.build import STOPPED
 
     builds, projects = tables.kg_builds, tables.projects
     ((project_id,),) = query(hub.db, select(projects.c.id).where(projects.c.name == PROJECT))
@@ -1578,7 +1579,7 @@ def test_builds_that_fail_alike_are_not_queued_again_on_a_plugin_change_and_the_
     """A source file holding a NUL failed every build of its project the same way, and each change of a chat or a task
     queued another: a hundred in half a day. After FAILED_IN_A_ROW builds failed alike a plugin's change queues none and
     the admins are told once; a build that fails otherwise, or one a member queues by hand, starts a new row."""
-    from evo_agents.hub.kg_build_queue import FAILED_IN_A_ROW
+    from evo_agents.hub.kg.build.queue import FAILED_IN_A_ROW
 
     assert FAILED_IN_A_ROW == 3
     laptop = Machine(tmp_path, "laptop")
@@ -1648,7 +1649,7 @@ def test_tools_of_a_project_whose_builds_fail_name_the_failed_build_not_a_push(h
 
 
 def test_three_builds_whose_jobs_ended_unrecorded_stop_the_orphaned_pass_too(hub, tmp_path):
-    from evo_agents.hub.kg_build_queue import DIED_IN_A_ROW, HALTED, ORPHANED
+    from evo_agents.hub.kg.build.queue import DIED_IN_A_ROW, HALTED, ORPHANED
 
     builds = tables.kg_builds
     laptop = Machine(tmp_path, "laptop")
@@ -1668,7 +1669,7 @@ def test_a_build_whose_job_ended_without_recording_it_is_failed(hub, tmp_path):
     """A build left running after its job ended failed (or was cancelled, aborted, or pruned) holds no lock, so the
     stalled-job pass never sees it and it said running for days. The pass fails it, and queues a build only when no
     later build of the project took its place."""
-    from evo_agents.hub.kg_build_queue import ORPHANED
+    from evo_agents.hub.kg.build.queue import ORPHANED
 
     builds = tables.kg_builds
     laptop = Machine(tmp_path, "laptop")
@@ -1732,7 +1733,7 @@ def test_a_project_built_before_the_graph_tables_gets_a_build_that_fills_them(hu
 def test_a_graph_row_holding_a_nul_is_stored_with_u_fffd_and_reads_back_equal():
     """jsonb holds no NUL character: a row holding one is written with U+FFFD, and the row read back compares equal to
     the build's, so the next build rewrites nothing."""
-    from evo_agents.hub import kg_graph_rows
+    from evo_agents.hub.kg.store import rows as kg_graph_rows
 
     row = ["c", "repo:src/cost.ts", {"code": "const key = `${tenant}\x00${account}`", "\x00key": 1}]
     text = kg_graph_rows._json(row)
@@ -1760,7 +1761,7 @@ def test_a_source_holding_a_nul_character_builds_its_graph(hub, tmp_path):
 def test_a_build_the_worker_stops_is_recorded_and_queued_again(hub, tmp_path, monkeypatch):
     from evo_agents.hub.db import open_pool
     from evo_agents.hub.jobs import JobQueue
-    from evo_agents.hub.kg_build import STOPPED, run_build
+    from evo_agents.hub.kg.build.build import STOPPED, run_build
 
     laptop = Machine(tmp_path, "laptop")
     laptop.sync("docs", doc("guide", "How the app works."))
@@ -1809,7 +1810,7 @@ def test_a_build_the_worker_stops_is_recorded_and_queued_again(hub, tmp_path, mo
 def test_a_build_whose_entities_step_stopped_at_its_ceiling_queues_the_next(hub, tmp_path, monkeypatch):
     from evo_agents.hub.db import open_pool
     from evo_agents.hub.jobs import JobQueue
-    from evo_agents.hub.kg_build import run_build
+    from evo_agents.hub.kg.build.build import run_build
     from evo_agents.kg.entity_mapping import CEILING
 
     laptop = Machine(tmp_path, "laptop")
@@ -1889,7 +1890,7 @@ def put_plan(hub, body: dict, revision: int | None = None) -> dict:
 
 def test_the_graph_holds_the_plans_at_the_revision_and_label_the_hub_has(hub, tmp_path, monkeypatch):
     from evo_agents.hub import client as hub_client
-    from evo_agents.hub import kg_plans
+    from evo_agents.hub.kg.client import plans as kg_plans
     from evo_agents.hub.mirror import render
 
     steps = [{"id": 1, "title": "One", "what": "do one"}, {"id": 2, "title": "Two", "what": "do two"}]

@@ -1,5 +1,5 @@
 """The answer jobs of a project (plan kg-zip-to-answers, criterion a6): a file of questions asked of its graph by Claude
-Code agents in batches. ``evo_agents.hub.kg_answers`` holds the rules without the database.
+Code agents in batches. ``evo_agents.hub.kg.runs.answers`` holds the rules without the database.
 
 - POST /v1/kg/{project}/answers (``evo-agents hub kg answer --project P --questions FILE``, a writer): keep the file as
   a job, or find the job of the same file (``kg_answers.digest``) and ask again its questions without an agent's reply.

@@ -12,10 +12,10 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub import tables
 from evo_agents.hub.jobs import kg_lock
-from evo_agents.hub.kg_build import procrastinate_jobs
-from evo_agents.hub.kg_graph import BuiltGraph
-from evo_agents.hub.kg_graph_rows import MAIN
-from evo_agents.hub.kg_sources import reads_chats
+from evo_agents.hub.kg.build.build import procrastinate_jobs
+from evo_agents.hub.kg.serve.graph import BuiltGraph
+from evo_agents.hub.kg.sources.plugins import reads_chats
+from evo_agents.hub.kg.store.rows import MAIN
 from evo_agents.hub.server.kg.models.graph import BUILDS_LIMIT, Build, Job
 
 # Runs
@@ -212,7 +212,7 @@ async def queued_jobs(conn: AsyncConnection, project: str) -> list[Job]:
 async def built_graphs(conn: AsyncConnection, project_id: int, limit: int) -> list[BuiltGraph]:
     """The successful builds of a project whose graph the hub's tables hold or held (``graph_kept``), newest first, at
     most ``limit``: what the tools here and the web's graph pages (``evo_agents.hub.server.kg_web``) read from. It
-    lives here rather than in ``evo_agents.hub.kg_graph``, which imports no database library."""
+    lives here rather than in ``evo_agents.hub.kg.serve.graph``, which imports no database library."""
     builds = tables.kg_builds
     query = (
         select(

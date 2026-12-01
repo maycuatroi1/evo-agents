@@ -19,7 +19,7 @@ Jobs (names in ``evo_agents.hub.jobs``), each a class of ``evo_agents.hub.worker
 - ``hub.ping``: waits a few seconds and returns; deferring it shows that a worker takes jobs.
 - ``hub.cleanup_uploads``, hourly: objects under ``uploads/`` and ``blob_uploads`` rows older than STALE_AFTER, the
   archive uploads (``hub kg upload``) untouched for as long, failed and their parts dropped
-  (``evo_agents.hub.kg_upload_prune``), and the attachments no message took within
+  (``evo_agents.hub.kg.build.upload_prune``), and the attachments no message took within
   ``attachments.STALE_AFTER`` (``attachment_prune.remove_stale``).
 - ``hub.expire_seats``, hourly: the org seats past their end date or that of a cohort holding them are ended, audited
   with the hub as actor, and the leases still out of the runs of every person whose primary seat ended are taken back
@@ -31,7 +31,7 @@ Jobs (names in ``evo_agents.hub.jobs``), each a class of ``evo_agents.hub.worker
   when the run queues: the model answers through the hub's gateway with the tools of the hub runtime, bounded in
   rounds and time (``evo_agents.hub.server.hub_runtime``).
 - ``hub.prune_jobs``, daily: finished jobs older than JOB_RETENTION, failed ones included.
-- ``hub.kg_build``: one build of a project's knowledge graph (``evo_agents.hub.kg_build``), deferred by the api
+- ``hub.kg_build``: one build of a project's knowledge graph (``evo_agents.hub.kg.build.build``), deferred by the api
   under the project's kg lock.
 - ``hub.recover_kg_builds``, every 5 minutes: kg builds whose worker stopped sending heartbeats are failed, which
   frees their project's lock, and their projects get a new build; so are builds whose job ended without recording
@@ -39,7 +39,7 @@ Jobs (names in ``evo_agents.hub.jobs``), each a class of ``evo_agents.hub.worker
   ended so gets none, and its admins are told (``kg_build_queue._requeue``). The other jobs of a worker that stopped
   sending heartbeats are failed too (``jobs.fail_stalled``), which frees their locks.
 - ``hub.prune_kg_artifacts``, hourly: the artifacts of each project's graphs beyond its EVO_HUB_KG_KEEP_ARTIFACTS
-  newest leave the bucket (``evo_agents.hub.kg_prune``).
+  newest leave the bucket (``evo_agents.hub.kg.build.prune``).
 - ``hub.recover_runs``, every minute: runs whose worker stopped extending the lease become lost, and the next attempt
   of their step is queued, or fail on their last attempt; runs past their timeout fail; a plan run that waited
   EVO_HUB_DECISION_WAIT_SECONDS (10 minutes by default) for an answer, or waits only for a time or an event of the hub,
@@ -137,7 +137,7 @@ Jobs (names in ``evo_agents.hub.jobs``), each a class of ``evo_agents.hub.worker
   (``evo_agents.hub.server.merge.service.gate``, ``evo_agents.hub.server.merge.service.judge``).
 - ``hub.extract_uploads``, every minute, one pass at a time: each archive uploaded with ``hub kg upload`` read into the
   items of its source, the uploads of the source it replaces released, and a build queued
-  (``evo_agents.hub.kg_upload_extract``).
+  (``evo_agents.hub.kg.build.upload_extract``).
 - ``curator.outcomes``, every 10 minutes: the figures of each change of the Curator merged the charter's outcome_days
   ago counted again, its outcome (keep, revert or unclear) in its proposal's ledger, and a revert proposed when they
   got worse (``evo_agents.hub.server.outcomes``).

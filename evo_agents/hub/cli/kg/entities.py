@@ -1,5 +1,5 @@
 """``evo-agents hub kg entities --project P``: answer, inside a run of P's agent pool, the items P's latest hub build
-left to a machine that has Claude Code (``evo_agents.hub.kg_entity_relay``).
+left to a machine that has Claude Code (``evo_agents.hub.kg.build.entity_relay``).
 
 It reads the requests (GET /v1/kg/P/entities/requests), asks Claude Code for each one on this machine's login
 (``evo_agents.kg.claude_code.answer``: in a run, the lease of the pool's account, asked of the run's socket once when

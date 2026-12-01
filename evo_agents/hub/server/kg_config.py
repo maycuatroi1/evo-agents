@@ -10,7 +10,7 @@ import logging
 
 from fastapi import APIRouter, Request
 
-from evo_agents.hub import kg_upload_sources
+from evo_agents.hub.kg.sources import uploads as kg_upload_sources
 from evo_agents.hub.server.base.models import ProjectName
 from evo_agents.hub.server.blobs import blob_store
 from evo_agents.hub.server.errors import ErrorBody

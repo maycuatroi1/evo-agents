@@ -11,7 +11,9 @@ import pytest
 
 pytest.importorskip("sqlalchemy")
 
-from evo_agents.hub import kg_build, kg_graph, kg_settings
+from evo_agents.hub.kg.build import build as kg_build
+from evo_agents.hub.kg.serve import graph as kg_graph
+from evo_agents.hub.kg.store import settings as kg_settings
 from evo_agents.kg import semantic
 from evo_agents.kg import settings as kg
 

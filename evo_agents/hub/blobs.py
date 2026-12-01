@@ -16,7 +16,7 @@ Keys in the bucket:
   ``evo_agents.hub.server.kg_uploads``), too large for one PUT behind a proxy that caps a request's body. The client
   sends it as an S3 multipart upload, one presigned URL per part of PART_SIZE; the store keeps the parts it has, so a
   client that was cut off asks which ones and sends only the others. A multipart upload not completed after
-  STALE_AFTER is aborted by the cleanup job (``evo_agents.hub.kg_upload_prune``).
+  STALE_AFTER is aborted by the cleanup job (``evo_agents.hub.kg.build.upload_prune``).
 - ``plugin-files/<plugin>/<project>/<name>``: a file a core plugin keeps for a project that enables it, an image
   of at most 10 MiB (``put_file`` of the core plugin API, ``evo_agents.hub.server.core_plugin_api.service.files``).
   The plugin names it and replaces or deletes it; nothing else writes there, and no cleanup job removes it.

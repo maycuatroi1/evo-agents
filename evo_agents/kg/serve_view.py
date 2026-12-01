@@ -1,6 +1,6 @@
 """What a session of the kg_* tools may see: its clearance and audience, the visible set V_o of a build, and the graph
 it reads as that audience (``evo_agents.kg.serve``). A session reads the graph its subclass gives (``_graph``): the
-hub's snapshot of its tables (``evo_agents.hub.kg_graph.HubSession``), or a snapshot of the rows of a build for
+hub's snapshot of its tables (``evo_agents.hub.kg.serve.graph.HubSession``), or a snapshot of the rows of a build for
 the tests and benches (``evo_agents.kg.bench.rows_file.RowsSession``); this one reads none."""
 
 from __future__ import annotations

@@ -14,9 +14,9 @@ if not pg.DSN:
 
 from sqlalchemy import select, update
 
-from evo_agents.hub import kg_entity_maps as maps
 from evo_agents.hub import tables
 from evo_agents.hub.blobs import blob_key
+from evo_agents.hub.kg.build import entity_maps as maps
 from evo_agents.hub.server import kg_run_access, security
 from evo_agents.hub.server.security import RUN, Principal
 from evo_agents.kg import entity_map

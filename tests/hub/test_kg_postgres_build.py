@@ -1,4 +1,4 @@
-"""A build keeps its corpus items and its graph in the hub's tables (``evo_agents.hub.kg_graph_rows``, migration 0248,
+"""A build keeps its corpus items and its graph in the hub's tables (``evo_agents.hub.kg.store.rows``, migration 0248,
 plan kg-centralized-on-hub criterion a3): the graph read back hashes as the build and holds the rows a build in memory
 of the same corpus gives (``evo_agents.kg.build.build_rows``), its snapshot reads, searches and ranks as theirs, a second
 build writes only the rows that changed, a deleted item leaves the corpus, and the readers listening on ``kg_graph``
@@ -21,7 +21,8 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy.pool import NullPool
 
-from evo_agents.hub import kg_graph_rows, tables
+from evo_agents.hub import tables
+from evo_agents.hub.kg.store import rows as kg_graph_rows
 from evo_agents.kg import asked
 from evo_agents.kg.graph_rows import with_asked
 from evo_agents.kg.snapshot import Snapshot, SnapshotView, StoreRows, edge_row, node_row
@@ -51,7 +52,7 @@ def kept(caplog) -> dict:
 
 def build(hub, caplog) -> tuple[dict, dict]:
     caplog.clear()
-    with caplog.at_level("INFO", logger="evo_agents.hub.kg_build"):
+    with caplog.at_level("INFO", logger="evo_agents.hub.kg.build.build"):
         run_jobs(hub.db, hub.s3, hub.worker_dir)
     found = latest(hub)
     assert found["status"] == "succeeded", found

@@ -1,5 +1,5 @@
 """The knowledge graph of a project on the hub that enables the core plugins srs and tasks, as criterion a4 of plan
-srs-tasks-plugins names it: the worker's build reads the plugins' sources (``evo_agents.hub.kg_sources``) beside the
+srs-tasks-plugins names it: the worker's build reads the plugins' sources (``evo_agents.hub.kg.sources.plugins``) beside the
 runs machines push.
 
 Checked here, end to end on the hub: approving a version and creating a task each queue a build, which joins the one
@@ -31,8 +31,9 @@ if not pg.DSN:
 
 from sqlalchemy import func, select
 
-from evo_agents.hub import kg_plans, plugin_calls, plugin_events, tables
-from evo_agents.hub.kg_build import worker_project
+from evo_agents.hub import plugin_calls, plugin_events, tables
+from evo_agents.hub.kg.build.build import worker_project
+from evo_agents.hub.kg.client import plans as kg_plans
 from evo_agents.hub.server import kg
 from evo_agents.hub.server.security import MACHINE, Principal
 from evo_agents.kg.build import verify_rows

@@ -12,7 +12,7 @@ if pg.DSN:  # the world of the Curator's changes, on Postgres alone
     from sqlalchemy import insert, select, update
 
     from evo_agents.hub import tables
-    from evo_agents.hub.kg_graph_rows import MAIN
+    from evo_agents.hub.kg.store.rows import MAIN
     from tests.hub.fake_github import Account
     from tests.hub.live import sql
     from tests.hub.test_credentials_api import OWNER, OWNER_ID, THEIRS

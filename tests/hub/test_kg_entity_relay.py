@@ -1,5 +1,5 @@
 """How a hub build, whose container has no ``claude``, gets entities from a run of the project's agent pool
-(``evo_agents.hub.kg_entity_relay``): the build defers its items as requests, ``evo-agents hub kg entities`` answers
+(``evo_agents.hub.kg.build.entity_relay``): the build defers its items as requests, ``evo-agents hub kg entities`` answers
 them on the run's login and posts them, and the next build reads those answers as the step's inbox. The hub's routes
 are stood in for by a fake hub over the same functions, the blob store by a dict; the database is not needed."""
 
@@ -10,9 +10,9 @@ import pytest
 
 pytest.importorskip("sqlalchemy")
 
-from evo_agents.hub import kg_build
-from evo_agents.hub import kg_entity_relay as relay
 from evo_agents.hub.cli.kg import entities as kg_entities_cli
+from evo_agents.hub.kg.build import build as kg_build
+from evo_agents.hub.kg.build import entity_relay as relay
 from evo_agents.kg import claude_code
 from evo_agents.kg import health as graph_health
 from tests.kg.test_entities_claude_code import API_KEY, OAUTH, fake_claude, mapping  # noqa: F401

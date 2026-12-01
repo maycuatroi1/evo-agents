@@ -1,4 +1,4 @@
-"""The api frees the snapshot a build replaced, whatever read it (``evo_agents.hub.kg_snapshots``). A load freezes the
+"""The api frees the snapshot a build replaced, whatever read it (``evo_agents.hub.kg.serve.snapshots``). A load freezes the
 objects of the requests running meanwhile with the snapshot it makes (``kg_snapshots.uncollected``): a reference cycle
 among them is never collected, and one that holds a snapshot keeps the whole graph. A view of a snapshot that searched
 was such a cycle (view, its ranker, the view): the hub's api grew by a graph at each build until the host ran out of

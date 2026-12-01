@@ -1,12 +1,12 @@
 """A project's named graphs (``evo_agents.hub.server.kg_graphs``): who may change them, and the transaction of each
-read and write with its audit row. ``evo_agents.hub.kg_named_graphs`` keeps their rows."""
+read and write with its audit row. ``evo_agents.hub.kg.store.named_graphs`` keeps their rows."""
 
 from __future__ import annotations
 
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import kg_named_graphs as store
+from evo_agents.hub.kg.store import named_graphs as store
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.kg.models.graphs import NamedGraphCreate, NamedGraphOut, NamedGraphsOut, NamedGraphUpdate

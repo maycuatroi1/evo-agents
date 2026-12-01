@@ -1,5 +1,5 @@
 """The plugin's source of its project's knowledge graph, the contribution ``canvases`` to extension point kg_sources
-(``evo_agents.hub.kg_sources``): every canvas of the project that is not archived, with its claims that are not.
+(``evo_agents.hub.kg.sources.plugins``): every canvas of the project that is not archived, with its claims that are not.
 
 A canvas is the item ``plugin.canvas:canvas:<slug>`` of kind ``doc``, a Document of the graph, with the product's name,
 the canvas's label and the time it or a claim of it last changed. Each cell that holds a claim is a fragment keyed by
@@ -20,7 +20,7 @@ and status stay in its fragment, which keeps the canvas's label. Declared edges,
 - the claim is ``measured_by`` each signal key it links and the key its test card's metric names: a SignalKey node
   ``signalkey:<key>`` the claim's fragment declares with its key alone;
 - the claim ``addresses`` each problem of the project it links (plan problem-oriented-hub, criterion a5): the node
-  ``problem:P-3`` the hub's source of problems declares (``evo_agents.hub.kg_problems``), and the edge is dropped as
+  ``problem:P-3`` the hub's source of problems declares (``evo_agents.hub.kg.sources.problems``), and the edge is dropped as
   dangling while no such node is.
 
 The identifiers are the pattern of a claim's code, so a mention of ``CL-3`` in a chat, a plan or a document links to
@@ -33,7 +33,7 @@ from urllib.parse import quote
 
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub.kg_problems import ADDRESSES, problem_node_id
+from evo_agents.hub.kg.sources.problems import ADDRESSES, problem_node_id
 from evo_agents.hub.plugin_calls import CoreContext
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.canvas.models.content import FEEDBACK
@@ -179,7 +179,7 @@ async def read(conn: AsyncConnection, source: str, project_id: int, project: str
 
 
 async def kg_source(params: dict, context: CoreContext) -> dict:
-    """The contribution ``canvases``: ``params`` names the source and the project (``evo_agents.hub.kg_sources``);
+    """The contribution ``canvases``: ``params`` names the source and the project (``evo_agents.hub.kg.sources.plugins``);
     the hub's config, when the call carries it, gives the public URL its canvases' pages are at."""
     if context.engine is None or context.project_id is None:
         return {"items": [], "identifiers": []}

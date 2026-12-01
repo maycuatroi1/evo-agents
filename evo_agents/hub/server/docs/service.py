@@ -21,7 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub import telegram
 from evo_agents.hub.jobs import JobQueue
-from evo_agents.hub.kg_build import queue_if_configured
+from evo_agents.hub.kg.build.build import queue_if_configured
 from evo_agents.hub.server.docs import repository
 from evo_agents.hub.server.docs.models import (
     DocsDocument,

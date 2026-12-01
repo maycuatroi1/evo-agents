@@ -21,9 +21,9 @@ from typing import Any
 
 from fastapi import APIRouter, Request
 
-from evo_agents.hub import kg_health_eval
-from evo_agents.hub import kg_optimize as model
-from evo_agents.hub.kg_graph import GraphUnavailable, HubSession, reading
+from evo_agents.hub.kg.eval import health as kg_health_eval
+from evo_agents.hub.kg.runs import optimize as model
+from evo_agents.hub.kg.serve.graph import GraphUnavailable, HubSession, reading
 from evo_agents.hub.server.base.models import ProjectName
 from evo_agents.hub.server.errors import ErrorBody
 from evo_agents.hub.server.kg.models.settings import MAX_REASON_CHARS as MAX_REASON_CHARS

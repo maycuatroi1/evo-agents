@@ -10,7 +10,7 @@ from typing import Annotated, Literal
 from fastapi import Path as PathParam
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-from evo_agents.hub.kg_decisions import MAX_REASON_CHARS, MAX_REF_CHARS
+from evo_agents.hub.kg.sources.decisions import MAX_REASON_CHARS, MAX_REF_CHARS
 
 Kind = Literal["deprecate", "merge", "link"]  # kg_decisions.KINDS
 State = Literal["proposed", "active", "rejected", "undone", "orphan"]  # kg_decisions.STATES and ORPHAN

@@ -46,7 +46,7 @@ The comparison with main reads `origin/main`: run `git fetch origin` first, or i
 | --- | --- | --- |
 | `worker-not-hub-server` | nothing `evo_agents.worker` imports reaches `evo_agents.hub.server`, directly or through another module | none |
 | `kg-not-hub-or-worker` | `evo_agents.kg` imports neither `evo_agents.hub` nor `evo_agents.worker` | its CLI: the modules of `kg.cli` (`kg.cli.**`) |
-| `hub-server-from-hub-server` | outside `evo_agents.hub.server`, `evo_agents.hub` does not import it | `hub serve` and `hub openapi` (the app), `kg_prune` (audit), `kg_build` and `deliverer` (the notices' delivery), the jobs of `evo_agents.hub.worker` (18 modules of the server they run) |
+| `hub-server-from-hub-server` | outside `evo_agents.hub.server`, `evo_agents.hub` does not import it | `hub serve` and `hub openapi` (the app), `hub.kg.build.prune` (audit), `hub.kg.build.build` and `deliverer` (the notices' delivery), the jobs of `evo_agents.hub.worker` (18 modules of the server they run) |
 | `plugins-standalone` | `evo_agents.plugins`, the code the hub and the worker share to read, trust and place a plugin, imports neither `cli`, `worker`, `hub`, `kg` nor `harness` | none |
 | `infra-standalone` | `evo_agents.infra`, the git, files and retry code every package shares, imports no other module of evo_agents (standard library only) | none |
 | `hub-api-standalone` | `evo_agents.hub.api`, the gateway every client of the hub shares, imports neither `evo_agents.hub.server`, `evo_agents.hub.cli`, `evo_agents.cli` nor `evo_agents.worker` | none |
@@ -55,7 +55,9 @@ The comparison with main reads `origin/main`: run `git fetch origin` first, or i
 | `tasks-plugin-own-package` | `evo_agents.hub.server.tasks` imports none of the features `canvas`, `srs`, nor `evo_agents.core_plugins.builder`, the worker or the CLI | none |
 | `canvas-plugin-own-package` | `evo_agents.hub.server.canvas` imports none of the features `srs`, `tasks`, nor `evo_agents.core_plugins.builder`, the worker or the CLI | none |
 | `docs-feature-own-package` | `evo_agents.hub.server.docs` imports none of the features `canvas`, `srs`, `tasks`, nor `evo_agents.core_plugins.builder`, the worker or the CLI | none |
-| `kg-ranking-not-eval` | the ranking and the serving of the graph (`kg.search`, `kg.serve*`, `kg.rank`, `kg.tools`, `kg.budget`, `hub.kg_graph`, `hub.kg_web` and the rest the contract lists) import none of its evaluation (`kg.evaluate`, `kg.bench`, `kg.cli.bench`, `kg.cli.rank`, `hub.kg_health_eval`, `hub.server.kg_eval_sets`) | none |
+| `kg-ranking-not-eval` | the ranking and the serving of the graph (`kg.search`, `kg.serve*`, `kg.rank`, `kg.tools`, `kg.budget`, `kg.views`, `hub.kg.serve.graph`, `hub.kg.serve.web` and the rest the contract lists) import none of its evaluation (`kg.evaluate`, `kg.bench`, `kg.cli.bench`, `kg.cli.rank`, `hub.kg.eval.health`, `hub.server.kg_eval_sets`) | none |
+| `hub-kg-client-standalone` | `evo_agents.hub.kg.client`, `evo_agents.hub.kg.eval` and `evo_agents.hub.kg.protocol`, which member machines and workers run without the `hub-server` extra, import neither `hub.kg.store`, `hub.kg.build`, `hub.kg.serve`, `evo_agents.hub.server` nor `sqlalchemy`, directly or through another module | none |
+| `hub-kg-core-layers` | in `evo_agents.hub.kg`, `serve` and `build` (neither importing the other) import `runs` and `sources` (neither importing the other), which import `store`, which imports `protocol`, never the reverse | none |
 | `packages-acyclic` | `cli`, `worker`, `hub`, `kg`, `harness`, `plugins` and `schema` import each other without cycles | the kg CLI, the worker home of the MCP proxy and of the Curator's session command (with its agent input), the CLI contract (5) |
 | `hub-server-not-cli` | `evo_agents.hub.server` does not import `evo_agents.hub.cli`, directly or through another module: a command imports what it shares with the server from a module outside the CLI | none |
 | `hub-runs-layers` | in `evo_agents.hub.server.runs`, `routes` imports `service` and `models`, `service` imports `models`, never the reverse; every module of the package is in one of the three | none |
@@ -267,8 +269,8 @@ server commands (`hub serve`, `worker`, `deliver`, `migrate`, `plugin-host`, `st
 and they need the hub-server extra. `cli/extensions.py` builds one `Group` per plugin of the hub's list, each command a `PluginCommand` over the
 plugin's route. The helpers commands share (`signed_in`, `when`, `call_object`) live in `cli/base.py`, the one copy
 of each. What a command calls but is not a command stays out of it: `hub kg`'s gateways are in
-`evo_agents/hub/kg_routes.py` and `cli/kg/resources.py`, the remote graph session `evo-agents kg` shares with it in
-`evo_agents/hub/kg_remote.py`, and `hub openapi` and `hub contract` call `evo_agents/hub/openapi.py` and
+`evo_agents/hub/kg/client/routes.py` and `cli/kg/resources.py`, the remote graph session `evo-agents kg` shares with it in
+`evo_agents/hub/kg/client/remote.py`, and `hub openapi` and `hub contract` call `evo_agents/hub/openapi.py` and
 `evo_agents/hub/contract.py`. The other parts follow the same layout: `evo_agents/worker/cli/` (`worker step` in
 `step.py`, `worker chat` in `chat.py`), `evo_agents/kg/cli/` and `evo_agents/plugins/cli/` (`plugin test` in
 `conformance.py`), each with its `tree()` in `__init__.py` and its package base in `base.py`. `tree()` in

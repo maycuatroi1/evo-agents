@@ -8,8 +8,8 @@ from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from evo_agents.harness import channel_sink_id, channel_sink_problem
-from evo_agents.hub import kg_semantic
 from evo_agents.hub.access import CHANNEL_KIND, HUB_KIND, ProjectRules
+from evo_agents.hub.kg.store import semantic as kg_semantic
 from evo_agents.hub.server import audit, invites
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.paging import WHOLE, Page

@@ -1,5 +1,5 @@
 """``evo-agents kg serve``: the MCP server over stdio of one project's graph, every tool answered by the hub
-(``evo_agents.kg.serve``, ``evo_agents.hub.kg_remote``)."""
+(``evo_agents.kg.serve``, ``evo_agents.hub.kg.client.remote``)."""
 
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ class KgServe(KgCommand):
     )
 
     def run(self, ctx: KgContext) -> Result:
-        from evo_agents.hub.kg_remote import open_session
+        from evo_agents.hub.kg.client.remote import open_session
         from evo_agents.kg.serve import serve_stdio
 
         args = ctx.args

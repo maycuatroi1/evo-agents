@@ -29,7 +29,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
-from evo_agents.hub.kg_source_state import SourceState
+from evo_agents.hub.kg.store.source_state import SourceState
 from evo_agents.hub.server import blobs, kg
 from evo_agents.hub.server.base.models import ProjectName
 from evo_agents.hub.server.errors import ErrorBody, error_response

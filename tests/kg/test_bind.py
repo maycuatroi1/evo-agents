@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from evo_agents.cli import main
-from evo_agents.hub.kg_remote import RemoteSession, open_session
+from evo_agents.hub.kg.client.remote import RemoteSession, open_session
 from evo_agents.infra import files
 from evo_agents.kg import project as project_module
 from evo_agents.kg import serve

@@ -1,5 +1,5 @@
 """The KG optimize loop (plan kg-retrieval-quality, criterion a7): the gates and the noise of
-``evo_agents.hub.kg_optimize`` without the database, and on Postgres the run a writer asks for (one in flight a
+``evo_agents.hub.kg.runs.optimize`` without the database, and on Postgres the run a writer asks for (one in flight a
 project, a second call answering with it), the night's run that holds the night's review and adds the kg_health lens,
 each phase ``kg_optimize.advance`` moves a run through with a measure the test gives, the numbers a run that made the
 holdout worse hands to the next kg_init run (it undoes nothing, changes no mode), the report the owner gets and the morning brief's line, and the asked weight the next build reads."""
@@ -10,7 +10,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from evo_agents.hub import kg_optimize as model
+from evo_agents.hub.kg.runs import optimize as model
 from tests.hub import pg
 
 # Without the database
@@ -101,7 +101,8 @@ def test_the_report_holds_the_figures_the_decisions_and_the_handover():
 if pg.DSN:
     from sqlalchemy import func, insert, select, update
 
-    from evo_agents.hub import kg_asked, tables
+    from evo_agents.hub import tables
+    from evo_agents.hub.kg.build import asked as kg_asked
     from evo_agents.hub.server import brief, kg_health, kg_optimize, kg_review
     from evo_agents.hub.server.collect import collect, review_prompt
     from tests.hub.live import sql

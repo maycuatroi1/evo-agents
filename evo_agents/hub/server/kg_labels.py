@@ -1,4 +1,4 @@
-"""The labels of the knowledge graph's searches read back (kg_query_labels, ``evo_agents.hub.kg_labels``): only those
+"""The labels of the knowledge graph's searches read back (kg_query_labels, ``evo_agents.hub.kg.store.labels``): only those
 whose label the caller's grant reads through ``sink`` (``ProjectAccess.visible``), the latest first. The retrieval
 evaluation and the Curator read them to learn what agents searched for and which results they opened."""
 

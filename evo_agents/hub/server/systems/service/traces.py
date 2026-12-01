@@ -529,7 +529,7 @@ async def default_graph(conn: AsyncConnection, run_id: int, project_id: int) -> 
     graphs its agent uses in its system (uses_kg), named after the graph when it is one, so that its spans count for
     its kg node, and ``system:<slug>`` for several; None for a run of no system, of another project, with no such edge,
     or when one of them is ``default`` (every source)."""
-    from evo_agents.hub import kg_named_graphs
+    from evo_agents.hub.kg.store import named_graphs as kg_named_graphs
 
     found = await of_run(conn, run_id)
     if found is None or found.system.project_id != project_id:
