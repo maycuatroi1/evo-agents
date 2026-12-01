@@ -427,6 +427,10 @@ Blobs are named by their SHA-256 and never change, so a copy can run while the h
    uploads again.
 5. Keep the old bucket until `/v1/health` reports `r2: ok` and a few downloads work, then delete it.
 
+The files core plugins keep under `plugin-files/` (docs/plugins.md, The core plugin API) are named by the plugin, not
+by their hash, and `migrate` does not copy them: copy that folder with the store's own tool, such as `rclone copy` or
+`aws s3 sync`, after step 4.
+
 ## Two hubs on one machine
 
 Each instance is a compose project of its own (`docker compose -p <name>`, or an app of its own on the platform),

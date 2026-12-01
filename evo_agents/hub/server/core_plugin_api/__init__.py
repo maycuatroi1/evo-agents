@@ -1,4 +1,4 @@
-"""The API of the hub for core plugins, version 1.8: the one module of ``evo_agents.hub`` a core plugin imports
+"""The API of the hub for core plugins, version 1.9: the one module of ``evo_agents.hub`` a core plugin imports
 (``from evo_agents.hub.server import core_plugin_api as hub``), whose ``__all__`` is the whole of it. ``docs/plugins.md``
 (The core plugin API) is the contract; ``tests/plugins/golden/core-plugin-api.json`` holds its surface.
 
@@ -33,6 +33,8 @@ large, a handle it made itself) is a ValueError.
   reads its config in every project that enables it.
 - The probes of its own rules (1.4): ``add_probe`` and ``remove_probe`` keep a weekly probe of a rule the plugin
   renders into a repo's harness files, arm on with the files rendered with the rule and arm off without it.
+- Its files (1.9): ``put_file``, ``list_files``, ``read_file`` and ``delete_file`` keep images for a project in the
+  plugin's own folder of the hub's blob store.
 
 Version 1.1 added ``Caller``, ``linked_channel``, ``unlink_by_login``, ``audit``, ``Clearance.below``, ``NOT_YOURS``
 and ``RESTRICTED_ANSWER``, what the core plugin telegram needed to run on this module alone. Version 1.2 added
@@ -70,10 +72,16 @@ Version 1.8 added ``bridge_guest``: a bridged group's message of a sender who li
 the chat as a guest's, with the name the plugin gives, as context alone (no mention read, no work handed, no notice),
 and ``guest`` as a value of ``author_kind`` of ``ChatMessage`` and ``BridgeMessage``.
 
-Versions. ``require(major, minor)`` passes when this hub serves exactly that version, and raises UnsupportedApi
-naming both otherwise; a plugin calls it in the function its entry point names, so a hub of another version leaves the
-plugin out with that reason. A change that only adds to the surface takes the next minor version, one that removes or
-changes anything the next major version, minor 0; ``python -m evo_agents.hub.server.core_plugin_api surface`` prints
+Version 1.9 added the plugin's files: ``put_file``, ``list_files``, ``read_file`` and ``delete_file`` keep a project's
+PNG, JPEG, WebP and GIF images of at most ``MAX_FILE_BYTES`` (``FILE_TYPES``) in the plugin's own folder of the hub's
+blob store, ``plugin-files/<plugin>/<project>/``, as ``StoredFile`` and ``FileContent``, never in a database; a route
+of the plugin serves them to its page, whose bridge carries a file's bytes both ways (``docs/plugins.md``, Pages).
+
+Versions. ``require(major, minor)`` passes when this hub serves the same major and a minor greater than or equal to
+the one asked, and raises UnsupportedApi naming both otherwise; a plugin calls it in the function its entry point
+names, so a hub of another major, or of an older minor, leaves the plugin out with that reason. A change that only
+adds to the surface takes the next minor version and a plugin written for an older minor keeps running; one that
+removes or changes anything takes the next major version, minor 0; ``python -m evo_agents.hub.server.core_plugin_api surface`` prints
 the surface, ``... version`` the version.
 """
 
@@ -98,6 +106,7 @@ from evo_agents.hub.server.core_plugin_api.models.decision import (
     RunEventText,
     RunFailure,
 )
+from evo_agents.hub.server.core_plugin_api.models.files import FILE_TYPES, MAX_FILE_BYTES, FileContent, StoredFile
 from evo_agents.hub.server.core_plugin_api.models.loop import (
     ClaimCardRef,
     GoalMeasure,
@@ -235,6 +244,7 @@ from evo_agents.hub.server.core_plugin_api.service.decision import (
     read_review_queue,
     read_run_failure,
 )
+from evo_agents.hub.server.core_plugin_api.service.files import delete_file, list_files, put_file, read_file
 from evo_agents.hub.server.core_plugin_api.service.ground import (
     Context,
     audit,
@@ -328,7 +338,7 @@ from evo_agents.hub.server.notifications.models import (
 )
 from evo_agents.hub.server.notifications.service.channels import Channel
 
-API_VERSION: tuple[int, int] = (1, 8)
+API_VERSION: tuple[int, int] = (1, 9)
 
 WebSession = Annotated[Session, Depends(web_session)]
 Caller = Annotated[Session, Depends(caller)]
@@ -336,11 +346,12 @@ HubAdmin = Annotated[Session, Depends(hub_admin)]
 
 
 def require(major: int, minor: int) -> None:
-    """Raise UnsupportedApi naming both versions unless this hub serves exactly API major.minor."""
+    """Raise UnsupportedApi naming both versions unless this hub serves API ``major`` at minor ``minor`` or later."""
     for value in (major, minor):
         if isinstance(value, bool) or not isinstance(value, int):
             raise TypeError("require takes the major and the minor version as integers")
-    if (major, minor) != API_VERSION:
+    served_major, served_minor = API_VERSION
+    if major != served_major or minor > served_minor:
         caller_module = sys._getframe(1).f_globals.get("__name__", "a core plugin")
         served = ".".join(map(str, API_VERSION))
         raise UnsupportedApi(f"{caller_module} needs core plugin API {major}.{minor}; this hub serves {served}")
@@ -388,6 +399,8 @@ __all__ = [
     "DirectChat",
     "EnabledProject",
     "ErrorBody",
+    "FILE_TYPES",
+    "FileContent",
     "GoalMeasure",
     "GoalRef",
     "GrantRef",
@@ -402,6 +415,7 @@ __all__ = [
     "Login",
     "MAX_ANSWER_CHARS",
     "MAX_ASKER_CHARS",
+    "MAX_FILE_BYTES",
     "MAX_PROBE_REF_CHARS",
     "MAX_QUESTION_BYTES",
     "MAX_REF_CHARS",
@@ -440,6 +454,7 @@ __all__ = [
     "SrsItemRef",
     "SrsVersionRef",
     "StepRef",
+    "StoredFile",
     "TaskActivityRef",
     "TaskBlockerRef",
     "TaskDecisionRef",
@@ -483,6 +498,7 @@ __all__ = [
     "chat_history_items",
     "chat_run_of",
     "create_invite",
+    "delete_file",
     "delivered_notification",
     "direct_chat_member",
     "emit_event",
@@ -497,6 +513,7 @@ __all__ = [
     "link_channel",
     "link_code",
     "linked_channel",
+    "list_files",
     "match_users",
     "measure_goals",
     "notify",
@@ -513,12 +530,14 @@ __all__ = [
     "project_configs",
     "push_signal",
     "push_signals",
+    "put_file",
     "queue_kg_build",
     "read_agent_answer",
     "read_agent_types",
     "read_claim_cards",
     "read_claims",
     "read_decisions",
+    "read_file",
     "read_first_runs",
     "read_goals",
     "read_grants",

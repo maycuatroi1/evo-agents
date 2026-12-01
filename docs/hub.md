@@ -5084,6 +5084,9 @@ gets should be limited to that one bucket. Keys:
   above) are never deleted. The `blobs` table says which projects hold
   each.
 - `uploads/<upload_id>` and `uploads/<upload_id>.sealed`: an upload in progress, and the hub's own copy of it.
+- `plugin-files/<plugin>/<project>/<name>`: an image of at most 10 MiB a core plugin keeps for a project that enables
+  it, named by the plugin, which alone replaces or deletes it (`docs/plugins.md`, The core plugin API). No row refers
+  to it, and `hub storage migrate` does not copy it.
 
 An upload takes three calls. The client asks `POST /v1/blobs/uploads` for presigned PUT URLs (valid 15 minutes, for
 the declared size only), PUTs the bytes straight to R2, then calls `POST /v1/blobs/commit`. The hub reads each upload

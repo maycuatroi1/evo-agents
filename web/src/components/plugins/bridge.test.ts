@@ -11,6 +11,7 @@ import {
   type Host,
   KIT,
   MAX_PARAMS_BYTES,
+  MAX_ROUTE_FILE_BYTES,
   MAX_TOAST_CHARS,
   navigateTarget,
   readRequest,
@@ -162,6 +163,27 @@ describe("bridge evo-plugin/1", () => {
     }
     expect((await refusal(ask(page, request("route", { path: "a", body: {} }), []))).code).toBe("invalid_params");
     expect((await refusal(ask(page, request("route", { path: "a", method: "TRACE" }), []))).code).toBe("invalid_params");
+  });
+
+  it("carries a file to the plugin's route as a Blob, which no bound of JSON counts", async () => {
+    const page = host();
+    const bodies: unknown[] = [];
+    page.hub.route = async (call) => {
+      bodies.push(call.body);
+      return { status: 201, body: { name: "receipt.png" } };
+    };
+    const file = new Blob([new Uint8Array(5 * 1024 * 1024)], { type: "image/png" }); // a 5 MB screenshot
+    const params = { method: "POST", path: "receipts", body: file };
+    const read = readRequest({ bridge: BRIDGE, id: 1, method: "route", params });
+    expect(read).toEqual({ id: 1, method: "route", params });
+    expect(await ask(page, read as BridgeRequest, [])).toEqual({ status: 201, body: { name: "receipt.png" } });
+    expect(bodies).toHaveLength(1);
+    expect(bodies[0]).toBe(file);
+    const huge = new Blob([new Uint8Array(MAX_ROUTE_FILE_BYTES + 1)], { type: "image/png" });
+    const over = await refusal(ask(page, request("route", { method: "POST", path: "receipts", body: huge }), []));
+    expect(over.code).toBe("too_large");
+    expect((await refusal(ask(page, request("route", { path: "receipts", body: file }), []))).code).toBe("invalid_params");
+    expect(bodies).toHaveLength(1);
   });
 
   it("sizes the frame within its bounds", async () => {

@@ -1,4 +1,4 @@
-"""northwind-ledger, the sample core plugin of API 1.4 outside evo_agents: a ledger of what a project owes and is
+"""northwind-ledger, the sample core plugin of API 1.9 outside evo_agents: a ledger of what a project owes and is
 owed, written against ``evo_agents.hub.server.core_plugin_api`` alone, as a plugin of another repository would be.
 
 - its tables (``tables``) and its chain of migrations (``migrations``), which ``evo-agents hub migrate`` runs after
@@ -7,14 +7,15 @@ owed, written against ``evo_agents.hub.server.core_plugin_api`` alone, as a plug
 - its routes (``server``) write its own tables with SQLAlchemy Core and reach the hub through the API: a caller's
   access to a project, the hub's reads, an event, a signal, a notice of its own kind, a join link, a build of the
   knowledge graph, a task for its agent type, the configs of all projects and the audit log;
+- its receipts, images a writer uploads, kept in its own folder of the hub's blob store with the API's files (1.9);
 - its page ``ledger`` (``ui/pages/ledger.html``) is framed in the hub's sandbox and talks to it through the bridge
-  evo-plugin/1 with the hub's UI kit: no code of the hub's web;
+  evo-plugin/1 with the hub's UI kit, receipts included, whose bytes the bridge carries: no code of the hub's web;
 - its commands ``evo-agents hub northwind-ledger list|add|remind``, which the CLI reads from the hub.
 """
 
 from evo_agents.hub.server import core_plugin_api as hub
 
-API = (1, 8)  # the version of the API this plugin is written for
+API = (1, 9)  # the version of the API this plugin is written for
 PREFIX = "northwind_ledger_"
 OVERDUE = PREFIX + "overdue"  # its notice kind
 SERVER = "northwind_ledger.server"

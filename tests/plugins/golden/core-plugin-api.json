@@ -1,7 +1,7 @@
 {
   "api_version": [
     1,
-    8
+    9
   ],
   "names": {
     "ANSWER_EVENT": {
@@ -924,6 +924,31 @@
         }
       }
     },
+    "FILE_TYPES": {
+      "kind": "constant",
+      "value": "('image/png', 'image/jpeg', 'image/webp', 'image/gif')"
+    },
+    "FileContent": {
+      "kind": "dataclass",
+      "frozen": true,
+      "fields": [
+        {
+          "name": "name",
+          "annotation": "str",
+          "default": null
+        },
+        {
+          "name": "media_type",
+          "annotation": "str",
+          "default": null
+        },
+        {
+          "name": "data",
+          "annotation": "bytes",
+          "default": null
+        }
+      ]
+    },
     "GoalMeasure": {
       "kind": "dataclass",
       "frozen": true,
@@ -1229,6 +1254,10 @@
     "MAX_ASKER_CHARS": {
       "kind": "constant",
       "value": "200"
+    },
+    "MAX_FILE_BYTES": {
+      "kind": "constant",
+      "value": "10485760"
     },
     "MAX_PROBE_REF_CHARS": {
       "kind": "constant",
@@ -2272,6 +2301,27 @@
         {
           "name": "data",
           "annotation": "Mapping[str, Any]",
+          "default": null
+        }
+      ]
+    },
+    "StoredFile": {
+      "kind": "dataclass",
+      "frozen": true,
+      "fields": [
+        {
+          "name": "name",
+          "annotation": "str",
+          "default": null
+        },
+        {
+          "name": "media_type",
+          "annotation": "str",
+          "default": null
+        },
+        {
+          "name": "size",
+          "annotation": "int",
           "default": null
         }
       ]
@@ -3884,6 +3934,36 @@
       ],
       "returns": "DecisionTaken"
     },
+    "delete_file": {
+      "kind": "async function",
+      "params": [
+        {
+          "name": "source",
+          "kind": "positional_or_keyword",
+          "annotation": "Request | Context",
+          "default": null
+        },
+        {
+          "name": "plugin",
+          "kind": "positional_or_keyword",
+          "annotation": "Plugin",
+          "default": null
+        },
+        {
+          "name": "project",
+          "kind": "positional_or_keyword",
+          "annotation": "str",
+          "default": null
+        },
+        {
+          "name": "name",
+          "kind": "positional_or_keyword",
+          "annotation": "str",
+          "default": null
+        }
+      ],
+      "returns": "bool"
+    },
     "delivered_notification": {
       "kind": "async function",
       "params": [
@@ -4370,6 +4450,36 @@
       ],
       "returns": "LinkedChannel | None"
     },
+    "list_files": {
+      "kind": "async function",
+      "params": [
+        {
+          "name": "source",
+          "kind": "positional_or_keyword",
+          "annotation": "Request | Context",
+          "default": null
+        },
+        {
+          "name": "plugin",
+          "kind": "positional_or_keyword",
+          "annotation": "Plugin",
+          "default": null
+        },
+        {
+          "name": "project",
+          "kind": "positional_or_keyword",
+          "annotation": "str",
+          "default": null
+        },
+        {
+          "name": "prefix",
+          "kind": "keyword_only",
+          "annotation": "str",
+          "default": "''"
+        }
+      ],
+      "returns": "list[StoredFile]"
+    },
     "match_users": {
       "kind": "async function",
       "params": [
@@ -4843,6 +4953,42 @@
       ],
       "returns": "SignalsPushed"
     },
+    "put_file": {
+      "kind": "async function",
+      "params": [
+        {
+          "name": "source",
+          "kind": "positional_or_keyword",
+          "annotation": "Request | Context",
+          "default": null
+        },
+        {
+          "name": "plugin",
+          "kind": "positional_or_keyword",
+          "annotation": "Plugin",
+          "default": null
+        },
+        {
+          "name": "project",
+          "kind": "positional_or_keyword",
+          "annotation": "str",
+          "default": null
+        },
+        {
+          "name": "data",
+          "kind": "positional_or_keyword",
+          "annotation": "bytes",
+          "default": null
+        },
+        {
+          "name": "name",
+          "kind": "keyword_only",
+          "annotation": "str | None",
+          "default": "None"
+        }
+      ],
+      "returns": "StoredFile"
+    },
     "queue_kg_build": {
       "kind": "async function",
       "params": [
@@ -5118,6 +5264,36 @@
         }
       ],
       "returns": "tuple[DecisionRef, ...]"
+    },
+    "read_file": {
+      "kind": "async function",
+      "params": [
+        {
+          "name": "source",
+          "kind": "positional_or_keyword",
+          "annotation": "Request | Context",
+          "default": null
+        },
+        {
+          "name": "plugin",
+          "kind": "positional_or_keyword",
+          "annotation": "Plugin",
+          "default": null
+        },
+        {
+          "name": "project",
+          "kind": "positional_or_keyword",
+          "annotation": "str",
+          "default": null
+        },
+        {
+          "name": "name",
+          "kind": "positional_or_keyword",
+          "annotation": "str",
+          "default": null
+        }
+      ],
+      "returns": "FileContent | None"
     },
     "read_first_runs": {
       "kind": "async function",

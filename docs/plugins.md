@@ -781,22 +781,23 @@ weights of search read them.
 ## The core plugin API
 
 A core plugin from outside evo-agents reaches the hub through one module, `evo_agents.hub.server.core_plugin_api`,
-version 1.8, and imports nothing else of `evo_agents`: `from evo_agents.hub.server import core_plugin_api as hub`. Its
+version 1.9, and imports nothing else of `evo_agents`: `from evo_agents.hub.server import core_plugin_api as hub`. Its
 `__all__` is the whole API, and `tests/plugins/golden/core-plugin-api.json` holds its surface. The sample plugin
 `tests/fixtures/core_plugins/northwind_chat` is a two-way channel built on it alone, which
 `tests/plugins/test_core_plugin_api.py` drives through a fake chat service; `tests/fixtures/core_plugins/northwind_ledger`
-is a plugin of the market built on 1.4 alone, with its tables and chain, a framed page, CLI commands and a notice kind,
-which `tests/plugins/test_core_plugin_ledger.py` and `tests/hub/test_plugin_migrations.py` drive on a live hub.
+is a plugin of the market built on 1.9 alone, with its tables and chain, a framed page that shows and uploads images
+of receipts kept as its files, CLI commands and a notice kind, which `tests/plugins/test_core_plugin_ledger.py` and `tests/hub/test_plugin_migrations.py` drive on a live hub.
 
 The API is no sandbox. A core plugin runs in the api and the job worker, holds the hub's connection and reads every
 variable of their environment: installing one is trusting it (`docs/hub-deployment.md`). The API makes the right code
 easy to write and keeps it working from one release to the next.
 
 **Versions.** `API_VERSION` is `(major, minor)`. A plugin calls `hub.require(major, minor)` in the function its entry
-point names, before it returns its manifest; on a hub that serves any other version it raises `UnsupportedApi`
+point names, before it returns its manifest; on a hub that serves another major, or the same major at a minor below the one asked, it raises `UnsupportedApi`
 ("northwind_chat needs core plugin API 1.8; this hub serves 1.7"), and `core_plugins()` leaves the plugin out with that
 reason, as for a manifest that does not load: no route, channel, job, event or tool of it, and the deliveries waiting
-for its kind of channel fail with the reason. Its data stays. The match is exact: no range, no older major served.
+for its kind of channel fail with the reason. Its data stays. A hub passes a plugin written for an older minor of the major it serves: adding to the surface is a
+new minor, and the plugin keeps running. A newer minor than the hub serves, and any other major, do not pass.
 
 - A change that only adds to the surface (a name, a keyword with a default, a field with a default, an error, a value
   of a `Literal`) takes the next minor version; one that removes or changes anything (a name, a signature, a type, a
@@ -822,6 +823,7 @@ for its kind of channel fail with the reason. Its data stays. The match is exact
 | 1.6 | the pull request of branch `feat/decision-plugin-api` (plan jev-decisions): the manifest key `egress`, label-gated reads of a project's text (`read_run_failure`, `read_review_queue`, `read_corrections`, `read_accepted_rules`), writes as the plugin (`classify_run_failure`, `decide_graph`, `dismiss_review_item`), `EgressSink`, `Cleared` and the result types | the release after the one that carries 1.5 | none yet: a plugin of 1.5 does not load on 1.6 |
 | 1.7 | the pull request of branch `feat/review-queue-rules`: `read_review_queue(..., rules=)` keeps only the items of the review rules named (`evo_agents.kg.review.RULES`, at least one, else ValueError) and `limit` counts after that filter | the release after the one that carries 1.6 | none yet: a plugin of 1.6 does not load on 1.7 |
 | 1.8 | the pull request of branch `feat/bridge-guest-senders`: `bridge_guest` brings a bridged group's message from a sender who linked no account into the chat as a guest, and `author_kind` of `ChatMessage` and `BridgeMessage` may be `guest` | the release after the one that carries 1.7 | none yet: a plugin of 1.7 does not load on 1.8 |
+| 1.9 | the pull request of branch `feat/plugin-file-storage`: a plugin's files in its own folder of the hub's blob store (`put_file`, `list_files`, `read_file`, `delete_file`, `StoredFile`, `FileContent`, `MAX_FILE_BYTES`, `FILE_TYPES`), and the bridge's `route` carries a file both ways; `require` passes a plugin of an older minor of the major | the release after the one that carries 1.8 | none yet: a plugin of 1.0 to 1.8 loads on 1.9 |
 
 **A plugin of the market (1.3).** Each function takes the connection of the caller's transaction and the plugin's
 handle (`plugin(__name__)`), and works only in a project that enables the plugin: another project, or one that does not
@@ -987,6 +989,30 @@ and handle; a bridge of another plugin reads as none (404 where it is refused).
 | `bridge_guest(conn, plugin, bridge_id, body, *, name, external_id, reply_to=None)` (1.8) | a group's message from a sender who linked no account, into the chat as a guest: author kind `guest` with `name` (folded to one line, at most 200 characters; ValueError when blank), `via` the bridge's kind, the chat's default label, in the thread of `reply_to` as for `bridge_send`; no mention, no work for any agent and no notice; once per `external_id`, recorded `in`, out to the chat's other bridges and never back to its group (`docs/chat-bridges.md`). 404 while `chats` is off; 403 when a project does not grant `chats:write` |
 | `bridge_attach(request, member, bridge_id, name, data, media_type=None)` | a file of a group's message stored as the member's attachment, for `bridge_send`; 503 without a blob store |
 | `BRIDGE_EVENT` | `chat.bridge`, the event the bridge's plugin gets (`what`: `message`, `progress` or `reaction`, a reaction with `by_kind` and `by`, who put it or took it off), never for a message that came in by that bridge |
+
+**Its files (1.9).** A plugin keeps images for a project in its own folder of the hub's blob store,
+`plugin-files/<plugin>/<project>/<name>`, never in a database, its own Postgres included: a route of the plugin takes
+an image a member sends from its page and serves it back to the page, whose bridge carries the bytes both ways (section
+Pages, method `route`). Each function takes where the hub is, `source` (the `Request` of the plugin's route, or the
+`Context` the hub gave its job, event or tool), and the plugin's handle, which alone names the folder; the project must
+enable the plugin now, else `Refused` 404 as for its routes. A name is 1 to 200 letters, digits and `._-`, starting
+with a letter or a digit, ending with `.png`, `.jpg`, `.jpeg`, `.webp` or `.gif`: it has no slash, so it reaches no
+other plugin's folder and no other project's. The hub checks no member here: a route of the plugin checks its caller
+with `project_access` first, and every route under `/v1/x/<plugin>/<project>/` answers only a member of the project.
+The blob store is called outside any transaction; 503 when it is not configured or does not answer.
+
+| Name | What it does and refuses |
+| --- | --- |
+| `put_file(source, plugin, project, data, *, name=None)` | keeps `data` as `name`, replacing a file of that name, or, without `name`, as `<its SHA-256>.<extension>` so the same bytes keep one file; gives `StoredFile(name, media_type, size)`. The bytes must be a PNG, JPEG, WebP or GIF image by their first bytes (`FILE_TYPES`, never SVG), else 415 naming the types, of the type the extension of `name` says, else 415, and of at most `MAX_FILE_BYTES` (10 MiB), else 413 naming the limit. A `name` the hub does not take is a ValueError |
+| `list_files(source, plugin, project, *, prefix="")` | the `StoredFile`s of the folder whose names start with `prefix`, by name, each typed by its extension |
+| `read_file(source, plugin, project, name)` | `FileContent(name, media_type, data)`, the file read whole, or None when there is none, as for a name no file can have (one from a URL) |
+| `delete_file(source, plugin, project, name)` | deletes the file; whether there was one |
+
+A route that serves a file answers its bytes with `found.media_type` and `X-Content-Type-Options: nosniff`, as
+northwind-ledger's `receipts/<name>` does; the page reads it through `route` as a Blob and shows it by a `blob:` URL,
+which its CSP allows. A route that takes one reads the request's body no further than `MAX_FILE_BYTES` and one byte
+more, and lets `put_file` refuse it, so the member reads the hub's reason. `evo-agents hub storage migrate` copies the
+blobs under `blobs/sha256/` only: a plugin's files move to another store with a copy of the folder `plugin-files/`.
 
 **A class of channel that does not load** (its import or its `__init__` raises) fails the deliveries of its own kind
 at once, with the reason in `last_error`; the web's and every other kind's go on.
@@ -1540,7 +1566,7 @@ images and fonts from the bundle's `pages/` by relative URL, and may write them 
   | --- | --- | --- | --- |
   | `context` | | | the bridge, project, plugin, page, viewer (`login`, `role`), locale, theme, and the methods open to the page |
   | `resize` | | `height` (CSS px) | the frame's new height, from 240 to 4000 px |
-  | `route` | | `method` (GET by default), `path` below the plugin's routes, `query`, `body` (JSON, 1 MiB) | `{status, body}` of `/v1/x/<id>/<project>/<path>`, the plugin's own route, with the viewer's session (and its CSRF header for a write) |
+  | `route` | | `method` (GET by default), `path` below the plugin's routes, `query`, `body` (JSON, 1 MiB, or a Blob such as the File of an input, 16 MiB, sent as it is with its own type) | `{status, body}` of `/v1/x/<id>/<project>/<path>`, the plugin's own route, with the viewer's session (and its CSRF header for a write); `body` is a Blob of at most 16 MiB when the route answers an image or `application/octet-stream`, which the page shows by `URL.createObjectURL` (`img-src blob:`) |
   | `runs.list` | `runs:read` | `state` (states of runs), `limit` (1 to 50), `offset` | the project's runs, as `GET /v1/projects/{p}/runs` |
   | `runs.get` | `runs:read` | `id` | one run |
   | `plans.list` | `plans:read` | `area` (`active` or `completed`) | the project's plans |
