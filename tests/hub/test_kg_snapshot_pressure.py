@@ -114,13 +114,13 @@ def test_a_load_thread_under_pressure_has_the_loop_drop_a_snapshot(memory):
     async def run():
         co = coordinator(projects=(1, 2))
         co._loop = asyncio.get_running_loop()
-        kg_snapshots.serving, before = co, kg_snapshots.serving
+        SnapshotCoordinator.api, before = co, SnapshotCoordinator.api
         try:
             await asyncio.to_thread(kg_snapshots.tend)
             await asyncio.to_thread(kg_snapshots.tend)  # within PRESS_EVERY of the first: no second look
             await asyncio.sleep(0)
         finally:
-            kg_snapshots.serving = before
+            SnapshotCoordinator.api = before
         return list(co._held)
 
     assert asyncio.run(run()) == [2]
@@ -163,7 +163,7 @@ def test_requests_reading_a_snapshot_at_once_share_one_load_per_build_and_free_t
     head = {"build": 1}
     monkeypatch.setattr(kg_snapshots, "load", load)
     co = SnapshotCoordinator(engine=object())
-    monkeypatch.setattr(kg_snapshots, "serving", co)
+    monkeypatch.setattr(SnapshotCoordinator, "api", co)
 
     async def builds():
         reader, old = None, []

@@ -265,8 +265,9 @@ async def _claim_once(
         if gone is not None and await gone():
             raise ClaimAbandoned(run_id)  # leaving the block rolls the transaction back
     log.info("run claimed", extra={"run_id": run_id, "worker_id": worker_id, "runtime": runtime})
-    if kg_snapshots.serving is not None:  # the run's kg calls find its project's graph loading or held
-        kg_snapshots.serving.claimed(project_id)
+    coordinator = kg_snapshots.SnapshotCoordinator.api
+    if coordinator is not None:  # the run's kg calls find its project's graph loading or held
+        coordinator.claimed(project_id)
     return spec
 
 
