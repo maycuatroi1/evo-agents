@@ -46645,7 +46645,7 @@
             "workers"
           ],
           "summary": "Show Machine",
-          "description": "One machine the caller's listed workers run on, with its workers and its samples over ``range`` in buckets of\n1, 5 or 30 minutes; 404 when none of them runs on it.",
+          "description": "One machine the caller's listed workers run on, with its workers, its samples over ``range`` in buckets of 1, 5\nor 30 minutes and its heartbeat over the last 24 hours; 404 when none of them runs on it, or ``worker`` is not one\nof them.",
           "operationId": "show_machine_v1_machines__key__get",
           "parameters": [
             {
@@ -46677,6 +46677,25 @@
                 "title": "Range"
               },
               "description": "how far back its samples go: 1h, 24h or 7d"
+            },
+            {
+              "name": "worker",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "one of its workers: the heartbeat is that worker's alone (its page)",
+                "title": "Worker"
+              },
+              "description": "one of its workers: the heartbeat is that worker's alone (its page)"
             }
           ],
           "responses": {
@@ -153293,6 +153312,10 @@
               "type": "array",
               "title": "Daemons",
               "description": "the versions its daemons run, with how many workers run each"
+            },
+            "heartbeat": {
+              "$ref": "#/components/schemas/MachineHeartbeat",
+              "description": "its heartbeats over the last 24 hours, whatever the range, from the minutes the hub recorded; of one of its workers when the query names it"
             }
           },
           "type": "object",
@@ -153316,7 +153339,8 @@
             "samples",
             "workers",
             "logins",
-            "daemons"
+            "daemons",
+            "heartbeat"
           ],
           "title": "MachineDetail"
         },
@@ -153355,6 +153379,42 @@
               ],
               "title": "Reserve Gb"
             },
+            "headroom_gb": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Headroom Gb",
+              "description": "over the reserve and this, a machine whose disk was low takes runs again"
+            },
+            "engine_gb": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Engine Gb",
+              "description": "what the container engine (Docker) keeps on its disk"
+            },
+            "engine_unused_gb": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Engine Unused Gb",
+              "description": "of that, what no container uses: what a prune can free"
+            },
             "band": {
               "anyOf": [
                 {
@@ -153370,6 +153430,110 @@
           },
           "type": "object",
           "title": "MachineDisk"
+        },
+        "MachineHeartbeat": {
+          "properties": {
+            "since": {
+              "type": "string",
+              "format": "date-time",
+              "title": "Since",
+              "description": "the start of the first of its minutes"
+            },
+            "until": {
+              "type": "string",
+              "format": "date-time",
+              "title": "Until",
+              "description": "the end of the last: the end of the current minute, which counts once it has a sample"
+            },
+            "received": {
+              "type": "integer",
+              "title": "Received",
+              "description": "its minutes with a heartbeat"
+            },
+            "missed": {
+              "type": "integer",
+              "title": "Missed",
+              "description": "its minutes without one after the first recorded"
+            },
+            "bars": {
+              "items": {
+                "$ref": "#/components/schemas/MachineHeartbeatBar"
+              },
+              "type": "array",
+              "title": "Bars",
+              "description": "96 bars of 15 minutes, oldest first"
+            },
+            "gaps": {
+              "items": {
+                "$ref": "#/components/schemas/MachineHeartbeatGap"
+              },
+              "type": "array",
+              "title": "Gaps",
+              "description": "the newest 20 runs of missed minutes, oldest first"
+            },
+            "gap_count": {
+              "type": "integer",
+              "title": "Gap Count",
+              "description": "how many runs of missed minutes it had in all"
+            }
+          },
+          "type": "object",
+          "required": [
+            "since",
+            "until",
+            "received",
+            "missed",
+            "bars",
+            "gaps",
+            "gap_count"
+          ],
+          "title": "MachineHeartbeat"
+        },
+        "MachineHeartbeatBar": {
+          "properties": {
+            "at": {
+              "type": "string",
+              "format": "date-time",
+              "title": "At",
+              "description": "the start of its 15 minutes"
+            },
+            "received": {
+              "type": "integer",
+              "title": "Received",
+              "description": "its minutes with a heartbeat"
+            },
+            "missed": {
+              "type": "integer",
+              "title": "Missed",
+              "description": "its minutes without one, after the first the hub recorded; the rest are not recorded"
+            }
+          },
+          "type": "object",
+          "required": [
+            "at",
+            "received",
+            "missed"
+          ],
+          "title": "MachineHeartbeatBar"
+        },
+        "MachineHeartbeatGap": {
+          "properties": {
+            "start": {
+              "type": "string",
+              "format": "date-time",
+              "title": "Start"
+            },
+            "minutes": {
+              "type": "integer",
+              "title": "Minutes"
+            }
+          },
+          "type": "object",
+          "required": [
+            "start",
+            "minutes"
+          ],
+          "title": "MachineHeartbeatGap"
         },
         "MachineLoginCount": {
           "properties": {
