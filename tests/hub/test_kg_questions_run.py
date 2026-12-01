@@ -136,6 +136,7 @@ if pg.DSN:
     from evo_agents.hub.server.collect import review_prompt
     from evo_agents.hub.server.kg.routes import questions as server
     from evo_agents.hub.server.kg.service import passes as kg_passes
+    from evo_agents.hub.server.kg.service import questions as service
     from tests.hub.live import sql
     from tests.hub.test_curator import PROJECT, night, set_run  # noqa: F401 (night is a fixture)
     from tests.hub.test_kg_init import INIT, init_row, profile, starter, with_profile
@@ -288,7 +289,7 @@ def test_the_logs_of_the_questions_run_hold_counts_and_ids_never_an_item(review,
     assert review.client.post(url, headers=review.headers["owner"], json={"questions": QUESTIONS}).status_code == 201
     set_run(review.db, init_row(review.db, run_id)["questions_run_id"], state="cancelled", finished_at=func.now())
     advanced(review)
-    records = [r for r in caplog.records if r.name == server.log.name]
+    records = [r for r in caplog.records if r.name in (server.log.name, service.log.name)]
     assert {r.getMessage() for r in records} >= {
         "kg starter questions run queued",
         "kg starter questions refused",
