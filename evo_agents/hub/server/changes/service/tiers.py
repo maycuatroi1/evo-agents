@@ -55,7 +55,7 @@ from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from evo_agents.hub import api_surface, knowledge_diff, replay, tiers
-from evo_agents.hub.kg_graph import GraphUnavailable, Handles, answer
+from evo_agents.hub.kg.serve.graph import GraphUnavailable, Handles, answer
 from evo_agents.hub.server.changes.repository import tiers as store
 from evo_agents.hub.server.forge.models.github import GitHubRefused
 from evo_agents.hub.server.projects import ProjectAccess
@@ -144,7 +144,7 @@ async def impact_as_owner(
     that many seconds makes it None too; its load goes on, for the next read."""
     if not targets or reader.data_dir is None:
         return None
-    from evo_agents.hub import kg_snapshots
+    from evo_agents.hub.kg.serve import snapshots as kg_snapshots
     from evo_agents.hub.server import kg
     from evo_agents.hub.server.kg_health import owner_access, snapshot_of
 

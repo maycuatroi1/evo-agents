@@ -18,7 +18,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
-from evo_agents.hub import kg_questions
+from evo_agents.hub.kg.runs import questions as kg_questions
 
 PHASES = ("uploading", "extracting", "building", "entities", "questions", "curator")
 PHASE_STATES = ("pending", "running", "done", "skipped", "failed")

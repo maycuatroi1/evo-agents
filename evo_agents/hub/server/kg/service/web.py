@@ -8,9 +8,12 @@ import logging
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from evo_agents.hub import kg_branches, kg_named_graphs, kg_pool, kg_snapshots
-from evo_agents.hub.kg_graph import BuiltGraph, GraphUnavailable
-from evo_agents.hub.kg_web import GraphProblem, read
+from evo_agents.hub.kg.serve import pool as kg_pool
+from evo_agents.hub.kg.serve import snapshots as kg_snapshots
+from evo_agents.hub.kg.serve.graph import BuiltGraph, GraphUnavailable
+from evo_agents.hub.kg.serve.web import GraphProblem, read
+from evo_agents.hub.kg.store import branches as kg_branches
+from evo_agents.hub.kg.store import named_graphs as kg_named_graphs
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.kg.models.web import GRAPHS_TRIED, GraphRef
 from evo_agents.hub.server.kg.repository.graph import built_graphs
@@ -42,7 +45,7 @@ def _ref(graph: BuiltGraph, latest: BuiltGraph) -> GraphRef:
 async def read_graph(state, user, project: str, reader, branch: str = ""):
     """``reader(session)`` over the project's latest successful build for ``user``, and that build; (None, None)
     when no build succeeded yet. A ``branch`` reads that draft branch of the graph instead of main
-    (``evo_agents.hub.kg_branches``); 404 for one the project lacks. ``state`` is the app's."""
+    (``evo_agents.hub.kg.store.branches``); 404 for one the project lacks. ``state`` is the app's."""
     held = None
     async with UnitOfWork(state.engine) as conn:
         access = await project_access(conn, user, project)

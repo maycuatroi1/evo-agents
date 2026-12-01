@@ -1,5 +1,5 @@
 """Curation: the decisions writers took on the hub, as the next build applies them at the binding stage and as the
-kg tools then show the graph (``evo_agents.kg.pipeline.curation``, ``evo_agents.hub.kg_decisions``)."""
+kg tools then show the graph (``evo_agents.kg.pipeline.curation``, ``evo_agents.hub.kg.sources.decisions``)."""
 
 from __future__ import annotations
 
@@ -10,8 +10,8 @@ import yaml
 
 pytest.importorskip("sqlalchemy", reason="the hub's source of decisions needs the hub-server extra")
 
-from evo_agents.hub import kg_decisions
-from evo_agents.hub.kg_sources import HUB, checked, keep_sources, knowledge_with
+from evo_agents.hub.kg.sources import decisions as kg_decisions
+from evo_agents.hub.kg.sources.plugins import HUB, checked, keep_sources, knowledge_with
 from evo_agents.kg import clusters
 from evo_agents.kg.graph_model import edge_id
 from evo_agents.kg.pipeline.curation import curation_item

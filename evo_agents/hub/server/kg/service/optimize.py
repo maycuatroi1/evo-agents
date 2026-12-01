@@ -16,11 +16,15 @@ from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import kg_asked, kg_health_eval, kg_semantic, kg_snapshots, runs
-from evo_agents.hub import kg_optimize as model
+from evo_agents.hub import runs
 from evo_agents.hub.jobs import JobQueue
-from evo_agents.hub.kg_build import QueueBusy, queue_build
-from evo_agents.hub.kg_graph import GraphUnavailable, HubSession, reading
+from evo_agents.hub.kg.build import asked as kg_asked
+from evo_agents.hub.kg.build.build import QueueBusy, queue_build
+from evo_agents.hub.kg.eval import health as kg_health_eval
+from evo_agents.hub.kg.runs import optimize as model
+from evo_agents.hub.kg.serve import snapshots as kg_snapshots
+from evo_agents.hub.kg.serve.graph import GraphUnavailable, HubSession, reading
+from evo_agents.hub.kg.store import semantic as kg_semantic
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.kg import built_graphs

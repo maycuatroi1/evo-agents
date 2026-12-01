@@ -1,4 +1,4 @@
-"""What ``evo-agents kg status`` prints of the hub's kg_status (``evo_agents.hub.kg_graph.HubSession``), which counts
+"""What ``evo-agents kg status`` prints of the hub's kg_status (``evo_agents.hub.kg.serve.graph.HubSession``), which counts
 the build in the hub's tables: ``render_brief`` with ``--brief`` and in the SessionStart note, and the lines the hub's
 text gives the code backend of a source (``code_line``), the clusters (``cluster_line``) and the codes defined in two or
 more places (``multiple_lines``). This machine holds no corpus or graph to count.

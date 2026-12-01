@@ -6,7 +6,7 @@ A call goes through its tool in two steps: ``prepare`` reads the arguments as th
 guess, ``refs.arguments``) and applies those every read takes (``branch``, ``deprecated`` and ``graph``) to the
 session's reader; ``run`` answers with the text and the structured result, which the session wraps in its envelope
 (``evo_agents.kg.serve.Session.call``). A session extends the tools by registering more in a copy of the table
-(``ToolTable.with_``): the hub answers kg_status (``evo_agents.hub.kg_graph.HubSession``), and a result the hub
+(``ToolTable.with_``): the hub answers kg_status (``evo_agents.hub.kg.serve.graph.HubSession``), and a result the hub
 computed goes through the envelope as a tool of its own (``Answered``).
 """
 

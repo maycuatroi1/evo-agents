@@ -1,4 +1,4 @@
-"""The api reads a project's graph from an in-RAM snapshot made of the hub's tables (``evo_agents.hub.kg_snapshots``,
+"""The api reads a project's graph from an in-RAM snapshot made of the hub's tables (``evo_agents.hub.kg.serve.snapshots``,
 plan kg-centralized-on-hub criterion a4): it is loaded on first read, a build's notice on ``kg_graph`` swaps in the new
 one while a reader keeps the old one, and each reader sees it through its clearance and audience."""
 
@@ -16,8 +16,9 @@ from tests.hub import pg
 if not pg.DSN:
     pytest.skip(pg.SKIP_REASON, allow_module_level=True)
 
-from evo_agents.hub import kg_graph_rows, kg_snapshots
-from evo_agents.hub.kg_graph_rows import MAIN
+from evo_agents.hub.kg.serve import snapshots as kg_snapshots
+from evo_agents.hub.kg.store import rows as kg_graph_rows
+from evo_agents.hub.kg.store.rows import MAIN
 from evo_agents.kg.snapshot import Snapshot
 from evo_agents.kg.snapshot_search import SnapshotSearch
 from tests.hub.live import add_project
@@ -584,7 +585,7 @@ def test_a_load_logs_how_long_each_phase_took_and_stalled_the_event_loop(hub, tm
     monkeypatch.setattr(kg_snapshots, "_made", blocking)
     caplog.clear()
     try:
-        with caplog.at_level(logging.INFO, logger="evo_agents.hub.kg_snapshots"):
+        with caplog.at_level(logging.INFO, logger="evo_agents.hub.kg.serve.snapshots"):
             asyncio.run(held_on_engine(hub.db, pid))
     finally:
         gc.unfreeze()

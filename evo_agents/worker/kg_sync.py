@@ -20,7 +20,7 @@ the hub took a run of the project since it last looked. A look (``KgSync.look``)
    connector (the harness's working tree, an exec command) is read on members' machines alone, and a git source with
    another ref, with ``path:`` or with no ref is skipped and named so in the report.
 3. syncs each source as ``fetch: true`` says, under the daemon's lock of the checkout, against the state the hub
-   holds of it (GET /v1/worker/kg/{p}/sources/{s}/state, ``evo_agents.hub.kg_hub_sync``): its cursor, the epoch its
+   holds of it (GET /v1/worker/kg/{p}/sources/{s}/state, ``evo_agents.hub.kg.client.sync``): its cursor, the epoch its
    runs take, and the items its complete listing derives deletions from are those of every machine's runs, so a
    source whose newest run, of any machine, read the commit its ref names now is not read again. A run goes to the hub
    as it ends (``worker_routes``, the knowledge config left as the members sent it); the hub builds the graph from it
@@ -49,8 +49,8 @@ import yaml
 
 from evo_agents.hub import runs
 from evo_agents.hub.client import Hub, HubError
-from evo_agents.hub.kg_hub_sync import HubSync, UnreadRuns
-from evo_agents.hub.kg_push import worker_routes
+from evo_agents.hub.kg.client.push import worker_routes
+from evo_agents.hub.kg.client.sync import HubSync, UnreadRuns
 from evo_agents.hub.redact import redact
 from evo_agents.infra.files import JsonFile
 from evo_agents.infra.git import NO_PROMPT, Git, GitError, GitFailed, GitTimeout, GitUnavailable

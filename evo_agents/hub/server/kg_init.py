@@ -3,7 +3,7 @@ knowledge graph from its own data profile, without waiting for a person. A run i
 curator.collect moves it on each minute (``advance``):
 
 - ``queued``: asked for by the first successful build of a project with a knowledge config, by a profile that changed a
-  lot since the last run's (``evo_agents.hub.kg_init_db.on_build``), or by a call (POST /v1/kg/{project}/init,
+  lot since the last run's (``evo_agents.hub.kg.runs.init_db.on_build``), or by a call (POST /v1/kg/{project}/init,
   ``evo-agents hub kg init --project P``; POST /v1/admin/kg-init for every project, an admin's). A project with no eval
   set, or only its commits' set with under 30 questions, first gets a review run with lens kg_questions that writes the
   starter questions, waited for until it ends or for two hours (``evo_agents.hub.server.kg_questions``). The hub measures the
@@ -37,8 +37,9 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from evo_agents.hub import kg_health_eval, kg_snapshots
-from evo_agents.hub.kg_graph import GraphUnavailable, HubSession, reading
+from evo_agents.hub.kg.eval import health as kg_health_eval
+from evo_agents.hub.kg.serve import snapshots as kg_snapshots
+from evo_agents.hub.kg.serve.graph import GraphUnavailable, HubSession, reading
 from evo_agents.hub.server import kg_eval_sets, kg_health, kg_questions
 from evo_agents.hub.server.admin import admin
 from evo_agents.hub.server.base.models import ProjectName

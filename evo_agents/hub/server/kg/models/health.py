@@ -7,7 +7,7 @@ from datetime import datetime, timedelta
 
 from pydantic import BaseModel, Field
 
-from evo_agents.hub import kg_health_eval
+from evo_agents.hub.kg.eval import health as kg_health_eval
 
 NIGHT_SHIFT = "night_shift"
 HEALTH_EVERY = timedelta(hours=6)  # a project's graph is measured again this long after its last measure

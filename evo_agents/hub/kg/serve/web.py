@@ -4,7 +4,7 @@ source kind, edge type and target kind), the commit each source the member can s
 cluster and the compact whole graph (``evo_agents.kg.views.map``), and the review queue
 (``evo_agents.kg.views.review``).
 
-Each read opens the project's latest successful build the way the kg_* tools do (``evo_agents.hub.kg_graph``: the
+Each read opens the project's latest successful build the way the kg_* tools do (``evo_agents.hub.kg.serve.graph``: the
 snapshot of the hub's tables) and answers with the
 code of those tools: kg_search and kg_node of ``evo_agents.kg.serve.Session`` as they are (``Session.answer``), and a
 neighbourhood that walks like kg_context. Every node and edge goes through the session's ``Visibility``
@@ -33,8 +33,8 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import TypeVar
 
-from evo_agents.hub import kg_decisions
-from evo_agents.hub.kg_graph import BuiltGraph, HubSession, Snapshotted, reading
+from evo_agents.hub.kg.serve.graph import BuiltGraph, HubSession, Snapshotted, reading
+from evo_agents.hub.kg.sources import decisions as kg_decisions
 from evo_agents.kg import freshness
 from evo_agents.kg.graph_scope import GraphScope
 from evo_agents.kg.serve_text import NodeText
@@ -197,7 +197,7 @@ class WebSession(HubSession):
 
     def decision_subjects(self, nodes, edges) -> dict:
         """Whether the build holds each node id and (src, rel, dst) edge decisions name, and whether the member sees
-        it (``evo_agents.hub.kg_decisions.subjects``); all hidden for a member who sees nothing of the build."""
+        it (``evo_agents.hub.kg.sources.decisions.subjects``); all hidden for a member who sees nothing of the build."""
         if self.error:
             return {key: kg_decisions.HIDDEN for key in [*nodes, *edges]}
         store = self._visible_store()
@@ -524,7 +524,7 @@ def read(
     snapshot: Snapshotted | None = None,
 ) -> tuple[T, BuiltGraph]:
     """``reader`` over the newest graph of ``project`` that can be read, and that graph, counting the nodes and edges
-    the ceiling's audience holds: the snapshot of the hub's tables (``kg_graph.reading``). Raises GraphUnavailable (``evo_agents.hub.kg_graph``), NotVisible, GraphProblem."""
+    the ceiling's audience holds: the snapshot of the hub's tables (``kg_graph.reading``). Raises GraphUnavailable (``evo_agents.hub.kg.serve.graph``), NotVisible, GraphProblem."""
     with reading(project, snapshot) as (opened, graph):
         session = WebSession(project, policy, ceiling, WEB_SINK, opened, graph, graphs[0])
         return reader(session), session.counted(graph)

@@ -64,7 +64,7 @@ class KgEval(KgCommand):
     )
 
     def run(self, ctx: KgContext) -> Result:
-        from evo_agents.hub.kg_remote import open_session
+        from evo_agents.hub.kg.client.remote import open_session
 
         args = ctx.args
         try:

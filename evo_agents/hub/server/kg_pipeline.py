@@ -1,5 +1,5 @@
 """Where the flow after an archive's upload stands, and the notice once it ends (plan kg-zip-to-answers, step 4).
-``evo_agents.hub.kg_pipeline`` holds the phases without the database; this module reads the rows they come from.
+``evo_agents.hub.kg.runs.pipeline`` holds the phases without the database; this module reads the rows they come from.
 
 - GET /v1/kg/{project}/uploads/{upload_id}/pipeline (``evo-agents hub kg pipeline --project P [--upload ID]``, and
   ``hub kg upload`` as it waits): the flow's state, the phase running or failed, each phase with its state and detail,

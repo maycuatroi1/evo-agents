@@ -1,7 +1,7 @@
 """A project's kg_init runs (``evo_agents.hub.server.kg_init`` says what they do): the phases ``advance`` moves a run
 through, queueing the review run, recording the Curator's decision, and starting and listing the runs. Each phase and
 each request opens its own transactions with UnitOfWork; the queries are ``kg.repository.init``'s and
-``evo_agents.hub.kg_init_db``'s. What reads the graph (the starter measure, the questions run's phase) is handed in by
+``evo_agents.hub.kg.runs.init_db``'s. What reads the graph (the starter measure, the questions run's phase) is handed in by
 the route module."""
 
 from __future__ import annotations
@@ -16,9 +16,12 @@ from sqlalchemy import func, null
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import curator, kg_init, kg_init_db, kg_settings, runs
+from evo_agents.hub import curator, runs
 from evo_agents.hub.jobs import JobQueue
-from evo_agents.hub.kg_build import QueueBusy, queue_build
+from evo_agents.hub.kg.build.build import QueueBusy, queue_build
+from evo_agents.hub.kg.runs import init as kg_init
+from evo_agents.hub.kg.runs import init_db as kg_init_db
+from evo_agents.hub.kg.store import settings as kg_settings
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.kg import built_graphs

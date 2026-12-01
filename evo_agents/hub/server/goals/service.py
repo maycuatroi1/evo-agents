@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from evo_agents.hub import goals
 from evo_agents.hub import opportunities as opportunity_model
 from evo_agents.hub import problems as problem_model
-from evo_agents.hub.kg_build import queue_if_configured
+from evo_agents.hub.kg.build.build import queue_if_configured
 from evo_agents.hub.server import audit, brainstorms
 from evo_agents.hub.server.base.auditor import Auditor
 from evo_agents.hub.server.base.errors import Conflict, NotFound, refuse
@@ -404,7 +404,7 @@ def closing(row, reason: str, note: str | None, if_revision: int | None) -> Proj
 
 async def _graph_changed(scope: Scope, changed: bool) -> None:
     """Queue a build of the project's knowledge graph, which holds the goals that answer a problem
-    (``evo_agents.hub.kg_problems``), once a write changed a goal."""
+    (``evo_agents.hub.kg.sources.problems``), once a write changed a goal."""
     if changed:
         await queue_if_configured(scope.jobs, scope.conn, scope.access.project_id, scope.access.name)
 

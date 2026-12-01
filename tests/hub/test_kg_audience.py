@@ -148,7 +148,7 @@ def install(db, cache: Path, graph: SimpleNamespace) -> None:
     the api reads as its snapshot; ``cache`` is not written."""
     import asyncio
 
-    from evo_agents.hub import kg_graph_rows
+    from evo_agents.hub.kg.store import rows as kg_graph_rows
     from tests.hub.test_kg_postgres_build import make_engine
 
     report, projects = graph.report, tables.projects

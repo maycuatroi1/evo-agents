@@ -1,11 +1,11 @@
 """The KG optimize loop's estimates and gate: clipped IPS over the 5% exploration channel (``evo_agents.kg.rank``) and
-the Pareto choice of a configuration by a paired bootstrap on the holdout (``evo_agents.hub.kg_optimize``)."""
+the Pareto choice of a configuration by a paired bootstrap on the holdout (``evo_agents.hub.kg.runs.optimize``)."""
 
 import random
 
 import pytest
 
-from evo_agents.hub import kg_optimize as opt
+from evo_agents.hub.kg.runs import optimize as opt
 from evo_agents.kg import explore, rank
 
 
@@ -151,7 +151,7 @@ def test_the_loop_keeps_the_weight_without_a_paired_holdout_or_when_nothing_was_
 def test_the_eval_returns_per_question_series_of_a_method_in_question_order():
     from types import SimpleNamespace as NS
 
-    from evo_agents.hub import kg_health_eval
+    from evo_agents.hub.kg.eval import health as kg_health_eval
 
     def outcome(qid, ranks, tokens, ms, skipped=None):
         within = [r for r in ranks if r is not None and r <= 5]

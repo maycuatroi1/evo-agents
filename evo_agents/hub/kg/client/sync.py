@@ -2,7 +2,7 @@
 (plan kg-centralized-on-hub, step 3).
 
 What a sync needs of what the source holds already, it reads from the hub's state of the source (GET
-``{base}/sources/{source}/state``, ``evo_agents.hub.kg_source_state``):
+``{base}/sources/{source}/state``, ``evo_agents.hub.kg.store.source_state``):
 
 - the cursor the run resumes from, and whether the last run was ok, which a git source still at the commit its cursor
   names reads nothing for (``evo_agents.kg.sync.read_already``);
@@ -21,7 +21,7 @@ What a sync needs of what the source holds already, it reads from the hub's stat
 - when the last ok run finished, which ``--due`` reads (``items=false``).
 
 The run's log and blobs go to a spool directory under the project's directory, deleted once the run is pushed or not
-(``evo_agents.hub.kg_push.Pusher.push_log``); a run the hub did not take fails, and the next sync starts again from the
+(``evo_agents.hub.kg.client.push.Pusher.push_log``); a run the hub did not take fails, and the next sync starts again from the
 cursor the hub holds. A source whose label the project's hub sink does not clear is not read at all, since its run
 could not leave the machine. The project's directory keeps the lock of each source and the audit log, nothing else.
 
@@ -42,7 +42,7 @@ from urllib.parse import quote, urlencode
 from evo_agents import filelock
 from evo_agents.hub.api import paths
 from evo_agents.hub.client import Hub, HubError
-from evo_agents.hub.kg_push import Pusher, PushReport, member_routes
+from evo_agents.hub.kg.client.push import Pusher, PushReport, member_routes
 from evo_agents.kg import audit
 from evo_agents.kg.connectors.runner import ConnectorContext, ConnectorError, credential_env
 from evo_agents.kg.corpus import BASE_EPOCH, ItemRecord, LogWriter, next_epoch, to_log_record
@@ -413,7 +413,7 @@ def sync_all_due(hub: Hub, projects: list[tuple[str, Project | Exception]], **kw
     """``kg sync --due --all``: each of ``projects`` (name, the project or why it did not load) that is on the hub and
     takes a run from the caller, in turn; the others come back skipped, saying why. A project that fails gets the error
     on its outcome and does not stop the others; a credential the hub refuses stops them all."""
-    from evo_agents.hub.kg_push import pushable
+    from evo_agents.hub.kg.client.push import pushable
 
     listed = {p["name"]: p for p in hub.call("GET", paths.PROJECTS) or ()}
     outcomes = []

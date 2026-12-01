@@ -1,5 +1,5 @@
 """The runs that map a project's entities to its code (plan kg-entities-to-code, criterion a3);
-``evo_agents.hub.kg_entity_map_run`` holds the rules without the database, ``evo_agents.hub.kg_entity_map_db`` the rows.
+``evo_agents.hub.kg.runs.entity_map`` holds the rules without the database, ``evo_agents.hub.kg.runs.entity_map_db`` the rows.
 
 - ``advance``, each minute in ``curator.collect``: a run still ``queued`` reads the latest graph as the agents' sink of
   the user it is dispatched as reads it (who asked, else the project's first admin), keeps the revision of each item
@@ -27,7 +27,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from evo_agents.hub import kg_entity_map_run as model
+from evo_agents.hub.kg.runs import entity_map as model
 from evo_agents.hub.server import kg_questions
 from evo_agents.hub.server.base.models import ProjectName
 from evo_agents.hub.server.errors import ErrorBody

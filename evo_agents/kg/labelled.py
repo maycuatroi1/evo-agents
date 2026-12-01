@@ -1,6 +1,6 @@
 """The nodes of a snapshot view (``evo_agents.kg.snapshot.SnapshotView``) with their labels and whether the view's
 reader sees them, for a caller that decides with a ceiling of its own what a reader may read (the hub's starter
-questions, ``evo_agents.hub.kg_questions``)."""
+questions, ``evo_agents.hub.kg.runs.questions``)."""
 
 from __future__ import annotations
 

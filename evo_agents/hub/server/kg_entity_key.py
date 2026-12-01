@@ -1,6 +1,6 @@
 """The key of the entities step of a build on the hub (plan kg-zip-to-answers, step 2): a strategy whose ``entities``
 mapping reaches an OpenAI-compatible ``url`` (such as OpenRouter) through an llm-backend sink names the variable of its
-key in ``key_env``; the hub's build (``evo_agents.hub.kg_build.run_build``) opens it here from a member's secret and
+key in ``key_env``; the hub's build (``evo_agents.hub.kg.build.build.run_build``) opens it here from a member's secret and
 hands it to the step in memory (``evo_agents.kg.entities.run``, ``keys``), never through the environment of the worker.
 
 The secret is a live one, not expired, sealed, of a member (never an agent profile's), and either bound to the project

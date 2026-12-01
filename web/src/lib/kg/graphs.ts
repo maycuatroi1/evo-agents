@@ -11,7 +11,7 @@ import type { NamedGraphUpdate } from "./types";
 export const DEFAULT_GRAPH = "default";
 /** What a graph's name may be (`GRAPH_NAME_PATTERN` of `evo_agents.hub.tables_kg`). */
 export const GRAPH_NAME = /^[a-z0-9][a-z0-9._-]{0,62}$/;
-/** The longest description the hub keeps (`MAX_DESCRIPTION_CHARS` of `evo_agents.hub.kg_named_graphs`). */
+/** The longest description the hub keeps (`MAX_DESCRIPTION_CHARS` of `evo_agents.hub.kg.store.named_graphs`). */
 export const MAX_GRAPH_DESCRIPTION = 500;
 
 /** The named graph the URL names, or "" for `default`: a name that is not one reads every source. */

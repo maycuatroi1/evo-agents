@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from evo_agents.cli import main
-from evo_agents.hub.kg_eval import changed_files, plan_questions
+from evo_agents.hub.kg.eval.plans import changed_files, plan_questions
 from evo_agents.kg import evaluate as ev
 from evo_agents.kg.budget import Budget
 from evo_agents.kg.sync import sync_project

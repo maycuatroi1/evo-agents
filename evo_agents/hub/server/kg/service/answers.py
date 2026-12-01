@@ -1,6 +1,6 @@
 """The answer jobs of a project (``evo_agents.hub.server.kg_answers`` has the routes and the plan): who may read, ask,
 reply and stop, the counts of a job, and the pass that moves the running jobs; each route's work in one transaction.
-``evo_agents.hub.kg_answers`` holds the rules without the database."""
+``evo_agents.hub.kg.runs.answers`` holds the rules without the database."""
 
 from __future__ import annotations
 
@@ -13,8 +13,8 @@ from typing import Any
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import kg_answers as model
 from evo_agents.hub import runs
+from evo_agents.hub.kg.runs import answers as model
 from evo_agents.hub.server import audit, run_access_rules
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.kg.models.answers import (

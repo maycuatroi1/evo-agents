@@ -9,8 +9,8 @@ import pytest
 
 pytest.importorskip("sqlalchemy")
 
-from evo_agents.hub import kg_entity_map_run as model
 from evo_agents.hub import review as review_model
+from evo_agents.hub.kg.runs import entity_map as model
 from evo_agents.kg import clusters as kg_clusters
 from tests.hub import pg
 from tests.hub.test_kg_eval_bootstrap import kg_env  # noqa: F401 (a fixture)
@@ -157,7 +157,9 @@ if pg.DSN:
 
     from sqlalchemy import func, select, update
 
-    from evo_agents.hub import kg_entity_map_db, kg_init, tables
+    from evo_agents.hub import tables
+    from evo_agents.hub.kg.runs import entity_map_db as kg_entity_map_db
+    from evo_agents.hub.kg.runs import init as kg_init
     from evo_agents.hub.server import kg_entity_map_run as server
     from evo_agents.hub.server import kg_run_access
     from evo_agents.hub.server.collect import review_prompt

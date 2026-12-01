@@ -8,7 +8,7 @@ from typing import Annotated
 from fastapi import Path as PathParam
 from pydantic import BaseModel, Field
 
-from evo_agents.hub import kg_named_graphs as store
+from evo_agents.hub.kg.store import named_graphs as store
 
 GraphName = Annotated[str, PathParam(min_length=1, max_length=63)]
 SourceId = Annotated[str, Field(min_length=1, max_length=store.MAX_SOURCE_CHARS, pattern=store.SOURCE_PATTERN)]

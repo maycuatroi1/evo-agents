@@ -19,8 +19,8 @@ from pathlib import Path
 
 import pytest
 
-from evo_agents.hub import kg_push
-from evo_agents.hub.kg_hub_sync import HubSync
+from evo_agents.hub.kg.client import push as kg_push
+from evo_agents.hub.kg.client.sync import HubSync
 from evo_agents.kg.project import load_project_at
 from evo_agents.worker import kg_sync
 from evo_agents.worker.kg_sync import KgSync

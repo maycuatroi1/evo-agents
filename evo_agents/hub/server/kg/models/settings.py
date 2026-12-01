@@ -8,7 +8,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from evo_agents.hub import kg_settings as store
+from evo_agents.hub.kg.store import settings as store
 
 MAX_REASON_CHARS = 1000
 MAX_FIGURES_CHARS = store.MAX_FIGURES_CHARS

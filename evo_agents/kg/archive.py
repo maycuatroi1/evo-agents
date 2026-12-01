@@ -1,5 +1,5 @@
 """Reading an uploaded archive (.zip, .tar, .tar.gz, .tgz) entry by entry, safely and in a fixed order: what the hub's
-extraction of an upload (``evo_agents.hub.kg_upload_extract``) turns into the items of its source.
+extraction of an upload (``evo_agents.hub.kg.build.upload_extract``) turns into the items of its source.
 
 ``walk`` yields each regular file as an ``Entry``: its path inside the archive, its size, its modification time and a
 way to read its bytes, one entry at a time. The archive is never unpacked to disk: a zip is read through its central

@@ -1,5 +1,5 @@
 """Draft branches of a project's graph (``evo_agents.hub.server.kg_branches``): who may read and change them, and one
-transaction per request around ``evo_agents.hub.kg_branches``, audited as ``kg.branch`` once a write is done.
+transaction per request around ``evo_agents.hub.kg.store.branches``, audited as ``kg.branch`` once a write is done.
 
 Each function raises ``kg_branches.BranchError`` for a refused operation, which the route answers; nothing it began
 is kept then. The writes take ``may_change``, the check of the named graphs' routes (``kg_graphs.may_change``), from
@@ -11,7 +11,7 @@ from collections.abc import Awaitable, Callable
 
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import kg_branches as store
+from evo_agents.hub.kg.store import branches as store
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.kg.models.branches import BranchesOut, BranchOut, BranchResult

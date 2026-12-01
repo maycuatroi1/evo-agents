@@ -32,7 +32,7 @@ from sqlalchemy import select
 from evo_agents.hub import tables
 from evo_agents.hub.blobs import blob_key
 from evo_agents.hub.client import Hub
-from evo_agents.hub.kg_push import Pusher
+from evo_agents.hub.kg.client.push import Pusher
 from evo_agents.kg.corpus import Corpus
 from evo_agents.kg.scrub import blob_refs, blob_secrets, secrets_in
 from tests.hub.test_kg import (
@@ -329,7 +329,7 @@ def test_the_scan_of_the_graph_tables_reads_its_rows_in_batches_off_the_event_lo
     import asyncio
     import threading
 
-    from evo_agents.hub import kg_graph_rows
+    from evo_agents.hub.kg.store import rows as kg_graph_rows
     from evo_agents.hub.server import kg_scrub
     from evo_agents.kg.snapshot import StoreRows
     from tests.hub.live import add_project

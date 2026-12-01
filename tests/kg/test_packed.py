@@ -8,7 +8,7 @@ import pytest
 
 pytest.importorskip("sqlalchemy", reason="a hub build needs the hub-server extra, evo-ak[hub-server]")
 
-from evo_agents.hub import kg_semantic  # noqa: E402
+from evo_agents.hub.kg.store import semantic as kg_semantic  # noqa: E402
 from evo_agents.kg import build, semantic  # noqa: E402
 from evo_agents.kg.packed import Packed  # noqa: E402
 from evo_agents.kg.snapshot import StoreRows  # noqa: E402

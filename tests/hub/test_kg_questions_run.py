@@ -10,8 +10,8 @@ import pytest
 
 pytest.importorskip("sqlalchemy")
 
-from evo_agents.hub import kg_questions as model
 from evo_agents.hub import review as review_model
+from evo_agents.hub.kg.runs import questions as model
 from tests.hub import pg
 from tests.hub.test_kg_eval_bootstrap import kg_env, project_of  # noqa: F401 (kg_env is a fixture)
 from tests.kg import built
@@ -131,8 +131,8 @@ if pg.DSN:
 
     from sqlalchemy import func, insert, select
 
-    from evo_agents.hub import kg_init as init_model
     from evo_agents.hub import tables
+    from evo_agents.hub.kg.runs import init as init_model
     from evo_agents.hub.server import kg_init
     from evo_agents.hub.server import kg_questions as server
     from evo_agents.hub.server.collect import review_prompt

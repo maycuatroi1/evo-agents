@@ -1,6 +1,6 @@
 """The knowledge graph of a project that enables the core plugin canvas beside srs and tasks, as criterion a7 of plan
 living-lean-canvas names it, built on this machine from what the plugins' sources answer (``evo_agents.core_plugins.
-canvas.kg`` beside the sources of srs and tasks, made into a build's sources by ``evo_agents.hub.kg_sources``).
+canvas.kg`` beside the sources of srs and tasks, made into a build's sources by ``evo_agents.hub.kg.sources.plugins``).
 
 Checked here: a canvas gives a Document with a Section per cell and per claim, and each claim a Claim node with the id
 a mention of its code gets, holding its code alone; the use case a claim links implements it, the signal keys it links
@@ -21,7 +21,7 @@ import yaml
 
 pytest.importorskip("sqlalchemy", reason="the kg source of canvas needs the hub-server extra")
 
-from evo_agents.hub.kg_sources import checked, keep_sources, knowledge_with
+from evo_agents.hub.kg.sources.plugins import checked, keep_sources, knowledge_with
 from evo_agents.hub.server.canvas import kg as canvas_kg
 from evo_agents.hub.server.canvas.models.rows import CanvasRow, ClaimRow
 from evo_agents.kg.project import load_project_at

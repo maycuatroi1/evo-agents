@@ -36,6 +36,6 @@ class BranchOps(BaseModel):
 
 
 class BranchResult(BaseModel):
-    """What a write, the diff or the check returned (``evo_agents.hub.kg_branches``)."""
+    """What a write, the diff or the check returned (``evo_agents.hub.kg.store.branches``)."""
 
     model_config = {"extra": "allow"}

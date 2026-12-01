@@ -1,7 +1,7 @@
 """The retention of built graphs: a project keeps the artifacts of its latest graphs, the others leave the bucket.
 
 A build whose content hash equals that of its project's latest build still holding an artifact points at that
-artifact instead of uploading another (``evo_agents.hub.kg_build``), so a new artifact means a new graph. ``prune``
+artifact instead of uploading another (``evo_agents.hub.kg.build.build``), so a new artifact means a new graph. ``prune``
 keeps, per project, the artifacts of its ``keep`` newest graphs: the distinct artifacts its latest succeeded builds
 point at, one shared by several builds counted once, so the newest, which the api reads, always stays. Every other
 artifact of the project goes, together with any kg-graph blob of the project no build points at. In one transaction
@@ -34,7 +34,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from evo_agents.hub import blob_gc, tables
 from evo_agents.hub.blobs import BlobStore
 from evo_agents.hub.config import DEFAULT_KG_KEEP_ARTIFACTS, MAX_KG_KEEP_ARTIFACTS
-from evo_agents.hub.kg_build import ARTIFACT_KIND
+from evo_agents.hub.kg.build.build import ARTIFACT_KIND
 
 log = logging.getLogger(__name__)
 

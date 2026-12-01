@@ -28,9 +28,10 @@ if not pg.DSN:
 
 from sqlalchemy import select
 
-from evo_agents.hub import jobs, kg_upload_extract, tables
+from evo_agents.hub import jobs, tables
 from evo_agents.hub.blobs import BlobStore, BlobStoreUnavailable, items_key
-from evo_agents.hub.kg_routes import Uploads
+from evo_agents.hub.kg.build import upload_extract as kg_upload_extract
+from evo_agents.hub.kg.client.routes import Uploads
 from evo_agents.hub.worker import HubContext, connector, queue
 from tests.hub.test_kg import (
     PROJECT,
@@ -235,9 +236,9 @@ def test_a_reupload_is_a_new_snapshot_and_releases_the_old_archive(hub, tmp_path
 def test_the_log_of_an_extraction_holds_only_ids_counts_and_reasons(hub, tmp_path, caplog):
     archive = FIXTURE.write(tmp_path / "fixture", seed=7)
     done = upload(hub, archive)
-    with caplog.at_level(logging.DEBUG, logger="evo_agents.hub.kg_upload_extract"):
+    with caplog.at_level(logging.DEBUG, logger="evo_agents.hub.kg.build.upload_extract"):
         assert extract(hub) == {"extracted": 1}
-    records = [r for r in caplog.records if r.name == "evo_agents.hub.kg_upload_extract"]
+    records = [r for r in caplog.records if r.name == "evo_agents.hub.kg.build.upload_extract"]
     assert records
     standard = set(logging.makeLogRecord({}).__dict__) | {"message", "asctime"}
     secrets = [*FIXTURE.files(7), "ferry", "lanterns", FIXTURE.PDF_SENTENCE, FIXTURE.DOCX_SENTENCE, SOURCE]

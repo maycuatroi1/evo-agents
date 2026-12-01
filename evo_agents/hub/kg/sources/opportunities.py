@@ -1,5 +1,5 @@
 """The opportunities of a project in its knowledge graph (plan opportunity-intake, criterion a1): a source the hub reads
-beside the sources of the core plugins and the problems (``evo_agents.hub.kg_sources``), for a project that has at
+beside the sources of the core plugins and the problems (``evo_agents.hub.kg.sources.plugins``), for a project that has at
 least one opportunity.
 
 Its id is SOURCE, in the ``plugin.`` namespace that is the hub's, with an underscore no plugin id holds
@@ -22,7 +22,8 @@ from urllib.parse import quote
 from sqlalchemy import and_, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import kg_problems, opportunities, problems, tables
+from evo_agents.hub import opportunities, problems, tables
+from evo_agents.hub.kg.sources import problems as kg_problems
 from evo_agents.kg.ids import utc_text
 
 SOURCE = "plugin.hub_opportunities"

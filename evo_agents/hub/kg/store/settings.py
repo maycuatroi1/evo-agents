@@ -12,7 +12,8 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import kg_semantic, tables
+from evo_agents.hub import tables
+from evo_agents.hub.kg.store import semantic as kg_semantic
 from evo_agents.kg import semantic
 from evo_agents.kg import settings as kg_settings
 

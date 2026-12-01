@@ -1,5 +1,5 @@
 """What a hub build of a project's graph learns from its searches (``evo_agents.kg.asked``): the project's newest
-MAX_LABELS labels of kg_query_labels (``evo_agents.hub.kg_labels``), each with its sensitivity label read on the
+MAX_LABELS labels of kg_query_labels (``evo_agents.hub.kg.store.labels``), each with its sensitivity label read on the
 project's ladder, and the questions of the holdout split of its latest eval set (kg_eval_sets), whose repeats are left
 out. ``read`` reads them before the build; ``put`` puts the rows they give into the rows of a build."""
 
@@ -11,7 +11,8 @@ from datetime import UTC, datetime
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import kg_sources, tables
+from evo_agents.hub import tables
+from evo_agents.hub.kg.sources import plugins as kg_sources
 from evo_agents.kg import asked, graph_rows
 from evo_agents.kg.evaluate import HOLDOUT, split_of
 from evo_agents.kg.snapshot import StoreRows

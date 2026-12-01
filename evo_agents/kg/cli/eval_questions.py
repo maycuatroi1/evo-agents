@@ -1,5 +1,5 @@
 """``evo-agents kg eval-questions``: print a question set for ``kg eval`` (JSONL), from the done steps of the hub's
-plans (``evo_agents.hub.kg_eval``) or, with ``--from-sessions``, from how agents searched the code in the Claude Code
+plans (``evo_agents.hub.kg.eval.plans``) or, with ``--from-sessions``, from how agents searched the code in the Claude Code
 transcripts of the harness (``evo_agents.kg.eval_sessions``). What it read and left out goes to stderr."""
 
 from __future__ import annotations
@@ -57,7 +57,7 @@ class KgEvalQuestions(KgCommand):
         if ctx.args.from_sessions:
             return self.from_sessions(ctx)
         from evo_agents.hub.client import Hub, HubError, load_credentials
-        from evo_agents.hub.kg_eval import plan_questions
+        from evo_agents.hub.kg.eval.plans import plan_questions
         from evo_agents.kg.project import ProjectError, resolve_project
 
         args = ctx.args

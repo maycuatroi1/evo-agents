@@ -1,5 +1,5 @@
 """Queueing the builds of a project's knowledge graph (job ``hub.kg_build``), and the recovery pass that fails or
-queues again the builds whose worker stopped (``recover_stalled``), out of ``evo_agents.hub.kg_build``, which runs
+queues again the builds whose worker stopped (``recover_stalled``), out of ``evo_agents.hub.kg.build.build``, which runs
 them and imports back the names its callers use.
 
 A project gets at most one build waiting (``queue_build``); a change of a core plugin's data queues one only when
@@ -15,10 +15,11 @@ from sqlalchemy import column, delete, exists, func, insert, or_, select, table,
 from sqlalchemy.dialects.postgresql import ENUM
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import kg_graph_rows, tables
+from evo_agents.hub import tables
+from evo_agents.hub.kg.store import rows as kg_graph_rows
 from evo_agents.hub.jobs import KG_BUILD, JobQueue, kg_lock
 
-log = logging.getLogger("evo_agents.hub.kg_build")  # the logger of the builds, as before the split
+log = logging.getLogger("evo_agents.hub.kg.build.build")  # the logger of the builds, as before the split
 
 
 QUEUE_ATTEMPTS = 5
@@ -123,7 +124,7 @@ async def queue_build(
 async def queue_if_configured(job_queue: JobQueue, conn: AsyncConnection, project_id: int, project: str) -> None:
     """Queue a build of ``project`` in ``conn``'s transaction, joining one that waits, when the project has a knowledge
     config on the hub: what a core plugin calls once the data its kg source gives changed
-    (``evo_agents.hub.kg_sources``). A queue that stays busy is logged, never raised: a build follows the next push."""
+    (``evo_agents.hub.kg.sources.plugins``). A queue that stays busy is logged, never raised: a build follows the next push."""
     configs = tables.kg_configs
     found = await conn.execute(select(configs.c.project_id).where(configs.c.project_id == project_id))
     if found.first() is None:
@@ -448,6 +449,6 @@ async def recover_stalled(context, manager) -> dict:
 
 async def _halted_notice(conn: AsyncConnection, project_id: int, project: str, count: int, **say) -> None:
     """``kg_build.tell_halted``, which the import-linter exception for the notice covers where it lives."""
-    from evo_agents.hub.kg_build import tell_halted  # kg_build imports this module
+    from evo_agents.hub.kg.build.build import tell_halted  # kg_build imports this module
 
     await tell_halted(conn, project_id, project, count, **say)

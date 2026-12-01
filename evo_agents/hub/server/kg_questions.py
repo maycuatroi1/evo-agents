@@ -1,5 +1,5 @@
 """The run that writes a project's starter questions before its kg_init run measures them (plan kg-upload-archive,
-criterion a6); ``evo_agents.hub.kg_questions`` holds the rules without the database.
+criterion a6); ``evo_agents.hub.kg.runs.questions`` holds the rules without the database.
 
 - ``phase``, called by a kg_init run still ``queued`` (``evo_agents.hub.server.kg_init``): when the project needs
   questions (``kg_questions.needs_questions``), count what the agents' sink reads of the latest graph; with a document
@@ -27,9 +27,9 @@ from types import SimpleNamespace
 from fastapi import APIRouter, HTTPException, Request
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from evo_agents.hub import kg_questions as model
-from evo_agents.hub import kg_snapshots
-from evo_agents.hub.kg_graph import GraphUnavailable, reading
+from evo_agents.hub.kg.runs import questions as model
+from evo_agents.hub.kg.serve import snapshots as kg_snapshots
+from evo_agents.hub.kg.serve.graph import GraphUnavailable, reading
 from evo_agents.hub.server import kg_health
 from evo_agents.hub.server.base.models import ProjectName
 from evo_agents.hub.server.errors import ErrorBody

@@ -10,13 +10,13 @@ A branch holds a list of operations, each a JSON object with ``op``:
   the branch holds;
 - ``edge.delete``: the edge ``src``, ``rel``, ``dst``;
 - ``entity_map``: ``entity`` mapped to ``code``, an edge ``implemented_by`` (``rel`` may name another) declared;
-- ``decision``: what a decision of ``evo_agents.hub.kg_decisions`` does to the graph: ``deprecate`` a node (``src``)
+- ``decision``: what a decision of ``evo_agents.hub.kg.sources.decisions`` does to the graph: ``deprecate`` a node (``src``)
   or an edge (``src``, ``rel``, ``dst``), ``merge`` node ``dst`` into ``src`` (its edges move to ``src``, its id becomes
   an alias of it) or ``link`` two nodes (an edge declared).
 
 ``normalize`` checks an operation and gives it in one form; ``apply`` gives the rows of main with the operations
 applied, in order, and a content hash of their own; ``diff`` the structural difference of two such rows; ``touched``
-the nodes and edges an operation reads, which a merge compares with main (``evo_agents.hub.kg_branches``). A node a
+the nodes and edges an operation reads, which a merge compares with main (``evo_agents.hub.kg.store.branches``). A node a
 branch adds is searchable by its name: it gets a full-text row as a build gives one."""
 
 from __future__ import annotations

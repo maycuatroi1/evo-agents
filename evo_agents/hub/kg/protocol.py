@@ -14,7 +14,7 @@ the blobs it refers to, and labels every item the way the build will: the source
 the item's own. Items whose label the hub sink does not clear make the whole run refused. It also keeps what the run
 says of its source (``RunFacts``): how it ended, the lineage and epoch its header names, when it started and ended, and
 the cursor of its last state message, which kg_ingests keeps for the source state a sync reads
-(``evo_agents.hub.kg_source_state``).
+(``evo_agents.hub.kg.store.source_state``).
 
 Standard library and the kg package only: the client uses the config half, the server both.
 """

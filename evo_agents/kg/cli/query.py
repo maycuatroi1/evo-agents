@@ -1,4 +1,4 @@
-"""``evo-agents kg query``: call a kg tool from the shell, as the hub answers it (``evo_agents.hub.kg_remote``)."""
+"""``evo-agents kg query``: call a kg tool from the shell, as the hub answers it (``evo_agents.hub.kg.client.remote``)."""
 
 from __future__ import annotations
 
@@ -54,7 +54,7 @@ class KgQuery(KgCommand):
         parser.set_defaults(query_parser=parser)  # query_tool refuses an unknown tool as this parser's error
 
     def run(self, ctx: KgContext) -> Result:
-        from evo_agents.hub.kg_remote import open_session
+        from evo_agents.hub.kg.client.remote import open_session
 
         args = ctx.args
         query_tool(args)

@@ -7,7 +7,7 @@ A build of project P (job ``hub.kg_build``, under the lock ``kg:P``) runs in the
   ``EVO_KG_HOME=<data dir>/kg/home``, checks a build's content hash by hand.
 - ``home/P/``: P's corpus as ``evo_agents.kg.corpus`` lays it out (log/, blobs/, state.json) and its memo.
 
-The sources of the core plugins the project enables (``evo_agents.hub.kg_sources``) are read from the hub's database
+The sources of the core plugins the project enables (``evo_agents.hub.kg.sources.plugins``) are read from the hub's database
 first: the config written into the cache names them and their identifiers, and their items and cursors in the corpus
 become those they give now, written only when something changed. Each run in ``kg_ingests`` that the corpus does not list yet
 is fetched (its log, checked against its SHA-256), merged with the corpus's own merge, and listed; the merge is
@@ -24,9 +24,9 @@ A build whose corpus state and inputs (the knowledge config, the code, the curso
 was built from builds nothing (``skipped``): it takes those rows, whose content hash is the latest build's. Most pushes
 carry runs that changed nothing, and such a build takes seconds, not minutes.
 
-A build uploads no graph file: the graph's rows go to the hub's tables (``keep_graph``, ``evo_agents.hub.kg_graph_rows``),
+A build uploads no graph file: the graph's rows go to the hub's tables (``keep_graph``, ``evo_agents.hub.kg.store.rows``),
 which the api's snapshots read, and the build row gets the content hash and the counts, its ``artifact_*`` columns
-null. The kg-graph blobs older builds uploaded stay until the retention (``evo_agents.hub.kg_prune``) deletes them. The
+null. The kg-graph blobs older builds uploaded stay until the retention (``evo_agents.hub.kg.build.prune``) deletes them. The
 row is written holding the blob lock shared (``evo_agents.hub.blob_gc``), as the entity requests it holds are blobs.
 
 A build that succeeds also keeps what it covers (``kg_builds.coverage``, ``evo_agents.kg.health.build_coverage``:
@@ -38,7 +38,7 @@ source, replaced by each build), which the measure of the graph's health compare
 An entities step that runs Claude Code calls nothing here, since the container has no ``claude``: the build defers
 the items its memo lacks, keeps their requests as a blob the hub made (kind kg-entity-requests, named in the coverage),
 and reads the answers a run of the project's agent pool posted (kind kg-entity-answers) as the step's inbox
-(``evo_agents.hub.kg_entity_relay``).
+(``evo_agents.hub.kg.build.entity_relay``).
 
 The cache can be deleted at any time: the next build fetches everything again and gets the same content hash.
 """
@@ -62,26 +62,23 @@ from sqlalchemy import BigInteger, Text, cast, delete, func, insert, literal, se
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import (
-    blob_gc,
-    kg_asked,
-    kg_branches,
-    kg_entity_map_db,
-    kg_entity_maps,
-    kg_entity_relay,
-    kg_eval_starter,
-    kg_graph_rows,
-    kg_init_db,
-    kg_semantic,
-    kg_settings,
-    kg_sources,
-    kg_upload_sources,
-    tables,
-)
+from evo_agents.hub import blob_gc, tables
+from evo_agents.hub.kg.build import asked as kg_asked
+from evo_agents.hub.kg.store import branches as kg_branches
+from evo_agents.hub.kg.runs import entity_map_db as kg_entity_map_db
+from evo_agents.hub.kg.build import entity_maps as kg_entity_maps
+from evo_agents.hub.kg.build import entity_relay as kg_entity_relay
+from evo_agents.hub.kg.runs import eval_starter as kg_eval_starter
+from evo_agents.hub.kg.store import rows as kg_graph_rows
+from evo_agents.hub.kg.runs import init_db as kg_init_db
+from evo_agents.hub.kg.store import semantic as kg_semantic
+from evo_agents.hub.kg.store import settings as kg_settings
+from evo_agents.hub.kg.sources import plugins as kg_sources
+from evo_agents.hub.kg.sources import uploads as kg_upload_sources
 from evo_agents.hub.blobs import KIND_LIMITS, PARALLEL, BlobStore, BlobStoreUnavailable, blob_key
 from evo_agents.hub.heap import give_back
 from evo_agents.hub.jobs import JobQueue
-from evo_agents.hub.kg_build_queue import (  # noqa: F401 (where its callers import them, as before)
+from evo_agents.hub.kg.build.queue import (  # noqa: F401 (where its callers import them, as before)
     HALTED_NOTICE,
     JOB_STATUS,
     ORPHANED,
@@ -95,8 +92,8 @@ from evo_agents.hub.kg_build_queue import (  # noqa: F401 (where its callers imp
     queue_if_configured,
     recover_stalled,
 )
-from evo_agents.hub.kg_ingest import ONTOLOGY_FILE, blob_refs
-from evo_agents.hub.kg_source_state import fill_run_facts
+from evo_agents.hub.kg.protocol import ONTOLOGY_FILE, blob_refs
+from evo_agents.hub.kg.store.source_state import fill_run_facts
 from evo_agents.kg import graph_rows, settings
 from evo_agents.kg import health as graph_health
 from evo_agents.kg import strategy as kg_strategy

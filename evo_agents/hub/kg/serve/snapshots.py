@@ -32,8 +32,11 @@ from pathlib import Path
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import db, kg_branch_scope, kg_branches, kg_graph_delta, tables
-from evo_agents.hub.kg_graph_rows import CHANNEL, MAIN, assemble_graph, fetch_graph
+from evo_agents.hub import db, tables
+from evo_agents.hub.kg.store import branch_scope as kg_branch_scope
+from evo_agents.hub.kg.store import branches as kg_branches
+from evo_agents.hub.kg.store import delta as kg_graph_delta
+from evo_agents.hub.kg.store.rows import CHANNEL, MAIN, assemble_graph, fetch_graph
 from evo_agents.kg import pacing as kg_pacing
 from evo_agents.kg import settings as kg_settings
 from evo_agents.kg.pacing import pacing

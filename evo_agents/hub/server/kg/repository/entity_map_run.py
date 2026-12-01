@@ -1,6 +1,6 @@
 """The SQL of the runs that map a project's entities to its code (``evo_agents.hub.server.kg_entity_map_run``): the
 rows of kg_entity_map_runs with their project, the latest build and the state of the review run.
-``evo_agents.hub.kg_entity_map_db`` holds the rows the map's route and the job share."""
+``evo_agents.hub.kg.runs.entity_map_db`` holds the rows the map's route and the job share."""
 
 from __future__ import annotations
 

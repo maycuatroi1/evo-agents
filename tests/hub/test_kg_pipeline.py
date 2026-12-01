@@ -1,5 +1,5 @@
 """The flow after an upload, followed to its end (plan kg-zip-to-answers, step 4, criteria a2 and a5): the phases
-derived from the rows (``evo_agents.hub.kg_pipeline``), GET /v1/kg/{project}/uploads/{id}/pipeline, ``hub kg upload``
+derived from the rows (``evo_agents.hub.kg.runs.pipeline``), GET /v1/kg/{project}/uploads/{id}/pipeline, ``hub kg upload``
 waiting until the graph is ready or a phase failed, ``hub kg pipeline``, and the notice kg_pipeline to the sender and
 the project's admins, once."""
 
@@ -10,11 +10,12 @@ from types import SimpleNamespace
 
 import pytest
 
-from evo_agents.hub import kg_pipeline, kg_routes
 from evo_agents.hub.cli import base as cli_base
 from evo_agents.hub.cli.kg import upload as kg_upload_cli
 from evo_agents.hub.client import HubError
-from evo_agents.hub.kg_routes import Uploads
+from evo_agents.hub.kg.client import routes as kg_routes
+from evo_agents.hub.kg.client.routes import Uploads
+from evo_agents.hub.kg.runs import pipeline as kg_pipeline
 from evo_agents.kg import health as graph_health
 from tests.hub import pg
 
@@ -160,7 +161,8 @@ if pg.DSN:
     from fastapi.testclient import TestClient
     from sqlalchemy import func, insert, select, update
 
-    from evo_agents.hub import kg_build, tables
+    from evo_agents.hub import tables
+    from evo_agents.hub.kg.build import build as kg_build
     from evo_agents.hub.server import kg_pipeline as served
     from evo_agents.hub.server.app import create_app
     from tests.hub import live

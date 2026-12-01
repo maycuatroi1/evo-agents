@@ -1,5 +1,5 @@
 """The rows of the kg_init runs (``kg_init_runs``) and what asks for one after a build: the database half of
-``evo_agents.hub.kg_init``, kept outside the server package because ``evo_agents.hub.kg_build`` calls ``on_build`` as it
+``evo_agents.hub.kg.runs.init``, kept outside the server package because ``evo_agents.hub.kg.build.build`` calls ``on_build`` as it
 records a build. A failure here never fails the build: ``on_build`` runs in a savepoint and logs what it could not do."""
 
 from __future__ import annotations
@@ -11,7 +11,8 @@ from sqlalchemy import func, insert, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import kg_init, tables
+from evo_agents.hub import tables
+from evo_agents.hub.kg.runs import init as kg_init
 from evo_agents.hub.tables_kg import INIT_ACTIVE
 
 log = logging.getLogger(__name__)

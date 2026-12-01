@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
-from evo_agents.hub import kg_decisions
+from evo_agents.hub.kg.sources import decisions as kg_decisions
 
 MAX_TEXT_CHARS = 2000  # a sanitized text of one item: an error, a turn, a summary, a snippet
 MAX_EVENT_TAIL = 20  # the events of a run's log a failure's detail carries, the last ones

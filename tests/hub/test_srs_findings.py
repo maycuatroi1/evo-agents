@@ -29,7 +29,7 @@ if not pg.DSN:
 from sqlalchemy import func, select, update
 
 from evo_agents.hub import tables
-from evo_agents.hub.kg_graph import UnknownRefs
+from evo_agents.hub.kg.serve.graph import UnknownRefs
 from evo_agents.hub.server import kg
 from tests.hub.live import ADMIN, sql
 from tests.hub.test_ba_agent import (  # noqa: F401 (app_key, client, hub, members and srs_core are fixtures)

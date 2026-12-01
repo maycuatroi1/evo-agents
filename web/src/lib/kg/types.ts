@@ -47,7 +47,7 @@ export type NewKgDecision = Schemas["NewKgDecision"];
 export type DecisionKind = KgDecision["kind"];
 export type DecisionState = KgDecision["state"];
 
-/** The neighbourhood's bounds, as the API enforces them (`evo_agents.hub.kg_web`). */
+/** The neighbourhood's bounds, as the API enforces them (`evo_agents.hub.kg.serve.web`). */
 export const MAX_HOPS = 2;
 export const MAX_NODES = 150;
 export type Hops = 1 | 2;

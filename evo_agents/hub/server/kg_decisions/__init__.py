@@ -1,5 +1,5 @@
 """The decisions writers take on a project's knowledge graph, and the proposals agents make, for the hub's web pages,
-``evo-agents hub kg decisions`` and the MCP tool ``kg_propose`` (``evo_agents.hub.kg_decisions``).
+``evo-agents hub kg decisions`` and the MCP tool ``kg_propose`` (``evo_agents.hub.kg.sources.decisions``).
 
 - GET /v1/kg/{project}/decisions?state=: the decisions the member can see, newest first, each with its history (who,
   when, why, the build), its state (proposed, active, rejected, undone, or orphan for an active one whose subject the

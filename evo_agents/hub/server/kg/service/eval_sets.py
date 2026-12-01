@@ -9,7 +9,7 @@ import json
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub.kg_eval_starter import ANSWER_KEYS, QUESTION_KEYS, clean, set_digest
+from evo_agents.hub.kg.runs.eval_starter import ANSWER_KEYS, QUESTION_KEYS, clean, set_digest
 from evo_agents.hub.server import audit, kg_run_access
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.kg.models.eval_sets import EvalSetBody, EvalSetPut, EvalSetView

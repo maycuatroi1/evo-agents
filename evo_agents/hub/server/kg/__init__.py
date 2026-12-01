@@ -3,7 +3,7 @@ api answers the kg_* tools from the latest build.
 
 Pushing (the writer role, and a hub sink in the project's knowledge.yaml; ``evo-agents hub kg push`` does it all):
 
-- PUT /v1/kg/{project}/config (``kg_config``) sends the knowledge config the build reads (``evo_agents.hub.kg_ingest``).
+- PUT /v1/kg/{project}/config (``kg_config``) sends the knowledge config the build reads (``evo_agents.hub.kg.protocol``).
   It must keep the registered ladder, and every source the hub holds runs of, pending ones included, must stay
   cleared by the hub sink.
 - GET /v1/kg/{project}/runs lists the runs the hub has (``ingested``) and those still waiting for blobs.
@@ -19,7 +19,7 @@ Pushing (the writer role, and a hub sink in the project's knowledge.yaml; ``evo-
   idempotent by run id: a run the hub has answers ``ingested`` and writes nothing.
 - POST /v1/kg/{project}/blobs/check returns the hashes of a list that the project does not hold.
 - GET /v1/kg/{project}/sources/{source}/state (writer) is what the hub holds of a source, which ``kg sync`` reads
-  instead of a corpus: its newest runs, cursor, lineage and epoch, and live items (``evo_agents.hub.kg_source_state``).
+  instead of a corpus: its newest runs, cursor, lineage and epoch, and live items (``evo_agents.hub.kg.store.source_state``).
   Step (2) keeps what the log says of its source (``kg_ingest.RunFacts``) with the run.
 - DELETE /v1/kg/{project}/sources/{source} (``evo-agents hub kg forget-source``, ``kg_config``) takes every run of a
   source off the hub. A source the config no longer declares takes the highest label, so PUT config refuses to drop
@@ -28,14 +28,14 @@ Pushing (the writer role, and a hub sink in the project's knowledge.yaml; ``evo-
   ``blobs`` rows of their logs, records the logs nothing else refers to for deletion (the next prune deletes the
   objects), writes an audit row ``kg.forget`` and queues a build. The blobs the runs refer to stay the project's, as
   those of superseded runs do. A source the config still declares comes back with the next push of a machine that
-  holds its runs. The uploads of an uploaded archive's source (``evo_agents.hub.kg_upload_sources``) go too, with
+  holds its runs. The uploads of an uploaded archive's source (``evo_agents.hub.kg.sources.uploads``) go too, with
   their archives and items.
 
 Building: POST /v1/kg/{project}/builds (writer) queues a build; GET /v1/kg/{project}/builds lists the builds, newest
 first, and the jobs of the project still in the queue; GET /v1/kg/{project}/builds/{id} is one build. A build keeps
 its graph in the hub's tables (``graph_kept``) and uploads no file. An older build may still name the graph file it
 uploaded (``artifact_sha256``), or the build whose file it reused (``artifact_reused_from``), until the retention
-deletes it (``artifact_pruned_at``, ``evo_agents.hub.kg_prune``). A build job
+deletes it (``artifact_pruned_at``, ``evo_agents.hub.kg.build.prune``). A build job
 holds the lock and the queueing lock ``kg:<project>``, so one runs at a time and at most one waits; queueing while one
 waits returns the waiting build. The waiting job's row is locked until the queueing transaction commits, and the
 worker takes jobs with SKIP LOCKED, so a build that is already queued always sees the run that asked for it. A build
@@ -43,7 +43,7 @@ of a project whose graph holds its group chats (``kg_sources.reads_chats``) show
 totals count messages most members may not read, and kg_status and the web's graph pages count what each reader sees.
 
 Reading: POST /v1/kg/{project}/tools/{tool} {arguments, sink} answers one of the seven kg_* tools of ``kg serve`` for a
-member, from the latest successful build whose graph the hub's tables hold (``evo_agents.hub.kg_graph``), with the hub's read rule:
+member, from the latest successful build whose graph the hub's tables hold (``evo_agents.hub.kg.serve.graph``), with the hub's read rule:
 the meet of the member's grant and the sink's clearance, holding the audience the database gives the member at this
 call (``evo_agents.hub.server.kg_audience``). The sink defaults to Claude Code's; ``cli``, when the project
 declares no such sink, reads through the hub sink, as the local ``cli`` sink reads everything on the machine. The answer
@@ -76,9 +76,9 @@ from fastapi import Path as PathParam
 from fastapi.responses import JSONResponse
 
 from evo_agents.hub.blobs import BlobStore, BlobStoreUnavailable, Upload, blob_key, sealed_key
-from evo_agents.hub.kg_graph import TOOL_NAMES
-from evo_agents.hub.kg_ingest import LogProblem, RunLog, read_run_log, refusal
-from evo_agents.hub.kg_source_state import SourceState
+from evo_agents.hub.kg.protocol import LogProblem, RunLog, read_run_log, refusal
+from evo_agents.hub.kg.serve.graph import TOOL_NAMES
+from evo_agents.hub.kg.store.source_state import SourceState
 from evo_agents.hub.server import kg_run_access
 from evo_agents.hub.server.base.models import ProjectName
 from evo_agents.hub.server.blobs import Mismatch, blob_store, commit_uploads

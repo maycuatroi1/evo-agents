@@ -1,5 +1,5 @@
 """The feature's source of its project's knowledge graph, the contribution ``documents`` to extension point kg_sources
-(``evo_agents.hub.kg_sources``): the latest version of each document of the project.
+(``evo_agents.hub.kg.sources.plugins``): the latest version of each document of the project.
 
 A document is the item ``plugin.docs:document:<slug>`` of kind ``doc``, a Document of the graph: the title of its
 latest version, its Markdown body as the item's text (an HTML page's text as ``page_text`` reads it, the markup and
@@ -98,7 +98,7 @@ async def read(conn: AsyncConnection, source: str, project_id: int, project: str
 
 
 async def kg_source(params: dict, context: CoreContext) -> dict:
-    """The contribution ``documents``: ``params`` names the source and the project (``evo_agents.hub.kg_sources``);
+    """The contribution ``documents``: ``params`` names the source and the project (``evo_agents.hub.kg.sources.plugins``);
     the hub's config, when the call carries it, gives the public URL its documents' pages are at."""
     if context.engine is None or context.project_id is None:
         return {"items": [], "identifiers": []}

@@ -9,7 +9,7 @@ from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub import opportunities, problems
-from evo_agents.hub.kg_build import queue_if_configured
+from evo_agents.hub.kg.build.build import queue_if_configured
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.base.auditor import Auditor
 from evo_agents.hub.server.base.errors import Conflict, NotFound, refuse
@@ -319,7 +319,7 @@ def closing(
 
 
 async def _graph_changed(scope: Scope, changed: bool) -> None:
-    """Queue a build of the project's knowledge graph, which holds its opportunities (``evo_agents.hub.kg_opportunities``),
+    """Queue a build of the project's knowledge graph, which holds its opportunities (``evo_agents.hub.kg.sources.opportunities``),
     once a write changed one."""
     if changed:
         await queue_if_configured(scope.jobs, scope.conn, scope.access.project_id, scope.access.name)

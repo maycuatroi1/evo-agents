@@ -13,7 +13,7 @@ not signed in, still reads its graph.
 ``hub_status`` asks the hub for kg_status of a project, which ``kg status`` and the SessionStart hook print.
 
 ``local_projects`` and ``push`` are what ``hub kg push`` and ``kg sync --all`` send from: the project of ``--project``,
-or every project of projects.json (``evo_agents.hub.kg_push``). Standard library only.
+or every project of projects.json (``evo_agents.hub.kg.client.push``). Standard library only.
 """
 
 from __future__ import annotations
@@ -23,7 +23,7 @@ from typing import TYPE_CHECKING
 
 from evo_agents.hub.api import route
 from evo_agents.hub.client import Hub, HubError
-from evo_agents.hub.kg_push import PushReport, push_all, push_project
+from evo_agents.hub.kg.client.push import PushReport, push_all, push_project
 
 if TYPE_CHECKING:
     from evo_agents.kg.project import Project

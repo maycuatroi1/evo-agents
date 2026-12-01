@@ -17,7 +17,7 @@ tables come from a chain of migrations, never from the plugin at run time: the p
 hub's chain), or, for the tables of crm, pm and marketing, the hub's older chain. A core plugin's kinds of notification
 (``notice_kinds``) start with its table prefix too. Only a core plugin contributes a
 source of a project's knowledge graph (``kg_sources``), at most one, which the hub reads in its own process when it
-builds the graph of a project that enables the plugin (``evo_agents.hub.kg_sources``).
+builds the graph of a project that enables the plugin (``evo_agents.hub.kg.sources.plugins``).
 
 A page (``pages``) of an isolated plugin names its HTML file in the bundle under ``pages/`` (``entry``), which the web
 shows in a sandboxed iframe. A core plugin's page names one too when the plugin has ``ui`` (``module:directory``, the

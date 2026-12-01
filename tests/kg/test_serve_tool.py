@@ -2,7 +2,7 @@
 
 import pytest
 
-from evo_agents.hub.kg_graph import HubSession, HubStatus
+from evo_agents.hub.kg.serve.graph import HubSession, HubStatus
 from evo_agents.kg.budget import Budget
 from evo_agents.kg.serve import KgStatus, Session
 from evo_agents.kg.serve_tool import Answered, ToolTable

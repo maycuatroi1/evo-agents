@@ -17,8 +17,10 @@ from typing import Any
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import cache, kg_graph_rows, kg_settings, plugin_calls, tables
-from evo_agents.hub.kg_graph import BuiltGraph
+from evo_agents.hub import cache, plugin_calls, tables
+from evo_agents.hub.kg.serve.graph import BuiltGraph
+from evo_agents.hub.kg.store import rows as kg_graph_rows
+from evo_agents.hub.kg.store import settings as kg_settings
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.kg.repository.graph import built_graphs
 from evo_agents.hub.server.kg_audience import reader_audience

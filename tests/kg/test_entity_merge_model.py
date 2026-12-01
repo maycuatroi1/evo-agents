@@ -11,7 +11,7 @@ import yaml
 
 pytest.importorskip("sqlalchemy", reason="the entity relay needs the hub-server extra, evo-ak[hub-server]")
 
-from evo_agents.hub import kg_entity_relay
+from evo_agents.hub.kg.build import entity_relay as kg_entity_relay
 from evo_agents.kg import claude_code, entities, strategy
 from evo_agents.kg import entity_links as links
 from evo_agents.kg import entity_merge as merge

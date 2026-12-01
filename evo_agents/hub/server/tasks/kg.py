@@ -1,5 +1,5 @@
 """The plugin's source of its project's knowledge graph, the contribution ``backlog`` to extension point kg_sources
-(``evo_agents.hub.kg_sources``): every task of the project.
+(``evo_agents.hub.kg.sources.plugins``): every task of the project.
 
 A task is the item ``plugin.tasks:ticket:<T-42>`` of kind ``ticket``, a Ticket node: its number and title, its
 description as its text (whose mentions of codes, plans and files the link stage links as in any document), its label,
@@ -20,7 +20,7 @@ from evo_agents.hub.server.tasks.service.backlog import read
 
 
 async def kg_source(params: dict, context: CoreContext) -> dict:
-    """The contribution ``backlog``: ``params`` names the source and the project (``evo_agents.hub.kg_sources``)."""
+    """The contribution ``backlog``: ``params`` names the source and the project (``evo_agents.hub.kg.sources.plugins``)."""
     if context.engine is None or context.project_id is None:
         return {"items": [], "identifiers": []}
     async with UnitOfWork(context.engine) as conn:

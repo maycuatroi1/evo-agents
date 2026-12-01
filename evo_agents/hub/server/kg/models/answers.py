@@ -7,7 +7,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
-from evo_agents.hub import kg_answers as model
+from evo_agents.hub.kg.runs import answers as model
 from evo_agents.hub.server.errors import ErrorBody
 
 MAX_LISTED = 50

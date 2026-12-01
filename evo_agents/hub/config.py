@@ -22,7 +22,7 @@ from the endpoint's host name, and without one there it is a ConfigError naming 
 ConfigErrors too when set without the four.
 EVO_HUB_BLOB_CONCURRENCY caps the uploads one process checks and copies in the store at once, every commit together
 (``evo_agents.hub.blobs``). EVO_HUB_KG_KEEP_ARTIFACTS is how many of each project's newest built graphs keep their
-artifact in the bucket (``evo_agents.hub.kg_prune``); at least 1, since the api reads the newest.
+artifact in the bucket (``evo_agents.hub.kg.build.prune``); at least 1, since the api reads the newest.
 EVO_HUB_KG_UPLOAD_MAX_BYTES is the largest archive a writer may upload as a source of a project's graph (``hub kg
 upload``, ``evo_agents.hub.server.kg_uploads``): 20 GiB by default, at most MAX_KG_UPLOAD_MAX_BYTES, which the parts of
 one multipart upload can carry.
@@ -164,7 +164,7 @@ from evo_agents.plugins.signing import PUBLISHER_ID, Publisher, parse_publishers
 # The blob store's bound (evo_agents.hub.blobs takes it from here: that module needs boto3, this one only the stdlib).
 DEFAULT_BLOB_CONCURRENCY = 32
 MAX_BLOB_CONCURRENCY = 256
-# The retention of built graphs (evo_agents.hub.kg_prune): the artifacts of each project's newest graphs that stay.
+# The retention of built graphs (evo_agents.hub.kg.build.prune): the artifacts of each project's newest graphs that stay.
 DEFAULT_KG_KEEP_ARTIFACTS = 3
 MAX_KG_KEEP_ARTIFACTS = 1000
 DEFAULT_KG_UPLOAD_MAX_BYTES = 20 * 1024**3

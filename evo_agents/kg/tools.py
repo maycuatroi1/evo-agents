@@ -17,7 +17,7 @@ GRAPH = {  # a named graph of the project on the hub: some of its sources (``evo
         "list`); default: every source"
     ),
 }
-BRANCH = {  # a draft branch of the project's graph on the hub (``evo_agents.hub.kg_branches``)
+BRANCH = {  # a draft branch of the project's graph on the hub (``evo_agents.hub.kg.store.branches``)
     "type": "string",
     "description": (
         "read this draft branch of the graph (`evo-agents hub kg branch list`): main with its operations applied; "

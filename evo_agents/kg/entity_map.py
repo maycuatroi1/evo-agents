@@ -2,7 +2,7 @@
 (docs/kg-strategies.md, "The entity-graph-agent strategy").
 
 A run of the Curator reads the project's documents, plans and code itself and posts what it found as one JSON object
-of FORMAT; the hub checks it against its latest build and keeps it (``evo_agents.hub.kg_entity_maps``), and every
+of FORMAT; the hub checks it against its latest build and keeps it (``evo_agents.hub.kg.build.entity_maps``), and every
 build of the project reads all the maps it kept (``read_maps``, the files of MAPS_DIR under the project's root). The
 build calls no model:
 

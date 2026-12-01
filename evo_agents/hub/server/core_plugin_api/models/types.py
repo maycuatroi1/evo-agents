@@ -221,7 +221,7 @@ class _KgSourceItems(TypedDict):
 
 
 class KgSourceAnswer(_KgSourceItems, total=False):
-    """What a source of the knowledge graph answers a build (``evo_agents.hub.kg_sources``)."""
+    """What a source of the knowledge graph answers a build (``evo_agents.hub.kg.sources.plugins``)."""
 
     cursor: dict
 

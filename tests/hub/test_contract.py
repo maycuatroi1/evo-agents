@@ -13,14 +13,7 @@ from pathlib import Path
 import pytest
 
 from evo_agents import __version__
-from evo_agents.hub import (
-    contract,
-    kg_remote,
-    local_send,
-    memory,
-    skill_sync,
-    transcript_sync,
-)
+from evo_agents.hub import contract, local_send, memory, skill_sync, transcript_sync
 from evo_agents.hub.cli import inbox as inbox_command
 from evo_agents.hub.cli import kg as kg_cli
 from evo_agents.hub.cli import market as cli_market
@@ -32,6 +25,7 @@ from evo_agents.hub.cli.kg import profile as kg_profile_cli
 from evo_agents.hub.cli.kg import semantic as kg_semantic_cli
 from evo_agents.hub.cli.kg import settings as kg_settings_cli
 from evo_agents.hub.contract import check_command, commands, contract_parsers, find_commands, hub_parsers
+from evo_agents.hub.kg.client import remote as kg_remote
 from evo_agents.hub.mirror import ExportResult
 from evo_agents.hub.plan_writes import ImportResult
 from evo_agents.hub.registry import PullResult

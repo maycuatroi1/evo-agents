@@ -4,7 +4,7 @@ import type { TrendRow } from "./trend-model";
 export { type SyncSource, syncOf, type SyncState } from "./graph-sync";
 
 /**
- * How the Graph health page reads the knowledge graph's health (docs/curator.md, kg_health; evo_agents.hub.kg_coverage):
+ * How the Graph health page reads the knowledge graph's health (docs/curator.md, kg_health; evo_agents.hub.kg.eval.coverage):
  * each git source of a measure against its repo's default branch, a build's coverage, the retrieval evaluation, what
  * agents got from the graph in their traces, and the worker's sync. Every part is a JSON object the hub wrote, so each
  * is read defensively: a value missing or of another type is null, never a zero.

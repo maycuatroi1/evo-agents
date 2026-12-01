@@ -1,4 +1,4 @@
-"""The labels of the knowledge graph's searches on the hub (``evo_agents.hub.kg_labels``, schema 0178) and the night's
+"""The labels of the knowledge graph's searches on the hub (``evo_agents.hub.kg.store.labels``, schema 0178) and the night's
 signal kg.query.grep_after_rate.
 
 Step 1 of plan kg-retrieval-quality, criterion a1: each kg_search of a session becomes a query label kept on the hub
@@ -19,7 +19,9 @@ if not pg.DSN:
 
 from sqlalchemy import func, insert, select
 
-from evo_agents.hub import facets, kg_asked, kg_labels, tables
+from evo_agents.hub import facets, tables
+from evo_agents.hub.kg.build import asked as kg_asked
+from evo_agents.hub.kg.store import labels as kg_labels
 from evo_agents.hub.server.curator.service.shift import owner_access
 from evo_agents.hub.server.kg_labels import visible_labels
 from evo_agents.kg.evaluate import HOLDOUT, split_of

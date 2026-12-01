@@ -1,4 +1,4 @@
-"""The named graphs of a project (``docs/kg.md``, Named graphs; ``evo_agents.hub.kg_named_graphs``).
+"""The named graphs of a project (``docs/kg.md``, Named graphs; ``evo_agents.hub.kg.store.named_graphs``).
 
 A named graph is a name and a set of the project's sources (repos, uploads, connectors); one source can be in several.
 The kg tools take ``graph`` and then answer from the nodes and edges of its sources alone, on the project's one build

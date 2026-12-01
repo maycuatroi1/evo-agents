@@ -26,7 +26,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub import tables
-from evo_agents.hub.kg_graph_rows import (
+from evo_agents.hub.kg.store.rows import (
     BATCH,
     GRAPH_TABLES,
     MAIN,

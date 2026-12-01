@@ -16,7 +16,7 @@ plan that names none reads, writes and runs on the Loop as it did.
 | a goal's problem | `evo_agents/hub/goals.py`, `evo_agents/hub/server/goals/` |
 | a claim's problems | `evo_agents/hub/server/canvas/service/links.py`, `models/content.py` (schema 0135) |
 | a plan's problems | `evo_agents/harness/schemas/plan.schema.json`, `evo_agents/hub/server/plans/service.py` |
-| the knowledge graph | `evo_agents/hub/kg_problems.py`, `evo_agents/hub/kg_sources.py` |
+| the knowledge graph | `evo_agents/hub/kg/sources/problems.py`, `evo_agents/hub/kg/sources/plugins.py` |
 | the Loop | `evo_agents/hub/server/loop/rules2.py` (schema 0136, `docs/loop.md`) |
 | @builder's proposals of kind `problem` | `evo_agents/core_plugins/builder/proposals.py` |
 | the web | `web/src/app/(app)/p/[project]/problems`, `web/src/components/loop` |

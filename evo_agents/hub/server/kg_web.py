@@ -28,7 +28,7 @@ hub admin without a grant), and reads with the grant's max level alone (``Projec
 the hub's one grant-only read rule, ``visible_by_grant`` in ``evo_agents.hub.access``): the web shows the member's
 own data in their browser, so no sink's clearance applies. The grant holds the member's audience as the database gives
 it at this read (``evo_agents.hub.server.kg_audience``), so the chats they are in now. Visibility itself is the tools'
-one filter (``evo_agents.hub.kg_web``). A node that is missing, a node above the member's level and a node of a chat
+one filter (``evo_agents.hub.kg.serve.web``). A node that is missing, a node above the member's level and a node of a chat
 they are not in all answer 404; the counts by kind are of visible nodes, and the nodes and edges of ``graph`` leave out
 those of an audience the member does not hold.
 """
@@ -40,7 +40,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
-from evo_agents.hub.kg_web import MAX_HOPS, MAX_NODES, SEARCH_LIMIT, NotVisible, WebSession
+from evo_agents.hub.kg.serve.web import MAX_HOPS, MAX_NODES, SEARCH_LIMIT, NotVisible, WebSession
 from evo_agents.hub.server.base.models import ProjectName
 from evo_agents.hub.server.errors import ErrorBody
 from evo_agents.hub.server.kg.models.web import GRAPHS_TRIED as GRAPHS_TRIED
@@ -198,7 +198,7 @@ class GraphShape(BaseModel):
 async def read_graph(request: Request, user, project: str, reader):
     """``reader(session)`` over the project's latest successful build for ``user``, and that build; (None, None)
     when no build succeeded yet. A ``branch`` query parameter reads that draft branch of the graph instead of main
-    (``evo_agents.hub.kg_branches``); 404 for one the project lacks."""
+    (``evo_agents.hub.kg.store.branches``); 404 for one the project lacks."""
     branch = (request.query_params.get("branch") or "").strip()
     return await service.read_graph(request.app.state, user, project, reader, branch)
 

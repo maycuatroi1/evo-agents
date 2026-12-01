@@ -12,7 +12,7 @@ follows job J and writes its answers. ``--status`` lists the project's jobs: que
 ``--job J --stop`` stops a running job: its run is cancelled and its questions without an answer get an error.
 ``--job J --reply FILE`` is the agent's: it sends the answers of its batch (``{"id", "answer", "evidence"}`` or
 ``{"id", "error"}`` a line). ``--json`` prints the hub's answer. The routes are those of
-``evo_agents.hub.kg_routes.AnswerJobs``. Standard library only.
+``evo_agents.hub.kg.client.routes.AnswerJobs``. Standard library only.
 """
 
 from __future__ import annotations
@@ -25,9 +25,9 @@ from pathlib import Path
 from typing import Any
 
 from evo_agents.clikit import Arg, Result, Text, returns_object
-from evo_agents.hub import kg_routes
 from evo_agents.hub.cli.base import HubCommand, HubContext
-from evo_agents.hub.kg_routes import AnswerJobs
+from evo_agents.hub.kg.client import routes as kg_routes
+from evo_agents.hub.kg.client.routes import AnswerJobs
 
 __all__ = ["KG_ANSWER", "follow", "progress_line", "read_lines", "write_answers"]
 

@@ -12,7 +12,7 @@ records that blob already and its object exists, and one ``blobs`` row per blob 
 project. The rows are written holding the blob lock shared, and a blob the hub was deleting meanwhile (a built graph the
 retention dropped, ``evo_agents.hub.blob_gc``) is copied again first. The time a commit takes grows with its uploads (a
 few round trips to the store each, at most the store's ``concurrency`` at a time), so a client commits in batches;
-``evo-agents hub kg push`` sends at most ``evo_agents.hub.kg_push.COMMIT_BATCH`` uploads per commit. When one does not
+``evo-agents hub kg push`` sends at most ``evo_agents.hub.kg.client.push.COMMIT_BATCH`` uploads per commit. When one does not
 match, the answer is 422 naming it and nothing is written: every upload of the request is discarded and has to be asked
 for again. Either way the uploaded objects are deleted. An upload can be committed by the user who asked for it, in its
 project, within 24 hours; any other id is unknown (422) and left alone. When the blob store does not answer, the answer

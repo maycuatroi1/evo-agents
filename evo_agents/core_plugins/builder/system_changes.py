@@ -30,7 +30,8 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.core_plugins.builder.errors import NOTHING, ProposalError
 from evo_agents.core_plugins.builder.kinds import Change, ProposalKind, Target, Writing, refuse, said_by_pydantic
-from evo_agents.hub import kg_named_graphs, system_spec, tables
+from evo_agents.hub import system_spec, tables
+from evo_agents.hub.kg.store import named_graphs as kg_named_graphs
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.agents.models.profiles import AgentCreate
 from evo_agents.hub.server.agents.service.profiles import create_profile

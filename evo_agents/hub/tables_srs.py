@@ -108,13 +108,15 @@ MAX_SOURCE_CHARS = 300  # of a source's ref
 MAX_FINDING_SUMMARY_CHARS = 2_000
 MAX_RESOLUTION_CHARS = 10_000
 MAX_CHAT_LINK_CHARS = 500
-LATEST_COMMITS = 3  # the newest commits of a source's file whose authors a finding keeps (evo_agents.hub.kg_graph)
+LATEST_COMMITS = (
+    3  # the newest commits of a source's file whose authors a finding keeps (evo_agents.hub.kg.serve.graph)
+)
 MAX_COMMIT_AUTHORS = MAX_SOURCES * LATEST_COMMITS  # of srs_findings.commit_authors
 FRAME_TASK_PREFIX = "srs:"  # of the external_key of a frame task an approval made (frame_task_key)
 
 
 # The node of the knowledge graph each kind of coded item is: the plugin srs declares them, the plugin tasks links
-# tasks to them (evo_agents.hub.kg_sources). A screen is a section of its document, no node of its own.
+# tasks to them (evo_agents.hub.kg.sources.plugins). A screen is a section of its document, no node of its own.
 KG_NODE_KINDS = {"use_case": "UseCase", "business_rule": "Requirement", "nfr": "Requirement", "cbr": "Requirement"}
 
 

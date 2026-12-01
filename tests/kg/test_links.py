@@ -228,7 +228,7 @@ def _proposal(dst):
 
 
 def test_send_proposes_each_with_the_revision_and_keeps_refusals():
-    from evo_agents.hub import kg_links
+    from evo_agents.hub.kg.client import links as kg_links
     from evo_agents.kg.serve import DATA_META
 
     hub = FakeHub()
@@ -246,7 +246,7 @@ def test_send_proposes_each_with_the_revision_and_keeps_refusals():
 
 
 def test_send_dry_run_and_review_only_read():
-    from evo_agents.hub import kg_links
+    from evo_agents.hub.kg.client import links as kg_links
 
     hub = FakeHub()
     client = FakeClient(hub)

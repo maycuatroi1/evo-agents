@@ -2,7 +2,7 @@
 kg-centralized-on-hub, step 3): GET /v1/kg/{project}/sources/{source}/state, and the same under /v1/worker/kg for the
 worker on duty (``evo_agents.hub.server.kg``, ``kg_worker``).
 
-From the runs of the source in kg_ingests and what each log says of it (``evo_agents.hub.kg_ingest.RunFacts``):
+From the runs of the source in kg_ingests and what each log says of it (``evo_agents.hub.kg.protocol.RunFacts``):
 
 - ``last_run`` and ``last_ok``: the newest run, and the newest that ended ok, by run id (run ids are UUIDv7, so in the
   order the runs started), with when they started and ended; a run whose log does not say when it ended (its run_end
@@ -40,8 +40,8 @@ from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from evo_agents.hub import tables
-from evo_agents.hub.kg_graph_rows import MAIN
-from evo_agents.hub.kg_ingest import LogProblem, RunFacts, run_facts
+from evo_agents.hub.kg.protocol import LogProblem, RunFacts, run_facts
+from evo_agents.hub.kg.store.rows import MAIN
 
 MAX_ITEMS = 200_000
 
@@ -215,7 +215,7 @@ UNREAD_LOG = RunFacts().columns()  # status failed and nothing else: what a run 
 async def fill_run_facts(engine: AsyncEngine, logs: Path, project_id: int) -> int:
     """Fill in the facts of the runs of project ``project_id`` pushed before migration 0252 (``kg_ingests.status``
     null) from their logs under ``logs``, the build's cache, which has just fetched them, and mark failed those whose
-    log is not there or does not read; how many runs it read (``evo_agents.hub.kg_build.run_build``)."""
+    log is not there or does not read; how many runs it read (``evo_agents.hub.kg.build.build.run_build``)."""
     ingests = tables.kg_ingests
     async with engine.connect() as conn:
         rows = await conn.execute(

@@ -17,7 +17,9 @@ class FakeSession:
 @pytest.fixture
 def calls(monkeypatch):
     found = []
-    monkeypatch.setattr("evo_agents.hub.kg_remote.open_session", lambda backend, project, sink: FakeSession(found))
+    monkeypatch.setattr(
+        "evo_agents.hub.kg.client.remote.open_session", lambda backend, project, sink: FakeSession(found)
+    )
     return found
 
 

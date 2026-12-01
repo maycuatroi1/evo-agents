@@ -7,7 +7,7 @@ from sqlalchemy import func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub import tables
-from evo_agents.hub.kg_graph_rows import MAIN
+from evo_agents.hub.kg.store.rows import MAIN
 from evo_agents.hub.server.forge.models.forges import GITHUB
 
 

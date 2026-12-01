@@ -1,5 +1,5 @@
 """The rows of a build of a graph (``snapshot.StoreRows``), made in memory: what the hub keeps of a build
-(``evo_agents.hub.kg_build``).
+(``evo_agents.hub.kg.build.build``).
 
 ``graph_rows`` gives the rows of the graph, with its content hash (``kg.content``). ``with_asked`` puts the asked
 index in them, and ``RowsVectors`` is the ``semantic.Graph`` that ``semantic.index`` writes their vectors into.

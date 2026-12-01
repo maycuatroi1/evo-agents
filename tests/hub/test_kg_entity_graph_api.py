@@ -15,8 +15,8 @@ import pytest
 
 pytest.importorskip("sqlalchemy", reason="the hub's graph needs the hub-server extra, evo-ak[hub-server]")
 
-from evo_agents.hub.kg_graph import BuiltGraph
-from evo_agents.hub.kg_web import NotVisible, WebSession
+from evo_agents.hub.kg.serve.graph import BuiltGraph
+from evo_agents.hub.kg.serve.web import NotVisible, WebSession
 from evo_agents.kg.graph_model import Graph, edge_id, label_columns
 from evo_agents.kg.graph_rows import graph_rows
 from evo_agents.kg.snapshot import Snapshot, SnapshotView

@@ -23,7 +23,8 @@ import psycopg
 import yaml
 from sqlalchemy import column, func, insert, select, table, update
 
-from evo_agents.hub import kg_snapshots, knowledge_diff, tables
+from evo_agents.hub import knowledge_diff, tables
+from evo_agents.hub.kg.serve import snapshots as kg_snapshots
 from evo_agents.hub.migrate import migrate
 from evo_agents.hub.server import kg
 from evo_agents.hub.server.changes.service import tiers as change_tiers
@@ -363,7 +364,7 @@ def test_tier_a_pull_request_of_a_project_whose_graph_the_job_cannot_read_is_at_
 
 
 def test_tier_the_job_reads_kg_impact_as_the_night_shifts_owner_from_the_snapshot(world, monkeypatch, tmp_path):
-    from evo_agents.hub.kg_graph import GraphUnavailable
+    from evo_agents.hub.kg.serve.graph import GraphUnavailable
 
     b = tables.kg_builds
     built = {"status": "succeeded", "content_hash": "sha256:" + "1" * 64, "nodes": 1, "edges": 0}

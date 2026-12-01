@@ -1580,7 +1580,7 @@
                 }
             }
         ],
-        "./evo_agents/hub/kg_build.py": [
+        "./evo_agents/hub/kg/build/build.py": [
             {
                 "code": "reportArgumentType",
                 "range": {
@@ -1694,25 +1694,7 @@
                 }
             }
         ],
-        "./evo_agents/hub/kg_decisions.py": [
-            {
-                "code": "reportArgumentType",
-                "range": {
-                    "startColumn": 45,
-                    "endColumn": 46,
-                    "lineCount": 1
-                }
-            },
-            {
-                "code": "reportArgumentType",
-                "range": {
-                    "startColumn": 53,
-                    "endColumn": 54,
-                    "lineCount": 1
-                }
-            }
-        ],
-        "./evo_agents/hub/kg_entity_relay.py": [
+        "./evo_agents/hub/kg/build/entity_relay.py": [
             {
                 "code": "reportOptionalMemberAccess",
                 "range": {
@@ -1722,63 +1704,49 @@
                 }
             }
         ],
-        "./evo_agents/hub/kg_eval.py": [
+        "./evo_agents/hub/kg/build/upload_extract.py": [
             {
                 "code": "reportArgumentType",
                 "range": {
-                    "startColumn": 31,
-                    "endColumn": 36,
-                    "lineCount": 1
-                }
-            }
-        ],
-        "./evo_agents/hub/kg_graph.py": [
-            {
-                "code": "reportArgumentType",
-                "range": {
-                    "startColumn": 50,
-                    "endColumn": 51,
+                    "startColumn": 68,
+                    "endColumn": 74,
                     "lineCount": 1
                 }
             },
             {
-                "code": "reportArgumentType",
+                "code": "reportOptionalSubscript",
                 "range": {
-                    "startColumn": 37,
-                    "endColumn": 38,
-                    "lineCount": 1
-                }
-            }
-        ],
-        "./evo_agents/hub/kg_health_eval.py": [
-            {
-                "code": "reportArgumentType",
-                "range": {
-                    "startColumn": 31,
-                    "endColumn": 36,
-                    "lineCount": 1
-                }
-            }
-        ],
-        "./evo_agents/hub/kg_labels.py": [
-            {
-                "code": "reportReturnType",
-                "range": {
-                    "startColumn": 17,
-                    "endColumn": 97,
+                    "startColumn": 21,
+                    "endColumn": 27,
                     "lineCount": 1
                 }
             },
             {
-                "code": "reportArgumentType",
+                "code": "reportOptionalSubscript",
                 "range": {
-                    "startColumn": 39,
-                    "endColumn": 45,
+                    "startColumn": 21,
+                    "endColumn": 27,
+                    "lineCount": 1
+                }
+            },
+            {
+                "code": "reportOptionalSubscript",
+                "range": {
+                    "startColumn": 23,
+                    "endColumn": 29,
+                    "lineCount": 1
+                }
+            },
+            {
+                "code": "reportOptionalSubscript",
+                "range": {
+                    "startColumn": 22,
+                    "endColumn": 28,
                     "lineCount": 1
                 }
             }
         ],
-        "./evo_agents/hub/kg_links.py": [
+        "./evo_agents/hub/kg/client/links.py": [
             {
                 "code": "reportOptionalMemberAccess",
                 "range": {
@@ -1812,17 +1780,7 @@
                 }
             }
         ],
-        "./evo_agents/hub/kg_opportunities.py": [
-            {
-                "code": "reportReturnType",
-                "range": {
-                    "startColumn": 11,
-                    "endColumn": 44,
-                    "lineCount": 1
-                }
-            }
-        ],
-        "./evo_agents/hub/kg_plans.py": [
+        "./evo_agents/hub/kg/client/plans.py": [
             {
                 "code": "reportOptionalMemberAccess",
                 "range": {
@@ -1856,33 +1814,7 @@
                 }
             }
         ],
-        "./evo_agents/hub/kg_problems.py": [
-            {
-                "code": "reportReturnType",
-                "range": {
-                    "startColumn": 11,
-                    "endColumn": 44,
-                    "lineCount": 1
-                }
-            },
-            {
-                "code": "reportReturnType",
-                "range": {
-                    "startColumn": 11,
-                    "endColumn": 44,
-                    "lineCount": 1
-                }
-            },
-            {
-                "code": "reportReturnType",
-                "range": {
-                    "startColumn": 11,
-                    "endColumn": 44,
-                    "lineCount": 1
-                }
-            }
-        ],
-        "./evo_agents/hub/kg_push.py": [
+        "./evo_agents/hub/kg/client/push.py": [
             {
                 "code": "reportOptionalSubscript",
                 "range": {
@@ -1980,7 +1912,27 @@
                 }
             }
         ],
-        "./evo_agents/hub/kg_questions.py": [
+        "./evo_agents/hub/kg/eval/health.py": [
+            {
+                "code": "reportArgumentType",
+                "range": {
+                    "startColumn": 31,
+                    "endColumn": 36,
+                    "lineCount": 1
+                }
+            }
+        ],
+        "./evo_agents/hub/kg/eval/plans.py": [
+            {
+                "code": "reportArgumentType",
+                "range": {
+                    "startColumn": 31,
+                    "endColumn": 36,
+                    "lineCount": 1
+                }
+            }
+        ],
+        "./evo_agents/hub/kg/runs/questions.py": [
             {
                 "code": "reportArgumentType",
                 "range": {
@@ -1990,7 +1942,53 @@
                 }
             }
         ],
-        "./evo_agents/hub/kg_sources.py": [
+        "./evo_agents/hub/kg/serve/graph.py": [
+            {
+                "code": "reportArgumentType",
+                "range": {
+                    "startColumn": 50,
+                    "endColumn": 51,
+                    "lineCount": 1
+                }
+            },
+            {
+                "code": "reportArgumentType",
+                "range": {
+                    "startColumn": 37,
+                    "endColumn": 38,
+                    "lineCount": 1
+                }
+            }
+        ],
+        "./evo_agents/hub/kg/sources/decisions.py": [
+            {
+                "code": "reportArgumentType",
+                "range": {
+                    "startColumn": 45,
+                    "endColumn": 46,
+                    "lineCount": 1
+                }
+            },
+            {
+                "code": "reportArgumentType",
+                "range": {
+                    "startColumn": 53,
+                    "endColumn": 54,
+                    "lineCount": 1
+                }
+            }
+        ],
+        "./evo_agents/hub/kg/sources/opportunities.py": [
+            {
+                "code": "reportReturnType",
+                "range": {
+                    "startColumn": 11,
+                    "endColumn": 44,
+                    "lineCount": 1
+                }
+            }
+        ],
+        "./evo_agents/hub/kg/sources/plugins.py": [
             {
                 "code": "reportArgumentType",
                 "range": {
@@ -2024,54 +2022,56 @@
                 }
             }
         ],
-        "./evo_agents/hub/kg_upload_extract.py": [
+        "./evo_agents/hub/kg/sources/problems.py": [
             {
-                "code": "reportArgumentType",
+                "code": "reportReturnType",
                 "range": {
-                    "startColumn": 68,
-                    "endColumn": 74,
+                    "startColumn": 11,
+                    "endColumn": 44,
                     "lineCount": 1
                 }
             },
             {
-                "code": "reportOptionalSubscript",
+                "code": "reportReturnType",
                 "range": {
-                    "startColumn": 21,
-                    "endColumn": 27,
+                    "startColumn": 11,
+                    "endColumn": 44,
                     "lineCount": 1
                 }
             },
             {
-                "code": "reportOptionalSubscript",
+                "code": "reportReturnType",
                 "range": {
-                    "startColumn": 21,
-                    "endColumn": 27,
-                    "lineCount": 1
-                }
-            },
-            {
-                "code": "reportOptionalSubscript",
-                "range": {
-                    "startColumn": 23,
-                    "endColumn": 29,
-                    "lineCount": 1
-                }
-            },
-            {
-                "code": "reportOptionalSubscript",
-                "range": {
-                    "startColumn": 22,
-                    "endColumn": 28,
+                    "startColumn": 11,
+                    "endColumn": 44,
                     "lineCount": 1
                 }
             }
         ],
-        "./evo_agents/hub/kg_upload_sources.py": [
+        "./evo_agents/hub/kg/sources/uploads.py": [
             {
                 "code": "reportArgumentType",
                 "range": {
                     "startColumn": 40,
                     "endColumn": 44,
+                    "lineCount": 1
+                }
+            }
+        ],
+        "./evo_agents/hub/kg/store/labels.py": [
+            {
+                "code": "reportReturnType",
+                "range": {
+                    "startColumn": 17,
+                    "endColumn": 97,
+                    "lineCount": 1
+                }
+            },
+            {
+                "code": "reportArgumentType",
+                "range": {
+                    "startColumn": 39,
+                    "endColumn": 45,
                     "lineCount": 1
                 }
             }

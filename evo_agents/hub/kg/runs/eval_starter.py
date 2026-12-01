@@ -24,7 +24,7 @@ from evo_agents.hub import tables
 from evo_agents.hub.access import ProjectRules
 from evo_agents.kg.snapshot import StoreRows
 
-log = logging.getLogger("evo_agents.hub.kg_eval_starter")
+log = logging.getLogger("evo_agents.hub.kg.runs.eval_starter")
 
 SET_NAME = "commits"
 QUESTION_KEYS = ("id", "question", "type", "project", "repo")  # what a question without its answers keeps

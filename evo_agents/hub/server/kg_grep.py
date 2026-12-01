@@ -1,6 +1,6 @@
 """POST /v1/kg/{project}/grep-links: what the project's graph links to the lines a grep matched, the note the hook
 ``evo-agents kg hook post-search`` adds after a Grep, rg or grep (``evo_agents.kg.post_search``,
-``evo_agents.hub.kg_grep_hook``).
+``evo_agents.hub.kg.client.grep_hook``).
 
 The body names the files the result named, as (repo, path), and the matched lines, each by the index of its file, its
 line number (null for the file alone) and its text, at most ``grep_links.MAX_FILES`` files and
@@ -19,7 +19,7 @@ from typing import Annotated
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field, model_validator
 
-from evo_agents.hub.kg_graph import GraphUnavailable, reading
+from evo_agents.hub.kg.serve.graph import GraphUnavailable, reading
 from evo_agents.hub.server import kg_run_access
 from evo_agents.hub.server.base.models import ProjectName
 from evo_agents.hub.server.errors import ErrorBody

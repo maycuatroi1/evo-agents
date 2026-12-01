@@ -1,5 +1,5 @@
 """Draft branches of a project's graph (plan kg-centralized-on-hub, criterion a5): ``evo_agents.kg.branch_ops``,
-``evo_agents.hub.kg_branches``, the routes of ``evo_agents.hub.server.kg_branches`` and ``evo-agents hub kg branch``.
+``evo_agents.hub.kg.store.branches``, the routes of ``evo_agents.hub.server.kg_branches`` and ``evo-agents hub kg branch``.
 
 Checked without a database: an operation is checked and normalized, applying ones leaves the rows of main as they
 were, the edge id is the store's, the diff counts what changed, the CLI reads its operations from a file. With a test
@@ -100,7 +100,7 @@ def test_an_edge_to_a_node_the_branch_lacks_is_refused():
 
 
 def test_a_merged_change_to_a_node_that_left_the_sources_is_left_out_not_made_again():
-    from evo_agents.hub import kg_branches as hub_branches
+    from evo_agents.hub.kg.store import branches as hub_branches
 
     main = rows_of("doc:guide")
     payload = {"op": "node.put", "id": "doc:guide", "kind": "Document", "props": {"owner": "kiwi"}}
@@ -314,7 +314,7 @@ def test_a_build_of_nothing_new_after_merges_keeps_main_and_its_hash(hub, tmp_pa
 
 @needs_db
 def test_a_branch_merged_while_a_build_of_nothing_new_runs_stays_on_main(hub, tmp_path, caplog, monkeypatch):
-    from evo_agents.hub import kg_build
+    from evo_agents.hub.kg.build import build as kg_build
     from tests.hub.test_kg import latest, run_jobs
 
     _built(hub, tmp_path, caplog, doc("guide", "How the kiwi app works."))
@@ -335,7 +335,7 @@ def test_a_branch_merged_while_a_build_of_nothing_new_runs_stays_on_main(hub, tm
     monkeypatch.setattr(kg_build, "build_in_cache", merging)
     assert hub.client.post(f"/v1/kg/{PROJECT}/builds", headers=hub.alice).status_code == 202
     caplog.clear()
-    with caplog.at_level("INFO", logger="evo_agents.hub.kg_build"):
+    with caplog.at_level("INFO", logger="evo_agents.hub.kg.build.build"):
         run_jobs(hub.db, hub.s3, hub.worker_dir)
     row = latest(hub)
     assert row["status"] == "succeeded"
@@ -424,7 +424,7 @@ def test_an_apply_waits_for_a_merge_under_way_and_is_then_refused(hub, tmp_path,
 
     from sqlalchemy.ext.asyncio import create_async_engine
 
-    from evo_agents.hub import kg_branches as hub_branches
+    from evo_agents.hub.kg.store import branches as hub_branches
 
     laptop, _ = _built(hub, tmp_path, caplog, doc("guide", "How the kiwi app works."))
     assert _post(hub, _base(), {"name": "race"}).status_code == 201
@@ -514,7 +514,7 @@ def _merged(hub, name: str, ops: list[dict]) -> None:
 
 @needs_db
 def test_apply_diff_check_and_merge_read_only_the_branch_s_reach_not_main_whole(hub, tmp_path, caplog, monkeypatch):
-    from evo_agents.hub import kg_graph_rows
+    from evo_agents.hub.kg.store import rows as kg_graph_rows
 
     _built(hub, tmp_path, caplog, doc("guide", "How the kiwi app works."), doc("notes", "Notes on the lime app."))
     guide = _guide(hub)

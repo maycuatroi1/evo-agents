@@ -1,10 +1,10 @@
-"""The retrieval evaluation of the hub's graph health (``evo_agents.hub.kg_health_eval``) on a step whose evidence
+"""The retrieval evaluation of the hub's graph health (``evo_agents.hub.kg.eval.health``) on a step whose evidence
 names a commit of the harness: the harness source reads its history, so the step is asked, its answers the harness
 files the commit changed."""
 
 import yaml
 
-from evo_agents.hub import kg_health_eval
+from evo_agents.hub.kg.eval import health as kg_health_eval
 from tests.kg.built import sync_build, view_of
 from tests.kg.hub_graph import hub_session
 from tests.kg.projects import make_harness_history_project

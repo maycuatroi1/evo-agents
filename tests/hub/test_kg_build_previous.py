@@ -8,7 +8,8 @@ import pytest
 
 pytest.importorskip("sqlalchemy")
 
-from evo_agents.hub import kg_build, kg_graph_rows
+from evo_agents.hub.kg.build import build as kg_build
+from evo_agents.hub.kg.store import rows as kg_graph_rows
 from evo_agents.kg.build import build_rows
 from evo_agents.kg.sync import sync_project
 from tests.kg.conftest import doc, fake_project, kg_env  # noqa: F401 (fixtures)

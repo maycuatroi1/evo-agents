@@ -7,10 +7,10 @@ from pathlib import Path
 
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from evo_agents.hub import kg_entity_map_db
-from evo_agents.hub import kg_entity_maps as maps
-from evo_agents.hub import kg_entity_relay as relay
 from evo_agents.hub.blobs import BlobStore
+from evo_agents.hub.kg.build import entity_maps as maps
+from evo_agents.hub.kg.build import entity_relay as relay
+from evo_agents.hub.kg.runs import entity_map_db as kg_entity_map_db
 from evo_agents.hub.server import project_archive
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.kg.service.graph import queue

@@ -189,7 +189,7 @@ def read_already(last_ok: bool, ctx: ConnectorContext, result: SyncResult) -> bo
 
 class Known(Protocol):
     """What a sync reads of the items a source holds already: a corpus here, or the state the hub holds of the source
-    (``evo_agents.hub.kg_hub_sync``)."""
+    (``evo_agents.hub.kg.client.sync``)."""
 
     def to_log_record(self, message: dict) -> dict: ...
 
@@ -475,7 +475,7 @@ def due_sources(
     ``refresh`` ago, less a slack of DUE_SLACK_SECONDS (at most a tenth of the interval). A source without
     ``refresh`` is never due; a failed run does not reset the clock. ``last_ok(source)`` says when the last ok run of
     a source finished, None when there is none: the hub's state of the source for ``kg sync --due``
-    (``evo_agents.hub.kg_hub_sync``), ``corpus`` by default."""
+    (``evo_agents.hub.kg.client.sync``), ``corpus`` by default."""
     if last_ok is None:
         last_ok = last_ok_here(corpus or project.corpus())
     now = now or dt.datetime.now(dt.UTC)
@@ -499,7 +499,7 @@ def due_sources(
 
 @dataclass
 class ProjectSync:
-    """What ``kg sync --due`` did for one project (``evo_agents.hub.kg_hub_sync.sync_due``)."""
+    """What ``kg sync --due`` did for one project (``evo_agents.hub.kg.client.sync.sync_due``)."""
 
     project: str
     harness: str

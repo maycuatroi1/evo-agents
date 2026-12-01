@@ -3,7 +3,7 @@ kg-upload-archive, criterion a6), without the database. ``evo_agents.hub.server.
 kg_init run that queues it and the route its agent sends the questions to.
 
 The Curator's kg_init run measures the starter questions before it decides (``evo_agents.hub.server.kg_init``). A
-project with git history gets them from its commits on its first build (``evo_agents.hub.kg_eval_starter``); an
+project with git history gets them from its commits on its first build (``evo_agents.hub.kg.runs.eval_starter``); an
 uploaded archive has no commit, so its project would be configured blind. When a kg_init run starts and the project has
 no eval set, or only the commits' set with fewer than MIN_COMMIT_QUESTIONS, the hub queues a review run with lens
 ``kg_questions`` on the project's default agent pool, under the same cost cap as the kg_init run. Its prompt holds
@@ -56,7 +56,7 @@ ENDED = (NOT_NEEDED, SKIPPED, DONE, FAILED, TIMED_OUT)
 def needs_questions(name: str | None, count: int, by_hub: bool) -> str | None:
     """Why the project needs a questions run, from its newest eval set (``name``, ``count`` questions, ``by_hub`` when
     the hub wrote it); None when its set will do."""
-    from evo_agents.hub.kg_eval_starter import SET_NAME as COMMITS
+    from evo_agents.hub.kg.runs.eval_starter import SET_NAME as COMMITS
 
     if name is None:
         return "the project has no eval set"

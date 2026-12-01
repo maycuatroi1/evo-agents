@@ -2,7 +2,7 @@
 rows of a project's latest build are kept here by its directory; a build whose corpus state and inputs did not change
 is skipped (``unchanged_rows``), and the next one starts its clustering from the clusters of the one before, as the
 hub's ``build_graph``. The vectors the project's semantic settings ask for are put into the rows as the hub puts them
-(``evo_agents.hub.kg_semantic.index``). Read a build with ``snapshot_of``, or ask it through the hub's engine with
+(``evo_agents.hub.kg.store.semantic.index``). Read a build with ``snapshot_of``, or ask it through the hub's engine with
 ``tests.kg.hub_graph.hub_session``."""
 
 from __future__ import annotations
@@ -65,7 +65,7 @@ def build(
 
 
 def _vectors(project: Project, held: Held, report: BuildReport) -> None:
-    from evo_agents.hub import kg_semantic
+    from evo_agents.hub.kg.store import semantic as kg_semantic
 
     try:
         settings = tuning_of(project).semantic_settings()

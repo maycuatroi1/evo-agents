@@ -2,7 +2,7 @@
 ``kg_sources``, version 1 (``docs/plugins.md``, section Extension points).
 
 A core plugin may contribute one source (``contributes.kg_sources``, its Python named by ``python``). Each build of
-the graph of a project that enables the plugin (``evo_agents.hub.kg_build``) calls it: ``source(params, context)``,
+the graph of a project that enables the plugin (``evo_agents.hub.kg.build.build``) calls it: ``source(params, context)``,
 awaited when it returns an awaitable, within SOURCE_TIMEOUT, with ``params`` ``{"source": "plugin.<plugin id>",
 "project": <name>}`` and a ``CoreContext`` (the plugin, the hub's engine and config, the project). It answers
 ``{"items": [...], "identifiers": [...]}``:
@@ -51,7 +51,9 @@ from dataclasses import dataclass
 
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import kg_decisions, kg_opportunities, kg_problems
+from evo_agents.hub.kg.sources import decisions as kg_decisions
+from evo_agents.hub.kg.sources import opportunities as kg_opportunities
+from evo_agents.hub.kg.sources import problems as kg_problems
 from evo_agents.hub.plugin_calls import CoreContext, effective_grant, enabled_plugins, load
 from evo_agents.hub.plugin_events import PERMISSION
 from evo_agents.kg.project import Project
@@ -64,7 +66,7 @@ log = logging.getLogger(__name__)
 POINT = "kg_sources"
 SOURCE_PREFIX = "plugin."
 CONNECTOR = "plugin"  # the connector the knowledge config names for a plugin's source
-UPLOAD_PREFIX = "upload."  # the sources uploaded archives are (evo_agents.hub.kg_upload_sources), held the same way
+UPLOAD_PREFIX = "upload."  # the sources uploaded archives are (evo_agents.hub.kg.sources.uploads), held the same way
 UPLOAD_CONNECTOR = "upload"
 SOURCE_TIMEOUT = 300.0  # seconds a source may take to answer
 ITEM_KEYS = frozenset({"id", "kind", "rev_time", "uri", "parent", "title", "body", "fragments", "props", "label"})
@@ -225,7 +227,7 @@ async def _read(engine: AsyncEngine, config, row, item: dict, project_id: int, p
 
 
 async def _hub_problems(engine: AsyncEngine, config, project_id: int, project: str, knowledge: dict) -> list:
-    """The hub's own source of the project's problems (``evo_agents.hub.kg_problems``), as a plugin's source is read:
+    """The hub's own source of the project's problems (``evo_agents.hub.kg.sources.problems``), as a plugin's source is read:
     none for a project without a problem."""
     base_url = getattr(config, "public_url", None)
     async with engine.begin() as conn:
@@ -236,7 +238,7 @@ async def _hub_problems(engine: AsyncEngine, config, project_id: int, project: s
 
 
 async def _hub_opportunities(engine: AsyncEngine, config, project_id: int, project: str, knowledge: dict) -> list:
-    """The hub's own source of the project's opportunities (``evo_agents.hub.kg_opportunities``): none for a project
+    """The hub's own source of the project's opportunities (``evo_agents.hub.kg.sources.opportunities``): none for a project
     without one."""
     base_url = getattr(config, "public_url", None)
     async with engine.begin() as conn:
@@ -247,7 +249,7 @@ async def _hub_opportunities(engine: AsyncEngine, config, project_id: int, proje
 
 
 async def _hub_decisions(engine: AsyncEngine, project_id: int, project: str, knowledge: dict) -> list:
-    """The hub's own source of the decisions writers took on the project's graph (``evo_agents.hub.kg_decisions``):
+    """The hub's own source of the decisions writers took on the project's graph (``evo_agents.hub.kg.sources.decisions``):
     none for a project without an active decision."""
     async with engine.begin() as conn:
         answer = await kg_decisions.read(conn, project_id)

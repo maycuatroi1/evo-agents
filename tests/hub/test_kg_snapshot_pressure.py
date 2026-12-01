@@ -1,5 +1,5 @@
 """Past ``PRESSURE`` of its memory limit the api drops the snapshots it holds, one at a time
-(``evo_agents.hub.kg_snapshots.SnapshotCoordinator._ease``). A large graph is gigabytes and a build's new snapshot is
+(``evo_agents.hub.kg.serve.snapshots.SnapshotCoordinator._ease``). A large graph is gigabytes and a build's new snapshot is
 made beside the old one: with two large graphs held, or one loaded again, the api went over its limit, the kernel
 killed it, and the first load after each restart looked like a leak."""
 
@@ -12,8 +12,8 @@ import pytest
 
 pytest.importorskip("sqlalchemy", reason="the api's snapshots need the hub-server extra, evo-ak[hub-server]")
 
-from evo_agents.hub import kg_snapshots  # noqa: E402
-from evo_agents.hub.kg_snapshots import Held, SnapshotCoordinator  # noqa: E402
+from evo_agents.hub.kg.serve import snapshots as kg_snapshots  # noqa: E402
+from evo_agents.hub.kg.serve.snapshots import Held, SnapshotCoordinator  # noqa: E402
 from evo_agents.kg import pacing  # noqa: E402
 from evo_agents.kg.snapshot import Snapshot  # noqa: E402
 

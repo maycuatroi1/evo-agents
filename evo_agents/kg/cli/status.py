@@ -19,7 +19,7 @@ class KgStatus(KgCommand):
     )
 
     def run(self, ctx: KgContext) -> Result:
-        from evo_agents.hub.kg_remote import hub_status
+        from evo_agents.hub.kg.client.remote import hub_status
         from evo_agents.kg.status import render_brief
 
         try:

@@ -18,7 +18,7 @@ class KgBuild(Job):
     queue = jobs.KG_QUEUE
 
     async def run(self, context: JobContext, project: str, build_id: int | None = None) -> dict:
-        from evo_agents.hub.kg_build import run_build
+        from evo_agents.hub.kg.build.build import run_build
 
         return await run_build(hub(context), project, build_id, context.job.id, context.app.job_manager)
 
@@ -28,7 +28,7 @@ class RecoverKgBuilds(Job):
     cron = "*/5 * * * *"
 
     async def run(self, context: JobContext, timestamp: int | None = None) -> dict:
-        from evo_agents.hub.kg_build import recover_stalled
+        from evo_agents.hub.kg.build.build import recover_stalled
 
         recovered = await recover_stalled(hub(context), context.app.job_manager)
         stalled = await jobs.fail_stalled(context.app.job_manager, but=frozenset({jobs.KG_BUILD}))
@@ -42,7 +42,7 @@ class PruneKgArtifacts(Job):
     cron = "31 * * * *"
 
     async def run(self, context: JobContext, timestamp: int | None = None) -> dict:
-        from evo_agents.hub.kg_prune import prune
+        from evo_agents.hub.kg.build.prune import prune
 
         found = hub(context)
         report = await prune(hub_engine(context), found.blobs, found.config.kg_keep_artifacts)
@@ -55,6 +55,6 @@ class ExtractUploads(Job):
     locked = True
 
     async def run(self, context: JobContext, timestamp: int | None = None) -> dict:
-        from evo_agents.hub.kg_upload_extract import extract_pending
+        from evo_agents.hub.kg.build.upload_extract import extract_pending
 
         return await extract_pending(hub(context), context.app.job_manager)

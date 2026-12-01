@@ -24,7 +24,7 @@ from fastapi import APIRouter, Header, Path, Query, Request
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub.kg_build import queue_if_configured
+from evo_agents.hub.kg.build.build import queue_if_configured
 from evo_agents.hub.server.base.models import PROJECT_NAME
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.canvas.models.api import (

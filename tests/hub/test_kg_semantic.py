@@ -1,4 +1,4 @@
-"""Whether the hub's graph of a project is searched by meaning too (``evo_agents.hub.kg_semantic``, schema 0181): off
+"""Whether the hub's graph of a project is searched by meaning too (``evo_agents.hub.kg.store.semantic``, schema 0181): off
 without a row, set by the KG optimize loop, the vectors a hub build puts into the rows it keeps, and
 the project's cache of them in kg_vector_cache (0254)."""
 
@@ -18,7 +18,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy.pool import NullPool
 
 from evo_agents import sqlite_legacy
-from evo_agents.hub import kg_semantic
+from evo_agents.hub.kg.store import semantic as kg_semantic
 from evo_agents.kg import semantic
 from evo_agents.kg.snapshot import StoreRows
 from tests.hub import live

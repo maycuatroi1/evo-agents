@@ -1,6 +1,6 @@
 """The api's side of a knowledge graph on the hub: the kg_* tools answered with the code of ``evo-agents kg serve``
 from the snapshot of a project's graph that the hub holds in memory, made of its tables
-(``evo_agents.hub.kg_snapshots``; ``reading``).
+(``evo_agents.hub.kg.serve.snapshots``; ``reading``).
 
 A tool call reads the project's latest successful build (``BuiltGraph``, which ``built_graphs`` of
 ``evo_agents.hub.server.kg`` reads from Postgres: this module imports no database library). When the snapshot held is
@@ -21,7 +21,7 @@ a source with items that have an audience it says only how many of them the call
 build says of all items at once: the samples, issues and errors of its coverage, its size and its audiences; of its
 vectors it keeps the mode, the model and the error, not their counts. The vectors are the hub's record of the build
 (``kg_builds.coverage``): the graph file's own coverage is written before the build embeds. The web's graph pages count
-the same way (``evo_agents.hub.kg_web``). A source knowledge.yaml labels above the sink's clearance shows its id alone,
+the same way (``evo_agents.hub.kg.serve.web``). A source knowledge.yaml labels above the sink's clearance shows its id alone,
 and a build whose highest label is above it shows its counts alone (``HubSession.cleared``); what it shows raises the
 session's label, as the other tools' results do.
 
@@ -377,7 +377,7 @@ def _snapshot_report(build_id: int) -> dict | None:
     (``kg_snapshots.SnapshotCoordinator.report``: its last loads, the path and reason of each, when each was first
     served, its notices and the api's memory), for kg_status's structured content, which a model never reads; None
     outside the api or when no snapshot of that build is held."""
-    from evo_agents.hub import kg_snapshots
+    from evo_agents.hub.kg.serve import snapshots as kg_snapshots
 
     coordinator = kg_snapshots.serving
     project_id = None if coordinator is None else coordinator.project_of(build_id)
@@ -439,7 +439,7 @@ Snapshotted = tuple[SnapshotView, BuiltGraph]  # a reader's view of a snapshot, 
 @contextmanager
 def reading(project: str, snapshot: Snapshotted | None) -> Iterator[Snapshotted]:
     """(the graph to read, the build it is): ``snapshot``, a view of the snapshot of one of the project's graphs made
-    of the hub's tables (``evo_agents.hub.kg_snapshots``). Raises GraphUnavailable when there is none."""
+    of the hub's tables (``evo_agents.hub.kg.serve.snapshots``). Raises GraphUnavailable when there is none."""
     if snapshot is None:
         raise GraphUnavailable(f"no graph of project {project} is held on this hub yet; try again shortly")
     yield snapshot
@@ -528,7 +528,7 @@ def read_labelled(
 ):
     """``read(graph_store, clearance)`` on the newest graph of ``project`` that can be read, its reader the audience of
     ``ceiling`` and ``clearance`` its (level, location), None when ``ceiling`` is: for a caller that filters the rows
-    itself (``evo_agents.hub.kg_entity_map_run``); ``snapshot``: as ``reading``. Blocking. Raises GraphUnavailable."""
+    itself (``evo_agents.hub.kg.runs.entity_map``); ``snapshot``: as ``reading``. Blocking. Raises GraphUnavailable."""
     with reading(project, snapshot) as (opened, _):
         if ceiling is not None:
             opened.reader = ceiling.audience

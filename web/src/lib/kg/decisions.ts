@@ -9,7 +9,7 @@ import type { DecisionKind, KgDecision, KgNode, NewKgDecision } from "./types";
 
 /** What a writer takes on a node, in the order the forms show them (`evo_agents.hub.server.kg_decisions`). */
 export const DECISION_KINDS: readonly DecisionKind[] = ["deprecate", "merge", "link"];
-/** The longest reason the hub keeps (`MAX_REASON_CHARS` of `evo_agents.hub.kg_decisions`). */
+/** The longest reason the hub keeps (`MAX_REASON_CHARS` of `evo_agents.hub.kg.sources.decisions`). */
 export const MAX_REASON = 1000;
 
 export type DecisionStep = "accept" | "reject" | "undo";

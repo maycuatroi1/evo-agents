@@ -27,9 +27,9 @@ from evo_agents.hub.api import paths, route
 from evo_agents.hub.api.kg import KgCollection
 from evo_agents.hub.api.kg import asked as asked
 from evo_agents.hub.client import Hub, HubError, put_presigned_part, transient
-from evo_agents.hub.kg_hub_sync import wait_for
-from evo_agents.hub.kg_push import PUT_ATTEMPTS, PUT_DELAYS
-from evo_agents.hub.kg_push import transient as put_transient
+from evo_agents.hub.kg.client.push import PUT_ATTEMPTS, PUT_DELAYS
+from evo_agents.hub.kg.client.push import transient as put_transient
+from evo_agents.hub.kg.client.sync import wait_for
 
 PARALLEL = 4  # parts of an archive sent at once
 URLS_AT_ONCE = 2 * PARALLEL  # parts whose URLs one call asks for: each works 15 minutes, so ask as they are needed

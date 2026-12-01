@@ -1,5 +1,5 @@
 """A file of questions answered by agents that read the graph (plan kg-zip-to-answers, step 5, criterion a6): the rules
-without the database (``evo_agents.hub.kg_answers``), the job that asks them in batches of review runs, the agent's
+without the database (``evo_agents.hub.kg.runs.answers``), the job that asks them in batches of review runs, the agent's
 replies, answers.jsonl in the file's order with a model and tokens on each line and an error where no answer came,
 asking again only what is missing, ``hub kg answer --status``, and the Curator's figures that leave the runs out."""
 
@@ -12,11 +12,11 @@ from types import SimpleNamespace
 
 import pytest
 
-from evo_agents.hub import kg_answers as model
 from evo_agents.hub.cli import base as cli_base
 from evo_agents.hub.cli.kg import answer as kg_answer_cli
 from evo_agents.hub.client import HubError
-from evo_agents.hub.kg_routes import AnswerJobs
+from evo_agents.hub.kg.client.routes import AnswerJobs
+from evo_agents.hub.kg.runs import answers as model
 from tests.hub import pg
 
 needs_pg = pytest.mark.skipif(not pg.DSN, reason=pg.SKIP_REASON)
@@ -142,8 +142,8 @@ if pg.DSN:
     from fastapi import Request
     from sqlalchemy import func, select
 
-    from evo_agents.hub import kg_init as init_model
     from evo_agents.hub import tables
+    from evo_agents.hub.kg.runs import init as init_model
     from evo_agents.hub.server import collect, security
     from evo_agents.hub.server import kg_answers as served
     from tests.hub.live import sql

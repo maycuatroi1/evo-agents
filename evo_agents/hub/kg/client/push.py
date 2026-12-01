@@ -1,6 +1,6 @@
 """``evo-agents hub kg push`` and ``kg sync --push``: send the runs of a project's corpus that the hub lacks.
 
-For a project: send its knowledge config (``evo_agents.hub.kg_ingest.knowledge_config``), ask which runs the hub has,
+For a project: send its knowledge config (``evo_agents.hub.kg.protocol.knowledge_config``), ask which runs the hub has,
 then push every finished run here that it has not ingested, oldest first, in the three steps the hub takes
 (``evo_agents.hub.server.kg``): upload the log through a presigned PUT, have the hub check it, upload and commit the
 blobs it says it lacks, commit the run. A log the hub holds already from an attempt that stopped half way is named by
@@ -44,7 +44,7 @@ from pathlib import Path
 
 from evo_agents.hub.api import paths, route
 from evo_agents.hub.client import Hub, HubError, Unreachable, put_presigned
-from evo_agents.hub.kg_ingest import knowledge_config, log_header, run_id_of, without_names
+from evo_agents.hub.kg.protocol import knowledge_config, log_header, run_id_of, without_names
 from evo_agents.kg.project import Project, ProjectError
 
 MiB = 1024 * 1024
@@ -306,7 +306,7 @@ class Pusher:
     def push_log(self, corpus, path: Path, run_id: str, report: PushReport) -> None:
         """Push the run logged at ``path``, its blobs in ``corpus`` (anything with ``blob_path`` and
         ``record_on_hub``), retrying as ``push`` does a run: ``kg sync`` pushes each run it wrote this way
-        (``evo_agents.hub.kg_hub_sync``). A HubError says why the hub did not take it."""
+        (``evo_agents.hub.kg.client.sync``). A HubError says why the hub did not take it."""
         label = f"run {run_id}"
         self._retrying(label, partial(self.push_run, corpus, path, run_id, report, label))
 

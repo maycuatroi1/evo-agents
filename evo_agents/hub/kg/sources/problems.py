@@ -1,5 +1,5 @@
 """The problems of a project in its knowledge graph (plan problem-oriented-hub, criterion a5): a source the hub reads
-beside the sources of the core plugins (``evo_agents.hub.kg_sources``), for a project that has at least one problem.
+beside the sources of the core plugins (``evo_agents.hub.kg.sources.plugins``), for a project that has at least one problem.
 
 Its id is SOURCE, in the ``plugin.`` namespace that is the hub's, so a build keeps its items as it keeps a plugin's and
 removes them once it gives none; an underscore, which no plugin id holds (``evo_agents.plugins.manifest.PLUGIN_ID``),

@@ -18,10 +18,10 @@ and no ``behind``; a cursor written before ``at`` existed has none either.
 An item links to its file by branch (its ``uri``), because a link by commit would change every item's hash on every
 commit. The tools show the link at the commit read instead (``Links``), so the lines of a span match what it opens.
 
-A source the hub's core plugins keep (``evo_agents.hub.kg_sources``) may end with a cursor naming the newest item it
+A source the hub's core plugins keep (``evo_agents.hub.kg.sources.plugins``) may end with a cursor naming the newest item it
 gave, ``{"item": "<id>", "at": "<time>"}``, such as the newest message of the chats; a build copies it as the
 source's read too, which kg_status shows (``describe``) and ``reads`` leaves out, since it names no commit. An
-uploaded archive's source (``evo_agents.hub.kg_upload_sources``) names its upload so, with the upload's label as
+uploaded archive's source (``evo_agents.hub.kg.sources.uploads``) names its upload so, with the upload's label as
 ``"label": "<level>[/<location>]"``.
 
 Cursors come from connectors, and on the hub from any member's push: a value that does not look like a commit, a ref

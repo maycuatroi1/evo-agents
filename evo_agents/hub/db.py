@@ -128,7 +128,7 @@ class TimedPool(AsyncConnectionPool):
     def serving(self, within: float, but: str = "") -> bool:
         """Whether a connection taken ``within`` seconds ago or later is out, a request in the middle of its
         transaction, not counting the ones of a holder that names ``but``: what a build's thread running beside the
-        loop (``evo_agents.hub.kg_snapshots``) lets go ahead of itself."""
+        loop (``evo_agents.hub.kg.serve.snapshots``) lets go ahead of itself."""
         since = monotonic() - within
         return any(taken >= since and not (but and but in who) for taken, who in list(self._out.values()))
 

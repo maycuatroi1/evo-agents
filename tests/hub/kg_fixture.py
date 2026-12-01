@@ -154,7 +154,7 @@ class Harness:
 
     def push(self, hub):
         """Push the runs through ``hub`` (anything with ``url`` and ``call(method, path, body)``); the report."""
-        from evo_agents.hub.kg_push import Pusher
+        from evo_agents.hub.kg.client.push import Pusher
 
         report = Pusher(hub, self.project()).push()
         if not report.ok:

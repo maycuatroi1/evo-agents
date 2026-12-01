@@ -11,7 +11,7 @@ from typing import Literal
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub import access, features, telegram
-from evo_agents.hub.kg_sources import source_id
+from evo_agents.hub.kg.sources.plugins import source_id
 from evo_agents.hub.redact import redact
 from evo_agents.hub.server import hub_settings
 from evo_agents.hub.server.chats.models.access import ChatAccess

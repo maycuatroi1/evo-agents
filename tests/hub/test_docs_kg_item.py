@@ -1,5 +1,5 @@
 """The kg/1 items of the feature docs' source (``evo_agents.hub.server.docs.kg``), as the hub checks a source's
-answer (``evo_agents.hub.kg_sources.checked``): no database, made-up documents of a project northwind."""
+answer (``evo_agents.hub.kg.sources.plugins.checked``): no database, made-up documents of a project northwind."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ import pytest
 
 pytest.importorskip("sqlalchemy", reason="the hub tables need the hub-server extra, evo-ak[hub-server]")
 
-from evo_agents.hub.kg_sources import checked
+from evo_agents.hub.kg.sources.plugins import checked
 from evo_agents.hub.server.docs.kg import document_item
 from evo_agents.hub.server.docs.models import KgDocument
 

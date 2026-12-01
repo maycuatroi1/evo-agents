@@ -1,4 +1,4 @@
-"""The api makes a large graph's snapshot in a thread beside its event loop (``evo_agents.hub.kg_snapshots._made``):
+"""The api makes a large graph's snapshot in a thread beside its event loop (``evo_agents.hub.kg.serve.snapshots._made``):
 the thread gives the GIL up every few milliseconds (``evo_agents.kg.pacing``). A thread that kept the GIL until the
 interpreter forced a switch left the loop one step every 5 ms for the minute or two the snapshot of a large graph
 took: every pooled connection sat in a transaction the loop could not finish, and the workers' heartbeats and claims
@@ -14,7 +14,7 @@ import pytest
 
 pytest.importorskip("sqlalchemy", reason="the api's snapshots need the hub-server extra, evo-ak[hub-server]")
 
-from evo_agents.hub import kg_snapshots  # noqa: E402
+from evo_agents.hub.kg.serve import snapshots as kg_snapshots  # noqa: E402
 from evo_agents.kg import pacing
 from evo_agents.kg.snapshot import StoreRows
 
@@ -208,7 +208,7 @@ def test_paced_sleeps_longer_while_requests_wait_but_never_in_the_thread_of_the_
 def test_paced_sleeps_longer_while_a_kg_read_runs_on_the_kg_pool(monkeypatch):
     """Each numpy call of a kg read gives the GIL up and waits for it back: a paced thread beside it takes its long
     pause while one runs on the kg pool, whatever its ``busy`` says."""
-    from evo_agents.hub import kg_pool
+    from evo_agents.hub.kg.serve import pool as kg_pool
 
     slept = []
     _sleeps(monkeypatch, slept)

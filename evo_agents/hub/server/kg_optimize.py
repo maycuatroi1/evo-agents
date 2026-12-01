@@ -5,7 +5,7 @@ decide itself, gives a review run to the worker on duty, and measures again afte
 kg_optimize_runs, which the job curator.collect moves on each minute (``advance``):
 
 - ``measuring``: the holdout of the project's eval set asked of the latest build by words and by meaning, the tune
-  split at each weight of the asked column (``evo_agents.hub.kg_optimize``), the open items of the review queue, the
+  split at each weight of the asked column (``evo_agents.hub.kg.runs.optimize``), the open items of the review queue, the
   coverage of the build and what real sessions got from kg_search (kg_query_labels: click_rate, new labels). Then
   the gate of criterion a12 says whether search by meaning would be on (advice only: the loop no longer changes the
   mode, the Curator's kg_init run does), the weight of the asked
@@ -38,8 +38,8 @@ from typing import Annotated
 from fastapi import APIRouter, HTTPException, Query, Request
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from evo_agents.hub import kg_snapshots
 from evo_agents.hub.jobs import JobQueue
+from evo_agents.hub.kg.serve import snapshots as kg_snapshots
 from evo_agents.hub.server.base.models import ProjectName
 from evo_agents.hub.server.errors import ErrorBody
 from evo_agents.hub.server.kg.models.optimize import LOOP, MAX_DECISIONS, MAX_LISTED, OptimizeRun, OptimizeRuns

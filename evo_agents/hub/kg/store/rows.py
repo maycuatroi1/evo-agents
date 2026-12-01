@@ -413,7 +413,7 @@ def vectors_moved(before: dict | None, after: dict | None) -> bool:
 
 def change_note(base: str | None, content_hash: str, keys: dict[str, object], moved: bool = False) -> str | None:
     """What a build changed of the rows of a graph whose content hash was ``base`` (``touched``, per table), as the
-    text a notice carries (``evo_agents.hub.kg_graph_delta.note_of`` reads it), in NOTE_PARTS notices at most
+    text a notice carries (``evo_agents.hub.kg.store.delta.note_of`` reads it), in NOTE_PARTS notices at most
     (``notify``): JSON, compressed, in base 85. None when the rows held before were none, when its vectors are of
     another kind (``moved``, ``vectors_moved``: a reader then reads the rows whole), or when it is longer than those
     notices hold (``reload_reason``). The vector rows the build embedded again are named like any other row."""

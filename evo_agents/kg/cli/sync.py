@@ -1,5 +1,5 @@
 """``evo-agents kg sync``: run the connectors of a project's sources and push each run to the hub, with no corpus here
-(``evo_agents.hub.kg_hub_sync``); ``--push`` is what every sync does now.
+(``evo_agents.hub.kg.client.sync``); ``--push`` is what every sync does now.
 
 ``--due`` syncs only the sources whose refresh interval has passed, and ``--due --all``, the LaunchAgent's command
 (``kg schedule``), every project the hub takes a run of from this machine. The hub prunes and scrubs what it holds
@@ -60,8 +60,8 @@ def due_lines(outcome) -> list[str]:
 
 
 def syncer(project):
-    """The sync of ``project`` against the hub this machine is signed in to (``evo_agents.hub.kg_hub_sync``)."""
-    from evo_agents.hub.kg_hub_sync import hub_sync
+    """The sync of ``project`` against the hub this machine is signed in to (``evo_agents.hub.kg.client.sync``)."""
+    from evo_agents.hub.kg.client.sync import hub_sync
 
     return hub_sync(project, plans=hub_plans())
 
@@ -69,7 +69,7 @@ def syncer(project):
 def hub_plans():
     """What the harness connector reads the plans of the hub through, in a harness whose harness.yaml names a hub
     project (``ConnectorContext.plans``); on a machine not signed in to a hub it reads the copies in plans/."""
-    from evo_agents.hub.kg_plans import reader
+    from evo_agents.hub.kg.client.plans import reader
 
     return reader()
 
@@ -105,7 +105,7 @@ class KgSync(KgCommand):
     def run(self, ctx: KgContext) -> Result:
         if ctx.args.due:
             return self.due_all(ctx) if ctx.args.all else self.due(ctx)
-        from evo_agents.hub.kg_hub_sync import cleared_sources, sync_project
+        from evo_agents.hub.kg.client.sync import cleared_sources, sync_project
 
         args, project = ctx.args, ctx.project
         results, build = sync_project(
@@ -126,7 +126,7 @@ class KgSync(KgCommand):
         return shown(ctx, body, Text(*lines), 0 if ok else 1)
 
     def due(self, ctx: KgContext) -> Result:
-        from evo_agents.hub.kg_hub_sync import sync_due
+        from evo_agents.hub.kg.client.sync import sync_due
 
         project = ctx.project
         try:
@@ -138,8 +138,8 @@ class KgSync(KgCommand):
     def due_all(self, ctx: KgContext) -> Result:
         """``kg sync --due --all``: sync every project the hub takes a run of from this machine."""
         from evo_agents.hub.client import Hub, HubError, load_credentials
-        from evo_agents.hub.kg_hub_sync import sync_all_due
-        from evo_agents.hub.kg_remote import local_projects
+        from evo_agents.hub.kg.client.remote import local_projects
+        from evo_agents.hub.kg.client.sync import sync_all_due
         from evo_agents.kg.ids import utc_now
 
         failed = None

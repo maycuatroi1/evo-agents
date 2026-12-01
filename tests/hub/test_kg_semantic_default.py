@@ -9,8 +9,8 @@ pytest.importorskip("sqlalchemy")
 
 from sqlalchemy.dialects import postgresql
 
-from evo_agents.hub import kg_semantic
 from evo_agents.hub.cli.kg import semantic as kg_semantic_cli
+from evo_agents.hub.kg.store import semantic as kg_semantic
 
 
 class Conn:
@@ -51,7 +51,7 @@ class PartStore:
 
 
 def test_a_reader_below_the_build_still_learns_whether_it_embedded_but_not_how_many_rows():
-    from evo_agents.hub.kg_graph import HubSession
+    from evo_agents.hub.kg.serve.graph import HubSession
 
     session = type("S", (), {"graph_store": PartStore(), "audience": ["chat:1"], "whole": lambda self: False})()
     vectors = {"model": "m", "mode": "index", "rows": 10, "vectors": 4, "partial": True}
@@ -66,7 +66,7 @@ def test_a_reader_below_the_build_still_learns_whether_it_embedded_but_not_how_m
 def test_kg_status_takes_the_vectors_from_the_hubs_record_of_the_build_since_the_graph_file_lacks_them():
     from datetime import UTC, datetime
 
-    from evo_agents.hub.kg_graph import BuiltGraph, HubSession
+    from evo_agents.hub.kg.serve.graph import BuiltGraph, HubSession
 
     vectors = {"model": "m", "mode": "index", "rows": 10, "vectors": 4, "partial": True}
     built = BuiltGraph(3, "0" * 64, 0, "h", 2, 1, datetime.now(UTC), vectors)
