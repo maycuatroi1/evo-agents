@@ -25,8 +25,11 @@ import pytest
 
 from evo_agents.cli import main
 from evo_agents.hub import client as hub_client
-from evo_agents.hub import hooks, local_outputs, local_send, local_sync
+from evo_agents.hub import hooks
 from evo_agents.hub.client import Hub, Unreachable
+from evo_agents.hub.local import outputs as local_outputs
+from evo_agents.hub.local import send as local_send
+from evo_agents.hub.local import sync as local_sync
 from evo_agents.hub.memory import MemorySync
 from tests.hub import live, pg
 from tests.hub import test_local_sync as base_tests

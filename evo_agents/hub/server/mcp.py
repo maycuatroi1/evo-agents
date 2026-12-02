@@ -71,7 +71,6 @@ from evo_agents.hub.plans import PlanProblem, step_index
 from evo_agents.hub.server import (
     hub_settings,
     kg,
-    local_runs,
     opportunity_mcp,
     problem_evidence,
     projects,
@@ -115,6 +114,8 @@ from evo_agents.hub.server.problems import service as problems
 from evo_agents.hub.server.projects import ProjectAccess, project_access
 from evo_agents.hub.server.proposals.service import record as proposal_service
 from evo_agents.hub.server.replays import mcp as replays
+from evo_agents.hub.server.runs.models.local import LocalDecisionAsk
+from evo_agents.hub.server.runs.service import local as local_runs
 from evo_agents.hub.server.security import (
     LOGIN_HINT,
     Principal,
@@ -655,7 +656,7 @@ class HubMcp(MCPServer):
                 if recommended not in keys:  # the label of the option is as good as its key
                     recommended = next((o["key"] for o in options if o["label"] == recommended), recommended)
             try:
-                body = local_runs.LocalDecisionAsk(
+                body = LocalDecisionAsk(
                     category=runs.LOCAL_DECISION_CATEGORY,
                     question=arguments["question"],
                     context=arguments.get("context"),
@@ -666,8 +667,16 @@ class HubMcp(MCPServer):
                 )
             except ValidationError as exc:
                 raise Refusal(f"the question cannot be asked: {_problems(exc)}; nothing was asked") from None
-            decision_id = (await local_runs.ask(request, project, run_id, body, user)).id
-        found = await local_runs.take_decision(request, project, run_id, decision_id, user, ASK_WAIT_SECONDS)
+            decision_id = (await local_runs.ask(request.app.state.engine, user, project, run_id, body)).id
+        found = await local_runs.take_decision(
+            request.app.state.engine,
+            request.app.state.run_streams,
+            user,
+            project,
+            run_id,
+            decision_id,
+            ASK_WAIT_SECONDS,
+        )
         data = {"decision": found.model_dump(mode="json", exclude={"context"}), "summary": f"decision {decision_id}"}
         if found.state == "open":
             return (

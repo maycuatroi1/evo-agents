@@ -1,4 +1,4 @@
-"""The SQL of local runs (``evo_agents.hub.server.local_runs``): the member's run, locked; its registration, state and
+"""The SQL of local runs (``evo_agents.hub.server.runs.routes.local``): the member's run, locked; its registration, state and
 end; its decisions taken or answered on the spot; and the silent runs the reaper ends."""
 
 from __future__ import annotations

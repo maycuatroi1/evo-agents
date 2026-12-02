@@ -1,6 +1,6 @@
 """The outputs of a local session (``evo_agents.hub.outputs``): what the evo-hub plugin takes out of a Claude Code
-session of a hub project for its run of kind local (``evo_agents.hub.local_sync``), and keeps on this machine until
-``evo_agents.hub.local_send`` sends it.
+session of a hub project for its run of kind local (``evo_agents.hub.local.sync``), and keeps on this machine until
+``evo_agents.hub.local.send`` sends it.
 
 What becomes an output of the session's run:
 

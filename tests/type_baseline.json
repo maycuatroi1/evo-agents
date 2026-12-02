@@ -2148,7 +2148,7 @@
                 }
             }
         ],
-        "./evo_agents/hub/local_account.py": [
+        "./evo_agents/hub/local/account.py": [
             {
                 "code": "reportArgumentType",
                 "range": {
@@ -2158,7 +2158,7 @@
                 }
             }
         ],
-        "./evo_agents/hub/local_outputs.py": [
+        "./evo_agents/hub/local/outputs.py": [
             {
                 "code": "reportOptionalMemberAccess",
                 "range": {
@@ -2192,7 +2192,7 @@
                 }
             }
         ],
-        "./evo_agents/hub/local_send.py": [
+        "./evo_agents/hub/local/send.py": [
             {
                 "code": "reportArgumentType",
                 "range": {
@@ -2234,7 +2234,7 @@
                 }
             }
         ],
-        "./evo_agents/hub/local_sync.py": [
+        "./evo_agents/hub/local/sync.py": [
             {
                 "code": "reportReturnType",
                 "range": {
@@ -5272,7 +5272,7 @@
                 }
             }
         ],
-        "./evo_agents/hub/server/local_runs.py": [
+        "./evo_agents/hub/server/runs/routes/local.py": [
             {
                 "code": "reportArgumentType",
                 "range": {
@@ -11280,7 +11280,7 @@
                 }
             }
         ],
-        "./evo_agents/worker/browser/local_login.py": [
+        "./evo_agents/worker/browser/local.py": [
             {
                 "code": "reportGeneralTypeIssues",
                 "range": {

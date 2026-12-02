@@ -1,4 +1,4 @@
-"""What a local session spent, read from Claude Code's transcript (``evo_agents.hub.local_usage``): each message's
+"""What a local session spent, read from Claude Code's transcript (``evo_agents.hub.local.usage``): each message's
 tokens once, by model, the subagents' too, and Claude Code's cost-state lines as its own count; and what the hub's
 ledger makes of them (``evo_agents.hub.run_spend``)."""
 
@@ -6,7 +6,8 @@ import json
 
 import pytest
 
-from evo_agents.hub import local_usage, run_spend
+from evo_agents.hub import run_spend
+from evo_agents.hub.local import usage as local_usage
 
 SESSION = "b2a7c4de-0000-4000-8000-000000000002"
 

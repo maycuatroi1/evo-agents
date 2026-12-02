@@ -364,7 +364,7 @@ async def recover_runs(
 
     await wait_cycles.break_cycles(engine)  # two runs that wait on each other: the one below gets the other's answer
     await expire_parked(engine, batch, parked_for, ended)
-    from evo_agents.hub.server import local_runs  # it moves runs through this module
+    from evo_agents.hub.server.runs.service import local as local_runs
 
     await local_runs.end_silent(engine, batch)  # a local run no worker holds: it is neither lost nor parked
     from evo_agents.hub.server import question_dispatch  # it moves runs through this module

@@ -6,7 +6,7 @@ claude binary under ``<data folder>/claude-code/``. claude-profiles starts each 
 ``--user-data-dir``, and each data folder keeps the records of its one account,
 ``<data folder>/claude-code-sessions/<account>/<org>/local_<id>.json``, so the only folder with records of that account
 is the profile's; failing that, the one that holds the binary, if it has no records of another account. On
-binhna-macbook-m4 (2026-10-19) a Desktop started from inside a Claude Code session kept that session's
+a member's Mac (2026-10-19) a Desktop started from inside a Claude Code session kept that session's
 ``CLAUDE_CODE_EXECPATH``, and so did the CLI it started and the hooks under it (the session's tools see the CLI's own):
 a binary of the default profile, which filed a session of another profile under it. The folders are those of
 claude-profiles (``profiles.json`` in its application support folder, read by what it holds under any of a few key
@@ -14,7 +14,7 @@ names, since its format is not ours; a profile with a name and no folder is Desk
 (``~/Library/Application Support/Claude``), and the profile is the name claude-profiles gave the folder.
 
 An older Desktop that sets none of these leaves the record to go by: the one whose text holds the session id, its
-email the first value under a key with ``email`` in its name. On binhna-macbook-m4 (Desktop 2.42304, 2026-10-18) a
+email the first value under a key with ``email`` in its name. On a member's Mac (Desktop 2.42304, 2026-10-18) a
 record has no email, may not hold the CLI session id yet at the session's first prompt, and claude-profiles copies it
 into every profile that shares sessions, so a record names the profile only when sharing is off. A session of the CLI
 has none of this: its account is ``oauthAccount.emailAddress`` of the configuration Claude Code uses

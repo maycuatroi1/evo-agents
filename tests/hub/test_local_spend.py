@@ -1,4 +1,4 @@
-"""The job hub.local_spend (``evo_agents.hub.local_spend``): a local run whose machine sent no usage reports gets its
+"""The job hub.local_spend (``evo_agents.hub.local.spend``): a local run whose machine sent no usage reports gets its
 spend from the transcripts the hub holds of its session, once a fingerprint, and a run with reports of its own is left
 to them."""
 
@@ -15,7 +15,7 @@ if not pg.DSN:
 from sqlalchemy import func, select
 
 from evo_agents.hub import jobs, spend_store, tables
-from evo_agents.hub.local_spend import local_spend
+from evo_agents.hub.local.spend import local_spend
 from evo_agents.hub.worker import queue
 from tests.hub.live import sql
 from tests.hub.test_local_runs import path as local_path

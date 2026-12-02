@@ -4122,25 +4122,25 @@ the script's error. The hook therefore leaves a payload from Codex (it carries a
 own limit, `tool_output_token_limit` in its `config.toml`, is the only knob there.
 
 **Local sessions.** The evo-hub plugin's UserPromptSubmit, PostToolUse (`local-tool`, a group of its own with no
-matcher, next to the spool's), Stop and SessionEnd hooks (`evo_agents/hub/local_sync.py`) register a Claude Code
+matcher, next to the spool's), Stop and SessionEnd hooks (`evo_agents/hub/local/sync.py`) register a Claude Code
 session of a hub project, without `EVO_RUN_ID`, as a run of kind `local` (`PUT /v1/projects/{p}/local-runs/{session}`),
 and report its state (`POST .../state`: `running` at a prompt and a tool, `idle` at Stop, `ended` at SessionEnd) and its
 log (`POST .../events`, gapless `seq`). The project is the one of the session directory, as for memories; a directory
 of none is asked once and remembered in `~/.evo/hub/local/<session>.json`. Sent: session id, directory, machine, the
-first line of the first prompt (120 characters), the account (`evo_agents/hub/local_account.py`), the agent's text
+first line of the first prompt (120 characters), the account (`evo_agents/hub/local/account.py`), the agent's text
 (4,000 characters a message), and per tool call its name, input (300 characters) and result (400 characters), all
 through `redact_data` on the machine, as the digest is. The account of a Code tab session is read from
 `<data folder>/claude-code-sessions/*/*/local_*.json` (the record that holds the session id; its first `*email*` value)
 and the claude-profiles profile whose data folder it is; of a CLI session from `oauthAccount.emailAddress` of
 `$CLAUDE_CONFIG_DIR/.claude.json` or `~/.claude.json`; otherwise `unknown`. [Unverified] The record's layout was not
 checked on a Mac. `EVO_CLAUDE_DESKTOP_DIRS` overrides the data folders.
-What the session spent goes with its log (`evo_agents/hub/local_usage.py`): PostToolUse and Stop read the transcript's
+What the session spent goes with its log (`evo_agents/hub/local/usage.py`): PostToolUse and Stop read the transcript's
 new lines, and its subagents' under `<session>/subagents/`, from where the last hook stopped, and send a `usage_update`
 of each model's tokens of the API calls read (`scope` delta, each message id once) and one for each `cost-state` line,
 Claude Code's own count of the session's cost and `modelUsage` (`scope` total). The run's `spend` takes the cost-state
 as reported and prices the calls after it at list prices (`docs/workers.md`, What a run spent itself). A local run
 with no such report (a session before this, or a machine on an older plugin) is read from the transcripts the hub holds
-of its session by the job `hub.local_spend` (`evo_agents/hub/local_spend.py`, every 5 minutes, 100 runs a pass, the
+of its session by the job `hub.local_spend` (`evo_agents/hub/local/spend.py`, every 5 minutes, 100 runs a pass, the
 latest first), once its transcripts are quiet for 10 minutes, and again when they change (`runs.spend_transcripts`).
 A plan write (`evo harness step`, `hub plan step`, the MCP `plan_step`, which the proxy sends with the header
 `X-Evo-Local-Run`) names the session's run (`CLAUDE_CODE_SESSION_ID` of the tool's environment, else the newest live
@@ -4158,7 +4158,7 @@ The questions of the session reach the member too (`docs/notifications.md`, A de
 hook on AskUserQuestion (`local-ask`, 15 s) puts each question of the dialog to the hub and does not wait, PostToolUse
 reports the answer given in the dialog, and UserPromptSubmit hands the agent the answers that came from the hub after
 it stopped waiting.
-The session's files become outputs of its run (Outputs of runs; `evo_agents/hub/local_outputs.py`): each file
+The session's files become outputs of its run (Outputs of runs; `evo_agents/hub/local/outputs.py`): each file
 SendUserFile sends (its input's `files` and `caption`), each page the Artifact tool publishes (its `file_path`, the
 caption naming the page's title and claude.ai link), each file of `evo-agents hub send FILE... [--caption TEXT]` (a CLI
 session has no SendUserFile; the command finds the session by `CLAUDE_CODE_SESSION_ID`), all of source `sent`, and

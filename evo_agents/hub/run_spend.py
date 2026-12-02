@@ -16,7 +16,7 @@ report so:
 - Codex: the thread's tokens so far (total) with the last turn's beside them (``last``); no cost.
 - opencode: each step's tokens and cost (delta), of the step's ``model`` when it names one.
 - an ACP agent: the session's cost so far (total).
-- a local session (``evo_agents.hub.local_sync``): each API call's tokens per model (``models``, delta, no cost), and
+- a local session (``evo_agents.hub.local.sync``): each API call's tokens per model (``models``, delta, no cost), and
   each ``cost-state`` of Claude Code's transcript (``models`` and ``cost``, total).
 
 Own share. A total counts what earlier runs of the session spent too, so the ledger takes the run's share of it:

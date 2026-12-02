@@ -30,7 +30,7 @@ log = logging.getLogger("evo_agents.hub.server.decisions")  # the name its log l
 MAX_OPEN_DECISIONS = 20  # a run's agent asks at most this many before one is answered
 
 # The kinds of run whose agent the hub holds to asking for a credential with a credential request, and to doing on its
-# own what its autonomy card leaves to it: the agents that follow a plan or write one. A chat run asks triage alone, and a local run asks on a route of its own (local_runs).
+# own what its autonomy card leaves to it: the agents that follow a plan or write one. A chat run asks triage alone, and a local run asks on a route of its own (runs.routes.local).
 CREDENTIAL_GATED_KINDS = ("plan", "author")
 
 
@@ -95,7 +95,7 @@ async def store_decision(
 ) -> Decision:
     """Store the decision ``body`` asks for run ``run_id``, whose row the caller holds locked, in the caller's
     transaction, with the outputs of the run it names, notify the run's owner and log it: ``row`` is what
-    ``held_plan_run`` reads, or for a local run (``local_runs``) the same columns. 409 past MAX_OPEN_DECISIONS open,
+    ``held_plan_run`` reads, or for a local run (``runs.routes.local``) the same columns. 409 past MAX_OPEN_DECISIONS open,
     422 for a step the plan does not have or an output of another run. A wait (``run_waits``) gives ``wake``, its
     columns wake_at and wake_on, and notifies nobody: it asks nobody anything. So does a credential request the hub
     answers itself (``quiet``, ``_ask_credential``). A decision that asks someone writes ``decision.opened`` too

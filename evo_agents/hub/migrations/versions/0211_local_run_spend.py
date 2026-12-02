@@ -5,7 +5,7 @@ Revises: 0210
 Create Date: 2026-11-06
 
 A local run (a Claude Code session on a member's machine) whose machine sent no usage reports, all of them before the
-evo-hub plugin read the transcript's usage, had no spend. The job hub.local_spend (``evo_agents.hub.local_spend``)
+evo-hub plugin read the transcript's usage, had no spend. The job hub.local_spend (``evo_agents.hub.local.spend``)
 reads it from the transcripts the hub holds of the session, and keeps their fingerprint here so it reads them again
 only when they change. NULL: never read.
 

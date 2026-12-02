@@ -8,7 +8,7 @@ a state report that carries the run's usage records it too. The job hub.record_s
 runs no record reached yet, oldest first, so a run's earlier runs of its session are in before it.
 
 A local run whose machine sent no usage reports gets its rows from the transcripts the hub holds of its session
-(``evo_agents.hub.local_spend``, through ``write``), which ``record`` leaves alone.
+(``evo_agents.hub.local.spend``, through ``write``), which ``record`` leaves alone.
 
 A turn of the hub runtime writes its row from its gateway key's usage (``write_figures``).
 
@@ -97,7 +97,7 @@ async def record(conn: AsyncConnection, run_id: int) -> list[run_spend.Spend]:
     if not reports:
         reported = run_spend.usage_report(run.runtime, run.usage, session, model)
         reports = [reported] if reported is not None else []
-    if not reports:  # nothing to read: the rows it has stay (a local run's from its transcripts, ``local_spend``)
+    if not reports:  # nothing to read: the rows it has stay (a local run's from its transcripts, ``local.spend``)
         await conn.execute(update(r).values(spend_at=func.now()).where(r.c.id == run_id))
         return []
     return await write(conn, run_id, reports)

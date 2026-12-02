@@ -74,7 +74,7 @@ class Install(WorkerCommand):
 
 def login_here(ctx: AgentRunContext) -> Result:
     """``login NAME``: the identity signed in on this machine, in a window, without a run."""
-    from evo_agents.worker.browser import local_login
+    from evo_agents.worker.browser import local as local_login
 
     args = ctx.args
     if args.identity or args.reason:

@@ -88,7 +88,6 @@ from evo_agents.hub.server.runs.models.run_events import RunBlobCommit as RunBlo
 from evo_agents.hub.server.runs.models.run_events import RunBlobs as RunBlobs
 from evo_agents.hub.server.runs.models.run_events import RunEvent as RunEvent
 from evo_agents.hub.server.runs.models.run_events import RunEvents as RunEvents
-from evo_agents.hub.server.runs.repository.run_events import deliver, undelivered  # noqa: F401 (local_runs)
 from evo_agents.hub.server.runs.service import run_events as service
 from evo_agents.hub.server.runs.service.run_events import (  # noqa: F401 (attachments, autonomy, outputs, merge, chats, decisions)
     claimed_run,
@@ -246,7 +245,7 @@ async def store_events(
 ):
     """Store the events of a batch that follow the ``acked`` ones of run ``run_id`` (in ``state``, its row locked by
     the caller, ``last_seq`` the hub's last number), in the caller's transaction: an ``EventsAck``, or the 413 answer
-    for a run that would pass its limit. The worker's route and the local run's route (``local_runs``) both store
+    for a run that would pass its limit. The worker's route and the local run's route (``runs.routes.local``) both store
     through it."""
     sealer = request.app.state.sealer
     stored = await service.store_events(conn, sealer, run_id, state, last_seq, acked, events, tool_stats.record)

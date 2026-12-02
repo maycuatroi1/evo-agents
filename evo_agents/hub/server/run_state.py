@@ -49,9 +49,9 @@ and the move keeps the cause the worker reported as the run's failure_cause.
 
 What happens to the runs that lose their worker, and the reaper's passes over the runs, is ``run_reaper``.
 
-A ``local`` run (``local_runs``) is none of this: no worker holds it, so it has no lease, timeout, slot or attempts,
+A ``local`` run (``runs.routes.local``) is none of this: no worker holds it, so it has no lease, timeout, slot or attempts,
 and none of the passes above takes it (each leaves ``kind = 'local'`` out); the reaper's one pass over it ends the ones
-that sent nothing for ``runs.LOCAL_SILENT_SECONDS`` (``local_runs.end_silent``).
+that sent nothing for ``runs.LOCAL_SILENT_SECONDS`` (``runs.service.local.end_silent``).
 
 A run that leaves the held states (it ends, waits in review, or is parked) gives back its credentials: ``move_run``
 marks its leases revoked in the same transaction (``credentials.end_leases``), and the GitHub tokens among them are

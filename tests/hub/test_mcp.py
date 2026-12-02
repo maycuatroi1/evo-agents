@@ -1390,7 +1390,7 @@ def test_the_hub_backend_of_kg_query_asks_for_the_data():
 
 
 def test_the_proxy_names_the_local_run_on_plan_step_only(tmp_path, monkeypatch):
-    from evo_agents.hub import local_sync
+    from evo_agents.hub.local import sync as local_sync
 
     monkeypatch.setattr(local_sync, "run_for", lambda url, project, *a, **k: 41 if project == "alpha" else None)
     hub = FakeHub(mcp_reply)
@@ -2273,7 +2273,7 @@ def test_ask_member_is_refused_outside_a_local_session_and_for_bad_arguments(hub
 
 
 def test_the_proxy_names_the_local_run_on_ask_member_too(monkeypatch):
-    from evo_agents.hub import local_sync
+    from evo_agents.hub.local import sync as local_sync
 
     monkeypatch.setattr(local_sync, "run_for", lambda url, project, *a, **k: 41)
     hub = FakeHub(mcp_reply)

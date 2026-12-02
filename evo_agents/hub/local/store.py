@@ -1,4 +1,4 @@
-"""What a local session keeps on this machine (``evo_agents.hub.local_sync``): its file
+"""What a local session keeps on this machine (``evo_agents.hub.local.sync``): its file
 ``~/.evo/hub/local/<session id>.json``, the lock its hooks take on it, and the pruning of the files of old sessions.
 Standard library only.
 """

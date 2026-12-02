@@ -8,7 +8,8 @@ import pytest
 
 pytest.importorskip("aiohttp", reason="the daemon needs the worker extra, evo-ak[worker]")
 
-from evo_agents.worker.browser import chromium, local_login
+from evo_agents.worker.browser import chromium
+from evo_agents.worker.browser import local as local_login
 from evo_agents.worker.cli.browser import LOGIN, login_here
 from evo_agents.worker.home import WorkerStateError
 

@@ -50,10 +50,10 @@ def checked_plan_id(text: str) -> str:
 
 
 def write_plan(hub, method: str, path: str, request: dict, project: str):
-    """A plan patch that names the local run of this session, when it has one (``local_sync.run_for``), so the hub
+    """A plan patch that names the local run of this session, when it has one (``local.sync.run_for``), so the hub
     records the revision as the run's and sets the run's plan and step. A run the hub does not know (404) is left
     out and the write is made as it would be without one: a session never loses a plan write to its own bookkeeping."""
-    from evo_agents.hub import local_sync
+    from evo_agents.hub.local import sync as local_sync
 
     run = local_sync.run_for(hub.url, project)
     if run is None:

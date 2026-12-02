@@ -607,10 +607,10 @@ async def write_plan(
 
 async def _local_writer(conn, access, user, run_id: int | None) -> int | None:
     """``run_id`` when it is a local run of the project that ``user`` owns, its row locked; None for no run; 404 for
-    any other (``local_runs.writing_run``)."""
+    any other (``runs.service.local.writing_run``)."""
     if run_id is None:
         return None
-    from evo_agents.hub.server.local_runs import writing_run  # it reads plans through this package
+    from evo_agents.hub.server.runs.service.local import writing_run  # it reads plans through this package
 
     return await writing_run(conn, access, user, run_id)
 
@@ -620,7 +620,7 @@ async def _local_progress(conn, run_id: int | None, plan_id: str, revision: int,
     and step its session wrote."""
     if run_id is None:
         return
-    from evo_agents.hub.server.local_runs import note_progress
+    from evo_agents.hub.server.runs.service.local import note_progress
 
     await note_progress(conn, run_id, plan_id, revision, step)
 

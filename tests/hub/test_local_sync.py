@@ -16,8 +16,11 @@ import pytest
 
 from evo_agents.cli import main
 from evo_agents.hub import client as hub_client
-from evo_agents.hub import hooks, local_account, local_store, local_sync, plan_writes
+from evo_agents.hub import hooks, plan_writes
 from evo_agents.hub.client import Hub, HubError, Unreachable
+from evo_agents.hub.local import account as local_account
+from evo_agents.hub.local import store as local_store
+from evo_agents.hub.local import sync as local_sync
 from evo_agents.hub.memory import MemorySync
 from tests.hub import live, pg
 from tests.hub.test_digest import signature
@@ -53,7 +56,7 @@ def own_home(tmp_path, monkeypatch) -> Path:
 
 
 class FakeHub:
-    """The routes of a local run, in memory, as ``local_runs`` answers them: register, state and events."""
+    """The routes of a local run, in memory, as ``runs.routes.local`` answers them: register, state and events."""
 
     def __init__(self):
         self.calls: list[tuple[str, str, dict | None]] = []

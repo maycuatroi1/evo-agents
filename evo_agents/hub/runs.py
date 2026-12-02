@@ -25,7 +25,7 @@ as a draft, never merged, with its result told back to that plugin. A ``release`
 of a project's daily release, which its release schedule queues (``evo_agents.hub.releases``), dispatched as the
 schedule's owner and pinned to no worker. A ``local`` run is a Claude Code session on a
 member's own machine, which no worker runs and the hub only watches and asks decisions for (LOCAL_STATES;
-``evo_agents.hub.server.local_runs``). A worker takes a kind of run only once its heartbeat says its daemon runs that
+``evo_agents.hub.server.runs.routes.local``). A worker takes a kind of run only once its heartbeat says its daemon runs that
 kind (``run_kinds``): a daemon older than the review run reads every run as a step or plan run. Likewise it takes a plan
 run with a session per step only once its heartbeat lists SESSION_PER_STEP among its ``features``, since an older daemon
 would run it in one session. A worker whose heartbeat lists CLONES_CHECKOUTS takes a run whatever checkouts it has,
@@ -347,7 +347,7 @@ TerminalState = Literal["done", "failed", "lost", "cancelled"]
 TERMINAL_STATES: tuple[str, ...] = get_args(TerminalState)
 RunState = Literal[ActiveState, TerminalState]
 RUN_STATES: tuple[str, ...] = get_args(RunState)
-# A ``local`` run (``evo_agents.hub.server.local_runs``) is a Claude Code session on a member's machine, which the
+# A ``local`` run (``evo_agents.hub.server.runs.routes.local``) is a Claude Code session on a member's machine, which the
 # hub only watches: no worker holds it, so it has no lease, no slot and no attempts, and the moves above are not its
 # own. Its state is the session's: running (a turn is under way), waiting (the agent asked a decision and waits for
 # it), idle (the turn ended, the person has the word) or ended (the session is over, or went silent for

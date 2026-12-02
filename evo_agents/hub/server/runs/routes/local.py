@@ -46,24 +46,11 @@ from evo_agents.hub.server.run_events import (
     InboxAck,
     InboxMessage,
     RunStreams,
-    deliver,
     store_events,
-    undelivered,
 )
 from evo_agents.hub.server.runs.models import LINE, MAX_ID, REFUSALS, Run, RunId
-from evo_agents.hub.server.runs.models.local_runs import MAX_TITLE_CHARS as MAX_TITLE_CHARS
-from evo_agents.hub.server.runs.models.local_runs import MAX_WAIT_SECONDS
-from evo_agents.hub.server.runs.models.local_runs import POLL_SECONDS as POLL_SECONDS
-from evo_agents.hub.server.runs.models.local_runs import LocalDecisionAsk as LocalDecisionAsk
-from evo_agents.hub.server.runs.models.local_runs import LocalRegister as LocalRegister
-from evo_agents.hub.server.runs.models.local_runs import LocalState as LocalState
-from evo_agents.hub.server.runs.service import local_runs as service
-from evo_agents.hub.server.runs.service.local_runs import (  # noqa: F401 (outputs, plans, run_reaper and the tests call them here)
-    end_silent,
-    note_progress,
-    owned_local_run,
-    writing_run,
-)
+from evo_agents.hub.server.runs.models.local import MAX_WAIT_SECONDS, LocalDecisionAsk, LocalRegister, LocalState
+from evo_agents.hub.server.runs.service import local as service
 from evo_agents.hub.server.security import CurrentUser
 
 SESSION_ID = Annotated[str, Path(min_length=1, max_length=200, pattern=LINE, description="the Claude session id")]
@@ -190,8 +177,5 @@ async def take_inbox(
     """Mark the messages up to ``ack`` delivered, and hand out the ones that still wait: the answers to the run's
     decisions, as a worker's inbox hands them to its agent."""
     ack = (body or InboxAck()).ack
-    rows = await service.take_inbox(request.app.state.engine, user, project, run_id, ack, deliver, undelivered)
+    rows = await service.take_inbox(request.app.state.engine, user, project, run_id, ack)
     return Inbox(messages=[InboxMessage(**row._mapping) for row in rows])
-
-
-__all__ = ["end_silent", "note_progress", "owned_local_run", "router", "batch_router", "writing_run"]
