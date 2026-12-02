@@ -28,12 +28,13 @@ from evo_agents.hub.server.runs.models import (
     HeartbeatAnswer,
     HeartbeatRequest,
     PluginRuntime,
+    RemoteProbe,
     Run,
     RunControl,
     StateReport,
     WorkerSettings,
 )
-from evo_agents.hub.server.runs.service import plugin_runtimes, reroute
+from evo_agents.hub.server.runs.service import plugin_runtimes, remote_outages, reroute
 from evo_agents.hub.server.runs.service.claim_rules import resume_waits
 from evo_agents.hub.server.runs.service.claims import worker_of
 from evo_agents.hub.server.runs.service.kg_duties import kg_duties
@@ -175,6 +176,21 @@ async def _extras(conn, worker_id: int, body: HeartbeatRequest, settings: Worker
     return nightly, asked, install, runtimes, duties
 
 
+async def _remote_probes(conn, worker_id: int, body: HeartbeatRequest) -> list[RemoteProbe] | None:
+    """For a daemon of feature remote_probes: take the probes it reports, then the outages it probes now
+    (``remote_outages``), inside a savepoint as ``_optional``; None for any other, and when there is none."""
+    if runs.REMOTE_PROBES not in (body.features or ()):
+        return None
+
+    async def read():
+        if body.remote_probes:
+            await remote_outages.probed(conn, worker_id, body.remote_probes)
+        due = await remote_outages.probes_for(conn, worker_id)
+        return [RemoteProbe(**probe) for probe in due] or None
+
+    return await _optional(conn, "remote_probes", worker_id, read, None)
+
+
 async def _reattached(
     conn, worker_id: int, name: str, body: HeartbeatRequest, reported: list[int], lease: timedelta
 ) -> set[int]:
@@ -247,6 +263,7 @@ async def record_heartbeat(
             **fields, projects=served_names, guard=guard.digest_of(await guard.cached_policy(conn, cache))
         )
         nightly, asked, install, declared, duties = await _extras(conn, worker_id, body, settings)
+        probes = await _remote_probes(conn, worker_id, body)
         await _optional(conn, "health", worker_id, lambda: ops_events.worker_health(conn, worker_id, was, health), [])
         # a drained worker claims the run that resumes one it parked, which no other worker can take
         resuming = drained_at is not None and await resume_waits(conn, worker_id)
@@ -312,6 +329,7 @@ async def record_heartbeat(
         nightly=nightly,
         update_now=asked,
         browser_install=install,
+        remote_probes=probes,
     )
 
 
@@ -369,13 +387,23 @@ async def apply_state_report(app_state, user: Principal, run_id: int, body: Stat
         await _check_move(conn, run_id, row, body)
         await _check_answer(conn, run_id, kind, body)
         error = await _moved_columns(conn, run_id, name, body, columns)
+        cause = body.failure_cause
+        if body.state == "failed":  # an older daemon's checkout of a remote no worker reaches, a refusal of the model
+            cause, error = remote_outages.reported(cause, error)
+            if cause is not None:
+                columns["failure_cause"] = cause
         reason = _move_reason(body, name, error, cancel_requested_at)
-        other = None
-        if body.state == "failed":
-            other = await reroute.next_worker(conn, run_id, state, body.failure_cause, error)
-        if other is not None:
+        other = held = None
+        if body.state == "failed" and error is not None:
+            held = await remote_outages.hold_failed(
+                conn, run_id, state, worker_id, cause=cause, error=error, columns=columns, token_id=user.token_id
+            )
+            if held is None:
+                other = await reroute.next_worker(conn, run_id, state, cause, error)
+        # a run ``held`` ended lost, its next attempt queued, held while the outage of its remote lasts
+        if held is None and other is not None:
             await reroute.move_on(conn, run_id, state, other, error=error, columns=columns, token_id=user.token_id)
-        else:
+        elif held is None:
             await move_run(
                 conn,
                 run_id,

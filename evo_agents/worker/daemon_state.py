@@ -91,6 +91,9 @@ class WorkerState:
         self._take_plugin_runtimes(answer.get("plugin_runtimes"))
         if daemon.graphs.on:
             daemon.graphs.take_duties(answer.get("kg_sync"))
+        probes = getattr(daemon, "remote_probes", None)
+        if probes is not None:  # the remotes of an outage the hub asks it to probe (``daemon_probes``)
+            probes.take(answer.get("remote_probes"))
 
     def _take_plugin_runtimes(self, value) -> None:
         """The declarations of the runtimes of the plugins the owner accepted, as the answer carries them: each one of

@@ -240,6 +240,22 @@ class KgDuty(BaseModel):
     )
 
 
+class RemoteProbe(BaseModel):
+    """An outage of a Git remote the daemon probes: `git ls-remote` of ``origin``, a repo on ``host``."""
+
+    id: int = Field(ge=1, le=MAX_ID, description="the outage, which the report of the probe names")
+    host: str = Field(description="the remote's host, such as git.northwind.test")
+    origin: str = Field(description="the origin of a repo of a project the worker serves, on that host")
+
+
+class RemoteProbeReport(BaseModel):
+    """How the probe of an outage of remote_probes in the answer went."""
+
+    id: int = Field(ge=1, le=MAX_ID, description="the outage the answer named")
+    ok: bool = Field(description="whether the remote answered (a refused credential counts: it was reached)")
+    error: str | None = Field(None, max_length=500, description="what git said when it did not")
+
+
 class HeartbeatRequest(BaseModel):
     runtimes: dict[RuntimeName, RuntimeReport] = Field(
         default_factory=dict,
@@ -298,6 +314,12 @@ class HeartbeatRequest(BaseModel):
     )
     browser: BrowserReport | None = Field(None, description=browser_help.REPORT_HELP)
     browser_install: BrowserInstallReport | None = Field(None, description=browser_help.INSTALL_REPORT_HELP)
+    remote_probes: list[RemoteProbeReport] | None = Field(
+        None,
+        max_length=MAX_HEARTBEAT_RUNS,
+        description="for a daemon that says remote_probes: how the probes of remote_probes in the last answers went; "
+        "one that reached its remote ends the outage. None from an older daemon",
+    )
     health: HealthReport | None = Field(
         None,
         description="the free disk of its worktrees' drive and each runtime's login, as the daemon last looked; each "
@@ -438,4 +460,10 @@ class HeartbeatAnswer(BaseModel):
     )
     browser_install: BrowserInstallRequest | None = Field(
         None, exclude_if=_absent, description=browser_help.INSTALL_REQUEST_HELP
+    )
+    remote_probes: list[RemoteProbe] | None = Field(
+        None,
+        exclude_if=_absent,
+        description="for a daemon that says remote_probes: the outages of Git remotes it probes now, each with the "
+        "origin to run `git ls-remote` on, reported in remote_probes of its next heartbeat. Absent when there is none",
     )

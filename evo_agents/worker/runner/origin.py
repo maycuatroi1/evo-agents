@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from evo_agents.worker import gitops
-from evo_agents.worker.runner.common import RunFailed
+from evo_agents.worker.runner.common import RunFailed, fetch_cause
 from evo_agents.worker.runner.transitions import working_branch
 
 if TYPE_CHECKING:
@@ -35,7 +35,7 @@ async def fetch(run: Run, checkout: Path, *, repo: str | None = None, setup: str
         with run.credentials.ticketed(run.daemon.env) as env:
             await gitops.fetch(checkout, env=env)
     except gitops.GitError as exc:
-        cause = "credentials" if isinstance(exc, gitops.GitAuthError) else "checkout"
+        cause = fetch_cause(exc)
         raise RunFailed(f"git fetch in {checkout} failed: {exc}", cause=cause) from None
 
 

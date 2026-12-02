@@ -9,6 +9,7 @@ import logging
 from collections.abc import Collection
 from datetime import UTC, datetime
 
+from evo_agents.hub import remote_failures
 from evo_agents.worker import gitops
 
 log = logging.getLogger("evo_agents.worker")
@@ -59,11 +60,22 @@ def cut(text: str, limit: int) -> str:
     return text if len(text) <= limit else text[: limit - 3] + "..."
 
 
+def fetch_cause(exc: Exception) -> str:
+    """The failure_cause of a fetch or clone git failed: remote_unavailable when its remote could not be reached,
+    credentials when the remote refused its credential, else checkout."""
+    if isinstance(exc, gitops.GitRemoteUnavailable):
+        return remote_failures.REMOTE_UNAVAILABLE
+    return "credentials" if isinstance(exc, gitops.GitAuthError) else "checkout"
+
+
 def push_cause(exc: Exception) -> str | None:
-    """The failure_cause of a push git failed: credentials when the remote refused its credential, push_conflict when
+    """The failure_cause of a push git failed: remote_unavailable when its remote could not be reached, credentials
+    when the remote refused its credential, push_conflict when
     it refused a push that is no fast-forward (the branch moved on), push_declined when it declined it by a rule of its
     own (a hook, a protected branch, a ruleset), environment when git had no identity to commit with (never
     push_conflict), else none."""
+    if isinstance(exc, gitops.GitRemoteUnavailable):
+        return remote_failures.REMOTE_UNAVAILABLE
     if isinstance(exc, gitops.GitAuthError):
         return "credentials"
     if isinstance(exc, gitops.GitIdentityError):

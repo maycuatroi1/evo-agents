@@ -27259,6 +27259,11 @@ export interface components {
             update_now?: components["schemas"]["UpdateNowRequest"] | null;
             /** @description the owner asked the daemon to install Chromium, as `evo-agents worker browser install` does; once installed, its heartbeat lists the feature browser. Absent when no request is open; sent only to a daemon that says browser_install */
             browser_install?: components["schemas"]["BrowserInstallRequest"] | null;
+            /**
+             * Remote Probes
+             * @description for a daemon that says remote_probes: the outages of Git remotes it probes now, each with the origin to run `git ls-remote` on, reported in remote_probes of its next heartbeat. Absent when there is none
+             */
+            remote_probes?: components["schemas"]["RemoteProbe"][] | null;
         };
         /** HeartbeatRequest */
         HeartbeatRequest: {
@@ -27313,6 +27318,11 @@ export interface components {
             browser?: components["schemas"]["BrowserReport"] | null;
             /** @description for a daemon that says browser_install, where it stands with the owner's Install browser the answer carried; null when it carries none */
             browser_install?: components["schemas"]["BrowserInstallReport"] | null;
+            /**
+             * Remote Probes
+             * @description for a daemon that says remote_probes: how the probes of remote_probes in the last answers went; one that reached its remote ends the outage. None from an older daemon
+             */
+            remote_probes?: components["schemas"]["RemoteProbeReport"][] | null;
             /** @description the free disk of its worktrees' drive and each runtime's login, as the daemon last looked; each heartbeat sets what the hub shows, and none clears it, as from an older daemon */
             health?: components["schemas"]["HealthReport"] | null;
             /**
@@ -42519,6 +42529,48 @@ export interface components {
             watched_since: string;
             /** Checked At */
             checked_at: string | null;
+        };
+        /**
+         * RemoteProbe
+         * @description An outage of a Git remote the daemon probes: `git ls-remote` of ``origin``, a repo on ``host``.
+         */
+        RemoteProbe: {
+            /**
+             * Id
+             * @description the outage, which the report of the probe names
+             */
+            id: number;
+            /**
+             * Host
+             * @description the remote's host, such as git.northwind.test
+             */
+            host: string;
+            /**
+             * Origin
+             * @description the origin of a repo of a project the worker serves, on that host
+             */
+            origin: string;
+        };
+        /**
+         * RemoteProbeReport
+         * @description How the probe of an outage of remote_probes in the answer went.
+         */
+        RemoteProbeReport: {
+            /**
+             * Id
+             * @description the outage the answer named
+             */
+            id: number;
+            /**
+             * Ok
+             * @description whether the remote answered (a refused credential counts: it was reached)
+             */
+            ok: boolean;
+            /**
+             * Error
+             * @description what git said when it did not
+             */
+            error?: string | null;
         };
         /** Removal */
         Removal: {
