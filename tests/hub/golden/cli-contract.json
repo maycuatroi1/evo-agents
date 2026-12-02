@@ -153425,7 +153425,7 @@
                 }
               ],
               "title": "Band",
-              "description": "ok or low (ops_events.disk_band); low: the hub gives its worker no run"
+              "description": "ok or low (machines.disk_band); low: the hub gives its worker no run"
             }
           },
           "type": "object",
