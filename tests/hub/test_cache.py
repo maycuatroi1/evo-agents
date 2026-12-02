@@ -251,6 +251,7 @@ def test_redis_shares_values_drops_and_the_window_between_processes(redis_url):
     run(go())
 
 
+@pytest.mark.wall_clock
 def test_with_redis_away_the_cache_misses_at_once_and_the_window_counts_in_memory():
     store = Cache(AWAY)
     window = Window(store, "join", LocalWindow(limit=1, window=60))

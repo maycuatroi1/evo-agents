@@ -311,6 +311,7 @@ def _events(fake_) -> list[int]:
     return [call.params["delivery"] for call in fake_.calls if call.method == "event"]
 
 
+@pytest.mark.wall_clock
 @broker
 def test_with_a_broker_events_reach_the_plugin_within_seconds_once_and_in_order(client, hub, hub_db, fake, rabbit):
     enable(client, hub["owner"])

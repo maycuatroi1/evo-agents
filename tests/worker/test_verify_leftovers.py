@@ -27,6 +27,7 @@ def pids(path) -> list[int]:
     return [int((path / name).read_text()) for name in ("leftover.pid", "escaped.pid")]
 
 
+@pytest.mark.wall_clock
 @pytest.mark.skipif(not os.path.isdir("/proc"), reason="reads /proc")
 def test_verify_leftover_of_worker_step_is_killed_and_the_command_returns(tmp_path):
     started = time.monotonic()

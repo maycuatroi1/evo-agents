@@ -247,6 +247,7 @@ def hanging_server() -> socket.socket:
     return server
 
 
+@pytest.mark.wall_clock
 def test_a_hub_that_hangs_costs_at_most_the_budget(own_home, monkeypatch, capsys):
     server = hanging_server()
     try:
@@ -277,6 +278,7 @@ def test_a_hub_that_hangs_costs_at_most_the_budget(own_home, monkeypatch, capsys
     assert MemorySync(hub_client.Hub(url), "alice").pending(session) is True  # it waits for a later Stop
 
 
+@pytest.mark.wall_clock
 def test_a_sync_another_session_holds_is_waited_for_briefly(own_home, monkeypatch, capsys):
     sign_in(own_home, closed_port_url())
     session = own_home / "work"

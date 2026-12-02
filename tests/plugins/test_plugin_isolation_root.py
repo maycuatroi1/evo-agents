@@ -217,6 +217,7 @@ def _slow_killer(code: str, seconds: float) -> str:
     return "".join(lines)
 
 
+@pytest.mark.wall_clock
 def test_plugin_crash_root_a_process_of_the_plugins_user_cannot_stop_the_kill(plugin_root, monkeypatch):
     """The review of PR #72: kill_user's killer took the plugin's user before it called kill(-1), so a process of that
     user could stop it in between (SIGSTOP); the stop never ended, holding the lock and the backend that replaces it,
@@ -323,6 +324,7 @@ spin()
 """
 
 
+@pytest.mark.wall_clock
 def test_plugin_crash_root_spinners_and_demoting_watchers_cannot_delay_the_kill(plugin_root):
     """The second review of PR #72 (M1): the killer's effective user was the plugin's, so a process of the plugin could
     demote it (SCHED_IDLE, pinned to one CPU, nice 19) while hundreds of others spun on that CPU; with --cpus 1, 4 of 5
@@ -555,6 +557,7 @@ def test_plugin_hostile_root_links_planted_in_the_environment_are_removed_never_
     assert {os.lstat(path).st_uid for path in where.env.rglob("*")} == {0}
 
 
+@pytest.mark.wall_clock
 def test_plugin_crash_root_stop_kills_pip_and_waits_for_the_placing(plugin_root, tmp_path, monkeypatch):
     directory = wheeled_plugin(tmp_path / "wheeled")
     user = UID_BASE + 14

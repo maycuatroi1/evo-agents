@@ -113,6 +113,7 @@ def kinds(messages: list[dict]) -> list[tuple[int, str]]:
 # The stream
 
 
+@pytest.mark.wall_clock
 def test_chat_messages_and_reactions_reach_an_open_stream_within_two_seconds(hub, monkeypatch):
     monkeypatch.setattr(chat_events, "STREAM_POLL_SECONDS", 60.0)  # only the notification can wake it in time
     chat = created(hub)  # events 1 to 3: owner, @reviewer and someone-else added
@@ -186,6 +187,7 @@ def test_a_chat_stream_resumed_with_last_event_id_misses_and_repeats_nothing(hub
     )
 
 
+@pytest.mark.wall_clock
 def test_a_stream_asked_for_progress_sends_each_step_of_a_chat_run_within_two_seconds(hub, monkeypatch):
     """Criterion a7 of the plan chat-runs-start-fast: asked for progress, a stream sends a ``progress`` event (no id)
     at once, then each time the progress under a message changed: the mention's run waiting for its worker, claimed,

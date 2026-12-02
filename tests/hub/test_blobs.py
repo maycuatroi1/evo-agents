@@ -514,6 +514,7 @@ def test_presign_get_hands_out_a_short_lived_url_to_one_blob_and_no_route_reads_
 # R2 going away
 
 
+@pytest.mark.wall_clock
 def test_health_is_503_naming_r2_while_the_moto_server_is_stopped(hub):
     healthy = hub.client.get("/v1/health")
     assert healthy.status_code == 200

@@ -428,6 +428,7 @@ def client_2s(hub_db, tmp_path, github):
         yield client
 
 
+@pytest.mark.wall_clock
 def test_github_down_or_slow_is_a_502_naming_github(client_2s, github):
     client = client_2s
     github_token = github.issue_token(Account("octo", 101))

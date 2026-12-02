@@ -419,6 +419,7 @@ def test_a_database_at_an_unknown_revision_is_refused(hub_db):
     assert query(hub_db, SNAPSHOT) == before
 
 
+@pytest.mark.wall_clock
 def test_waiting_for_the_lock_is_bounded(hub_db):
     with live.connect(hub_db) as holder:
         holder.execute(select(func.pg_advisory_lock(LOCK_KEY)))
@@ -5774,6 +5775,7 @@ def test_0207_keeps_answer_jobs_and_their_questions_once_each_and_going_back_dro
     assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0207") :]
 
 
+@pytest.mark.wall_clock
 @pytest.mark.parametrize(
     ("limits", "error"),
     [

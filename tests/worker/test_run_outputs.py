@@ -293,6 +293,7 @@ def test_smaller_files_go_first_and_the_run_s_limit_is_said_once(tmp_path):
     assert not [text for text in run.notes if "a-trace.zip" in text], "the second file left out is not named"
 
 
+@pytest.mark.wall_clock
 def test_the_end_waits_as_long_as_what_is_left_needs_at_the_run_s_rate_within_its_ceiling(tmp_path, monkeypatch):
     base_of = lambda run: run.worktree / outputs.OUTPUTS_DIR  # noqa: E731
 

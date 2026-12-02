@@ -95,6 +95,7 @@ def test_a_command_that_exits_other_than_0_fails_the_run(machine):  # noqa: F811
     with_daemon(machine, body)
 
 
+@pytest.mark.wall_clock
 def test_a_command_past_its_timeout_is_killed_and_the_run_fails(machine, monkeypatch):  # noqa: F811
     marker = machine.tmp / "late.txt"
     started = CommandRun.execute

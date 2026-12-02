@@ -229,6 +229,7 @@ def wait_for(condition, timeout: float = 5.0, what: str = "the condition"):
 # The stream
 
 
+@pytest.mark.wall_clock
 def test_the_stream_gets_a_new_event_within_two_seconds(hub, monkeypatch):
     monkeypatch.setattr(run_events, "STREAM_POLL_SECONDS", 60.0)  # only the notification can wake it in time
     worker, run_id = running(hub)

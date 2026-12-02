@@ -651,6 +651,7 @@ def _alive(pid: int) -> bool:
     return True
 
 
+@pytest.mark.wall_clock
 @pytest.mark.skipif(os.name != "posix", reason="the killer is POSIX (SIGKILL)")
 def test_plugin_crash_a_killer_that_does_not_end_is_killed_and_its_round_fails(tmp_path, monkeypatch, caplog):
     """The review of PR #72: kill_user waited for its killer with no timeout, so a killer that never ended (one a

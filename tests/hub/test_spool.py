@@ -376,6 +376,7 @@ def test_the_hook_exits_0_and_names_only_the_type_when_it_cannot_write(own_home,
     assert MIDDLE not in err and "row 0" not in err
 
 
+@pytest.mark.wall_clock
 def test_the_hook_stops_within_its_budget_and_leaves_the_result(monkeypatch, capsys):
     # SIGALRM cuts one long blocking call short. Windows has none: hooks.budget's timer interrupts the main thread,
     # which sees it when the call it is in returns (Claude Code's hook timeout bounds a call that never does), so
