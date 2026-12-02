@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/components/create/api";
+import { KnowledgePanel } from "./KnowledgePanel";
+import { SpaceReviewConfig } from "./SpaceReviewConfig";
 import type { SpaceOption } from "./SpacePage";
 import { button, card, field, ghost, SpaceSelect, useSpace } from "./SpaceSelect";
 
@@ -16,9 +18,12 @@ interface Standard {
   kind: string;
   value: string;
 }
+type Brain = { name: string; layers: Layer[]; banned: { term: string; reason?: string }[]; standards: Standard[] };
 interface BrainView {
-  brain: { name: string; layers: Layer[]; banned: { term: string; reason?: string }[]; standards: Standard[] };
+  brain: Brain;
   hash: string;
+  /** The edit waiting for the Creative Director; the agents read `brain` until it is approved. */
+  draft: { brain: Brain; status: "draft" | "in_review"; source: "workspace" | "hub"; hubVersion: number | null; updatedAt: string } | null;
   role: string;
   sync: { hubProject: string | null; syncedAt: string | null; hubVersion: number | null; changedHere: boolean };
 }
@@ -29,6 +34,8 @@ interface Check {
 }
 
 const ADMIN = new Set(["creative_director", "cmo"]);
+// A team lead writes a draft of the brain; the Creative Director (and the CMO) approves it.
+const EDITOR = new Set(["team_lead", "creative_director", "cmo"]);
 
 // Banned terms and standards edit as lines: "term: reason" and "code | kind | value | label".
 const bannedText = (b: BrainView["brain"]["banned"]) => b.map((t) => (t.reason ? `${t.term}: ${t.reason}` : t.term)).join("\n");
@@ -50,9 +57,10 @@ export function BrainAdmin({ spaces }: { spaces: SpaceOption[] }) {
     try {
       const v = await api<BrainView>(`/api/spaces/${slug}/brain`);
       setView(v);
-      setLayers(v.brain.layers);
-      setBanned(bannedText(v.brain.banned));
-      setStandards(standardsText(v.brain.standards));
+      const shown = v.draft?.brain ?? v.brain;
+      setLayers(shown.layers);
+      setBanned(bannedText(shown.banned));
+      setStandards(standardsText(shown.standards));
     } catch (e) {
       setMessage((e as Error).message);
     }
@@ -62,6 +70,18 @@ export function BrainAdmin({ spaces }: { spaces: SpaceOption[] }) {
   }, [load]);
 
   const admin = view ? ADMIN.has(view.role) : false;
+  const editor = view ? EDITOR.has(view.role) : false;
+
+  async function review(action: "submit" | "approve" | "reject" | "discard") {
+    setMessage("");
+    try {
+      await api(`/api/spaces/${slug}/knowledge/review`, { method: "POST", body: { kind: "brain", action } });
+      setMessage(action === "approve" ? "Approved: the agents read this brain now." : action === "submit" ? "Sent to the Creative Director." : action === "reject" ? "Sent back as a draft." : "Draft discarded.");
+      await load();
+    } catch (e) {
+      setMessage((e as Error).message);
+    }
+  }
 
   async function save() {
     setMessage("");
@@ -81,7 +101,7 @@ export function BrainAdmin({ spaces }: { spaces: SpaceOption[] }) {
           }),
         },
       });
-      setMessage("Saved.");
+      setMessage(admin ? "Saved as a draft: approve it below for the agents to read it." : "Saved as a draft: send it to the Creative Director for review.");
       await load();
     } catch (e) {
       setMessage((e as Error).message);
@@ -92,7 +112,8 @@ export function BrainAdmin({ spaces }: { spaces: SpaceOption[] }) {
     setMessage("");
     try {
       const out = await api<{ action: string; version: number }>(`/api/spaces/${slug}/brain/sync`, { method: "POST", body: prefer ? { prefer } : {} });
-      setMessage(out.action === "none" ? "Already in sync." : `Synced (${out.action}), hub version ${out.version}.`);
+      const pulled = (out as { review?: boolean }).review;
+      setMessage(out.action === "none" ? "Already in sync." : pulled ? `The hub's version ${out.version} is a draft in review.` : `Synced (${out.action}), hub version ${out.version}.`);
       await load();
     } catch (e) {
       const body = (e as { body?: { route?: string; message?: string } }).body;
@@ -133,6 +154,34 @@ export function BrainAdmin({ spaces }: { spaces: SpaceOption[] }) {
         )}
       </div>
       {message && <p className="text-sm text-muted">{message}</p>}
+      {view?.draft && (
+        <div className={`${card} flex flex-wrap items-center gap-2 text-sm`}>
+          <span>
+            {view.draft.status === "in_review" ? "In review" : "Draft"}
+            {view.draft.source === "hub" ? ` from the hub (version ${view.draft.hubVersion})` : ""}, saved {new Date(view.draft.updatedAt).toLocaleString()}. The agents read the approved brain until it is approved.
+          </span>
+          {view.draft.status === "draft" && editor && (
+            <button className={ghost} onClick={() => review("submit")}>
+              Send for review
+            </button>
+          )}
+          {admin && (
+            <button className={button} onClick={() => review("approve")}>
+              Approve
+            </button>
+          )}
+          {admin && view.draft.status === "in_review" && (
+            <button className={ghost} onClick={() => review("reject")}>
+              Send back
+            </button>
+          )}
+          {editor && (
+            <button className={ghost} onClick={() => review("discard")}>
+              Discard
+            </button>
+          )}
+        </div>
+      )}
       <div className="grid gap-4 lg:grid-cols-[1fr_360px]">
         <section className="space-y-3">
           {layers.map((l, i) => (
@@ -140,14 +189,14 @@ export function BrainAdmin({ spaces }: { spaces: SpaceOption[] }) {
               <input
                 className={`${field} font-semibold`}
                 value={l.title}
-                disabled={!admin}
+                disabled={!editor}
                 onChange={(e) => setLayers(layers.map((x, j) => (j === i ? { ...x, title: e.target.value } : x)))}
                 aria-label={`Layer ${l.layer} title`}
               />
               <textarea
                 className={`${field} mt-2 min-h-24`}
                 value={l.body}
-                disabled={!admin}
+                disabled={!editor}
                 onChange={(e) => setLayers(layers.map((x, j) => (j === i ? { ...x, body: e.target.value } : x)))}
                 aria-label={`Layer ${l.layer} body`}
               />
@@ -156,16 +205,16 @@ export function BrainAdmin({ spaces }: { spaces: SpaceOption[] }) {
           <div className={card}>
             <h2 className="font-semibold">Banned terms (layer 2)</h2>
             <p className="text-xs text-muted">One per line: term: reason</p>
-            <textarea className={`${field} mt-2 min-h-24`} value={banned} disabled={!admin} onChange={(e) => setBanned(e.target.value)} />
+            <textarea className={`${field} mt-2 min-h-24`} value={banned} disabled={!editor} onChange={(e) => setBanned(e.target.value)} />
           </div>
           <div className={card}>
             <h2 className="font-semibold">Leadership standards (layer 5)</h2>
             <p className="text-xs text-muted">One per line: code | requires, forbids, max_words or min_words | value | label</p>
-            <textarea className={`${field} mt-2 min-h-24`} value={standards} disabled={!admin} onChange={(e) => setStandards(e.target.value)} />
+            <textarea className={`${field} mt-2 min-h-24`} value={standards} disabled={!editor} onChange={(e) => setStandards(e.target.value)} />
           </div>
-          {admin && (
+          {editor && (
             <button className={button} onClick={save}>
-              Save the brain
+              Save as a draft
             </button>
           )}
         </section>
@@ -194,6 +243,8 @@ export function BrainAdmin({ spaces }: { spaces: SpaceOption[] }) {
           )}
         </aside>
       </div>
+      {slug && <KnowledgePanel slug={slug} />}
+      {slug && <SpaceReviewConfig slug={slug} />}
     </div>
   );
 }

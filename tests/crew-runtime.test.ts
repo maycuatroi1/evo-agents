@@ -3,6 +3,7 @@ import { EventSchema } from "@ag-ui/core/schemas";
 import { beforeEach, describe, expect, it } from "vitest";
 import { eventsOf, type ThreadRecord, type ThreadStore } from "@/lib/agui/store";
 import { GATES, type GateResult } from "@/lib/review/gates";
+import { redoAnswer } from "@/lib/review/redo";
 import { planCampaign, validatePlan, readyTasks, downstream } from "@/lib/crew/plan";
 import { crewOf, profilePatch, syncCrew } from "@/lib/crew/profiles";
 import { CrewPresetSchema } from "@/lib/crew/roles";
@@ -218,7 +219,7 @@ function lifecycle(log: AGUIEvent[]) {
 describe("the Lead's plan", () => {
   it("plans the SOP's formats with their dependencies, and refuses a cycle", () => {
     const plan = planCampaign("integrated-campaign");
-    expect(plan.map((t) => t.key)).toEqual(["brief", "brand-review", "compliance-review", "copy", "visual-kv", "visual-social", "visual-storyboard", "compliance-final", "produce"]);
+    expect(plan.map((t) => t.key)).toEqual(["brief", "brand-review", "compliance-review", "key-message", "copy", "design-brief-kv", "design-brief-social", "design-brief-storyboard", "visual-kv", "visual-social", "visual-storyboard", "compliance-final", "produce"]);
     expect(validatePlan(plan)).toBeNull();
     expect(validatePlan([{ key: "a", dependsOn: ["b"] }, { key: "b", dependsOn: ["a"] }])).toMatch(/cycle/);
     expect(validatePlan([{ key: "a", dependsOn: ["x"] }])).toMatch(/not planned/);
@@ -334,14 +335,33 @@ describe("the crew runtime", () => {
     lifecycle(t.mem.log);
   });
 
+  it("hands a sign-off's request for changes, its note and its open pins, to the agents redoing the work", async () => {
+    await t.runtime.start();
+    await drain(t);
+    const s = t.mem.state();
+    const tasks = s.order.map((k) => s.tasks[k]!).map((x) => ({ key: x.key, format: x.format ?? null }));
+    const answer = redoAnswer(tasks, { level: "Legal", by: "Lan", note: "Add the rate's source.", pins: [{ format: "kv", version: 2, body: "The logo is too small" }] });
+    expect(answer.redo).toEqual(["visual-kv"]);
+    const before = t.hub.dispatchedTasks().length;
+    await t.runtime.start({ resume: [{ interruptId: s.interrupts[0]!.id, status: "resolved", payload: answer }] });
+    const role = s.tasks["visual-kv"]!.role;
+    expect(t.mem.state().notes).toContainEqual(expect.objectContaining({ to: role, from: "review", text: answer.note }));
+    expect(t.hub.dispatchedTasks().slice(before)).toEqual(["visual-kv"]);
+    const sent = t.hub.calls.filter((c) => c.path.endsWith("/task-runs")).at(-1)!.body as { task: string };
+    expect(sent.task).toContain("Add the rate's source.");
+    expect(sent.task).toContain("- kv v2: The logo is too small");
+  });
+
   it("holds production under the 28/35 angle gate until the angle is rescored", async () => {
     t = setup({ angle: 20 });
     await t.runtime.start();
     await drain(t);
     const s = t.mem.state();
     expect(s.crew.status).toBe("waiting");
-    expect(s.tasks.copy!.status).toBe("blocked");
-    expect(s.tasks["visual-kv"]!.blocked).toMatchObject({ reason: "angle_gate" });
+    // The key message is the first task of the Translate step: it is the one held, and the work after it waits behind it.
+    expect(s.tasks["key-message"]!.status).toBe("blocked");
+    expect(s.tasks["key-message"]!.blocked).toMatchObject({ reason: "angle_gate" });
+    expect(s.tasks.copy!.status).toBe("pending");
     expect(s.gates.angle).toEqual({ total: 20, passed: false });
     expect(t.hub.dispatchedTasks()).toEqual(["brief", "brand-review", "compliance-review"]);
     const gate = t.mem.log.find((e) => e.type === EventType.TOOL_CALL_START && e.toolCallName === "angle_gate");
@@ -350,7 +370,7 @@ describe("the crew runtime", () => {
 
     t.facts.angle = 30;
     await t.runtime.start({ resume: [{ interruptId: s.interrupts[0]!.id, status: "resolved" }] });
-    expect(t.hub.dispatchedTasks().slice(3).sort()).toEqual(["copy", "visual-kv", "visual-social"]);
+    expect(t.hub.dispatchedTasks().slice(3).sort()).toEqual(["key-message"]);
     lifecycle(t.mem.log);
   });
 
@@ -413,9 +433,9 @@ describe("the crew runtime", () => {
     await drain(t);
     const s = t.mem.state();
     expect(s.agents.lead).toMatchObject({ runs: [1], costUsd: 0.25, durationMs: 90_000, inputTokens: 1000, outputTokens: 200 });
-    // The visual agent ran one task per format of the SOP.
-    expect(s.agents.visual).toMatchObject({ costUsd: 0.5, durationMs: 180_000 });
-    expect(s.agents.visual!.runs).toHaveLength(2);
+    // The visual agent ran two tasks per format of the SOP: its design brief, then the visual.
+    expect(s.agents.visual).toMatchObject({ costUsd: 1, durationMs: 360_000 });
+    expect(s.agents.visual!.runs).toHaveLength(4);
     expect(s.tasks.brief).toMatchObject({ costUsd: 0.25, durationMs: 90_000, output: "output of run 1", brain: { passed: true } });
     expect(spentOf({ usage: { total_cost_usd: 0.1 }, leased_at: "2026-11-20T10:00:00Z", finished_at: "2026-11-20T10:00:10Z" }, freshTranslator())).toEqual({ costUsd: 0.1, known: true, durationMs: 10_000, tokens: null });
     // The hub's ledger wins over what the worker reported with the end; nothing reported is not a known 0.
@@ -547,7 +567,8 @@ describe("the crew's cost cap, messages and trace", () => {
     expect(start).toMatchObject({ name: "linh", metadata: { evo: { to: "lumen-copywriter", role: "copywriter" } } });
     expect(t.mem.state().notes).toMatchObject([{ to: "copywriter", from: "linh", delivered: null }]);
     await drain(t);
-    const copy = t.hub.calls.find((c) => c.path.endsWith("/task-runs") && (c.body as { input: { task: string } }).input.task === "copy")!;
+    // The copywriter's first task is the key message: the message reaches its next prompt there.
+    const copy = t.hub.calls.find((c) => c.path.endsWith("/task-runs") && (c.body as { input: { task: string } }).input.task === "key-message")!;
     const prompt = (copy.body as { task: string }).task;
     expect(prompt).toContain("## Messages from the team");
     expect(prompt).toContain("linh: Keep it short.");
@@ -584,7 +605,7 @@ describe("the crew's cost cap, messages and trace", () => {
     const lead = t.mem.state().agents.lead!;
     expect(lead.tools).toEqual({ Read: { calls: 3, errors: 1 } });
     expect(lead.traced).toEqual([1]);
-    expect(t.mem.state().agents.visual!.tools).toEqual({ Read: { calls: 6, errors: 2 } });
+    expect(t.mem.state().agents.visual!.tools).toEqual({ Read: { calls: 12, errors: 4 } });
   });
 
   it("reads a trace that failed again on the next syncs, and marks the counts partial until it is in", async () => {

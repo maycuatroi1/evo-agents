@@ -20,7 +20,7 @@ export async function campaignFacts(db: Db, spaceId: string): Promise<CampaignFa
       .select({
         campaignId: reviewHistory.campaignId,
         round: reviewHistory.round,
-        tier: reviewHistory.tier,
+        final: reviewHistory.final,
         decision: reviewHistory.decision,
         heads: reviewHistory.heads,
         createdAt: reviewHistory.createdAt,
@@ -42,10 +42,10 @@ export async function campaignFacts(db: Db, spaceId: string): Promise<CampaignFa
     const first = sigs.filter((s) => s.round === 1);
     const firstRound = first.some((s) => s.decision === "changes_requested")
       ? "returned"
-      : first.some((s) => s.tier === "cmo" && s.decision === "approved")
+      : first.some((s) => s.final && s.decision === "approved")
         ? "approved"
         : null;
-    const approval = sigs.filter((s) => s.tier === "cmo" && s.decision === "approved").at(-1);
+    const approval = sigs.filter((s) => s.final && s.decision === "approved").at(-1);
     const teams = new Map<string, number>();
     for (const u of uses) if (u.campaignId === c.id && u.team) teams.set(u.team, (teams.get(u.team) ?? 0) + 1);
     const team = [...teams].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0] ?? null;

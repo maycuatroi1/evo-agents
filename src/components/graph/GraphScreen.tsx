@@ -5,6 +5,7 @@ import type { GraphView, KgEvent } from "@/lib/kg/explore";
 import { KINDS, type Kind } from "@/lib/kg/kinds";
 import { kindCounts } from "@/lib/kg/layout";
 import { readSse } from "@/lib/kg/sse-read";
+import { answeredText, type AnsweredBy } from "@/lib/model/answered";
 import { Button } from "../ui/Button";
 import { ToggleChip } from "../ui/Chip";
 import { useT } from "../ui/PrefsProvider";
@@ -32,6 +33,9 @@ interface Turn {
   cites: string[];
   error: string | null;
   running: boolean;
+  /** The model's task run while it answers, then who answered: the model or the rule reader. */
+  asking: string | null;
+  by: AnsweredBy | null;
 }
 
 const TOOL_LINE: Record<string, KgEvent["tool"]> = { kg_search: "kg.search", kg_context: "kg.context", kg_node: "kg.node", kg_path: "kg.node" };
@@ -76,7 +80,7 @@ export function GraphScreen({ project, spaces }: { project: string; spaces: Grap
     async (text: string, focus?: string) => {
       const id = ++seq.current;
       const update = (f: (turn: Turn) => Turn) => setTurns((all) => all.map((x) => (x.id === id ? f(x) : x)));
-      setTurns((all) => [...all, { id, question: text, events: [], answer: "", cites: [], error: null, running: true }]);
+      setTurns((all) => [...all, { id, question: text, events: [], answer: "", cites: [], error: null, running: true, asking: null, by: null }]);
       setBusy(true);
       try {
         const res = await fetch("/api/graph/ask", {
@@ -103,7 +107,9 @@ export function GraphScreen({ project, spaces }: { project: string; spaces: Grap
               break;
             }
             case "CUSTOM":
-              if (e.name === "kg.event") {
+              if (e.name === "answer.asking") update((x) => ({ ...x, asking: String((e.value as { task?: unknown } | null)?.task ?? "") }));
+              else if (e.name === "answer.path") update((x) => ({ ...x, asking: null, by: e.value as AnsweredBy }));
+              else if (e.name === "kg.event") {
                 const done = e.value as KgEvent;
                 update((x) => ({ ...x, events: [...x.events, { ...done, key: `${id}-${done.id}`, running: false }] }));
               }
@@ -216,7 +222,17 @@ export function GraphScreen({ project, spaces }: { project: string; spaces: Grap
                   {t("graph.chat.thinking")} {slow && <span className="text-ink-3">{t("graph.chat.slow")}</span>}
                 </p>
               )}
+              {turn.running && !turn.answer && turn.asking && (
+                <p role="status" className="m-0 text-xs text-ink-3">
+                  {t("answer.asking", { task: turn.asking })}
+                </p>
+              )}
               {turn.answer && <p className="m-0 text-sm leading-relaxed text-ink">{turn.answer}</p>}
+              {turn.by && (
+                <p className={`m-0 text-[11px] ${turn.by.path === "model" ? "text-ink-3" : "text-warn"}`}>
+                  {t("answer.label")}: {answeredText(turn.by, t)}
+                </p>
+              )}
               {turn.error && (
                 <p role="alert" className="m-0 text-sm text-bad">
                   {t("graph.error", { message: turn.error })}

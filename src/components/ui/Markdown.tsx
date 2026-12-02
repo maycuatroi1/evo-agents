@@ -34,13 +34,34 @@ const components: Components = {
   td: ({ children }) => <td className="border-b border-line px-2.5 py-1.5 align-top">{children}</td>,
 };
 
+/** On the paper sheet of a document: the same blocks in the paper's own colours. */
+const paperComponents: Components = {
+  ...components,
+  blockquote: ({ children }) => <blockquote className="my-2 border-l-2 border-paper-line pl-3 text-paper-ink-2">{children}</blockquote>,
+  hr: () => <hr className="my-3 border-0 border-t border-paper-line" />,
+  a: ({ href, children }) => (
+    <a href={href} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
+      {children}
+    </a>
+  ),
+  code: ({ children }) => <code className="rounded bg-paper-line/50 px-1 py-px font-mono text-[12px]">{children}</code>,
+  pre: ({ children }) => <pre className="my-2 overflow-x-auto rounded-lg bg-paper-line/50 p-3 font-mono text-[12px] [&_code]:bg-transparent [&_code]:p-0">{children}</pre>,
+  table: ({ children }) => (
+    <div className="my-2 overflow-x-auto rounded-lg border border-paper-line">
+      <table className="w-full border-collapse text-[13px]">{children}</table>
+    </div>
+  ),
+  th: ({ children }) => <th className="border-b border-paper-line bg-paper-line/50 px-2.5 py-1.5 text-left align-top font-semibold">{children}</th>,
+  td: ({ children }) => <td className="border-b border-paper-line px-2.5 py-1.5 align-top">{children}</td>,
+};
+
 /** The hub's evidence line that opens a task run's output: run #N on the hub (runtime, attempt n). */
 const RUN_LINE = /^run #\d+ on the hub \([^)]*\)\.\s*\n/;
 
-export function Markdown({ text, className = "" }: { text: string; className?: string }) {
+export function Markdown({ text, className = "", paper = false }: { text: string; className?: string; paper?: boolean }) {
   return (
     <div className={`min-w-0 break-words text-sm leading-relaxed ${className}`}>
-      <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
+      <ReactMarkdown remarkPlugins={[remarkGfm]} components={paper ? paperComponents : components}>
         {text.replace(RUN_LINE, "")}
       </ReactMarkdown>
     </div>

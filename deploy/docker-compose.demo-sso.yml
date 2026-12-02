@@ -1,0 +1,78 @@
+# The demo environment's OpenID Connect provider: Dex with one static account per demo role (Admin, Member, Team
+# lead, Creative Director, Legal, CMO). Only for the Popplife demo on creative-demo.omelet.tech; a customer brings its
+# own IdP (docs/ops-handover.md, step 2 of Install).
+#
+# Dokploy runs it as the raw compose "creative-demo-sso" of the project "Creative Workspace" (environment demo) on the
+# remote server creative-space, next to deploy/docker-compose.vpc.yml. Its domain is the app's host with the path
+# /dex (port 5556), so the issuer is https://creative-demo.omelet.tech/dex and no second certificate is needed.
+# Settings come from the .env Dokploy writes next to this file:
+#   DEX_ISSUER                     https://creative-demo.omelet.tech/dex
+#   OIDC_CLIENT_ID, OIDC_CLIENT_SECRET, OIDC_REDIRECT_URI   the same values as the app's
+#   DEX_HASH_<ROLE>                bcrypt hash of each demo account's password, in single quotes so that compose does
+#                                  not read its "$" as a variable
+# Storage is in memory: a restart signs everybody out and nothing else is lost, since the accounts live here.
+
+name: creative-demo-sso
+
+services:
+  dex:
+    image: ghcr.io/dexidp/dex:v2.46.0@sha256:933fcd3f523338c847b88ef84a7145fb2fcb7b9917f08418612afeaaa2001777
+    restart: unless-stopped
+    command: ["dex", "serve", "/etc/dex/config.yaml"]
+    env_file:
+      - path: .env
+        required: true
+    configs:
+      - source: dex
+        target: /etc/dex/config.yaml
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:5558/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+configs:
+  dex:
+    content: |
+      issuer: ${DEX_ISSUER}
+      storage:
+        type: memory
+      web:
+        http: 0.0.0.0:5556
+      telemetry:
+        http: 127.0.0.1:5558
+      oauth2:
+        skipApprovalScreen: true
+        passwordConnector: local
+      enablePasswordDB: true
+      staticClients:
+        - id: ${OIDC_CLIENT_ID}
+          name: Creative Workspace
+          secret: ${OIDC_CLIENT_SECRET}
+          redirectURIs:
+            - ${OIDC_REDIRECT_URI}
+      staticPasswords:
+        - email: cd-admin@creative-demo.omelet.tech
+          username: cd-admin
+          userID: 0b4e6a52-6f5f-4d1e-9d55-0d6f6a5c0001
+          hashFromEnv: DEX_HASH_ADMIN
+        - email: cd-member@creative-demo.omelet.tech
+          username: cd-member
+          userID: 0b4e6a52-6f5f-4d1e-9d55-0d6f6a5c0002
+          hashFromEnv: DEX_HASH_MEMBER
+        - email: cd-teamlead@creative-demo.omelet.tech
+          username: cd-teamlead
+          userID: 0b4e6a52-6f5f-4d1e-9d55-0d6f6a5c0003
+          hashFromEnv: DEX_HASH_TEAMLEAD
+        - email: cd-director@creative-demo.omelet.tech
+          username: cd-director
+          userID: 0b4e6a52-6f5f-4d1e-9d55-0d6f6a5c0004
+          hashFromEnv: DEX_HASH_DIRECTOR
+        - email: cd-legal@creative-demo.omelet.tech
+          username: cd-legal
+          userID: 0b4e6a52-6f5f-4d1e-9d55-0d6f6a5c0005
+          hashFromEnv: DEX_HASH_LEGAL
+        - email: cd-cmo@creative-demo.omelet.tech
+          username: cd-cmo
+          userID: 0b4e6a52-6f5f-4d1e-9d55-0d6f6a5c0006
+          hashFromEnv: DEX_HASH_CMO

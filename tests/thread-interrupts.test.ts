@@ -8,7 +8,7 @@ import { deskOf } from "@/lib/thread/desk-state";
 import { threadOfRow, waitingFor } from "@/lib/thread/inbox";
 import { blockedEvents, recordDesk, sentEvents, stepSavedEvents, versionEvents, type DeskStore } from "@/lib/thread/record";
 import { dropMasked, foldThread, maskDiff, provenanceOf, resumeBody, taskFormat, waitingOf, type ThreadState } from "@/lib/thread/timeline";
-import { sign, signoffState, type Signature } from "@/lib/review/signoff";
+import { canSignNow, sign, signoffState, type Signature } from "@/lib/review/signoff";
 import { signoffSummary, type ReviewView } from "@/components/thread/useThread";
 
 // The campaign thread as the desk draws it and the points where it waits on a person: the C.R.E.A.T.E dividers, the
@@ -245,24 +245,30 @@ describe("the three-level sign-off by three different people", () => {
     expect(sign(signoffState([], heads), { id: "minh", role: "team_lead" }, "changes_requested", heads, true)).toMatchObject({ ok: false, status: 409 });
   });
 
-  it("lets the viewer sign only their level and only once", () => {
-    const review = (role: ReviewView["role"], me: string, signed: ReviewView["signoff"]["signed"]): ReviewView => ({
-      heads: [{ id: "v4", format: "kv", version: 4 }],
-      headIds: ["v4"],
-      gates: [],
-      gatesPassed: true,
-      role,
-      names: {},
-      me,
-      signoff: { status: "open", round: 1, next: signed.length ? "creative_director" : "team_lead", signed },
-    });
+  it("lets the viewer sign only their level and only once, as the server's chain says", () => {
+    // The server decides who may sign (canSignNow on the campaign's chain); the summary shows its answer.
+    const review = (role: ReviewView["role"], me: string, signed: Signature[]): ReviewView => {
+      const state = signoffState(signed, ["v4"]);
+      return {
+        heads: [{ id: "v4", format: "kv", version: 4 }],
+        headIds: ["v4"],
+        gates: [],
+        gatesPassed: true,
+        role,
+        names: {},
+        me,
+        canSign: canSignNow(state, { id: me, role }),
+        config: { chain: state.chain, gates: [], source: { chain: "default", gates: "default" } },
+        signoff: { status: state.status, round: state.round, next: state.next, chain: state.chain, signed: state.signed },
+      };
+    };
     expect(signoffSummary(review("team_lead", "minh", []))?.canSign).toBe(true);
     expect(signoffSummary(review("member", "an", []))?.canSign).toBe(false);
-    const one = [{ tier: "team_lead" as const, decision: "approved", actorId: "linh" }];
+    const one: Signature[] = [{ round: 1, tier: "team_lead", decision: "approved", actorId: "linh", heads: ["v4"] }];
     expect(signoffSummary(review("cmo", "linh", one))?.canSign).toBe(false);
     expect(signoffSummary(review("cmo", "ha", one))?.canSign).toBe(true);
     const w = waitingOf({ state: null, angleTotal: 30, step: "execute", signoff: signoffSummary(review("cmo", "ha", one)) });
-    expect(w).toEqual([{ kind: "signoff", next: "creative_director", canSign: true }]);
+    expect(w).toEqual([{ kind: "signoff", next: "creative_director", label: "Creative Director", canSign: true }]);
   });
 });
 

@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { agentById, type AgentId } from "@/lib/design/agents";
 import type { Translate } from "@/lib/i18n";
+import { isDirectionTask } from "@/lib/create/direction";
 import { taskFormat, type ThreadItem, type ThreadView } from "@/lib/thread/timeline";
 import { AgentAvatar } from "../ui/AgentMark";
 import { Button } from "../ui/Button";
@@ -10,7 +11,7 @@ import { EventLine, type AgentEvent } from "../ui/EventLine";
 import { useT } from "../ui/PrefsProvider";
 import { AngleOptionsCard, ScoreCard, type Option } from "./cards";
 import { FoldedMarkdown, Markdown } from "../ui/Markdown";
-import { clock, formatLabel, kindLabel, stepLabel, tierLabel } from "./labels";
+import { clock, formatLabel, kindLabel, stepLabel, levelLabel } from "./labels";
 
 type Tool = Extract<ThreadItem, { kind: "tool" }>;
 
@@ -50,7 +51,7 @@ export function toolEvent(t: Translate, it: Tool): AgentEvent {
     case "signoff":
       return {
         ...base,
-        summary: `${tierLabel(t, String(a.tier ?? ""))}: ${a.decision === "approved" ? t("signoff.approved") : t("signoff.changes")}`,
+        summary: `${levelLabel(t, String(a.tier ?? ""), typeof a.label === "string" ? a.label : null)}: ${a.decision === "approved" ? t("signoff.approved") : t("signoff.changes")}`,
         result: by ? t("event.by", { name: by }) : undefined,
         resultTone: a.decision === "approved" ? "ok" : "warn",
       };
@@ -188,7 +189,7 @@ export function ThreadLog({ view, events, chosen, canEdit, open, onPick, onUseTa
               <div className="mt-1">
                 <FoldedMarkdown text={task.output} />
               </div>
-              {canEdit && open && (
+              {canEdit && open && !isDirectionTask(it.key) && (
                 <div className="mt-2">
                   <Button size="sm" onClick={() => onUseTask(it.key)}>
                     {t("task.use", { format: formatLabel(t, format) })}

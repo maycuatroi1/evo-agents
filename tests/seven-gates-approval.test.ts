@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { checkBrain } from "@/lib/brain/check";
 import { PASS_MARK } from "@/lib/create/flow";
-import { allPassed, GATES, runGates, type GateInput } from "@/lib/review/gates";
+import { allPassed, DEFAULT_GATES, GATES, runGates, type GateInput } from "@/lib/review/gates";
 import { cachedInspection, missingReason, textHash } from "@/lib/review/dlp-check";
 import { campaignStatus, sign, signoffState, type Signature } from "@/lib/review/signoff";
 
@@ -27,8 +27,10 @@ const failing = (i: Partial<GateInput>) =>
     .map((g) => g.key);
 
 describe("the seven quality gates", () => {
-  it("are seven and all pass on a ready campaign", () => {
+  it("are seven, on by default with the usage-rights gate, and all pass on a ready campaign", () => {
     expect(GATES).toHaveLength(7);
+    expect(DEFAULT_GATES).toEqual([...GATES.map((g) => g.key), "rights"]);
+    expect(runGates(ready).map((g) => g.key)).toEqual(DEFAULT_GATES);
     expect(allPassed(runGates(ready))).toBe(true);
   });
 
@@ -41,6 +43,7 @@ describe("the seven quality gates", () => {
     expect(failing({ dlp: { mode: "block", blocked: true, text: "", findings: [{ kind: "email", count: 2 }] } as never })).toEqual(["dlp"]);
     expect(failing({ formatsDelivered: ["kv"] })).toEqual(["formats"]);
     expect(failing({ openPins: 2 })).toEqual(["proofing"]);
+    expect(failing({ rights: [{ name: "hero.jpg", ok: false, reason: "hero.jpg: the licence expired on 2026-10-01" }] })).toEqual(["rights"]);
   });
 
   it("fail closed when the brain or the DLP inspection is missing", () => {
@@ -59,7 +62,7 @@ function signAll(history: Signature[], who: { id: string; role: "team_lead" | "c
   return [...history, out.signature];
 }
 
-describe("the three-level sign-off", () => {
+describe("the three-level sign-off, the default chain", () => {
   it("goes Team lead, then Creative Director, then CMO", () => {
     let h: Signature[] = [];
     expect(signoffState(h, heads)).toMatchObject({ status: "open", round: 1, next: "team_lead" });
@@ -70,6 +73,8 @@ describe("the three-level sign-off", () => {
     h = signAll(h, cmo);
     expect(signoffState(h, heads)).toMatchObject({ status: "approved", round: 1 });
     expect(h.map((s) => s.tier)).toEqual(["team_lead", "creative_director", "cmo"]);
+    // The last level's approval approves the campaign, whatever the level is called.
+    expect(h.map((s) => s.final)).toEqual([false, false, true]);
   });
 
   it("refuses a level above the signer's role and a second level by the same person", () => {

@@ -16,6 +16,9 @@ export async function templatesOf(db: Db | Tx, spaceId: string): Promise<PopTemp
       organizationContext: popPrompts.organizationContext,
       promptDetail: popPrompts.promptDetail,
       reuseCount: popPrompts.reuseCount,
+      status: popPrompts.status,
+      validFrom: popPrompts.validFrom,
+      validUntil: popPrompts.validUntil,
     })
     .from(popPrompts)
     .where(eq(popPrompts.spaceId, spaceId));

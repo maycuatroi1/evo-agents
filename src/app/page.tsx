@@ -77,6 +77,28 @@ export default async function Home() {
             )}
           </section>
 
+          {inbox.expiring.length > 0 && (
+            <section aria-labelledby="home-expiring" className="flex flex-col gap-2.5">
+              <h2 id="home-expiring" className={label}>
+                {t("home.expiring")}
+              </h2>
+              <ul className="m-0 flex list-none flex-col gap-2 p-0">
+                {inbox.expiring.map((n) => (
+                  <li key={`${n.kind}-${n.id}`}>
+                    <Link
+                      href={n.kind === "rights" ? `/library/assets?space=${encodeURIComponent(n.space)}` : `/library/brain?space=${encodeURIComponent(n.space)}`}
+                      className="flex min-h-11 flex-col gap-1 rounded-xl border border-warn bg-warn-soft p-3.5 text-ink no-underline hover:text-ink"
+                    >
+                      <span className="text-xs text-ink-2">{t(`home.expiring.${n.kind}`)}</span>
+                      <span className="text-sm font-semibold">{n.title}</span>
+                      <span className="text-[13px] text-ink-2">{t("home.expiring.item", { space: n.space, until: n.until, days: n.days })}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
           <section aria-labelledby="home-crew" className="flex flex-col gap-2.5">
             <h2 id="home-crew" className={label}>
               {t("home.crewNow")}

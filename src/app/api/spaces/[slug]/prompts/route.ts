@@ -39,7 +39,8 @@ export async function POST(req: Request, ctx: Ctx) {
     try {
       const [row] = await d
         .insert(popPrompts)
-        .values({ spaceId: guard.space.id, ...parsed.data, version, createdBy: me })
+        // A new version is a draft: it is used once the Creative Director approves it.
+        .values({ spaceId: guard.space.id, ...parsed.data, version, status: "draft", createdBy: me })
         .returning({ id: popPrompts.id, slug: popPrompts.slug, version: popPrompts.version });
       return NextResponse.json(row, { status: 201 });
     } catch (e) {

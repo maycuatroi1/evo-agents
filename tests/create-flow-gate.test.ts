@@ -25,8 +25,8 @@ function card(total: number) {
 }
 
 describe("the C.R.E.A.T.E flow", () => {
-  it("has seven SOP flows over the six steps, in order", () => {
-    expect(SOPS).toHaveLength(7);
+  it("has eight SOP flows over the six steps, in order", () => {
+    expect(SOPS).toHaveLength(8);
     expect(CREATE_STEPS.map((s) => s.key)).toEqual(["context", "research", "empathy", "angle", "translate", "execute"]);
     for (const s of SOPS) expect(s.formats.length).toBeGreaterThan(0);
   });

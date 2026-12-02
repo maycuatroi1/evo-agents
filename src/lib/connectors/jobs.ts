@@ -125,7 +125,7 @@ export function serviceDeps(db: Db, bucket: () => Bucket, hub: HubCall | null, h
     ingest: ingestInto(db, bucket, http),
     emit,
     lockedAssets: (spaceId) => lockedAssetsOf(db, spaceId),
-    unusableAssets: (spaceId, ids) => unusableAssets(db, spaceId, ids),
+    unusableAssets: (spaceId, ids, use) => unusableAssets(db, spaceId, ids, new Date(), use),
     budgets: pgBudgetGate(db, emit),
   };
 }

@@ -25,6 +25,8 @@ export async function spaceBySlug(db: Db, slug: string) {
       brainSyncedHash: spaces.brainSyncedHash,
       brainSyncedVersion: spaces.brainSyncedVersion,
       brainSyncedAt: spaces.brainSyncedAt,
+      unlicensedPolicy: spaces.unlicensedPolicy,
+      defaultRights: spaces.defaultRights,
     })
     .from(spaces)
     .where(eq(spaces.slug, slug));

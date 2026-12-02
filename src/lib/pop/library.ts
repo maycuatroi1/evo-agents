@@ -1,3 +1,4 @@
+import type { KnowledgeStatus } from "../knowledge/lifecycle";
 import { z } from "zod";
 import { SOP_KEYS } from "../create/flow";
 import { fold } from "../brain/check";
@@ -17,6 +18,11 @@ export interface PopTemplate {
   organizationContext: string;
   promptDetail: string;
   reuseCount: number;
+  /** The lifecycle: a new version is a draft until the Creative Director approves it; only an approved version inside
+   * its window is used. */
+  status?: KnowledgeStatus;
+  validFrom?: Date | null;
+  validUntil?: Date | null;
 }
 
 export const PopInput = z.object({

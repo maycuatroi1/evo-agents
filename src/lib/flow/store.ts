@@ -2,6 +2,7 @@ import { and, desc, eq, gt, inArray, isNotNull, isNull, sql } from "drizzle-orm"
 import type { Db } from "@/db/client";
 import { campaigns, flowProposals, flowRuns, flows, members, spaceMembers, spaces } from "@/db/schema";
 import type { Campaign } from "../create/store";
+import { FALLBACK_REASONS, type AnsweredBy } from "../model/answered";
 import { FlowError, emptyGraph, readGraph, type FlowGraph } from "./graph";
 import { ProposalOps, type Proposal } from "./proposals";
 import type { NodeResults, RunOutcome } from "./run";
@@ -150,15 +151,24 @@ export async function openProposals(db: Db, flowId: string) {
     .orderBy(flowProposals.createdAt);
   return rows.flatMap((r) => {
     const ops = ProposalOps.safeParse(r.ops);
-    return ops.success ? [{ ...r, ops: ops.data }] : [];
+    return ops.success ? [{ ...r, ops: ops.data, by: answeredByOf(r.ops) }] : [];
   });
+}
+
+/** Who answered a proposal, kept beside its operations: the model through the hub or the rule reader. */
+function answeredByOf(raw: unknown): AnsweredBy | null {
+  const by = (raw as { answeredBy?: unknown } | null)?.answeredBy as Partial<AnsweredBy> | undefined;
+  if (!by || typeof by !== "object") return null;
+  if (by.path === "model" && typeof by.taskId === "string") return { path: "model", taskId: by.taskId, ms: typeof by.ms === "number" ? by.ms : 0 };
+  if (by.path === "rules" && FALLBACK_REASONS.includes(by.reason!)) return { path: "rules", reason: by.reason!, ...(typeof by.detail === "string" ? { detail: by.detail } : {}) };
+  return null;
 }
 
 export async function addProposals(db: Db, flowId: string, memberId: string, proposals: Proposal[]): Promise<string[]> {
   if (!proposals.length) return [];
   const rows = await db
     .insert(flowProposals)
-    .values(proposals.map((p) => ({ flowId, agent: p.agent, message: p.message, ops: p.ops as unknown as Record<string, unknown>, createdBy: memberId })))
+    .values(proposals.map((p) => ({ flowId, agent: p.agent, message: p.message, ops: { ...p.ops, ...(p.by ? { answeredBy: p.by } : {}) } as unknown as Record<string, unknown>, createdBy: memberId })))
     .returning({ id: flowProposals.id });
   return rows.map((r) => r.id);
 }

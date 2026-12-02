@@ -2,12 +2,30 @@
   "models": [],
   "runCapUsd": 40,
   "roles": {
-    "lead": { "instructions": "Plan in the order of the in-house SOP: brief, brand and compliance reviews, then copy and visuals, then the final clearance and production." },
-    "compliance": { "instructions": "The brands of this preset are financial: every rate, fee, promotion and comparison needs its condition and disclosure." },
-    "copywriter": { "instructions": "Write in Vietnamese unless the brief says otherwise; give an English gloss of each headline." }
+    "lead": {
+      "instructions": "Lập kế hoạch theo thứ tự SOP nội bộ: brief, duyệt thương hiệu và tuân thủ, rồi copy và hình ảnh, rồi duyệt cuối và sản xuất. Khi nghiên cứu, mở và trích nguồn công khai."
+    },
+    "compliance": {
+      "instructions": "Các thương hiệu của preset này là tài chính: mỗi lãi suất, phí, ưu đãi, so sánh cần điều kiện và thông tin công bố; đối chiếu Luật Quảng cáo, Luật Các tổ chức tín dụng và Luật Bảo vệ quyền lợi người tiêu dùng."
+    },
+    "copywriter": {
+      "instructions": "Viết bằng tiếng Việt trừ khi brief nói khác; kèm bản dịch tiếng Anh ngắn của mỗi tiêu đề."
+    }
   },
   "brands": {
-    "msb": { "roles": { "brand_guardian": { "instructions": "Keep the maritime bank's voice: trusted and approachable, never boastful." } } },
-    "tnex": { "roles": { "copywriter": { "instructions": "TNEX speaks to young digital customers: short, playful, mobile-first." } } }
+    "msb": {
+      "roles": {
+        "brand_guardian": {
+          "instructions": "Keep the maritime bank's voice: trusted and approachable, never boastful."
+        }
+      }
+    },
+    "tnex": {
+      "roles": {
+        "copywriter": {
+          "instructions": "TNEX speaks to young digital customers: short, playful, mobile-first."
+        }
+      }
+    }
   }
 }

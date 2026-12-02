@@ -11,7 +11,7 @@ import { AgentAvatar } from "../ui/AgentMark";
 import { Button, buttonClass } from "../ui/Button";
 import { useT } from "../ui/PrefsProvider";
 import { WaitingCard } from "../ui/WaitingCard";
-import { kindLabel, tierLabel } from "./labels";
+import { kindLabel, levelLabel } from "./labels";
 
 // The cards where the thread waits on the person: the 28/35 gate, a prompt the DLP policy blocked, the crew's final
 // approval, the next signature, and each prompt the person wrote, checked by Compliance before it leaves.
@@ -160,14 +160,14 @@ export function SignoffCard({ w, href }: { w: Extract<Waiting, { kind: "signoff"
   return (
     <WaitingCard
       tone="signal"
-      title={w.canSign ? t("signoff.yours", { tier: tierLabel(t, w.next) }) : t("signoff.waitingFor", { tier: tierLabel(t, w.next) })}
+      title={w.canSign ? t("signoff.yours", { tier: levelLabel(t, w.next, w.label) }) : t("signoff.waitingFor", { tier: levelLabel(t, w.next, w.label) })}
       actions={
         <Link href={href} className={buttonClass(w.canSign ? "primary" : "ghost")}>
           {w.canSign ? t("signoff.sign") : t("signoff.view")}
         </Link>
       }
     >
-      {w.canSign ? t("signoff.bodyYours") : t("signoff.bodyOther", { tier: tierLabel(t, w.next) })}
+      {w.canSign ? t("signoff.bodyYours") : t("signoff.bodyOther", { tier: levelLabel(t, w.next, w.label) })}
     </WaitingCard>
   );
 }

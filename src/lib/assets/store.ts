@@ -1,9 +1,9 @@
 import { and, desc, eq, inArray, or, sql } from "drizzle-orm";
 import type { Db } from "@/db/client";
-import { assetCollectionItems, assetCollections, assets, campaigns, deliverableVersions, members, reviewHistory } from "@/db/schema";
+import { assetCollectionItems, assetCollections, assets, campaigns, deliverableVersions, members, reviewHistory, spaces } from "@/db/schema";
 import { audit } from "../access/store";
 import { lockedAssetsOf } from "../rules/store";
-import { unusableReason, type AssetOrigin, type BulkAction, type CatalogAsset, type Provenance, type Rights } from "./rights";
+import { assetUse, type AssetOrigin, type BulkAction, type CatalogAsset, type Provenance, type Rights, type UseOf } from "./rights";
 
 // The assets of a brand space with their usage rights, tags, collections and provenance. Reads go through the
 // space's guard in the routes; every write of rights is audited under "assets".
@@ -15,18 +15,26 @@ const rightsOfRow = (r: { licence: string | null; rightsExpiresAt: Date | null; 
   regions: r.regions,
 });
 
-/** The assets among `ids` whose usage rights ran out: they enter no flow, no new version and no brand lock. An id of another space is not
- * listed here: the caller's own check of the space refuses it. */
-export async function unusableAssets(db: Db, spaceId: string, ids: readonly string[], now = new Date()): Promise<{ id: string; name: string; reason: string }[]> {
+/** The assets among `ids` that may not be used: their rights ran out, or do not cover `use`'s channel or region, or
+ * none are set and the space blocks unlicensed assets. They enter no flow, no new version and no brand lock. An id of
+ * another space is not listed here: the caller's own check of the space refuses it. */
+export async function unusableAssets(
+  db: Db,
+  spaceId: string,
+  ids: readonly string[],
+  now = new Date(),
+  use: Pick<UseOf, "channel" | "region"> = {},
+): Promise<{ id: string; name: string; reason: string; code: string }[]> {
   const unique = [...new Set(ids)].filter((id) => /^[0-9a-f-]{36}$/.test(id));
   if (!unique.length) return [];
+  const [space] = await db.select({ policy: spaces.unlicensedPolicy }).from(spaces).where(eq(spaces.id, spaceId));
   const rows = await db
     .select({ id: assets.id, name: assets.name, licence: assets.licence, rightsExpiresAt: assets.rightsExpiresAt, channels: assets.channels, regions: assets.regions })
     .from(assets)
     .where(and(inArray(assets.id, unique), eq(assets.spaceId, spaceId)));
   return rows.flatMap((r) => {
-    const reason = unusableReason(r.name, rightsOfRow(r), now);
-    return reason ? [{ id: r.id, name: r.name, reason }] : [];
+    const v = assetUse(r.name, rightsOfRow(r), { ...use, unlicensed: space?.policy ?? "warn" }, now);
+    return v.ok ? [] : [{ id: r.id, name: r.name, reason: v.reason, code: v.code }];
   });
 }
 

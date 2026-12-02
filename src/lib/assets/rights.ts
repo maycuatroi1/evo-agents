@@ -52,6 +52,45 @@ export function unusableReason(name: string, r: Rights, now = new Date()): strin
   return `the usage rights of ${name} ran out on ${new Date(r.expiresAt!).toISOString().slice(0, 10)}`;
 }
 
+/** What a space does with an asset whose rights are not set: warn lets it through and flags it, block refuses it. */
+export type UnlicensedPolicy = "warn" | "block";
+export const UNLICENSED_POLICIES: readonly UnlicensedPolicy[] = ["warn", "block"];
+
+/** Where an asset is about to be used, and the space's policy for assets with no rights. */
+export interface UseOf {
+  /** The channel it goes out on (one of CHANNELS); none: not known, not checked. */
+  channel?: string | null;
+  /** The region it goes out in; none: not known, not checked. "worldwide" in the rights covers every region. */
+  region?: string | null;
+  unlicensed?: UnlicensedPolicy;
+}
+
+export type UseVerdict =
+  | { ok: true; warning: string | null }
+  | { ok: false; code: "rights_expired" | "rights_missing" | "channel_not_allowed" | "region_not_allowed"; reason: string };
+
+/** May an asset be used where `use` says, by its rights: refused when they ran out, when the channel or the region is
+ * not among the licensed ones, and, under a block policy, when no rights are set. A missing licence under the warn
+ * policy passes with a warning. Shared by the connector calls and the sign-off gates. */
+export function assetUse(name: string, r: Rights, use: UseOf = {}, now = new Date()): UseVerdict {
+  const state = rightsState(r, now);
+  if (state === "expired") return { ok: false, code: "rights_expired", reason: unusableReason(name, r, now)! };
+  if (state === "none") {
+    if (use.unlicensed === "block") return { ok: false, code: "rights_missing", reason: `${name} has no usage rights recorded, and this space blocks unlicensed assets` };
+    return { ok: true, warning: `${name} has no usage rights recorded` };
+  }
+  const channel = use.channel?.trim().toLowerCase();
+  if (channel && !r.channels.map((c) => c.toLowerCase()).includes(channel)) {
+    return { ok: false, code: "channel_not_allowed", reason: `the usage rights of ${name} do not cover the ${channel} channel` };
+  }
+  const region = use.region?.trim().toLowerCase();
+  const regions = r.regions.map((x) => x.toLowerCase());
+  if (region && !regions.includes("worldwide") && !regions.includes(region)) {
+    return { ok: false, code: "region_not_allowed", reason: `the usage rights of ${name} do not cover the region ${region}` };
+  }
+  return { ok: true, warning: state === "soon" ? `the usage rights of ${name} run out on ${new Date(r.expiresAt!).toISOString().slice(0, 10)}` : null };
+}
+
 /** The rights of an asset a connector made: owned, perpetual, every channel and region. */
 export const GENERATED_RIGHTS: Rights = { licence: "Own, generated", expiresAt: null, channels: [...CHANNELS], regions: ["worldwide"] };
 

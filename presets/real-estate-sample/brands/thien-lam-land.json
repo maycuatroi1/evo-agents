@@ -1,0 +1,106 @@
+{
+  "slug": "thien-lam-land",
+  "name": "Thiên Lam Land",
+  "hubProject": "plugin-sandbox",
+  "layers": [
+    {
+      "layer": 1,
+      "title": "Nền tảng thương hiệu",
+      "body": "Thiên Lam Land là chủ đầu tư bất động sản hư cấu, dùng cho bản demo; mọi tên, dự án và số liệu của thương hiệu này là giả lập, không đại diện cho doanh nghiệp thật. Dự án mẫu: Lam Viên Riverside, khu căn hộ ven sông tại một đô thị vệ tinh phía đông thành phố lớn (giả lập). Định vị: nhà ở thực cho gia đình trẻ, pháp lý rõ ràng, bàn giao đúng hẹn. Tính cách: chắc chắn, ấm, thẳng thắn. Bối cảnh thị trường dựng từ thông tin công khai: báo cáo thị trường nhà ở của các đơn vị tư vấn (Savills Việt Nam, CBRE Việt Nam, Batdongsan.com.vn), số liệu của Cục Thống kê về giá và nguồn cung, các luật liệt kê ở tầng 2. Hiệu lực: bối cảnh thị trường xem lại mỗi quý; bản này áp dụng 2026-12-01 đến 2027-03-31."
+    },
+    {
+      "layer": 2,
+      "title": "Giọng điệu và từ vựng cấm",
+      "body": "Giọng: chắc chắn, ấm, nói đúng điều đang có. Xưng hô: Thiên Lam và quý khách. Mô tả dự án đúng với hồ sơ pháp lý đã có: vị trí, quy mô, tiện ích đang xây hay đã xây, tiến độ, tình trạng pháp lý. Từ cấm: cam kết lợi nhuận, cam kết thuê lại có lãi, sinh lời chắc chắn, đảm bảo tăng giá, lãi suất 0% không điều kiện, sổ hồng trao tay nếu chưa đủ điều kiện, duy nhất, số 1, rẻ nhất, cơ hội cuối cùng, sốt đất. Quảng cáo phải ghi chủ đầu tư, tình trạng pháp lý của dự án và đủ điều kiện mở bán hoặc huy động vốn; hình ảnh phối cảnh phải ghi là minh họa. Căn cứ pháp lý công khai: Luật Kinh doanh bất động sản 2023 (29/2023/QH15); Luật Nhà ở 2023 (27/2023/QH15); Luật Đất đai 2024 (31/2024/QH15); Luật Quảng cáo 2012 (16/2012/QH13) và Nghị định 181/2013/NĐ-CP; Luật Bảo vệ quyền lợi người tiêu dùng 2023 (19/2023/QH15). Hiệu lực: kiểm lại khi có văn bản hướng dẫn mới; bản này áp dụng 2026-12-01 đến 2027-06-30."
+    },
+    {
+      "layer": 3,
+      "title": "Chân dung khách hàng và insight",
+      "body": "Nhóm 1: gia đình trẻ 28 đến 38 tuổi mua nhà ở thực lần đầu, tài chính phụ thuộc vay ngân hàng; căng thẳng: sợ pháp lý dự án và sợ trả nợ vượt sức. Bằng chứng: hồ sơ pháp lý công khai, lịch thanh toán minh bạch. Nhóm 2: người nâng cấp nhà ở, muốn không gian sống xanh và gần trường; căng thẳng: đánh đổi giữa quãng đường đi làm và diện tích. Nhóm 3: nhà đầu tư cá nhân; chỉ nói về dòng tiền cho thuê bằng số liệu công khai có nguồn, không hứa lợi nhuận. Mọi số liệu thị trường kèm nguồn và năm. Hiệu lực: insight xem lại sau 6 tháng."
+    },
+    {
+      "layer": 4,
+      "title": "Hệ thống hình ảnh",
+      "body": "Màu xanh lam đậm, trắng, và một màu nhấn ấm (vàng nắng); ảnh phối cảnh phải ghi minh họa, ảnh người thật là cư dân giả lập hoặc người mẫu có ghi chú. Bố cục thoáng, tiêu đề đậm không chân, thông tin pháp lý và chủ đầu tư ở chân khung với cỡ chữ đọc được. Không dùng ảnh nhà của dự án khác, không dùng mô tả gợi giá trị tăng chắc chắn. Hiệu lực: theo bộ nhận diện giả lập 2026."
+    },
+    {
+      "layer": 5,
+      "title": "Tiêu chuẩn duyệt của lãnh đạo",
+      "body": "Giám đốc sáng tạo và CMO kiểm: một, có đúng một lời kêu gọi đăng ký tham quan; hai, không có từ cấm, không hứa lợi nhuận hay tăng giá; ba, có chủ đầu tư và tình trạng pháp lý đúng với hồ sơ; bốn, ảnh phối cảnh ghi là minh họa; năm, giọng và hệ thống hình ảnh đúng; sáu, tiêu đề đủ ngắn. Pháp chế duyệt trước khi đăng. Hiệu lực: áp dụng từ 2026-12-01."
+    }
+  ],
+  "bannedTerms": [
+    {
+      "term": "cam kết lợi nhuận",
+      "reason": "hứa lợi nhuận trong quảng cáo bất động sản"
+    },
+    {
+      "term": "cam kết thuê lại",
+      "reason": "hứa dòng tiền, không có căn cứ pháp lý của dự án"
+    },
+    {
+      "term": "sinh lời chắc chắn",
+      "reason": "hứa kết quả đầu tư"
+    },
+    {
+      "term": "đảm bảo tăng giá",
+      "reason": "hứa kết quả đầu tư"
+    },
+    {
+      "term": "lãi suất 0%",
+      "reason": "ưu đãi cần điều kiện, thời hạn và thông tin bên cho vay"
+    },
+    {
+      "term": "sổ hồng trao tay",
+      "reason": "chỉ được nói khi dự án đủ điều kiện cấp giấy chứng nhận"
+    },
+    {
+      "term": "duy nhất",
+      "reason": "so sánh nhất không có căn cứ"
+    },
+    {
+      "term": "rẻ nhất",
+      "reason": "so sánh nhất không có căn cứ"
+    },
+    {
+      "term": "cơ hội cuối cùng",
+      "reason": "tạo áp lực mua, dễ gây hiểu lầm"
+    },
+    {
+      "term": "sốt đất",
+      "reason": "kích động thị trường"
+    }
+  ],
+  "standards": [
+    {
+      "code": "call-to-action",
+      "label": "Mỗi sản phẩm có lời kêu gọi đăng ký tham quan",
+      "kind": "requires",
+      "value": "đăng ký tham quan"
+    },
+    {
+      "code": "legal-status",
+      "label": "Có tình trạng pháp lý của dự án",
+      "kind": "requires",
+      "value": "pháp lý"
+    },
+    {
+      "code": "developer-named",
+      "label": "Có tên chủ đầu tư",
+      "kind": "requires",
+      "value": "chủ đầu tư"
+    },
+    {
+      "code": "no-profit-promise",
+      "label": "Không cam kết lợi nhuận",
+      "kind": "forbids",
+      "value": "cam kết lợi nhuận"
+    },
+    {
+      "code": "headline-length",
+      "label": "Bộ tiêu đề giữ ngắn",
+      "kind": "max_words",
+      "value": "120"
+    }
+  ]
+}

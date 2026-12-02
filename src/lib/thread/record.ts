@@ -148,8 +148,8 @@ export function versionEvents(cur: Rec, desk: DeskState, v: { id: string; versio
   return [...moveTo(desk, "execute"), ...deskTool(cur, 0, "artifact_version", { format: v.format, version: v.version }, { by: v.by, from: ref })];
 }
 
-export function signoffEvents(cur: Rec, s: { tier: string; decision: string; note?: string | null; by: string; status: string }): Emitted[] {
-  return deskTool(cur, 0, "signoff", { tier: s.tier, decision: s.decision }, { by: s.by, status: s.status, note: s.note ?? null });
+export function signoffEvents(cur: Rec, s: { tier: string; label?: string | null; decision: string; note?: string | null; by: string; status: string }): Emitted[] {
+  return deskTool(cur, 0, "signoff", { tier: s.tier, ...(s.label ? { label: s.label } : {}), decision: s.decision }, { by: s.by, status: s.status, note: s.note ?? null });
 }
 
 /** One write of the desk to the thread: `fn` changes the desk part of the state and answers the events. */

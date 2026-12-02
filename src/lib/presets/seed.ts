@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { bannedTerms, knowledgeLayers, leadershipStandards, popPrompts, spaces, teams } from "@/db/schema";
 import type { Preset } from "./schema";
@@ -16,10 +17,12 @@ export async function seedPreset(db: Db, preset: Preset): Promise<{ spaces: numb
           hubProject: brand.hubProject,
           presetId: preset.manifest.id,
           outsourceCosts,
+          reviewConfig: preset.review[brand.slug] ?? null,
         })
         .onConflictDoUpdate({
           target: spaces.slug,
-          set: { name: brand.name, hubProject: brand.hubProject, presetId: preset.manifest.id, outsourceCosts },
+          // The chain and the gates the space's admin set stay; the preset's fill a space that has none.
+          set: { name: brand.name, hubProject: brand.hubProject, presetId: preset.manifest.id, outsourceCosts, reviewConfig: sql`coalesce(${spaces.reviewConfig}, excluded.review_config)` },
         })
         .returning({ id: spaces.id });
       if (!space) throw new Error(`could not write space ${brand.slug}`);

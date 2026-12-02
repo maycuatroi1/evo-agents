@@ -137,3 +137,19 @@ export async function putStream(b: Bucket, key: string, contentType: string, bod
     throw e;
   }
 }
+
+/** Read an object back into memory, up to `max` bytes: a RangeError past it, so a large file is never held whole. */
+export async function readObject(b: Bucket, key: string, max: number): Promise<Uint8Array> {
+  const out = await b.s3.send(new GetObjectCommand({ Bucket: b.bucket, Key: key }));
+  if (typeof out.ContentLength === "number" && out.ContentLength > max) throw new RangeError("the file is larger than allowed");
+  const body = out.Body as AsyncIterable<Uint8Array> | undefined;
+  if (!body) return new Uint8Array();
+  const parts: Uint8Array[] = [];
+  let total = 0;
+  for await (const piece of body) {
+    total += piece.byteLength;
+    if (total > max) throw new RangeError("the file is larger than allowed");
+    parts.push(piece);
+  }
+  return Buffer.concat(parts, total);
+}

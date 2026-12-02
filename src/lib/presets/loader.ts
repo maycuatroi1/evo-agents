@@ -6,10 +6,12 @@ import {
   CostsSchema,
   PopPromptSchema,
   PresetManifestSchema,
+  PresetReviewSchema,
   TeamSchema,
   type Preset,
 } from "./schema";
 import { CrewPresetSchema } from "../crew/roles";
+import { patchOf, type ReviewConfigPatch } from "../review/config";
 
 // A preset is a directory of data, the only place a customer's brands, banned terms, teams and P.O.P prompts live:
 //   preset.json          manifest: id, name, version
@@ -18,6 +20,7 @@ import { CrewPresetSchema } from "../crew/roles";
 //   pop-prompts/*.json   arrays of versioned P.O.P prompts
 //   costs.json           optional: what an outside agency charges per deliverable format
 //   crew.json            optional: the agents of each brand space's crew (src/lib/crew/roles.ts)
+//   review.json          optional: the sign-off chain and the gates each brand space starts with (src/lib/review/config.ts)
 
 async function readJson<T>(file: string, schema: z.ZodType<T>): Promise<T> {
   const raw = await readFile(file, "utf8");
@@ -52,8 +55,21 @@ export async function loadPreset(dir: string): Promise<Preset> {
     e.code === "ENOENT" ? null : Promise.reject(e),
   );
 
+  const reviewFile = await readJson(path.join(dir, "review.json"), PresetReviewSchema).catch((e: NodeJS.ErrnoException) =>
+    e.code === "ENOENT" ? null : Promise.reject(e),
+  );
+
   const slugs = new Set(brands.map((b) => b.slug));
   if (slugs.size !== brands.length) throw new Error(`${dir}: two brands share a slug`);
+  for (const b of Object.keys(reviewFile?.brands ?? {})) if (!slugs.has(b)) throw new Error(`${dir}: review.json names an unknown brand ${b}`);
+  const review: Record<string, ReviewConfigPatch> = {};
+  if (reviewFile) {
+    const all = patchOf({ chain: reviewFile.chain, gates: reviewFile.gates });
+    for (const b of brands) {
+      const own = { ...all, ...patchOf(reviewFile.brands?.[b.slug]) };
+      if (own.chain || own.gates) review[b.slug] = own;
+    }
+  }
   for (const b of Object.keys(crew?.brands ?? {})) if (!slugs.has(b)) throw new Error(`${dir}: crew.json names an unknown brand ${b}`);
   const teamSlugs = new Set(teams.map((t) => t.slug));
   const seen = new Set<string>();
@@ -68,5 +84,5 @@ export async function loadPreset(dir: string): Promise<Preset> {
     const codes = new Set(b.standards.map((s) => s.code));
     if (codes.size !== b.standards.length) throw new Error(`${dir}: brand ${b.slug} repeats a standard code`);
   }
-  return { manifest, brands, teams, prompts, costs, crew };
+  return { manifest, brands, teams, prompts, costs, crew, review };
 }

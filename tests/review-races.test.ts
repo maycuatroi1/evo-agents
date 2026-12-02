@@ -303,6 +303,10 @@ describe.skipIf(!admin)("review findings on PostgreSQL", () => {
     const fresh = (await (await brainRoute.GET(get(), ctx({ slug: "lumen-studio" }))).json()) as typeof opened;
     const again = { ...fresh.brain, layers: fresh.brain.layers.map((l) => (l.layer === 2 ? { ...l, body: "edited by the CMO" } : l)) };
     expect((await brainRoute.PUT(put({ ...again, base: fresh.hash }), ctx({ slug: "lumen-studio" }))).status).toBe(200);
+    // The save is a draft: the agents still read the approved brain until the CMO approves it.
+    expect((await loadBrain(db(), { id: ids.plain!, name: "Lumen Studio" })).layers.find((l) => l.layer === 2)!.body).not.toBe("edited by the CMO");
+    const review = await import("@/app/api/spaces/[slug]/knowledge/review/route");
+    expect((await review.POST(post({ kind: "brain", action: "approve" }), ctx({ slug: "lumen-studio" }))).status).toBe(200);
     const after = await loadBrain(db(), { id: ids.plain!, name: "Lumen Studio" });
     expect(after.banned.map((b) => b.term)).toContain("unbeatable");
     expect(after.layers.find((l) => l.layer === 2)!.body).toBe("edited by the CMO");

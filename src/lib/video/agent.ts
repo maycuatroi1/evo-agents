@@ -61,7 +61,7 @@ export type CrewAgent = "visual" | "producer";
 
 /** One tool call of the crew's reply, as the thread shows it: "runway.extend shot 3, +1.5 s". */
 export interface ToolLine {
-  agent: CrewAgent | "compliance" | "brand";
+  agent: CrewAgent | "compliance" | "brand" | "lead";
   tool: string;
   summary: string;
   result?: string;

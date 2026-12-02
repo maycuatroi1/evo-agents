@@ -124,8 +124,19 @@ export interface CampaignFacts {
   /** The brief the prompts carry: the campaign's C.R.E.A.T.E steps as text. */
   brief(): Promise<string>;
   brain(): Promise<{ banned: BannedTerm[]; standards: Standard[] }>;
+  /** The live design brief of a format as Markdown, or null: the Visual task reads it before it builds its image prompt. */
+  designBrief?(format: string): Promise<string | null>;
   /** The seven approval gates as they stand. */
   gates(): Promise<GateResult[]>;
+  /** The space's approved knowledge the prompts carry (brain layers and documents inside their window), and what was
+   * left out with why. Optional: without it the prompts carry the brief alone. */
+  knowledge?(): Promise<CrewKnowledge>;
+}
+
+export interface CrewKnowledge {
+  text: string;
+  included: { kind: string; id: string; title: string }[];
+  excluded: { kind: string; id: string; title: string; why: string }[];
 }
 
 export interface CrewDeps {
@@ -139,6 +150,9 @@ export interface CrewDeps {
   capUsd?: number | null;
   /** The budgets the crew's hub runs count against; none: only the campaign's cap holds. */
   budget?: CrewBudget;
+  /** A task's answer came in: called outside the thread's lock with the state it left. A hook that fails never stops
+   * the crew. */
+  onTaskDone?: (state: CrewState, key: string) => Promise<void>;
   now?: () => number;
   newRunId?: () => string;
 }
@@ -298,6 +312,14 @@ export class CrewRuntime {
           const redo = (Array.isArray(pay.redo) ? pay.redo : []).filter((k): k is string => typeof k === "string" && k in s.tasks);
           if (!redo.length) throw new CrewError(400, "name the tasks to do again, or approve");
           for (const k of downstream(Object.values(s.tasks), redo)) reset(s.tasks[k]!);
+          // Why the work came back (a sign-off's request for changes and its open pins) goes to each agent redoing a
+          // task, in the prompt of its next task.
+          if (note?.trim()) {
+            for (const role of new Set(redo.map((k) => s.tasks[k]!.role))) {
+              (s.notes ??= []).push({ id: `note-${p.id}-${role}`, to: role, from: "review", text: note.trim(), at: this.now(), delivered: null });
+            }
+            if (s.notes && s.notes.length > 200) s.notes.splice(0, s.notes.length - 200);
+          }
           s.gates.review = null;
           i.reviewing = false;
         } else {
@@ -520,7 +542,7 @@ export class CrewRuntime {
 
   // ---- dispatching ----------------------------------------------------------------------------------------------
 
-  private prompt(s: CrewState, t: TaskState, brief: string, notes: CrewNote[]): string {
+  private prompt(s: CrewState, t: TaskState, brief: string, notes: CrewNote[], knowledge = "", designBrief: string | null = null): string {
     const done = t.dependsOn.map((k) => s.tasks[k]).filter((d): d is TaskState => Boolean(d?.output));
     return fitPrompt((scale) => {
       const n = (chars: number) => Math.max(200, Math.floor(chars * scale));
@@ -528,7 +550,10 @@ export class CrewRuntime {
       return [
         `Task: ${t.title}.`,
         t.format ? `Format: ${t.format}.` : "",
+        t.instructions ? `## How to answer\n${t.instructions}` : "",
+        designBrief ? `## Design brief of the ${t.format} (read it before you build the image prompt)\n${clip(designBrief, n(6000))}` : "",
         `## Brief\n${clip(brief, n(8000))}`,
+        knowledge ? `## Brand knowledge (approved)\n${clip(knowledge, n(6000))}` : "",
         earlier.length ? `## What the crew did before\n${earlier.join("\n\n")}` : "",
         notes.length ? `## Messages from the team\n${notes.map((x) => `- ${x.from}: ${clip(x.text, n(2000))}`).join("\n")}` : "",
       ]
@@ -542,9 +567,17 @@ export class CrewRuntime {
     const cur = await this.d.store.read();
     const t = cur.state.tasks[key]!;
     const member = this.member(t.role);
-    const [brief, brain] = await Promise.all([this.d.facts.brief(), this.d.facts.brain()]);
+    const [brief, brain, knowledge] = await Promise.all([
+      this.d.facts.brief(),
+      this.d.facts.brain(),
+      // Knowledge that cannot be read leaves the prompt with the brief alone; it never stops the task.
+      this.d.facts.knowledge ? this.d.facts.knowledge().catch((): CrewKnowledge => ({ text: "", included: [], excluded: [] })) : Promise.resolve(null),
+    ]);
     const notes = notesFor(cur.state, t.role);
-    const text = this.prompt(cur.state, t, brief, notes);
+    // The Visual task reads the design brief of its format as it stands now, so a person's edit of it counts.
+    const designBrief = t.role === "visual" && t.format ? await this.d.facts.designBrief?.(t.format).catch(() => null) : null;
+    // The knowledge and the design brief go in the prompt, so they pass the brain check and the DLP inspection below with the rest.
+    const text = this.prompt(cur.state, t, brief, notes, knowledge?.text ?? "", designBrief ?? null);
     const check = checkBrain(text, brain);
     const runId = cur.state.crew.runId;
     type Sent = { task_id: string | number; run_id: number; attempt?: number; state?: string };
@@ -574,6 +607,16 @@ export class CrewRuntime {
       const task = s.tasks[key]!;
       const events: Emitted[] = [];
       const after = nothing();
+      if (knowledge) {
+        events.push(
+          ...this.tool(
+            i,
+            "knowledge",
+            { task: key },
+            { included: knowledge.included.map((k) => `${k.kind}:${k.title}`), excluded: knowledge.excluded.map((k) => `${k.kind}:${k.title} (${k.why})`) },
+          ),
+        );
+      }
       events.push(
         ...this.tool(i, "brain_check", { task: key, of: "prompt", chars: text.length }, brainResult(check)),
         ...this.tool(
@@ -662,6 +705,7 @@ export class CrewRuntime {
     const output = typeof task.output === "string" ? task.output : task.output == null ? "" : JSON.stringify(task.output);
 
     let spend: Parameters<CrewBudget["record"]>[0] | null = null;
+    let doneTask: { state: CrewState; key: string } | null = null;
     const after = await this.d.store.write((c) => {
       const { state: s, internal: i } = c;
       const events: Emitted[] = [];
@@ -720,6 +764,7 @@ export class CrewRuntime {
             t.brain = brainResult(check);
             events.push(...this.tool(i, "brain_check", { task: t.key, of: "output", chars: output.length }, t.brain));
             events.push(this.ev({ type: EventType.STEP_FINISHED, stepName: t.key }));
+            doneTask = { state: structuredClone(s), key: t.key };
           } else {
             t.status = "failed";
             t.error = typeof task.error === "string" ? task.error : `the hub run ${runId} ended ${ended}`;
@@ -731,6 +776,8 @@ export class CrewRuntime {
       return { events, state: s, internal: i, result: after };
     });
     await this.recordSpend(spend);
+    const done = doneTask as { state: CrewState; key: string } | null;
+    if (done && this.d.onTaskDone) await this.d.onTaskDone(done.state, done.key).catch((e) => console.error("crew task hook", e));
     await this.after(after);
   }
 
