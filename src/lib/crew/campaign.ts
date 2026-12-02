@@ -1,10 +1,12 @@
 import path from "node:path";
 import { asc, eq } from "drizzle-orm";
 import type { Db } from "@/db/client";
-import { creativeSteps, skills, spaces } from "@/db/schema";
+import { campaigns, creativeSteps, skills, spaces } from "@/db/schema";
 import { claimSync, ensureThread, pgThreadStore } from "../agui/store";
 import { loadBrain } from "../brain/store";
-import { CREATE_STEPS } from "../create/flow";
+import { designBriefFromAnswer, isDirectionTask, keyMessageFromAnswer } from "../create/direction";
+import { designBriefText, directionText, saveCrewDesignBrief, saveCrewKeyMessage } from "../create/direction-store";
+import { CREATE_STEPS, type FormatKey } from "../create/flow";
 import { IMC_SOP, IMC_TASKS, assembleImcPlan } from "../create/imc";
 import { angleTotal, saveImcPlan, type Campaign } from "../create/store";
 import type { HubCall } from "../dlp";
@@ -75,6 +77,9 @@ export async function briefOf(db: Db, campaign: Campaign): Promise<string> {
       .join("\n");
     if (text) parts.push(`### ${s.label}\n${text}`);
   }
+  // The key message and the channels of the IMC plan, for every task after them.
+  const direction = await directionText(db, campaign.id);
+  if (direction) parts.push(`### Direction\n${direction}`);
   return parts.join("\n\n");
 }
 
@@ -82,6 +87,7 @@ export function campaignFacts(db: Db, campaign: Campaign, hub: HubCall): Campaig
   return {
     angleTotal: () => angleTotal(db, campaign.id),
     brief: () => briefOf(db, campaign),
+    designBrief: (format) => designBriefText(db, campaign.id, format as FormatKey),
     brain: async () => {
       const [space] = await db.select({ id: spaces.id, name: spaces.name }).from(spaces).where(eq(spaces.id, campaign.spaceId));
       return loadBrain(db, space!);
@@ -116,6 +122,34 @@ export function imcPlanHook(db: Db, campaign: Campaign): CrewDeps["onTaskDone"] 
   };
 }
 
+/** The key message and the design briefs the crew wrote, saved as versions of the campaign when their task is done:
+ * the same documents a person edits and pins. The key message carries the channels of the IMC plan when it has one. */
+export function directionHook(db: Db, campaign: Campaign): CrewDeps["onTaskDone"] {
+  return async (state, key) => {
+    const task = state.tasks[key];
+    if (!isDirectionTask(key) || task?.status !== "done" || !task.output) return;
+    const [row] = await db.select({ by: campaigns.createdBy }).from(campaigns).where(eq(campaigns.id, campaign.id));
+    if (!row) return;
+    if (key === "key-message") {
+      const km = keyMessageFromAnswer(task.output);
+      if (km) await saveCrewKeyMessage(db, campaign.id, row.by, km);
+      return;
+    }
+    const format = key.slice("design-brief-".length) as FormatKey;
+    const brief = designBriefFromAnswer(task.output, format);
+    if (brief) await saveCrewDesignBrief(db, campaign.id, row.by, brief);
+  };
+}
+
+/** The hooks of a campaign's crew, one after the other. */
+function hooksOf(...hooks: CrewDeps["onTaskDone"][]): CrewDeps["onTaskDone"] {
+  const live = hooks.filter((h) => h !== undefined);
+  if (live.length === 0) return undefined;
+  return async (state, key) => {
+    for (const h of live) await h(state, key);
+  };
+}
+
 /** The campaign's thread, made on first use, and its runtime as the caller. */
 export async function crewRuntimeFor(db: Db, campaign: Campaign, hub: HubCall) {
   const { crew, capUsd } = await crewOfSpace(db, campaign.spaceId);
@@ -126,7 +160,7 @@ export async function crewRuntimeFor(db: Db, campaign: Campaign, hub: HubCall) {
     initialCrewInternal,
   );
   const store = pgThreadStore<CrewState, CrewInternal>(db, thread.id);
-  const runtime = new CrewRuntime({ store, hub, project: campaign.hubProject ?? "", crew, capUsd, budget: crewBudget(db, campaign), facts: campaignFacts(db, campaign, hub), onTaskDone: imcPlanHook(db, campaign) });
+  const runtime = new CrewRuntime({ store, hub, project: campaign.hubProject ?? "", crew, capUsd, budget: crewBudget(db, campaign), facts: campaignFacts(db, campaign, hub), onTaskDone: hooksOf(imcPlanHook(db, campaign), directionHook(db, campaign)) });
   return { threadId: thread.id, runtime, store };
 }
 

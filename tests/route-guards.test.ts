@@ -30,6 +30,7 @@ describe("routes check the session first", () => {
     ["campaigns/[id]/dispatch", () => import("@/app/api/campaigns/[id]/dispatch/route").then((m) => m.POST(post(), ctx({ id })))],
     ["campaigns/[id]/versions", () => import("@/app/api/campaigns/[id]/versions/route").then((m) => m.POST(post(), ctx({ id })))],
     ["campaigns/[id]/versions/undo", () => import("@/app/api/campaigns/[id]/versions/undo/route").then((m) => m.POST(post(), ctx({ id })))],
+    ["campaigns/[id]/direction", () => import("@/app/api/campaigns/[id]/direction/route").then((m) => m.POST(post(), ctx({ id })))],
     ["campaigns/[id]/review GET", () => import("@/app/api/campaigns/[id]/review/route").then((m) => m.GET(get(), ctx({ id })))],
     ["campaigns/[id]/review POST", () => import("@/app/api/campaigns/[id]/review/route").then((m) => m.POST(post(), ctx({ id })))],
     ["campaigns/[id]/review/dlp POST", () => import("@/app/api/campaigns/[id]/review/dlp/route").then((m) => m.POST(post(), ctx({ id })))],

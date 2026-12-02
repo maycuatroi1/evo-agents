@@ -124,6 +124,8 @@ export interface CampaignFacts {
   /** The brief the prompts carry: the campaign's C.R.E.A.T.E steps as text. */
   brief(): Promise<string>;
   brain(): Promise<{ banned: BannedTerm[]; standards: Standard[] }>;
+  /** The live design brief of a format as Markdown, or null: the Visual task reads it before it builds its image prompt. */
+  designBrief?(format: string): Promise<string | null>;
   /** The seven approval gates as they stand. */
   gates(): Promise<GateResult[]>;
 }
@@ -523,7 +525,7 @@ export class CrewRuntime {
 
   // ---- dispatching ----------------------------------------------------------------------------------------------
 
-  private prompt(s: CrewState, t: TaskState, brief: string, notes: CrewNote[]): string {
+  private prompt(s: CrewState, t: TaskState, brief: string, notes: CrewNote[], designBrief: string | null = null): string {
     const done = t.dependsOn.map((k) => s.tasks[k]).filter((d): d is TaskState => Boolean(d?.output));
     return fitPrompt((scale) => {
       const n = (chars: number) => Math.max(200, Math.floor(chars * scale));
@@ -532,6 +534,7 @@ export class CrewRuntime {
         `Task: ${t.title}.`,
         t.format ? `Format: ${t.format}.` : "",
         t.instructions ? `## How to answer\n${t.instructions}` : "",
+        designBrief ? `## Design brief of the ${t.format} (read it before you build the image prompt)\n${clip(designBrief, n(6000))}` : "",
         `## Brief\n${clip(brief, n(8000))}`,
         earlier.length ? `## What the crew did before\n${earlier.join("\n\n")}` : "",
         notes.length ? `## Messages from the team\n${notes.map((x) => `- ${x.from}: ${clip(x.text, n(2000))}`).join("\n")}` : "",
@@ -548,7 +551,9 @@ export class CrewRuntime {
     const member = this.member(t.role);
     const [brief, brain] = await Promise.all([this.d.facts.brief(), this.d.facts.brain()]);
     const notes = notesFor(cur.state, t.role);
-    const text = this.prompt(cur.state, t, brief, notes);
+    // The Visual task reads the design brief of its format as it stands now, so a person's edit of it counts.
+    const designBrief = t.role === "visual" && t.format ? await this.d.facts.designBrief?.(t.format).catch(() => null) : null;
+    const text = this.prompt(cur.state, t, brief, notes, designBrief ?? null);
     const check = checkBrain(text, brain);
     const runId = cur.state.crew.runId;
     type Sent = { task_id: string | number; run_id: number; attempt?: number; state?: string };

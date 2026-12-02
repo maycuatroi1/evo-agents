@@ -1,3 +1,4 @@
+import { designBriefInstructions, keyMessageInstructions } from "../create/direction";
 import { FORMATS, sopOf, type FormatKey } from "../create/flow";
 import { IMC_INSTRUCTIONS, IMC_SOP } from "../create/imc";
 import type { CrewRole } from "./roles";
@@ -29,19 +30,39 @@ export function planCampaign(sop: string): PlanTask[] {
     { key: "brief", title: "Turn the brief into the crew's working brief", role: "lead", dependsOn: [], needsAngle: false },
     { key: "brand-review", title: "Check the brief against the brand brain", role: "brand_guardian", dependsOn: ["brief"], needsAngle: false },
     { key: "compliance-review", title: "Read the brief for legal and regulatory risk", role: "compliance", dependsOn: ["brief"], needsAngle: false },
+    // The Translate step's documents: the key message, then a design brief for each visual format. The copy waits
+    // for the key message and each visual for the design brief of its format.
+    {
+      key: "key-message",
+      title: "Write the key message",
+      role: "copywriter",
+      dependsOn: ["brief", "brand-review"],
+      needsAngle: true,
+      instructions: keyMessageInstructions(),
+    },
     {
       key: "copy",
       title: formats.includes("pr") ? "Write the copy and the PR text" : "Write the copy",
       role: "copywriter",
-      dependsOn: ["brief", "brand-review"],
+      dependsOn: ["brief", "brand-review", "key-message"],
       needsAngle: true,
     },
+    ...visuals.map(
+      (f): PlanTask => ({
+        key: `design-brief-${f}`,
+        title: `Write the design brief of the ${formatLabel(f)}`,
+        role: "visual",
+        dependsOn: ["brief", "brand-review", "key-message"],
+        needsAngle: true,
+        instructions: designBriefInstructions(f),
+      }),
+    ),
     ...visuals.map(
       (f): PlanTask => ({
         key: `visual-${f}`,
         title: `Design the ${formatLabel(f)}`,
         role: "visual",
-        dependsOn: ["brief", "brand-review"],
+        dependsOn: ["brief", "brand-review", `design-brief-${f}`],
         needsAngle: true,
         format: f,
       }),

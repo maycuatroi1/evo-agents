@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, notLike } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { atLeast, type Role } from "@/db/access";
 import { campaigns, creativeSteps, deliverableVersions, members, spaceMembers, spaces, threads } from "@/db/schema";
@@ -120,7 +120,7 @@ export async function inboxOf(db: Db, login: string): Promise<{ threads: InboxTh
           body: deliverableVersions.body,
         })
         .from(deliverableVersions)
-        .where(and(inArray(deliverableVersions.campaignId, ids), eq(deliverableVersions.reverted, false)))
+        .where(and(inArray(deliverableVersions.campaignId, ids), eq(deliverableVersions.reverted, false), notLike(deliverableVersions.format, "doc:%")))
         .orderBy(desc(deliverableVersions.createdAt))
         .limit(6)
     : [];

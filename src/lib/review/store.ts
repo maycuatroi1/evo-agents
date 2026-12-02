@@ -4,6 +4,7 @@ import { campaigns, creativeSteps, reviewHistory, reviewPins, spaces } from "@/d
 import { checkBrain } from "../brain/check";
 import { loadBrain } from "../brain/store";
 import { sopOf } from "../create/flow";
+import { isDocFormat } from "../create/direction";
 import { headOf } from "../create/proofing";
 import { versionsOf, type Campaign } from "../create/store";
 import { inspectText, type HubCall, type Inspection } from "../dlp";
@@ -23,7 +24,8 @@ export function filled(payload: Record<string, unknown>): boolean {
 /** The live version of each format of the campaign: what the gates check and the signers see. */
 export async function headsOf(db: Db, campaignId: string) {
   const versions = await versionsOf(db, campaignId);
-  const formats = [...new Set(versions.map((v) => v.format))];
+  // The key message and the design briefs are versions too, but not deliverables: nobody signs them off.
+  const formats = [...new Set(versions.map((v) => v.format))].filter((f) => !isDocFormat(f));
   return formats.map((f) => headOf(versions.filter((v) => v.format === f))).filter((v) => v !== null);
 }
 
