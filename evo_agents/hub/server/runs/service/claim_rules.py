@@ -5,7 +5,7 @@ both read a worker through ``read_claimer``."""
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import lru_cache
 from typing import Any
 
@@ -20,13 +20,14 @@ from evo_agents.hub.server.agents.repository import placement as agent_placement
 from evo_agents.hub.server.gateway.repository.accounts import claim_gate
 from evo_agents.hub.server.kg.repository import shared_pool as kg_shared_pool
 from evo_agents.hub.server.runs.models import available
-from evo_agents.hub.server.runs.service import browsers, plugin_environments, plugin_runtimes
+from evo_agents.hub.server.runs.service import browsers, claim_logins, plugin_environments, plugin_runtimes
 from evo_agents.hub.server.runs.service.priority import claim_order
 from evo_agents.hub.server.runs.service.profiles import claim_clause, run_packs, runtime_rule
 from evo_agents.hub.server.runs.service.views import lost_here, steady
 from evo_agents.hub.server.runs.service.worker_fit import unit_admits, writes
 from evo_agents.hub.server.security import holds
 from evo_agents.hub.server.workers.repository import placement as worker_placement
+from evo_agents.hub.server.workers.repository import quarantine as quarantines
 
 Condition = tuple[str, Any]  # a key that says which rule it is, and its SQL clause on tables.runs
 WRITER_ROLES = [role for role in ("reader", "writer", "admin") if holds(role, "writer")]
@@ -166,7 +167,22 @@ def _claim_conditions(
     conditions.append(("task_worker", typed_clause))
     if not steady:
         conditions.append(("lost_here", ~lost_here(worker_id)))
+    conditions.append(("lost_twice_here", ~lost_twice_here(worker_id)))
     return conditions
+
+
+def lost_twice_here(worker_id: int):
+    """Whether the two attempts before the run being claimed (correlated) were both lost on worker ``worker_id``: it
+    never gets a third (plan runs-survive-bad-machines, criterion a2)."""
+    r, parent, grand = tables.runs, tables.runs.alias("lost_parent"), tables.runs.alias("lost_grandparent")
+    return exists().where(
+        parent.c.id == r.c.parent_run_id,
+        parent.c.worker_id == worker_id,
+        quarantines.loss(parent),
+        grand.c.id == parent.c.parent_run_id,
+        grand.c.worker_id == worker_id,
+        quarantines.loss(grand),
+    )
 
 
 def dispatcher_parts(worker_id: int, owner_id: int, shared: bool) -> dict[str, Any]:
@@ -255,20 +271,25 @@ class Claimer:
     clones: bool
     steady: bool
     environments: list[str]
+    logins: dict[str, str] = field(default_factory=dict)  # the runtimes whose login blocks, by state (claim_logins)
+    quarantine: quarantines.Quarantine | None = None
 
     def stops(self) -> list[str]:
         """What keeps the worker from taking any run now, before the queue is read, each by its key, in the order the
         claim checks them: unready (a node of a pool that is not ready), full (no free slot), runtime (none it takes),
         checkout (none of a project it serves, and a daemon that clones nothing), disk (its last heartbeat said less
         free disk on its worktrees' drive than its reserve, ``ops_events.disk_band``, so the run waits for another
-        worker or for this one to free room instead of failing at its checkout). Draining is a condition on the run
-        (``conditions``), since a drained worker still takes the runs that resume one it parked."""
+        worker or for this one to free room instead of failing at its checkout), quarantine (it lost
+        runs.QUARANTINE_LOSSES runs within the window lately: ``workers.repository.quarantine``). Draining is a
+        condition on the run (``conditions``), since a drained worker still takes the runs that resume one it
+        parked."""
         checks = (
             (not self.node.ready, "unready"),
             (self.holding >= self.row.slots, "full"),
             (not self.runtimes and not self.offered, "runtime"),
             (not self.pairs and not self.clones, "checkout"),
             (ops_events.disk_band(self.row.health) == "low", "disk"),
+            (self.quarantine is not None, "quarantine"),
         )
         return [key for failed, key in checks if failed]
 
@@ -294,6 +315,7 @@ class Claimer:
             clones=self.clones,
             steady=self.steady,
             node=self.node,
+            logins=tuple(sorted(self.logins.items())),
         )
 
     def conditions(self) -> list[Condition]:
@@ -326,6 +348,7 @@ class ClaimShape:
     clones: bool
     steady: bool
     node: worker_placement.Placement
+    logins: tuple[tuple[str, str], ...] = ()  # the runtimes whose login blocks, and its state
 
 
 @lru_cache(maxsize=512)
@@ -356,7 +379,8 @@ def _conditions(at: ClaimShape) -> tuple[Condition, ...]:
 def _gates(at: ClaimShape) -> list[Condition]:
     """What the run's agent profile (``profiles.claim_clause``, with the plugins' environments the worker takes), its
     browser, the model gateway, a judge of merge requests, a review with no repo, a probe run, the agent pools, the
-    account pools and the worker's labels and taints ask of the worker of ``at``, each by its key."""
+    account pools and the worker's labels and taints ask of the worker of ``at``, each by its key, then a condition for
+    each runtime whose login blocks (``claim_logins``)."""
     clause = claim_clause(
         at.name,
         list(at.runtimes),
@@ -376,6 +400,7 @@ def _gates(at: ClaimShape) -> list[Condition]:
         ("agent_pool", agent_placement.claim_gate(at.worker_id)),
         ("pool_accounts", pool_accounts.claim_gate()),
         ("placement", or_(agent_placement.home_run(at.worker_id), at.node.gate(at.worker_id))),
+        *claim_logins.conditions(at.worker_id, list(at.runtimes), at.logins),
     ]
 
 
@@ -433,15 +458,19 @@ async def read_claimer(conn: AsyncConnection, row, node: worker_placement.Placem
     reported, features = row.runtimes, row.features
     served = {found.project_id: found.name for found in await conn.execute(_served(row.id, row.owner_id))}
     steadiness = select(func.coalesce(steady(w), False)).where(w.c.id == row.id)
+    logins = claim_logins.blocked(row.health)
+    core = [runtime for runtime in runs.RUNTIMES if available((reported or {}).get(runtime))]
     return Claimer(
         row=row,
         node=node,
         holding=(await conn.execute(holding)).scalar_one(),
-        runtimes=[runtime for runtime in runs.RUNTIMES if available((reported or {}).get(runtime))],
+        runtimes=claim_logins.ordered(core, logins),
         offered=list(plugin_runtimes.claimable(reported, row.plugins, features)),
         served=served,
         pairs=_checkout_pairs(served, row.checkouts),
         clones=runs.CLONES_CHECKOUTS in (features or ()),
         steady=(await conn.execute(steadiness)).scalar_one(),
         environments=list(await plugin_environments.offered(conn, row.id, row.plugins, features)),
+        logins=logins,
+        quarantine=await quarantines.quarantine_of(conn, row.id),
     )

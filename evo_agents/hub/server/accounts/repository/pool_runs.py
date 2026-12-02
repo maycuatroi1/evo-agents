@@ -37,11 +37,11 @@ def pool_env_accounts(pool_id: int, *, lock: bool):
     return statement.with_for_update(read=True, of=s) if lock else statement
 
 
-def usable_member():
+def usable_member(env_vars: tuple[str, ...] = MODEL_ENV_VARS, *, providers: bool = True):
     """A member of the account pool of the run being claimed (``tables.runs``, correlated) a run can take now: its
     secret live, not past its end (an OAuth account whose access token ended is, as the lease refreshes it first:
     ``refresh``; one whose refresh the endpoint refused is cooling), not paused and not cooling, an env account
-    of a model variable or a provider account."""
+    of a model variable (of ``env_vars`` when named) or, with ``providers``, a provider account."""
     m, s, a, ap, r = (
         tables.account_pool_members,
         tables.secrets,
@@ -49,6 +49,7 @@ def usable_member():
         tables.agent_profiles.alias("of_run"),
         tables.runs,
     )
+    kinds = [s.c.kind == PROVIDER_KIND] if providers else []
     return exists().where(
         ap.c.id == r.c.profile_id,
         m.c.pool_id == ap.c.account_pool_id,
@@ -59,7 +60,7 @@ def usable_member():
             s.c.expires_at > func.now(),
             exists().where(a.c.secret_id == s.c.id, a.c.oauth_sealed.is_not(None)),
         ),
-        or_(s.c.kind == PROVIDER_KIND, and_(s.c.kind == "env", s.c.env_var.in_(MODEL_ENV_VARS))),
+        or_(*kinds, and_(s.c.kind == "env", s.c.env_var.in_(env_vars))),
         ~exists().where(
             a.c.secret_id == s.c.id,
             or_(a.c.paused_at.is_not(None), a.c.cooldown_until > func.now()),

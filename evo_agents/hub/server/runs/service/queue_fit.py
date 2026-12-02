@@ -31,7 +31,7 @@ from evo_agents.hub.server.browser.repository import install as browser_install_
 from evo_agents.hub.server.browser.service import install as browser_install
 from evo_agents.hub.server.kg.repository import shared_pool as kg_shared_pool
 from evo_agents.hub.server.profile_store import profile_of, profile_select
-from evo_agents.hub.server.runs.service import claim_rules, claims, overlap
+from evo_agents.hub.server.runs.service import claim_logins, claim_rules, claims, overlap
 from evo_agents.hub.server.runs.service.candidates import PoolCandidate, RerunCandidates, WorkerCandidate
 from evo_agents.hub.server.runs.service.worker_fit import OFFLINE, worker_problems
 from evo_agents.hub.server.workers.repository import placement as worker_placement
@@ -155,6 +155,13 @@ def _stop_reasons(key: str, row, run, claimer: claim_rules.Claimer) -> tuple[str
         return f"has no free slot ({claimer.holding} of {row.slots} held): it takes the run once one frees", True
     if key == "runtime":
         return "reports no runtime available: install one on its machine (claude-code, codex, ...)", False
+    if key == "quarantine" and claimer.quarantine is not None:
+        until = claimer.quarantine.until.astimezone(UTC).strftime("%Y-%m-%d %H:%M UTC")
+        return (
+            f"lost {claimer.quarantine.lost} runs within {runs.QUARANTINE_WINDOW_SECONDS // 60} min, so it claims no "
+            f"new run until {until}: it takes runs again then",
+            True,
+        )
     if key == "disk":
         found = (row.health or {}).get("disk") or {}
         reserve = ops_events.disk_reserve(row.health)
@@ -315,6 +322,7 @@ _FIXED_REASONS = {  # the conditions whose reason reads nothing of the worker or
     "web_only": ("takes only runs dispatched from the web, as its owner set it, and this one was not", False),
     "task_worker": ("is not one of the workers the run's agent type names", False),
     "lost_here": ("lost an earlier attempt of the run and is not steady yet: it takes the run once it is", True),
+    "lost_twice_here": ("lost the two attempts of the run before this one, and takes no third", False),
 }
 _DAEMON_REASONS = {  # the conditions a newer daemon passes: {version} is the worker's, {kind} the run's
     "plan_runs": f"runs evo-agents {{version}}, and a plan run needs {runs.version_text(runs.PLAN_RUN_AGENT)} or "
@@ -348,6 +356,9 @@ def _condition_reason(key: str, row, run, profile, home) -> tuple[str, bool]:
         return _FIXED_REASONS[key]
     if key in _DAEMON_REASONS:
         return _DAEMON_REASONS[key].format(version=_version(row), kind=run.kind), False
+    runtime = claim_logins.runtime_of(key)
+    if runtime is not None:
+        return claim_logins.reason(runtime, claim_logins.blocked(row.health).get(runtime, "not signed in"))
     reason = _REASONS.get(key)
     if reason is None:
         return f"fails the claim's condition {key}", False

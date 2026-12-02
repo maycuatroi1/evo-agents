@@ -2880,7 +2880,8 @@
         "hidden": "{count, plural, =1 {Không hiện run của dự án {projects}: bạn không có quyền trên dự án đó.} other {Không hiện run của các dự án {projects}: bạn không có quyền trên các dự án đó.}}"
       },
       "notReady": "Chưa sẵn sàng: worker không nhận run nào. {reason}",
-      "notReadyNoReason": "Chưa sẵn sàng: worker không nhận run nào cho đến khi doctor báo cáo lại."
+      "notReadyNoReason": "Chưa sẵn sàng: worker không nhận run nào cho đến khi doctor báo cáo lại.",
+      "quarantined": "Bị cách ly: worker đã làm mất {lost, number} run trong một giờ và không nhận run mới đến {time}."
     },
     "actions": {
       "drain": "Ngừng nhận việc",
@@ -3299,6 +3300,7 @@
         "offline": "Offline",
         "no_runs_disk": "Ngừng run: ổ đĩa",
         "held_memory": "Giữ lại: bộ nhớ",
+        "quarantined": "Cách ly",
         "not_ready": "Chưa sẵn sàng",
         "disk_low_soon": "Ổ đĩa sắp đầy",
         "cpu_saturated": "CPU quá tải",
@@ -3367,6 +3369,7 @@
           "no_runs_disk": ", ngừng run vì ổ đĩa: ",
           "disk_low_soon": ", ổ đĩa sắp đầy: ",
           "held_memory": ", giữ run lại vì bộ nhớ: ",
+          "quarantined": ", bị cách ly: đã làm mất run.",
           "not_ready": ", chưa sẵn sàng.",
           "worker": ", không tự cập nhật được."
         },
@@ -3380,6 +3383,7 @@
           "no_runs_disk": "Dưới {reserve} GB thì {workers, plural, other {# worker}} của máy không nhận run. Hãy dọn bớt ổ đĩa.",
           "disk_low_soon": "Dưới {reserve} GB thì {workers, plural, other {# worker}} của máy không nhận run. Hãy dọn trước khi run dừng.",
           "held_memory": "Các daemon đang giữ run mới lại. Giảm slot, hoặc xem run nào chiếm bộ nhớ.",
+          "quarantined": "Một worker trên máy đã làm mất run và không nhận run mới trong 30 phút. Kiểm tra mạng, chế độ ngủ và log của daemon.",
           "not_ready": "Báo cáo doctor có lỗi hoặc đã quá cũ. Chạy doctor và sửa điều nó tìm thấy.",
           "self_update_unsupported": "Daemon {version} không tự cập nhật được. Cài lại trên {host}, hoặc thu hồi nó.",
           "self_update_failed": "Lần cập nhật gần nhất thất bại. Cài lại trên {host}, hoặc thu hồi nó."
@@ -8454,7 +8458,8 @@
         "no_runs_disk": "Đĩa trống còn {free, number} GB, dưới mức dự trữ {reserve, number} GB.",
         "offline": "Không worker nào trên máy gửi heartbeat từ {since}.",
         "offlineNever": "Không worker nào trên máy gửi heartbeat trong 15 phút.",
-        "held_memory": "Daemon đã giữ run lại vì thiếu bộ nhớ 10 phút; còn {room, number} MB trống cho một run."
+        "held_memory": "Daemon đã giữ run lại vì thiếu bộ nhớ 10 phút; còn {room, number} MB trống cho một run.",
+        "quarantined": "Một worker trên máy đã làm mất {lost, number} run trong một giờ, nên không nhận run mới đến {until}."
       }
     },
     "sheet": {
