@@ -6,7 +6,7 @@ Redelivery. A chat or task run that failed because of its machine, not its work 
 stopped, its lease lost, the network, a 5xx of the hub, its account's login), is handed again once, as a person did
 by hand before: a chat run's mention is said again, by the hub, in its thread (``chats.service.runs.hand_mentions``); a task
 run gets its next attempt for its plugin (``task_dispatch.hand_again``), the same task. It is handed when its worker
-is healthy again, a heartbeat after the failure saying enough free disk (``ops_events.disk_band``) and the login of
+is healthy again, a heartbeat after the failure saying enough free disk (``machines.disk_band``) and the login of
 its runtime ok, or when another online worker of the same member and pool that serves the project is. Its item
 then leaves its batch (``ops_queue.settle``), handled by ``REDELIVER``. Until then the item waits in its batch; once
 the batch closed, it is the Orchestrator's.

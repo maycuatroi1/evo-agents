@@ -14,7 +14,7 @@ from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.engine import Row
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import ops_events, runs
+from evo_agents.hub import machines, runs
 from evo_agents.hub.server.accounts.repository import pool_runs as pool_accounts
 from evo_agents.hub.server.agents.repository import placement as agent_placement
 from evo_agents.hub.server.gateway.repository.accounts import claim_gate
@@ -261,7 +261,7 @@ class Claimer:
         """What keeps the worker from taking any run now, before the queue is read, each by its key, in the order the
         claim checks them: unready (a node of a pool that is not ready), full (no free slot), runtime (none it takes),
         checkout (none of a project it serves, and a daemon that clones nothing), disk (its last heartbeat said less
-        free disk on its worktrees' drive than its reserve, ``ops_events.disk_band``, so the run waits for another
+        free disk on its worktrees' drive than its reserve, ``machines.disk_band``, so the run waits for another
         worker or for this one to free room instead of failing at its checkout). Draining is a condition on the run
         (``conditions``), since a drained worker still takes the runs that resume one it parked."""
         checks = (
@@ -269,7 +269,7 @@ class Claimer:
             (self.holding >= self.row.slots, "full"),
             (not self.runtimes and not self.offered, "runtime"),
             (not self.pairs and not self.clones, "checkout"),
-            (ops_events.disk_band(self.row.health) == "low", "disk"),
+            (machines.disk_band(self.row.health) == "low", "disk"),
         )
         return [key for failed, key in checks if failed]
 

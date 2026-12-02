@@ -6,7 +6,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime
 
-from evo_agents.hub import ops_events
+from evo_agents.hub import machines, ops_events
 
 CAUSES = ("checkout", "worker_stopped", "lease_lost", "network", "hub_5xx", "account_auth")
 KINDS = ("chat", "task")  # a step, plan or author run keeps its triage
@@ -32,7 +32,7 @@ def healthy(health: dict | None, runtime: str | None, *, leased: bool = False) -
     """Whether a worker's stored health report says enough free disk and the login of ``runtime`` ok or leased
     (``ops_events.LOGGED_IN``; of any runtime for a run that asked for any); with ``leased`` (the run logs in with a hub
     account), enough free disk."""
-    if not health or ops_events.disk_band(health) != "ok":
+    if not health or machines.disk_band(health) != "ok":
         return False
     if leased:
         return True

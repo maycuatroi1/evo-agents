@@ -21,7 +21,7 @@ pytest.importorskip(
     reason="the band of a worker's disk (evo_agents.hub.ops_events) needs the hub-server extra, evo-ak[hub-server]",
 )
 
-from evo_agents.hub import ops_events  # noqa: E402
+from evo_agents.hub import machines, ops_events  # noqa: E402
 from evo_agents.worker import daemon_cleanup  # noqa: E402
 from evo_agents.worker.daemon import Daemon  # noqa: E402
 from evo_agents.worker.home import DISK_RESERVE_GB, WorkerConfig, WorkerHome  # noqa: E402
@@ -187,7 +187,7 @@ def test_a_cleanup_that_stalls_between_the_reserve_and_its_headroom_says_a_headr
     cleaner = daemon.cleaner
 
     dipped = _beat(daemon, None)
-    assert dipped["disk"]["band"] == "low" and ops_events.disk_band(dipped) == "low"
+    assert dipped["disk"]["band"] == "low" and machines.disk_band(dipped) == "low"
     assert asyncio.run(cleaner.make_room()) == [1], "19 to 22: the only ended run goes, short of 25"
     assert cleaner.stalled and cleaner.reported_headroom_gb == 0.0
     after = _beat(daemon, dipped)
