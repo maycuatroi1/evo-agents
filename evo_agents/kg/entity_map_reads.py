@@ -11,17 +11,14 @@ import json
 from collections.abc import Iterator
 
 from evo_agents.kg.graph_model import within
-
-
-def _under(label, ceiling: tuple[int, int] | None) -> bool:
-    return ceiling is not None and (label[0] or 0) <= ceiling[0] and (label[1] or 0) <= ceiling[1]
+from evo_agents.kg.visibility import Visibility
 
 
 def node_rows(view, ceiling: tuple[int, int] | None, kinds=()) -> Iterator[tuple]:
     """(node_id, kind, name, props) of the nodes of ``view`` of ``kinds`` (every kind when empty) the reader sees."""
     wanted = set(kinds)
     for n in view.snap.nodes:
-        if (not wanted or n["kind"] in wanted) and view.sees(n) and ceiling is not None and view.under(n, ceiling):
+        if (not wanted or n["kind"] in wanted) and Visibility.reads(Visibility.policy(n), view.reader, ceiling):
             n = view.read(n, ceiling)
             yield n["id"], n["kind"], n["name"], json.dumps(n["props"])
 
@@ -29,7 +26,7 @@ def node_rows(view, ceiling: tuple[int, int] | None, kinds=()) -> Iterator[tuple
 def edge_rows(view, ceiling: tuple[int, int] | None, rel: str) -> Iterator[tuple[str, str]]:
     """(src, dst) of the edges of ``view`` with ``rel`` the reader sees."""
     for e in view.snap.edges:
-        if e["rel"] == rel and view.sees(e) and ceiling is not None and view.under(e, ceiling):
+        if e["rel"] == rel and Visibility.reads(Visibility.policy(e), view.reader, ceiling):
             yield e["src"], e["dst"]
 
 
@@ -37,7 +34,8 @@ def item_rows(view, ceiling: tuple[int, int] | None) -> Iterator[tuple]:
     """(item_id, rev, hash, visible) of the whole-item units of ``view`` by item id, visible 1 when the reader sees the
     unit and 0 when it is above the ceiling."""
     for row in sorted((r for r in view.snap.units.values() if r[2] == ""), key=lambda r: r[1]):
-        seen = within(view.reader, row[7]) and _under((row[8], row[9]), ceiling)
+        # a unit without a level or location is read as the lowest, as ``SnapshotView.unit_spans`` reads it
+        seen = within(view.reader, row[7]) and Visibility.reads((row[8] or 0, row[9] or 0), view.reader, ceiling)
         yield row[1], row[3], row[4], 1 if seen else 0
 
 

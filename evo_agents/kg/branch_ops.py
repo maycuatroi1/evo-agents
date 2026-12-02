@@ -27,6 +27,7 @@ from hashlib import sha256
 
 from evo_agents.kg import search as text_search
 from evo_agents.kg.snapshot import StoreRows, edge_dict, edge_row, node_dict, node_row
+from evo_agents.kg.visibility import Visibility
 from evo_agents.schema.policy import Label, audience_below, audience_join
 
 OPS = ("node.put", "node.delete", "edge.put", "edge.delete", "entity_map", "decision")
@@ -337,9 +338,10 @@ def _labels(rows: StoreRows) -> dict[str, tuple]:
 
 
 def _reads(label: tuple, reader: frozenset[str], ceiling: tuple[int, int] | None) -> bool:
-    return (
-        ceiling is not None and label[0] <= ceiling[0] and label[1] <= ceiling[1] and audience_below(label[3], reader)
-    )
+    """Whether a reader reads a row by its own label (``Visibility.reads``). A row with guards is read by its label, its
+    first guard, not by any of them: a diff shows a row's own props and a write keeps its own label, both of that first
+    guard, so a reader of a later guard alone neither sees nor changes it here."""
+    return Visibility.reads(label, reader, ceiling)
 
 
 def changed_ids(before: StoreRows, after: StoreRows) -> set[str]:

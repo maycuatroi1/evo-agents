@@ -38,6 +38,7 @@ from importlib import metadata
 
 from evo_agents.kg.graph_model import Clusters, Graph
 from evo_agents.kg.protocol import sha256
+from evo_agents.kg.visibility import Visibility
 from evo_agents.schema.policy import Policy
 
 ALGORITHM_VERSION = "1"
@@ -103,8 +104,9 @@ def shared_ceiling(policy: Policy) -> tuple[int, int]:
 
 
 def shared(node: dict, ceiling: tuple[int, int]) -> bool:
+    """Whether every reader up to ``ceiling`` reads ``node``: a reader of no audience does (``Visibility.reads``)."""
     label = node["label"]
-    return not label.audience and label.level <= ceiling[0] and label.location <= ceiling[1]
+    return Visibility.reads((label.level, label.location, label.integrity, label.audience), frozenset(), ceiling)
 
 
 def _owners(graph: Graph) -> tuple[dict[str, str], set[str]]:

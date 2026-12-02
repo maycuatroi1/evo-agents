@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 
 from evo_agents.kg import search as text_search
 from evo_agents.kg.protocol import canonical_json, sha256
+from evo_agents.kg.visibility import Visibility
 from evo_agents.schema.policy import TOP_AUDIENCE, audience_below, audience_join, audience_of
 
 # the version of the tables a build's rows fill, part of every content hash: 4: units, nodes and edges gained
@@ -173,17 +174,16 @@ def stored_guards(text: str | None) -> tuple[tuple[tuple, dict], ...] | None:
 
 def read_as(x: dict, reader: frozenset[str], ceiling: tuple[int, int] | None) -> dict | None:
     """Element ``x`` of a snapshot as a reader of audience ``reader`` reads it: with no guards, ``x`` itself; with
-    guards, a copy without them, with the label and props of the first guard whose audience is within ``reader`` and whose level and
-    location are at most ``ceiling`` (any level when None), else of the first whose audience is; None when no guard's
-    audience is within ``reader``."""
+    guards, a copy without them, with the label and props of the guard ``Visibility.pick`` picks: the first whose
+    audience is within ``reader`` and whose level and location are at most ``ceiling`` (any level when None), else the
+    first whose audience is; None when no guard's audience is within ``reader``."""
     guards = x.get("guards")
     if not guards:
         return x
-    seen = [g for g in guards if audience_below(g[0][3], reader)]
-    if not seen:
+    picked = Visibility.pick(tuple(g[0] for g in guards), reader, ceiling)
+    if picked is None:
         return None
-    under = [g for g in seen if ceiling is None or (g[0][0] <= ceiling[0] and g[0][1] <= ceiling[1])]
-    label, props = (under or seen)[0]
+    label, props = guards[picked]
     return {**{k: v for k, v in x.items() if k != "guards"}, "label": label, "props": props}
 
 
