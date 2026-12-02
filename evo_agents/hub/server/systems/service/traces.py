@@ -32,7 +32,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub import wake
 from evo_agents.hub.server.plans.models import PlanTrace
-from evo_agents.hub.server.systems.models.traces import RESUME
+from evo_agents.hub.server.systems.models.traces import RESUME, SystemRef
 from evo_agents.hub.server.systems.repository import store as system_store
 from evo_agents.hub.server.systems.repository import traces as rows
 from evo_agents.hub.system import context as system_context
@@ -48,17 +48,6 @@ KG_RESULTS = "evo.kg.results"  # the attribute of a kg span: how many results th
 # a ref of a brief that names a plan (plans.PLAN_ID), or one of its steps: plan:<id>/step:<key>, as the KG names a step
 PLAN_REF = re.compile(r"plan:([a-z0-9][a-z0-9-]{0,99})(?:/step:([A-Za-z0-9][A-Za-z0-9._-]{0,99}))?")
 STEP_REF = re.compile(r"step:([A-Za-z0-9][A-Za-z0-9._-]{0,99})")  # a step of the one plan the other refs name
-
-
-@dataclass(frozen=True)
-class SystemRef:
-    """A system as a run sees it: its id (None once deleted), slug, project, the revision and spec it runs under."""
-
-    id: int | None
-    slug: str
-    project_id: int
-    revision: int
-    spec: dict
 
 
 @dataclass(frozen=True)

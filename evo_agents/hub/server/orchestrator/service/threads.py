@@ -67,6 +67,7 @@ from evo_agents.hub.server.orchestrator.repository import threads as rows
 from evo_agents.hub.server.profile_store import Profile, by_handle
 from evo_agents.hub.server.runs.service.state import RunStep
 from evo_agents.hub.server.security import MACHINE, Principal
+from evo_agents.hub.server.systems.models.traces import SystemRef
 from evo_agents.hub.server.systems.service import traces as system_traces
 from evo_agents.hub.system import context as system_context
 
@@ -135,7 +136,7 @@ def subject_lead(found: system_traces.Membership | None) -> str | None:
 # The ops chat
 
 
-async def _made(conn: AsyncConnection, system: system_traces.SystemRef, creator: Principal) -> int:
+async def _made(conn: AsyncConnection, system: SystemRef, creator: Principal) -> int:
     title = OPS_TITLE.format(slug=system.slug)[: chats.MAX_TITLE_CHARS]
     chat_id = await rows.add_chat(conn, title, creator.user_id)
     await add_member(conn, chat_id, user_id=creator.user_id, added_by=creator.user_id)
@@ -145,9 +146,7 @@ async def _made(conn: AsyncConnection, system: system_traces.SystemRef, creator:
     return chat_id
 
 
-async def ops_chat(
-    conn: AsyncConnection, system: system_traces.SystemRef, person: Principal, lead: Profile
-) -> ChatAccess:
+async def ops_chat(conn: AsyncConnection, system: SystemRef, person: Principal, lead: Profile) -> ChatAccess:
     """The ops chat of ``system`` as ``person`` sees it: made the first time, the system's creator its creator (else
     ``person``); the Orchestrator ``lead`` and ``person`` put in it, as the group chat's rules let them."""
     from evo_agents.hub.server.triage.service.chats import as_member  # triage opens these threads through this module
@@ -258,7 +257,7 @@ async def open_thread(conn: AsyncConnection, ask: Ask) -> Opened | None:
 
 
 async def open_ops(
-    conn: AsyncConnection, system: system_traces.SystemRef, lead: Profile, person: Principal, key: str, text: str
+    conn: AsyncConnection, system: SystemRef, lead: Profile, person: Principal, key: str, text: str
 ) -> Opened | None:
     """Open the ops thread ``key`` of ``system`` (``ops_threads``: a batch of the ops queue) to its Orchestrator
     ``lead`` in the system's ops chat, for ``person`` at hop 1: a thread of rule ops about the Orchestrator itself,
