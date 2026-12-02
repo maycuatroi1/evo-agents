@@ -495,7 +495,7 @@ claims no new run for 30 minutes after the last of them. A loss counts for none 
 workers, and more than half of the workers that held runs then, lost runs within 10 minutes of it (a deploy of the hub,
 its network going down).
 
-The thresholds are constants next to the other run constants (`runs.QUARANTINE_LOSSES`,
+The thresholds are constants of `server.workers.repository.quarantine` (`QUARANTINE_LOSSES`,
 `QUARANTINE_WINDOW_SECONDS`, `QUARANTINE_SECONDS`, `HUB_LOSS_WINDOW_SECONDS`). Nothing stores a quarantine: the hub
 reads it off the runs table each time, from the newest 200 runs of a worker
 (`evo_agents/hub/server/workers/repository/quarantine.py`).

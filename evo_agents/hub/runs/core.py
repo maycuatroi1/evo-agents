@@ -108,15 +108,6 @@ REATTACH_SECONDS = 600
 # that woke for a moment).
 STEADY_SECONDS = 120
 STEADY_GAP_SECONDS = 30
-# A worker that loses QUARANTINE_LOSSES runs (lease expired) within QUARANTINE_WINDOW_SECONDS claims no new run for
-# QUARANTINE_SECONDS after the last (``server.workers.repository.quarantine``), unless more than half of the workers
-# that held runs lost runs within HUB_LOSS_WINDOW_SECONDS of it (the hub's loss: a deploy, its network). It is read
-# off the newest QUARANTINE_SCAN_RUNS runs of a worker each time; nothing stores it.
-QUARANTINE_LOSSES = 2
-QUARANTINE_WINDOW_SECONDS = 3600
-QUARANTINE_SECONDS = 1800
-HUB_LOSS_WINDOW_SECONDS = 600
-QUARANTINE_SCAN_RUNS = 200
 # The login states (``machines.LOGIN_STATES``) with which a worker claims no run on the machine's own login of the
 # runtime, the hub leasing it no account (``claim_rules.logins_gate``); unknown does not block.
 BLOCKING_LOGINS = ("unauthorized", "missing")
@@ -288,9 +279,6 @@ LIMIT_WAITS = "limit_waits"
 # a daemon that runs `git ls-remote` of the remotes the hub names in remote_probes of its heartbeat answer and says in
 # its next heartbeat which answered: a passed probe ends the outage (``server.runs.service.remote_outages``)
 REMOTE_PROBES = "remote_probes"
-REMOTE_PROBE_SECONDS = 300  # how often an open outage of a remote is probed
-REMOTE_PAIR_SECONDS = 600  # two machines that fail to reach a remote within this open its outage (a TLS error at once)
-REMOTE_ATTEMPTS = 10  # the most attempts of a run its remote's outages queue again; past it, the run fails
 # what this package's daemon says it does besides its kinds of run (features of its heartbeat)
 WORKER_FEATURES = (
     SESSION_PER_STEP,

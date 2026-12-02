@@ -9,8 +9,12 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from evo_agents.hub.runs import core as runs
-from evo_agents.hub.server.workers.repository.quarantine import Held, judge
+from evo_agents.hub.server.workers.repository.quarantine import (
+    QUARANTINE_SECONDS,
+    QUARANTINE_WINDOW_SECONDS,
+    Held,
+    judge,
+)
 from evo_agents.worker.worker_lines import describe
 from tests.hub import pg
 
@@ -30,7 +34,7 @@ def kept(minutes_ago: float = 0, held_for: float = 120) -> Held:
 
 def test_two_losses_within_the_window_quarantine_the_worker_from_the_last_of_them():
     found = judge({1: [lost(5), lost(25)], 2: [kept()]}, [1], NOW)
-    assert found[1].until == NOW - timedelta(minutes=5) + timedelta(seconds=runs.QUARANTINE_SECONDS)
+    assert found[1].until == NOW - timedelta(minutes=5) + timedelta(seconds=QUARANTINE_SECONDS)
     assert found[1].lost == 2
 
 
@@ -38,8 +42,8 @@ def test_two_losses_within_the_window_quarantine_the_worker_from_the_last_of_the
     "held",
     [
         [lost(5)],  # one loss
-        [lost(5), lost(5 + runs.QUARANTINE_WINDOW_SECONDS / 60 + 1)],  # two, further apart than the window
-        [lost(runs.QUARANTINE_SECONDS / 60 + 1), lost(runs.QUARANTINE_SECONDS / 60 + 10)],  # its quarantine ended
+        [lost(5), lost(5 + QUARANTINE_WINDOW_SECONDS / 60 + 1)],  # two, further apart than the window
+        [lost(QUARANTINE_SECONDS / 60 + 1), lost(QUARANTINE_SECONDS / 60 + 10)],  # its quarantine ended
     ],
 )
 def test_no_quarantine_for_one_loss_losses_far_apart_or_one_that_ended(held):
@@ -116,7 +120,7 @@ def test_a_worker_that_lost_two_runs_claims_none_and_shows_and_tells_it(client, 
     shown = client.get(f"/v1/workers/{mac['id']}", headers=hub["owner"]).json()
     assert shown["quarantined_until"] is not None and shown["lost_runs"] == 2
     until = datetime.fromisoformat(shown["quarantined_until"])
-    assert timedelta(minutes=25) < until - datetime.now(UTC) <= timedelta(seconds=runs.QUARANTINE_SECONDS)
+    assert timedelta(minutes=25) < until - datetime.now(UTC) <= timedelta(seconds=QUARANTINE_SECONDS)
     listed = {row["id"]: row for row in client.get("/v1/workers", headers=hub["owner"]).json()}
     assert listed[lab["id"]]["quarantined_until"] is None and listed[lab["id"]]["lost_runs"] == 0
     assert "quarantined until" in describe(listed[mac["id"]], datetime.now(UTC))

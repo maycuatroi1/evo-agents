@@ -288,7 +288,7 @@ class Claimer:
         checkout (none of a project it serves, and a daemon that clones nothing), disk (its last heartbeat said less
         free disk on its worktrees' drive than its reserve, ``machines.disk_band``, so the run waits for another
         worker or for this one to free room instead of failing at its checkout), quarantine (it lost
-        runs.QUARANTINE_LOSSES runs within the window lately: ``workers.repository.quarantine``). Draining is a
+        QUARANTINE_LOSSES runs within the window lately: ``workers.repository.quarantine``). Draining is a
         condition on the run (``conditions``), since a drained worker still takes the runs that resume one it
         parked."""
         checks = (

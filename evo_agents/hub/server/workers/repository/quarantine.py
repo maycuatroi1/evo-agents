@@ -3,11 +3,11 @@ Quarantine), read off the runs table each time: nothing stores it.
 
 A loss is a run of the worker whose lease ran out: lost, or failed on its last attempt for that (``failure_cause``
 lease_lost, or the reaper's error, which an older row carries without a cause). A worker that loses
-runs.QUARANTINE_LOSSES runs within runs.QUARANTINE_WINDOW_SECONDS claims no new run until runs.QUARANTINE_SECONDS after
+QUARANTINE_LOSSES runs within QUARANTINE_WINDOW_SECONDS claims no new run until QUARANTINE_SECONDS after
 the last of them. A loss counts for none when it was the hub's: at least two workers, and more than half of the workers
-that held runs then, lost runs within runs.HUB_LOSS_WINDOW_SECONDS of it (a deploy of the hub, its network going down).
+that held runs then, lost runs within HUB_LOSS_WINDOW_SECONDS of it (a deploy of the hub, its network going down).
 
-Each read looks at the newest runs.QUARANTINE_SCAN_RUNS runs of a worker alone, along ``runs_worker_idx``. The claim
+Each read looks at the newest QUARANTINE_SCAN_RUNS runs of a worker alone, along ``runs_worker_idx``. The claim
 reads one worker (``quarantine_of``): one query, and a second over the workers that held runs lately only when the
 worker lost enough runs to be quarantined."""
 
@@ -24,11 +24,19 @@ from evo_agents.hub.runs import core as runs
 from evo_agents.hub.runs import remote_failures
 from evo_agents.hub.tables import core as tables
 
+# The thresholds (docs/workers.md, Quarantine): QUARANTINE_LOSSES losses within QUARANTINE_WINDOW_SECONDS
+# quarantine a worker for QUARANTINE_SECONDS after the last, unless the hub lost runs of most workers within
+# HUB_LOSS_WINDOW_SECONDS.
+QUARANTINE_LOSSES = 2
+QUARANTINE_WINDOW_SECONDS = 3600
+QUARANTINE_SECONDS = 1800
+HUB_LOSS_WINDOW_SECONDS = 600
+QUARANTINE_SCAN_RUNS = 200
 LOST_CAUSE = "lease_lost"
 REAPER_ERROR = "stopped extending the lease"  # what the reaper writes of a run whose lease ran out
-WINDOW = timedelta(seconds=runs.QUARANTINE_WINDOW_SECONDS)
-LASTS = timedelta(seconds=runs.QUARANTINE_SECONDS)
-HUB_WINDOW = timedelta(seconds=runs.HUB_LOSS_WINDOW_SECONDS)
+WINDOW = timedelta(seconds=QUARANTINE_WINDOW_SECONDS)
+LASTS = timedelta(seconds=QUARANTINE_SECONDS)
+HUB_WINDOW = timedelta(seconds=HUB_LOSS_WINDOW_SECONDS)
 LOOK_BACK = LASTS + WINDOW + HUB_WINDOW  # the oldest loss that can still bear on a quarantine now
 LEASE = timedelta(seconds=runs.LEASE_SECONDS)
 
@@ -68,7 +76,7 @@ def _newest(since: datetime, *, losses_only: bool):
         select(started.label("start"), r.c.finished_at.label("end"), loss(r).label("loss"), ended.label("ended"))
         .where(r.c.worker_id == w.c.id)
         .order_by(r.c.id.desc())
-        .limit(runs.QUARANTINE_SCAN_RUNS)
+        .limit(QUARANTINE_SCAN_RUNS)
         .lateral("newest")
     )
     query = (
@@ -105,7 +113,7 @@ def judge(held: dict[int, list[Held]], targets: Iterable[int], now: datetime) ->
         counted = [t for t in losses.get(wid, []) if t >= now - LOOK_BACK + HUB_WINDOW and not hubs(t)]
         for i, t in enumerate(counted):
             within = [x for x in counted[: i + 1] if t - x <= WINDOW]
-            if len(within) >= runs.QUARANTINE_LOSSES and t + LASTS > now:
+            if len(within) >= QUARANTINE_LOSSES and t + LASTS > now:
                 found[wid] = Quarantine(t + LASTS, len(within))
     return found
 
@@ -119,7 +127,7 @@ async def quarantines(conn: AsyncConnection, worker_ids: Iterable[int]) -> dict[
     now = (await conn.execute(select(func.now()))).scalar_one()
     since = now - LOOK_BACK
     own = await _held(conn, _newest(since, losses_only=True).where(w.c.id.in_(ids)))
-    suspects = [wid for wid, found in own.items() if len(found) >= runs.QUARANTINE_LOSSES]
+    suspects = [wid for wid, found in own.items() if len(found) >= QUARANTINE_LOSSES]
     if not suspects:
         return {}
     lately = _newest(since, losses_only=False).where(w.c.last_heartbeat_at >= since - LEASE)

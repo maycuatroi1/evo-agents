@@ -36,6 +36,7 @@ from evo_agents.hub.server.runs.service import claim_logins, claim_rules, claims
 from evo_agents.hub.server.runs.service.candidates import PoolCandidate, RerunCandidates, WorkerCandidate
 from evo_agents.hub.server.runs.service.worker_fit import OFFLINE, worker_problems
 from evo_agents.hub.server.workers.repository import placement as worker_placement
+from evo_agents.hub.server.workers.repository import quarantine as worker_quarantine
 from evo_agents.hub.tables import core as tables
 
 
@@ -159,8 +160,9 @@ def _stop_reasons(key: str, row, run, claimer: claim_rules.Claimer) -> tuple[str
         return "reports no runtime available: install one on its machine (claude-code, codex, ...)", False
     if key == "quarantine" and claimer.quarantine is not None:
         until = claimer.quarantine.until.astimezone(UTC).strftime("%Y-%m-%d %H:%M UTC")
+        window = worker_quarantine.QUARANTINE_WINDOW_SECONDS // 60
         return (
-            f"lost {claimer.quarantine.lost} runs within {runs.QUARANTINE_WINDOW_SECONDS // 60} min, so it claims no "
+            f"lost {claimer.quarantine.lost} runs within {window} min, so it claims no "
             f"new run until {until}: it takes runs again then",
             True,
         )

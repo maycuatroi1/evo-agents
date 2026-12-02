@@ -4,17 +4,17 @@ A run whose git fetch, clone, ls-remote or push could not reach its remote fails
 (``evo_agents.hub.runs.remote_failures``; the hub reads the cause from the error line of an older daemon, which said
 ``checkout`` or ``credentials``). The hub opens an outage of the remote's host (``remote_outages``, one open a host at
 most) at once for a TLS error, which no retry fixes, and for any other kind once runs on two machines failed to reach
-the host within ``runs.REMOTE_PAIR_SECONDS``. The owner of the project of the run that opened it gets one notice
+the host within ``REMOTE_PAIR_SECONDS``. The owner of the project of the run that opened it gets one notice
 ``run_failed`` (``notified_at``), however many runs it holds.
 
 The run does not fail: it ends ``lost``, as a run whose worker went away does, and its next attempt is queued
-(``runs.repository.retry.next_attempt``), up to ``runs.REMOTE_ATTEMPTS`` attempts; no triage thread opens and nothing else is sent.
+(``runs.repository.retry.next_attempt``), up to ``REMOTE_ATTEMPTS`` attempts; no triage thread opens and nothing else is sent.
 While the outage is open no worker claims a queued run of a repo on its host (``held``, the claim condition
 ``remote_outage``), and the queue says why (``held_reasons``).
 
 The hub may not reach a remote in its member's own network, so a worker probes it: the heartbeat answer of a worker of
 feature ``remote_probes`` that serves a project with a repo on the host names the outage every
-``runs.REMOTE_PROBE_SECONDS`` (``probes_for``), the daemon runs `git ls-remote` of the repo's origin, and its next
+``REMOTE_PROBE_SECONDS`` (``probes_for``), the daemon runs `git ls-remote` of the repo's origin, and its next
 heartbeat says how that went (``probed``). A probe that reached the remote ends the outage and wakes the claims, so the
 runs it held are claimed within the next heartbeats."""
 
@@ -28,7 +28,6 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub import machines, redact
-from evo_agents.hub.runs import core as runs
 from evo_agents.hub.runs import remote_failures
 from evo_agents.hub.server.runs.repository.retry import next_attempt
 from evo_agents.hub.server.runs.service.state import move_run, notify_queued, write_event
@@ -36,6 +35,9 @@ from evo_agents.hub.tables import core as tables
 
 log = logging.getLogger(__name__)
 
+REMOTE_PROBE_SECONDS = 300  # how often an open outage of a remote is probed
+REMOTE_PAIR_SECONDS = 600  # two machines that fail to reach a remote within this open its outage (a TLS error at once)
+REMOTE_ATTEMPTS = 10  # the most attempts of a run its remote's outages queue again; past it, the run fails
 OUTAGE_NOTICE = "run_failed"  # the notice kind of an outage, as the night shift's breaker sends (``infra_breaker``)
 ERROR_CHARS = 500  # the most characters of the error an outage keeps
 WAKE_RUNS = 50  # the queued runs an ended outage wakes the claims for; a claim takes any run it may, so a few suffice
@@ -125,7 +127,7 @@ async def hold_failed(
     r = tables.runs
     query = select(r.c.attempt, r.c.max_attempts, r.c.cancel_requested_at).where(r.c.id == run_id)
     row = (await conn.execute(query)).one()
-    if row.cancel_requested_at is not None or row.max_attempts <= 1 or row.attempt >= runs.REMOTE_ATTEMPTS:
+    if row.cancel_requested_at is not None or row.max_attempts <= 1 or row.attempt >= REMOTE_ATTEMPTS:
         return None
     reason = f"{error}; the hub queues the run again for when the remote answers"
     await move_run(
@@ -172,7 +174,7 @@ async def _open(conn: AsyncConnection, run_id: int, worker_id: int, host: str, k
 
 async def _failed_elsewhere(conn: AsyncConnection, run_id: int, worker_id: int, host: str) -> bool:
     """Whether a run other than ``run_id``, on another machine than worker ``worker_id``'s, failed to reach ``host``
-    within ``runs.REMOTE_PAIR_SECONDS``."""
+    within ``REMOTE_PAIR_SECONDS``."""
     r, w, me = tables.runs, tables.workers, tables.workers.alias("me")
     mark = f"remote {host} unavailable ("
     query = select(
@@ -181,7 +183,7 @@ async def _failed_elsewhere(conn: AsyncConnection, run_id: int, worker_id: int, 
         .where(
             r.c.id != run_id,
             r.c.failure_cause == remote_failures.REMOTE_UNAVAILABLE,
-            r.c.finished_at >= func.now() - timedelta(seconds=runs.REMOTE_PAIR_SECONDS),
+            r.c.finished_at >= func.now() - timedelta(seconds=REMOTE_PAIR_SECONDS),
             r.c.error.contains(mark, autoescape=True),
             machines.key(w) != select(machines.key(me)).where(me.c.id == worker_id).scalar_subquery(),
         )
@@ -203,7 +205,7 @@ async def _tell_owner(conn: AsyncConnection, outage_id: int, run_id: int, host: 
     body = (
         f"No worker reaches the Git remote {host}: {_KIND_WORDS.get(kind, kind)} ({error}). The hub holds the runs of "
         f"its repos in the queue rather than failing them, and a worker probes {host} every "
-        f"{runs.REMOTE_PROBE_SECONDS // 60} minutes; the first probe that reaches it ends the outage, and the runs "
+        f"{REMOTE_PROBE_SECONDS // 60} minutes; the first probe that reaches it ends the outage, and the runs "
         "go on. Fix the remote (its certificate, its DNS, its network) and nothing else is needed."
     )
     await NOTIFIER.notify(
@@ -223,12 +225,10 @@ async def _tell_owner(conn: AsyncConnection, outage_id: int, run_id: int, host: 
 
 async def probes_for(conn: AsyncConnection, worker_id: int) -> list[dict]:
     """The outages worker ``worker_id`` probes now: those of a host of a repo of a project it serves that no worker
-    probed within ``runs.REMOTE_PROBE_SECONDS``, each with the origin to probe; each is marked probed now, so one
+    probed within ``REMOTE_PROBE_SECONDS``, each with the origin to probe; each is marked probed now, so one
     worker at a time probes it."""
     o, pr, wp = tables.remote_outages, tables.project_repos, tables.worker_projects
-    due = or_(
-        o.c.last_probe_at.is_(None), o.c.last_probe_at < func.now() - timedelta(seconds=runs.REMOTE_PROBE_SECONDS)
-    )
+    due = or_(o.c.last_probe_at.is_(None), o.c.last_probe_at < func.now() - timedelta(seconds=REMOTE_PROBE_SECONDS))
     query = (
         select(o.c.id, o.c.host, pr.c.origin)
         .select_from(o.join(pr, origin_host(pr.c.origin) == o.c.host).join(wp, wp.c.project_id == pr.c.project_id))
