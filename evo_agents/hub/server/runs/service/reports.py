@@ -100,12 +100,19 @@ def _browser(body: HeartbeatRequest):
 def _extend(worker_id: int, run_ids: list[int], lease: timedelta):
     """Extend the leases of the runs of ``run_ids`` the worker holds and settle their agent time; per run, its id,
     state, whether a cancel was asked, the new lease, whether a takeover and a handback were asked, and whether the
-    owner ended the chat of an author run."""
+    owner ended the chat of an author run.
+
+    The rows are locked first, in the order of their ids (``locked``), the worker's row already locked by the
+    heartbeat: every path that locks both takes ``workers`` before ``runs`` and runs in id order, so two heartbeats, or
+    a heartbeat and a record of spend (``spend_store``), never wait on each other in a ring. The locks are FOR NO KEY
+    UPDATE, which an INSERT of a row that points at the run (its events, its next attempt) does not wait for."""
     r = tables.runs
+    held = (r.c.worker_id == worker_id, r.c.id.in_(run_ids), r.c.state.in_(runs.HELD_STATES))
+    locked = select(r.c.id).where(*held).order_by(r.c.id).with_for_update(key_share=True).cte("locked")
     return (
         update(r)
         .values(lease_expires_at=func.now() + lease, **settle())
-        .where(r.c.worker_id == worker_id, r.c.id.in_(run_ids), r.c.state.in_(runs.HELD_STATES))
+        .where(r.c.id == locked.c.id, *held)
         .returning(
             r.c.id,
             r.c.state,
@@ -202,7 +209,8 @@ async def record_heartbeat(
     async with engine.begin() as conn:
         worker_id, _, _, _, _, _, drained_at, *_ = await worker_of(conn, user)
         w = tables.workers
-        was = await conn.scalar(select(w.c.health).where(w.c.id == worker_id).with_for_update())  # one band at a time
+        # one band at a time; FOR NO KEY UPDATE, which the INSERT of a run pinned to the worker does not wait for
+        was = await conn.scalar(select(w.c.health).where(w.c.id == worker_id).with_for_update(key_share=True))
         health = ops_events.with_band(_health(body), was)  # the band it had holds while free disk is near the reserve
         held = await conn.execute(
             update(w)
@@ -410,12 +418,13 @@ async def apply_state_report(app_state, user: Principal, run_id: int, body: Stat
 
 async def _reported_run(conn, run_id: int, worker_id: int):
     """The row of run ``run_id``, locked, when worker ``worker_id`` claimed it: state, approval, worker_id,
-    cancel_requested_at, kind and finish_requested_at. 404 for a run the worker never claimed."""
+    cancel_requested_at, kind and finish_requested_at. 404 for a run the worker never claimed. The lock is FOR NO KEY
+    UPDATE: a run or an event that points at this one goes in meanwhile (``_extend`` says why)."""
     r = tables.runs
     reported_run = (
         select(r.c.state, r.c.approval, r.c.worker_id, r.c.cancel_requested_at, r.c.kind, r.c.finish_requested_at)
         .where(r.c.id == run_id)
-        .with_for_update()
+        .with_for_update(key_share=True)
     )
     row = (await conn.execute(reported_run)).one_or_none()
     if row is None or row.worker_id != worker_id:
