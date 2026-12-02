@@ -144579,6 +144579,19 @@
               "type": "object",
               "title": "Pools",
               "description": "per pool (api, heartbeat): max, size (connections held), available, waiting (requests)"
+            },
+            "reaper_last_pass_at": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Reaper Last Pass At",
+              "description": "when the newest pass of the reaper (job hub.recover_runs) that succeeded ended; older than 5 minutes fails the status as reaper"
             }
           },
           "type": "object",
@@ -177971,10 +177984,11 @@
               "enum": [
                 "none",
                 "failover",
-                "stop"
+                "stop",
+                "wait"
               ],
               "title": "Action",
-              "description": "none: usage kept, go on; failover: ask for the run's leases again, the new account's value is in them, and go on in the same session; stop: end the run failed with cause rate_limit, or account_auth for unauthorized"
+              "description": "none: usage kept, go on; failover: ask for the run's leases again, the new account's value is in them, and go on in the same session; stop: end the run failed with cause rate_limit, or account_auth for unauthorized; wait (only to a daemon whose heartbeat says limit_waits): end the agent's turn, the run's wait decision_id is open until ready_at, when the run resumes in the same session"
             },
             "secret_id": {
               "type": "integer",
@@ -178010,7 +178024,7 @@
                 }
               ],
               "title": "Ready At",
-              "description": "with stop: when an account is ready first"
+              "description": "with stop: when an account is ready first; with wait: when the run wakes"
             },
             "reason": {
               "anyOf": [
@@ -178022,7 +178036,19 @@
                 }
               ],
               "title": "Reason",
-              "description": "with stop: why the run cannot move"
+              "description": "with stop or wait: why the run cannot move"
+            },
+            "decision_id": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Decision Id",
+              "description": "with wait: the wait decision the hub opened"
             }
           },
           "type": "object",
