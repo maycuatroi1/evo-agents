@@ -149,7 +149,16 @@ async def end_timed_out(engine: AsyncEngine, batch: int, ended: Counter) -> None
             state, timeout_s, cancel = row.state, row.timeout_s, row.cancel
             reason = f"it ran past its timeout of {timeout_s // 60} minutes"
             new = "cancelled" if cancel else "failed"
-            await move_run(conn, run_id, state, new, "reaper", reason=reason, error=None if cancel else reason)
+            await move_run(
+                conn,
+                run_id,
+                state,
+                new,
+                "reaper",
+                reason=reason,
+                error=None if cancel else reason,
+                columns={"cancel_reason": "timeout"} if cancel else None,
+            )
             ended[new] += 1
 
 
@@ -230,7 +239,16 @@ async def expire_parked(engine: AsyncEngine, batch: int, parked_for: timedelta, 
             if (await conn.execute(lock)).one_or_none() is None:
                 continue
             reason = f"it stayed parked for {_hours(parked_for)} without an answer"
-            await move_run(conn, run_id, "parked", "cancelled", "reaper", reason=reason, decisions="expired")
+            await move_run(
+                conn,
+                run_id,
+                "parked",
+                "cancelled",
+                "reaper",
+                reason=reason,
+                decisions="expired",
+                columns={"cancel_reason": "parked_too_long"},
+            )
             ended["cancelled"] += 1
 
 

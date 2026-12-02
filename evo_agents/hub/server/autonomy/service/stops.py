@@ -80,10 +80,19 @@ async def _sweep(conn: AsyncConnection, user: Principal, covered: set[int] | Non
     for row in rows:
         if row.state in runs.HELD_STATES:
             if row.cancel_requested_at is None:
-                await store.ask_cancel(conn, row.id)
+                await store.ask_cancel(conn, row.id, reason=why, by=user.login)
             await lease_ending.end_leases(conn, run_id=row.id, actor_id=user.user_id, token_id=user.token_id, by=BY)
         else:
-            await move_run(conn, row.id, row.state, "cancelled", "owner", reason=why, token_id=user.token_id)
+            await move_run(
+                conn,
+                row.id,
+                row.state,
+                "cancelled",
+                "owner",
+                reason=why,
+                token_id=user.token_id,
+                columns={"cancelled_by": user.login},
+            )
     return rows, leases  # pyright: ignore[reportReturnType]
 
 

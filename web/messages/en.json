@@ -7006,6 +7006,7 @@
       },
       "notes": {
         "cancelAsked": "You asked to cancel this run at {time}. The worker stops the agent at its next heartbeat, within about 15 seconds.",
+        "cancelledBy": "Cancelled by {by}: {reason}",
         "takeoverAsked": "You asked to take over at {time}. {worker} stops the agent at the end of its turn, then the run turns Interactive.",
         "handbackAsked": "You asked to hand back at {time}. The worker lets the agent go on headless in the same session.",
         "interactive": "You hold this run. On {worker}, attach with <code>{command}</code>, and press Hand back when you are done.",

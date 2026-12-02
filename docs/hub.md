@@ -2462,7 +2462,7 @@ evo-agents hub run send 41 "also run ruff before you commit"
 evo-agents hub run takeover 41                                # a person drives the agent in a terminal on the worker
 evo-agents hub run handback 41                                # the agent goes on headless in the same session
 evo-agents hub run approve 41                                 # a run in review: the run and its step are done
-evo-agents hub run cancel 41
+evo-agents hub run cancel 41 --reason "the plan changed"   # --reason is required; --superseded-by RUN names the run that replaces it
 evo-agents hub run rerun 41                                   # the step again, after a run that ended
 evo-agents hub run rerun 41 --account-by-rule                # the same, the rules picking the account
 evo-agents hub run candidates 41                              # after it failed: which worker or agent could run it again, and why

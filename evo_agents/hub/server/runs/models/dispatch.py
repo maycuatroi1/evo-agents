@@ -202,6 +202,20 @@ class PriorityChange(StrictModel):
     priority: runs.Priority = Field(description="the run's new priority: a worker claims urgent first, low last")
 
 
+class CancelRequest(StrictModel):
+    """What POST /v1/projects/{p}/runs/{id}/cancel may carry; both fields are optional so an older worker or command
+    line, which sends no body, still cancels."""
+
+    reason: str | None = Field(
+        default=None, max_length=1000, description="why the run is cancelled, kept as the run's cancel_reason"
+    )
+    superseded_by: int | None = Field(
+        default=None,
+        ge=1,
+        description="the id of the run that takes this one's place, when that is why it is cancelled",
+    )
+
+
 class OverlapWait(BaseModel):
     """The runs a queued step run waits for: they work on the same plan and repo and have edited files the step names
     in its what or note, so the hub leaves the run in the queue until they end."""
@@ -329,6 +343,16 @@ class Run(RunPlacement):
     diff_sha256: str | None = Field(description="the blob of kind run-diff: GET .../runs/{id}/diff")
     last_seq: int = Field(description="the seq of the run's latest event; 0 before the first")
     cancel_requested_at: datetime | None
+    cancel_reason: str | None = Field(
+        default=None,
+        description="why the run was cancelled or its cancel asked for: the reason of the owner's request, or the "
+        "hub's own (no_worker, parked_too_long, timeout, or a sentence); null for a run not cancelled, or one cancelled "
+        "before 0280",
+    )
+    cancelled_by: str | None = Field(
+        default=None,
+        description="who cancelled it: the login of the member, or reaper or hub for the hub's own; null as above",
+    )
     takeover_requested_at: datetime | None = Field(description="the owner asked to drive the agent in a terminal")
     handback_requested_at: datetime | None = Field(description="the owner asked to let the agent go on headless")
     queued_at: datetime
