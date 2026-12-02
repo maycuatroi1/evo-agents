@@ -8,7 +8,7 @@
   its body and the body's format (``markdown``, or ``html`` for a page the hub serves in a sandbox, 0233), what it
   changed (``summary``, may be empty) and who wrote it, when.
 - docs_images: the images uploaded for a project's documents, once each by SHA-256: their media type, size and who
-  uploaded them first. The row refers to the blob of the bytes (``evo_agents.hub.blob_gc``), so none is deleted.
+  uploaded them first. The row refers to the blob of the bytes (``evo_agents.hub.blobs.gc``), so none is deleted.
 - docs_version_images: the images a version shows, by the name its Markdown gives each (``shots/board.png``).
 """
 

@@ -22,8 +22,8 @@ if not pg.DSN:
 from fastapi.testclient import TestClient
 from sqlalchemy import delete, func, select, update
 
-from evo_agents.hub import blob_gc
-from evo_agents.hub.blobs import KIND_LIMITS, blob_key
+from evo_agents.hub.blobs import gc as blob_gc
+from evo_agents.hub.blobs.core import KIND_LIMITS, blob_key
 from evo_agents.hub.server.app import create_app
 from evo_agents.hub.server.browser.models import profiles as profile_models
 from evo_agents.hub.server.browser.models.identities import BrowserIdentity

@@ -24,7 +24,9 @@ from collections.abc import Sequence
 from sqlalchemy import Text, cast, func, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import goals, merge_gate, runs
+from evo_agents.hub import goals
+from evo_agents.hub.merge import gate as merge_gate
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.loop.board_items import (
     ADMIN,
     CHAT_MEMBER,

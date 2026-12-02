@@ -16,7 +16,7 @@ from __future__ import annotations
 
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub.plugin_calls import core_registry
+from evo_agents.hub.plugin.calls import core_registry
 from evo_agents.hub.server.decisions import repository
 from evo_agents.hub.server.decisions.models import ChannelDelivery, ChannelEdit, Decision
 

@@ -13,7 +13,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import Any, Protocol
 
-from evo_agents.hub.plans import step_key
+from evo_agents.hub.plans.core import step_key
 from evo_agents.kg.evaluate import PLAN_TEXTS
 
 

@@ -10,7 +10,8 @@ from datetime import UTC, datetime
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import chat_runs, hub_events, runs
+from evo_agents.hub import chat_runs, hub_events
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server import workflow_waits
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.decisions.models import Decision, OptionIn

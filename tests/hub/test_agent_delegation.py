@@ -21,7 +21,8 @@ if not pg.DSN:
 
 from sqlalchemy import delete, func, insert, select, update
 
-from evo_agents.hub import chat_runs, runs
+from evo_agents.hub import chat_runs
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server import wait_cycles
 from evo_agents.hub.tables import core as tables
 from tests.hub.account_pool_setup import give_account_pool

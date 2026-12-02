@@ -11,7 +11,7 @@ only ``on`` is given, and never later than that, so a parked run is still there 
 run alone while a wait of it has not come). ``wake_on`` is the event that wakes it sooner: an event of the run's project
 in hub_events of kind ``on`` (``hub_events.KINDS``, or a kind a core plugin records of its own) whose payload contains
 ``contains``, written after the wait was asked (``after`` is the project's last event then). A wait on another plan's
-step names ``plan.step`` (``evo_agents.hub.plan_step_status``) with the plan, the step and the status, such as
+step names ``plan.step`` (``evo_agents.hub.server.plans.service.step_status``) with the plan, the step and the status, such as
 ``{"plan": "northwind-launch", "step": "8", "status": "done"}``; the payload holds a plan's id and a step as text, so a
 number given for one of TEXT_KEYS is taken as its text (``--contains step=8`` reads 8 as JSON). A wait on a run of a
 GitHub Actions workflow names ``github.workflow_run`` with the run's id, and its repo unless the project has one on

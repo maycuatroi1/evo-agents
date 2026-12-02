@@ -8,8 +8,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from evo_agents.hub import system_spec
 from evo_agents.hub.server.errors import ErrorBody
+from evo_agents.hub.system import spec as system_spec
 
 REFUSALS: dict = {403: {"model": ErrorBody}, 404: {"model": ErrorBody}}
 BatchState = Literal["open", "ready", "empty", "running", "done"]

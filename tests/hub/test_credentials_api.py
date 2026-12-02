@@ -29,8 +29,9 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi.testclient import TestClient
 from sqlalchemy import func, insert, select, update
 
-from evo_agents.hub import credential_requests, runs
-from evo_agents.hub.credentials import GITHUB_TOKEN_REFRESH_SECONDS, Lease
+from evo_agents.hub.credentials import requests as credential_requests
+from evo_agents.hub.credentials.core import GITHUB_TOKEN_REFRESH_SECONDS, Lease
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.app import create_app
 from evo_agents.hub.server.credentials.models.leases import GITHUB_GIT_USERNAME
 from evo_agents.hub.server.credentials.models.sealing import KEY_BYTES, Sealed, Sealer, lease_aad

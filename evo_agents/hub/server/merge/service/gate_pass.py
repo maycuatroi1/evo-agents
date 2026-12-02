@@ -11,7 +11,11 @@ from datetime import datetime, timedelta
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import autonomy, diff_signs, findings, judge, merge_gate, runs, task_runs
+from evo_agents.hub import diff_signs, findings
+from evo_agents.hub.autonomy import core as autonomy
+from evo_agents.hub.curator import judge
+from evo_agents.hub.merge import gate as merge_gate
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.changes.service import tiers as change_tiers
 from evo_agents.hub.server.forge.client.gitlab import GitLab
@@ -22,6 +26,7 @@ from evo_agents.hub.server.merge.repository.gate import older, plan_body, record
 from evo_agents.hub.server.merge.service import breaker, passes, post_merge, turn
 from evo_agents.hub.server.merge.service import trailers as pull_trailers
 from evo_agents.hub.server.merge.service.gate import close, hold, hold_judging, next_round, protected_of, ready, wait
+from evo_agents.hub.tasks import runs as task_runs
 
 log = logging.getLogger(__name__)
 

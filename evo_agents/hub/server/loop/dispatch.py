@@ -39,7 +39,8 @@ from sqlalchemy import insert, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import author, runs
+from evo_agents.hub import author
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.autonomy.service import hold as autonomy_hold
 from evo_agents.hub.server.autonomy.service import runs as run_autonomy

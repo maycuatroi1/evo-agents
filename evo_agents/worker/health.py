@@ -35,7 +35,7 @@ import sys
 from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path
 
-from evo_agents.hub import runs
+from evo_agents.hub.runs import core as runs
 from evo_agents.worker import memory_room
 
 LOGIN_TIMEOUT = 10.0  # seconds a runtime's status command may take

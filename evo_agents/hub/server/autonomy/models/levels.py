@@ -9,7 +9,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from evo_agents.hub.credentials import RUN_REACH_GROUPS as REACH_GROUPS
+from evo_agents.hub.credentials.core import RUN_REACH_GROUPS as REACH_GROUPS
 from evo_agents.hub.server.base.models import StrictModel
 from evo_agents.hub.server.orgs.models.chart import CLASSES_FIELD, Level
 

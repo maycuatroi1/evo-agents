@@ -580,7 +580,7 @@ def test_the_hub_runtimes_work_set_tool_sets_the_work(client, hub, hub_db):
 
 
 def test_the_entry_agent_is_told_of_the_work_chat_and_the_others_are_not():
-    from evo_agents.hub import system_context
+    from evo_agents.hub.system import context as system_context
 
     spec = {
         "nodes": [

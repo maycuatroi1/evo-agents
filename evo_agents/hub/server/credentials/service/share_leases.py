@@ -60,10 +60,10 @@ from decimal import Decimal
 from sqlalchemy import and_, distinct, exists, func, literal, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import runs
 from evo_agents.hub.account_providers import MODEL_ENV_VARS
-from evo_agents.hub.credential_shares import ALL, UNIT, USER
-from evo_agents.hub.credentials import LEASED_KINDS
+from evo_agents.hub.credentials.core import LEASED_KINDS
+from evo_agents.hub.credentials.shares import ALL, UNIT, USER
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.accounts.models.oauth import OAUTH_ENV_VAR
 from evo_agents.hub.server.accounts.repository import views as account_views
 from evo_agents.hub.server.kg.repository import shared_pool as kg_shared_pool
@@ -404,7 +404,7 @@ async def _refusal(conn: AsyncConnection, run_id: int, row) -> str | None:
 async def note_refusals(conn: AsyncConnection, run_id: int, refused: list[Refusal], env_vars, missing) -> None:
     """Write to the run's events why each share in ``refused`` lent nothing, when the run got no secret for the
     variable (``env_vars``: those it got) or the share's secret was for an origin it got nothing for (``missing``)."""
-    from evo_agents.hub.credentials import matches
+    from evo_agents.hub.credentials.core import matches
     from evo_agents.hub.server.runs.service.state import write_event  # it imports the routes that import this module
 
     for refusal in refused:

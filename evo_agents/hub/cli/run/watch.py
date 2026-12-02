@@ -38,9 +38,9 @@ from evo_agents.hub.cli.base import PROJECT, HubCommand, HubContext
 from evo_agents.hub.cli.plan import Plans
 from evo_agents.hub.cli.run.resources import Decisions, Runs
 from evo_agents.hub.client import HubError, transient
-from evo_agents.hub.plan_writes import checked_plan_id
-from evo_agents.hub.plans import CLOSED_STEP_STATUSES
-from evo_agents.hub.runs import SHOWN_STATES, TERMINAL_STATES
+from evo_agents.hub.plans.core import CLOSED_STEP_STATUSES
+from evo_agents.hub.plans.writes import checked_plan_id
+from evo_agents.hub.runs.core import SHOWN_STATES, TERMINAL_STATES
 
 EXIT_NO_CHANGE = 3  # the time ran out and nothing watched changed
 DEFAULT_MINUTES = 360

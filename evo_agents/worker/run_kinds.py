@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from evo_agents.hub import runs
+from evo_agents.hub.runs import core as runs
 from evo_agents.worker import push_rules
 from evo_agents.worker.push_rules import PushRule
 

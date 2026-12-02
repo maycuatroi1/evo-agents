@@ -9,7 +9,6 @@ from datetime import UTC, datetime, time, timedelta
 
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub.digest import MAX_NAME, SKILL_TOOL
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.runs.models.tool_stats import (
@@ -26,6 +25,7 @@ from evo_agents.hub.server.runs.models.tool_stats import (
 )
 from evo_agents.hub.server.runs.repository import tool_stats as repository
 from evo_agents.hub.server.runs.service.views import readable_run, visible_plans
+from evo_agents.hub.sessions.digest import MAX_NAME, SKILL_TOOL
 
 
 def tool_name(runtime: str, title: str | None, kind: str | None) -> str:

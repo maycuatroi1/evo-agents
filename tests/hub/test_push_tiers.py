@@ -21,8 +21,8 @@ if not pg.DSN:
 
 from sqlalchemy import extract, func, select, update
 
-from evo_agents.hub import runs
-from evo_agents.hub.config import ConfigError, load_config
+from evo_agents.hub.config.core import ConfigError, load_config
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.notifications import models as notice_models
 from evo_agents.hub.server.notifications.service.notifier import NOTIFIER
 from evo_agents.hub.server.push.models import Facts

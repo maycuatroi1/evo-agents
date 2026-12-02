@@ -15,7 +15,6 @@ import pytest
 
 from evo_agents.cli import main
 from evo_agents.hub import client as hub_client
-from evo_agents.hub import mcp_proxy
 from evo_agents.hub.cli import session as cli_client
 from evo_agents.hub.client import (
     TOKEN_VARIABLE,
@@ -26,6 +25,7 @@ from evo_agents.hub.client import (
     load_credentials,
     saved_credentials,
 )
+from evo_agents.hub.mcp import proxy as mcp_proxy
 
 RUN_TOKEN = "evr_" + "R" * 43
 MACHINE_TOKEN = "evh_" + "M" * 43

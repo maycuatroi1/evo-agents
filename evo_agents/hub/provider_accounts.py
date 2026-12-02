@@ -3,7 +3,7 @@ hub with the endpoint it calls and the models it serves (``evo_agents.hub.server
 library only, so the CLI shares it with the api.
 
 A provider account is a secret of kind ``provider`` (``credentials.PROVIDER_KIND``) and a row of
-``provider_accounts``: ``provider`` is the id of an entry of the catalog (``evo_agents.hub.model_catalog``),
+``provider_accounts``: ``provider`` is the id of an entry of the catalog (``evo_agents.hub.model.catalog``),
 custom-openai or custom-anthropic for an endpoint the member names alone; ``base_url`` is the https root of its API, the catalog's by default;
 ``api_format`` one of API_FORMATS, which says how the gateway, and the hub's test of it, talk to that root; ``models``
 the names of the models it serves, as the endpoint listed them, as the catalog has them, or as the member typed them.

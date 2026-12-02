@@ -27,7 +27,7 @@ if not pg.DSN:
 from psycopg import errors
 from sqlalchemy import Executable, delete, func, insert, select, update
 
-from evo_agents.hub.config import HubConfig, load_config
+from evo_agents.hub.config.core import HubConfig, load_config
 from evo_agents.hub.migrate import migrate
 from evo_agents.hub.server.credentials.models import sealing
 from evo_agents.hub.server.credentials.models.sealing import Sealed, Sealer, Unsealable, lease_aad, secret_aad

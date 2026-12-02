@@ -12,7 +12,7 @@ from types import SimpleNamespace
 import pytest
 
 from evo_agents.clikit import UsageError
-from evo_agents.hub.autonomy_levels import CLASSES
+from evo_agents.hub.autonomy.levels import CLASSES
 from evo_agents.hub.cli import autonomy as cli_autonomy
 from evo_agents.hub.contract import commands
 from tests.hub import live, pg

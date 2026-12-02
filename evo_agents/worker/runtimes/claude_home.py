@@ -62,7 +62,7 @@ import urllib.request
 from collections.abc import Callable, Mapping
 from pathlib import Path
 
-from evo_agents.hub import runs
+from evo_agents.hub.runs import core as runs
 
 RUNTIME = "claude-code"
 CONFIG_DIR = f"{runs.RESULT_DIR}/claude-config"  # in the run's directory

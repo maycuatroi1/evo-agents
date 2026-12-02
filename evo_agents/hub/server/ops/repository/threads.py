@@ -18,7 +18,7 @@ from evo_agents.hub.server.ops.models.threads import (
     OpsSystem,
     lead_of,
 )
-from evo_agents.hub.server.systems.service import traces as system_traces
+from evo_agents.hub.server.systems.models.traces import SystemRef
 from evo_agents.hub.tables import core as tables
 
 
@@ -43,7 +43,7 @@ async def default_of(conn: AsyncConnection, project_id: int, *, lock: bool = Fal
     row = (await conn.execute(query)).one_or_none()
     if row is None:
         return None
-    ref = system_traces.SystemRef(row.id, row.slug, project_id, row.revision, row.spec)
+    ref = SystemRef(row.id, row.slug, project_id, row.revision, row.spec)
     return OpsSystem(ref, row.ops_paused_at is not None, row.ops_failures, row.owner, lead_of(row.spec))
 
 

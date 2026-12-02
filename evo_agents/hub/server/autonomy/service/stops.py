@@ -11,7 +11,8 @@ import logging
 from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import org, runs
+from evo_agents.hub import org
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server import audit, lease_ending
 from evo_agents.hub.server.autonomy.models.page import StopPreview
 from evo_agents.hub.server.autonomy.models.stops import LOGIN, UNIT, StopSet, StopView, scope_name

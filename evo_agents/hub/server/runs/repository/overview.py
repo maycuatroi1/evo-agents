@@ -27,8 +27,9 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import author, runs
+from evo_agents.hub import author
 from evo_agents.hub.db import one_of
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.decisions.repository import asked_person
 from evo_agents.hub.server.plans.repository import step_counts
 from evo_agents.hub.server.runs.models.overview import (

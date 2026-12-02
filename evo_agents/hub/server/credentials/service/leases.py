@@ -50,7 +50,7 @@ cooling or past its end, the run waits in the queue (``account_choice`` says why
 the dispatcher's as above. An account's lease is named ``@<handle>:<name>`` (``credentials.agent_lease_name``), and it
 is opened with the agent's own associated data (``sealing.agent_secret_aad``).
 
-The answer is {leases, missing, repos}: each lease as ``evo_agents.hub.credentials.Lease.to_json`` writes it, value
+The answer is {leases, missing, repos}: each lease as ``evo_agents.hub.credentials.core.Lease.to_json`` writes it, value
 included; each repo of the run with its origin, its path and the project that registered them, which a worker without a
 checkout of it clones from; and for each of the run's repos whose origin nothing covers, the repo, its origin and why:
 no origin registered, no
@@ -97,7 +97,7 @@ from datetime import datetime
 
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub.credentials import (
+from evo_agents.hub.credentials.core import (
     GITHUB_HOST,
     Lease,
     github_permissions,

@@ -6,7 +6,8 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 
-from evo_agents.hub import diff_signs, findings, judge, tiers
+from evo_agents.hub import diff_signs, findings, tiers
+from evo_agents.hub.curator import judge
 from evo_agents.hub.server.changes.models.views import HiddenResult, SecurityPass, Sign
 from evo_agents.hub.server.runs.models import OBJECT_NAME, VerifyResult
 

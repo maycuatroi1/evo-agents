@@ -1,5 +1,5 @@
 """The daily release of a project on the hub: its schedule, the check at the schedule's local time, and the cycle that
-check opens (``evo_agents.hub.releases``, ``evo_agents.hub.server.releases.service.check``, ``evo_agents.hub.server.releases.routes.releases``).
+check opens (``evo_agents.hub.releases.core``, ``evo_agents.hub.server.releases.service.check``, ``evo_agents.hub.server.releases.routes.releases``).
 
 The checks step 1 of the daily-release plan names. a1: an admin sets the schedule with its defaults (06:00
 Asia/Ho_Chi_Minh, the tag nightly, v*, release.yml, the packaging paths, 200 USD) and becomes its owner; at that local
@@ -29,8 +29,10 @@ from fastapi.testclient import TestClient
 from psycopg import errors
 from sqlalchemy import func, insert, select, update
 
-from evo_agents.hub import jobs, releases, runs
+from evo_agents.hub import jobs
 from evo_agents.hub.cli.curator.release import CHECK_KEYS, STATUS_KEYS
+from evo_agents.hub.releases import core as releases
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.app import create_app, loop_tick, memory_upkeep
 from evo_agents.hub.server.releases.service.check import fire_release_schedules, release_pass
 from evo_agents.hub.server.releases.service.github import ls_refs, parse_refs
@@ -59,7 +61,7 @@ BASE_FILES = {
     "docs/hub.md": b"# The hub\n",
     "tests/test_x.py": b"def test_x():\n    pass\n",
 }
-HEAD_FILES = {**BASE_FILES, "evo_agents/hub/releases.py": b"RELEASE = 1\n"}
+HEAD_FILES = {**BASE_FILES, "evo_agents/hub/releases/core.py": b"RELEASE = 1\n"}
 DOCS_FILES = {**BASE_FILES, "docs/hub.md": b"# The hub, again\n", "tests/test_y.py": b"def test_y():\n    pass\n"}
 # Asia/Ho_Chi_Minh is UTC+7: 06:00 there on 2026-10-22 is 23:00 UTC on the 21st.
 SIX = datetime(2026, 10, 21, 23, 0, tzinfo=UTC)
@@ -572,7 +574,7 @@ def test_the_hub_worker_command_hands_the_worker_the_servers_release_pass(monkey
 
     from evo_agents.hub import worker
     from evo_agents.hub.cli import WORKER
-    from evo_agents.hub.config_sections import S3_VARIABLES
+    from evo_agents.hub.config.sections import S3_VARIABLES
 
     for name, value in zip(S3_VARIABLES, ("https://s3.northwind.test", "northwind-hub", "id", "secret"), strict=True):
         monkeypatch.setenv(name, value)

@@ -11,8 +11,9 @@ from sqlalchemy.dialects.postgresql import JSONPATH, aggregate_order_by, array_a
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import problems, runs
+from evo_agents.hub import problems
 from evo_agents.hub.db import one_of
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.curator.repository.night_cost import usage_cost
 from evo_agents.hub.server.decisions.repository import asked_person
 from evo_agents.hub.server.notifications.repository.listing import report_notice

@@ -237,7 +237,7 @@ class Delivery:
     def run(self, title: str | None, wanted: str, due: bool) -> None:
         rec = self.rec
         if not rec["resolved"]:
-            from evo_agents.hub.memory import MemorySync
+            from evo_agents.hub.memory.core import MemorySync
 
             rec["project"] = MemorySync(self.hub, self.login, lock_timeout=hooks.LOCK_WAIT).project_of(self.where)
             rec["resolved"] = True

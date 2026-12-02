@@ -9,7 +9,7 @@ from dataclasses import dataclass
 
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import runs
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server import audit, principals
 from evo_agents.hub.server.base.auditor import Auditor
 from evo_agents.hub.server.base.errors import Conflict, Forbidden, Unprocessable

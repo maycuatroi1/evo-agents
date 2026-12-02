@@ -8,7 +8,7 @@ from datetime import timedelta
 from sqlalchemy import null
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import ledger, review
+from evo_agents.hub.curator import ledger, review
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.curator.models.ledger import SHA, Ledger, LedgerLine
 from evo_agents.hub.server.curator.repository import ledger as repo

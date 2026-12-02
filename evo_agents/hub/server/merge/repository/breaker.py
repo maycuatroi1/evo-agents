@@ -9,8 +9,8 @@ from sqlalchemy import and_, distinct, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import merge_breaker as rules
 from evo_agents.hub import post_merge
+from evo_agents.hub.merge import breaker as rules
 from evo_agents.hub.server.merge.models.breaker import BLOCKING, MAX_FAILURES, MISSED, NOTICE
 from evo_agents.hub.tables import core as tables
 

@@ -12,7 +12,8 @@ from datetime import datetime
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import curator, review
+from evo_agents.hub.curator import core as curator
+from evo_agents.hub.curator import review
 from evo_agents.hub.server import facet_figures
 from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.runs.service.views import visible_plans

@@ -9,7 +9,6 @@ from __future__ import annotations
 
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import system_spec
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.base.auditor import Auditor
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
@@ -22,6 +21,7 @@ from evo_agents.hub.server.systems.models.ops import DefaultSystem, OpsBatch, Op
 from evo_agents.hub.server.systems.repository import ops as ops_rows
 from evo_agents.hub.server.systems.repository import store as system_store
 from evo_agents.hub.server.systems.service.systems import admin_only, held_system, reader
+from evo_agents.hub.system import spec as system_spec
 
 
 def _limits(spec: dict) -> dict:

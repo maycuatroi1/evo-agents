@@ -43,7 +43,7 @@
   closes the socket and forgets the values, in the redaction too.
 
 A credential request the agent asked (``evo-agents worker ask --category credential --env-var NAME --hub-account``,
-``evo_agents.hub.credential_requests``) is noted as one in the run's file of decisions (``credential_asks``). When the
+``evo_agents.hub.credentials.requests``) is noted as one in the run's file of decisions (``credential_asks``). When the
 owner's answer to it reaches the run, before the agent gets it, the daemon asks for the run's leases again (``swap``):
 the secret the owner pasted and the run's token of the hub come with them, ``evo-agents worker env --run N`` prints
 them, and the agent's next start has them in its environment (``Agent.credentials_answered``).
@@ -91,7 +91,7 @@ from pathlib import Path
 from typing import TypeVar
 from urllib.parse import urlsplit
 
-from evo_agents.hub.credentials import (
+from evo_agents.hub.credentials.core import (
     DEFAULT_GIT_USERNAME,
     Lease,
     env_name_refusal,

@@ -56,8 +56,8 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 from evo_agents.hub.kg.sources import decisions as kg_decisions
 from evo_agents.hub.kg.sources import opportunities as kg_opportunities
 from evo_agents.hub.kg.sources import problems as kg_problems
-from evo_agents.hub.plugin_calls import CoreContext, effective_grant, enabled_plugins, load
-from evo_agents.hub.plugin_events import PERMISSION
+from evo_agents.hub.plugin.calls import CoreContext, effective_grant, enabled_plugins, load
+from evo_agents.hub.plugin.events import PERMISSION
 from evo_agents.kg.project import Project
 from evo_agents.kg.protocol import TIME_PATTERN, finalize_item, validate_message
 from evo_agents.kg.replace import FIRST_TIME, drop_sources, keep_cursor, replace_source

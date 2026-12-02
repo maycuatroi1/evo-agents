@@ -1,4 +1,4 @@
-"""A project's agent systems (``evo_agents.hub.system_spec`` holds their spec): the named, versioned specs of agents
+"""A project's agent systems (``evo_agents.hub.system.spec`` holds their spec): the named, versioned specs of agents
 that work together, their default and ops settings, the traces of their runs and what the Curator changes in them.
 ``docs/agents.md`` (Agent systems) is the design.
 

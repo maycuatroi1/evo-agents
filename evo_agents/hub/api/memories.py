@@ -1,4 +1,4 @@
-"""The member's memories on the hub, ``/v1/memories``, which ``evo_agents.hub.memory.MemorySync`` pushes and pulls."""
+"""The member's memories on the hub, ``/v1/memories``, which ``evo_agents.hub.memory.core.MemorySync`` pushes and pulls."""
 
 from __future__ import annotations
 

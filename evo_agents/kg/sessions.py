@@ -13,7 +13,7 @@ rather than start the record again from one result. Besides those chat ids it na
 text from the results. kg_status and the SessionStart note print it.
 
 In a session without the evo-kg plugin the same kg_* tools come from the hub, through ``evo-agents hub mcp``, which
-joins each result into the same record with ``record_read`` itself (``evo_agents.hub.mcp_proxy.note_read``), so a
+joins each result into the same record with ``record_read`` itself (``evo_agents.hub.mcp.proxy.note_read``), so a
 read of the graph counts whichever server answered it; so do the chat messages the hub's chat_message and chat_thread
 read. TOOL_PREFIXES therefore stays evo-kg's alone: a hook wired by hand to the hub's tools as well would count those
 reads twice.

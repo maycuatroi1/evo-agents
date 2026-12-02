@@ -48,7 +48,7 @@ from collections.abc import Iterable, Mapping
 from importlib import metadata
 from pathlib import Path
 
-from evo_agents.hub import curator
+from evo_agents.hub.curator import core as curator
 from evo_agents.worker.adapter import (  # noqa: F401 (AgentFinished: the adapters raise it from here)
     Adapter,
     AgentEvent,

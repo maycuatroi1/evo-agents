@@ -21,7 +21,7 @@ from datetime import UTC, datetime
 from fastapi import Request, Response
 
 from evo_agents.hub import outputs
-from evo_agents.hub.blobs import GET_TTL
+from evo_agents.hub.blobs.core import GET_TTL
 from evo_agents.hub.server.base.errors import NotFound
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.blob_store.service.store import blob_store

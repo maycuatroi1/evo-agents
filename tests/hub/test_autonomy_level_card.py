@@ -1,12 +1,13 @@
-"""The autonomy card and the categories of a decision (``evo_agents.hub.autonomy_card``), as criterion a12 of plan
+"""The autonomy card and the categories of a decision (``evo_agents.hub.autonomy.card``), as criterion a12 of plan
 autonomy-levels names them: the prompt of a run with an agent opens with a card built from the run's snapshot, short at
 A5, and the card replaces the fixed list of categories of a plan run's prompt; each class that takes ask has its
 categories of decision, a category belongs to one class. The claim's side: test_autonomy_level_routing."""
 
 from __future__ import annotations
 
-from evo_agents.hub import autonomy_card, autonomy_levels, run_prompts, runs
-from evo_agents.hub.autonomy_card import (
+from evo_agents.hub.autonomy import card as autonomy_card
+from evo_agents.hub.autonomy import levels as autonomy_levels
+from evo_agents.hub.autonomy.card import (
     CLASS_CATEGORIES,
     DECISION_CATEGORIES,
     FREE_CATEGORIES,
@@ -14,7 +15,9 @@ from evo_agents.hub.autonomy_card import (
     PROMPTED_DECISION_CATEGORIES,
     Who,
 )
-from evo_agents.hub.autonomy_levels import NO_ASK, Source, effective, pref_source, snapshot
+from evo_agents.hub.autonomy.levels import NO_ASK, Source, effective, pref_source, snapshot
+from evo_agents.hub.runs import core as runs
+from evo_agents.hub.runs import prompts as run_prompts
 
 TAKEN = "2026-10-22T00:00:00+00:00"
 LENA, IVAN = Who("lena", "lead", "lab"), Who("ivan", "intern", "intern-2026", reports_to="lena")

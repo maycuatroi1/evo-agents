@@ -9,7 +9,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-from evo_agents.hub import runs
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.workers.models.doctor import CODE_PATTERN
 from evo_agents.hub.server.workers.models.workers import PROJECT_NAME
 

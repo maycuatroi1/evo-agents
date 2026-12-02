@@ -1,5 +1,5 @@
 """The ledger of what is delivered of an SRS document (0172, plan srs-backlog-loop), which ``evo_agents.hub.tables.core``
-adds to its metadata as ``tables.srs_delivery``: queries name it there. The model is ``evo_agents.hub.srs_backlog``.
+adds to its metadata as ``tables.srs_delivery``: queries name it there. The model is ``evo_agents.hub.srs.backlog``.
 
 srs_delivery holds one row per use case of a document the hub knows a state of: the document, the use case's code (or
 its key when it has none) as written and as compared (``code_key``), its state (delivered, undelivered, unknown,

@@ -1,6 +1,6 @@
 """The budget of a run, and the watchdog of a run of the Curator.
 
-A run the night shift queued has a budget (``spec["budget"]``, ``evo_agents.hub.curator``). Each agent the run starts
+A run the night shift queued has a budget (``spec["budget"]``, ``evo_agents.hub.curator.core``). Each agent the run starts
 gets what the run spent before it (``RunContext.spent_usd`` and ``spent_seconds``): the cost of its session as the
 last outcome reported it, or as the claim said for a run that resumes a parked one, and the agent time used. An agent
 the budget stopped fails the run, and the log's last note names the cap (``cap``: cost, turns or time).

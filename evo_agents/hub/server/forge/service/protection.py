@@ -24,9 +24,9 @@ from fastapi import HTTPException
 from sqlalchemy import func
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import judge
-from evo_agents.hub.config import HubConfig
-from evo_agents.hub.config_sections import CURATOR_APP_VARIABLES
+from evo_agents.hub.config.core import HubConfig
+from evo_agents.hub.config.sections import CURATOR_APP_VARIABLES
+from evo_agents.hub.curator import judge
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.forge.client.github_app import GitHubApp

@@ -25,8 +25,10 @@ if not pg.DSN:
 from fastapi.testclient import TestClient
 from sqlalchemy import insert, select, update
 
-from evo_agents.hub import judges, plugin_calls, plugin_events
 from evo_agents.hub.access import ProjectRules
+from evo_agents.hub.curator import judges
+from evo_agents.hub.plugin import calls as plugin_calls
+from evo_agents.hub.plugin import events as plugin_events
 from evo_agents.hub.server import audit
 from evo_agents.hub.server import core_plugin_api as hub_api
 from evo_agents.hub.server.app import create_app

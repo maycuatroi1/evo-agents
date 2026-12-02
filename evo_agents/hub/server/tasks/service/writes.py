@@ -1,7 +1,7 @@
 """Keeping tasks: a new task (``create``), a change of one (``edit``), its people, its links, sprints and comments.
 Every change of a task is a row of its history (``repository.history.record``), with the member who made it, or the
 hub (no actor) and why. A new task and a change of its status emit ``tasks.status`` too (``announce``,
-``evo_agents.hub.task_status``).
+``evo_agents.hub.tasks.status``).
 
 A task's status is a key of the config's statuses and its type one of its types; its people hold a grant on the
 project; its sprint is one of the project's that is not closed; its parent is another task of the project, never one
@@ -15,7 +15,6 @@ from dataclasses import asdict
 
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import task_status
 from evo_agents.hub.server.tasks import PRIORITIES
 from evo_agents.hub.server.tasks.models.rows import People, Target, TaskRow
 from evo_agents.hub.server.tasks.models.values import (
@@ -36,6 +35,7 @@ from evo_agents.hub.server.tasks.repository import links as link_rows
 from evo_agents.hub.server.tasks.repository import tasks as task_rows
 from evo_agents.hub.server.tasks.service import links
 from evo_agents.hub.server.tasks.service.project import members
+from evo_agents.hub.tasks import status as task_status
 
 
 async def announce(

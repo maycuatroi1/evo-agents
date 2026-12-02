@@ -13,7 +13,7 @@ from tests.hub import pg
 if not pg.DSN:
     pytest.skip(pg.SKIP_REASON, allow_module_level=True)
 
-from evo_agents.hub import runs
+from evo_agents.hub.runs import core as runs
 from tests.hub import test_credentials_api as credentials_api
 from tests.hub.test_credentials_api import CHECKOUTS, worker_of
 from tests.hub.test_profile_runs import BOTH, admin, allow, beat, dispatched, profile

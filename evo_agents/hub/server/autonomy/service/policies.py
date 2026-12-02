@@ -1,5 +1,5 @@
 """The autonomy policy of a project, kept as revisions (plan gitlab-merge-queue, criterion a2; the keys in
-``evo_agents.hub.autonomy``): reading a revision, the list of them and the keys two of them differ in, and writing the
+``evo_agents.hub.autonomy.core``): reading a revision, the list of them and the keys two of them differ in, and writing the
 next one.
 
 Writes of one project's policy wait for each other (a transaction-level advisory lock). Each revision adds an audit
@@ -14,7 +14,7 @@ import logging
 
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import autonomy
+from evo_agents.hub.autonomy import core as autonomy
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.autonomy.models.policies import (
     MAX_AUDITED_KEYS_CHARS,

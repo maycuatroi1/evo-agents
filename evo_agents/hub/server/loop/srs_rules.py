@@ -15,7 +15,7 @@ the backlog as it is: a use case approved before the Loop came on is in a build 
 from __future__ import annotations
 
 from evo_agents.hub.server.loop.model import ACTIVE, BUILD, QUEUED, SRS_BUILD, View, WorkSpec
-from evo_agents.hub.srs_backlog import Group
+from evo_agents.hub.srs.backlog import Group
 
 
 def build_key(document_id: int, group: Group, round_: int) -> str:

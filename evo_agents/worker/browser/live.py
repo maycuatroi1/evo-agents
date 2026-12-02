@@ -1,5 +1,5 @@
 """The live view of a run's browser on the worker (plan agent-browser, criterion a5): the broker between the run's
-Chromium and the hub's relay (``evo_agents.hub.server.browser.service.view``), in the frames ``evo_agents.hub.browser_view``
+Chromium and the hub's relay (``evo_agents.hub.server.browser.service.view``), in the frames ``evo_agents.hub.browser.view``
 describes.
 
 ``BrowserSession.watch`` starts it as soon as the run's Chromium listens, and ``BrowserSession.close`` (or ``save``,
@@ -41,8 +41,8 @@ from urllib.parse import urlsplit
 import aiohttp
 
 from evo_agents import __version__
-from evo_agents.hub import browser_view as frames
-from evo_agents.hub.runs import PROTOCOL_HEADER, PROTOCOL_VERSION
+from evo_agents.hub.browser import view as frames
+from evo_agents.hub.runs.core import PROTOCOL_HEADER, PROTOCOL_VERSION
 from evo_agents.hub.terminal import FrameError
 from evo_agents.worker.runner.common import log
 

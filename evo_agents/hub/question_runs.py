@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import re
 
-from evo_agents.hub.runs import LONGEST_TIMEOUT_MIN, MAX_PROMPT_BYTES, RESULT_DIR, RESULT_FILE, clip
+from evo_agents.hub.runs.core import LONGEST_TIMEOUT_MIN, MAX_PROMPT_BYTES, RESULT_DIR, RESULT_FILE, clip
 
 ANSWER_EVENT = "agent.answer"  # the event a core plugin gets when a question run of its agent type ends
 RESULT_STATES = ("done", "failed", "cancelled")  # the ends of a question run, its one attempt

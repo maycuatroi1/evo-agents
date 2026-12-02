@@ -8,7 +8,7 @@ from __future__ import annotations
 import asyncio
 import dataclasses
 
-from evo_agents.hub import curator
+from evo_agents.hub.curator import core as curator
 from tests.worker.test_runtimes import (
     INIT,
     FakeCLI,

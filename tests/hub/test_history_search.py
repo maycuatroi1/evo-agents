@@ -1,4 +1,4 @@
-"""Reading a project's whole history on the hub (``evo_agents.hub.history_index``, ``evo_agents.hub.server.history.service.search``,
+"""Reading a project's whole history on the hub (``evo_agents.hub.sessions.index``, ``evo_agents.hub.server.history.service.search``,
 ``evo_agents.hub.server.history.mcp``) and schema 0060, on a hub with a blob store: test_history_runs' lab, the
 owner an admin of evo-agents with a charter whose worker on duty runs every kind of run.
 
@@ -22,8 +22,9 @@ if not pg.DSN:
 
 from sqlalchemy import select, update
 
-from evo_agents.hub import history_index, mcp_tools
+from evo_agents.hub.mcp import tools as mcp_tools
 from evo_agents.hub.server.app import create_app
+from evo_agents.hub.sessions import index as history_index
 from evo_agents.hub.tables import core as tables
 from tests.hub.contract_keys import assert_json_keys
 from tests.hub.live import sql

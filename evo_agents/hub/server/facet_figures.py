@@ -1,4 +1,4 @@
-"""The sessions of the night's figures, counted from the facets (``evo_agents.hub.facet_job``): what
+"""The sessions of the night's figures, counted from the facets (``evo_agents.hub.sessions.facets.job``): what
 ``evo_agents.hub.server.collect`` puts under ``tools`` (the sessions' part), ``programs``, ``environment`` (the
 sessions' part), ``repeated_commands``, ``corrections`` and ``sessions``, and the weekly series ``weekly``.
 
@@ -31,8 +31,9 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import exists, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import facets, review
+from evo_agents.hub.curator import review
 from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
+from evo_agents.hub.sessions.facets import core as facets
 from evo_agents.hub.tables import core as tables
 
 MAX_SESSIONS = 1000  # sessions one count reads, the latest first

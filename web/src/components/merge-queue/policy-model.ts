@@ -1,6 +1,6 @@
 /**
  * The autonomy policy as the web reads and writes it, without React: its keys with their defaults and checks (the
- * same as `evo_agents/hub/autonomy.py`, so a mistake is caught before the policy leaves the page; the hub checks
+ * same as `evo_agents/hub/autonomy/core.py`, so a mistake is caught before the policy leaves the page; the hub checks
  * again on every write), the form an admin edits, and the body it sends.
  *
  * A body holds only the keys its writer set; a key it leaves out reads as its default. The form shows every key at

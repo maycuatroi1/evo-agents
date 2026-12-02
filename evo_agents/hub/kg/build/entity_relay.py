@@ -30,8 +30,8 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import blob_gc
-from evo_agents.hub.blobs import BlobStore, blob_key
+from evo_agents.hub.blobs import gc as blob_gc
+from evo_agents.hub.blobs.core import BlobStore, blob_key
 from evo_agents.hub.tables import core as tables
 
 REQUESTS_KIND = "kg-entity-requests"

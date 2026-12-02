@@ -13,8 +13,8 @@ from types import MappingProxyType
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub import goals as hub_goals
-from evo_agents.hub import plans as hub_plans
-from evo_agents.hub.plugin_calls import enabled_in
+from evo_agents.hub.plans import core as hub_plans
+from evo_agents.hub.plugin.calls import enabled_in
 from evo_agents.hub.server.core_plugin_api.models.reads import MAX_ROWS, NO_DOCUMENT, NO_PLAN
 from evo_agents.hub.server.core_plugin_api.models.types import (
     ClaimRef,

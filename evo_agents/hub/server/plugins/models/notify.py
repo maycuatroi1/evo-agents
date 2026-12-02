@@ -6,12 +6,12 @@ import re
 
 from pydantic import BaseModel, Field, field_validator
 
-from evo_agents.hub import runs
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.base.models import LOGIN_NAME, StrictModel
 from evo_agents.hub.server.notifications.models import TITLE_CHARS
 
 PERMISSION = "notifications:send"
-NOTICE = "plugin_notice"  # evo_agents.hub.runs.NOTICE_KINDS
+NOTICE = "plugin_notice"  # evo_agents.hub.runs.core.NOTICE_KINDS
 ROLE_WORDS = {"admins": "admin", "writers": "writer", "members": "reader"}  # the lowest role each word reaches
 MAX_TO = 100
 MAX_KEY_CHARS = 200

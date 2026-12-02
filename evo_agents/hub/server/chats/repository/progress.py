@@ -11,8 +11,9 @@ from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import chat_runs, runs
+from evo_agents.hub import chat_runs
 from evo_agents.hub.db import one_of
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.tables import core as tables
 
 RECENT_EVENTS = 200  # the events of a run its step is read from: its last move and its worker's notes since

@@ -7,7 +7,9 @@ from __future__ import annotations
 from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass, field
 
-from evo_agents.hub import curator, runs, tiers
+from evo_agents.hub import tiers
+from evo_agents.hub.curator import core as curator
+from evo_agents.hub.runs import core as runs
 from evo_agents.worker.runner.common import RunFailed, cut, json_size
 
 MAX_ERROR_CHARS = 2000

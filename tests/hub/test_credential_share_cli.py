@@ -9,7 +9,7 @@ The parsing runs without Postgres; everything that needs the hub skips without E
 import pytest
 
 from evo_agents.hub.contract import commands
-from evo_agents.hub.credential_shares import TERMS_WARNING
+from evo_agents.hub.credentials.shares import TERMS_WARNING
 from tests.hub import pg
 from tests.hub import test_secrets_cli as secrets_cli
 from tests.hub.contract_keys import assert_json_keys

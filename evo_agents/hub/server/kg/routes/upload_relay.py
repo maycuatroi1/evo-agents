@@ -23,7 +23,7 @@ from typing import Annotated
 from fastapi import APIRouter, HTTPException, Request
 from fastapi import Path as PathParam
 
-from evo_agents.hub.blobs import MAX_PARTS
+from evo_agents.hub.blobs.core import MAX_PARTS
 from evo_agents.hub.server.base.models import ProjectName
 from evo_agents.hub.server.blob_store.service.store import blob_store
 from evo_agents.hub.server.errors import ErrorBody

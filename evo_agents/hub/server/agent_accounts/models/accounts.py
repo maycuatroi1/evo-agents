@@ -8,7 +8,7 @@ from typing import Annotated, Any
 from fastapi import Path
 
 from evo_agents.hub import profiles
-from evo_agents.hub.credentials import SECRET_NAME
+from evo_agents.hub.credentials.core import SECRET_NAME
 from evo_agents.hub.server.errors import ErrorBody
 
 MAX_ENV_VAR_CHARS = 200

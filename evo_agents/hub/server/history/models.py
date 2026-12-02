@@ -10,7 +10,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, PrivateAttr, model_validator
 
-from evo_agents.hub import history
+from evo_agents.hub.curator import history
 from evo_agents.hub.server.base.models import StrictModel
 
 # The night's history run

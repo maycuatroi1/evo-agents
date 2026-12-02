@@ -18,7 +18,7 @@ from pathlib import Path
 
 import pytest
 
-from evo_agents.hub.autonomy_levels import CLASS_NAMES, CLASSES
+from evo_agents.hub.autonomy.levels import CLASS_NAMES, CLASSES
 from evo_agents.worker import autonomy_hook
 from evo_agents.worker.autonomy_hook import Gate, add_backup, fresh_backup
 from evo_agents.worker.command_classes import classify, simple_commands

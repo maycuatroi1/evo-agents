@@ -52,7 +52,7 @@ import httpx
 import uvicorn
 from sqlalchemy import func, insert, select, update
 
-from evo_agents.hub.config import HubConfig
+from evo_agents.hub.config.core import HubConfig
 from evo_agents.hub.db import make_engine, open_pool
 from evo_agents.hub.mirror import render
 from evo_agents.hub.server import command_dispatch

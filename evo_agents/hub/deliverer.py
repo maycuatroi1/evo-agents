@@ -41,8 +41,9 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from evo_agents import __version__
-from evo_agents.hub import bus, jobs, plugin_events
+from evo_agents.hub import bus, jobs
 from evo_agents.hub.db import CONNECT_TIMEOUT
+from evo_agents.hub.plugin import events as plugin_events
 from evo_agents.hub.tables import core as tables
 
 log = logging.getLogger(__name__)
@@ -295,10 +296,10 @@ class Deliverer:
 
 
 async def run(config) -> int:
-    from evo_agents.hub.blobs import BlobStore
+    from evo_agents.hub.blobs.core import BlobStore
     from evo_agents.hub.db import make_engine, open_pool
     from evo_agents.hub.log import redact_dsn
-    from evo_agents.hub.plugin_calls import PluginHostClient
+    from evo_agents.hub.plugin.calls import PluginHostClient
 
     target = redact_dsn(config.dsn)
     log.info("deliver starting", extra={"version": __version__, "db": target})

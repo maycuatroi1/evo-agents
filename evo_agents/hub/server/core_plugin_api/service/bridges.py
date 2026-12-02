@@ -14,8 +14,9 @@ from typing import Any, Literal
 from fastapi import HTTPException, Request
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import attachments, blob_gc, chats, features, outputs
-from evo_agents.hub.blobs import BlobStore, BlobStoreUnavailable
+from evo_agents.hub import attachments, chats, features, outputs
+from evo_agents.hub.blobs import gc as blob_gc
+from evo_agents.hub.blobs.core import BlobStore, BlobStoreUnavailable
 from evo_agents.hub.redact import redact
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.attachments import repository as attachment_store

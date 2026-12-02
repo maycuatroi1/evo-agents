@@ -13,7 +13,7 @@ import copy
 
 import pytest
 
-from evo_agents.hub.plans import VERIFY_RULE, unrunnable_verify, verify_refusal
+from evo_agents.hub.plans.core import VERIFY_RULE, unrunnable_verify, verify_refusal
 from evo_agents.hub.verify_words import COMMAND_NAME, command_name, shell_problem
 from tests.hub.test_plans import counts, draft, needs_pg, plan_url, put, setup_project
 from tests.hub.test_plans_api import client  # noqa: F401 (a fixture)
@@ -159,7 +159,7 @@ def test_a_new_plan_with_prose_in_a_verify_is_refused_and_nothing_is_written(cli
 def test_a_plan_stored_before_the_check_keeps_its_prose_until_its_verify_changes(  # noqa: F811
     client, github, hub_db, monkeypatch
 ):
-    from evo_agents.hub.server.plans import service as plan_routes
+    from evo_agents.hub.server.plans.service import core as plan_routes
 
     hubs = setup_project(client, github)
     alice = hubs["alice"]

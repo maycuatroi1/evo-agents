@@ -11,7 +11,7 @@ from datetime import datetime
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from evo_agents.hub.blobs import STALE_AFTER, BlobStore
+from evo_agents.hub.blobs.core import STALE_AFTER, BlobStore
 from evo_agents.hub.tables import core as tables
 
 log = logging.getLogger(__name__)

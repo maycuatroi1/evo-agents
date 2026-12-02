@@ -1,4 +1,4 @@
-"""The agent types of plugins in a project (``evo_agents.hub.task_runs``; ``docs/plugins.md``, section Agent types):
+"""The agent types of plugins in a project (``evo_agents.hub.tasks.runs``; ``docs/plugins.md``, section Agent types):
 GET /v1/projects/{p}/agent-types, the agent types the plugins the project enabled contribute, each with how the
 project enabled it; PUT .../agent-types/{plugin}/{name}, an admin of the project enables one or changes how; DELETE
 .../agent-types/{plugin}/{name}, an admin turns it off.
@@ -28,8 +28,9 @@ from fastapi import Request
 from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import curator, profiles, task_runs
-from evo_agents.hub.plugin_calls import enabled_in, enabled_plugins
+from evo_agents.hub import profiles
+from evo_agents.hub.curator import core as curator
+from evo_agents.hub.plugin.calls import enabled_in, enabled_plugins
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.agents.models.agent_types import MAX_HANDLE, NOTHING, POINT, AgentType, AgentTypeIn
 from evo_agents.hub.server.agents.models.packs import AgentPackPin
@@ -44,6 +45,7 @@ from evo_agents.hub.server.profile_store import create_pool, write_version
 from evo_agents.hub.server.project_registry.models.projects import PRINTABLE, ProjectAccess
 from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.security import Principal, holds
+from evo_agents.hub.tasks import runs as task_runs
 
 
 def contributed(manifest: dict, name: str) -> dict | None:

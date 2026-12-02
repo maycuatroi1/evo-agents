@@ -15,7 +15,7 @@ import shutil
 from collections.abc import Collection, Mapping
 from pathlib import Path
 
-from evo_agents.hub.runs import MAX_NOTICE_COMMITS
+from evo_agents.hub.runs.core import MAX_NOTICE_COMMITS
 from evo_agents.worker.gitops import (
     GitAuthError,
     GitError,

@@ -1,6 +1,6 @@
 """The kg tools as MCP lists them: names, descriptions and input schemas, the instructions a server sends with its
 handshake, and the argument names each tool takes. ``kg serve`` (``evo_agents.kg.serve``) answers them on this machine;
-the hub lists them unchanged (``evo_agents.hub.mcp_tools``) and answers them with the same code.
+the hub lists them unchanged (``evo_agents.hub.mcp.tools``) and answers them with the same code.
 
 The instructions and descriptions name only what a graph holds: the statuses its stages give (``parsed`` and
 ``resolved``) and the forms of its ids.

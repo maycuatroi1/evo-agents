@@ -1,5 +1,5 @@
 """The model of the Curator's review, without a database: the tier rules (``evo_agents.hub.tiers``), the lenses, the
-evidence, the causes the night's figures name and the prompt of a review run (``evo_agents.hub.review``)."""
+evidence, the causes the night's figures name and the prompt of a review run (``evo_agents.hub.curator.review``)."""
 
 import re
 import typing
@@ -7,8 +7,10 @@ from datetime import date, timedelta
 
 import pytest
 
-from evo_agents.hub import review, runs, tiers
+from evo_agents.hub import tiers
 from evo_agents.hub.contract import check_command, commands, find_commands
+from evo_agents.hub.curator import review
+from evo_agents.hub.runs import core as runs
 
 PROTECTED = ["curator.yaml", ".github/workflows/**", "evo-agents:evo_agents/hub/tiers.py"]
 
@@ -30,9 +32,9 @@ def test_a_lens_is_a_key_of_the_lenses():
         ("docs", [("evo-agents", "docs/hub.md")], 0),
         ("docs", [("evo-agents", "README.md"), ("evo-agents", "tests/hub/test_x.py")], 0),
         ("test_add", [("evo-agents", "tests/hub/test_new.py")], 0),
-        ("docs", [("evo-agents", "evo_agents/hub/runs.py")], 1),  # code raises a doc change
+        ("docs", [("evo-agents", "evo_agents/hub/runs/core.py")], 1),  # code raises a doc change
         ("memory", [], 0),
-        ("fix", [("evo-agents", "evo_agents/hub/runs.py")], 1),
+        ("fix", [("evo-agents", "evo_agents/hub/runs/core.py")], 1),
         ("fix", [("evo-agents", "evo_agents/hub/migrations/versions/0099_x.py")], 2),
         ("refactor", [("evo-agents", "db/schema.sql")], 2),
         ("feature", [("evo-agents", "docs/x.md")], 2),
@@ -64,29 +66,31 @@ def test_the_tier_rules_give_each_change_its_tier(kind, paths, tier):
 def test_the_tier_reasons_name_each_rule_that_raised_it():
     found = tiers.tier_of(
         "docs",
-        [("evo-agents", "evo_agents/hub/runs.py"), ("evo-agents", "curator.yaml"), ("evo-agents", "ruff.toml")],
+        [("evo-agents", "evo_agents/hub/runs/core.py"), ("evo-agents", "curator.yaml"), ("evo-agents", "ruff.toml")],
         PROTECTED,
     )
     assert found.tier == 3
     assert found.reasons == [
         "kind docs (documentation or figures that drifted from the code, such as a version or a path in CLUSTER.md) "
         "is tier 0",
-        "evo-agents:evo_agents/hub/runs.py is code, neither documentation nor a test: at least tier 1",
+        "evo-agents:evo_agents/hub/runs/core.py is code, neither documentation nor a test: at least tier 1",
         "evo-agents:curator.yaml is protected by the charter (curator.yaml): tier 3",
         "evo-agents:ruff.toml is CI, lint or test configuration, or a plan's copy (ruff.toml): tier 3",
     ]
 
 
 def test_a_path_the_knowledge_graph_says_a_change_reaches_counts_when_it_is_protected():
-    paths = [("evo-agents", "evo_agents/hub/review.py")]
-    plain = tiers.tier_of("fix", paths, PROTECTED, impacted=[("evo-agents", "evo_agents/hub/runs.py")])
+    paths = [("evo-agents", "evo_agents/hub/curator/review.py")]
+    plain = tiers.tier_of("fix", paths, PROTECTED, impacted=[("evo-agents", "evo_agents/hub/runs/core.py")])
     assert plain.tier == 1
     target = ("evo-agents", "evo_agents/hub/tiers.py")
     reached = tiers.tier_of("fix", paths, PROTECTED, impacted=[target])
     assert reached.tier == 2  # before the pull request's diff: at least tier 2, no more
     assert "reaches evo-agents:evo_agents/hub/tiers.py in the knowledge graph" in reached.reasons[-1]
-    broken = tiers.tier_of("fix", paths, PROTECTED, impacted=[target], api={target: ["evo_agents.hub.review.LENSES"]})
-    assert broken.tier == 3 and "evo_agents.hub.review.LENSES" in broken.reasons[-1]
+    broken = tiers.tier_of(
+        "fix", paths, PROTECTED, impacted=[target], api={target: ["evo_agents.hub.curator.review.LENSES"]}
+    )
+    assert broken.tier == 3 and "evo_agents.hub.curator.review.LENSES" in broken.reasons[-1]
 
 
 def test_a_kind_the_tier_rules_do_not_know_is_refused():
@@ -213,8 +217,8 @@ def test_review_lenses_product_proposes_only_through_the_plugins_the_project_ena
         ),
         ("run:41:7", {"kind": "run", "run_id": 41, "seq": 7}),
         (
-            "code:evo-agents:evo_agents/hub/runs.py:12",
-            {"kind": "code", "repo": "evo-agents", "path": "evo_agents/hub/runs.py", "line": 12},
+            "code:evo-agents:evo_agents/hub/runs/core.py:12",
+            {"kind": "code", "repo": "evo-agents", "path": "evo_agents/hub/runs/core.py", "line": 12},
         ),
         ("code:evo-agents:./docs/hub.md", {"kind": "code", "repo": "evo-agents", "path": "docs/hub.md"}),
     ],

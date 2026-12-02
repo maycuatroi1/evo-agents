@@ -1,4 +1,4 @@
-"""The event ``plan.step`` (``evo_agents.hub.plan_step_status``): a step's status of a plan set or changed on the hub,
+"""The event ``plan.step`` (``evo_agents.hub.server.plans.service.step_status``): a step's status of a plan set or changed on the hub,
 whatever wrote it, recorded into hub_events beside the deliveries to plugins.
 
 The checks: steps are matched by how plans name them (id, else order, else position), and only a status the write
@@ -18,7 +18,7 @@ if not pg.DSN:
 
 from sqlalchemy import select
 
-from evo_agents.hub import plan_step_status
+from evo_agents.hub.server.plans.service import step_status as plan_step_status
 from evo_agents.hub.tables import core as tables
 from tests.hub.live import sql
 from tests.hub.test_plan_runs import (  # noqa: F401

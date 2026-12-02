@@ -31,7 +31,7 @@ from pathlib import Path
 
 import pytest
 
-from evo_agents.hub.credentials import HUB_KIND, HUB_TOKEN_ENV, HUB_URL_ENV, KG_RUN, RUN_ACCESS, Lease
+from evo_agents.hub.credentials.core import HUB_KIND, HUB_TOKEN_ENV, HUB_URL_ENV, KG_RUN, RUN_ACCESS, Lease
 from evo_agents.worker import credential_commands, credentials, interactive
 from evo_agents.worker.credentials import MISSING_NOTE, RunCredentials
 from evo_agents.worker.home import WorkerHome

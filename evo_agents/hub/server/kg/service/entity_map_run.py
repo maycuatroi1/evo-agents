@@ -15,11 +15,12 @@ from fastapi import HTTPException
 from sqlalchemy import func
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import curator, runs
+from evo_agents.hub.curator import core as curator
 from evo_agents.hub.kg.runs import entity_map as model
 from evo_agents.hub.kg.runs import entity_map_db as kg_entity_map_db
 from evo_agents.hub.kg.serve.graph import GraphUnavailable, ReadScope
-from evo_agents.hub.memory import AGENT_SINK
+from evo_agents.hub.memory.core import AGENT_SINK
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.kg import (

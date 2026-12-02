@@ -1,5 +1,5 @@
-"""The routes of the plugin host (``evo_agents.hub.plugin_host_service``), which the api asks through
-``evo_agents.hub.plugin_calls.PluginHost``: the host serves them, the api calls them, both write them from here."""
+"""The routes of the plugin host (``evo_agents.hub.plugin.host_service``), which the api asks through
+``evo_agents.hub.plugin.calls.PluginHost``: the host serves them, the api calls them, both write them from here."""
 
 from __future__ import annotations
 

@@ -18,12 +18,12 @@ This page is the design in one place. The details live with the parts they belon
 | the leases of the Curator's runs and its own GitHub App | `docs/credentials.md`, "Which leases a run gets" |
 | the morning brief, `curator_paused`, proposals in the Inbox and on Telegram | `docs/notifications.md` |
 
-The code: `evo_agents/hub/curator.py` (the window, the pacing, the night or period, the caps), `evo_agents/hub/review.py` (lenses and the
-review prompt), `evo_agents/hub/tiers.py` (the tiers), `evo_agents/hub/judge.py` (the Builder's plan, the verdict,
-the merge rule), `evo_agents/hub/diff_signs.py` (the signs of score hacking), `evo_agents/hub/ledger.py` (the ledger
-and outcomes), `evo_agents/hub/replay.py` and `evo_agents/hub/replay_suite.py` (the replays and the suite they run on),
-`evo_agents/hub/history.py` and `evo_agents/hub/excerpts.py` (the history run and what its model reads),
-`evo_agents/hub/history_index.py` (the words of the history for search), `evo_agents/hub/playbook.py` (the playbook),
+The code: `evo_agents/hub/curator/core.py` (the window, the pacing, the night or period, the caps), `evo_agents/hub/curator/review.py` (lenses and the
+review prompt), `evo_agents/hub/tiers.py` (the tiers), `evo_agents/hub/curator/judge.py` (the Builder's plan, the verdict,
+the merge rule), `evo_agents/hub/diff_signs.py` (the signs of score hacking), `evo_agents/hub/curator/ledger.py` (the ledger
+and outcomes), `evo_agents/hub/curator/replay.py` and `evo_agents/hub/curator/suite.py` (the replays and the suite they run on),
+`evo_agents/hub/curator/history.py` and `evo_agents/hub/sessions/excerpts.py` (the history run and what its model reads),
+`evo_agents/hub/sessions/index.py` (the words of the history for search), `evo_agents/hub/curator/playbook.py` (the playbook),
 and their routes and jobs under `evo_agents/hub/server/` (`curator/`, `collect.py`, `proposals.py`, `changes.py`,
 `replays/`, `history.py`, `history/`, `earlier.py`, `playbook/`, `brief.py`, `ledger.py`,
 `outcomes.py`), with `evo_agents/hub/telegram.py`.
@@ -606,7 +606,7 @@ key: passed or not, cost, turns, tool calls and failed ones, the largest context
 with their verdict at the head of the change's pull request (`replay.verdict`). The Judge never reads them. The verdict
 counts the replays of the holdout split whose arm b ran at that head: with at least 6 of them, the replays won when arm
 b passed more tasks than arm a, or as many with a mean cost or a mean number of turns at least 10% lower, each mean
-over the tasks where both arms report it. Those numbers are constants in `evo_agents/hub/replay.py`
+over the tasks where both arms report it. Those numbers are constants in `evo_agents/hub/curator/replay.py`
 (`MIN_HOLDOUT`, `MIN_SAVING`), so a charter that wants a change judged by its replays sets `replay.tasks` to 6 or more.
 A change of a harness alone whose replays won merges as tier 0 (Tiers, above). A change the Judge passed and the hub
 left open goes back to `judged` the moment its replays win, and the next pass of `curator.changes` reads its pull

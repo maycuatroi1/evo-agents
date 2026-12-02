@@ -6,13 +6,13 @@ from __future__ import annotations
 
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import evolve
+from evo_agents.hub.curator import evolve
 from evo_agents.hub.server.base.errors import NotFound
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.evolve.models import CandidateView, EvolveList, EvolveTaskView, EvolveView, FrontItem
 from evo_agents.hub.server.evolve.repository import candidates, evolutions
 from evo_agents.hub.server.forge.service.protection import need_reader
-from evo_agents.hub.server.plans import service as plan_service
+from evo_agents.hub.server.plans.service import core as plan_service
 from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.security import Principal

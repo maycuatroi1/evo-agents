@@ -1,11 +1,11 @@
-"""The night shift's model without Postgres (``evo_agents.hub.curator``): the window, the night a moment belongs to, and
+"""The night shift's model without Postgres (``evo_agents.hub.curator.core``): the window, the night a moment belongs to, and
 what a run's usage says it cost."""
 
 from datetime import date, datetime
 
 import pytest
 
-from evo_agents.hub import curator
+from evo_agents.hub.curator import core as curator
 
 
 @pytest.mark.parametrize(

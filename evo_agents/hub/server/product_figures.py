@@ -24,7 +24,7 @@ from sqlalchemy import func, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub import goals, signals
-from evo_agents.hub.plugin_calls import enabled_in
+from evo_agents.hub.plugin.calls import enabled_in
 from evo_agents.hub.server.goals import service as project_goals
 from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.signals.service import readable

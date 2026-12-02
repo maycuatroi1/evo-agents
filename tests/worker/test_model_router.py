@@ -1,5 +1,5 @@
 """A run's model chosen by its difficulty (plan super-board-parity-2, criterion a6): the shared rules of
-``evo_agents.hub.model_router``, and the worker's side (``evo_agents.worker.model_router``, ``Agent.route_model``,
+``evo_agents.hub.model.router``, and the worker's side (``evo_agents.worker.model_router``, ``Agent.route_model``,
 the reports) against a fake ``claude`` on PATH. None of these needs a database; what the hub does with the policy, the
 claim and the reports is in ``tests/hub/test_model_router.py``.
 """
@@ -18,7 +18,7 @@ import pytest
 
 pytest.importorskip("aiohttp", reason="needs the worker extra, evo-ak[worker]")
 
-from evo_agents.hub import model_router
+from evo_agents.hub.model import router as model_router
 from evo_agents.worker import model_router as worker_router
 from evo_agents.worker.adapter import RunContext
 from evo_agents.worker.runner.agent import Agent

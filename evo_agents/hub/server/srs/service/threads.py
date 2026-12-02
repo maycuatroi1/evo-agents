@@ -37,7 +37,7 @@ from evo_agents.hub.server.srs.repository.store import PLUGIN, DocumentRow
 log = logging.getLogger(__name__)
 
 FOUND, CHANGED = "found", "changed"
-NOTICE = "srs_comment"  # evo_agents.hub.runs.NOTICE_KINDS: a comment reached a thread the member is in
+NOTICE = "srs_comment"  # evo_agents.hub.runs.core.NOTICE_KINDS: a comment reached a thread the member is in
 ASKED = re.compile(rf"(?<![\w@./-])@{BA}\b", re.IGNORECASE)
 NAMED = re.compile(r"(?<![\w@./-])@([A-Za-z0-9][A-Za-z0-9_.-]{0,38})")
 QUOTED_CHARS = 160  # of a passage, in a notice and a task

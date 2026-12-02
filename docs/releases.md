@@ -14,10 +14,10 @@ a member's worker runs the agent, and the hub's GitHub App, never the agent, mer
 
 | Part | Where |
 | --- | --- |
-| the schedule, the check, the cycle | `evo_agents/hub/releases.py`, `evo_agents/hub/server/releases/service/check.py`, `evo_agents/hub/server/releases/service/github.py` |
-| the range, the version rule, the prompts, the refusals | `evo_agents/hub/release_runs.py`, `evo_agents/hub/server/releases/service/claims.py` |
+| the schedule, the check, the cycle | `evo_agents/hub/releases/core.py`, `evo_agents/hub/server/releases/service/check.py`, `evo_agents/hub/server/releases/service/github.py` |
+| the range, the version rule, the prompts, the refusals | `evo_agents/hub/releases/runs.py`, `evo_agents/hub/server/releases/service/claims.py` |
 | landing: pull request, merge, tag; the branches a refused landing left | `evo_agents/hub/server/releases/service/land.py`, `evo_agents/hub/server/releases/service/settle.py` |
-| following the CI, failures, infrastructure, stop causes | `evo_agents/hub/release_ci.py`, `evo_agents/hub/server/releases/service/watch.py`, `evo_agents/hub/server/releases/service/actions.py` |
+| following the CI, failures, infrastructure, stop causes | `evo_agents/hub/releases/ci.py`, `evo_agents/hub/server/releases/service/watch.py`, `evo_agents/hub/server/releases/service/actions.py` |
 | stopping, the owner's decision and its answer | `evo_agents/hub/server/releases/service/cycles.py`, `evo_agents/hub/server/releases/service/answer.py` |
 | the routes and the command line | `evo_agents/hub/server/releases/` (its routes, service, repository and models), `evo_agents/hub/cli/curator/release.py` |
 | the run on the machine | `evo_agents/worker/runner/release.py`, `evo_agents/worker/gitops.py` (`check_push`) |

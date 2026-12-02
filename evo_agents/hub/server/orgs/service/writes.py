@@ -25,7 +25,8 @@ from fastapi import HTTPException
 from sqlalchemy import func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import autonomy_levels, org
+from evo_agents.hub import org
+from evo_agents.hub.autonomy import levels as autonomy_levels
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.base.revisions import at_revision
 from evo_agents.hub.server.orgs.models.chart import CeilingSet, CeilingWritten, SeatAdd, SeatEdit, UnitCreate, UnitEdit

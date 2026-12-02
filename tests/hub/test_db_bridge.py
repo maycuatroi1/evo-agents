@@ -32,7 +32,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 from sqlalchemy.schema import DropTable
 
 from evo_agents.hub import jobs
-from evo_agents.hub.config import HubConfig
+from evo_agents.hub.config.core import HubConfig
 from evo_agents.hub.db import driver, make_engine, open_pool
 from evo_agents.hub.jobs import JobQueue
 from evo_agents.hub.migrate import migrate

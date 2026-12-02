@@ -1,7 +1,7 @@
 """The hold of a merge check that its own machinery failed (``evo_agents.hub.server.merge.service.holds``), against Postgres and
 the fake GitHub of ``tests.hub.fake_github``, on the world of ``tests.hub.test_github_merge_check``.
 
-A verdict that fails for a reason of the hub (``evo_agents.hub.merge_infra``) leaves the check judging and the plan
+A verdict that fails for a reason of the hub (``evo_agents.hub.merge.infra``) leaves the check judging and the plan
 run's wait open, and opens a thread in the project's triage chat whose agent is asked for the run's owner; the agent
 judges the check again, whose verdict answers the wait, or hands the failure back. Judge runs that end without a verdict
 are held as well, and a hold nobody ends is judged again by the hub. A failure of the pull request, and one while the
@@ -21,7 +21,8 @@ if not pg.DSN:
 
 from sqlalchemy import select, update
 
-from evo_agents.hub import judge, merge_infra
+from evo_agents.hub.curator import judge
+from evo_agents.hub.merge import infra as merge_infra
 from evo_agents.hub.server.merge.service import holds as merge_holds
 from evo_agents.hub.tables import core as tables
 from tests.hub.live import sql

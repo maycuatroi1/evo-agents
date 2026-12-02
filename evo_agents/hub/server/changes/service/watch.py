@@ -11,7 +11,7 @@ from datetime import datetime, timedelta
 from sqlalchemy import func
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import judge
+from evo_agents.hub.curator import judge
 from evo_agents.hub.server.changes.repository import watch as store
 from evo_agents.hub.server.changes.repository.views import change_of_plan
 from evo_agents.hub.server.changes.service.moves import set_change

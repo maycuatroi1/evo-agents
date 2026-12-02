@@ -26,7 +26,7 @@ from functools import cache
 from fastapi import HTTPException
 from starlette.requests import HTTPConnection
 
-from evo_agents.hub.plugin_calls import effective_grant
+from evo_agents.hub.plugin.calls import effective_grant
 from evo_agents.hub.server.plugins.models.bridge import PLUGIN_HEADER, PLUGIN_PATTERN, PLUGIN_ROUTES
 from evo_agents.hub.server.plugins.repository.enabled import enabled_named
 

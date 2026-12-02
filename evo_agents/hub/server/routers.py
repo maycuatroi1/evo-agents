@@ -164,8 +164,8 @@ def run_reads() -> Routers:
         proposals.router,
         proposals.worker_router,
         proposal_reads.router,  # reading findings and proposals, and answering one
-        releases.router,  # the daily release of a project (evo_agents.hub.releases)
-        release_claims.worker_router,  # the branch a release run pushed (evo_agents.hub.release_runs)
+        releases.router,  # the daily release of a project (evo_agents.hub.releases.core)
+        release_claims.worker_router,  # the branch a release run pushed (evo_agents.hub.releases.runs)
         outputs.router,  # the outputs of runs (evo_agents.hub.outputs) and a project's switch of tool images
         outputs.worker_router,
         outputs.content_router,  # their bytes

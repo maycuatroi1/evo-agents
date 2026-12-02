@@ -1,4 +1,4 @@
-"""The run and worker model of evo_agents.hub.runs, without Postgres or a server.
+"""The run and worker model of evo_agents.hub.runs.core, without Postgres or a server.
 
 The checks step 2 of the worker-fleet plan names: every move between run states outside TRANSITIONS is refused,
 whoever asks; ready_steps is right on a fixture plan with a blocked step, steps whose dependencies are not done and
@@ -19,11 +19,11 @@ from pathlib import Path
 import pytest
 
 from evo_agents.harness import load_schema, load_yaml
-from evo_agents.hub import run_prompts, runs
-from evo_agents.hub.autonomy_card import DECISION_CATEGORIES, DECISION_CATEGORY_TEXT, PROMPTED_DECISION_CATEGORIES
-from evo_agents.hub.plans import step_key
-from evo_agents.hub.run_prompts import OUTPUTS_RULE, build_plan_prompt, build_prompt
-from evo_agents.hub.runs import (
+from evo_agents.hub.autonomy.card import DECISION_CATEGORIES, DECISION_CATEGORY_TEXT, PROMPTED_DECISION_CATEGORIES
+from evo_agents.hub.plans.core import step_key
+from evo_agents.hub.runs import core as runs
+from evo_agents.hub.runs import prompts as run_prompts
+from evo_agents.hub.runs.core import (
     ACTIVE_STATES,
     ACTORS,
     CLOCK_STATES,
@@ -44,6 +44,7 @@ from evo_agents.hub.runs import (
     unready_reason,
     worker_status,
 )
+from evo_agents.hub.runs.prompts import OUTPUTS_RULE, build_plan_prompt, build_prompt
 from evo_agents.schema import errors, validate
 
 FIXTURE = Path(__file__).parent / "fixtures" / "runs" / "ready-steps.yaml"
@@ -899,7 +900,7 @@ def test_a_plan_run_step_session_prompt_stays_within_32_kib_whatever_the_plan_ho
 
 
 def test_a_task_dispatch_budget_is_what_is_left_of_the_cap_and_a_spent_cap_refuses_it():
-    from evo_agents.hub import task_runs
+    from evo_agents.hub.tasks import runs as task_runs
 
     assert task_runs.run_budget(1.234567) == {"max_usd": 1.2346}  # no time cap
     assert task_runs.run_budget(-2) == {"max_usd": 0.0}
@@ -919,7 +920,7 @@ def test_a_task_dispatch_budget_is_what_is_left_of_the_cap_and_a_spent_cap_refus
 
 
 def test_a_task_dispatch_prompt_names_the_branch_and_repos_and_cuts_the_task_to_32_kib():
-    from evo_agents.hub import task_runs
+    from evo_agents.hub.tasks import runs as task_runs
 
     agent = {"handle": "triager", "name": "Triager", "project": "demo", "description": "Fixes flaky tests."}
     repos = [{"repo": "app", "branch": "task/7"}, {"repo": "docs", "branch": "task/7"}]

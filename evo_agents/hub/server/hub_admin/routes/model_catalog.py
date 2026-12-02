@@ -1,4 +1,4 @@
-"""The catalog of model providers (``evo_agents.hub.model_catalog``).
+"""The catalog of model providers (``evo_agents.hub.model.catalog``).
 
 - GET /v1/model-catalog, for anyone signed in: the version, commit and licence of OmniRoute the catalog was generated
   from, the groups in the order the page shows them, and every provider, optionally only those of one ``group``. The
@@ -14,7 +14,7 @@ from typing import Literal
 from fastapi import APIRouter, Query, Request, Response
 from pydantic import BaseModel, Field
 
-from evo_agents.hub import model_catalog
+from evo_agents.hub.model import catalog as model_catalog
 from evo_agents.hub.server.errors import ErrorBody
 from evo_agents.hub.server.security import CurrentUser
 

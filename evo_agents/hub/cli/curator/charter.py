@@ -18,9 +18,9 @@ from evo_agents.clikit import Arg, Group, Result, Table, Text, Views, returns_ar
 from evo_agents.hub.cli.base import PROJECT, HubCommand, HubContext, when
 from evo_agents.hub.cli.curator.resources import CHARTER, REVISION_KEYS, Charters
 from evo_agents.hub.client import HubError
-from evo_agents.hub.curator import CHARTER_META, money, period_budget
-from evo_agents.hub.history import budget_usd as history_budget
-from evo_agents.hub.replay import DEFAULT_TASKS
+from evo_agents.hub.curator.core import CHARTER_META, money, period_budget
+from evo_agents.hub.curator.history import budget_usd as history_budget
+from evo_agents.hub.curator.replay import DEFAULT_TASKS
 
 ON_DUTY = "the pool of the default agent"  # where the night shift's runs go: the hub places them
 

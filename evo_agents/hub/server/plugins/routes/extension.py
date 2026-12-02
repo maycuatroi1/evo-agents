@@ -33,7 +33,7 @@ import logging
 
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request, Response
 
-from evo_agents.hub.plugin_calls import CoreRegistry, core_registry, load
+from evo_agents.hub.plugin.calls import CoreRegistry, core_registry, load
 from evo_agents.hub.server.plugins.models.extension import METHODS, MOUNT, PluginName, ProjectName, RouteName
 from evo_agents.hub.server.plugins.service import extension as service
 from evo_agents.hub.server.plugins.service.extension import Sent, check_enabled, mount_of, stray_hooks

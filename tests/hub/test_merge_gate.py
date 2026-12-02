@@ -28,7 +28,9 @@ if not pg.DSN:
 from fastapi.testclient import TestClient
 from sqlalchemy import select, update
 
-from evo_agents.hub import judge, merge_gate, runs
+from evo_agents.hub.curator import judge
+from evo_agents.hub.merge import gate as merge_gate
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.app import create_app
 from evo_agents.hub.server.credentials.models.sealing import KEY_BYTES
 from evo_agents.hub.server.merge.models.gate import OPEN_RETRY

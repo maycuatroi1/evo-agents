@@ -1,5 +1,5 @@
 """``evo-agents worker playbook add|helpful|harmful|retire``: the deltas of the Curator's playbook of a project
-(``evo_agents.hub.playbook``), which the agent of a review run writes; the playbook is never written anew.
+(``evo_agents.hub.curator.playbook``), which the agent of a review run writes; the playbook is never written anew.
 
 - ``add --text TEXT --evidence SPEC [--evidence SPEC ...] [--lens LENS] [--until-proposal N]``: a new entry, a lesson
   the playbook lacks, with its evidence (as ``worker finding`` takes it), for one lens or, without ``--lens``, every
@@ -20,9 +20,9 @@ from __future__ import annotations
 import sys
 
 from evo_agents.clikit import Arg, Group, Result, Text
-from evo_agents.hub import playbook
 from evo_agents.hub.api import WorkerRun
-from evo_agents.hub.review import LENSES
+from evo_agents.hub.curator import playbook
+from evo_agents.hub.curator.review import LENSES
 from evo_agents.worker.agent_input import evidence_items
 from evo_agents.worker.cli.base import EXIT_FAILED, AgentCommand, AgentRunContext
 

@@ -1,5 +1,5 @@
 """The routes of a project's daily release: its schedule, pausing it, checking now, and where it stands
-(``evo_agents.hub.releases`` describes the model, ``evo_agents.hub.server.releases.service.check`` the check and its job).
+(``evo_agents.hub.releases.core`` describes the model, ``evo_agents.hub.server.releases.service.check`` the check and its job).
 
 GET /v1/projects/{p}/releases (reader) says where the release stands: the schedule, or null before an admin sets one;
 whether it is paused; the moment of its next check; the latest checks, newest first, with the last one apart; and the

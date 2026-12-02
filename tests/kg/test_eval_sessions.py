@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 from evo_agents.cli import main
-from evo_agents.hub.memory_places import slug
+from evo_agents.hub.memory.places import slug
 from evo_agents.kg import eval_sessions as ks
 from evo_agents.kg import evaluate as ev
 from evo_agents.kg.project import load_project_at

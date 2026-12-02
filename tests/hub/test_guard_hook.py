@@ -1,4 +1,4 @@
-"""The evo-hub plugin's guard of private names in a member's session (``evo_agents.hub.guard_hook``): a Bash command
+"""The evo-hub plugin's guard of private names in a member's session (``evo_agents.hub.guard.hook``): a Bash command
 that commits, pushes or writes with gh to a guarded repo is denied when its text, a file it names or what it pushes
 holds a name; anything else, and anything bound elsewhere, runs. The names are fictional (northwind, lumen).
 """
@@ -13,8 +13,8 @@ import subprocess
 
 import pytest
 
-from evo_agents.hub import guard_hook
 from evo_agents.hub.cli.hook import PRE_TOOL_USE
+from evo_agents.hub.guard import hook as guard_hook
 from evo_agents.private_names import Policy, entries
 
 POLICY = Policy(terms=entries("Northwind") + entries("lumen ops"), targets=["github.com/acme/public"])

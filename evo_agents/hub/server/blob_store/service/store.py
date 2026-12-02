@@ -16,7 +16,7 @@ from pathlib import Path
 from fastapi import Request
 from fastapi.responses import JSONResponse
 
-from evo_agents.hub.blobs import BlobStore, Upload, blob_key
+from evo_agents.hub.blobs.core import BlobStore, Upload, blob_key
 from evo_agents.hub.server.blob_store.models.uploads import Committed, OverLimit, UploadItem, Uploads
 from evo_agents.hub.server.blob_store.service import uploads as service
 from evo_agents.hub.server.errors import error_response

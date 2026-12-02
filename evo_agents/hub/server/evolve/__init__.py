@@ -1,6 +1,6 @@
 """The evolutions of the Curator on the hub: an owner starts an evolution and reads it, and the worker of its run
 reads its inputs and posts its baseline arms, its candidates and its end (``service.runs`` holds its tasks and its run,
-``service.report`` its end, ``evo_agents.hub.evolve`` the model).
+``service.report`` its end, ``evo_agents.hub.curator.evolve`` the model).
 
 A member with the writer role starts an evolution (POST /v1/projects/{project}/curator/evolve) when the charter's
 ``evolve.enabled``: of target git, harness files of a repo that ``evolve.evolvable_paths`` names; of target

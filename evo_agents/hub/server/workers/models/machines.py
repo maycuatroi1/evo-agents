@@ -56,7 +56,7 @@ class MachineDisk(BaseModel):
     )
     engine_gb: float | None = Field(None, description="what the container engine (Docker) keeps on its disk")
     engine_unused_gb: float | None = Field(None, description="of that, what no container uses: what a prune can free")
-    band: str | None = Field(None, description="ok or low (ops_events.disk_band); low: the hub gives its worker no run")
+    band: str | None = Field(None, description="ok or low (machines.disk_band); low: the hub gives its worker no run")
 
 
 class Machine(BaseModel):

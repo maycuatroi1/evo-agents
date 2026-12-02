@@ -51,7 +51,8 @@ import logging
 
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import chats, features, runs, triage_rules
+from evo_agents.hub import chats, features, triage_rules
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.chats.models.runs import Hand
 from evo_agents.hub.server.chats.repository.store import insert_mentions
 from evo_agents.hub.server.chats.service.messages import resolve_mentions

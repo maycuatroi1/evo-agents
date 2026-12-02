@@ -1,5 +1,5 @@
 """The hold of a merge check (``merge_check``) whose verdict failed for a reason of the hub's own machinery
-(``evo_agents.hub.merge_infra``), and the thread of the project's triage that ends it.
+(``evo_agents.hub.merge.infra``), and the thread of the project's triage that ends it.
 
 Where the check would fail (a verdict that failed, or the last of ``judge.JUDGE_ATTEMPTS`` judge runs that ended
 without one), ``hold`` keeps it judging instead, and the plan run's wait open: the run stays parked, holding no worker,
@@ -39,7 +39,9 @@ from typing import Any
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import chats, findings, merge_infra, runs
+from evo_agents.hub import chats, findings
+from evo_agents.hub.merge import infra as merge_infra
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.chats.service import agents as chat_agents
 from evo_agents.hub.server.chats.service.runs import agent_access, chat_run, hub_reply, post_agent
 from evo_agents.hub.server.merge.models.holds import (

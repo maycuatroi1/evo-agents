@@ -10,7 +10,8 @@ from sqlalchemy import exists, func, insert, or_, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import blob_gc, output_prune, outputs
+from evo_agents.hub import output_prune, outputs
+from evo_agents.hub.blobs import gc as blob_gc
 from evo_agents.hub.db import one_of
 from evo_agents.hub.tables import core as tables
 

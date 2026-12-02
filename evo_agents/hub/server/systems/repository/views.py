@@ -8,7 +8,7 @@ from datetime import datetime
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import system_context
+from evo_agents.hub.system import context as system_context
 from evo_agents.hub.tables import core as tables
 
 

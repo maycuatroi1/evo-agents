@@ -11,7 +11,8 @@ import dataclasses
 import re
 from datetime import UTC, datetime
 
-from evo_agents.hub import digest, outputs
+from evo_agents.hub import outputs
+from evo_agents.hub.sessions import digest
 from evo_agents.worker.adapter import AgentEvent, ToolImage
 from evo_agents.worker.runtimes.common import (
     first_request,
@@ -368,7 +369,7 @@ def _events_of(message) -> list[AgentEvent]:
         return events
     if isinstance(message, sdk.ResultMessage):
         # Each model's tokens and cost so far in the session (modelUsage) and the session's id: the hub's ledger of
-        # what the run spent by model, and its share of a session it went on in (evo_agents.hub.run_spend).
+        # what the run spent by model, and its share of a session it went on in (evo_agents.hub.runs.spend).
         models = getattr(message, "model_usage", None) or None
         extra = {"numTurns": message.num_turns, "durationMs": message.duration_ms, "models": models}
         extra["session_id"] = message.session_id or None

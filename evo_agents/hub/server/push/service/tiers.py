@@ -35,8 +35,9 @@ from datetime import datetime, timedelta
 
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import curator, runs
-from evo_agents.hub.config import DEFAULT_WEB_TIME_ZONE
+from evo_agents.hub.config.core import DEFAULT_WEB_TIME_ZONE
+from evo_agents.hub.curator import core as curator
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.push import repository
 from evo_agents.hub.server.push.models import (
     DEFAULT_INTERRUPTS,

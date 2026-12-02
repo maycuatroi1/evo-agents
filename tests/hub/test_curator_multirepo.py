@@ -5,7 +5,7 @@ consumes."""
 
 import pytest
 
-from evo_agents.hub import judge
+from evo_agents.hub.curator import judge
 from tests.hub import pg
 
 if pg.DSN:  # the world of the Curator's changes, on Postgres alone

@@ -32,7 +32,7 @@ from sqlalchemy import select, update
 
 from evo_agents.hub.cli import base
 from evo_agents.hub.cli.memory import MemoryRestore
-from evo_agents.hub.runs import MAX_PROMPT_BYTES
+from evo_agents.hub.runs.core import MAX_PROMPT_BYTES
 from evo_agents.hub.server.changes.service.tiers import GraphView
 from evo_agents.hub.server.memories.service import upkeep as memory_upkeep
 from evo_agents.hub.server.runs.repository import audience as run_audience

@@ -31,8 +31,8 @@ from typing import Annotated
 
 from fastapi import APIRouter, Header, Query, Request
 
-from evo_agents.hub import runs
-from evo_agents.hub.plans import PLAN_ID
+from evo_agents.hub.plans.core import PLAN_ID
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.base.models import ProjectName
 from evo_agents.hub.server.errors import ErrorBody
 from evo_agents.hub.server.plans import models as plan_models

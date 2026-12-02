@@ -17,7 +17,7 @@ import contextlib
 import json
 from typing import TYPE_CHECKING
 
-from evo_agents.hub import runs
+from evo_agents.hub.runs import core as runs
 from evo_agents.worker import figures, run_kinds
 from evo_agents.worker.runner import access, verify
 from evo_agents.worker.runner.common import log

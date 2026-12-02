@@ -36,8 +36,8 @@ from evo_agents.clikit import Arg, Group, Result, Table, Text, UsageError, retur
 from evo_agents.hub.accounts import MAX_PRIORITY, MAX_WEIGHT
 from evo_agents.hub.cli.base import PROJECT, PROJECT_HELP, HubCommand, HubContext, HubRoutes, ProjectResource, when
 from evo_agents.hub.cli.secret.values import Refused, check_name, check_value, expires_at, read_value
-from evo_agents.hub.credentials import env_name_refusal
-from evo_agents.hub.curator import money
+from evo_agents.hub.credentials.core import env_name_refusal
+from evo_agents.hub.curator.core import money
 
 # The keys of an account of an agent in --json (the contract, `evo-agents hub contract print`).
 ACCOUNT_KEYS = (

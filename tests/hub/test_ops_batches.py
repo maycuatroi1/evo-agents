@@ -1,4 +1,4 @@
-"""The queue of a project's operations events (plan hub-steward, criterion a7; ``evo_agents.hub.ops_queue``): the
+"""The queue of a project's operations events (plan hub-steward, criterion a7; ``evo_agents.hub.server.ops.repository.batches``): the
 events of a project whose default system turns ``ops`` on, and that no rule of tier 0 handled, gather by cause key into
 batches; a batch closes after ``debounce_minutes`` or at ``max_items``; an item tier 0 handled leaves its batch; a batch
 left with no item closes empty, with no run.
@@ -15,7 +15,8 @@ if not pg.DSN:
 
 from sqlalchemy import func, insert, select, update
 
-from evo_agents.hub import hub_events, ops_queue
+from evo_agents.hub import hub_events
+from evo_agents.hub.server.ops.repository import batches as ops_queue
 from evo_agents.hub.server.ops.service.queue import ops_pass
 from evo_agents.hub.server.runs.service.dispatch import insert_run
 from evo_agents.hub.tables import core as tables

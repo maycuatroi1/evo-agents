@@ -12,7 +12,7 @@ import dataclasses
 import pytest
 
 from evo_agents.harness import load_yaml
-from evo_agents.hub import run_prompts
+from evo_agents.hub.runs import prompts as run_prompts
 from evo_agents.worker import wait_guard
 from evo_agents.worker.wait_guard import WaitGuard, waiting
 

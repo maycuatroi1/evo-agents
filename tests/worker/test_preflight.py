@@ -38,8 +38,9 @@ import pytest
 
 pytest.importorskip("aiohttp", reason="the daemon needs the worker extra, evo-ak[worker]")
 
-from evo_agents.hub import author, runs
-from evo_agents.hub.judge import programs
+from evo_agents.hub import author
+from evo_agents.hub.curator.judge import programs
+from evo_agents.hub.runs import core as runs
 from evo_agents.worker import preflight
 from evo_agents.worker.runner import access, parallel
 from evo_agents.worker.runner.author import AuthorRun

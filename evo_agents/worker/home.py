@@ -57,9 +57,9 @@ REVOKED_EXIT_VARIABLE = "EVO_WORKER_REVOKED_EXIT"
 # A daemon that updated its install to the tag nightly, or found it updated by another daemon of the same install, exits
 # with this status (EX_TEMPFAIL of sysexits.h): neither 0 nor EXIT_REVOKED, so launchd and systemd start the new one.
 EXIT_UPDATED = 75
-DISK_RESERVE_GB = 20.0  # WorkerConfig.disk_reserve_gb by default, the hub's own reserve (ops_events.DISK_LOW_GB)
+DISK_RESERVE_GB = 20.0  # WorkerConfig.disk_reserve_gb by default, the hub's own reserve (machines.DISK_LOW_GB)
 # the headroom over the reserve the cleanup makes room up to when WorkerConfig.disk_headroom_gb says none: the larger
-# of these gigabytes and this share of the reserve (``disk_headroom``), as the hub's band (ops_events.disk_headroom)
+# of these gigabytes and this share of the reserve (``disk_headroom``), as the hub's band (machines.disk_headroom)
 DISK_HEADROOM_GB = 5.0
 DISK_HEADROOM_SHARE = 0.25
 

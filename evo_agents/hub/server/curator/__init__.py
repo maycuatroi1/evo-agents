@@ -1,5 +1,5 @@
 """The night shift on the hub: a project's charter, its schedules, pausing them, the job that queues their runs, and
-the threads in which the Curator's proposals are answered. ``evo_agents.hub.curator`` holds the model: the window,
+the threads in which the Curator's proposals are answered. ``evo_agents.hub.curator.core`` holds the model: the window,
 the night, the caps and how a run's cost is read.
 
 GET /v1/projects/{p}/curator/charter (reader) shows the project's charter at its newest revision, or at ``?revision``;
@@ -41,7 +41,7 @@ history run once its review run was queued (``evo_agents.hub.server.history``), 
 else the judge run of a change of the Curator that waits for one, else the Builder of a change the Curator planned
 (``evo_agents.hub.server.changes``), else the replay run of a change that waits for one
 (``evo_agents.hub.server.replays``), else, inside the window, a plan run of the charter's night_plans, as
-``evo_agents.hub.curator`` says, audited as curator.dispatch with the owner as actor and no token, else, when no plan
+``evo_agents.hub.curator.core`` says, audited as curator.dispatch with the owner as actor and no token, else, when no plan
 of night_plans has work, the probe run of a probe and a model the week has not measured, within the charter's
 probes.budget_usd (``evo_agents.hub.server.probes.service.runs``). GET .../curator also names the last review run of the
 project, with how many findings and proposals it wrote, and its last morning brief (``evo_agents.hub.server.brief``).

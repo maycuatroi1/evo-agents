@@ -19,7 +19,7 @@ import asyncio
 import logging
 from typing import TYPE_CHECKING
 
-from evo_agents.hub import runs
+from evo_agents.hub.runs import core as runs
 from evo_agents.plugins.runtimes import AcpRuntime
 from evo_agents.worker import guard
 from evo_agents.worker.runtimes.acp import adapter_class

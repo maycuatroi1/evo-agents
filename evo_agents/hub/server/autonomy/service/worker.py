@@ -8,8 +8,8 @@ from datetime import UTC, datetime
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from evo_agents.hub import approval_heads
-from evo_agents.hub.autonomy_card import CLASS_CATEGORIES
-from evo_agents.hub.autonomy_levels import ACTING, ASK, NOTIFY
+from evo_agents.hub.autonomy.card import CLASS_CATEGORIES
+from evo_agents.hub.autonomy.levels import ACTING, ASK, NOTIFY
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.autonomy.models.worker import BACKUP_FRESH, SKEW, AutonomyActIn, AutonomyActOut, BackupIn
 from evo_agents.hub.server.autonomy.repository import worker as store

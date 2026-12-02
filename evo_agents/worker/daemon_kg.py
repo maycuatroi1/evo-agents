@@ -15,8 +15,8 @@ import logging
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from evo_agents.hub import runs
 from evo_agents.hub.client import Hub
+from evo_agents.hub.runs import core as runs
 from evo_agents.worker import kg_sync
 
 if TYPE_CHECKING:

@@ -69,12 +69,12 @@ removes the file for an empty digest. Its environment names the file in `EVO_GUA
 
 A run in a container of an environment gets neither the hooks nor the shim: its git and PATH are the image's.
 
-**Member** (`evo_agents/hub/guard_hook.py`). SessionStart keeps the policy in `~/.evo/hub/guard-policy.json` (a hub
+**Member** (`evo_agents/hub/guard/hook.py`). SessionStart keeps the policy in `~/.evo/hub/guard-policy.json` (a hub
 without the plugin answers 404 and the file goes). The PreToolUse hook of Bash (`evo-agents hub hook pre-tool-use`)
 denies a command that commits, pushes or writes with `gh` to a guarded repo when its text, a file it names for a
 message or body, or the commits a push sends hold a name. The reason shows each name as the session wrote it.
 
-**Hub** (`evo_agents/hub/guard.py`). A pull request the hub opens on a guarded repo (a chat or task run's draft, a
+**Hub** (`evo_agents/hub/guard/core.py`). A pull request the hub opens on a guarded repo (a chat or task run's draft, a
 Curator change, a release) has each name in its title and body replaced with `[private]`; the log counts them.
 
 ## What it does not cover

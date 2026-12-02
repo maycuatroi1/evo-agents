@@ -48,7 +48,7 @@ kind in ``answered_via`` (schema 0259), which every view shows: null for an answ
 option are a free answer, and the web and ``evo-agents hub decision show`` say so with the channel they came through.
 
 A credential request (a decision of category credential that carries ``credential_request``,
-``evo_agents.hub.credential_requests``) is asked of the run's owner whoever the run's principal reports to, and takes
+``evo_agents.hub.credentials.requests``) is asked of the run's owner whoever the run's principal reports to, and takes
 the hub's options. Its answer may carry the value of the variable it asks for (``AnswerIn.secret``):
 ``credential_answers`` keeps it as the owner's secret of kind env for the run's project and lets the run run as them
 when the option says so, for the run's owner, before a parked run is resumed, so the run that resumes it is

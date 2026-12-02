@@ -29,9 +29,9 @@ from datetime import UTC, datetime, timedelta
 
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub.credentials import Lease
+from evo_agents.hub.credentials.core import Lease
 from evo_agents.hub.gateway_runs import GATEWAY, PICK_PREFIX, ROUTE, RUNTIME_FORMATS
-from evo_agents.hub.model_router import routed_model
+from evo_agents.hub.model.router import routed_model
 from evo_agents.hub.server.credentials.models.sealing import Sealed, Sealer, Unsealable, lease_aad
 from evo_agents.hub.server.gateway.client.omniroute import GatewayClient, GatewayError, GatewayOff
 from evo_agents.hub.server.gateway.models.accounts import Asker

@@ -31,7 +31,7 @@ from evo_agents.hub.handoff import (
     routing_line,
 )
 from evo_agents.hub.mirror import read_plan
-from evo_agents.hub.plans import PlanProblem, step_key
+from evo_agents.hub.plans.core import PlanProblem, step_key
 from evo_agents.kg.serve import DATA_META
 from tests.hub import live
 from tests.hub.contract_keys import assert_json_keys

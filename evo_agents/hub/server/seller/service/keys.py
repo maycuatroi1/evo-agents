@@ -34,7 +34,7 @@ import base64
 from fastapi import HTTPException
 
 from evo_agents.hub import payments
-from evo_agents.hub.config import HubConfig
+from evo_agents.hub.config.core import HubConfig
 from evo_agents.hub.server.seller.models.seller import NOT_SELLING, SellerInfo
 from evo_agents.plugins import license as lic
 from evo_agents.plugins.signing import key_id

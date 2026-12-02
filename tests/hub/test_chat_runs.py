@@ -30,7 +30,9 @@ if not pg.DSN:
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select, update
 
-from evo_agents.hub import autonomy_card, chat_runs, chats, runs
+from evo_agents.hub import chat_runs, chats
+from evo_agents.hub.autonomy import card as autonomy_card
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.app import create_app
 from evo_agents.hub.tables import core as tables
 from tests.hub import live

@@ -7,7 +7,7 @@ import json
 from evo_agents.clikit import Arg, Result, Table, Text, Views, returns_object
 from evo_agents.hub.cli.base import PROJECT, HubCommand, HubContext, when
 from evo_agents.hub.cli.curator.resources import Figures, Findings
-from evo_agents.hub.review import LENSES
+from evo_agents.hub.curator.review import LENSES
 
 
 class CuratorFindings(HubCommand):

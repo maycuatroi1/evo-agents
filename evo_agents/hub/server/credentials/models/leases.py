@@ -8,7 +8,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 
-from evo_agents.hub.credentials import (
+from evo_agents.hub.credentials.core import (
     GITHUB_TOKEN_REFRESH_SECONDS,
     HUB_KIND,
     HUB_TOKEN_ENV,
@@ -29,7 +29,7 @@ RELEASE_OFF_GITHUB = "a release run gets no git secret: it pushes to GitHub alon
 
 
 class CredentialLease(BaseModel):
-    """One credential a run holds, as ``evo_agents.hub.credentials.Lease`` reads it."""
+    """One credential a run holds, as ``evo_agents.hub.credentials.core.Lease`` reads it."""
 
     id: int = Field(description="the lease; the same id when it is asked for again")
     kind: Literal[LEASED_KINDS] = Field(description="env: a variable of the agent; git: what git's helper answers")  # pyright: ignore[reportInvalidTypeForm]

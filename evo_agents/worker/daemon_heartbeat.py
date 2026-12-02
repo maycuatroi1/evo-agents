@@ -17,7 +17,7 @@ from collections.abc import Mapping, Sequence
 from typing import TYPE_CHECKING
 
 from evo_agents import __version__
-from evo_agents.hub import runs
+from evo_agents.hub.runs import core as runs
 from evo_agents.worker.hubapi import Backoff, Outdated, Refused, Unreachable
 from evo_agents.worker.run import KINDS, Run
 

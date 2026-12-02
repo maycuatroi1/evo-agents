@@ -10,8 +10,12 @@ from fastapi import HTTPException, Request
 from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import guard, plugin_calls, plugin_events, profiles, runs, task_runs, webhook_events
-from evo_agents.hub.credentials import github_repo
+from evo_agents.hub import profiles, webhook_events
+from evo_agents.hub.credentials.core import github_repo
+from evo_agents.hub.guard import core as guard
+from evo_agents.hub.plugin import calls as plugin_calls
+from evo_agents.hub.plugin import events as plugin_events
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.agents.service.agent_types import contributed, enabled_type, type_left, type_spend
 from evo_agents.hub.server.autonomy.service import runs as run_autonomy
@@ -39,6 +43,7 @@ from evo_agents.hub.server.runs.service.claims import worker_of
 from evo_agents.hub.server.runs.service.dispatch import insert_run
 from evo_agents.hub.server.runs.service.state import notify_queued, write_event
 from evo_agents.hub.server.security import holds
+from evo_agents.hub.tasks import runs as task_runs
 
 log = logging.getLogger("evo_agents.hub.server.runs.routes.task_dispatch")
 

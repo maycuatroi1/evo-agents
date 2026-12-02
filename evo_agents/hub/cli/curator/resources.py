@@ -18,7 +18,7 @@ from urllib.parse import urlencode
 
 from evo_agents.clikit.json_output import returns_object
 from evo_agents.hub.cli.base import ProjectResource
-from evo_agents.hub.curator import CHARTER_META
+from evo_agents.hub.curator.core import CHARTER_META
 
 CHARTER_BODY_KEYS = (
     "goals",

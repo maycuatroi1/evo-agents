@@ -32,7 +32,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
-from evo_agents.hub.blobs import BlobStoreUnavailable
+from evo_agents.hub.blobs.core import BlobStoreUnavailable
 from evo_agents.hub.server.autonomy.service import guards as route_autonomy
 from evo_agents.hub.server.base.models import PROJECT_NAME, Login, ProjectName
 from evo_agents.hub.server.errors import ErrorBody

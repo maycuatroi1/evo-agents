@@ -14,7 +14,7 @@ import random
 import pytest
 
 from evo_agents.hub.mirror import plan_text, read_plan
-from evo_agents.hub.plan_diff import MAX_CONTEXT, diff_lines, plan_diff
+from evo_agents.hub.plans.diff import MAX_CONTEXT, diff_lines, plan_diff
 from tests.hub import live
 from tests.hub.test_plans import COMPLETED, PROJECT, counts, draft, needs_pg, plan_url, put, setup_project
 
@@ -325,7 +325,7 @@ def test_closing_the_last_step_completes_the_plan(client, github, hub_db):
 
 @needs_pg
 def test_opening_a_step_reactivates_a_completed_plan(client, github, hub_db):
-    from evo_agents.hub.plan_writes import reopen_plan
+    from evo_agents.hub.plans.writes import reopen_plan
 
     hubs = setup_project(client, github)
     alice = hubs["alice"]

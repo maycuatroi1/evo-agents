@@ -24,7 +24,8 @@ if not pg.DSN:
 import psycopg
 from sqlalchemy import func, select, update
 
-from evo_agents.hub import curator, jobs
+from evo_agents.hub import jobs
+from evo_agents.hub.curator import core as curator
 from evo_agents.hub.server.app import create_app
 from evo_agents.hub.server.curator.repository.night_cost import night_figures
 from evo_agents.hub.server.curator.service.shift import fire_schedules

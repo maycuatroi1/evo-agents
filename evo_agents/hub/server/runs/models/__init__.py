@@ -6,7 +6,7 @@ this module names the ones its importers use."""
 
 from pydantic import BaseModel, Field, create_model
 
-from evo_agents.hub import runs
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.runs.models.browser import BrowserInstallRequest
 from evo_agents.hub.server.runs.models.dispatch import (
     AccessChange,

@@ -29,7 +29,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime
 from typing import Protocol
 
-from evo_agents.hub.srs_backlog import Group
+from evo_agents.hub.srs.backlog import Group
 
 ENGINES = ("rules/1", "rules/2")  # loop_items.engine of the core work items, oldest first
 RULES_1, RULES_2 = ENGINES

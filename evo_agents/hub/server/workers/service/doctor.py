@@ -26,8 +26,8 @@ from datetime import datetime
 
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import runs
 from evo_agents.hub.redact import redact
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.base.errors import Forbidden
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.notifications.service.notifier import NOTIFIER

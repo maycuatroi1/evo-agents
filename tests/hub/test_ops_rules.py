@@ -16,7 +16,8 @@ if not pg.DSN:
 
 from sqlalchemy import delete, func, insert, select, update
 
-from evo_agents.hub import hub_events, runs, triage_rules
+from evo_agents.hub import hub_events, triage_rules
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.ops.models.rules import ORCHESTRATOR, REDELIVER, healthy
 from evo_agents.hub.tables import core as tables
 from tests.hub.account_pool_setup import TOKEN_VAR

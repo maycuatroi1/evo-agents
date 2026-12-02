@@ -57,9 +57,11 @@ from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from evo_agents.hub import browser_login, curator, runs
 from evo_agents.hub.account_providers import MODEL_ENV_VARS
-from evo_agents.hub.credentials import HUB_TOKEN_ENV, HUB_URL_ENV
+from evo_agents.hub.browser import login as browser_login
+from evo_agents.hub.credentials.core import HUB_TOKEN_ENV, HUB_URL_ENV
+from evo_agents.hub.curator import core as curator
+from evo_agents.hub.runs import core as runs
 from evo_agents.plugins.runtimes import AcpRuntime, is_plugin_runtime
 from evo_agents.worker import (
     autonomy_hook,

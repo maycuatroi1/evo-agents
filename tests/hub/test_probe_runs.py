@@ -20,7 +20,8 @@ if not pg.DSN:
 import psycopg
 from sqlalchemy import func, insert, select, update
 
-from evo_agents.hub import probes, runs
+from evo_agents.hub.curator import probes
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.tables import core as tables
 from tests.hub.live import sql
 from tests.hub.test_credentials_api import app_key  # noqa: F401 (a fixture)

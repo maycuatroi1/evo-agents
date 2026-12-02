@@ -1,5 +1,5 @@
 """The probes of a plugin's own rules (API 1.4): a probe the plugin adds for a rule it renders into a repo's harness
-files, with no proposal or change of the Curator (``evo_agents.hub.probes``, source ``plugin``), measured each week by
+files, with no proposal or change of the Curator (``evo_agents.hub.curator.probes``, source ``plugin``), measured each week by
 the probe runs as a change's probe is, and removed by the plugin. Private to ``core_plugin_api``."""
 
 from __future__ import annotations
@@ -9,7 +9,7 @@ from collections.abc import Mapping
 from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import probes as shape
+from evo_agents.hub.curator import probes as shape
 from evo_agents.hub.server.core_plugin_api.models.types import Plugin
 from evo_agents.hub.server.core_plugin_api.repository.probes import default_label, has_repo, plugin_row_id, retire
 from evo_agents.hub.server.core_plugin_api.service.reads import enabled_project

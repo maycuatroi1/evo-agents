@@ -1,4 +1,4 @@
-"""A release run of a project's daily release on the hub, from its claim to its tag (``evo_agents.hub.release_runs``,
+"""A release run of a project's daily release on the hub, from its claim to its tag (``evo_agents.hub.releases.runs``,
 ``evo_agents.hub.server.releases.service.claims``, ``evo_agents.hub.server.releases.service.land``).
 
 The checks step 2 of the daily-release plan names (criterion a2). The check that opens a cycle keeps the range of the
@@ -38,7 +38,10 @@ if not pg.DSN:
 from fastapi.testclient import TestClient
 from sqlalchemy import select, update
 
-from evo_agents.hub import jobs, release_runs, releases, runs
+from evo_agents.hub import jobs
+from evo_agents.hub.releases import core as releases
+from evo_agents.hub.releases import runs as release_runs
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.app import create_app
 from evo_agents.hub.server.releases.service.check import release_pass
 from evo_agents.hub.server.releases.service.land import land_releases

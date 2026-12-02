@@ -9,7 +9,7 @@ was dropped as a repeat, ``proposed`` otherwise. A finding takes the first of ke
 rejected its proposals have, and ``open`` with none. CLOSED are the statuses whose work is done: a change kept or
 merged, or a proposal rejected; a reverted change opens its finding again.
 
-``for_prompt`` gives the prompt of a review run (``evo_agents.hub.review.build_review_prompt``), as the run's owner
+``for_prompt`` gives the prompt of a review run (``evo_agents.hub.curator.review.build_review_prompt``), as the run's owner
 reads them through the project's hub sink: for each lens of the night its latest PER_LENS findings with their status,
 and the proposals rejected in the last REJECTED_DAYS days with the owner's note. ``closed_like`` is what the hub checks
 before it records a finding (``evo_agents.hub.server.proposals.record_finding``): a closed finding of the same lens
@@ -27,7 +27,7 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Header, Query, Request
 
-from evo_agents.hub import review
+from evo_agents.hub.curator import review
 from evo_agents.hub.server.base.models import ProjectName
 from evo_agents.hub.server.errors import ErrorBody
 from evo_agents.hub.server.plans import models as plan_models

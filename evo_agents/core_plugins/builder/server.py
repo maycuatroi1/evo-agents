@@ -38,9 +38,9 @@ from evo_agents import __version__
 from evo_agents.core_plugins.builder import kinds, plugin_changes, proposals
 from evo_agents.core_plugins.builder.proposals import APPROVE, REJECT, ROLLBACK, BuilderProposal, ProposalError
 from evo_agents.hub.access import has_role
-from evo_agents.hub.blobs import BlobStore
-from evo_agents.hub.plugin_calls import CoreContext, enabled_in
-from evo_agents.hub.review import PRODUCT
+from evo_agents.hub.blobs.core import BlobStore
+from evo_agents.hub.curator.review import PRODUCT
+from evo_agents.hub.plugin.calls import CoreContext, enabled_in
 from evo_agents.hub.self_managed import ProjectScope, state_of
 from evo_agents.hub.server.agents.service.agent_types import enabled_type
 from evo_agents.hub.server.base.models import PROJECT_NAME

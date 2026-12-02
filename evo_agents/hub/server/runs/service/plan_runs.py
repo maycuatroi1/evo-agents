@@ -13,12 +13,13 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.harness import plan_body
-from evo_agents.hub import author, proofs, runs
-from evo_agents.hub.plans import PLAN_ID, PlanProblem, step_index
+from evo_agents.hub import author, proofs
+from evo_agents.hub.plans.core import PLAN_ID, PlanProblem, step_index
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.plans import Written
 from evo_agents.hub.server.plans import models as plan_models
-from evo_agents.hub.server.plans import service as plan_service
+from evo_agents.hub.server.plans.service import core as plan_service
 from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.runs.models import NOT_HELD, AuthoredPlan, StepReport, StepWritten

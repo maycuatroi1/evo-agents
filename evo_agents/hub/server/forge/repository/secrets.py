@@ -6,7 +6,7 @@ from __future__ import annotations
 from sqlalchemy import exists, func, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub.credentials import FORGE_KIND
+from evo_agents.hub.credentials.core import FORGE_KIND
 from evo_agents.hub.tables import core as tables
 
 FORGE_ROLE = "admin"  # the role on a project a forge secret's owner holds, when they write it and when it is used

@@ -20,7 +20,7 @@ if not pg.DSN:
 from fastapi.testclient import TestClient
 
 from evo_agents import __version__
-from evo_agents.hub.config import HubConfig
+from evo_agents.hub.config.core import HubConfig
 from evo_agents.hub.migrate import head_revision
 from evo_agents.hub.server.app import create_app
 

@@ -36,7 +36,7 @@ from datetime import date, datetime
 
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub.plugin_calls import enabled_in
+from evo_agents.hub.plugin.calls import enabled_in
 from evo_agents.hub.server.canvas import MANIFEST
 from evo_agents.hub.server.canvas.models import rules
 from evo_agents.hub.server.canvas.models.baseline_rows import (

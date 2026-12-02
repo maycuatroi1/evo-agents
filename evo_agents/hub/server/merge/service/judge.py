@@ -1,6 +1,6 @@
 """The judge runs of the hub's merge queue on GitLab (plan gitlab-merge-queue, criterion a4: gates 4, 5 and 7): the
 run the job queues for a merge request whose gates 0 to 3 passed, what its claim and its prompt hold, what it reads,
-and its verdict. ``evo_agents.hub.merge_gate`` holds the rules, ``evo_agents.hub.server.merge.service.gate`` the job.
+and its verdict. ``evo_agents.hub.merge.gate`` holds the rules, ``evo_agents.hub.server.merge.service.gate`` the job.
 
 A judge run of the queue is a run of kind ``judge`` on no plan and no schedule (schema 0081), which the merge request
 it judges names (merge_queue.judge_run_id). The admin who wrote the policy's newest revision dispatches it, so it
@@ -35,7 +35,8 @@ import secrets
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import findings, merge_gate
+from evo_agents.hub import findings
+from evo_agents.hub.merge import gate as merge_gate
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.forge.models.forges import GITLAB
 from evo_agents.hub.server.merge.models.judge import MAX_DIMENSIONS, MergeJudgeInputs, MergeVerdict, MergeVerdictIn

@@ -22,7 +22,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub import goals, problems
-from evo_agents.hub.plugin_calls import enabled_in
+from evo_agents.hub.plugin.calls import enabled_in
 from evo_agents.hub.server.loop import items
 from evo_agents.hub.server.loop.board_items import Reading, line
 from evo_agents.hub.server.loop.items import LoopItem

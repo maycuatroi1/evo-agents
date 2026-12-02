@@ -26,8 +26,8 @@ WORKER_ON_WINDOWS = (
 
 def _verify_issues(plan: dict) -> list:
     """A warning for each step not done whose verify cannot be one shell command line, as the hub refuses a new one
-    (``evo_agents.hub.plans.unrunnable_verify``); a warning, since a plan the hub holds keeps an older one."""
-    from evo_agents.hub.plans import VERIFY_RULE, unrunnable_verify
+    (``evo_agents.hub.plans.core.unrunnable_verify``); a warning, since a plan the hub holds keeps an older one."""
+    from evo_agents.hub.plans.core import VERIFY_RULE, unrunnable_verify
     from evo_agents.schema import Issue
 
     return [

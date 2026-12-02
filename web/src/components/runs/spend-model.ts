@@ -1,7 +1,7 @@
 import type { Run } from "./queries";
 
 /**
- * What a run spent as the hub's ledger keeps it (`Run.spend`, evo_agents/hub/run_spend.py): its own tokens and cost,
+ * What a run spent as the hub's ledger keeps it (`Run.spend`, evo_agents/hub/runs/spend.py): its own tokens and cost,
  * by model, from its usage reports as they came, so a run that runs, waits or is parked shows them too, and a run that
  * went on in a session counts only its share. A cost is the runtime's own (`reported_usd`), the tokens no reported
  * cost covers at the model's list price (`estimated_usd`), or both; a model without a list price has no estimate.

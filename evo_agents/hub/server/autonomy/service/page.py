@@ -12,7 +12,9 @@ from datetime import timedelta
 from sqlalchemy import func
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import autonomy_card, autonomy_levels, org, post_merge
+from evo_agents.hub import org, post_merge
+from evo_agents.hub.autonomy import card as autonomy_card
+from evo_agents.hub.autonomy import levels as autonomy_levels
 from evo_agents.hub.server.autonomy.models.page import (
     FIGURE_DAYS,
     AutonomySettings,

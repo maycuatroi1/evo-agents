@@ -23,7 +23,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
-from evo_agents.hub import runs
+from evo_agents.hub.runs import core as runs
 from evo_agents.infra.files import write_atomic
 
 MAX_SPOOL_BYTES = 256 * 1024 * 1024

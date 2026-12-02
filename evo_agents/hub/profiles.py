@@ -54,7 +54,7 @@ from __future__ import annotations
 import hashlib
 import re
 
-from evo_agents.hub.runs import AGENT_PACKS, MAX_MODEL_CHARS, RUNTIMES
+from evo_agents.hub.runs.core import AGENT_PACKS, MAX_MODEL_CHARS, RUNTIMES
 from evo_agents.plugins.run_environments import HOST, is_environment
 from evo_agents.plugins.runtimes import is_plugin_runtime
 
@@ -92,7 +92,7 @@ TOOLS = {
     "web": "fetch web pages and search the web",
     "agent": "start subagents",
 }
-_SECRET = re.compile(r"[a-z0-9][a-z0-9._-]{0,63}")  # evo_agents.hub.credentials.SECRET_NAME
+_SECRET = re.compile(r"[a-z0-9][a-z0-9._-]{0,63}")  # evo_agents.hub.credentials.core.SECRET_NAME
 _SKILL = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,99}")  # evo_agents.hub.skills.NAME
 _WORKER = re.compile(r"[a-z0-9][a-z0-9._-]{0,99}")  # a worker's name, lowered
 _LABEL = re.compile(r"[a-z0-9][a-z0-9._-]{0,39}")  # a worker's label, lowered

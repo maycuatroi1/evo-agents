@@ -1,6 +1,6 @@
 """Secrets out of what leaves this machine: every string that looks like a credential becomes ``***``.
 
-``redact`` and ``redact_data`` clean the digest of a Claude Code session (``evo_agents.hub.digest``) before the Stop
+``redact`` and ``redact_data`` clean the digest of a Claude Code session (``evo_agents.hub.sessions.digest``) before the Stop
 hook of the evo-hub plugin sends it to the hub. In this order:
 
 1. the values the caller names, such as this machine's hub token, in each form a text may hold them: as they are,

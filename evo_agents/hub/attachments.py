@@ -17,7 +17,7 @@ from __future__ import annotations
 import re
 from datetime import timedelta
 
-KIND = "attachment"  # the blob kind of an attachment's bytes (evo_agents.hub.blobs.KIND_LIMITS)
+KIND = "attachment"  # the blob kind of an attachment's bytes (evo_agents.hub.blobs.core.KIND_LIMITS)
 MiB = 1024 * 1024
 MAX_FILE_BYTES = 50 * MiB
 MAX_PER_MESSAGE = 10

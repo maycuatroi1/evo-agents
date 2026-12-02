@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import plugin_calls
+from evo_agents.hub.plugin import calls as plugin_calls
 from evo_agents.hub.tables import core as tables
 
 

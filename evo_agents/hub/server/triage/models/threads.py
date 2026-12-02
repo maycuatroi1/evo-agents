@@ -6,7 +6,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
-from evo_agents.hub import chats, runs, triage_rules
+from evo_agents.hub import chats, triage_rules
+from evo_agents.hub.runs import core as runs
 
 KINDS = triage_rules.KINDS
 ERROR_CHARS = 1200

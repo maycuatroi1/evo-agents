@@ -8,11 +8,12 @@ from __future__ import annotations
 
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import chat_bridge_events, plugin_events
 from evo_agents.hub.jobs import JobQueue
 from evo_agents.hub.kg.build.queue import queue_if_configured
 from evo_agents.hub.kg.sources import plugins as kg_sources
+from evo_agents.hub.plugin import events as plugin_events
 from evo_agents.hub.server.chats.models.access import ChatAccess
+from evo_agents.hub.server.chats.repository import bridge_events as chat_bridge_events
 from evo_agents.hub.server.chats.repository import store
 
 

@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import re
 
-from evo_agents.hub import model_catalog
+from evo_agents.hub.model import catalog as model_catalog
 
 GATEWAY = "gateway"  # credential_leases.provider and the kind of a gateway lease
 GATEWAY_RUN_AGENT = (0, 46, 0)  # the first daemon release that runs a run through the gateway route

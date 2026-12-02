@@ -16,7 +16,9 @@ import logging
 
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import autonomy, autonomy_levels, org
+from evo_agents.hub import org
+from evo_agents.hub.autonomy import core as autonomy
+from evo_agents.hub.autonomy import levels as autonomy_levels
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.autonomy.models.levels import (
     AutonomyClass,

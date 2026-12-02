@@ -31,7 +31,7 @@ import psycopg
 from fastapi.testclient import TestClient
 from sqlalchemy import select, update
 
-from evo_agents.hub import plugin_calls
+from evo_agents.hub.plugin import calls as plugin_calls
 from evo_agents.hub.server.app import create_app
 from evo_agents.hub.server.security import Principal, RunScope
 from evo_agents.hub.server.srs.models import markdown

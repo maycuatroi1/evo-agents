@@ -47,7 +47,7 @@ import time
 from collections.abc import Awaitable, Callable, Mapping
 from datetime import UTC, datetime, timedelta
 
-from evo_agents.hub import runs
+from evo_agents.hub.runs import core as runs
 from evo_agents.worker.home import WorkerHome
 from evo_agents.worker.power import clock_through_sleep
 from evo_agents.worker.selfupdate.detached import Line, ScopeError, Scopes, holds_back, line_of, live_runs

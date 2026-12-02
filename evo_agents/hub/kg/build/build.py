@@ -27,7 +27,7 @@ carry runs that changed nothing, and such a build takes seconds, not minutes.
 A build uploads no graph file: the graph's rows go to the hub's tables (``keep_graph``, ``evo_agents.hub.kg.store.rows``),
 which the api's snapshots read, and the build row gets the content hash and the counts, its ``artifact_*`` columns
 null. The kg-graph blobs older builds uploaded stay until the retention (``evo_agents.hub.kg.build.prune``) deletes them. The
-row is written holding the blob lock shared (``evo_agents.hub.blob_gc``), as the entity requests it holds are blobs.
+row is written holding the blob lock shared (``evo_agents.hub.blobs.gc``), as the entity requests it holds are blobs.
 
 A build that succeeds also keeps what it covers (``kg_builds.coverage``, ``evo_agents.kg.health.build_coverage``:
 mentions resolved, ambiguous and dangling per source, the commit each git source read, the Python functions and
@@ -66,8 +66,8 @@ from sqlalchemy import BigInteger, Text, cast, delete, func, insert, literal, se
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import blob_gc
-from evo_agents.hub.blobs import KIND_LIMITS, PARALLEL, BlobStore, BlobStoreUnavailable, blob_key
+from evo_agents.hub.blobs import gc as blob_gc
+from evo_agents.hub.blobs.core import KIND_LIMITS, PARALLEL, BlobStore, BlobStoreUnavailable, blob_key
 from evo_agents.hub.heap import give_back
 from evo_agents.hub.jobs import JobQueue
 from evo_agents.hub.kg.build import asked as kg_asked

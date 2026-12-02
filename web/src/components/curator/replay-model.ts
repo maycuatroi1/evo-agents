@@ -2,7 +2,7 @@ import type { ChangeReplay, Replay } from "./insight-queries";
 import { MIN_HOLDOUT } from "./vocab";
 
 /**
- * How a change's card reads its replays (docs/curator.md, Replays; evo_agents.hub.replay): the verdict at the head of
+ * How a change's card reads its replays (docs/curator.md, Replays; evo_agents.hub.curator.replay): the verdict at the head of
  * its pull request (whether arm b, the change's harness, beat arm a, the default branch's, on enough holdout tasks),
  * each arm's means over the tasks both arms ran, and each replay's own result. Read defensively: the arms and the
  * verdict are JSON objects the hub wrote.

@@ -12,7 +12,9 @@ from typing import Annotated
 from fastapi import Header
 from pydantic import BaseModel, Field
 
-from evo_agents.hub import curator, diff_signs, findings, judge, security_pass, tiers
+from evo_agents.hub import diff_signs, findings, security_pass, tiers
+from evo_agents.hub.curator import core as curator
+from evo_agents.hub.curator import judge
 from evo_agents.hub.server.runs.models import OBJECT_NAME, VerifyResult
 
 JudgeKey = Annotated[

@@ -26,7 +26,7 @@ from evo_agents.hub.accounts import (
     MIN_COOLDOWN_SECONDS,
     STRATEGIES,
 )
-from evo_agents.hub.credentials import SECRET_NAME
+from evo_agents.hub.credentials.core import SECRET_NAME
 from evo_agents.hub.server.accounts.models.views import AccountUsage, HeldBy, PrincipalCost
 from evo_agents.hub.server.base.models import LOGIN_NAME, StrictModel
 from evo_agents.hub.server.credentials.models.shares import CredentialShare

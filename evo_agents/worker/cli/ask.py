@@ -8,7 +8,9 @@ from __future__ import annotations
 import sys
 
 from evo_agents.clikit import Arg, Result, Text
-from evo_agents.hub import credential_requests, decision_asks, runs
+from evo_agents.hub import decision_asks
+from evo_agents.hub.credentials import requests as credential_requests
+from evo_agents.hub.runs import core as runs
 from evo_agents.worker import output_files, run_kinds
 from evo_agents.worker.agent_input import decision_extras, read_text
 from evo_agents.worker.cli.base import AgentCommand, AgentRunContext

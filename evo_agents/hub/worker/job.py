@@ -16,8 +16,8 @@ from procrastinate import App, JobContext
 from psycopg_pool import AsyncConnectionPool
 
 from evo_agents.hub import jobs
-from evo_agents.hub.blobs import BlobStore
-from evo_agents.hub.config import HubConfig
+from evo_agents.hub.blobs.core import BlobStore
+from evo_agents.hub.config.core import HubConfig
 from evo_agents.hub.db import make_engine
 
 if TYPE_CHECKING:

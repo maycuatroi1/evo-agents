@@ -12,7 +12,7 @@ from typing import TypeVar
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub.blobs import KIND_LIMITS, UPLOAD_TTL, BlobStore, BlobStoreUnavailable, Upload, new_upload_id
+from evo_agents.hub.blobs.core import KIND_LIMITS, UPLOAD_TTL, BlobStore, BlobStoreUnavailable, Upload, new_upload_id
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.blob_store.models.uploads import (
@@ -239,7 +239,7 @@ async def _record_blobs(
     async with UnitOfWork(engine) as conn:
         access = await holder(conn, user, project, "committing")  # the grant may have changed while the bytes were read
         blobs = list({upload.sha256: upload for upload in reversed(uploads)}.values())  # the first upload of a hash
-        # A blob found held above may have lost its object to a deletion since (evo_agents.hub.blob_gc): copy those
+        # A blob found held above may have lost its object to a deletion since (evo_agents.hub.blobs.gc): copy those
         # sealed bytes again, while the lock keeps any deletion out until the rows are written.
         revived = await repo.revived(conn, [b.sha256 for b in blobs])
         if revived:

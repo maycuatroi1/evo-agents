@@ -1,6 +1,6 @@
 """A replay run (kind ``replay``, ``ReplayRun``): one step of the project's history done again, once with the harness
 of the default branch (arm ``a``) and once with the harness of a change of the Curator (arm ``b``), to measure the
-change (``evo_agents.hub.replay``).
+change (``evo_agents.hub.curator.replay``).
 
 The claim names the task (its plan and step, repo, what, verify, commits, and its base commit once a replay read it),
 the change (its repo, branch, head and default branch) and the run's own key, which only this object holds. Once it
@@ -29,7 +29,8 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from evo_agents.hub import curator, replay
+from evo_agents.hub.curator import core as curator
+from evo_agents.hub.curator import replay
 from evo_agents.worker import gitops, run_kinds, untrusted
 from evo_agents.worker.checkouts import default_branch_of
 from evo_agents.worker.hubapi import HubProblem

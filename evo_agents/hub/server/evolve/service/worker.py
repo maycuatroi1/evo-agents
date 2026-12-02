@@ -9,7 +9,9 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import curator, evolve, runs
+from evo_agents.hub.curator import core as curator
+from evo_agents.hub.curator import evolve
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.base.errors import Conflict, Forbidden, NotFound, Unprocessable
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.changes.repository.views import charter_of

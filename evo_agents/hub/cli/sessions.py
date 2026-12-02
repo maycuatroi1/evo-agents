@@ -2,7 +2,7 @@
 transcripts).
 
 ``sessions backfill`` sends every transcript of this machine whose directory belongs to a hub project and that the
-hub does not hold whole yet, the subagents' with them (``evo_agents.hub.transcript_sync``); ``--project`` keeps one
+hub does not hold whole yet, the subagents' with them (``evo_agents.hub.sessions.sync``); ``--project`` keeps one
 project's, ``--since YYYY-MM-DD`` those changed on that day or later, and ``--dry-run`` only counts what is missing,
 saying how many of the sessions missing a transcript ended more than an hour ago. It can run again at any time: a
 second run uploads nothing. ``sessions sync`` is what the evo-hub hooks start in the background after a turn; run by
@@ -29,10 +29,10 @@ import sys
 from typing import Any
 
 from evo_agents.clikit import Arg, Group, Result, Table, Text, UsageError, Views, returns_object
-from evo_agents.hub import transcript_sync
 from evo_agents.hub.cli.base import EXIT_FAILED, HubCommand, HubContext, ProjectResource, when
 from evo_agents.hub.cli.reports import Reported, to_stderr
-from evo_agents.hub.transcripts import RUNTIMES
+from evo_agents.hub.sessions import sync as transcript_sync
+from evo_agents.hub.sessions.transcripts import RUNTIMES
 
 # The keys of the report sync and backfill print with --json (``transcript_sync.Report.as_json``).
 REPORT_KEYS = (

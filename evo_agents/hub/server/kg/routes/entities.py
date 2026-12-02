@@ -19,7 +19,7 @@ from pathlib import Path
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from evo_agents.hub.blobs import BlobStoreUnavailable
+from evo_agents.hub.blobs.core import BlobStoreUnavailable
 from evo_agents.hub.kg.build import entity_relay as relay
 from evo_agents.hub.server.base.models import ProjectName
 from evo_agents.hub.server.blob_store.service.store import blob_store, fetch_bytes

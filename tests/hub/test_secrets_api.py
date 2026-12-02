@@ -23,7 +23,7 @@ if not pg.DSN:
 from fastapi.testclient import TestClient
 from sqlalchemy import func, insert, select
 
-from evo_agents.hub.credentials import DEFAULT_GIT_USERNAME, MAX_SECRET_BYTES
+from evo_agents.hub.credentials.core import DEFAULT_GIT_USERNAME, MAX_SECRET_BYTES
 from evo_agents.hub.server.app import create_app
 from evo_agents.hub.server.credentials.models.sealing import KEY_BYTES, Sealed, Sealer, secret_aad
 from evo_agents.hub.server.credentials.service import secrets as secret_routes

@@ -39,9 +39,9 @@ from mcp.server.transport_security import DEFAULT_MAX_REQUEST_BODY_SIZE, Transpo
 from sqlalchemy import exc as sa_exc
 from starlette.requests import Request
 
-from evo_agents.hub.config import HubConfig
-from evo_agents.hub.mcp_tools import LOCAL_RUN_HEADER, PROJECT_HEADER, RUN_HEADER, SINK_HEADER
-from evo_agents.hub.memory import AGENT_SINK
+from evo_agents.hub.config.core import HubConfig
+from evo_agents.hub.mcp.tools import LOCAL_RUN_HEADER, PROJECT_HEADER, RUN_HEADER, SINK_HEADER
+from evo_agents.hub.memory.core import AGENT_SINK
 from evo_agents.hub.server.base.models import PROJECT_NAME
 from evo_agents.hub.server.errors import error_response
 from evo_agents.hub.server.mcp.run import MOUNT, run_principal

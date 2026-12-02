@@ -9,7 +9,9 @@ import logging
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import findings, judge, runs, security_pass, tiers
+from evo_agents.hub import findings, security_pass, tiers
+from evo_agents.hub.curator import judge
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.changes.models.views import (
     Change,
     JudgeInputs,

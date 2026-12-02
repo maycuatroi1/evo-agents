@@ -9,7 +9,7 @@ import logging
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import judge
+from evo_agents.hub.curator import judge
 from evo_agents.hub.server.base.auditor import Auditor
 from evo_agents.hub.server.base.errors import Conflict
 from evo_agents.hub.server.base.scope import Noun, ProjectScope
@@ -23,7 +23,7 @@ from evo_agents.hub.server.forge.models.forges import GITHUB
 from evo_agents.hub.server.forge.models.protection import reason_line
 from evo_agents.hub.server.forge.repository.protection import repo_origins
 from evo_agents.hub.server.plans.models import PLAN_CREATE, PlanError
-from evo_agents.hub.server.plans.service import schema_checked, store
+from evo_agents.hub.server.plans.service.core import schema_checked, store
 from evo_agents.hub.server.probes.service import probes
 from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.proposal_plans.repository import STORE

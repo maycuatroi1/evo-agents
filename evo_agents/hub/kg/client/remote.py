@@ -73,7 +73,7 @@ def push_json(reports: list[PushReport]) -> dict:
 
 class RemoteSession:
     """``Session.call`` answered by the hub: a tools/call to its /mcp for ``project`` through ``sink``
-    (``evo_agents.hub.mcp_proxy.McpClient``) that asks for the structured result too, as a local Session gives it. A
+    (``evo_agents.hub.mcp.proxy.McpClient``) that asks for the structured result too, as a local Session gives it. A
     hub that cannot be reached or refuses the call gives a tool error naming the hub."""
 
     def __init__(self, hub: Hub, project: str | None, sink: str, run: int | None = None, timeout: float | None = None):
@@ -84,7 +84,7 @@ class RemoteSession:
         self.timeout = timeout  # seconds one call may take; None: McpClient's own
 
     def call(self, name: str, args: dict) -> dict:
-        from evo_agents.hub.mcp_proxy import McpClient
+        from evo_agents.hub.mcp.proxy import McpClient
         from evo_agents.kg.serve import DATA_META, TOOLS, error_result
 
         if name not in {tool["name"] for tool in TOOLS}:
@@ -101,7 +101,7 @@ class RemoteSession:
 def open_session(backend: str, project: str | None, sink: str, timeout: float | None = None):
     """What answers kg_* for ``kg serve``, ``kg query`` and ``kg status``: a RemoteSession, or a Session that answers
     every tool with why the hub cannot be asked (see the module). ``backend`` is ``hub`` or ``auto``, the same."""
-    from evo_agents.hub.mcp_proxy import run_credentials, session_credentials
+    from evo_agents.hub.mcp.proxy import run_credentials, session_credentials
     from evo_agents.kg.project import ProjectError, resolve_project
     from evo_agents.kg.serve import Session
 

@@ -247,7 +247,7 @@ PLUGIN_RECORD_TABLES = frozenset({"plugin_records", "plugin_record_leases"})
 def plugin_version_tables() -> frozenset[str]:
     """The version tables of the installed core plugins' chains (``plugin_schema.chains``), which ``migrate`` runs after
     the hub's own: crm, pm and marketing of evo-agents-core-plugins make one each and adopt their tables."""
-    from evo_agents.hub import plugin_schema
+    from evo_agents.hub.plugin import schema as plugin_schema
 
     return frozenset(chain.version_table for chain in plugin_schema.chains())
 
@@ -256,14 +256,14 @@ def plugin_chain_tables() -> frozenset[str]:
     """The tables the installed core plugins' chains leave in a migrated database besides the hub's own: their version
     tables and the tables of their own metadata (``plugin_schema.installed_tables``), such as editorial's, which no
     chain of the hub made; the tables crm, pm and marketing adopt are the hub's as well."""
-    from evo_agents.hub import plugin_schema
+    from evo_agents.hub.plugin import schema as plugin_schema
 
     return plugin_version_tables() | plugin_schema.installed_tables()
 
 
 def plugin_revision_count() -> int:
     """How many revisions the installed core plugins' chains hold: ``migrate`` logs one upgrade line for each."""
-    from evo_agents.hub import plugin_schema
+    from evo_agents.hub.plugin import schema as plugin_schema
 
     return sum(len(list(plugin_schema.versions_directory(chain).glob("[0-9]*.py"))) for chain in plugin_schema.chains())
 

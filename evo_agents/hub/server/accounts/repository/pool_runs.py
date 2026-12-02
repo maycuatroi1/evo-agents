@@ -6,9 +6,9 @@ from __future__ import annotations
 from sqlalchemy import and_, exists, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import runs
 from evo_agents.hub.account_providers import MODEL_ENV_VARS
-from evo_agents.hub.credentials import PROVIDER_KIND
+from evo_agents.hub.credentials.core import PROVIDER_KIND
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.tables import core as tables
 
 

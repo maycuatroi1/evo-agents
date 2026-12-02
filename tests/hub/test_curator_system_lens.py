@@ -26,8 +26,8 @@ pytest.importorskip("pydantic", reason="needs the hub-server extra, evo-ak[hub-s
 
 from pydantic import ValidationError
 
-from evo_agents.hub import review as review_model
 from evo_agents.hub import tiers
+from evo_agents.hub.curator import review as review_model
 from evo_agents.kg.sessions import READ_META
 from tests.hub import pg
 

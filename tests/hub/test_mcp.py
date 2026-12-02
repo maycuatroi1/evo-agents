@@ -1,5 +1,5 @@
 """MCP on the hub (POST /mcp, ``evo_agents.hub.server.mcp.core``) and the stdio proxy ``evo-agents hub mcp``
-(``evo_agents.hub.mcp_proxy``).
+(``evo_agents.hub.mcp.proxy``).
 
 Checked here, as step 8 asks: tools/list names exactly the 45 tools, the kg_* ones with the schemas of ``kg serve``;
 kg_* answer as ``kg serve`` does on the same store (the graph a machine built is the artifact the hub answers from); a
@@ -37,9 +37,9 @@ from types import SimpleNamespace
 import pytest
 
 from evo_agents import __version__
-from evo_agents.hub import mcp_tools
 from evo_agents.hub.client import Credentials, HubError, NotSignedIn, Unreachable
-from evo_agents.hub.mcp_proxy import McpClient, Proxy, hub_project
+from evo_agents.hub.mcp import tools as mcp_tools
+from evo_agents.hub.mcp.proxy import McpClient, Proxy, hub_project
 from evo_agents.kg import serve
 from evo_agents.kg.sessions import READ_META
 from tests.hub import live, pg
@@ -162,7 +162,7 @@ def test_tools_list_offers_the_agent_of_a_run_only_what_it_may_call():
 
 def test_names_follow_the_hub_s_patterns():
     pytest.importorskip("fastapi")
-    from evo_agents.hub.plans import PLAN_ID
+    from evo_agents.hub.plans.core import PLAN_ID
     from evo_agents.hub.server.base.models import PROJECT_NAME
 
     assert mcp_tools.NAME_PATTERN == PROJECT_NAME == PLAN_ID
@@ -528,7 +528,7 @@ def claude_config(root: Path, enabled: dict, installed=("evo-kg@evo-agents", "ev
 
 
 def test_whether_the_session_has_evo_kg_comes_from_claude_code_s_settings(tmp_path):
-    from evo_agents.hub.claude_plugins import session_has
+    from evo_agents.hub.claude.plugins import session_has
 
     on = {"evo-kg@evo-agents": True, "evo-hub@evo-agents": True}
     env = claude_config(tmp_path / "a", on)
@@ -865,7 +865,7 @@ def hub(hub_db, tmp_path, monkeypatch):
     headers, and a graph of alpha built on a machine (``laptop``), installed as the latest successful build."""
     from fastapi.testclient import TestClient
 
-    from evo_agents.hub.config import HubConfig
+    from evo_agents.hub.config.core import HubConfig
     from evo_agents.hub.server.app import create_app
 
     config = HubConfig(
@@ -1067,7 +1067,7 @@ def test_a_host_or_origin_outside_the_allow_list_is_refused_and_malformed_header
 
 @needs_pg
 def test_a_request_of_the_2026_revision_reaches_the_tools_too(hub):
-    from evo_agents.hub.mcp_proxy import routing_headers
+    from evo_agents.hub.mcp.proxy import routing_headers
 
     message = {**call(9, "hub_projects"), "params": {"name": "hub_projects", "arguments": {}, "_meta": MODERN}}
     response = rpc(hub, "alice", message, headers=routing_headers(message))
@@ -2292,7 +2292,7 @@ def test_the_proxy_names_the_local_run_on_ask_member_too(monkeypatch):
 
 def big_digest(cwd: str = "/work/alpha") -> dict:
     """A digest with every list at the length and its items at the size the hub takes at most."""
-    from evo_agents.hub import digest
+    from evo_agents.hub.sessions import digest
 
     tool = digest.TOOL_NAME
     return {

@@ -1,5 +1,5 @@
 """Who may read and write the agent systems of a project, and what a read or a write of one gives (``docs/hub.md``,
-Agent systems; ``evo_agents.hub.system_spec``).
+Agent systems; ``evo_agents.hub.system.spec``).
 
 Every member of the project reads its systems; writing one needs the admin role on it. A spec is checked
 (``system_spec.check`` and ``check_refs``) and pinned (``system_spec.pin``) before it is written: a pinned node that
@@ -11,7 +11,6 @@ from __future__ import annotations
 
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from evo_agents.hub import system_spec
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.base.auditor import Auditor
 from evo_agents.hub.server.base.errors import Forbidden, NotFound, Unprocessable
@@ -34,6 +33,7 @@ from evo_agents.hub.server.systems.models.systems import (
     SystemWritten,
 )
 from evo_agents.hub.server.systems.repository import store as system_store
+from evo_agents.hub.system import spec as system_spec
 
 
 def reader_only(access: ProjectAccess) -> None:

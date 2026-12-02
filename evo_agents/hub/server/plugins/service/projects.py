@@ -7,7 +7,7 @@ from __future__ import annotations
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub.plugin_calls import enabled_plugins
+from evo_agents.hub.plugin.calls import enabled_plugins
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.credentials.models.sealing import Sealer
 from evo_agents.hub.server.plugins.models.configs import (
