@@ -59,14 +59,14 @@ class CredentialShare(BaseModel):
 
     id: int
     secret: str = Field(description="the name of the secret or account shared")
-    credential: Literal[CREDENTIAL_CLASSES] = Field(
+    credential: Literal[CREDENTIAL_CLASSES] = Field(  # pyright: ignore[reportInvalidTypeForm]
         description="subscription (a personal Claude account, shared only after its owner acknowledged the terms "
         "warning), api_key, git or env"
     )
-    grantee_kind: Literal[GRANTEE_KINDS] = Field(description="user: one member; unit: a unit and below; all: everyone")
+    grantee_kind: Literal[GRANTEE_KINDS] = Field(description="user: one member; unit: a unit and below; all: everyone")  # pyright: ignore[reportInvalidTypeForm]
     grantee: str | None = Field(description="the member's login or the unit's slug; null for all")
     projects: list[str] = Field(description="the projects whose runs may use it")
-    level: Literal[LEVELS] | None = Field(description="the autonomy level a run using it is held to; null for none")
+    level: Literal[LEVELS] | None = Field(description="the autonomy level a run using it is held to; null for none")  # pyright: ignore[reportInvalidTypeForm]
     budget_usd: float | None = Field(description="the most the runs using it may cost a month, in USD; null for none")
     usage_ceiling_pct: int | None = Field(
         description="1 to 100: no run takes the account while its usage is at this percent or above; null for none"
