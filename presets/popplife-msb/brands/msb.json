@@ -1,6 +1,7 @@
 {
   "slug": "msb",
   "name": "MSB",
+  "hubProject": "plugin-sandbox",
   "layers": [
     {
       "layer": 1,
