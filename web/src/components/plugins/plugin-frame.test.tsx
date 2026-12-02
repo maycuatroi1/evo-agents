@@ -169,7 +169,7 @@ describe("PluginFrame", () => {
           result: expect.objectContaining({
             location: { path: "items/12", query: { tab: "open", q: "northwind" } },
             kit: 1,
-            methods: expect.arrayContaining(["navigate", "toast"]),
+            methods: expect.arrayContaining(["navigate", "toast", "openLink"]),
           }),
         }),
         "*",
@@ -202,6 +202,21 @@ describe("PluginFrame", () => {
     expect(toast).toHaveTextContent("Từ plugin Sample");
     send(frame.contentWindow, { bridge: BRIDGE, id: 10, method: "toast", params: { text: "x", tone: "loud" } });
     await refused(posted, 10, "invalid_params");
+  });
+
+  it("opens the page's https link in a new tab of the hub's page, without opener or referrer", async () => {
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    try {
+      const { frame, posted } = setup();
+      send(frame.contentWindow, { bridge: BRIDGE, id: 12, method: "openLink", params: { url: "https://lumenops.example/docs" } });
+      await waitFor(() => expect(posted).toHaveBeenCalledWith({ bridge: BRIDGE, id: 12, result: { opened: true } }, "*"));
+      expect(open).toHaveBeenCalledWith("https://lumenops.example/docs", "_blank", "noopener,noreferrer");
+      send(frame.contentWindow, { bridge: BRIDGE, id: 13, method: "openLink", params: { url: "javascript:alert(1)" } });
+      await refused(posted, 13, "invalid_params");
+      expect(open).toHaveBeenCalledTimes(1);
+    } finally {
+      open.mockRestore();
+    }
   });
 
   it("as a panel takes no room until its page reports a height above 0, and none again at 0", async () => {

@@ -145,6 +145,15 @@
   }
 
   /**
+   * Opens `url`, an absolute https URL, in a new tab of the viewer's browser, without opener or referrer: the sandbox
+   * of the frame opens no popup, so a link out goes through the hub. Resolves with {opened: true}; anything but an
+   * https URL is refused with the code invalid_params.
+   */
+  function openLink(url) {
+    return call("openLink", { url: String(url) });
+  }
+
+  /**
    * Calls the plugin's own route `path`: options method (GET), query and body (JSON, or a Blob such as the File of an
    * input, sent as it is); resolves with {status, body}, body a Blob when the route answers an image.
    */
@@ -200,6 +209,7 @@
     route: route,
     navigate: navigate,
     toast: toast,
+    openLink: openLink,
     resize: resize,
     on: on,
     t: t,

@@ -11,6 +11,8 @@
  * viewer's theme changes. The hub's helper /v1/plugin-ui/kit/1/evo-answer.js speaks it for a page.
  */
 
+import { httpsLink } from "@/lib/https-link";
+
 export const ANSWER_BRIDGE = "evo-answer/1";
 /** The frame's height: what it starts at, and the bounds a page's `resize` is kept within. */
 export const ANSWER_HEIGHT = { min: 120, max: 1600, initial: 320 };
@@ -18,7 +20,6 @@ export const MAX_PROMPT_CHARS = 4000; // chats.MAX_ANSWER_PROMPT_CHARS of the hu
 /** At most PROMPTS_PER_WINDOW questions from one frame in WINDOW_MS, as the hub holds per person (chats.ANSWER_PROMPTS). */
 export const PROMPTS_PER_WINDOW = 6;
 export const PROMPT_WINDOW_MS = 60_000;
-export const MAX_URL_CHARS = 2048;
 const MAX_ID_CHARS = 100;
 
 export type AnswerErrorCode =
@@ -93,18 +94,11 @@ export function promptText(value: unknown): string {
   return text;
 }
 
-/** `value` as an https URL to open, normalised; an AnswerError for any other scheme, credentials or a bad URL. */
+/** `value` as an https URL to open, normalised (`httpsLink`); an AnswerError for anything else. */
 export function linkTarget(value: unknown): string {
-  const refused = new AnswerError("invalid_params", "url is an https URL, such as https://example.com/");
-  if (typeof value !== "string" || value.length > MAX_URL_CHARS || /[\u0000-\u001f\u007f\s]/.test(value)) throw refused;
-  let url: URL;
-  try {
-    url = new URL(value);
-  } catch {
-    throw refused;
-  }
-  if (url.protocol !== "https:" || !url.hostname || url.username || url.password) throw refused;
-  return url.href;
+  const url = httpsLink(value);
+  if (url === null) throw new AnswerError("invalid_params", "url is an https URL, such as https://example.com/");
+  return url;
 }
 
 /**

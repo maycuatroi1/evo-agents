@@ -137,6 +137,10 @@ export function PluginFrame({
       navigate: (to) => latest.current.router.push(to as Route),
       toast: (text, tone) =>
         notify({ tone, text, description: latest.current.t("toastFrom", { plugin: latest.current.plugin.title }) }),
+      // The sandbox has no allow-popups: a link out opens here, in the hub's page, with neither opener nor referrer.
+      openLink: (href) => {
+        window.open(href, "_blank", "noopener,noreferrer");
+      },
     };
     const post = (message: unknown) => element.contentWindow?.postMessage(message, "*");
 
