@@ -121,3 +121,70 @@ the same way at the same moment. The latest set was still version 2 afterwards, 
 rejects a question with no answers (`parse_set`, 422). All 255 holdout questions were sent without answers and the
 push was accepted, so the carry gave each of them its stored v2 answers. A pull cannot confirm this, because the hub
 never sends holdout answers off the hub.
+
+## After
+
+### Latest night measure on the hub
+
+Source: `evo-agents hub kg health --project evo-agents --json`, the first measure on the v3 set: build 46447 taken at
+2026-12-02T21:50:56Z. Method `kg_search`, limit 10, eval set `evo-agents` version 3 (digest d22ad54f6440, holdout 76).
+Before used build 46241 and version 2.
+
+Hit@5 by question type, all splits of the set (scored questions):
+
+| Type         | n   | hit@5  |
+|--------------|-----|--------|
+| chat         | 7   | 0.2857 |
+| plan-step    | 326 | 0.6902 |
+| identifier   | 23  | 0.9565 |
+| transcript   | 1   | 0.0000 |
+| concept-code | 19  | 0.4211 |
+| all          | 376 | 0.6835 |
+
+Holdout, `kg_search`: n 76, hit@5 0.6842, MRR 0.4588, recall@5 0.4780.
+
+Skipped questions, by reason (`skipped_by`), total skipped 383 (333 before):
+
+| Reason         | Before | After |
+|----------------|--------|-------|
+| no_file        | 11     | 11    |
+| no_title       | 13     | 17    |
+| not_in_graph   | 309    | 332   |
+| stale_answers  | 0      | 23    |
+
+`skipped_by_type` for `stale_answers`: plan-step 7, identifier 6, concept-code 6, transcript 4.
+
+### Tune split, measured again
+
+Command, the same as Before: `evo-agents kg eval <tune.jsonl> --project evo-agents --split tune --method kg_search
+--backend hub --type identifier --type concept-code --json`, on a fresh
+`evo-agents hub kg eval-set pull --project evo-agents --split tune` (version 3, 647 questions). The first run
+returned 14 errors while the hub loaded the graph; the rerun below has 0 errors.
+
+| Type         | n   | hit@5  | MRR    | Before hit@5 | Before MRR |
+|--------------|-----|--------|--------|--------------|------------|
+| identifier   | 142 | 0.4014 | 0.3721 | 0.3061       | 0.2755     |
+| concept-code | 52  | 0.4808 | 0.1979 | 0.3654       | 0.1376     |
+| all (both)   | 194 | 0.4227 | 0.3254 | 0.3216       | 0.2395     |
+
+Identifier n is 142, not 147: five questions were dropped in v3 because nothing defines the identifier now.
+
+### Reading the change
+
+This is eval repair, not ranking. No retrieval code changed between the two builds that this plan owns, and the
+movement follows what the set now asks.
+
+- The night measure now reports `stale_answers`: 23 questions (0 before) whose stored answer files are gone are
+  skipped instead of scored as misses. The scored n fell from 399 to 376 (identifier 29 to 23, concept-code 25 to 19,
+  transcript 5 to 1). Identifier hit@5 rose from 0.7586 to 0.9565 and concept-code from 0.3200 to 0.4211 because
+  unanswerable questions left the denominator. Plan-step (0.6907 to 0.6902) and chat (0.2857) did not move.
+- Holdout hit@5 rose from 0.5960 to 0.6842 and MRR from 0.3817 to 0.4588 on n 76 instead of 99. The same 23 skips
+  explain the change.
+- The tune rerun gains 10 points of hit@5 (0.3216 to 0.4227) on the same command, because the 72 remapped tune
+  questions now point at files that exist. Its MRR gains 0.086 for the same reason.
+- `stale_answers` is not near 0 (23) and should not be. Holdout questions with stale stored answers are skipped, not
+  remapped: the carry keeps their v2 answers as they were, and the hub never exposes them for a remap. Answer paths in
+  repos other than evo-agents were not remapped either. The count falls only when the holdout answers are refreshed
+  on the hub.
+- `not_in_graph` grew from 309 to 332 and `no_title` from 13 to 17. The graph build and the set both changed
+  (build 46447, version 3), and this plan did not look into those rises.
