@@ -11,9 +11,9 @@ from __future__ import annotations
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub.server import org_store
 from evo_agents.hub.server.autonomy.models.stops import ALL, LOGIN, UNIT, scope_name
 from evo_agents.hub.server.autonomy.repository import stops as store
+from evo_agents.hub.server.orgs.repository import chart as org_store
 
 
 class Stopped(HTTPException):

@@ -13,8 +13,8 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub import problems, runs, tables
 from evo_agents.hub.db import one_of
+from evo_agents.hub.server.curator.repository.night_cost import usage_cost
 from evo_agents.hub.server.decisions.repository import asked_person
-from evo_agents.hub.server.night_cost import usage_cost
 from evo_agents.hub.server.notifications.repository.listing import report_notice
 from evo_agents.hub.server.runs.models.today import DONE_IDS, FAILED, MAX_ITEMS, MAX_NEEDS_YOU, MAX_PROPOSALS
 from evo_agents.hub.server.runs.repository.overview import UNPLANNED, VISIBLE, decision_visible, of_visible, shown_run

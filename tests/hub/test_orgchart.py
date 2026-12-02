@@ -1,4 +1,4 @@
-"""The org chart of the hub (``evo_agents.hub.org``, ``evo_agents.hub.server.org_store``, ``.org_writes`` and
+"""The org chart of the hub (``evo_agents.hub.org``, ``evo_agents.hub.server.orgs.repository.chart``, ``.org_writes`` and
 ``.org``), as criteria a1, a2 and a3 of plan org-chart name them: three tables in schema 0099 with their constraints,
 the root and a primary member seat for every user; the effective ceiling as a pure function; the rules of who changes
 what, without escalation, each change audited as an ``org.`` action; writes at once that keep the chart whole.
@@ -128,9 +128,9 @@ if pg.DSN:
 
     from evo_agents.hub import tables
     from evo_agents.hub.migrate import migrate
-    from evo_agents.hub.server import org_writes
     from evo_agents.hub.server.app import create_app
-    from evo_agents.hub.server.org_models import SeatAdd, UnitEdit
+    from evo_agents.hub.server.orgs.models.chart import SeatAdd, UnitEdit
+    from evo_agents.hub.server.orgs.service import writes as org_writes
     from tests.hub.live import sql
     from tests.hub.test_chats import OPEN_SINKS
     from tests.hub.test_migrate import ALL, INFO_TABLES, move_to

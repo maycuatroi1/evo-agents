@@ -28,7 +28,6 @@ from typing import Annotated
 from fastapi import APIRouter, Query, Request
 from fastapi.sse import EventSourceResponse, ServerSentEvent
 
-from evo_agents.hub.server import work_observe
 from evo_agents.hub.server.autonomy.service import guards as route_autonomy
 from evo_agents.hub.server.base.models import ProjectName
 from evo_agents.hub.server.base.routing import JSON_ERROR, StreamRoute
@@ -48,6 +47,7 @@ from evo_agents.hub.server.systems.models.traces import (
     TraceId,
     TraceSummary,
 )
+from evo_agents.hub.server.systems.service import observe as work_observe
 from evo_agents.hub.server.systems.service import traces as system_traces
 from evo_agents.hub.server.systems.service import views as service
 from evo_agents.hub.server.systems.service.views import TraceOut

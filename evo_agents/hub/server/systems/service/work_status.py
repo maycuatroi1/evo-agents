@@ -42,10 +42,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub import runs, system_context, tables
-from evo_agents.hub.server.systems.repository import stats as system_trace_stats
-from evo_agents.hub.server.systems.repository import store as system_store
-from evo_agents.hub.server.systems.service import traces as system_traces
-from evo_agents.hub.server.work_status_models import (
+from evo_agents.hub.server.systems.models.work_status import (
     WorkAsk,
     WorkBrief,
     WorkCard,
@@ -54,6 +51,9 @@ from evo_agents.hub.server.work_status_models import (
     WorkThread,
     WorkWaiting,
 )
+from evo_agents.hub.server.systems.repository import stats as system_trace_stats
+from evo_agents.hub.server.systems.repository import store as system_store
+from evo_agents.hub.server.systems.service import traces as system_traces
 
 ASK_TOOLS = {
     system_context.TOOL_ASK: "ask",

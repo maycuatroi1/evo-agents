@@ -45,7 +45,7 @@ from evo_agents.worker.run_decisions import note_decision
 
 ROUTE = "agent/asks"
 ANSWER_ROUTE = "agent/answer"
-OUTCOMES = ("met", "not_met")  # evo_agents.hub.server.work_status.OUTCOMES
+OUTCOMES = ("met", "not_met")  # evo_agents.hub.server.systems.service.work_status.OUTCOMES
 FORWARD_ROUTE = "agent/forwards"
 READ_ROUTE = "agent/reads"
 BRIEF = (

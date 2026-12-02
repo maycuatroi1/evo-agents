@@ -1,7 +1,7 @@
 """The answers of the hub's MCP tools about a project's whole history (``mcp_tools.HISTORY_READ_TOOLS``), as text a model
 reads, the numbers before the words, and as data: history_sessions, history_search and transcript_lines
 (``service.search``), history_clusters (``service.runs``), curator_findings (``earlier``) and curator_playbook
-(``playbook``). ``evo_agents.hub.server.mcp`` hands each call here once the caller may read the project, and puts the
+(``playbook``). ``evo_agents.hub.server.mcp.core`` hands each call here once the caller may read the project, and puts the
 text through the envelope of ``kg serve``. What the routes refuse comes back as their HTTPException.
 """
 

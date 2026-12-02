@@ -1,4 +1,4 @@
-"""MCP on the hub (POST /mcp, ``evo_agents.hub.server.mcp``) and the stdio proxy ``evo-agents hub mcp``
+"""MCP on the hub (POST /mcp, ``evo_agents.hub.server.mcp.core``) and the stdio proxy ``evo-agents hub mcp``
 (``evo_agents.hub.mcp_proxy``).
 
 Checked here, as step 8 asks: tools/list names exactly the 45 tools, the kg_* ones with the schemas of ``kg serve``;
@@ -1058,8 +1058,8 @@ def test_a_host_or_origin_outside_the_allow_list_is_refused_and_malformed_header
     too_large = hub.client.post("/mcp", content=b" " * (4 * 1024 * 1024 + 1), headers=huge)
     assert too_large.status_code == 413 and too_large.json()["error"] == "too_large"
 
-    from evo_agents.hub.server.mcp_gate import allowed as host_allowed
-    from evo_agents.hub.server.mcp_gate import transport_security
+    from evo_agents.hub.server.mcp.gate import allowed as host_allowed
+    from evo_agents.hub.server.mcp.gate import transport_security
 
     security = transport_security(hub.app.state.config)
     assert host_allowed("hub.test", security.allowed_hosts) and not host_allowed("evil.test", security.allowed_hosts)
@@ -1448,7 +1448,7 @@ def test_plan_tools_list_show_and_mark_steps_on_the_hub(hub, monkeypatch):
     assert "bad arguments" in failed(hub, "alice", "plan_step", {"plan_id": "rollout", "step": 2, "status": "gone"})
 
     # another write lands between the read and the patch: retried on the new revision, nothing lost
-    from evo_agents.hub.server import mcp as hub_mcp
+    from evo_agents.hub.server.mcp import core as hub_mcp
 
     real_show, reads = hub_mcp.plans.show, []
 
@@ -1766,7 +1766,7 @@ def agent_tool(hub, worker, run_id: int, name: str, arguments: dict | None = Non
 
 def agent_principal(hub, worker, run_id: int):
     """The principal the gate gives the agent of run ``run_id`` on ``worker``."""
-    from evo_agents.hub.server.mcp_run import run_principal
+    from evo_agents.hub.server.mcp.run import run_principal
     from evo_agents.hub.server.security import WORKER, authenticate
 
     async def find():
@@ -1780,7 +1780,7 @@ def agent_principal(hub, worker, run_id: int):
 
 @needs_pg
 def test_a_worker_token_opens_mcp_only_with_x_evo_run_naming_a_run_its_worker_holds(hub):
-    from evo_agents.hub.server.mcp_run import NOT_HELD
+    from evo_agents.hub.server.mcp.run import NOT_HELD
 
     push_plan(hub)
     grant(hub, "eve", "writer", "internal")
@@ -1957,7 +1957,7 @@ def test_the_agent_of_a_run_on_a_shared_worker_acts_as_the_member_who_dispatched
 
 @needs_pg
 def test_a_run_scope_holds_while_the_run_is_held_and_ends_with_it(hub):
-    from evo_agents.hub.server.mcp_run import NOT_HELD
+    from evo_agents.hub.server.mcp.run import NOT_HELD
 
     push_plan(hub)
     worker = worker_of(hub, "alice", "mac-mini")
@@ -2198,7 +2198,7 @@ def test_hub_mcp_in_a_2026_session_with_evo_kg_hands_on_the_hub_s_discovery_with
 
 @needs_pg
 def test_plan_step_whose_last_attempt_meets_a_run_the_hub_lacks_is_written_without_it(hub, monkeypatch):
-    from evo_agents.hub.server import mcp
+    from evo_agents.hub.server.mcp import core as mcp
 
     monkeypatch.setattr(mcp, "ATTEMPTS", 1)  # the 404 must not use up the attempt the write needs
     put = hub.client.put(f"/v1/projects/{PROJECT}/plans/rollout", json={"body": plan_body()}, headers=hub.alice)
@@ -2213,7 +2213,7 @@ def test_ask_member_asks_the_local_run_s_member_and_returns_the_first_answer(hub
     from sqlalchemy import select
 
     from evo_agents.hub import tables
-    from evo_agents.hub.server import mcp
+    from evo_agents.hub.server.mcp import core as mcp
 
     monkeypatch.setattr(mcp, "ASK_WAIT_SECONDS", 0)
     header = {mcp_tools.LOCAL_RUN_HEADER: str(register_local_run(hub, "alice"))}
@@ -2242,7 +2242,7 @@ def test_ask_member_asks_the_local_run_s_member_and_returns_the_first_answer(hub
 
 @needs_pg
 def test_ask_member_passes_on_the_recommended_reason_reversible_undo_and_decision_evidence(hub, monkeypatch):
-    from evo_agents.hub.server import mcp
+    from evo_agents.hub.server.mcp import core as mcp
 
     monkeypatch.setattr(mcp, "ASK_WAIT_SECONDS", 0)
     header = {mcp_tools.LOCAL_RUN_HEADER: str(register_local_run(hub, "alice"))}
@@ -2310,7 +2310,7 @@ def big_digest(cwd: str = "/work/alpha") -> dict:
 
 def test_fit_digest_leaves_out_the_last_items_of_the_longest_lists_until_the_text_fits():
     # mcp_text, not mcp: this test needs no database, and mcp imports what needs the hub-server extra (psycopg)
-    from evo_agents.hub.server.mcp_text import TEXT_CHARS, digest_json, fit_digest
+    from evo_agents.hub.server.mcp.text import TEXT_CHARS, digest_json, fit_digest
 
     body = big_digest()
     assert len(digest_json(body)) > 4 * TEXT_CHARS

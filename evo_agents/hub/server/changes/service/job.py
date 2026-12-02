@@ -114,7 +114,7 @@ from evo_agents.hub.server.forge.models.protection import reason_line
 from evo_agents.hub.server.forge.service.protection import check_rulesets, store_check
 from evo_agents.hub.server.merge.service import gate as merge_gate
 from evo_agents.hub.server.releases.service import skill_release
-from evo_agents.hub.server.run_state import write_event
+from evo_agents.hub.server.runs.service.state import write_event
 
 log = logging.getLogger(__name__)
 

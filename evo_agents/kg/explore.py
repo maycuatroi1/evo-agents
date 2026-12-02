@@ -6,7 +6,7 @@ clicks on such candidates measure how far down agents look whatever a node's rel
 (``evo_agents.kg.asked.propensities``), and a node the ranking keeps below the results gets a chance to be read and
 learned at all.
 
-Only the hub's sessions of agents explore (``evo_agents.hub.server.mcp``): a local session, the eval, the tests and
+Only the hub's sessions of agents explore (``evo_agents.hub.server.mcp.core``): a local session, the eval, the tests and
 the loop's lookups have no explorer, and search as the ranking says.
 """
 

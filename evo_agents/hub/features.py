@@ -6,7 +6,7 @@ A feature is on unless a layer turns it off, or off unless a layer turns it on w
 and tasks, which a project turns on as it enabled them when they were plugins, and docs). A project's layer, when it
 sets a feature, wins over the hub's own, so a hub admin may turn a feature off for the whole hub and back on for one
 project; a feature set for the whole hub only
-(``instance`` alone among its layers) reads the hub's own layer alone. ``evo_agents.hub.server.hub_settings`` keeps
+(``instance`` alone among its layers) reads the hub's own layer alone. ``evo_agents.hub.server.hub_admin.service.settings`` keeps
 the layers as versioned settings and answers 404 to the routes and tools of a feature that is off; the web leaves it
 out of its menus and answers 404 to its pages.
 

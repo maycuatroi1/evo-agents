@@ -24,13 +24,14 @@ from evo_agents.core_plugins.builder.kinds import (
 )
 from evo_agents.hub import autonomy, branding, features
 from evo_agents.hub.plugin_calls import enabled_in
-from evo_agents.hub.server import audit, hub_settings
+from evo_agents.hub.server import audit
 from evo_agents.hub.server.agents.models.packs import AgentPackPin
 from evo_agents.hub.server.agents.models.profiles import AgentEdit
 from evo_agents.hub.server.agents.service.packs import pinned
 from evo_agents.hub.server.agents.service.profiles import new_version, profile_changes
 from evo_agents.hub.server.autonomy.repository import policies as policy_store
 from evo_agents.hub.server.autonomy.service import policies as autonomy_policies
+from evo_agents.hub.server.hub_admin.service import settings as hub_settings
 from evo_agents.hub.server.plugins.models.configs import Place, PluginConfigRollback, PluginConfigWrite
 from evo_agents.hub.server.plugins.repository.configs import current
 from evo_agents.hub.server.plugins.service.configs import place_of, rollback_layer, write_layer

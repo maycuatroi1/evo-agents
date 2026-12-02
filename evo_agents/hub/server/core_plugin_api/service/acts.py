@@ -13,7 +13,6 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from evo_agents.hub import access, features, telegram
 from evo_agents.hub.kg.sources.plugins import source_id
 from evo_agents.hub.redact import redact
-from evo_agents.hub.server import hub_settings
 from evo_agents.hub.server.chats.models.access import ChatAccess
 from evo_agents.hub.server.chats.models.messages import ChatMessageIn
 from evo_agents.hub.server.chats.repository.views import message_rows, profiles_by_id
@@ -47,6 +46,7 @@ from evo_agents.hub.server.core_plugin_api.service.handles import (
 )
 from evo_agents.hub.server.decisions.models import AnswerIn
 from evo_agents.hub.server.decisions.service import answers as decision_answers
+from evo_agents.hub.server.hub_admin.service import settings as hub_settings
 from evo_agents.hub.server.notifications.service import member_channels
 from evo_agents.hub.server.profile_store import by_handle
 from evo_agents.hub.server.proposals.models import ProposalAnswer as ProposalAnswerIn

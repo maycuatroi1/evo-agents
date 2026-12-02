@@ -66,7 +66,7 @@ class Context:
 
 
 async def context(conn: AsyncConnection) -> Context:
-    from evo_agents.hub.server.org_store import load, today
+    from evo_agents.hub.server.orgs.repository.chart import load, today
 
     return Context(await load(conn), await today(conn))
 
@@ -221,7 +221,7 @@ async def recheck(
     gate acts on one (the run's repos without it), under the credential shares it is leased under and those
     ``lending`` (source 6), written back when stricter than the snapshot. None for a run without a snapshot (a local
     run, one queued before schema 0113): the gate acts as before."""
-    from evo_agents.hub.server.org_store import user_by_login
+    from evo_agents.hub.server.orgs.repository.chart import user_by_login
 
     row = await store.snapshot_row(conn, run_id)
     if row is None or row.autonomy is None or row.principal_id is None:

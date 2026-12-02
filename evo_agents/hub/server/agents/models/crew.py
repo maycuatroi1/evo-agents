@@ -7,7 +7,7 @@ from datetime import datetime
 
 from pydantic import BaseModel, Field
 
-from evo_agents.hub.server.work_status_models import Outcome
+from evo_agents.hub.server.systems.models.work_status import Outcome
 
 
 class CrewRun(BaseModel):

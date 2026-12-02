@@ -851,7 +851,7 @@ leased its dispatcher's own secrets, so a secret shared with the dispatcher goes
 another member (a chat run that goes on as the member who answered its decision). The shared secret must not be the
 dispatcher's own, and must still be bound to the project,
 unless the share is for one run: the value an admin gave for that run, bound nowhere. A run of the Curator and a
-release run never take one (`evo_agents/hub/server/share_leases.py`).
+release run never take one (`evo_agents/hub/server/credentials/service/share_leases.py`).
 
 The principal's own secrets come first: a shared account is taken only when none of their own for the variable is
 ready (`run_accounts.how` is `shared`), except under a share for this run alone, whose secret comes first for its

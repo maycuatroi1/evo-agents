@@ -21,7 +21,7 @@ from evo_agents.hub.server.base.models import ProjectName
 from evo_agents.hub.server.errors import ErrorBody
 from evo_agents.hub.server.hub_admin.models.features import READ_REFUSALS, WRITE_REFUSALS, Features
 from evo_agents.hub.server.hub_admin.service import features as service
-from evo_agents.hub.server.hub_settings import SettingsLayer, SettingsRollback, SettingsWrite
+from evo_agents.hub.server.hub_admin.service.settings import SettingsLayer, SettingsRollback, SettingsWrite
 from evo_agents.hub.server.security import AdminUser, CurrentUser, admin
 
 router = APIRouter(prefix="/v1", tags=["features"], responses={401: {"model": ErrorBody}})

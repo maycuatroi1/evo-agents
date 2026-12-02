@@ -23,9 +23,9 @@ from evo_agents.hub.server.changes.repository.views import change_of_plan, chang
 from evo_agents.hub.server.changes.service import repos as change_repos
 from evo_agents.hub.server.changes.service import tiers as change_tiers
 from evo_agents.hub.server.changes.service.moves import set_change
-from evo_agents.hub.server.run_state import write_event
 from evo_agents.hub.server.runs.models import NOT_HELD
 from evo_agents.hub.server.runs.service.claims import worker_of
+from evo_agents.hub.server.runs.service.state import write_event
 from evo_agents.hub.server.security import Principal
 
 log = logging.getLogger(__name__)

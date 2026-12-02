@@ -58,7 +58,7 @@ Count = Callable[..., Awaitable[dict]]  # the read of the graph: (engine, row, b
 async def _queue_agent(conn: AsyncConnection, ctx, who: tuple[int, str], body: dict, since_map: bool) -> int | None:
     """Queue the review run of ``ctx`` (lens kg_entity_map) as ``who`` and write its prompt, which tells the run's caps,
     into ``body["prompt"]`` (``since_map``: a run posted a map before); its id, or None with why in ``body["notes"]``."""
-    from evo_agents.hub.server.run_state import notify_queued, write_event
+    from evo_agents.hub.server.runs.service.state import notify_queued, write_event
 
     title = f"KG entity map of {ctx.project}"
     queued = await queue_repoless(conn, ctx.project_id, ctx.project, who[0], title, body.setdefault("notes", []))

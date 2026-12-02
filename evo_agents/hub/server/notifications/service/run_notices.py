@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from evo_agents.hub import runs
 from evo_agents.hub.server.notifications.repository import plans
 from evo_agents.hub.server.notifications.service.notifier import NOTIFIER
-from evo_agents.hub.server.run_state import RunStep, reported_steps
+from evo_agents.hub.server.runs.service.state import RunStep, reported_steps
 from evo_agents.hub.server.triage.service import threads as triage
 
 

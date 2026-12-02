@@ -31,9 +31,9 @@ from evo_agents.hub.server.releases.models.claims import ReleaseBranch, ReleaseP
 from evo_agents.hub.server.releases.repository import runs as runs_repo
 from evo_agents.hub.server.releases.repository import tags as tags_repo
 from evo_agents.hub.server.releases.service.cycles import stop_cycle
-from evo_agents.hub.server.run_state import write_event
 from evo_agents.hub.server.runs.models import NOT_HELD, ReleaseSpec, Run
 from evo_agents.hub.server.runs.service.claims import worker_of
+from evo_agents.hub.server.runs.service.state import write_event
 
 log = logging.getLogger(__name__)
 

@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub import tables
 from evo_agents.hub.server.credentials.models.shares import CredentialShare
-from evo_agents.hub.server.share_views import share_of, share_query
+from evo_agents.hub.server.credentials.repository.share_views import share_of, share_query
 
 NOW = func.now()  # what terms_ack_at of a share whose owner acknowledged the terms warning takes
 

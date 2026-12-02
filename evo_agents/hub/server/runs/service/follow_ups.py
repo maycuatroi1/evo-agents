@@ -21,9 +21,9 @@ from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub import runs
-from evo_agents.hub.server.run_state import notify_queued, write_event
 from evo_agents.hub.server.runs.models.run_events import FollowUp, FollowUpRefused
 from evo_agents.hub.server.runs.repository import follow_ups as repository
+from evo_agents.hub.server.runs.service.state import notify_queued, write_event
 from evo_agents.hub.server.runs.service.views import busy, cancel_first, lock_plan, plan_activity, plan_busy, trace_busy
 
 KEEP_DAYS = runs.FOLLOW_UP_KEEP.days

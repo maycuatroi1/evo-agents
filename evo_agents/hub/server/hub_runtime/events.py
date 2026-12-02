@@ -25,7 +25,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from evo_agents.hub import runs, tables
 from evo_agents.hub.server.agent_accounts.service.mask import masked, profile_values, run_values
 from evo_agents.hub.server.credentials.models.sealing import Sealer
-from evo_agents.hub.server.run_state import notify_events
+from evo_agents.hub.server.runs.service.state import notify_events
 
 log = logging.getLogger(__name__)
 

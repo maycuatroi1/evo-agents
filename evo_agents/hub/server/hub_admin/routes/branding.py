@@ -32,7 +32,7 @@ from evo_agents.hub.server.hub_admin.models.branding import (
     BrandingImage,
 )
 from evo_agents.hub.server.hub_admin.service import branding as service
-from evo_agents.hub.server.hub_settings import SettingsLayer, SettingsRollback, SettingsWrite
+from evo_agents.hub.server.hub_admin.service.settings import SettingsLayer, SettingsRollback, SettingsWrite
 from evo_agents.hub.server.security import AdminUser, admin
 
 log = logging.getLogger(__name__)

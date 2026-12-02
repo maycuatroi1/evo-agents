@@ -1,5 +1,5 @@
 """What the MCP tools ``opportunity_list``, ``opportunity_show`` and ``opportunity_evidence`` answer (plan
-opportunity-intake): the text a model reads and the JSON beside it. ``evo_agents.hub.server.mcp`` resolves the caller's
+opportunity-intake): the text a model reads and the JSON beside it. ``evo_agents.hub.server.mcp.core`` resolves the caller's
 access and calls ``answer``; the data is the routes' own (``opportunities``, ``opportunity_evidence``), so a reader
 without a grant on another project sees a hidden count and no code of it.
 """
@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from evo_agents.hub import opportunities as model
 from evo_agents.hub import problems
 from evo_agents.hub.server import opportunity_evidence
-from evo_agents.hub.server.mcp_text import EXCERPT, one_line
+from evo_agents.hub.server.mcp.text import EXCERPT, one_line
 from evo_agents.hub.server.opportunities import service as opportunities
 from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.security import Principal

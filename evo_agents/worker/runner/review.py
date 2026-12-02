@@ -7,7 +7,7 @@ finding|propose``, and the run ends done with the agent's summary: nothing is co
 (``gitops.check_push`` refuses a review run), and the run's GitHub token reads only. A review run asks no decision and
 never parks: a park means the hub no longer holds it for this worker. A review with no repo (a KG run of a project fed
 by uploads alone) takes its leases too, though it has no origin to check: its model login may be one of them (the
-shared KG pool's owner's, ``evo_agents.hub.server.share_leases.kg_pool_logins``).
+shared KG pool's owner's, ``evo_agents.hub.server.credentials.service.share_leases.kg_pool_logins``).
 """
 
 from __future__ import annotations

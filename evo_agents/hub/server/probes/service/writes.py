@@ -26,7 +26,7 @@ from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.proposals.repository.record import project_repos
 from evo_agents.hub.server.proposals.service.record import held_review_run, writer_of
-from evo_agents.hub.server.run_state import write_event
+from evo_agents.hub.server.runs.service.state import write_event
 from evo_agents.hub.server.security import Principal, holds
 
 log = logging.getLogger(__name__)

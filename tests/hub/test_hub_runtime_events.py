@@ -1,4 +1,4 @@
-"""The events a turn of the hub runtime writes to its run's log (``evo_agents.hub.server.hub_run_events``), as step 1 of
+"""The events a turn of the hub runtime writes to its run's log (``evo_agents.hub.server.hub_runtime.events``), as step 1 of
 plan creative-agentic-workspace names them: the model's text in parts, each tool call and its result, and each round's
 tokens, of the ACP kinds a worker's run writes, so the run's events and stream show the turn.
 
@@ -15,7 +15,7 @@ if not pg.DSN:
     pytest.skip(pg.SKIP_REASON, allow_module_level=True)
 
 from evo_agents.hub import runs
-from evo_agents.hub.server import hub_run_events
+from evo_agents.hub.server.hub_runtime import events as hub_run_events
 from tests.hub.test_chat_runs import created, sent
 from tests.hub.test_hub_runtime import chat_runs_of, tool_call, turn
 from tests.hub.test_hub_runtime import client as client  # noqa: F401  the fixtures

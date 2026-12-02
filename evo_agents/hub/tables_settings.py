@@ -5,7 +5,7 @@ projects (0079), which ``evo_agents.hub.tables`` adds to its metadata and expose
 hub_settings holds every version of each layer of a setting a hub admin changes, never changed: its kind (branding,
 the hub's alone; features, the hub's own layer or a project's), the project of a project's layer (NULL for the
 hub's), the version (1 and up within the layer), the values it sets (an object), the version a rollback copied, who
-wrote it and when. A layer's current version is its highest (``evo_agents.hub.server.hub_settings``).
+wrote it and when. A layer's current version is its highest (``evo_agents.hub.server.hub_admin.service.settings``).
 
 builder_proposals holds each change of a setting the agent of a chat run of @builder proposed in a project (the core
 plugin builder, ``evo_agents.core_plugins.builder``): its kind, where it applies and what it changes, the version of

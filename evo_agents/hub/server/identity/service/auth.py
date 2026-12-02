@@ -10,11 +10,12 @@ from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from evo_agents.hub.config import HubConfig
-from evo_agents.hub.server import audit, org_store
+from evo_agents.hub.server import audit
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.forge.models.github import GitHubRefused, GitHubUnavailable, GitHubUser
 from evo_agents.hub.server.identity.models.auth import USER_RETRIES, GrantInfo, SignedIn, TokenInfo, WhoAmI
 from evo_agents.hub.server.identity.repository import auth as repository
+from evo_agents.hub.server.orgs.repository import chart as org_store
 from evo_agents.hub.server.security import (
     LOGIN_HINT,
     MACHINE,

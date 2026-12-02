@@ -42,13 +42,13 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from evo_agents.hub import tables
 from evo_agents.hub.memory import AGENT_SINK
 from evo_agents.hub.runs import MAX_PROMPT_BYTES, PLAN_KINDS
-from evo_agents.hub.server import run_audience
 from evo_agents.hub.server.autonomy.service.policies import effective_policy
 from evo_agents.hub.server.kg.service.audience import agent_audience
 from evo_agents.hub.server.kg.service.health import owner_access
-from evo_agents.hub.server.mcp_text import memory_about
+from evo_agents.hub.server.mcp.text import memory_about
 from evo_agents.hub.server.memories.service.audience import label_audience
 from evo_agents.hub.server.memories.service.upkeep import citations
+from evo_agents.hub.server.runs.repository import audience as run_audience
 from evo_agents.schema.policy import audience_below
 
 log = logging.getLogger(__name__)

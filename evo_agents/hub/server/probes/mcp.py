@@ -1,4 +1,4 @@
-"""The probe tool of /mcp (``evo_agents.hub.server.mcp``): curator_probe_report gives a review run the weekly report of
+"""The probe tool of /mcp (``evo_agents.hub.server.mcp.core``): curator_probe_report gives a review run the weekly report of
 the project's probes (``service.report.build``) as text and data."""
 
 from __future__ import annotations

@@ -1001,7 +1001,7 @@ Each trace in the list and the detail also carries its work (The work card): `wo
 trace with no hand-off), `title`, `goal` and `done_when` (what the entry agent set with `work set`; `title` falls back
 to the first line of the trace's first message), `status`, `agent` and `waiting`, as on the card.
 
-The detail carries its `timeline` too (`evo_agents/hub/server/work_observe.py`), which the Observe page draws: a lane
+The detail carries its `timeline` too (`evo_agents/hub/server/systems/service/observe.py`), which the Observe page draws: a lane
 per run of the trace (each `invoke_agent` span with a run), cut into segments from the run's own times (`queued`
 until a worker took it, `running`, `parked` from `parked_at` to its end, `waiting` from `waiting_since` while the
 worker holds it; a segment still going has no `ended_at`), and the `marks`, the decisions of the trace that ask a
@@ -1264,7 +1264,7 @@ carry ids and states alone, never an error, a question or a reason. No plugin ta
 ### Hub runtime
 
 An agent whose profile has `runs_on: hub` needs no worker and no pool: the hub answers for it in chat through its
-model gateway (Model gateway). The code is `evo_agents/hub/server/hub_runtime.py` and `hub_tools.py`.
+model gateway (Model gateway). The code is `evo_agents/hub/server/hub_runtime/core.py` and `hub_tools.py`.
 
 A mention, a reply in its thread, an ask or an escalation queues a chat run of runtime `hub`, as it would queue one
 for a worker. In the same transaction the hub defers the job `hub.hub_turn`, which the procrastinate worker of the hub
@@ -1289,7 +1289,7 @@ One turn goes like this:
    kinds), so `GET .../runs/{id}/stream` shows the turn as it goes: the answer's text as `agent_message_chunk` events
    of at most 16 KiB of text each, cut at a paragraph where one is near, a `tool_call` for each call and a
    `tool_call_update` with its result, and one `usage_update` with the round's tokens. A few events a round, masked
-   as the reply is (`evo_agents/hub/server/hub_run_events.py`).
+   as the reply is (`evo_agents/hub/server/hub_runtime/events.py`).
 4. The model's last answer without a tool call is the agent's reply in the thread, masked as a worker's reply is
    (`mask_values`, then the run's leased values).
 5. The turn's tokens and the key's cost, as the gateway counts it, go to `run_spend`, to `runs.usage` (under

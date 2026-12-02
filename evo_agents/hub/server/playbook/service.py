@@ -42,8 +42,8 @@ from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.proposals.models import EvidenceIn
 from evo_agents.hub.server.proposals.service.record import held_review_run, resolve, writer_of
-from evo_agents.hub.server.run_state import write_event
 from evo_agents.hub.server.runs.models import MAX_ID
+from evo_agents.hub.server.runs.service.state import write_event
 from evo_agents.hub.server.security import Principal
 
 log = logging.getLogger(__name__)

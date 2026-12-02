@@ -1,4 +1,4 @@
-"""The MCP tools plugins contribute, on the hub's /mcp beside its own (``evo_agents.hub.server.mcp``,
+"""The MCP tools plugins contribute, on the hub's /mcp beside its own (``evo_agents.hub.server.mcp.core``,
 ``docs/plugins.md``, section Extension points).
 
 A plugin's tool is named ``<plugin>__<tool>`` (``plugin_calls.NAMESPACE``): the namespace keeps it apart from the

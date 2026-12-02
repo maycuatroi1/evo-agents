@@ -36,8 +36,8 @@ from evo_agents.hub.server.notifications.repository.channels import project_rule
 from evo_agents.hub.server.notifications.service.member_channels import kept_from
 from evo_agents.hub.server.plugins.service.extension import not_enabled
 from evo_agents.hub.server.profile_store import by_id
-from evo_agents.hub.server.run_state import move_run, notify_queued
 from evo_agents.hub.server.runs.service.dispatch import insert_run
+from evo_agents.hub.server.runs.service.state import move_run, notify_queued
 from evo_agents.hub.server.runs.service.task_dispatch import type_refusal
 
 log = logging.getLogger(__name__)

@@ -4,7 +4,7 @@ proxy every runtime starts, ``evo-agents hub mcp`` (``evo_agents.hub.mcp_proxy``
 The SDK's app (``MCPServer.streamable_http_app``) is mounted at /mcp, stateless and with JSON responses: each POST
 carries one JSON-RPC message and gets its answer as application/json, never an SSE stream, so no session lives in the
 process. The lifespan of a mounted app does not run, so the hub's lifespan enters the SDK's session manager.
-``McpGate`` (``evo_agents.hub.server.mcp_gate``) takes every request for /mcp before the router does and refuses what
+``McpGate`` (``evo_agents.hub.server.mcp.gate``) takes every request for /mcp before the router does and refuses what
 must not reach the SDK; the SDK then sees the request with the caller in ``request.state``.
 
 The 39 tools are ``evo_agents.hub.mcp_tools.TOOLS``; the tools of the plugins a session's project enabled follow them,
@@ -68,24 +68,20 @@ from evo_agents.hub.memory_places import HARNESS
 from evo_agents.hub.mirror import ordered_plan, render
 from evo_agents.hub.plan_writes import ATTEMPTS, check_retry
 from evo_agents.hub.plans import PlanProblem, step_index
-from evo_agents.hub.server import (
-    hub_settings,
-    kg,
-    opportunity_mcp,
-    problem_evidence,
-)
+from evo_agents.hub.server import kg, problem_evidence
 from evo_agents.hub.server.chats import mcp as chat_read
 from evo_agents.hub.server.decisions.service import reads as decision_reads
 from evo_agents.hub.server.digests.service import sessions as digest_sessions
 from evo_agents.hub.server.evolve import mcp as evolve_mcp
 from evo_agents.hub.server.history import mcp as history_mcp
+from evo_agents.hub.server.hub_admin.service import settings as hub_settings
 from evo_agents.hub.server.intake import service as intake
 from evo_agents.hub.server.kg.routes import optimize as kg_optimize
 from evo_agents.hub.server.kg.service import audience as kg_audience
 from evo_agents.hub.server.kg_decisions import service as kg_decisions
-from evo_agents.hub.server.mcp_gate import MAX_BODY, SESSION, McpGate, http_detail, transport_security
-from evo_agents.hub.server.mcp_run import MOUNT
-from evo_agents.hub.server.mcp_text import (
+from evo_agents.hub.server.mcp.gate import MAX_BODY, SESSION, McpGate, http_detail, transport_security
+from evo_agents.hub.server.mcp.run import MOUNT
+from evo_agents.hub.server.mcp.text import (
     EXCERPT,
     TEXT_CHARS,
     digest_json,
@@ -103,6 +99,7 @@ from evo_agents.hub.server.mcp_text import (
 )
 from evo_agents.hub.server.memories import routes as memories
 from evo_agents.hub.server.memories.service.inputs import MemoryIn
+from evo_agents.hub.server.opportunities import mcp as opportunity_mcp
 from evo_agents.hub.server.paging import WHOLE
 from evo_agents.hub.server.plans import routes as plans
 from evo_agents.hub.server.plugins.service import tools as plugin_tools
@@ -604,7 +601,7 @@ class HubMcp(MCPServer):
         return text, {"project": project, "problem": arguments["code"], "evidence": lines, "summary": summary}
 
     def _opportunity_tool(self, name: str):
-        """The handler of an opportunity tool (``evo_agents.hub.server.opportunity_mcp``)."""
+        """The handler of an opportunity tool (``evo_agents.hub.server.opportunities.mcp``)."""
 
         async def handle(caller: Caller, arguments: dict) -> tuple[str, dict]:
             access = await self._readable(caller, self._project(caller, arguments))

@@ -43,7 +43,7 @@ from evo_agents.hub.server.errors import error_response
 from evo_agents.hub.server.outputs.models import OutputBatch, OutputIn, OutputUploadItem, RecordedOutputs, Target
 from evo_agents.hub.server.outputs.repository import store as repository
 from evo_agents.hub.server.outputs.service import notices, views
-from evo_agents.hub.server.run_state import write_event
+from evo_agents.hub.server.runs.service.state import write_event
 from evo_agents.hub.server.security import Principal
 
 log = logging.getLogger(__name__)

@@ -103,11 +103,11 @@ from evo_agents.hub.server.proposals.models import EvidenceIn, Finding, FindingI
 from evo_agents.hub.server.proposals.repository import record as store
 from evo_agents.hub.server.proposals.repository.record import project_repos
 from evo_agents.hub.server.proposals.service.shapes import Proposal, ProposalIn
-from evo_agents.hub.server.run_state import write_event
 from evo_agents.hub.server.runs.models import NOT_HELD
 from evo_agents.hub.server.runs.models.earlier import REPEATED
 from evo_agents.hub.server.runs.service.claims import worker_of
 from evo_agents.hub.server.runs.service.earlier import closed_like
+from evo_agents.hub.server.runs.service.state import write_event
 from evo_agents.hub.server.runs.service.views import visible_plans
 from evo_agents.hub.server.security import MACHINE, WEB, Principal, holds
 from evo_agents.hub.server.systems.service import curation as system_curation

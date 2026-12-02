@@ -19,7 +19,7 @@ class ExpireSeats(Job):
     cron = "5 * * * *"
 
     async def run(self, context: JobContext, timestamp: int | None = None) -> dict:
-        from evo_agents.hub.server.run_reaper import expire_seats as expire
+        from evo_agents.hub.server.runs.service.reaper import expire_seats as expire
 
         found = hub(context)
         return await expire(hub_engine(context), found.sealer, found.github_app or getattr(found, "curator_app", None))
@@ -30,7 +30,7 @@ class ReapPoolNodes(Job):
     cron = "47 * * * *"
 
     async def run(self, context: JobContext, timestamp: int | None = None) -> dict:
-        from evo_agents.hub.server.run_reaper import reap_pool_nodes as reap
+        from evo_agents.hub.server.runs.service.reaper import reap_pool_nodes as reap
 
         found = hub(context)
         return await reap(hub_engine(context), found.sealer, found.github_app or getattr(found, "curator_app", None))
@@ -64,7 +64,7 @@ class RecoverRuns(Job):
     cron = "* * * * *"
 
     async def run(self, context: JobContext, timestamp: int | None = None) -> dict:
-        from evo_agents.hub.server.run_reaper import recover_runs as recover
+        from evo_agents.hub.server.runs.service.reaper import recover_runs as recover
 
         found = hub(context)
         return await recover(

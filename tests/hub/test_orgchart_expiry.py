@@ -1,4 +1,4 @@
-"""Seats that end (plan org-chart, criterion a5; ``evo_agents.hub.org``, ``evo_agents.hub.server.org_expiry``): the
+"""Seats that end (plan org-chart, criterion a5; ``evo_agents.hub.org``, ``evo_agents.hub.server.orgs.service.expiry``): the
 hourly job ends the seats past their end date or that of their cohort, with the hub as the actor of the audit, and
 running it again writes nothing; ``POST /v1/org/seats/{id}/end`` does the same at once. A person whose primary seat
 ended is at A0: the leases still out of their runs, on every project, go back and their GitHub tokens are revoked, the
@@ -79,7 +79,7 @@ if pg.DSN:
     from sqlalchemy import func, select, update
 
     from evo_agents.hub import tables
-    from evo_agents.hub.server.org_expiry import expire_seats
+    from evo_agents.hub.server.orgs.service.expiry import expire_seats
     from tests.hub.live import sql
     from tests.hub.test_credentials_api import (  # noqa: F401 (app_key, client, config and hub are fixtures)
         ADMIN,

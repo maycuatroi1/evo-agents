@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 
 from evo_agents.hub.credentials import RUN_REACH_GROUPS as REACH_GROUPS
 from evo_agents.hub.server.base.models import StrictModel
-from evo_agents.hub.server.org_models import CLASSES_FIELD, Level
+from evo_agents.hub.server.orgs.models.chart import CLASSES_FIELD, Level
 
 Mode = Literal["deny", "ask", "notify", "auto"]
 ReachGroup = Literal[REACH_GROUPS]

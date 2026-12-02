@@ -7,8 +7,8 @@ the start instead of serving errors. An R2 outage does not: health reports it an
 request gets an id and one access log line without its query string, which can carry OAuth codes. Every path under /v1
 needs a credential except the few ``security.PUBLIC_PATHS`` lists and the files of plugins' pages, which check a
 ticket of their own (``security.PUBLIC_PREFIXES``), and the routes of a feature a hub admin turned off
-answer 404 (``FeatureGate``, ``evo_agents.hub.server.hub_settings``). The OpenAPI document is served at /v1/openapi.json
-for the web client's generated types. /mcp is the MCP endpoint (``evo_agents.hub.server.mcp``): its SDK app is mounted,
+answer 404 (``FeatureGate``, ``evo_agents.hub.server.hub_admin.service.settings``). The OpenAPI document is served at /v1/openapi.json
+for the web client's generated types. /mcp is the MCP endpoint (``evo_agents.hub.server.mcp.core``): its SDK app is mounted,
 so the lifespan runs its session manager. The only websockets are the two ends of a run's web terminal
 (``evo_agents.hub.server.runs.routes.terminal``) and of the live view of its browser (``evo_agents.hub.server.browser.service.view``),
 which check their own credential. ``app.state.sealer`` seals the members' secrets
@@ -54,8 +54,8 @@ from evo_agents.hub.server.cron.service.fire import (
 from evo_agents.hub.server.forge.client.github import GitHub
 from evo_agents.hub.server.forge.client.github_app import GitHubApp
 from evo_agents.hub.server.gateway.service import sync as gateway_sync
-from evo_agents.hub.server.hub_runtime import take_turn as hub_turn  # noqa: F401
-from evo_agents.hub.server.hub_settings import FeatureGate
+from evo_agents.hub.server.hub_admin.service.settings import FeatureGate
+from evo_agents.hub.server.hub_runtime.core import take_turn as hub_turn  # noqa: F401
 from evo_agents.hub.server.kg.repository.entity_key import find as entity_key  # noqa: F401
 from evo_agents.hub.server.kg.service import held_reads
 
@@ -153,7 +153,7 @@ def create_app(config: HubConfig) -> FastAPI:
     app.state.config = config
     app.add_middleware(FeatureGate)  # added first, so it runs after Authenticate and sees the caller
     app.add_middleware(Authenticate)
-    from evo_agents.hub.server import mcp
+    from evo_agents.hub.server.mcp import core as mcp
 
     app.state.mcp = mcp.mount(app, config)  # McpGate runs before Authenticate, which leaves /mcp alone
     app.add_middleware(ApiGZip)

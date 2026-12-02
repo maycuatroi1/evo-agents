@@ -1,7 +1,7 @@
 """Hub credentials and the check every /v1 request goes through.
 
 A machine token is ``evh_``, a web session ``evs_``, the token of one worker ``evw_`` and the token of one run that runs
-as its owner ``evr_`` (``evo_agents.hub.server.run_access``), each followed by 32 random bytes in base64url. Postgres
+as its owner ``evr_`` (``evo_agents.hub.server.runs.service.access``), each followed by 32 random bytes in base64url. Postgres
 keeps only the hex SHA-256 of any of them, in ``tokens`` with its kind; 32 random bytes need no key, while a pairing
 code, which is short, is kept as a ``keyed_digest`` under the session secret. The plaintext exists only in the response
 that issues it and on the holder's side. A token expires after TOKEN_TTL without use: using it pushes the expiry
@@ -42,7 +42,7 @@ worker daemon, where machine tokens and web sessions get 403: neither side can s
 check happens before the database is asked. Every request under WORKER_PREFIX, the public /v1/worker/join included,
 carries ``X-Evo-Worker-Protocol: 1`` (``evo_agents.hub.runs``); any other value, or none, gets 426 so an old daemon
 learns it must be upgraded. A worker's principal is never a hub admin, whoever owns the worker. Outside /v1, the
-hub's /mcp takes a worker token too, for the agent of one run its worker holds (``evo_agents.hub.server.mcp``): that
+hub's /mcp takes a worker token too, for the agent of one run its worker holds (``evo_agents.hub.server.mcp.core``): that
 principal carries a ``RunScope``, and ``evo_agents.hub.server.project_registry.service.access.project_access`` holds
 every read and write to it.
 
@@ -93,9 +93,9 @@ from evo_agents.hub import cache, tables
 from evo_agents.hub.access import ROLES, has_role
 from evo_agents.hub.db import engine_for
 from evo_agents.hub.runs import HELD_STATES, PROTOCOL_HEADER, PROTOCOL_VERSION
-from evo_agents.hub.server import run_access_rules
 from evo_agents.hub.server.errors import error_response
 from evo_agents.hub.server.kg.repository import run_access as kg_run_access
+from evo_agents.hub.server.runs.service import access_rules as run_access_rules
 
 log = logging.getLogger(__name__)
 

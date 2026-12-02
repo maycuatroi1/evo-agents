@@ -193,7 +193,7 @@ async def _pick_shared(
     """The env secret ``name`` of member ``owner`` (or, with ``secret_id``, the secret of that id) that a live share
     for every run lends the caller on the project, or the HTTPException that says why not."""
     # share_leases reaches the routes of runs, which import this module
-    from evo_agents.hub.server.share_leases import grantee_clause, live_share
+    from evo_agents.hub.server.credentials.service.share_leases import grantee_clause, live_share
 
     s, cs, csp, a, u = (
         tables.secrets,

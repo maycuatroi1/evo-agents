@@ -921,8 +921,8 @@ def queue_now(world, which: str):
     from evo_agents.hub.server.changes.service import shift as change_shift
     from evo_agents.hub.server.collect import Gate
     from evo_agents.hub.server.curator.repository.shift import due_schedules
+    from evo_agents.hub.server.curator.service.night_duty import on_duty
     from evo_agents.hub.server.curator.service.shift import writer_access
-    from evo_agents.hub.server.night_duty import on_duty
 
     async def go():
         async with world.app.state.engine.begin() as conn:

@@ -64,7 +64,7 @@ from evo_agents.hub.server.chats.service.runs import chat_run, hand_mentions, hu
 from evo_agents.hub.server.orchestrator.models import Escalated, EscalateIn
 from evo_agents.hub.server.orchestrator.repository import threads as rows
 from evo_agents.hub.server.profile_store import Profile, by_handle
-from evo_agents.hub.server.run_state import RunStep
+from evo_agents.hub.server.runs.service.state import RunStep
 from evo_agents.hub.server.security import MACHINE, Principal
 from evo_agents.hub.server.systems.service import traces as system_traces
 

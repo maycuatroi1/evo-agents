@@ -1,4 +1,4 @@
-"""The tool curator_evolve of the hub's /mcp (``evo_agents.hub.server.mcp``): each evolution of a project, or one with
+"""The tool curator_evolve of the hub's /mcp (``evo_agents.hub.server.mcp.core``): each evolution of a project, or one with
 its select tasks, candidates, scores and front, as text and data."""
 
 from __future__ import annotations

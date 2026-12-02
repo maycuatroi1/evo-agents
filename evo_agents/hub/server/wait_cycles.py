@@ -183,8 +183,8 @@ async def _break(conn: AsyncConnection, edge: Edge) -> int | None:
     from evo_agents.hub.server.agents.service import (
         asks as agent_asks,  # they hand work through the routes that import this
     )
-    from evo_agents.hub.server.run_state import write_event
     from evo_agents.hub.server.runs.service.run_waits import wake
+    from evo_agents.hub.server.runs.service.state import write_event
 
     edges, _ = await graph(conn)
     now = next((e for e in edges if e.wait_id == edge.wait_id), None)

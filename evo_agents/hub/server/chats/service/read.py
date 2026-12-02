@@ -1,5 +1,5 @@
 """Group chat messages read whole (``evo_agents.hub.chats``): the tools chat_message and chat_thread of /mcp
-(``evo_agents.hub.server.mcp``; their schemas are ``mcp_tools.CHAT_TOOLS``) and POST
+(``evo_agents.hub.server.mcp.core``; their schemas are ``mcp_tools.CHAT_TOOLS``) and POST
 /v1/worker/runs/{id}/chat/read, behind ``evo-agents worker chat read``. The knowledge graph finds messages (kg_search
 with kinds ChatMessage lists their ids, chats, authors, times and threads, never their text); these read what they say.
 
@@ -63,7 +63,7 @@ from evo_agents.hub.server.chats.service.prompts import run_clearers
 from evo_agents.hub.server.chats.service.runs import chat_run
 from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.project_registry.service.access import project_access
-from evo_agents.hub.server.run_audience import note
+from evo_agents.hub.server.runs.repository.audience import note
 from evo_agents.hub.server.security import MACHINE, Principal
 from evo_agents.schema.policy import DEFAULT_LEVELS
 

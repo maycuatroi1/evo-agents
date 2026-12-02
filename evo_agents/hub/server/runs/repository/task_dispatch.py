@@ -8,7 +8,7 @@ from sqlalchemy import null, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub import plugin_calls, runs, tables
-from evo_agents.hub.server.run_retry import next_attempt
+from evo_agents.hub.server.runs.repository.retry import next_attempt
 
 
 def task_select():

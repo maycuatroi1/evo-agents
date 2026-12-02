@@ -48,7 +48,7 @@ from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub import chats, features, runs
-from evo_agents.hub.server import audit, hub_settings
+from evo_agents.hub.server import audit
 from evo_agents.hub.server.chats.models.access import ChatAccess
 from evo_agents.hub.server.chats.models.runs import Hand
 from evo_agents.hub.server.chats.models.views import person_author
@@ -60,6 +60,7 @@ from evo_agents.hub.server.chats.service.messages import resolve_mentions
 from evo_agents.hub.server.chats.service.notices import notice_added
 from evo_agents.hub.server.chats.service.posting import insert_message
 from evo_agents.hub.server.chats.service.runs import hand_mentions, hub_reply
+from evo_agents.hub.server.hub_admin.service import settings as hub_settings
 from evo_agents.hub.server.identity.service.user_emails import logins_of_emails
 from evo_agents.hub.server.profile_store import Profile, by_id
 from evo_agents.hub.server.security import MACHINE, Principal

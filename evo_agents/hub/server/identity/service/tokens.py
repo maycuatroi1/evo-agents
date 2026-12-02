@@ -8,10 +8,11 @@ import logging
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from evo_agents.hub.server import audit, run_access
+from evo_agents.hub.server import audit
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.identity.models.tokens import TokenRow
 from evo_agents.hub.server.identity.repository import tokens as repository
+from evo_agents.hub.server.runs.service import access as run_access
 from evo_agents.hub.server.security import Principal, revoke_token
 from evo_agents.hub.server.workers.repository.workers import lock_worker_of_token
 from evo_agents.hub.server.workers.service import workers

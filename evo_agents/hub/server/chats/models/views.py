@@ -26,7 +26,7 @@ from evo_agents.hub.server.outputs.models import RunOutput
 from evo_agents.hub.server.profile_store import Profile, icon_url
 from evo_agents.hub.server.runs.models.attachment_parts import LinkedAttachment
 from evo_agents.hub.server.runs.models.reports import Diffstat
-from evo_agents.hub.server.work_status_models import WorkBrief, WorkCard
+from evo_agents.hub.server.systems.models.work_status import WorkBrief, WorkCard
 
 HUB_NAME = "hub"
 

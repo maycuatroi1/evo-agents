@@ -10,7 +10,7 @@
   reaches either (the group run access of ``run_access_rules``), so no run widens its own reach.
 
 A ceiling, with its class overrides, environments and workers, is written at PUT /v1/org/ceilings
-(``evo_agents.hub.server.project_registry.routes.org``); both writes audit an ``autonomy.`` action.
+(``evo_agents.hub.server.orgs.routes.org``); both writes audit an ``autonomy.`` action.
 """
 
 from __future__ import annotations
@@ -30,7 +30,7 @@ from evo_agents.hub.server.autonomy.models.levels import (
 from evo_agents.hub.server.autonomy.service import guards as route_autonomy
 from evo_agents.hub.server.autonomy.service import levels as autonomy_store
 from evo_agents.hub.server.errors import ErrorBody
-from evo_agents.hub.server.org_models import HANDLE_PATTERN, LOGIN_PATTERN
+from evo_agents.hub.server.orgs.models.chart import HANDLE_PATTERN, LOGIN_PATTERN
 from evo_agents.hub.server.security import CurrentUser
 
 Name = Annotated[str | None, Query(min_length=1, max_length=100)]  # a project or a repo, as the hub names them

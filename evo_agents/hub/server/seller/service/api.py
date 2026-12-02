@@ -33,9 +33,10 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub import features, payments
 from evo_agents.hub.seller_client import LICENSE_SCHEME
-from evo_agents.hub.server import audit, hub_settings
+from evo_agents.hub.server import audit
 from evo_agents.hub.server.base.errors import Forbidden, NotFound
 from evo_agents.hub.server.blob_store.service.store import blob_store
+from evo_agents.hub.server.hub_admin.service import settings as hub_settings
 from evo_agents.hub.server.plugins.service.store import fetch_bundle
 from evo_agents.hub.server.seller.models.api import (
     MAX_OPEN,

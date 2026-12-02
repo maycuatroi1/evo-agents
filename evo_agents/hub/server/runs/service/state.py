@@ -592,7 +592,8 @@ async def record_move(
     plan run left in progress."""
     found = await run_step(conn, run_id)
     if found.kind == "review":
-        from evo_agents.hub.server import review_inbox  # it reads runs through the routes that import this module
+        # imported here: it reads runs through the routes that import this module
+        from evo_agents.hub.server.curator.service import review_inbox
 
         await review_inbox.review_ended(conn, found, old, new, reason=reason)
         return None

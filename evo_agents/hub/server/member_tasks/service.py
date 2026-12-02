@@ -19,10 +19,10 @@ from evo_agents.hub.server.member_tasks.models import NO_TASK, MemberTask, Membe
 from evo_agents.hub.server.member_tasks.repository import STORE
 from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.project_registry.service.access import project_access
-from evo_agents.hub.server.run_state import notify_queued
 from evo_agents.hub.server.runs.service.audits import audit_run
 from evo_agents.hub.server.runs.service.dispatch import check_dispatcher, check_seat, insert_run, warned
 from evo_agents.hub.server.runs.service.profiles import Asked, Chosen, choose
+from evo_agents.hub.server.runs.service.state import notify_queued
 from evo_agents.hub.server.runs.service.views import readable_run, run_view
 from evo_agents.hub.server.security import Principal
 

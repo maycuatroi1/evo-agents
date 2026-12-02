@@ -583,7 +583,7 @@ def test_the_hub_worker_command_hands_the_worker_the_servers_release_pass(monkey
     )
     assert WORKER.run(WORKER.context(args)).status == 0
     from evo_agents.hub.server.cron.service.fire import cron_pass
-    from evo_agents.hub.server.hub_runtime import take_turn as hub_turn
+    from evo_agents.hub.server.hub_runtime.core import take_turn as hub_turn
     from evo_agents.hub.server.kg.repository.entity_key import find as entity_key
 
     assert handed == [

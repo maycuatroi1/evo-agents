@@ -1,5 +1,5 @@
 """``evo-agents hub org show|unit|seat|worker``: the org chart of the hub (plan org-chart, criterion a4), over the
-routes under /v1/org (``evo_agents.hub.server.project_registry.routes.org``).
+routes under /v1/org (``evo_agents.hub.server.orgs.routes.org``).
 
 ``org show`` prints the tree of units, indented below the root, each with its kind, its ceiling and the effective
 level with the unit that sets it, and below each unit its seats: the person (or the agent profile and its project),
@@ -31,7 +31,7 @@ from evo_agents.hub.client import HubError
 
 LEVELS = ("A0", "A1", "A2", "A3", "A4", "A5")
 ROLES = ("lead", "member", "intern", "agent")
-# The keys of the hub's answers these commands print with --json (``evo_agents.hub.server.org_models``).
+# The keys of the hub's answers these commands print with --json (``evo_agents.hub.server.orgs.models.chart``).
 CHART_KEYS = ("units", "seats", "viewer")
 UNIT_KEYS = ("slug", "name", "kind", "parent", "ends_on", "archived_at", "revision", "ceiling", "effective", "source")
 SEAT_KEYS = (

@@ -193,11 +193,11 @@ def curator() -> Routers:
     from evo_agents.hub.server.history import routes as history_routes
     from evo_agents.hub.server.kg.routes import health as kg_health
     from evo_agents.hub.server.merge.routes import merged_work
+    from evo_agents.hub.server.orgs.routes import org
     from evo_agents.hub.server.playbook import routes as playbook_routes
     from evo_agents.hub.server.probes.routes import probes as probe_routes
     from evo_agents.hub.server.probes.routes import report as probe_report
     from evo_agents.hub.server.probes.routes import runs as probe_runs
-    from evo_agents.hub.server.project_registry.routes import org
     from evo_agents.hub.server.proposal_plans import routes as proposal_plans
     from evo_agents.hub.server.replays import routes as replay_routes
     from evo_agents.hub.server.runs.routes import build_now, earlier, transcripts
