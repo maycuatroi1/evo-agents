@@ -4,60 +4,76 @@
   "layers": [
     {
       "layer": 1,
-      "title": "Brand foundation",
-      "body": "TNEX. Mission, positioning, personality. Voice: Digital-first youth banking, playful and direct."
+      "title": "Nền tảng thương hiệu",
+      "body": "TNEX là ngân hàng số ra mắt năm 2020 trong hệ sinh thái MSB, nhắm tới người trẻ và Gen Z: mở tài khoản, chuyển tiền, tiết kiệm và chi tiêu hoàn toàn trên ứng dụng. Định vị: ngân hàng số đơn giản, nhanh, nói chuyện như bạn bè. Tính cách: tinh nghịch, thẳng thắn, tôn trọng thời gian của người dùng. Nguồn: trang chủ tnexfinance.vn và các thông cáo báo chí công khai của MSB về TNEX. Hiệu lực: kiểm lại mỗi quý; bản này áp dụng 2026-12-01 đến 2027-03-31."
     },
     {
       "layer": 2,
-      "title": "Voice and banned vocabulary",
-      "body": "TNEX. Tone rules, forbidden terms. Voice: Digital-first youth banking, playful and direct."
+      "title": "Giọng điệu và từ vựng cấm",
+      "body": "Giọng: ngắn, vui, trực tiếp, ưu tiên di động. Xưng hô: TNEX và bạn. Có thể dùng tiếng lóng nhẹ của người trẻ nhưng không lố, không chế giễu người dùng. Điều kiện ưu đãi vẫn phải nêu, dùng dòng chú thích ngắn. Từ cấm: không rủi ro, lãi khủng, làm giàu nhanh, kiếm tiền chắc chắn, bí kíp thoát nghèo, an toàn 100%. Căn cứ pháp lý công khai: Luật Quảng cáo 2012 (16/2012/QH13) và Nghị định 181/2013/NĐ-CP; Luật Các tổ chức tín dụng 2024 (32/2024/QH15); Luật Bảo vệ quyền lợi người tiêu dùng 2023 (19/2023/QH15); Luật Cạnh tranh 2018 (23/2018/QH14) về so sánh và quảng cáo gây hiểu lầm. Hiệu lực: theo văn bản pháp luật hiện hành."
     },
     {
       "layer": 3,
-      "title": "Audience and insight library",
-      "body": "TNEX. Segments, tensions, proof points. Voice: Digital-first youth banking, playful and direct."
+      "title": "Chân dung khách hàng và insight",
+      "body": "Nhóm 1: sinh viên và người đi làm đầu tiên, 18 đến 27 tuổi, quen thanh toán QR và ví; căng thẳng: tiền đến rồi đi mà không biết đi đâu. Nhóm 2: freelancer, người làm sáng tạo có thu nhập không đều; căng thẳng: cần tách quỹ chi tiêu và quỹ dự phòng. Chỉ dùng số liệu công khai (DataReportal Digital Vietnam, báo cáo của Ngân hàng Nhà nước về thanh toán không dùng tiền mặt) khi nêu quy mô, kèm nguồn và năm. Hiệu lực: xem lại sau 6 tháng."
     },
     {
       "layer": 4,
-      "title": "Visual system",
-      "body": "TNEX. Palette, typography, key visual rules. Voice: Digital-first youth banking, playful and direct."
+      "title": "Hệ thống hình ảnh",
+      "body": "Nhận diện số: nền sáng hoặc tối tương phản mạnh, màu nhấn rực, hình khối bo tròn, hình minh họa và chuyển động ngắn cho mạng xã hội; cần đối chiếu bộ nhận diện hiện hành của TNEX trước khi dựng bản cuối. Khung dọc 9:16 và 4:5 là mặc định, chữ lớn, ít hơn 12 từ trên một khung. Không dùng ảnh stock cười gượng. Hiệu lực: theo bộ nhận diện hiện hành."
     },
     {
       "layer": 5,
-      "title": "Leadership approval standard",
-      "body": "TNEX. What the creative director and cmo check on every output. Voice: Digital-first youth banking, playful and direct."
+      "title": "Tiêu chuẩn duyệt của lãnh đạo",
+      "body": "Giám đốc sáng tạo và CMO kiểm: một, đúng một lời kêu gọi mở ứng dụng; hai, không có từ cấm, không nói sản phẩm không rủi ro; ba, điều kiện ưu đãi có dòng chú thích; bốn, đủ ngắn và đúng giọng người trẻ mà không xúc phạm; năm, hình ảnh đọc được trên di động. Hiệu lực: áp dụng từ 2026-12-01."
     }
   ],
   "bannedTerms": [
     {
+      "term": "không rủi ro",
+      "reason": "khẳng định sản phẩm tài chính không có rủi ro"
+    },
+    {
+      "term": "lãi khủng",
+      "reason": "khoa trương lãi suất, gây hiểu lầm"
+    },
+    {
+      "term": "làm giàu nhanh",
+      "reason": "hứa kết quả tài chính"
+    },
+    {
+      "term": "kiếm tiền chắc chắn",
+      "reason": "hứa kết quả tài chính"
+    },
+    {
+      "term": "an toàn 100%",
+      "reason": "lời hứa tuyệt đối"
+    },
+    {
       "term": "risk-free",
-      "reason": "regulated financial claim"
+      "reason": "khẳng định không rủi ro"
     },
     {
       "term": "best bank",
-      "reason": "unsubstantiated superlative"
-    },
-    {
-      "term": "100% safe",
-      "reason": "absolute promise"
+      "reason": "so sánh nhất"
     }
   ],
   "standards": [
     {
       "code": "call-to-action",
-      "label": "Every output names its call to action",
+      "label": "Mỗi sản phẩm kêu gọi mở ứng dụng",
       "kind": "requires",
-      "value": "open the app"
+      "value": "mở app"
     },
     {
       "code": "no-risk-claim",
-      "label": "No claim that a product carries no risk",
+      "label": "Không nói sản phẩm không có rủi ro",
       "kind": "forbids",
-      "value": "no risk"
+      "value": "không rủi ro"
     },
     {
       "code": "headline-length",
-      "label": "A headline set stays short",
+      "label": "Bộ tiêu đề giữ ngắn",
       "kind": "max_words",
       "value": "90"
     }
