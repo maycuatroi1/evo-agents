@@ -205,6 +205,7 @@ TABLES |= {"dlp_policies", "dlp_counts"}  # migration 0264
 TABLES |= {"cron_offers"}  # migration 0274
 TABLES |= {"machine_samples"}  # migration 0278
 TABLES |= {"machine_stops"}  # migration 0279
+TABLES |= {"remote_outages"}  # migration 0280
 ALL = revisions()  # every revision the package ships, in order
 HEAD = ALL[-1]
 # The catalogs the tests read, as much of each as they use.
@@ -295,8 +296,8 @@ def plugin_tables(db, *names: str) -> SimpleNamespace:
     return SimpleNamespace(**metadata.tables)
 
 
-def test_a_fresh_database_gets_the_two_hundred_and_seventy_one_tables(hub_db):
-    assert len(TABLES) == 271  # the name of this test counts them: a new table renames it
+def test_a_fresh_database_gets_the_two_hundred_and_seventy_two_tables(hub_db):
+    assert len(TABLES) == 272  # the name of this test counts them: a new table renames it
     result = migrate(hub_db.dsn)
     assert result.before == ()
     assert result.applied == ALL and result.after == (head_revision(),) == (HEAD,)
@@ -6882,3 +6883,47 @@ def test_0279_keeps_machine_stops_and_lets_members_mute_machine_stopped_and_goin
     assert columns(hub_db, "machine_stops") == set()
     assert query(hub_db, select(mutes.c.notice_kind)) == [("run_outputs",)]
     assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0279") :]
+
+
+def test_0280_keeps_one_open_outage_a_remote_host_and_going_back_drops_the_table(hub_db):
+    """0280 adds the table remote_outages, its kinds checked, one open outage a host at most and any number of ended
+    ones; going back drops its indexes and the table, and going up again makes them anew."""
+    move_to(hub_db, "0279")
+    assert columns(hub_db, "remote_outages") == set()
+    move_to(hub_db, "0280")
+    assert columns(hub_db, "remote_outages") == {
+        "id",
+        "host",
+        "kind",
+        "error",
+        "since",
+        "last_probe_at",
+        "probe_error",
+        "notified_at",
+        "ended_at",
+    }
+    assert _index_named(hub_db, "remote_outages_open_key") and _index_named(hub_db, "remote_outages_ended_at_idx")
+    outages = hub_tables.remote_outages
+    host, line = "git.northwind.test", "SSL certificate problem: certificate has expired"
+    ended = datetime(2026, 12, 2, 9, 0, tzinfo=UTC)
+    with live.connect(hub_db) as conn:
+        first = one(conn, insert(outages).values(host=host, kind="tls", error=line).returning(outages.c.since))
+        assert first is not None
+        with pytest.raises(errors.UniqueViolation):
+            conn.execute(insert(outages).values(host=host, kind="dns", error="Could not resolve host"))
+    with live.connect(hub_db) as conn:
+        conn.execute(update(outages).where(outages.c.host == host).values(ended_at=ended))
+        conn.execute(insert(outages).values(host=host, kind="timeout", error="Connection timed out"))
+        conn.execute(insert(outages).values(host="git.lumen.test", kind="other", error="fatal: unable to access"))
+    with live.connect(hub_db) as conn, pytest.raises(errors.CheckViolation):
+        conn.execute(insert(outages).values(host="git.other.test", kind="auth", error="Permission denied"))
+    assert sorted(query(hub_db, select(outages.c.host, outages.c.kind))) == [
+        ("git.lumen.test", "other"),
+        (host, "timeout"),
+        (host, "tls"),
+    ]
+    move_to(hub_db, "0279", down=True)
+    assert columns(hub_db, "remote_outages") == set()
+    assert not _index_named(hub_db, "remote_outages_open_key")
+    assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0280") :]
+    assert columns(hub_db, "remote_outages") and _index_named(hub_db, "remote_outages_open_key")
