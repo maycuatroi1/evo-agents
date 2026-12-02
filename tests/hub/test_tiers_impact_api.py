@@ -5,7 +5,8 @@ GitHub and helpers are ``tests.hub.test_curator_changes``' and ``tests.hub.test_
 
 import pytest
 
-from evo_agents.hub import api_surface, tiers
+from evo_agents.hub import module_api as api_surface
+from evo_agents.hub import tiers
 from tests.hub import pg
 
 needs_pg = pytest.mark.skipif(not pg.DSN, reason=pg.SKIP_REASON)

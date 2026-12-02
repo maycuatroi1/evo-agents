@@ -41,7 +41,7 @@ bench = ["pyarrow>=15"]
 rank = ["lightgbm>=4.5", "numpy>=1.26"]
 # Edges the graph may lack, proposed by a graph model (evo_agents.kg.links): DistMult or RotatE trained on CPU with numpy alone.
 links = ["numpy>=1.26"]
-# The reading of archives uploaded to a hub's graph (evo_agents.kg.extract_office): PDF, docx, xlsx, pptx and html to
+# The reading of archives uploaded to a hub's graph (evo_agents.kg.extract.office): PDF, docx, xlsx, pptx and html to
 # markdown. The hub's image installs it; without it those files are kept as assets.
 # lxml below 6.2: under 6.2.0 BeautifulSoup's xml parser drops the w: prefix of a docx part, which markitdown's
 # pre_process writes back, so mammoth finds no w:body and every docx is read as unreadable.
