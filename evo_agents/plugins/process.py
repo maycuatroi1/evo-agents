@@ -37,6 +37,7 @@ import weakref
 from collections import deque
 from pathlib import Path
 
+from evo_agents.infra.process import ProcessGroup
 from evo_agents.plugins import protocol
 from evo_agents.plugins.environment import CLOSE_FDS, TAKE_USER, Identity, killer_uid
 
@@ -190,11 +191,10 @@ class BackendProcess:
         await self.proc.stdin.drain()
 
     def _signal_group(self, sig: int) -> None:
-        with contextlib.suppress(ProcessLookupError):
-            try:
-                os.killpg(self.proc.pid, sig)
-            except PermissionError:
-                self.proc.send_signal(sig)
+        proc = self.proc
+        if proc is not None and not ProcessGroup(proc.pid).signal(sig):
+            with contextlib.suppress(ProcessLookupError):
+                proc.send_signal(sig)
 
     async def _wait(self, seconds: float) -> bool:
         try:

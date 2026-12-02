@@ -17,9 +17,10 @@ import shutil
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from evo_agents.infra.text import shorten
 from evo_agents.worker import venvs
 from evo_agents.worker.runner import verify
-from evo_agents.worker.runner.common import RunFailed, cut
+from evo_agents.worker.runner.common import RunFailed
 
 if TYPE_CHECKING:
     from evo_agents.worker.runner.context import Run
@@ -80,7 +81,7 @@ async def make(run: Run, name: str, worktree: Path, want: venvs.Wanted, then: st
         code, output = await verify.shell(run, shlex.join(command), run.deadline - started, cwd=worktree, env=env)
         duration_ms = int((run.loop.time() - started) * 1000)
         if code != 0:
-            tail = cut(output.strip()[-OUTPUT_CHARS:], OUTPUT_CHARS)
+            tail = shorten(output.strip()[-OUTPUT_CHARS:], OUTPUT_CHARS)
             raise RunFailed(
                 f"`{venvs.shown(command)}` in {name} exited {code}: {tail}; {then}",
                 cause="environment",

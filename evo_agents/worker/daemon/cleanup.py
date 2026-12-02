@@ -48,6 +48,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from evo_agents.infra.lock import try_lock
 from evo_agents.worker import gitops, health, recovery, stacks
 from evo_agents.worker.home import WorkerHome, disk_headroom
 from evo_agents.worker.hubapi import HubProblem, Refused
@@ -107,15 +108,11 @@ def _goes_on_from(spec: dict) -> set:
 def _try_lock(root: Path) -> int | None:
     """An open descriptor of ``root``'s ``cleanup.lock`` locked exclusively without waiting; None when another
     holds it or it cannot be opened."""
-    import fcntl
-
     try:
         fd = os.open(root / LOCK_NAME, os.O_RDWR | os.O_CREAT, 0o600)
     except OSError:
         return None
-    try:
-        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except OSError:
+    if not try_lock(fd):
         os.close(fd)
         return None
     return fd

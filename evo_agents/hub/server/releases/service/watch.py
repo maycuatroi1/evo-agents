@@ -47,6 +47,7 @@ from evo_agents.hub.server.releases.repository.cycles import cycle_of
 from evo_agents.hub.server.releases.service.actions import failures, rerun_failed, run_jobs, tag_run, with_actions
 from evo_agents.hub.server.releases.service.cycles import notify_release, queue_run, stop_cycle
 from evo_agents.hub.server.releases.service.github import read_refs
+from evo_agents.infra.times import instant
 
 log = logging.getLogger(__name__)
 
@@ -131,10 +132,7 @@ async def _follow(engine: AsyncEngine, app: GitHubApp, where: tuple[str, str], r
 
 
 def _moment(text: str | None) -> datetime | None:
-    try:
-        return datetime.fromisoformat(text.replace("Z", "+00:00")) if text else None
-    except ValueError:
-        return None
+    return instant(text) if text else None
 
 
 def _overdue(row, tag, read: Read, now: datetime) -> str | None:

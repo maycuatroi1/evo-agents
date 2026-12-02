@@ -69,7 +69,7 @@ from evo_agents.worker.runtimes.common import (
     INTERRUPT_TIMEOUT,
     QueueAdapter,
     add_numbers,
-    cut,
+    error_line,
     first_request,
     kill_group,
     larger,
@@ -306,7 +306,7 @@ async def start_server(
         kill_group(process.pid, signal.SIGKILL)
         with contextlib.suppress(Exception):
             await asyncio.wait_for(process.wait(), STOP_GRACE)
-        tail = cut(seen[-300:].decode(errors="replace"), 300)
+        tail = error_line(seen[-300:].decode(errors="replace"), 300)
         if isinstance(exc, asyncio.TimeoutError):
             raise RuntimeError(f"opencode serve did not listen within {START_TIMEOUT:g}s: {tail}") from None
         if isinstance(exc, RuntimeError):
@@ -401,7 +401,7 @@ class OpencodeAdapter(QueueAdapter):
         ) as response:
             text = await response.text()
             if response.status >= 300:
-                raise RuntimeError(f"opencode answered {method} {path} with {response.status}: {cut(text, 300)}")
+                raise RuntimeError(f"opencode answered {method} {path} with {response.status}: {error_line(text, 300)}")
             return json.loads(text) if text.strip() else None
 
     async def _resolve_model(self) -> tuple[str, str]:
@@ -436,7 +436,9 @@ class OpencodeAdapter(QueueAdapter):
         if self.profile.servers() is not None:
             listing = await self._request("GET", "/mcp")
             if not isinstance(listing, dict):  # unlisted, a server the profile leaves out would stay
-                raise RuntimeError(f"opencode answered GET /mcp with no servers by name: {cut(str(listing), 200)}")
+                raise RuntimeError(
+                    f"opencode answered GET /mcp with no servers by name: {error_line(str(listing), 200)}"
+                )
             servers = [name for name in listing if isinstance(name, str)]
         return profiles.opencode_rules(self.profile, servers)
 
@@ -475,7 +477,9 @@ class OpencodeAdapter(QueueAdapter):
             if self.profile is not None:  # the rules of the profile hold in the session it goes on with
                 await self._request("PATCH", f"/session/{self.context.resume_session}", {"permission": rules})
         else:
-            title = cut(f"evo-agents run {self.context.run.get('id')}: {self.context.run.get('title') or ''}", 100)
+            title = error_line(
+                f"evo-agents run {self.context.run.get('id')}: {self.context.run.get('title') or ''}", 100
+            )
             created = await self._request("POST", "/session", {"title": title, "permission": rules})
             self._session = str(created["id"])
         self._tree.add(self._session)
@@ -631,7 +635,7 @@ class OpencodeAdapter(QueueAdapter):
         if self.interrupted:
             return Outcome(False, "interrupted", usage, self._summary)
         if self._error:
-            return Outcome(False, cut(f"opencode: {self._error}"), usage, self._summary, limit=self._limit)
+            return Outcome(False, error_line(f"opencode: {self._error}"), usage, self._summary, limit=self._limit)
         return Outcome(True, None, usage, self._summary)
 
     async def _take(self, text: str) -> None:

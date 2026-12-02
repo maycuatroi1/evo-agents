@@ -62,7 +62,7 @@ from evo_agents.worker.runtimes.common import (
     HEADLESS_NOTE,
     INTERRUPT_TIMEOUT,
     QueueAdapter,
-    cut,
+    error_line,
     json_value,
     larger,
     new_session_argv,
@@ -166,7 +166,7 @@ class Connection:
             message = json.loads(line)
         except ValueError:
             log.warning(
-                "the ACP agent wrote a line that is not JSON", extra={"line": cut(line.decode(errors="replace"))}
+                "the ACP agent wrote a line that is not JSON", extra={"line": error_line(line.decode(errors="replace"))}
             )
             return
         if not isinstance(message, dict):
@@ -510,7 +510,7 @@ class AcpAdapter(QueueAdapter):
         if self.interrupted:
             return Outcome(False, "interrupted", usage, summary)
         if self._error is not None:
-            return Outcome(False, cut(f"{self.runtime}: {self._error}"), usage, summary)
+            return Outcome(False, error_line(f"{self.runtime}: {self._error}"), usage, summary)
         if self._stop_reason == "end_turn":
             return Outcome(True, None, usage, summary)
         how = self._stop_reason or "without a stop reason"

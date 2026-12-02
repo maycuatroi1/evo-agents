@@ -11,7 +11,8 @@ from evo_agents.hub import tiers
 from evo_agents.hub.curator import core as curator
 from evo_agents.hub.runs import core as runs
 from evo_agents.hub.runs import remote_failures
-from evo_agents.worker.runner.common import RunFailed, cut, json_size
+from evo_agents.infra.text import shorten
+from evo_agents.worker.runner.common import RunFailed, json_size
 
 MAX_ERROR_CHARS = 2000
 MAX_SUMMARY_CHARS = 8000
@@ -88,7 +89,7 @@ def end_fields(fields: dict, session_id: str | None) -> dict:
     and the agent's session unless the fields name one."""
     fields = dict(fields)
     if fields.get("error"):
-        fields["error"] = cut(str(fields["error"]), MAX_ERROR_CHARS)
+        fields["error"] = shorten(str(fields["error"]), MAX_ERROR_CHARS)
     if fields.get("usage") is not None and json_size(fields["usage"]) > MAX_USAGE_BYTES:
         fields["usage"] = None
     if fields.get("session_id") is None:
@@ -121,7 +122,7 @@ def verify_failure(results: Iterable[dict], worktree: object) -> tuple[str, str]
     if bad is None:
         return None
     error = (
-        f"verify command `{cut(bad['command'], 200)}` exited {bad['exit_code']}; nothing was pushed, the work stays "
+        f"verify command `{shorten(bad['command'], 200)}` exited {bad['exit_code']}; nothing was pushed, the work stays "
         f"in {worktree}"
     )
     return error, "missing_tool" if bad["exit_code"] == 127 else "verify_failed"
@@ -244,7 +245,7 @@ def result_commands(data: object) -> list[str]:
 def summary_of(data: object) -> str | None:
     """The agent's summary in its result file, cut to its limit; None when there is none."""
     summary = data.get("summary") if isinstance(data, dict) else None
-    return cut(summary.strip(), MAX_SUMMARY_CHARS) if isinstance(summary, str) and summary.strip() else None
+    return shorten(summary.strip(), MAX_SUMMARY_CHARS) if isinstance(summary, str) and summary.strip() else None
 
 
 def run_record(spec: Mapping, claimed_at: str, curator_role: Mapping | None) -> dict:

@@ -35,12 +35,13 @@ from collections.abc import Collection, Iterable
 from typing import TYPE_CHECKING
 
 from evo_agents.hub.credentials.core import github_repo
+from evo_agents.infra.text import shorten
 from evo_agents.worker import gitops, preflight
 from evo_agents.worker.browser import install as browser_install
 from evo_agents.worker.credentials import core as credentials
 from evo_agents.worker.environments import Container
 from evo_agents.worker.runner import clones, parallel
-from evo_agents.worker.runner.common import RunFailed, cut
+from evo_agents.worker.runner.common import RunFailed
 from evo_agents.worker.runner.transitions import MAX_ERROR_CHARS
 from evo_agents.worker.runtimes import claude_home
 
@@ -159,7 +160,7 @@ async def check(
     if problems:
         for problem in problems:
             run.note(f"Preflight: {problem.message}.", cause=problem.cause)
-        raise RunFailed(cut(preflight.summary(problems), MAX_ERROR_CHARS), cause=problems[0].cause)
+        raise RunFailed(shorten(preflight.summary(problems), MAX_ERROR_CHARS), cause=problems[0].cause)
     checked = [f"{len(names)} repo(s)"]
     left = sum(1 for name in names if name in fetched)
     if left:

@@ -48,6 +48,7 @@ from evo_agents.hub.cli.base import HubCommand, HubContext
 from evo_agents.hub.cli.secret.bindings import check_secret_name
 from evo_agents.hub.cli.secret.resources import Accounts
 from evo_agents.hub.cli.secret.shares import ACCOUNT_SHARE, ACCOUNT_UNSHARE
+from evo_agents.infra.times import instant
 
 MAX_BUDGET_USD = 1_000_000  # evo_agents.hub.server.accounts.models.accounts.MAX_BUDGET_USD
 BOUNDS = {
@@ -76,8 +77,9 @@ def budget_body(args: argparse.Namespace) -> dict:
     elif args.weekly_budget_usd is not None:
         body["weekly_budget_usd"] = args.weekly_budget_usd
     if args.weekly_reset_at is not None:
-        moment = datetime.fromisoformat(args.weekly_reset_at.replace("Z", "+00:00"))
-        moment = moment if moment.tzinfo else moment.replace(tzinfo=UTC)
+        moment = instant(args.weekly_reset_at, UTC)
+        if moment is None:
+            raise ValueError(f"Invalid isoformat string: {args.weekly_reset_at!r}")
         body["weekly_reset_at"] = moment.astimezone(UTC).isoformat()
     return body
 

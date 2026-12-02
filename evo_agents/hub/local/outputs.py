@@ -53,10 +53,10 @@ from collections.abc import Iterator
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 
-from evo_agents import filelock
 from evo_agents.hub import hooks, outputs
 from evo_agents.hub.client import FILE_MODE, hub_dir
-from evo_agents.infra.files import write_atomic
+from evo_agents.infra.files import JsonFile, write_atomic
+from evo_agents.infra.lock import FileLock
 
 DIRECTORY = "local-outputs"  # under ~/.evo/hub
 QUEUE = "queue.json"
@@ -357,10 +357,7 @@ class Queue:
         self.lock = self.dir / QUEUE_LOCK
 
     def read(self, url: str | None = None) -> dict | None:
-        try:
-            data = json.loads(self.path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            return None
+        data = JsonFile(self.path).read()
         if not isinstance(data, dict) or data.get("version") != VERSION:
             return None
         return data if url is None or data.get("hub") == url else None
@@ -372,19 +369,12 @@ class Queue:
     def edit(self, url: str, wait: float = QUEUE_WAIT) -> Iterator[dict]:
         """The queue's data, written back when the block ends without an exception; a queue of another hub starts
         afresh. TimeoutError when another process holds it ``wait`` seconds."""
-        self.dir.mkdir(mode=0o700, parents=True, exist_ok=True)
-        fd = os.open(self.lock, os.O_RDWR | os.O_CREAT, FILE_MODE)
-        try:
-            deadline = time.monotonic() + wait
-            while not filelock.try_lock(fd):
-                if time.monotonic() >= deadline:
-                    raise TimeoutError("the queue of outputs is locked")
-                time.sleep(0.02)
+        with FileLock(self.lock, mode=FILE_MODE).held(wait, 0.02) as got:
+            if not got:
+                raise TimeoutError("the queue of outputs is locked")
             data = self.read(url) or _fresh(url)
             yield data
             write_atomic(self.path, json.dumps(data, ensure_ascii=False).encode(), FILE_MODE)
-        finally:
-            os.close(fd)  # releases the lock
 
     def unstage(self, data: dict, sha256: str | None) -> None:
         """Delete the bytes of ``sha256`` unless an item of ``data`` still needs them."""
@@ -485,16 +475,8 @@ def waiting(session_id: str, url: str) -> bool:
 @contextlib.contextmanager
 def send_lock(base: Path | None = None, wait: float = 0.0) -> Iterator[bool]:
     """Hold this machine's sender lock; False when another sender held it ``wait`` seconds."""
-    base = base or directory()
-    base.mkdir(mode=0o700, parents=True, exist_ok=True)
-    fd = os.open(base / SEND_LOCK, os.O_RDWR | os.O_CREAT, FILE_MODE)
-    try:
-        deadline = time.monotonic() + wait
-        while not (held := filelock.try_lock(fd)) and time.monotonic() < deadline:
-            time.sleep(POLL)
+    with FileLock((base or directory()) / SEND_LOCK, mode=FILE_MODE).held(wait, POLL) as held:
         yield held
-    finally:
-        os.close(fd)
 
 
 def sender_running() -> bool:

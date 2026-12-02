@@ -31,7 +31,7 @@ import os
 from datetime import UTC, datetime
 from pathlib import Path
 
-from evo_agents.infra.files import write_atomic
+from evo_agents.infra.files import JsonFile, write_atomic
 from evo_agents.worker.home import WorkerHome
 
 DIR_MODE = 0o700
@@ -91,7 +91,9 @@ class Peers:
             if path.stem == self.me:
                 continue
             try:
-                state = json.loads(path.read_text(encoding="utf-8"))
+                state = JsonFile(path).read()
+                if state is None:
+                    continue
                 alive = WorkerHome(Path(state["home"])).read_pid() == state["pid"]
             except (OSError, ValueError, KeyError, TypeError):
                 continue

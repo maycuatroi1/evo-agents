@@ -28,7 +28,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from evo_agents.hub.runs import core as runs
-from evo_agents.infra.files import write_atomic
+from evo_agents.infra.files import JsonFile, write_atomic
 
 MAX_SPOOL_BYTES = 256 * 1024 * 1024
 BATCH_BYTES = runs.MAX_BATCH_BYTES - 64 * 1024  # room for the envelope of the batch
@@ -108,7 +108,7 @@ class Spool:
 
     def _load(self) -> None:
         with contextlib.suppress(OSError, ValueError):
-            data = json.loads(self.ack_path.read_text(encoding="utf-8"))
+            data = JsonFile(self.ack_path).read_object()
             self.ack_seq = int(data.get("ack_seq", 0))
             self.last_seq = max(self.ack_seq, int(data.get("last_seq", 0)))
         try:

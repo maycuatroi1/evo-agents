@@ -38,10 +38,10 @@ import shlex
 from collections import Counter
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field
-from datetime import datetime
 from pathlib import Path
 
 from evo_agents.infra.git import Git, GitError
+from evo_agents.infra.times import instant
 from evo_agents.kg.eval.core import SESSION_TYPE
 from evo_agents.kg.redact import redact_file
 
@@ -471,12 +471,8 @@ class Call:
 
 def _after(timestamp, since: float) -> bool:
     """Whether a line's timestamp is at or after ``since``; a line without one that parses counts as after."""
-    if not isinstance(timestamp, str):
-        return True
-    try:
-        return datetime.fromisoformat(timestamp.replace("Z", "+00:00")).timestamp() >= since
-    except ValueError:
-        return True
+    found = instant(timestamp) if isinstance(timestamp, str) else None
+    return found is None or found.timestamp() >= since
 
 
 def read_calls(path: Path, since: float) -> tuple[str | None, list[Call]]:

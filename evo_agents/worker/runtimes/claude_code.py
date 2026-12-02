@@ -209,8 +209,8 @@ from evo_agents.worker.runtimes.common import (
     SUBAGENT_NOTE,
     QueueAdapter,
     add_numbers,
-    cut,
     descendants,
+    error_line,
     kill_group,
     kill_tree,
     larger,
@@ -648,18 +648,18 @@ class ClaudeCodeAdapter(QueueAdapter):
                 why += f" (stderr: {tail})"
             if self.interrupted:
                 return Outcome(False, "interrupted", usage)
-            return Outcome(False, cut(f"claude-code: {why}"), usage, auth=auth_failure_of(why))
+            return Outcome(False, error_line(f"claude-code: {why}"), usage, auth=auth_failure_of(why))
         last = self._results[-1]
         summary = last.result.strip() if isinstance(last.result, str) and last.result.strip() else None
         if self.interrupted:
             return Outcome(False, "interrupted", usage, summary)
         cap = CAP_RESULTS.get(last.subtype)
         if cap is not None:
-            return Outcome(False, cut(self._cap_error(cap, last)), usage, summary, cap=cap)
+            return Outcome(False, error_line(self._cap_error(cap, last)), usage, summary, cap=cap)
         if last.is_error or last.subtype != "success":
             detail = str(last.result or ", ".join(str(error) for error in last.errors or []) or last.stop_reason or "")
             ended = "an error" if last.subtype == "success" else last.subtype  # is_error on a result of success
-            error = cut(f"claude-code ended its turn with {ended}: {detail}")
+            error = error_line(f"claude-code ended its turn with {ended}: {detail}")
             return Outcome(False, error, usage, summary, limit=limit_of_text(detail), auth=auth_failure_of(detail))
         return Outcome(True, None, usage, summary)
 

@@ -7,7 +7,6 @@ import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from evo_agents import filelock
 from evo_agents.harness import (
     Harness,
     find_manifest,
@@ -17,12 +16,13 @@ from evo_agents.harness import (
     ontology_path,
     registered_harnesses,
 )
+from evo_agents.infra import lock as file_lock
 from evo_agents.infra.files import JsonFile
 from evo_agents.kg.corpus import Corpus, kg_home
 from evo_agents.schema import errors
 from evo_agents.schema.policy import Policy
 
-REPLACE_TRIES = 60  # filelock.POLL apart: about 3 s for another process to close the file on Windows
+REPLACE_TRIES = 60  # file_lock.POLL apart: about 3 s for another process to close the file on Windows
 
 
 class ProjectError(RuntimeError):
@@ -117,7 +117,7 @@ def _locked(path: Path):
     path.parent.mkdir(parents=True, exist_ok=True)
     fd = os.open(path.with_name(f"{path.name}.lock"), os.O_WRONLY | os.O_CREAT, 0o600)
     try:
-        filelock.lock(fd)
+        file_lock.lock(fd)
         yield
     finally:
         os.close(fd)  # closing releases the lock

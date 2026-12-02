@@ -46,13 +46,14 @@ from typing import TYPE_CHECKING
 
 from evo_agents.hub.curator import core as curator
 from evo_agents.hub.curator import probes, replay
+from evo_agents.infra.text import shorten
 from evo_agents.worker import gitops, untrusted
 from evo_agents.worker.checkouts import default_branch_of
 from evo_agents.worker.hubapi import HubProblem
 from evo_agents.worker.runner import access, verify
 from evo_agents.worker.runner import replay_files as files
 from evo_agents.worker.runner import traits as run_kinds
-from evo_agents.worker.runner.common import RunFailed, cut
+from evo_agents.worker.runner.common import RunFailed
 from evo_agents.worker.runner.conversation import Conversation
 from evo_agents.worker.runner.directory import RunDirectory
 from evo_agents.worker.runner.replay import HARNESS_COMMIT, SKILLS, ArmFigures, Refused, ReplayRun, usage_cost
@@ -144,7 +145,7 @@ class ProbeRun(ReplayRun):
         try:
             plan = await self.prepare()
         except Refused as exc:
-            await self.post({"stale": cut(exc.reason, probes.MAX_REASON_CHARS)})
+            await self.post({"stale": shorten(exc.reason, probes.MAX_REASON_CHARS)})
             await self.end(f"Nothing probed: the probe is stale this week, {exc.reason}.")
             return
         passed = dict.fromkeys(probes.ARMS, 0)
@@ -187,7 +188,7 @@ class ProbeRun(ReplayRun):
         except gitops.GitError as exc:
             on, off, arms_at = new, old, probes.ARMS_AT_CHANGE
             where = (
-                f"the change's diff no longer comes off {branch} at {tip[:12]} ({cut(str(exc), 300)}), so arm on is at "
+                f"the change's diff no longer comes off {branch} at {tip[:12]} ({shorten(str(exc), 300)}), so arm on is at "
                 f"{new[:12]}, the change's commit, and arm off at {old[:12]}, the commit before it"
             )
         skills = sorted({found for found in map(replay.skill_dir, paths) if found})
@@ -364,7 +365,7 @@ class ProbeRun(ReplayRun):
             "duration_ms": duration_ms,
             "runtime": run.runtime,
             "model": figures.model or run.spec.get("model"),
-            "agent_error": cut(error, probes.MAX_REASON_CHARS) if error else None,
+            "agent_error": shorten(error, probes.MAX_REASON_CHARS) if error else None,
             "session_id": self.conversation.session_id,
         }
 

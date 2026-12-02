@@ -45,7 +45,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from evo_agents.hub import outputs
-from evo_agents.infra.files import write_atomic
+from evo_agents.infra.files import JsonFile, write_atomic
 from evo_agents.worker.credentials import core as credentials
 from evo_agents.worker.home import FILE_MODE
 from evo_agents.worker.hubapi import Backoff, HubProblem, Outdated, Refused, Unreachable
@@ -211,11 +211,7 @@ class Outputs:
         if base is None or not base.is_dir():
             return 0, []
         ledger = base.parent / SENT_FILE
-        try:
-            sent = json.loads(ledger.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            sent = {}
-        sent = sent if isinstance(sent, dict) else {}
+        sent = JsonFile(ledger).read_object()
         put, notes = 0, []
         for name, path in outputs_files(base):
             try:

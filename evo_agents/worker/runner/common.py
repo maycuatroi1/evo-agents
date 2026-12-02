@@ -56,10 +56,6 @@ def now() -> datetime:
     return datetime.now(UTC)
 
 
-def cut(text: str, limit: int) -> str:
-    return text if len(text) <= limit else text[: limit - 3] + "..."
-
-
 def fetch_cause(exc: Exception) -> str:
     """The failure_cause of a fetch or clone git failed: remote_unavailable when its remote could not be reached,
     credentials when the remote refused its credential, else checkout."""
