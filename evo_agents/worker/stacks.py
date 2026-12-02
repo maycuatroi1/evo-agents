@@ -11,8 +11,15 @@ images and the engine's build cache keep the drive full long after the worktree 
 - removes the containers of a stack started from a worktree it removes, or from one under a worker's worktrees that is
   gone (``remove``), with their anonymous volumes; then the networks and the images of each project no container is
   left of, an image still used by another container staying. Named volumes stay: they may hold what a person wants,
-- and, while the drive is short of its reserve, prunes the engine's caches (``prune``): the build cache no image uses
-  and the images no tag names. A tagged image no container uses stays: it may be the only copy of a build.
+- and, while the drive is short of its reserve, prunes the engine's caches (``prune``): the build cache no image uses,
+  the images no tag names and, on Docker, the anonymous volumes no container uses. A tagged image no container uses
+  stays: it may be the only copy of a build; so does a named volume.
+
+An agent that removes a container it started without ``-v`` (``docker rm``, ``docker compose down``) leaves its
+anonymous volumes, which nothing mounts again: on evo-agents' own worker, 323 of them, the data directories of test
+Postgres containers of three weeks of runs, held 44 GB while the drive had 27 GB free (2026-12-02). Docker 23 and
+later label such a volume ``ANONYMOUS``, and the prune keeps to that label: an older Docker, whose prune of volumes
+takes named ones too, prunes none, and Podman is left out.
 
 The heartbeat says what the engine holds and how much of it nothing uses (``usage``), so the hub can say why a worker
 short of its reserve stays short. Every call goes through the engine's client (docker, or podman, found as for a run's
@@ -47,6 +54,7 @@ PROJECT = "com.docker.compose.project"
 WORKING_DIR = "com.docker.compose.project.working_dir"
 RUN_DIR = "dev.evo-agents.working_dir"  # the worktree of the run whose agent started a container (shim_text)
 RUN_VARIABLE = "EVO_ENGINE_RUN_DIR"  # the worktree the shim names in RUN_DIR
+ANONYMOUS = "com.docker.volume.anonymous"  # Docker 23 and later: the label of a volume no one named
 SHIM_DIR = Path("engine") / "bin"
 LIST_TIMEOUT = 30.0  # seconds to list or inspect containers, images or networks
 REMOVE_TIMEOUT = 120.0  # seconds to stop or remove a batch of containers or images
@@ -275,11 +283,13 @@ class Engine:
         return {"containers": removed, "images": images}
 
     def prune(self) -> float:
-        """Prune the build cache no image uses and the images no tag names; the gigabytes the engine says it freed."""
+        """Prune the build cache no image uses, the images no tag names and, on Docker, the anonymous volumes no
+        container uses (``ANONYMOUS``); the gigabytes the engine says it freed."""
         freed = 0.0
         if not is_podman(self.path):
-            done = self._run(["builder", "prune", "-f"], PRUNE_TIMEOUT)
-            freed += reclaimed_gb(done.stdout) if done is not None and done.returncode == 0 else 0.0
+            for args in (["builder", "prune", "-f"], ["volume", "prune", "-f", "--filter", f"label={ANONYMOUS}"]):
+                done = self._run(args, PRUNE_TIMEOUT)
+                freed += reclaimed_gb(done.stdout) if done is not None and done.returncode == 0 else 0.0
         done = self._run(["image", "prune", "-f"], PRUNE_TIMEOUT)
         freed += reclaimed_gb(done.stdout) if done is not None and done.returncode == 0 else 0.0
         return round(freed, 2)
