@@ -6,7 +6,7 @@ lists (``autonomy_levels.effective``).
 A preference above the ceilings is stored as it is: the effective level is the lowest of the sources, so the ceiling
 still decides. Who sees whose autonomy is ``org.view_refusal``: the person, a lead of a unit above them, a hub admin.
 
-A person's run reach, ``users.run_reach``, is the set of ``run_access_rules.REACH_GROUPS`` the tokens of their runs
+A person's run reach, ``users.run_reach``, is the set of ``runs.service.access_rules.REACH_GROUPS`` the tokens of their runs
 that run as them reach; they read and set their own alone, each change with its ``run_access.reach`` audit row.
 """
 

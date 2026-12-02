@@ -369,7 +369,7 @@ MESSAGE_STATES = ("queued", *HELD_STATES)  # a message waits in the inbox only w
 # has nothing to go on from, and is refused. The follow-up is 'reopened' on the old run's worker, in its session and
 # worktrees, while that worker keeps them (KEEP_WORKTREES of ``worker.daemon_cleanup``); else 'fresh', on any fitting
 # worker with the old run's summary and evidence. A reopened one whose worker stays offline FOLLOW_UP_OFFLINE past
-# its queueing goes fresh (``run_reaper``).
+# its queueing goes fresh (``runs.service.reaper``).
 FOLLOW_UP_KINDS = ("plan", "step", "author")
 FOLLOW_UP_STATES = ("done", "failed")
 FollowUp = Literal["reopened", "fresh"]

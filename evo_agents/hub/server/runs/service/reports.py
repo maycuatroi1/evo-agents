@@ -179,7 +179,7 @@ async def _reattached(
     conn, worker_id: int, name: str, body: HeartbeatRequest, reported: list[int], lease: timedelta
 ) -> set[int]:
     """The runs of ``reported`` the worker lost while it was silent that the hub gives back to it
-    (``run_reattach.reattach_lost``), for a daemon that says it re-attaches, the orphans it names left out; inside a
+    (``runs.service.reattach.reattach_lost``), for a daemon that says it re-attaches, the orphans it names left out; inside a
     savepoint, as ``_optional``, so a failure here never keeps the heartbeat from extending the leases."""
     if runs.REATTACH not in (body.features or ()):
         return set()

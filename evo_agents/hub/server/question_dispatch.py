@@ -13,8 +13,8 @@ keeps the question in agent_questions and audits ``<plugin>.ask`` in the project
 ``answer_of`` is ``core_plugin_api.read_agent_answer``: a question of the plugin by its id, its clearance checked again.
 ``question_prompt`` is the prompt of a question run at its claim; ``keep_answer`` keeps the answer of the worker's
 report of done (``runs.service.reports``); ``question_run_ended`` stores the outcome and the event agent.answer for the
-type's plugin when the run ends (``run_state.record_move``), the clearance checked again; ``expire_queued`` fails a
-question run no worker claimed in QUEUE_SECONDS (``run_reaper.recover_runs``).
+type's plugin when the run ends (``runs.service.state.record_move``), the clearance checked again; ``expire_queued`` fails a
+question run no worker claimed in QUEUE_SECONDS (``runs.service.reaper.recover_runs``).
 """
 
 from __future__ import annotations

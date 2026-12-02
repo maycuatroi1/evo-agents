@@ -376,9 +376,9 @@ async def _rerun_as_owner(
 
 
 async def change_access(engine, user: Principal, project: str, run_id: int, body: AccessChange) -> Run:
-    """Let a run of the caller's run as them, or stop it (``run_access``): the run's row changes, a stop ends the
+    """Let a run of the caller's run as them, or stop it (``runs.service.access``): the run's row changes, a stop ends the
     run's token at once, and either is audited; asking for what the run does already changes nothing and is not. Only
-    the run's owner (403 for another member), never with a run's token (``run_access.refuse_onward``, as the
+    the run's owner (403 for another member), never with a run's token (``runs.service.access.refuse_onward``, as the
     middleware's group run access refuses the route already); to let it, a run of a kind that may (409) that has not
     ended (409), from a web session when the run is on a worker that takes runs dispatched from the web only."""
     run_access.refuse_onward(user, True)
@@ -403,7 +403,7 @@ async def change_access(engine, user: Principal, project: str, run_id: int, body
 
 async def let_run_as_owner(conn: AsyncConnection, user: Principal, access, project: str, run_id: int, how: str) -> bool:
     """Let run ``run_id`` of ``project``, which ``user`` dispatched and whose row the caller holds locked, run as them
-    (``run_access``), in the caller's transaction; whether its row changed (false when it ran as them already). Only a
+    (``runs.service.access``), in the caller's transaction; whether its row changed (false when it ran as them already). Only a
     run of a kind that may (409) that has not ended (409), from a web session when the run is on a worker that takes runs
     dispatched from the web only. The audit row run_access.grant ends its target with ``how``, such as ``by=access``
     or ``by=decision:12``."""

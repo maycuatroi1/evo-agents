@@ -84,7 +84,7 @@ async def task_type_of(conn: AsyncConnection, run_id: int):
 
 
 async def queue_attempt(conn: AsyncConnection, run_id: int, max_usd: float, worker_id: int | None) -> int:
-    """The next attempt of run ``run_id`` (``run_retry.next_attempt``), its budget's max_usd ``max_usd``, and pinned to
+    """The next attempt of run ``run_id`` (``runs.repository.retry.next_attempt``), its budget's max_usd ``max_usd``, and pinned to
     ``worker_id`` instead when the run was pinned and ``worker_id`` is given; its id."""
     r = tables.runs
     new_id = (await conn.execute(next_attempt(run_id))).scalar_one()

@@ -47,7 +47,7 @@ author run sends ``run_failed`` when its worker failed it with a cause of ``runs
 lists no origin for, a credential or a program missing: ``notifications.service.run_notices.notify_preflight_failure``),
 and the move keeps the cause the worker reported as the run's failure_cause.
 
-What happens to the runs that lose their worker, and the reaper's passes over the runs, is ``run_reaper``.
+What happens to the runs that lose their worker, and the reaper's passes over the runs, is ``runs.service.reaper``.
 
 A ``local`` run (``runs.routes.local``) is none of this: no worker holds it, so it has no lease, timeout, slot or attempts,
 and none of the passes above takes it (each leaves ``kind = 'local'`` out); the reaper's one pass over it ends the ones
@@ -162,7 +162,7 @@ def _move(run_id: int, old: str, new: str, error: str | None, columns: dict, lea
     values["lease_expires_at"] = func.coalesce(r.c.lease_expires_at, func.now() + lease) if held else None
     if new in runs.TERMINAL_STATES:
         values["finished_at"] = func.now()
-    elif old in runs.TERMINAL_STATES:  # a lost run re-attached (``run_reattach``): it did not end after all
+    elif old in runs.TERMINAL_STATES:  # a lost run re-attached (``runs.service.reattach``): it did not end after all
         values |= {"finished_at": None, "error": None}
     if new in runs.CLOCK_STATES:
         in_clock = r.c.state.in_(runs.CLOCK_STATES)
@@ -195,7 +195,7 @@ async def _insert_event(conn: AsyncConnection, run_id: int, seq: int, kind: str,
 
 async def notify_queued(conn: AsyncConnection, run_id: int) -> None:
     """Wake the claims waiting on RUNS_CHANNEL once the caller's transaction commits; a run of the hub runtime, which
-    no worker claims, gets the job that takes its turn instead (``hub_runtime``), queued in the same transaction."""
+    no worker claims, gets the job that takes its turn instead (``hub_runtime.core``), queued in the same transaction."""
     r = tables.runs
     runtime = (await conn.execute(select(r.c.requested_runtime).where(r.c.id == run_id))).scalar_one_or_none()
     if runtime == runs.HUB_RUNTIME:
@@ -236,7 +236,7 @@ async def move_run(
     false. A run that comes to be held without a lease (the claim) is leased for ``lease``. A run that ends puts its
     decisions still open in the state ``decisions`` (but those of ``runs.OUTLIVING_DECISION_CATEGORIES``), or leaves
     them open when it is None. With ``reattach`` the move is the one out of an end state, the reaper's from lost back to
-    a held state (``run_reattach``), which TRANSITIONS does not hold. Returns the plan revision the move wrote, or None.
+    a held state (``runs.service.reattach``), which TRANSITIONS does not hold. Returns the plan revision the move wrote, or None.
     Raises ``runs.TransitionRefused`` for a move the table refuses or a run that is no longer in ``old``."""
     if reattach:
         runs.check_reattach(old, new, actor)

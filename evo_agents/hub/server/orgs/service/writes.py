@@ -1,7 +1,7 @@
 """The writes of the org chart (plan org-chart, criterion a3): units created, edited and archived, seats added, edited
 and ended, and ceilings set, each by the rules of ``evo_agents.hub.org`` (403 naming why otherwise).
 
-Every write holds ``org_store.lock`` until its transaction ends and reads the chart under it, so two writes at once
+Every write holds ``orgs.repository.chart.lock`` until its transaction ends and reads the chart under it, so two writes at once
 apply one after the other and neither breaks what the other checked: one root, no cycle, one live primary seat a
 person. A write raises the revision of the unit it changes, or of the unit of the seat it changes, by one, or adds a
 ceiling revision, and adds one audit row of an ``org.`` action (``autonomy.ceiling_set`` for a ceiling) naming the

@@ -6,7 +6,7 @@ import type { components } from "@/lib/api/schema";
 import type { ApiSource } from "@/lib/queries";
 
 /**
- * The hub's own settings as hub admins change them (evo_agents.hub.server.hub_settings): the branding and the layers
+ * The hub's own settings as hub admins change them (evo_agents.hub.server.hub_admin.service.settings): the branding and the layers
  * of features, the hub's and each project's. Each is a layer of fields with versions; a write sets and unsets fields
  * and makes the next version, a rollback copies an older one, and `if_version` turns a change made meanwhile into a
  * 409 rather than writing over it.

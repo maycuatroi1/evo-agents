@@ -475,7 +475,7 @@ async def _idle_thread(conn: AsyncConnection, trace_id: int, quiet: timedelta) -
 
 
 async def open_idle(engine: AsyncEngine, batch: int = IDLE_BATCH) -> int:
-    """One pass, of the reaper (``run_reaper.recover_runs``): the idle thread of each idle trace, each in a transaction
+    """One pass, of the reaper (``runs.service.reaper.recover_runs``): the idle thread of each idle trace, each in a transaction
     of its own; how many were opened."""
     async with engine.connect() as conn:
         found = await rows.idle_traces(conn, batch)
@@ -494,7 +494,7 @@ RECOVER_BATCH = 50  # threads one pass of the reaper closes at most
 
 
 async def close_recovered(engine: AsyncEngine, batch: int = RECOVER_BATCH) -> int:
-    """One pass, of the reaper (``run_reaper.recover_runs``): each failed or stale thread whose agent's later run in
+    """One pass, of the reaper (``runs.service.reaper.recover_runs``): each failed or stale thread whose agent's later run in
     the trace ended done closes, with no outcome (the Orchestrator decided nothing), a line of the hub in it, and the
     work card read again, so the trace stops showing failed once its work went on; each in a transaction of its own.
     A thread the hub could hand no Orchestrator run, or whose Orchestrator ended without an answer, stayed open

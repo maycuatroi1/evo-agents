@@ -1,4 +1,4 @@
-"""The hub runtime (``evo_agents.hub.server.hub_runtime.core`` and ``hub_tools``), as criteria a6 and a13 of plan
+"""The hub runtime (``evo_agents.hub.server.hub_runtime.core`` and ``hub_runtime.tools``), as criteria a6 and a13 of plan
 multi-agent-systems name them.
 
 a6: an agent whose profile runs on the hub (``runs_on: hub``) answers in chat through the hub's model gateway: each

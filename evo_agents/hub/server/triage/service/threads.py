@@ -312,7 +312,7 @@ async def on_stale(conn: AsyncConnection, found: RunStep) -> Thread | None:
 
 
 async def open_stale(engine: AsyncEngine, batch: int = STALE_BATCH) -> int:
-    """One pass, of the reaper (``run_reaper.recover_runs``): a thread for each stale run
+    """One pass, of the reaper (``runs.service.reaper.recover_runs``): a thread for each stale run
     (``triage.repository.threads.stale_runs``), each in a transaction of its own that locks the run and checks again;
     a run has one thread, so it is opened once. How many were opened."""
     async with engine.connect() as conn:

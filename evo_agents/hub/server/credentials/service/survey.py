@@ -59,7 +59,7 @@ class LeaseRun:
     credentials: dict | None = None  # its credential axis at that version
     profile_project_id: int | None = None  # the project of the profile: where its accounts are bound
     principal_id: int | None = None  # who it acts for (runs.principal_id); None for a local run or one before 0113
-    as_owner: bool = False  # its owner lets it call the hub as them (``run_access``)
+    as_owner: bool = False  # its owner lets it call the hub as them (``runs.service.access``)
     reads: tuple[str, ...] = ()  # the repos of a plan run it only reads (its plan's context_repos, ``runs.READ_ONLY``)
     account_pool_id: int | None = None  # its profile's account pool (``account_pools``)
     account_pool: str | None = None  # that pool's name

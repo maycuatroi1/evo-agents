@@ -1,4 +1,4 @@
-"""The run reach of a member (``run_access_rules.REACH_GROUPS``, ``users.run_reach``): the groups agents, workers,
+"""The run reach of a member (``runs.service.access_rules.REACH_GROUPS``, ``users.run_reach``): the groups agents, workers,
 curator, releases, answers and runs, which the tokens of the member's runs that run as them reach once the member opened them.
 
 Empty, a run's token is refused there as before, with a refusal that says how the owner opens the group. Each group

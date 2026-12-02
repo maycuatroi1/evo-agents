@@ -247,7 +247,7 @@ def _hours(span: timedelta) -> str:
 
 
 async def expire_seats(engine: AsyncEngine, sealer, github_app) -> dict:
-    """The job hub.expire_seats (``org_expiry.expire_seats``): the org seats past their end date ended, and the leases
+    """The job hub.expire_seats (``orgs.service.expiry.expire_seats``): the org seats past their end date ended, and the leases
     of the people whose primary seat ended taken back, and the leads of an intern's unit told of a decision of the
     intern's runs open 24 hours (``principals.escalate``). The hub's worker reaches it through this module."""
     from evo_agents.hub.server import principals

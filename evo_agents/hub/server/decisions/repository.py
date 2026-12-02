@@ -350,7 +350,7 @@ def _resume_run(new_id: int, parked_id: int):
     was dispatched with, at the plan's current revision (the one it was dispatched from when the plan is gone; none for
     an author run that has put no plan); a run the night shift queued keeps its schedule, night and caps, an author
     run its request, a plan run its session per step, and every run its agent profile and version, and whether it runs
-    as its owner (``run_access``), with a token of its own."""
+    as its owner (``runs.service.access``), with a token of its own."""
     r, pl = tables.runs, tables.plans
     source = _OverridingSystemValue(
         literal(new_id, BigInteger).label("id"),

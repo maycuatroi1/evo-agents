@@ -253,7 +253,7 @@ async def record(request: Request, user: Principal, reach: Reach, batch: OutputB
 async def record_held(conn: AsyncConnection, store, target: Target, user_id: int, item: OutputIn, data: bytes) -> int:
     """Record ``item``, whose bytes ``data`` the caller put in ``store`` already, as an output of run ``target`` (its
     row locked), held by its project as ``record`` holds an upload: the hub runtime's interactive answer
-    (``hub_tools``), which no worker uploads. ValueError when the run's limits refuse it; the output's id."""
+    (``hub_runtime.tools``), which no worker uploads. ValueError when the run's limits refuse it; the output's id."""
     await blob_gc.lock_shared(conn)
     if await blob_gc.revive(conn, [item.sha256]):
         await asyncio.to_thread(put_bytes, store, item.sha256, data, replace=True)

@@ -1,6 +1,6 @@
 """The answer to a credential request (``evo_agents.hub.credential_requests``), which ``decisions.answer_decision``
 hands here in its transaction: the value the owner pasted becomes their secret of kind env for the run's project, and
-"let the run use my hub account" lets the run run as them (``run_access``), as PUT /v1/secrets and PUT .../access do;
+"let the run use my hub account" lets the run run as them (``runs.service.access``), as PUT /v1/secrets and PUT .../access do;
 "lease my secret" (FOUND, which the hub offers when it found the owner's secret for the variable) binds that secret to
 the run's project on the run's worker (``resolver.bind_chosen``).
 

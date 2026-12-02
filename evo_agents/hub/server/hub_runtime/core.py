@@ -2,7 +2,7 @@
 (``runs_on: hub``), each taken by the job ``hub.hub_turn`` (``evo_agents.hub.worker``) with no worker and no pool.
 docs/hub.md, section Hub runtime.
 
-A run of runtime ``hub`` queues as any chat run (``chats.service.runs._start``); ``run_state.notify_queued`` defers its job in
+A run of runtime ``hub`` queues as any chat run (``chats.service.runs._start``); ``runs.service.state.notify_queued`` defers its job in
 the same transaction. ``take_turn`` holds the run (queued, leased and running as the actor worker, leased for
 TURN_SECONDS and a margin, so the lease reaper ends a turn whose job died), then:
 
@@ -13,7 +13,7 @@ TURN_SECONDS and a margin, so the lease reaper ends a turn whose job died), then
    the run may use (``gateway.service.accounts.usable_accounts``), with a key of the gateway made for the turn alone and
    revoked at its end.
 4. The prompt is the worker's (``chats.service.prompts.chat_prompt``, the same rules), the profile's instructions and ON_HUB, and
-   the messages of the run's inbox, which the turn takes. The model calls the tools of ``hub_tools`` for at most
+   the messages of the run's inbox, which the turn takes. The model calls the tools of ``hub_runtime.tools`` for at most
    MAX_ROUNDS rounds and TURN_SECONDS; messages that reach the inbox meanwhile join before the next round. A round
    whose tools asked an agent or escalated ends the turn, as the worker's agent ends its turn after the command: the
    answer then wakes a new run instead of reaching a turn that goes on searching. Before each round leaves, the data
@@ -22,10 +22,10 @@ TURN_SECONDS and a margin, so the lease reaper ends a turn whose job died), then
    first round the message that woke the run and its inbox alone count and block; the earlier messages its prompt shows
    go redacted, counting nothing, so one message is counted once and blocks its own turn alone.
    Each round writes the model's text, the tool calls with their results and its tokens to the run's log, of the ACP
-   kinds a worker's run writes (``hub_run_events``), so the run's stream shows the turn as it goes.
+   kinds a worker's run writes (``hub_runtime.events``), so the run's stream shows the turn as it goes.
    The skills the profile's skill axis allows, of those the run's owner reads on the hub (global, and the run's
    project's), go after ON_HUB as a section # Skills with the name and description of each, and the turn gets the tool
-   ``skill_read`` of ``hub_tools``, which reads the SKILL.md or one file of a listed skill. An agent with no such skill
+   ``skill_read`` of ``hub_runtime.tools``, which reads the SKILL.md or one file of a listed skill. An agent with no such skill
    gets neither: its prompt and its tools are as they were.
 5. Its last answer, masked as the worker's reply is, is the agent's reply in the thread (``chats.service.runs.agent_reply``).
    The turn's tokens and the key's cost go to run_spend, runs.usage and the attributes of the run's invoke_agent span.
@@ -36,7 +36,7 @@ TURN_SECONDS and a margin, so the lease reaper ends a turn whose job died), then
 A member's task run of such an agent (``member_tasks``) queues with runtime ``hub`` too, and its turn goes as above
 with no chat: the prompt is the profile's instructions and ON_HUB_TASK, then the task with its input and assets
 (``task_runs.build_member_task_prompt``), all of it new to the provider for the data loss prevention policy; its tools
-are TASK_NAMES of ``hub_tools``, none of which needs a thread, with ``skill_read`` and the section # Skills as a chat
+are TASK_NAMES of ``hub_runtime.tools``, none of which needs a thread, with ``skill_read`` and the section # Skills as a chat
 run gets them, and no inbox joins. Its last answer, masked, is the
 run's evidence, which GET .../task-runs/{task} gives as the task's output, as the summary of a worker's task run is;
 nothing is posted in a chat. A task run that takes no turn (no gateway, the daily limit, no provider account) or whose
@@ -358,7 +358,7 @@ async def _permissions(conn, held: Held, profile) -> dict | None:
 
 
 async def _skills(engine: AsyncEngine, config, held: Held) -> tuple[hub_tools.AllowedSkill, ...]:
-    """The skills the turn of ``held`` lists, as its profile's skill axis allows (``hub_tools.allowed_skills``)."""
+    """The skills the turn of ``held`` lists, as its profile's skill axis allows (``hub_runtime.tools.allowed_skills``)."""
     async with engine.connect() as conn:
         profile = await by_id(conn, held.profile_id)
         assert profile is not None  # _hold holds a run of an agent alone
@@ -517,7 +517,7 @@ async def _rounds(
 
 
 async def _log(turn: hub_tools.Turn, held: Held, events: list[tuple[str, dict]]) -> None:
-    """Write ``events`` to the run's log as the round goes (``hub_run_events``)."""
+    """Write ``events`` to the run's log as the round goes (``hub_runtime.events``)."""
     await hub_run_events.write(turn.engine, turn.sealer, held.run_id, held.profile_id, events)
 
 

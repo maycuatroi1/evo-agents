@@ -1,4 +1,4 @@
-"""The tools of the hub runtime (``hub_runtime``): what the agent of a chat run that runs on the hub does in place of
+"""The tools of the hub runtime (``hub_runtime.core``): what the agent of a chat run that runs on the hub does in place of
 the worker's commands, each through the code the worker's route runs, in a transaction of its own that holds the run's
 row. A member's task run, which has no chat, is offered TASK_NAMES alone, the tools that need no thread; ``call``
 answers a call of a tool the turn was not offered as one it does not know.

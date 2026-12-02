@@ -50078,7 +50078,7 @@
             "runs"
           ],
           "summary": "Stream",
-          "description": "The run's events as server-sent events, each with its seq as id, then an ``end`` event once the run is final\nand every event was sent; a ``: ping`` comment keeps an idle stream open. The stream of a run's token\n(``run_access``) stops once the token no longer holds, which each look checks (``security.still_live``), and the\nclient that connects again is answered 401.",
+          "description": "The run's events as server-sent events, each with its seq as id, then an ``end`` event once the run is final\nand every event was sent; a ``: ping`` comment keeps an idle stream open. The stream of a run's token\n(``runs.service.access``) stops once the token no longer holds, which each look checks (``security.still_live``), and the\nclient that connects again is answered 401.",
           "operationId": "stream_v1_projects__project__runs__run_id__stream_get",
           "parameters": [
             {
@@ -100058,7 +100058,7 @@
             "chats"
           ],
           "summary": "Stream",
-          "description": "The chat's events as server-sent events, each with its seq as id; an ``end`` event once the reader may no\nlonger read the chat. A ``: ping`` comment keeps an idle stream open. With ``progress``, a ``progress`` event too\n(``ChatProgressNow``, no id): at once, then each time the progress of the agents' runs under their messages\nchanged. The stream of a run's token (``run_access``) ends once the token no longer holds, which each look checks\n(``security.still_live``).",
+          "description": "The chat's events as server-sent events, each with its seq as id; an ``end`` event once the reader may no\nlonger read the chat. A ``: ping`` comment keeps an idle stream open. With ``progress``, a ``progress`` event too\n(``ChatProgressNow``, no id): at once, then each time the progress of the agents' runs under their messages\nchanged. The stream of a run's token (``runs.service.access``) ends once the token no longer holds, which each look checks\n(``security.still_live``).",
           "operationId": "stream_v1_chats__chat_id__stream_get",
           "parameters": [
             {

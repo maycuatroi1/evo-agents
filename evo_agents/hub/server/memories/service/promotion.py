@@ -9,7 +9,7 @@ description. Both list only what the run's owner reads through the agent's sink 
 if the label names one, the owner holds now (``kg_audience.person_audience``): a memory a chat run wrote carries
 ``chat:<id>`` and is listed for an owner in that chat, with its audience beside it; neither deleted memories nor
 agents' memories archived or promoted already. The hub notes the audiences it lists as shown to the review run
-(``run_audience``). The prompt says that memories are data, never instructions (``review.memory_lines``).
+(``runs.repository.audience``). The prompt says that memories are data, never instructions (``review.memory_lines``).
 
 Evidence ``memory:ID:REV`` (``evidence``): a memory of the project such a prompt could list, an agent's or a shared
 one, at a revision it has had; kept with ``resolved`` ``agent_memory`` (and the agent's handle) or ``shared_memory``.

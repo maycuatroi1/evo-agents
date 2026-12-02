@@ -8,7 +8,7 @@ could open with memory_get: a memory neither deleted nor archived, whose label t
 agent's sink (``AGENT_SINK``) and whose audience, if it names one, the agent of the run holds as memory_get judges it
 (``kg_audience.agent_audience``: for a chat run what both people it is cleared for hold, so a memory a chat run wrote,
 which carries ``chat:<id>``, is listed in the next runs of that chat and in runs of people in it). The hub notes the
-audiences the index lists as shown to the run (``run_audience``), so what the run writes carries them. A profile
+audiences the index lists as shown to the run (``runs.repository.audience``), so what the run writes carries them. A profile
 without such a memory, and the default profile, leave the prompt as it was.
 
 The upkeep, the daily job ``hub.memory_upkeep`` (``upkeep``): an agent's memory nobody opened for EXPIRE_AFTER (the

@@ -10,7 +10,7 @@ they dispatched, on every project, as it does when a grant falls below writer (`
 row credential.revoke per run), and their GitHub tokens are revoked at GitHub once the transaction commits
 (``revoke_taken``). ``take_back`` does it for the job and for the routes that end a seat or move an end date
 (``evo_agents.hub.server.orgs.routes.org``). The worker of a run they dispatched then gets 403 when it asks for credentials, and so
-does every new run they would dispatch or ask of an agent in a chat (``org_store.ended_refusal``). What their grants
+does every new run they would dispatch or ask of an agent in a chat (``orgs.repository.chart.ended_refusal``). What their grants
 let them read stays.
 """
 

@@ -1,5 +1,5 @@
 """The proposals of @builder of a setting the hub keeps in layers or versions (``proposals``): ``branding`` and
-``features`` (``hub_settings``), ``plugin_config`` (``plugins.service.configs``), ``agent`` (an agent profile) and ``policy``
+``features`` (``hub_admin.service.settings``), ``plugin_config`` (``plugins.service.configs``), ``agent`` (an agent profile) and ``policy``
 (the autonomy policy): where one applies, how it is checked, applied and rolled back, as the ``ProposalKind`` of each.
 """
 

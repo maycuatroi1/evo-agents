@@ -20,7 +20,7 @@ run's stays the session's. The profile of an agent type that routes its chat run
 (``chats.service.route``) takes the worker of that member instead, who must hold writer on the project, and its run's
 row is dispatched by them; the person stays the origin the hub's chat code acts for (``ChatRun.dispatcher_id``).
 
-A chat run's moves (``chat_run_moved``, from ``run_state.record_move``) wake the chat's streams, whose progress of the
+A chat run's moves (``chat_run_moved``, from ``runs.service.state.record_move``) wake the chat's streams, whose progress of the
 run under its messages changed (``chats.service.progress``), and put the agent's reaction on the message that started it
 by rule (``chats.repository.store.status_reaction``); once it ended, the files it sent after its last message go under
 that message (``output_store.attach_leftovers``); a run that failed says why in the thread, and one that ended done with
@@ -403,7 +403,7 @@ async def hand_work(conn: AsyncConnection, hand: Hand) -> tuple[int | None, str 
     run that is queued or held takes the message in its inbox; one that ended done, or failed because the remote
     declined its push, is gone on from; else a new session starts on a worker of the dispatcher, or of the run_as of
     the agent's type when it routes its chat runs there (see the module's docstring). A message sent with a run's token
-    hands no work and reaches no run's inbox (``run_access_rules.new_run_refusal``)."""
+    hands no work and reaches no run's inbox (``runs.service.access_rules.new_run_refusal``)."""
     refusal = run_access_rules.new_run_refusal()
     if refusal is not None:
         return None, refusal
@@ -645,7 +645,7 @@ async def chat_run_moved(conn: AsyncConnection, run_id: int, new: str, old: str 
     changed files said changed (its diffstat shows there), and when it ended done with messages of its inbox untaken, the run that goes on
     in its session with them (its id), titled by the first of them. A run another agent's run asked that ended, and
     goes on in no run, answers that run's wait (``agent_asks.answer_asker``); a lost one does not, since its next
-    attempt carries the wait and the run may come back (``run_reattach``): the attempt that really ends answers. Then the work cards of its traces are
+    attempt carries the wait and the run may come back (``runs.service.reattach``): the attempt that really ends answers. Then the work cards of its traces are
     refreshed (``work_cards``)."""
     went_on = await _moved(conn, run_id, new, old)
     from evo_agents.hub.server.work_cards import run_moved  # it reads the traces' work through this module

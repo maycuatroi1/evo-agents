@@ -12,7 +12,7 @@ answer says how many items were and why. kg_search and kg_context read twice: on
 clearance, to count what the check leaves out, then within the ceiling the check gives, which is what the agent gets,
 cut at the graph's own limit (``kg.tool_result``'s ``narrow`` and ``whole``). memory_search and memory_get read as the
 memory routes do and leave out the memories the check refuses; a memory of another project or a personal one is
-refused as not found. The audience of what is shown is noted as the run's (``run_audience``), as the evo-hub tools do.
+refused as not found. The audience of what is shown is noted as the run's (``runs.repository.audience``), as the evo-hub tools do.
 """
 
 from __future__ import annotations

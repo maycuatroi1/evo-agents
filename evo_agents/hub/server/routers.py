@@ -106,8 +106,8 @@ def kg() -> Routers:
 
 
 def runs() -> Routers:
-    from evo_agents.hub.server import runs as run_routes
     from evo_agents.hub.server.chats.routes import author as author_chat
+    from evo_agents.hub.server.runs import routes as run_routes
     from evo_agents.hub.server.runs.routes import run_events, tool_stats
     from evo_agents.hub.server.workers.routes import join as worker_join
     from evo_agents.hub.server.workers.routes import machines, workers

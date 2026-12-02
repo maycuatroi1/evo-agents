@@ -3,7 +3,7 @@
 Orchestrator).
 
 The routes (``routes``) take the worker token of the worker that holds the chat run; the hub runtime's tools call the same code
-(``hub_tools``). The three actions are the Orchestrator's alone: the chat run is in a thread of ``orchestrator_threads``
+(``hub_runtime.tools``). The three actions are the Orchestrator's alone: the chat run is in a thread of ``orchestrator_threads``
 (404 for any other) and its agent is the Orchestrator the agent of the thread escalates to (403 for any other):
 
 - POST /v1/worker/runs/{id}/triage/answer: answer the thread. An escalation's wait is answered with the text, which

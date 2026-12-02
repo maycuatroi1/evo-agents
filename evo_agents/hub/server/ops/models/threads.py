@@ -32,7 +32,7 @@ RECURRING_LINE = (
 @dataclass(frozen=True)
 class OpsSystem:
     """The default system of a project as the ops threads read it, with its owner: the person who wrote it (the
-    project's creator for a system of none), as ``hub_runtime`` tells about its cap."""
+    project's creator for a system of none), as ``hub_runtime.core`` tells about its cap."""
 
     ref: system_traces.SystemRef
     paused: bool

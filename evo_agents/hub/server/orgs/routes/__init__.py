@@ -1,1 +1,1 @@
-"""TODO: what the package evo_agents/hub/server/orgs/routes holds."""
+"""The routes layer of the org chart: GET /v1/org and the writes under it (``org``)."""

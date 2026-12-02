@@ -23,7 +23,7 @@ CAP_CHARS it is cut and kg_more gives the rest. As from ``kg serve``, a tool's a
 (``evo_agents.kg.serve.for_model``), which is what the model reads; its structuredContent comes only when the call's
 ``_meta`` asks for it (``DATA_META``), as ``kg query --json --backend hub`` does. A refusal of the hub becomes a tool
 error carrying its message, an unexpected failure one carrying the request id only; so does a tool of a feature a hub
-admin turned off (``hub_settings.require_tool``: kg_*, the Curator's, chat_*). The log has one line per tool call with
+admin turned off (``hub_admin.service.settings.require_tool``: kg_*, the Curator's, chat_*). The log has one line per tool call with
 its name, project, outcome and duration, never its arguments or its result.
 """
 

@@ -29,5 +29,7 @@ one project's opportunities wait for each other (a transaction-level advisory lo
 The package has four layers, which lint-imports keeps in this order (contract hub-opportunities-layers in
 pyproject.toml): ``routes`` passes a ``Scope`` (``evo_agents.hub.server.base.scope``) to ``service``, which checks and
 decides, and reads and writes through ``repository`` (``OpportunityStore``, a ``RevisionedStore``); ``models`` holds the
-request and response models. Other modules import ``service`` and ``models``, never ``routes``.
+request and response models. ``mcp`` answers the MCP tools of opportunities through ``service``, and ``deadlines``
+(the job hub.opportunity_deadlines) tells owners as a window closes. Other modules import ``service`` and ``models``,
+never ``routes``.
 """

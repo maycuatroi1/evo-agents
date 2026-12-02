@@ -1,6 +1,6 @@
 """The agent of a run on /mcp (``evo_agents.hub.server.mcp.core``): the run a worker token names in X-Evo-Run, which that
 worker must hold now, and the principal its agent acts as, the run's owner within the run's scope. The hub runtime's
-turn (``hub_runtime``) holds a run of no worker, and its tools act as the same principal (``hub_principal``)."""
+turn (``hub_runtime.core``) holds a run of no worker, and its tools act as the same principal (``hub_principal``)."""
 
 from __future__ import annotations
 

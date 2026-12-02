@@ -3,7 +3,7 @@
 The hub cannot tell which programs a worker has, so a run nobody pinned may be claimed by one that lacks a program its
 verify calls, while another worker of its owner has it. The preflight of that worker says so before the run's agent
 starts (the run is still ``leased``, ``triage_rules.lacks_program``). Then the run does not fail: it ends ``lost``, as a
-run that lost its worker does, and its next attempt (``run_retry.next_attempt``) is pinned to the best fit worker it was
+run that lost its worker does, and its next attempt (``runs.repository.retry.next_attempt``) is pinned to the best fit worker it was
 not tried on (``candidates.candidates_of``, the owner's own before a shared one). Nothing is sent to its owner and no
 triage thread opens. So the run's ``max_attempts`` bounds how many workers are tried.
 

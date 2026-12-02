@@ -259,7 +259,7 @@ async def hand_own_task(
     transaction: (the task run, None), or (None, why it was not dispatched) for each refusal of the API's route but
     the token's and the grant's. ``task`` is cut to MAX_TASK_BYTES; ``for_id``, the person the run is for (``_queue``);
     ``repo`` and ``branch``, the branch of one repo the run works on, and ``minutes``, its agent time (``TaskIn``).
-    A request that carries a run's token dispatches none (``run_access_rules.new_run_refusal``).
+    A request that carries a run's token dispatches none (``runs.service.access_rules.new_run_refusal``).
     """
     refusal = run_access_rules.new_run_refusal()
     if refusal is not None:

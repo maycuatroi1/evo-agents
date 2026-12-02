@@ -20,7 +20,7 @@ Never in the block: an item of another project; a decision of category credentia
 memory the run's owner could not open with memory_get through the agent's sink (``AGENT_SINK``): deleted, archived, an
 agent's own, someone else's feedback, whose label the sink does not reach or whose audience the agent of the run does not
 hold (``kg_audience.agent_audience``); a decision whose run showed its agent an audience the agent of this run does not
-hold. The audiences it shows are noted to the run (``run_audience``). With the key off, or with no match, the prompt is
+hold. The audiences it shows are noted to the run (``runs.repository.audience``). With the key off, or with no match, the prompt is
 returned as it came, byte for byte.
 
 ``context_answer_loads`` records each answer loaded: the run, the source, its id and the scope key that matched

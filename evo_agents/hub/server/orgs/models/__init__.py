@@ -1,1 +1,1 @@
-"""TODO: what the package evo_agents/hub/server/orgs/models holds."""
+"""The models layer of the org chart: its views and the bodies of its writes (``chart``)."""

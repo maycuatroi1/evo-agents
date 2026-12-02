@@ -43,7 +43,7 @@ async def held_plan_run(
 
 async def held_row(conn: AsyncConnection, run_id: int, worker_id: int | None, *, lock: bool, kinds: tuple[str, ...]):
     """The row of ``held_plan_run`` for worker ``worker_id`` (None: the hub runtime's turn, which holds a run of no
-    worker, ``hub_runtime``)."""
+    worker, ``hub_runtime.core``)."""
     r, p, u = tables.runs, tables.projects, tables.users
     query = (
         select(

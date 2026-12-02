@@ -54,7 +54,7 @@ async def seat(conn: AsyncConnection, seat_id: int) -> OrgSeatView:
 
 async def take_back(conn: AsyncConnection, user: Principal) -> list[int]:
     """After a write that may end a person's primary seat (an end, an end date moved): the leases of the people at A0
-    given back in its transaction (``org_expiry.take_back``)."""
+    given back in its transaction (``orgs.service.expiry.take_back``)."""
     return await org_expiry.take_back_now(conn, actor_id=user.user_id, token_id=user.token_id, by=org_expiry.BY_WRITE)
 
 

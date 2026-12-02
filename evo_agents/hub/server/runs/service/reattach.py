@@ -1,7 +1,7 @@
 """A lost run whose worker comes back for it.
 
 A worker whose host stalls past the lease (every daemon of the machine silent at once: a host short of CPU or memory)
-loses its runs to the reaper (``run_reaper``) while their agents go on working, and the hub queues their next attempts.
+loses its runs to the reaper (``runs.service.reaper``) while their agents go on working, and the hub queues their next attempts.
 When the worker's heartbeat named such a run again, the hub answered cancel: the worker stopped a live agent, and the
 next attempt began the work again (runs #1620 and #1629 came back 57 s and 11 s after the reaper took them).
 ``reattach_lost`` re-attaches the run instead, in the heartbeat's transaction, when
@@ -14,7 +14,7 @@ next attempt began the work again (runs #1620 and #1629 came back 57 s and 11 s 
 - its next attempt still waits in the queue, which no worker claimed.
 
 The reaper cancels the next attempt without writing the plan (a lost run left its step as it was), and moves the run back
-to the held state it was lost in (``run_state.move_run`` with ``reattach``), its lease running from now and the stall not
+to the held state it was lost in (``runs.service.state.move_run`` with ``reattach``), its lease running from now and the stall not
 counted in its agent time. The decisions its loss cancelled are open again (those its agent asked; a gate's that was
 cancelled earlier stays so), and the browser identities it was dispatched with that are still free are its own again.
 Its loss gave back its leases and the hub revoked the GitHub tokens among them at GitHub, so the heartbeat's answer says
@@ -33,7 +33,7 @@ from evo_agents.hub.server.browser.service import holds as browser_holds
 from evo_agents.hub.server.runs.service.state import move_run
 
 REATTACH = timedelta(seconds=runs.REATTACH_SECONDS)
-# the kinds whose loss did nothing but queue the next attempt (``run_state.record_move``)
+# the kinds whose loss did nothing but queue the next attempt (``runs.service.state.record_move``)
 REATTACH_KINDS = ("step", "plan", "author", "chat", "task", "release", "history")
 
 

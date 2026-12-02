@@ -6,7 +6,7 @@ GitHub tells the hub nothing of Actions: the hub serves no webhook of GitHub (th
 ``security.PUBLIC_PATHS``) and its Apps subscribe to no event. What it knows of a workflow run it reads with the
 workers' App, as the release watch does (``releases.service.actions``: a token with actions read, revoked after). So the hub
 polls, and only the runs an open wait names: ``poll``, on each pass of the reaper and before the waits wake
-(``run_reaper.recover_runs``), reads each such run once, however many waits name it, with the jobs of its latest
+(``runs.service.reaper.recover_runs``), reads each such run once, however many waits name it, with the jobs of its latest
 attempt, and records event ``github.workflow_run`` (``hub_events.WORKFLOW_RUN``) of the wait's project when the run
 completed, or when a job of it failed while others still run; ``run_waits.wake_waits`` then wakes, in the same pass,
 each wait whose ``contains`` the event's payload holds. A webhook would wake it seconds sooner, but needs a public

@@ -1,5 +1,5 @@
 """What the end of a run says to its owner: the triage thread a failed run opens (``triage``) and the notices
-``run_failed`` and ``plan_finished`` (``NOTIFIER.notify``), which ``run_state.record_move`` asks for.
+``run_failed`` and ``plan_finished`` (``NOTIFIER.notify``), which ``runs.service.state.record_move`` asks for.
 
 A plan run that ends ``failed`` sends the notice ``run_failed``, and one that ends ``done`` with every step of its plan
 done the notice ``plan_finished``; one that ends ``done`` because a new run resumes it sends nothing. A run of one step

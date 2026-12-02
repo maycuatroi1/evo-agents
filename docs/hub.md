@@ -1264,7 +1264,7 @@ carry ids and states alone, never an error, a question or a reason. No plugin ta
 ### Hub runtime
 
 An agent whose profile has `runs_on: hub` needs no worker and no pool: the hub answers for it in chat through its
-model gateway (Model gateway). The code is `evo_agents/hub/server/hub_runtime/core.py` and `hub_tools.py`.
+model gateway (Model gateway). The code is `evo_agents/hub/server/hub_runtime/core.py` and `tools.py`.
 
 A mention, a reply in its thread, an ask or an escalation queues a chat run of runtime `hub`, as it would queue one
 for a worker. In the same transaction the hub defers the job `hub.hub_turn`, which the procrastinate worker of the hub
@@ -1412,7 +1412,7 @@ A thread opens when:
 | `draft` | the trace ended with a draft pull request of the agent's branch still open, which the hub cannot close for another one (Draft pull requests of run branches; migration 0242) | pull request |
 
 The rules call no model. Loop and budget are checked when a span is written, rounds when the turn ends, and idle and
-draft by the reaper on each pass (`run_reaper`). A run that waits for an answer (parked or waiting) is not idle. Each check
+draft by the reaper on each pass (`runs.service.reaper`). A run that waits for an answer (parked or waiting) is not idle. Each check
 runs in a savepoint: a thread that cannot open is logged and undoes nothing.
 
 A thread for a run of kind step, plan or author is a triage thread too (`run_triage`), so the Orchestrator has the
@@ -2054,7 +2054,7 @@ for example "1 item of what you may read was left out, since level customer of p
 it leaves out of the knowledge graph, the hub reads twice: once whole within the person's clearance, then within the
 ceiling, which is what the agent gets. Text past the graph's size limit is cut, with a note to ask more narrowly, since
 the `kg_more` handle belongs to the hub's own session. `memory-get` of a personal memory, or of one of another project,
-answers 404. What the agent is shown is noted in the run's audience (`run_audience`), as for the evo-hub tools.
+answers 404. What the agent is shown is noted in the run's audience (`runs.repository.audience`), as for the evo-hub tools.
 
 The answer of an agent of another project, asked with `agent ask`, passes the same check before it enters the asking
 run (`agent_asks.withheld_answer`, called first in `agent_asks.delegated_answer`). Its label is the label of the run
@@ -3581,7 +3581,7 @@ A run that failed of an infra cause (`curator.INFRA_CAUSES`: `account_auth`, `ra
 `worker_stopped`, `lease_lost`, `runtime`, `missing_tool`) does not count toward the row, nor does one whose agent
 never started because its checkout failed (`curator.UNSTARTED_CAUSES`: `checkout`); an empty or unknown cause counts
 as the agent's. The hub gives each run of the night shift that ended failed a `failure_cause`: the review,
-judge, replay, history and probe runs are in `run_state.CAUSED_KINDS`, so the cause the run reported, or the one the
+judge, replay, history and probe runs are in `runs.service.state.CAUSED_KINDS`, so the cause the run reported, or the one the
 hub infers from its events, is kept. Instead, `infra_breaker.infra_of` holds off only the kinds of run that use the
 failing dependency, under the schedule's row lock, before the job queues anything: the hub (`network`, `hub_5xx`)
 holds off every kind, a runtime with its account (`runtime:<name>`) the kinds the charter runs on it, and the Judge

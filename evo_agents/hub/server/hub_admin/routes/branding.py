@@ -5,7 +5,7 @@
   GET /v1/branding/logo and /v1/branding/favicon serve the images; their URLs carry a part of the image's SHA-256, so
   a browser may keep them, and an image that is not set is a 404.
 - GET and POST /v1/admin/branding, GET .../versions and POST .../rollback: the layer, for hub admins, versioned as
-  ``hub_settings`` keeps it. A write that would leave a pair of web/DESIGN.md under its contrast, in either theme, is
+  ``hub_admin.service.settings`` keeps it. A write that would leave a pair of web/DESIGN.md under its contrast, in either theme, is
   refused (422) naming the pair, its colours and its ratio; a colour is kept in lower case.
 - PUT /v1/admin/branding/logo and /favicon: a PNG, JPEG or WebP image (the favicon may also be an ICO) of at most
   MAX_IMAGE_BYTES, as base64 in JSON and checked by its first bytes. The hub stores it in the blob store as a blob of
