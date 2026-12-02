@@ -171,8 +171,9 @@ Identifier n is 142, not 147: five questions were dropped in v3 because nothing 
 
 ### Reading the change
 
-This is eval repair, not ranking. No retrieval code changed between the two builds that this plan owns, and the
-movement follows what the set now asks.
+This is eval repair, not ranking. This plan changed no retrieval code. Between the two builds (evo-agents 6476c2aa to
+363abb30), main moved the ranking modules into packages (#922, evo_agents/kg/rank/ and its neighbours) with small
+import edits only. The movement follows what the set now asks.
 
 - The night measure now reports `stale_answers`: 23 questions (0 before) whose stored answer files are gone are
   skipped instead of scored as misses. The scored n fell from 399 to 376 (identifier 29 to 23, concept-code 25 to 19,
