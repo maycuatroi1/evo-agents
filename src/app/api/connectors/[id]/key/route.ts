@@ -5,11 +5,11 @@ import { db } from "@/db/client";
 import { connectorKeys } from "@/db/schema";
 import { adapterConnector } from "@/lib/connectors/registry";
 import { guardAdmin } from "@/lib/connectors/overview";
-import { VaultError, vaultFrom } from "@/lib/connectors/vault";
+import { VaultError, currentVault } from "@/lib/connectors/vault";
 
 const Body = z.object({ fields: z.record(z.string(), z.string().trim().min(1).max(8192)) });
 
-// Add or rotate a connector's key, sealed under CONNECTOR_MASTER_KEY at once; remove it. The answer never holds
+// Add or rotate a connector's key, sealed under the organization's key at once; remove it. The answer never holds
 // the key, and nothing here logs it. A language model's key is a provider account on the hub, not here.
 export async function PUT(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const guard = await guardAdmin(req);
@@ -26,7 +26,7 @@ export async function PUT(req: Request, ctx: { params: Promise<{ id: string }> }
   }
   let sealed;
   try {
-    sealed = vaultFrom().seal(id, Object.fromEntries(names.map((n) => [n, given[n]!])));
+    sealed = (await currentVault()).seal(id, Object.fromEntries(names.map((n) => [n, given[n]!])));
   } catch (e) {
     if (e instanceof VaultError) return NextResponse.json({ error: e.message }, { status: 503 });
     throw e;

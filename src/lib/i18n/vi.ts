@@ -101,7 +101,7 @@ export const vi = {
   "conn.gateway.error": "đang lỗi",
   "conn.gateway.off": "tắt",
   "conn.gateway.unknown": "không kết nối được",
-  "conn.vaultOff": "Chưa đặt master key: không thêm được khoá và mọi connector chạy ở chế độ sandbox",
+  "conn.vaultOff": "Tổ chức này chưa có khoá: không thêm được khoá và mọi connector chạy ở chế độ sandbox",
   "conn.loading": "Đang tải connector",
   "conn.capabilities": "Năng lực",
   "conn.cap.all": "Tất cả connector",

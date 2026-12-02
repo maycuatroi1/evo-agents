@@ -2,7 +2,7 @@ import { db } from "./db/client";
 import { bucket } from "./lib/dam/bucket";
 import { startWorker } from "./lib/connectors/jobs";
 import { startCrewDriver } from "./lib/crew/driver";
-import { vaultFrom } from "./lib/connectors/vault";
+import { currentVault } from "./lib/connectors/vault";
 import { startImportWorker } from "./lib/drive/store";
 import { eachServedOrg } from "./lib/tenant/each";
 
@@ -13,5 +13,5 @@ export function registerNode() {
   const each = eachServedOrg();
   if (process.env.CONNECTOR_WORKER !== "off") startWorker(db, bucket, each);
   if (process.env.CREW_DRIVER !== "off") startCrewDriver(db, each);
-  if (process.env.DRIVE_IMPORTS !== "off") startImportWorker(db, { bucket, vault: vaultFrom() }, each);
+  if (process.env.DRIVE_IMPORTS !== "off") startImportWorker(db, { bucket, vault: currentVault }, each);
 }

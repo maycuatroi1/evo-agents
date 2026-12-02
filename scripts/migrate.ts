@@ -1,9 +1,11 @@
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { Pool } from "pg";
+import { lockDatabase } from "../src/lib/tenant/provision";
 import { closeAll, forEachOrg, ORG_USAGE, orgScope } from "./org-scope";
 
-// pnpm migrate --control: apply the control plane's migrations (drizzle-control/) to CONTROL_DATABASE_URL.
+// pnpm migrate --control: apply the control plane's migrations (drizzle-control/) to CONTROL_DATABASE_URL, and take
+// CONNECT on it from PUBLIC so no organization's role reaches it.
 // pnpm migrate [--org <slug> | --all-orgs]: apply the workspace's migrations (drizzle/) to each organization's own
 // database, each migration once, in order. Without either flag it migrates the only organization there is.
 const args = process.argv.slice(2);
@@ -17,6 +19,7 @@ try {
     const pool = new Pool({ connectionString: process.env.CONTROL_DATABASE_URL, max: 1 });
     try {
       await migrate(drizzle(pool), { migrationsFolder: "drizzle-control" });
+      await lockDatabase(process.env.CONTROL_DATABASE_URL);
       console.log("control plane: migrations applied");
     } finally {
       await pool.end();

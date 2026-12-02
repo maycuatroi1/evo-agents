@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { db } from "@/db/client";
 import { driveImports } from "@/db/schema";
 import { audit } from "@/lib/access/store";
-import { vaultFrom } from "@/lib/connectors/vault";
+import { currentVault } from "@/lib/connectors/vault";
 import { guardImportAdmin } from "@/lib/drive/guard";
 import { parseCredential } from "@/lib/drive/model";
 import { resealImport } from "@/lib/drive/store";
@@ -19,8 +19,8 @@ export async function PUT(req: Request, ctx: { params: Promise<{ slug: string; i
   if (!imp || imp.spaceId !== guard.space.id) return NextResponse.json({ error: "no such import" }, { status: 404 });
   const credential = parseCredential(imp.provider, ((await req.json().catch(() => null)) as { credential?: unknown } | null)?.credential);
   if (!credential.ok) return NextResponse.json({ error: credential.error }, { status: 400 });
-  if (!(await resealImport(d, vaultFrom(), guard.space.id, id, credential.fields))) {
-    return NextResponse.json({ error: "CONNECTOR_MASTER_KEY is not set: no credential can be stored" }, { status: 503 });
+  if (!(await resealImport(d, (await currentVault()), guard.space.id, id, credential.fields))) {
+    return NextResponse.json({ error: "this organization has no key yet: no credential can be stored" }, { status: 503 });
   }
   await audit(d, {
     actor: { login: guard.session.login, name: guard.session.name ?? guard.session.login },

@@ -542,7 +542,7 @@ export const hubDeliveries = pgTable(
 );
 
 // The outside AI connectors (src/lib/connectors): what IT security and Legal decided about each, its key sealed under
-// CONNECTOR_MASTER_KEY, the brand spaces it is on for, the Routing table, every call with its DLP result and cost,
+// the organization's key (src/lib/tenant/keys.ts), the brand spaces it is on for, the Routing table, every call with its DLP result and cost,
 // and the background jobs of the long ones (video, long voice).
 export const connectorSettings = pgTable("connector_settings", {
   connector: text("connector").primaryKey(),

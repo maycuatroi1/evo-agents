@@ -102,7 +102,7 @@ export const en: Record<MessageKey, string> = {
   "conn.gateway.error": "failing",
   "conn.gateway.off": "off",
   "conn.gateway.unknown": "not reached",
-  "conn.vaultOff": "No master key is set: keys cannot be added and every connector runs in sandbox mode",
+  "conn.vaultOff": "This organization has no key yet: keys cannot be added and every connector runs in sandbox mode",
   "conn.loading": "Loading connectors",
   "conn.capabilities": "Capabilities",
   "conn.cap.all": "All connectors",

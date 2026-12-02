@@ -49,8 +49,8 @@ Execute.
   (`evo-agents hub provider-account`), and the Routing table writes each crew agent's model allowlist. Image, video,
   voice and the aggregators are adapters in the app, one per provider API: Adobe Firefly, OpenAI gpt-image, Google
   Imagen and Gemini image, FLUX, Google Veo, Runway, Kling, Luma, ElevenLabs, FPT.AI TTS, Viettel AI TTS, fal.ai and
-  Replicate. Their keys are sealed with AES-256-GCM under `CONNECTOR_MASTER_KEY`, never sent to a page and never
-  logged. Each connector carries its processing region, prompt retention and training terms, IP indemnity, and IT,
+  Replicate. Their keys are sealed with AES-256-GCM under the organization's own key, itself wrapped by
+  `PLATFORM_MASTER_KEY`, never sent to a page and never logged. Each connector carries its processing region, prompt retention and training terms, IP indemnity, and IT,
   Legal (and, for DeepSeek, Qwen, Kimi and GLM, region) approvals with a review-by date: with a key and no approval
   every call is refused. A connector is on per brand space, with a monthly cap per connector and per agent task; a
   cap or a provider error moves the call to the route's fallback, and the reason goes into the campaign thread's

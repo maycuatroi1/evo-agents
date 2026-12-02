@@ -11,7 +11,8 @@ export interface Org {
   slug: string;
   name: string;
   status: OrgStatus;
-  /** The organization's own database. Nothing else in the app connects to it. */
+  /** The organization's own database, as its own role reaches it: opened from the control plane, where it is sealed
+   * under the organization's key; empty until the database is made. Nothing else in the app connects to it. */
   databaseUrl: string;
   /** The organization's media bucket. */
   bucket: string;
@@ -19,6 +20,15 @@ export interface Org {
   hubApp: string;
   /** The organization's hub project, once the platform has made it. */
   hubProject: string | null;
+  /** The access key whose policy reaches the organization's bucket alone: its media is read, written and presigned
+   * with it. Absent for an organization brought in with a bucket of its own, which the platform's keys reach. */
+  bucketKey?: { accessKeyId: string; secretAccessKey: string } | null;
+  /** The organization's data key, unwrapped: its secrets are sealed under it (src/lib/tenant/keys.ts). */
+  dataKey?: Buffer | null;
+  /** The secret of the organization's hub app, which signs its people's hub session exchanges. */
+  hubAppSecret?: string | null;
+  /** The secret the hub signs the organization's project webhooks with. */
+  webhookSecret?: string | null;
 }
 
 export class NoOrgContextError extends Error {

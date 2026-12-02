@@ -3,9 +3,11 @@ import type { ControlDb } from "@/db/control/client";
 import { orgs } from "@/db/control/schema";
 import type { Org } from "./context";
 import { SERVED, type OrgStatus } from "./host";
+import { masterKeysFrom, openOptional, unwrapDataKey, type MasterKeys } from "./keys";
 
 // The control plane's directory of organizations, as the app reads it: by slug for a request, by status for the
-// workers and the scripts that go over every organization.
+// workers and the scripts that go over every organization. An organization's secrets are opened here, under its data key
+// unwrapped with the platform's master key, and live only in the process's memory from then on.
 
 export interface Directory {
   bySlug(slug: string): Promise<Org | null>;
@@ -17,20 +19,52 @@ const columns = {
   slug: orgs.slug,
   name: orgs.name,
   status: orgs.status,
-  databaseUrl: orgs.databaseUrl,
   bucket: orgs.bucket,
   hubApp: orgs.hubApp,
   hubProject: orgs.hubProject,
+  dataKey: orgs.dataKey,
+  sealedDatabaseUrl: orgs.sealedDatabaseUrl,
+  bucketAccessKey: orgs.bucketAccessKey,
+  sealedBucketSecretKey: orgs.sealedBucketSecretKey,
+  sealedHubAppSecret: orgs.sealedHubAppSecret,
+  sealedWebhookSecret: orgs.sealedWebhookSecret,
 };
 
-export function pgDirectory(d: ControlDb): Directory {
+/** The purposes an organization's secrets in the control plane are sealed for (the additional data of each box). */
+export const SECRET = {
+  databaseUrl: "database-url",
+  bucketSecretKey: "bucket-secret-key",
+  hubAppSecret: "hub-app-secret",
+  webhookSecret: "webhook-secret",
+} as const;
+
+type Row = { [K in keyof typeof columns]: (typeof orgs.$inferSelect)[K] };
+
+/** An organization's record with its secrets opened. One without a data key yet has none to open. */
+export function openOrg(row: Row, master: MasterKeys): Org {
+  const base = { id: row.id, slug: row.slug, name: row.name, status: row.status, bucket: row.bucket, hubApp: row.hubApp, hubProject: row.hubProject };
+  if (!row.dataKey) return { ...base, databaseUrl: "", bucketKey: null, dataKey: null, hubAppSecret: null, webhookSecret: null };
+  const key = unwrapDataKey(master, row.id, row.dataKey);
+  const secretKey = openOptional(key, SECRET.bucketSecretKey, row.sealedBucketSecretKey);
+  return {
+    ...base,
+    databaseUrl: openOptional(key, SECRET.databaseUrl, row.sealedDatabaseUrl) ?? "",
+    bucketKey: row.bucketAccessKey && secretKey ? { accessKeyId: row.bucketAccessKey, secretAccessKey: secretKey } : null,
+    dataKey: key,
+    hubAppSecret: openOptional(key, SECRET.hubAppSecret, row.sealedHubAppSecret),
+    webhookSecret: openOptional(key, SECRET.webhookSecret, row.sealedWebhookSecret),
+  };
+}
+
+export function pgDirectory(d: ControlDb, master: MasterKeys = masterKeysFrom()): Directory {
   return {
     async bySlug(slug) {
       const [row] = await d.select(columns).from(orgs).where(eq(orgs.slug, slug));
-      return row ?? null;
+      return row ? openOrg(row, master) : null;
     },
     async withStatus(statuses) {
-      return d.select(columns).from(orgs).where(inArray(orgs.status, [...statuses])).orderBy(orgs.slug);
+      const rows = await d.select(columns).from(orgs).where(inArray(orgs.status, [...statuses])).orderBy(orgs.slug);
+      return rows.map((r) => openOrg(r, master));
     },
   };
 }

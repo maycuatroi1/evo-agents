@@ -42,6 +42,7 @@ export class OrgPools<P extends PoolLike> {
 
   /** The organization's pool, opened on first use and reopened when its database moved. */
   get(org: Pick<Org, "slug" | "databaseUrl">): P {
+    if (!org.databaseUrl) throw new Error(`${org.slug} has no database yet`);
     let e = this.pools.get(org.slug);
     if (e && e.url !== org.databaseUrl) {
       this.pools.delete(org.slug);

@@ -18,8 +18,10 @@ export async function GET(req: Request) {
   if (!code || !state || state !== expected) return NextResponse.json({ error: "bad sign-in state" }, { status: 400 });
   try {
     const org = await currentOrg();
+    // The organization's own hub app signs the exchange; one the platform has not registered on the hub yet has none.
+    if (!org.hubAppSecret) return NextResponse.json({ error: "this organization is not set up on the hub yet" }, { status: 503 });
     const { who, profile } = await identify(cfg, code);
-    const hub = await exchangeAppSession({ hubUrl: cfg.hubUrl, appName: org.hubApp, appSecret: cfg.appSecret }, who);
+    const hub = await exchangeAppSession({ hubUrl: cfg.hubUrl, appName: org.hubApp, appSecret: org.hubAppSecret }, who);
     // A deactivated person gets no session cookie; the roles of everyone else follow their IdP groups.
     const d = db();
     const access = await signIn(d, { login: hub.login, name: who.name, email: profile.email, groups: profile.groups });

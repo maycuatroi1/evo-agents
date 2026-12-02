@@ -1,6 +1,7 @@
 // The platform's configuration: the environment of the app, read once per process. Secrets are named here and never
-// logged. What differs between organizations (database, bucket, hub app, hub project) is not here: it is the
-// organization's record in the control plane (src/lib/tenant/directory.ts), read per request.
+// logged. What differs between organizations (database, bucket and its key, hub app and its secret, webhook secret, hub
+// project) is not here: it is the organization's record in the control plane (src/lib/tenant/directory.ts), read per
+// request, its secrets sealed under the organization's key.
 
 export interface Config {
   hubUrl: string;
@@ -9,16 +10,15 @@ export interface Config {
   rootDomain: string;
   /** The control plane's database (CONTROL_DATABASE_URL): the directory of organizations, never their data. */
   controlDatabaseUrl: string;
-  appSecret: string;
   sessionKey: string;
-  webhookSecret: string;
   sso: "oidc" | "dev";
   /** The local dev stand-in's person (WORKSPACE_SSO=dev only): DEV_SSO_NAME, and DEV_SSO_ADMIN=1 to open the admin
    * screens in this app, DEV_SSO_GROUPS (comma-separated) for the IdP groups its sign-in carries. It never makes
    * anyone an admin on the hub. */
   devUser: { name?: string; admin: boolean; groups: string[] };
   oidc: { issuer: string; clientId: string; clientSecret: string; redirectUri: string };
-  /** The bucket service; each organization names its own bucket in the control plane. */
+  /** The bucket service and the platform's keys on it, which provisioning uses to make an organization's bucket and
+   * its access key (src/lib/tenant/minio.ts); each organization's media is reached with its own key. */
   s3: S3Access;
   /** The render service, when the deployment runs one: its address on the internal network, the token both sides
    * sign with, and the bucket's address as the render service reaches it (presigned addresses carry their host). */
@@ -58,9 +58,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     hubUrl: need(env, "HUB_URL").replace(/\/+$/, ""),
     rootDomain: rootDomainOf(need(env, "WORKSPACE_ROOT_DOMAIN")),
     controlDatabaseUrl: need(env, "CONTROL_DATABASE_URL"),
-    appSecret: need(env, "HUB_APP_SECRET"),
     sessionKey: need(env, "SESSION_KEY"),
-    webhookSecret: need(env, "HUB_WEBHOOK_SECRET"),
     sso,
     devUser:
       sso === "dev"

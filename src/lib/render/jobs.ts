@@ -4,9 +4,9 @@ import { and, desc, eq, inArray } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { assets, renderJobs } from "@/db/schema";
 import { config } from "../config";
-import { bucket as appBucket } from "../dam/bucket";
-import { makeS3, objectKey, presignDownload, type Bucket } from "../dam/s3";
-import { currentOrgSlug } from "../tenant/request";
+import { bucket as appBucket, orgBucket } from "../dam/bucket";
+import { objectKey, presignDownload, type Bucket } from "../dam/s3";
+import { currentOrg, currentOrgSlug } from "../tenant/request";
 import { FRAME_SIZE, captions, currentVersion, layout, placedVoice, readTimeline, type Aspect, type Media, type Timeline } from "../video/timeline";
 import type { JobStatus, JobView, RenderShot, RenderSpec, RenderVoice } from "./engine";
 
@@ -124,8 +124,7 @@ export function nextJobState(row: JobRow, view: Pick<JobView, "status" | "progre
  * on the organization's own bucket. */
 export async function renderBucket(): Promise<Bucket> {
   const cfg = config();
-  const endpoint = cfg.render?.bucketEndpoint ?? cfg.s3.endpoint;
-  return { s3: makeS3({ ...cfg.s3, endpoint }), bucket: (await appBucket()).bucket };
+  return orgBucket(await currentOrg(), cfg.render?.bucketEndpoint ?? cfg.s3.endpoint);
 }
 
 // The render service is one for every organization and reports on one callback address, the app's internal one: a

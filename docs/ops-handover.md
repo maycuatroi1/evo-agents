@@ -30,9 +30,12 @@ none.
 
    | Key | Value |
    | --- | --- |
-   | `HUB_URL`, `HUB_APP_SECRET`, `HUB_WEBHOOK_SECRET` | the hub and the two secrets from step 1. The hub app's name is the organization's, in the control plane (see Organizations below) |
+   | `HUB_URL` | the hub. The two secrets from step 1 are the organization's: they go into the control plane, sealed under its key, with `pnpm org:add` (see Organizations below) |
    | `WORKSPACE_ROOT_DOMAIN` | the root domain: each organization is served on `<slug>.<root domain>`, the root domain itself only serves the sign-up, the organization-name entry and the platform console. Point the root domain and the wildcard `*.<root domain>` at the app |
    | `CONTROL_DATABASE_URL` | the control plane: the platform's own database, apart from every organization's, holding the directory of organizations |
+   | `PROVISION_DATABASE_URL` | the Postgres role that `pnpm org:provision` alone uses, with CREATEDB and CREATEROLE and no superuser: it makes each organization's role and database. The app never connects with it |
+   | `PLATFORM_MASTER_KEY` | the platform's master key: `openssl rand -base64 32`. It wraps each organization's data key, under which the organization's secrets are sealed in the control plane: its database password, its bucket key, its hub app and webhook secrets and its connectors' provider keys. Keep it in a secret manager, never with the database backups or in the same place: a backup together with its key gives away every secret. A connector with no stored key runs in sandbox mode; one whose key does not open is not: its calls fail with "the key does not open" and go to the route's fallback, and its long jobs fail. An upgrade from `CONNECTOR_MASTER_KEY` sets this to the same value (the old name is still read when this one is unset) |
+   | `PLATFORM_MASTER_KEY_PREVIOUS` | only during a rotation: the old master key, until `pnpm org:rekey` has wrapped every organization's key again |
    | `ORG_POOL_MAX` | optional: connections each organization's database pool may hold (default 3, at most 20). A pool idle for 5 minutes is closed, so many organizations share one Postgres's connection ceiling |
    | `EVO_HUB_TOKEN` | the workspace's ops identity: a token of an admin of the enterprise's hub projects. Only it creates a brand space's graph audience chat and takes people out of it, so without it a person removed from a space keeps reading the space's graph until `pnpm kg:sync` runs with it |
    | `SESSION_KEY` | a long random string: `openssl rand -base64 48` |
@@ -42,8 +45,6 @@ none.
    | `S3_PUBLIC_ENDPOINT` | the address of MinIO's port 9000 that both browsers and the app container reach, for example `https://media.lumenops.example` behind the customer's load balancer |
    | `MINIO_BIND`, `APP_BIND`, `APP_PORT` | the interfaces the two published ports listen on (default `127.0.0.1`) |
    | `PRESET` | the preset directory under `presets/` to seed, for a first install |
-   | `CONNECTOR_MASTER_KEY` | the master key that seals the connectors' provider keys: `openssl rand -base64 32`. Keep it in a secret manager, never with the database backups or in the same place: a backup together with its key gives away every provider key. Without it no key can be added. A connector with no stored key runs in sandbox mode; a connector whose key was sealed under a master key that is not set (or not this one) is not run in sandbox mode: its calls fail with "the key does not open" and go to the route's fallback, and its long jobs fail |
-   | `CONNECTOR_MASTER_KEY_PREVIOUS` | only during a rotation: the old master key, until every key is sealed again (rotate each key on the Connectors screen) |
 
    A provider key can also be sealed from a secret store without a browser: `pnpm connector:key <connector> --by <login> [--org <slug>] < key`
    (stdin is the key, or a JSON object of the fields for a connector that takes several). It never prints the key; the
@@ -73,7 +74,11 @@ none.
 
 The app serves many organizations from one deployment. Each has its own database and its own bucket; the control
 plane (`CONTROL_DATABASE_URL`, its migrations under `drizzle-control/`) holds only their directory: slug, name,
-status, database URL, bucket, hub app and hub project. A request's organization comes from its host alone:
+status, bucket, hub app and hub project, and their secrets sealed under each organization's own data key (its
+database URL with its role's password, its bucket key, its hub app and webhook secrets). No business data is there.
+Each organization's database is owned by a role of its own, which no other database lets in (PUBLIC has no
+CONNECT, the control plane's included, once `pnpm migrate --control` has run); its bucket is reached with an access
+key whose policy names that bucket alone, and its media is presigned with that key. A request's organization comes from its host alone:
 `<slug>.<root domain>`. An unknown slug, an organization still verifying its email (`pending_verification`) and a
 suspended one get a 404 read from the control plane, without reaching any organization's database; one waiting for
 the platform's approval (`pending_approval`) and an active one are served. The session cookie belongs to the host
@@ -85,15 +90,27 @@ The long-job worker, the crew driver and the drive imports go over the served or
 database. The health check (`/api/health`) and the render service's callback answer on the app's internal address
 too; the render job's id carries its organization.
 
-Add or update an organization, pointing it at a database that already exists:
+Make a new organization: its data key, its database and role, the migrations, its bucket and access key (with
+MinIO, through its admin API with the platform's S3 keys). A run that failed part way is run again as it was: the
+steps done are kept, the rest finished, nothing made twice.
 
 ```bash
 CONTROL_DATABASE_URL=... pnpm migrate --control          # once, and at each upgrade
-CONTROL_DATABASE_URL=... ORG_DATABASE_URL=... pnpm org:add acme --name "Acme" --bucket acme-media --hub-app cw-acme [--hub-project acme] [--status active]
+CONTROL_DATABASE_URL=... PROVISION_DATABASE_URL=... PLATFORM_MASTER_KEY=... S3_ENDPOINT=... S3_ACCESS_KEY_ID=... S3_SECRET_ACCESS_KEY=... \
+  pnpm org:provision acme --name "Acme" [--status active]
+```
+
+Add or update an organization, pointing it at a database that already exists (`ORG_HUB_APP_SECRET` and
+`ORG_WEBHOOK_SECRET`, when set, are its hub secrets):
+
+```bash
+CONTROL_DATABASE_URL=... PLATFORM_MASTER_KEY=... ORG_DATABASE_URL=... [ORG_HUB_APP_SECRET=...] [ORG_WEBHOOK_SECRET=...] pnpm org:add acme --name "Acme" --bucket acme-media --hub-app cw-acme [--hub-project acme] [--status active]
 CONTROL_DATABASE_URL=... pnpm migrate --org acme
 ```
 
-`ORG_DATABASE_URL` is read from the environment and never printed. The scripts that work on an organization's data
+The secrets are read from the environment, sealed under the organization's key and never printed. After a rotation of
+the master key (the new one in `PLATFORM_MASTER_KEY`, the old one in `PLATFORM_MASTER_KEY_PREVIOUS`), `pnpm org:rekey`
+wraps every organization's key again; the secrets sealed under those keys do not change. The scripts that work on an organization's data
 (`pnpm migrate`, `pnpm seed`, `pnpm crew:sync`, `pnpm kg:sync`, `pnpm connector:key`) take `--org <slug>` for one
 organization or `--all-orgs` for every served one; without either they work on the only organization there is, and
 refuse when there are several. For local work, `WORKSPACE_ROOT_DOMAIN=localhost` serves `http://acme.localhost:3000`.
@@ -163,7 +180,7 @@ Keep at least one daily copy of each for 30 days.
 | --- | --- |
 | `app` does not start, `migrate` exited non-zero | Read `logs migrate`; fix the database or the migration, then `up -d` again. |
 | Sign-in loops back to the start page | `OIDC_*` or `SESSION_KEY` wrong, or the redirect URI differs from the one registered. |
-| "the hub refused" on a send or a sync | The person lacks a role on the hub project, or `HUB_APP_SECRET` was revoked. |
+| "the hub refused" on a send or a sync | The person lacks a role on the hub project, or the organization's hub app secret was revoked (set it again with `pnpm org:add`). |
 | Brain sync answers "unavailable" naming `PUT /v1/x/docs/{project}/documents/{slug}` | The hub refuses app-session writes on this core-plugin route (its Origin check), or the docs feature is off for the project. The brain stays in the workspace; sync works again once the hub accepts it. |
 | A Curator replay stays "waiting for its report" | The hub task run has not ended, or its agent wrote no `{"arm_a", "arm_b", "total"}` line. Look up the task in the hub; reject the cycle and start again if it failed. |
 | Dashboard shows "The hub did not give the counts" | `GET /v1/projects/{p}/dlp-policy` refused the person: give them reader access to the project. |

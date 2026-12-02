@@ -3,7 +3,7 @@ import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, or, sql } from "dri
 import type { Db } from "@/db/client";
 import { assets, campaigns, driveFiles, driveFileVersions, driveFolders, driveImports, members, spaces } from "@/db/schema";
 import type { Http } from "../connectors/adapters/types";
-import type { Vault } from "../connectors/vault";
+import { vaultOf, type Vault, type VaultOf } from "../connectors/vault";
 import { objectKey, putStream, type BucketOf } from "../dam/s3";
 import type { EachOrg } from "../tenant/each";
 import { madeAssetFields } from "../assets/store";
@@ -277,7 +277,7 @@ export async function createImport(
   vault: Vault,
   f: { spaceId: string; provider: DriveProvider; name: string; scope: DriveScope; credential: Record<string, string>; everyHours: number; login: string },
 ): Promise<{ id: string; folderId: string } | Fail> {
-  if (!vault.ready) return { error: "CONNECTOR_MASTER_KEY is not set: no credential can be stored", status: 503 };
+  if (!vault.ready) return { error: "this organization has no key yet: no credential can be stored", status: 503 };
   const id = randomUUID();
   const credential = vault.seal(vaultId(id), f.credential);
   return db.transaction(async (tx) => {
@@ -316,7 +316,8 @@ export interface ImportRun {
 
 export interface ImportDeps {
   bucket: BucketOf;
-  vault: Vault;
+  /** The organization's vault, or where a worker gets the one of the organization it runs for. */
+  vault: VaultOf;
   http?: Http;
   /** The source to read; the real one unless a test gives its own. */
   source?: (scope: DriveScope, credential: Record<string, string>) => Source;
@@ -363,7 +364,7 @@ async function runClaimed(db: Db, deps: ImportDeps, imp: typeof driveImports.$in
   }
   let credential: Record<string, string>;
   try {
-    credential = deps.vault.open(vaultId(imp.id), imp.credential);
+    credential = (await vaultOf(deps.vault)).open(vaultId(imp.id), imp.credential);
   } catch {
     run.status = "needs_sign_in";
     run.error = "the stored credential does not open";

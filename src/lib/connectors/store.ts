@@ -5,7 +5,7 @@ import { connectorCalls, connectorJobs, connectorKeys, connectorRoutes, connecto
 import { blankGovernance, type Governance } from "./governance";
 import { DATA_LEVELS, defaultRoute, type DataLevel, type Region, type Route } from "./registry";
 import type { ConnectorStore } from "./service";
-import { VaultError, vaultFrom, type Vault } from "./vault";
+import { currentVault, VaultError, type Vault } from "./vault";
 import { orgHost } from "../tenant/host";
 import { currentOrgSlug } from "../tenant/request";
 import { rootDomainOf } from "../config";
@@ -58,7 +58,8 @@ export function webhookBase(env: Record<string, string | undefined> = process.en
 
 export const tokenHash = (token: string) => createHash("sha256").update(token).digest("hex");
 
-export function pgConnectorStore(db: Db, vault: Vault = vaultFrom()): ConnectorStore {
+/** The connectors' store in `db`; their keys open with `vault`, else the vault of the organization the code runs for. */
+export function pgConnectorStore(db: Db, vault?: Vault): ConnectorStore {
   return {
     async governance(connector) {
       const [row] = await db.select().from(connectorSettings).where(eq(connectorSettings.connector, connector));
@@ -72,7 +73,7 @@ export function pgConnectorStore(db: Db, vault: Vault = vaultFrom()): ConnectorS
       const [row] = await db.select({ box: connectorKeys.box, masterId: connectorKeys.masterId }).from(connectorKeys).where(eq(connectorKeys.connector, connector));
       if (!row) return null;
       try {
-        return vault.open(connector, row);
+        return (vault ?? (await currentVault())).open(connector, row);
       } catch (e) {
         if (e instanceof VaultError) return null;
         throw e;
