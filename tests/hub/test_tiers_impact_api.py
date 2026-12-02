@@ -46,7 +46,7 @@ AFTER_BODY = (
     "import re\nSPLITS = ('a',)\n\ndef harness_path(path):\n    return False\n\ndef skill_dir(path):\n    pass\n"
 )
 AFTER_API = "import re\nSPLITS = ('a',)\n\ndef harness_path(path, strict):\n    return True\n"
-USER = "from evo_agents.hub import replay\n\ndef f(p):\n    return replay.harness_path(p)\n"
+USER = "from evo_agents.hub.curator import replay\n\ndef f(p):\n    return replay.harness_path(p)\n"
 
 
 def test_the_api_a_diff_breaks_is_what_it_removes_or_resigns_and_the_protected_file_uses():
