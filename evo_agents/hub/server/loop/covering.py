@@ -5,7 +5,7 @@ ends (``srs_ledger.hold``), so ``backlog.naming`` no longer holds that group for
 run, or a person, can still write a plan for those use cases while the build waits in the queue; the build's own author
 run then finds the plan and reuses it (the harness asks for that rather than a second plan of the same scope) and puts
 none. Before this module, such a build waited for a person (``author_question``) or failed for want of a plan, its use
-cases held in ``delivering`` with no deliver (hub M1, project m1-msp, work items 200, 201, 211 and 217, 2026-11-19).
+cases held in ``delivering`` with no deliver (work items 200, 201, 211 and 217, 2026-11-19).
 
 ``covering`` finds, for each build, the one plan that covers it: every use case the build holds in the ledger is named
 in the plan as a whole word (``srs_backlog.names`` on ``plan_text``, non-goals left out, as ``backlog.naming`` reads

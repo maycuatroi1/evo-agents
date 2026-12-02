@@ -297,7 +297,7 @@ def test_loop_rules_runs_end_a_build_with_its_plan_and_a_deliver_with_its_merge_
 
 
 def test_loop_rules_a_build_a_plan_covers_goes_to_a_deliver_of_that_plan_without_a_plan_of_its_own(engine):
-    """Hub M1, m1-msp, work items 200, 201, 211 and 217 (2026-11-19): a plan written after the build was made names
+    """Work items 200, 201, 211 and 217 (2026-11-19): a plan written after the build was made names
     every use case it holds; queued, the build skips its author run, and an author run that reused the plan and wrote
     none ends the build the same way instead of failing it."""
     covered = {200: model.Cover("northwind-reorder")}

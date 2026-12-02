@@ -220,7 +220,7 @@ names the document; the Loop reads what is approved and not yet delivered and ha
   whose author run reused the plan and wrote none ends the same way instead of failing; the hub ends that author run
   once its turn leaves no decision open, as it ends one that put a plan (`hub/server/loop/covering.py`). Two builds that
   one plan covers share its one deliver: the ledger reads the second through the deliver of its plan. Before this
-  (hub M1, 2026-11-19) such a build waited for a person with `author_question` and held its use cases with no deliver.
+  (2026-11-19) such a build waited for a person with `author_question` and held its use cases with no deliver.
 - **Where they run.** Author and plan runs of the Loop go to a ready node of the pool of the project's default agent (a
   selector `pool=<name>`, no pinned worker); a plan's `worker_labels` narrow its plan run further. A deliver no node
   fits stays queued with the reason `worker`.

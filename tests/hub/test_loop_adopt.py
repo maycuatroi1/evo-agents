@@ -235,7 +235,7 @@ def test_what_a_plan_does_not_deliver_does_not_hold_a_use_case(client, hub, hub_
 
 @needs_pg
 def test_builds_a_plan_written_after_them_covers_end_with_one_deliver_of_that_plan(client, hub, hub_db):
-    """Hub M1, project m1-msp, work items 200, 201, 211 and 217 (2026-11-19): the Loop made builds, then a member's
+    """Work items 200, 201, 211 and 217 (2026-11-19): the Loop made builds, then a member's
     author run wrote a plan for the same use cases before any build's author run ran. A plan that names only some of a
     build's use cases, or one abandoned, covers nothing; the plan that names every use case of both builds ends both
     with its one deliver, and the use cases of both are delivered through it."""
