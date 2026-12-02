@@ -43,7 +43,7 @@ from evo_agents.hub import runs
 from evo_agents.worker import gitops, run_kinds
 from evo_agents.worker.checkouts import default_branch_of
 from evo_agents.worker.runner import access, origin, push, venv, verify
-from evo_agents.worker.runner.common import RunFailed, push_cause
+from evo_agents.worker.runner.common import RunFailed, commit_cause, push_cause
 from evo_agents.worker.runner.conversation import fresh_follow_up, on_branch
 from evo_agents.worker.runner.kind import RunKind
 from evo_agents.worker.runner.transitions import final_state, start_refs, verify_failure
@@ -321,7 +321,9 @@ class StepRun(RunKind):
         try:
             await push.commit(run, wt)
         except gitops.GitError as exc:
-            raise RunFailed(f"committing what the agent left failed: {exc}", verify=run.verify) from None
+            raise RunFailed(
+                f"committing what the agent left failed: {exc}", verify=run.verify, cause=commit_cause(exc)
+            ) from None
         head_ref = await gitops.current_ref(wt)
         if head_ref is None:
             raise RunFailed(

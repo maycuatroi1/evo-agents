@@ -1317,8 +1317,10 @@ file or keychain item.
 | `machine-token-on-worker` | high, medium, low | `~/.evo/hub/token`: high when the hub's `GET /v1/auth/whoami` says its login is an admin of the hub, medium for a member or when the hub does not say, low when the hub refuses it as revoked or expired |
 | `gh-token-file` | high | an `oauth_token` in gh's `hosts.yml` (`GH_CONFIG_DIR`, else `~/.config/gh`); the host and login are named, never the token |
 | `ssh-private-key` | high | a private key under `~/.ssh` that opens without a passphrase (`ssh-keygen -y -P "" -f KEY`), or one ssh-keygen refuses because group or other can read it |
+| `ssh-key-of-run` | medium | a run left private keys under `~/.ssh`, which the worker moved to `~/.evo/keys-of-runs/run-<run>`; one finding for each run, naming it ([workers.md](workers.md), Keys a run leaves) |
 | `runtime-login-stored` | medium | Claude Code still signed in (the keychain item `Claude Code-credentials`, asked with `security find-generic-password` for its attributes only, or `~/.claude/.credentials.json`), Codex's `~/.codex/auth.json` |
 | `path-not-owned` | high, medium | a directory on the service's PATH, a runtime's binary (`claude`, `opencode`, `codex`, `tmux`, `git`) or its directory, owned by an account other than the user and root, or writable by group or other; medium when only administrators can write it, since `other-admin` names them already |
+| `git-identity` | medium | no `user.name` or `user.email` in git's global configuration: the worker then commits as itself (`evo-agents worker`), the committer of its WIP commits, rather than failing with "Please tell me who you are" |
 
 The service's PATH is the one the installed LaunchAgent or systemd unit sets, or else PATH as `evo-agents worker
 service install` would keep it. Asking the hub whose `~/.evo/hub/token` it is sends that token to the hub it came

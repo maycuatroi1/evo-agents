@@ -125,7 +125,9 @@ FAILURE_CAUSES = (
     "branch_mismatch",  # the worktree is on another branch than the run's, compared by full ref
     "rate_limit",  # the agent's account hit its usage limit and the run could not move to another one
     "account_auth",  # the agent's account failed to authenticate (its token refused) and the run could not move
-    "environment",  # preflight: the worker cannot run the agent in the environment its claim names (no container engine)
+    # preflight: the worker cannot run the agent in the environment its claim names (no container engine); or git had
+    # no identity to commit with on the machine ("Please tell me who you are"), never push_conflict
+    "environment",
     # the remote declined the push of the run's branch by a rule of its own (a hook, a protected branch, a ruleset),
     # not for its credential nor because the branch moved on: the run's commits are still in its worktree
     "push_declined",
@@ -133,6 +135,7 @@ FAILURE_CAUSES = (
     "no_answer",  # the agent of a question run wrote no answer
     "steps_left",  # a plan run's agent kept ending its turn with steps of the plan to do and no decision open
     "command_failed",  # the shell command of a command run exited other than 0
+    "out_of_memory",  # the kernel killed the agent, or a process of it, at the memory limit of the run's scope
 )
 PREFLIGHT_CAUSES = ("origin", "credentials", "missing_tool", "environment")  # what a run checks before its agent starts
 FAILURE_CAUSE = r"^[a-z][a-z0-9_]{0,31}$"  # a cause a worker may send, known to this hub or not

@@ -202,6 +202,7 @@ class Daemon:
         self.hard_stop = asyncio.Event()
         self.slot_free = asyncio.Event()
         self.beat_ok = asyncio.Event()
+        self.doctor_due = asyncio.Event()  # a run ended, or the hub asked: the doctor reports again (doctor_report)
 
     # Shared with the runs
 
@@ -370,7 +371,12 @@ class Daemon:
         cleanup = spawn(self.cleaner.loop(), "cleanup")
         updates = spawn(self.updates.loop(), "self-update")
         doctoring = doctor_report.report_loop(
-            self.hub, self.stopping, lambda: doctor_report.examine_here(self.env), secrets=(self.token,)
+            self.hub,
+            self.stopping,
+            lambda: doctor_report.examine_here(self.env),
+            secrets=(self.token,),
+            due=self.doctor_due,
+            watch=lambda: doctor_report.ssh_keys_here(self.env),
         )
         parts = [leftovers, claims, updates, heartbeat, cleanup, spawn(doctoring, "doctor-report")]
         if self.graphs.on:

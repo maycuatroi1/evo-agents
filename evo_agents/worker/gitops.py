@@ -112,6 +112,11 @@ AUTH_FAILURE = re.compile(
     r"|HTTP Basic: Access denied|returned error: 40[13]\b",
     re.IGNORECASE,
 )
+# What git prints when it has no identity to write into a commit: no user.name or user.email it can use.
+NO_IDENTITY = re.compile(
+    r"Please tell me who you are|unable to auto-detect email address|empty ident name|Author identity unknown",
+    re.IGNORECASE,
+)
 _SHORTSTAT = re.compile(r"(\d+) files? changed(?:, (\d+) insertions?\(\+\))?(?:, (\d+) deletions?\(-\))?")
 
 
@@ -121,6 +126,11 @@ class GitError(InfraGitError):
 
 class GitAuthError(GitError):
     """The remote refused the command for its credential: none was there, or the remote did not take it."""
+
+
+class GitIdentityError(GitError):
+    """Git made no commit for lack of an identity (no ``user.name`` or ``user.email`` it can use): the machine's
+    environment, not the work (cause ``environment``)."""
 
 
 class PushRefused(GitError):
@@ -205,8 +215,14 @@ class RunGit(Git):
 
 
 def _failure(command: str, code: int, stdout: str, stderr: str) -> GitError:
-    """The error of ``git COMMAND`` that exited ``code``: GitAuthError when the remote refused its credential."""
-    error = GitAuthError if AUTH_FAILURE.search(stderr) else GitError
+    """The error of ``git COMMAND`` that exited ``code``: GitAuthError when the remote refused its credential,
+    GitIdentityError when git had no identity for a commit."""
+    if AUTH_FAILURE.search(stderr):
+        error: type[GitError] = GitAuthError
+    elif NO_IDENTITY.search(stderr or stdout):
+        error = GitIdentityError
+    else:
+        error = GitError
     return error(f"git {command} failed ({code}): {tail(stderr or stdout)}")
 
 
@@ -402,10 +418,29 @@ async def _result_pathspec(cwd: Path) -> tuple[str, ...]:
     return () if code == 0 else (EXCLUDE_RESULT,)
 
 
+async def identity_env(cwd: Path, base: Mapping[str, str] | None = None) -> dict[str, str]:
+    """``base`` (this process's environment when None) with the identity a commit made in ``cwd`` lacks: for the name
+    and the email each, when neither the environment nor git's configuration there (``user.name``, ``user.email``)
+    gives one, WIP_IDENTITY's as author and committer, as ``save_wip`` does. A machine with an identity keeps it."""
+    env = dict(os.environ if base is None else base)
+    for key in ("name", "email"):
+        names = (f"GIT_AUTHOR_{key.upper()}", f"GIT_COMMITTER_{key.upper()}")
+        if all(env.get(name) for name in names):
+            continue
+        code, out, _ = await RunGit(cwd).arun("config", "--get", f"user.{key}", check=False, env=env)
+        if code == 0 and out.strip():
+            continue
+        for name in names:
+            if not env.get(name):
+                env[name] = WIP_IDENTITY[key]
+    return env
+
+
 async def commit_run(cwd: Path, message: str, *, author: str | None = None) -> Committed:
     """Stage every change of the work tree but the result directory, put the paths a run never commits back as HEAD
     has them (see the module's docstring), and commit what is left as ``message``, with ``author`` (``Name <email>``)
-    as its author when given; the committer is this machine's git identity either way."""
+    as its author when given; the committer is this machine's git identity either way, WIP_IDENTITY's where the
+    machine has none (``identity_env``)."""
     await RunGit(cwd).arun("add", "--all", "--", ".", *await _result_pathspec(cwd))
     staged = await staged_paths(cwd)
     added = frozenset(await staged_paths(cwd, added=True))
@@ -415,7 +450,8 @@ async def commit_run(cwd: Path, message: str, *, author: str | None = None) -> C
         await RunGit(cwd).arun("reset", "--quiet", "--", *(f":(literal){path}" for path in chunk))
     if len(left) == len(staged):
         return Committed(False, tuple(left))
-    await RunGit(cwd).arun("commit", "--quiet", *(("--author", author) if author else ()), "-m", message)
+    env = await identity_env(cwd)
+    await RunGit(cwd).arun("commit", "--quiet", *(("--author", author) if author else ()), "-m", message, env=env)
     return Committed(True, tuple(left))
 
 

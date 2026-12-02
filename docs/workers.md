@@ -3676,6 +3676,58 @@ starts, and a takeover is noted as unsupported while the run goes on headless.
   only to print that in the terminal, then closes: nothing is attached and nothing typed reaches the machine.
 - A daemon that starts closes the tmux sessions of the runs a previous daemon left unfinished.
 
+### Keys a run leaves
+
+An agent runs as the worker's user, so an `ssh-keygen` it runs (to test a deploy key, say) writes into the same
+`~/.ssh` every worker of that user reads. The doctor of each of them then finds a key that opens without a passphrase
+(`ssh-private-key`, high), and a worker with a high finding takes no run of a pool until its next clean report. The
+worker keeps a run's keys out of that directory (`evo_agents/worker/run_keys.py`):
+
+- When a run starts, the daemon notes what `~/.ssh` holds: each file and its inode, and the time. The note is kept in
+  the run's directory (`ssh-before.json`), so a daemon that restarts reads the same one.
+- When the run is over on this worker (done, failed, cancelled, lost, or parked, since the run that resumes a parked
+  one has another number), the daemon moves each private key that came after the note into
+  `~/.evo/keys-of-runs/run-<run>` (mode 0700), with its `.pub` when that came after too. A `moved.json` there names
+  where each file was. A file `~/.ssh` held when the run started is never touched, whatever happened to it since.
+- The run gets one event, "run N left K private key(s) under ~/.ssh (...); the worker moved them to ...", with the
+  paths and never what a key holds, and worker.log says `moved the private keys a run left under ~/.ssh`.
+- No cleanup of the worker deletes `~/.evo/keys-of-runs`. The doctor names each run whose keys are still there
+  (`ssh-key-of-run`, medium: "run N left the private key(s) ..."). Delete the directory once you have looked at the
+  keys, or move a key you want back yourself.
+
+The daemon sends a new doctor report when one of its runs ends (runs that end within 10 seconds of the first make one
+report) and when the hub's heartbeat answer says `doctor_now`. It also looks at the private keys of `~/.ssh` every 2
+minutes and reports again as soon as they are not those of its last report. So when another worker's run leaves a key,
+and that worker moves it, every worker of the machine is ready again within 5 minutes rather than a day.
+
+Two runs of the machine at once share `~/.ssh`: a key that came while both ran goes with the run that is over first.
+
+### Run scope
+
+On Linux with a systemd user manager and cgroup v2, the agent of each run, and every process it starts, runs in a
+transient scope of its own, `evo-agents-run-<run>-<pid>.scope`, in the slice of the worker's service
+(`evo-agents-workers.slice` for an installed service, else `app.slice`) (`evo_agents/worker/run_scope.py`). The daemon
+stays in its service. The scope's memory limit (`MemoryMax`, with no swap) is the worker's share of the room:
+
+    MemoryMax = max(1024 MB, ceiling / workers)
+
+where `ceiling` is the least `memory.high` or `memory.max` of the slice and its ancestors (the machine's `MemTotal`
+when none says), and `workers` the worker services in the slice (`evo-agents-worker[-<agent>].service`, at least 1).
+`EVO_WORKER_RUN_MEMORY_MB` in the daemon's environment sets another limit, in MB, for every run; 0 sets none. `EVO_WORKER_RUN_SCOPE=off` gives no run a scope. The
+run's log says "The agent runs in a scope of its own (...), memory N MB".
+
+- When a run's tests take more memory than that, the kernel kills in that scope alone, systemd stops the scope, and
+  the run ends `failed` with the cause `out_of_memory`, naming the limit. The daemon goes on sending heartbeats, and
+  the other runs of the machine go on.
+- The scope stops when the run is over on this worker (done, failed, cancelled, lost): nothing the agent started lives
+  on. A parked run keeps its scope, so the background jobs its wait is for go on; the updater's tidying stops those
+  scopes once no line needs them.
+- The agent joins the scope itself before it runs anything: the daemon puts the `busctl --user` call that makes the
+  scope in the agent's environment (`EVO_RUN_SCOPE`), and the launcher takes it out and makes the call with its own pid
+  before it starts the runtime. A call that fails leaves the agent where it was.
+- macOS, a daemon under no user manager, a machine without cgroup v2, `busctl` or `systemctl`, or a user manager
+  without the memory controller keep the process group of before, as do runs in a container and interactive runs.
+
 ### Sleep and wake
 
 A run needs the machine awake. While the daemon holds at least one run, on macOS, it holds two power assertions
@@ -3772,13 +3824,14 @@ The causes a failed run's report gives (`failure_cause`, `runs.FAILURE_CAUSES`):
 | `origin` | the project lists no origin for a repo it needs (preflight) |
 | `credentials` | git cannot read or push to a repo with what the run holds, or no token the agent of a plan run has can open the pull request of a repo on GitHub (preflight), or the remote refused the fetch or the push for its credential |
 | `missing_tool` | a program a verify command or a hidden check calls is not on PATH (preflight), a verify command exited 127, or a repo asks for a Python environment and uv is not on PATH |
-| `environment` | the run's claim names a plugin's environment, a container, that the worker cannot run its agent in: no container engine, one that does not answer, an image it cannot pull, a kind or mode of run a container does not take (preflight); or the Python environment a repo asks for was not made ([The Python environment of a worktree](#the-python-environment-of-a-worktree)) |
+| `environment` | the run's claim names a plugin's environment, a container, that the worker cannot run its agent in: no container engine, one that does not answer, an image it cannot pull, a kind or mode of run a container does not take (preflight); or the Python environment a repo asks for was not made ([The Python environment of a worktree](#the-python-environment-of-a-worktree)); or git found no identity to commit with ("Please tell me who you are"), never `push_conflict` |
 | `push_conflict` | the remote branch moved on and the run's own commits could not go on top of it: on a default branch the plan names, they did not rebase or their verify failed after the rebase, and are on `evo-run/<run>`; on another branch, the remote refused the push; a step run's replay onto the plan's branch that conflicts or fails its verify ends the same way, with the work on `evo-run/<run>` |
 | `push_declined` | origin declined the push of the run's branch by a rule of its own (a hook, a protected branch, a ruleset: git's `[remote rejected]`), neither for its credential nor because the branch moved on; the error ends with origin's reason, and the commits are still in the run's worktree. A chat run that failed so goes on in its session at the next message, whose run pushes again ([Chat runs](#chat-runs)); a triage agent asks the owner rather than rerun it |
 | `verify_failed` | a verify command the daemon ran again exited other than 0 |
 | `timeout` | it ran past its timeout |
 | `cost_cap`, `turn_cap`, `time_cap` | the agent stopped at that cap of the run's budget |
 | `checkout` | the fetch, or the worktree, went wrong for another reason |
+| `out_of_memory` | the kernel killed the agent, or a process of it, at the memory limit of the run's scope ([Run scope](#run-scope)) |
 | `runtime` | the worker has no adapter for the runtime, cannot run it interactive, has no login the run may use, or cannot apply the run's agent profile |
 | `worker_stopped` | the daemon was stopped, or failed, while it held the run |
 | `branch_mismatch` | the worktree is on another branch than the run's: the worker compares full refs (`refs/heads/<branch>`), so a tag with the branch's name is no mismatch, and the error names both refs |

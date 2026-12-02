@@ -59,7 +59,7 @@ from evo_agents.worker import gitops, run_kinds
 from evo_agents.worker.checkouts import default_branch_of
 from evo_agents.worker.hubapi import HubProblem
 from evo_agents.worker.runner import access, origin, push, venv, verify
-from evo_agents.worker.runner.common import Parked, RunFailed, cut, log, push_cause
+from evo_agents.worker.runner.common import Parked, RunFailed, commit_cause, cut, log, push_cause
 from evo_agents.worker.runner.conversation import KEEP_GOING_PROMPT, Conversation
 from evo_agents.worker.runner.directory import RunDirectory
 from evo_agents.worker.runner.kind import RunKind
@@ -405,7 +405,9 @@ class PlanRun(RunKind):
         try:
             await push.commit(run, path, name)
         except gitops.GitError as exc:
-            raise RunFailed(f"committing what the agent left in {name} failed: {exc}") from None
+            raise RunFailed(
+                f"committing what the agent left in {name} failed: {exc}", cause=commit_cause(exc)
+            ) from None
         head_branch = await gitops.current_branch(path)
         if head_branch != workspace.local_branch and not (
             await gitops.unpushed(path) or await gitops.unpushed(path, rev=gitops.branch_ref(workspace.local_branch))

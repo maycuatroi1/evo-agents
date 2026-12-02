@@ -24,7 +24,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from evo_agents.hub import curator
-from evo_agents.worker import credentials, run_kinds, verify_jobs
+from evo_agents.worker import credentials, run_keys, run_kinds, run_scope, verify_jobs
 from evo_agents.worker.adapter import AgentEvent, Outcome
 from evo_agents.worker.credentials import RunCredentials
 from evo_agents.worker.runner.agent import Agent
@@ -117,6 +117,8 @@ class Run:
         self.log_path = home.run_dir(self.id) / "events.jsonl"
         self.log_bytes = 0
         self.spool = Spool(home.spool_dir, self.id, daemon.budget)
+        # what ~/.ssh holds as the run starts: a private key it adds goes out of the way when it is over (run_keys)
+        self.ssh_before = run_keys.Snapshot.taken(home.run_dir(self.id), run_keys.ssh_dir(daemon.env))
         self.sender = Sender(daemon, self.spool)
         self.watchdog = Watchdog(self, curator.budget_of(spec) or {})
         # A run of the Curator, and a release run, whose agent never holds a push credential: only the daemon's own git
@@ -337,6 +339,8 @@ class Run:
             "the run's outputs were not closed",
             functools.partial(self.outputs.close, 0 if self.daemon.hard_stop.is_set() else CLOSE_GRACE),
         )
+        await self._part("the run's ssh keys were not moved out of ~/.ssh", self._move_keys)
+        await self._part("the run's scope was not stopped", self._stop_scope)
         await self._part(
             "the run's leases were not given back",
             functools.partial(self.credentials.release, stop=self.daemon.hard_stop),
@@ -364,6 +368,31 @@ class Run:
         with contextlib.suppress(OSError):
             self.daemon.home.save_run(self.record)
         await self._part("the run's branches were not let go", self.kind.release_branch)
+
+    async def _stop_scope(self) -> None:
+        """Stop the scopes of the run's agent (``run_scope``), and every process in them, unless the run is parked:
+        the background jobs a parked run waits for go on in its scope until a run resumes it."""
+        if not self.parked:
+            await run_scope.stop(self.id, self.daemon.env)
+
+    async def _move_keys(self) -> None:
+        """Move the private keys the run left under ~/.ssh to ~/.evo/keys-of-runs/run-<id> (``run_keys``), and say so
+        in its log, naming the run and the paths, never what a key holds."""
+        env = self.daemon.env
+        moved = await asyncio.to_thread(
+            run_keys.move_keys, self.ssh_before, run_keys.ssh_dir(env), run_keys.keys_root(env), self.id
+        )
+        if not moved:
+            return
+        keys = [str(item.source) for item in moved if not item.source.name.endswith(".pub")]
+        where = str(moved[0].target.parent)
+        self.note(
+            f"run {self.id} left {len(keys)} private key(s) under ~/.ssh ({', '.join(keys)}); the worker moved them to "
+            f"{where}, so ssh and the doctor of every worker of the machine no longer find them there",
+            ssh_keys_moved=keys,
+            moved_to=where,
+        )
+        log.warning("moved the private keys a run left under ~/.ssh", extra={"run_id": self.id, "keys": keys})
 
     async def _part(self, failed: str, part) -> None:
         """Await ``part()`` of the teardown; what it raises is logged as ``failed`` and the teardown goes on."""

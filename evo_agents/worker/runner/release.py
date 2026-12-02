@@ -28,7 +28,7 @@ from evo_agents.worker import gitops, run_kinds
 from evo_agents.worker.checkouts import default_branch_of
 from evo_agents.worker.hubapi import HubProblem, Unreachable, hub_retry
 from evo_agents.worker.runner import access, origin, push, verify
-from evo_agents.worker.runner.common import HARD_STOP_TRIES, RunFailed, push_cause, wait_or
+from evo_agents.worker.runner.common import HARD_STOP_TRIES, RunFailed, commit_cause, push_cause, wait_or
 from evo_agents.worker.runner.conversation import Conversation
 from evo_agents.worker.runner.directory import RunDirectory
 from evo_agents.worker.runner.kind import RunKind
@@ -220,7 +220,9 @@ class ReleaseRun(RunKind):
         try:
             await push.commit(run, path, name)
         except gitops.GitError as exc:
-            raise RunFailed(f"committing what the agent left in {name} failed: {exc}") from None
+            raise RunFailed(
+                f"committing what the agent left in {name} failed: {exc}", cause=commit_cause(exc)
+            ) from None
         if await gitops.rev(path, "HEAD") == workspace.base:
             raise RunFailed(f"the agent committed nothing on {workspace.base[:12]}: there is no release to push")
         head_branch = await gitops.current_branch(path)

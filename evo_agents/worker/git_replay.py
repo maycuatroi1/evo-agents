@@ -17,13 +17,16 @@ from pathlib import Path
 
 from evo_agents.hub.runs import MAX_NOTICE_COMMITS
 from evo_agents.worker.gitops import (
+    NO_IDENTITY,
     GitAuthError,
     GitError,
+    GitIdentityError,
     PushConflict,
     Pushed,
     Replay,
     RunGit,
     has_commit,
+    identity_env,
     is_ancestor,
     new_commits,
     prune_worktrees,
@@ -128,8 +131,10 @@ async def replay_commits(cwd: Path, onto: str, head: str, scratch: Path) -> str:
     """The commits of ``head`` that ``onto`` lacks, replayed on top of ``onto`` with ``git rebase`` in a worktree of
     their own at ``scratch``, detached and without the repository's hooks, which is removed after: the commit the
     replay ends on. A commit whose change ``onto`` has already is dropped. Unreplayable when one does not apply, naming
-    the paths in conflict; nothing of the repository's branches moves either way."""
-    local = {**without_hooks(None), "GIT_EDITOR": "true"}
+    the paths in conflict, and GitIdentityError, never Unreplayable, when git had no identity to write the commits
+    with; nothing of the repository's branches moves either way. The commits keep their authors, and the committer is
+    the machine's identity, WIP_IDENTITY's where it has none (``identity_env``)."""
+    local = {**await identity_env(cwd, without_hooks(None)), "GIT_EDITOR": "true"}
     await _drop_scratch(cwd, scratch)
     scratch.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     try:
@@ -152,6 +157,8 @@ async def replay_commits(cwd: Path, onto: str, head: str, scratch: Path) -> str:
             )
             await RunGit(scratch).arun("rebase", "--abort", check=False, env=local)
             paths = unmerged.split()
+            if NO_IDENTITY.search(err or out):
+                raise GitIdentityError(f"git rebase found no identity to commit with: {tail(err or out, 300)}")
             if paths:
                 more = f" and {len(paths) - MAX_CONFLICT_PATHS} more" if len(paths) > MAX_CONFLICT_PATHS else ""
                 raise Unreplayable(f"conflict in {', '.join(paths[:MAX_CONFLICT_PATHS])}{more}")
