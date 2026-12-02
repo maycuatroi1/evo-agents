@@ -5,8 +5,8 @@ An element's policy is its label, or for an element with guards (a ``PolicyDNF``
 derives from, ``graph_model.read_as``) the labels of its guards, any of which lets a reader in. A build holds few
 distinct policies against many elements: ``Policies`` numbers them, each node and edge by its policy's number.
 ``Sight`` is one reader's view of them: ``sees`` holds, per policy, whether the reader's audience is within one of
-its labels', and ``within(ceiling)`` whether, besides, one such label is at most ``ceiling`` (level, location). A
-view's reads then look a byte up per element."""
+its labels', and ``within(ceiling)`` whether, besides, one such label is at most ``ceiling`` (level, location), each
+by the rule of ``evo_agents.kg.visibility.Visibility``. A view's reads then look a byte up per element."""
 
 from __future__ import annotations
 
@@ -14,49 +14,23 @@ import threading
 from array import array
 
 from evo_agents.kg.pacing import paced
-from evo_agents.schema.policy import audience_below
+from evo_agents.kg.visibility import Visibility
 
 _MADE = threading.Lock()  # one thread compiles a snapshot's policies
 WITHIN_HELD = 64  # ceilings a sight keeps the mask of
 SIGHTS_HELD = 64  # readers a snapshot keeps the sight of (``sight``)
 
 
-def policy(x: dict) -> tuple:
-    """What decides who reads element ``x``: its label, or the labels of its guards."""
-    guards = x.get("guards")
-    return tuple(g[0] for g in guards) if guards else x["label"]
-
-
-def guarded(key: tuple) -> bool:
-    """Whether a policy is that of an element with guards: a tuple of labels, not one label."""
-    return bool(key) and isinstance(key[0], tuple)
-
-
-def seen_by(key: tuple, reader: frozenset[str]) -> bool:
-    """Whether a reader of audience ``reader`` reads an element of policy ``key``: of one of its labels."""
-    return any(audience_below(a[3], reader) for a in key) if guarded(key) else audience_below(key[3], reader)
-
-
-def under(key: tuple, reader: frozenset[str], ceiling: tuple[int, int] | None) -> bool:
-    """Whether an element of policy ``key`` is at most ``ceiling``: for one with guards, by a label the reader
-    reads (``SnapshotView.under``)."""
-    if ceiling is None:
-        return True
-    if guarded(key):
-        return any(audience_below(a[3], reader) and a[0] <= ceiling[0] and a[1] <= ceiling[1] for a in key)
-    return key[0] <= ceiling[0] and key[1] <= ceiling[1]
+policy = Visibility.policy  # what decides who reads an element: its label, or the labels of its guards
 
 
 def label_read(key: tuple, reader: frozenset[str], ceiling: tuple[int, int] | None) -> tuple | None:
-    """The label a reader reads an element of policy ``key`` with, as ``graph_model.read_as`` picks it; None when
-    the reader reads none of its labels."""
-    if not guarded(key):
-        return key if audience_below(key[3], reader) else None
-    seen = [a for a in key if audience_below(a[3], reader)]
-    if not seen:
-        return None
-    within = [a for a in seen if ceiling is None or (a[0] <= ceiling[0] and a[1] <= ceiling[1])]
-    return (within or seen)[0]
+    """The label a reader reads an element of policy ``key`` with, as ``graph_model.read_as`` picks it
+    (``Visibility.pick``); None when the reader reads none of its labels."""
+    if not Visibility.guarded(key):
+        return key if Visibility.sees(key, reader) else None
+    picked = Visibility.pick(key, reader, ceiling)
+    return None if picked is None else key[picked]
 
 
 class Policies:
@@ -120,7 +94,7 @@ class Sight:
 
     def __init__(self, policies: Policies, reader: frozenset[str]):
         self.policies, self.reader = policies, reader
-        self.sees = bytes(seen_by(k, reader) for k in policies.keys)
+        self.sees = bytes(Visibility.sees(k, reader) for k in policies.keys)
         self._within: dict[tuple[int, int] | None, bytes] = {}
 
     def within(self, ceiling: tuple[int, int] | None) -> bytes:
@@ -128,7 +102,9 @@ class Sight:
         found = self._within.get(ceiling)
         if found is None:
             reader, keys = self.reader, self.policies.keys
-            found = bytes(bool(s) and under(k, reader, ceiling) for s, k in zip(self.sees, keys, strict=True))
+            found = bytes(
+                bool(s) and Visibility.under(k, reader, ceiling) for s, k in zip(self.sees, keys, strict=True)
+            )
             if len(self._within) < WITHIN_HELD:
                 self._within[ceiling] = found
         return found

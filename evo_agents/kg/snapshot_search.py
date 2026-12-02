@@ -15,7 +15,6 @@ from evo_agents.kg.search import CODE_LEAD, code_words, history_last, through_en
 from evo_agents.kg.snapshot import Snapshot, SnapshotView
 from evo_agents.kg.snapshot_text import Ranker
 from evo_agents.kg.visibility import Visibility
-from evo_agents.schema.policy import audience_below
 
 SEARCH_REACH = 2000  # candidates read at most to fill a page the clearance thinned (serve_search.SEARCH_REACH)
 REPO_POOL = 12  # with a repo, candidates ranked per result asked (serve_search.REPO_POOL)
@@ -52,9 +51,7 @@ class SnapshotSearch:
         from evo_agents.kg import settings as kg_settings
 
         self.clearance, self.audience, self.semantic = clearance, audience, semantic_on
-        top = snap.top_label
-        within = top[0] <= clearance[0] and top[1] <= clearance[1]
-        sees_all = within and audience_below(snap.top_audience, audience)
+        sees_all = Visibility(clearance, audience).holds_all(snap.top_label, snap.top_audience)
         self.visibility = Visibility(clearance, audience, sees_all=sees_all, deprecated=deprecated)
         self.view: SnapshotView = snap.view(audience, None if sees_all else clearance, tuning or kg_settings.DEFAULT)
         self.ranker = Ranker(self.view)

@@ -51,6 +51,7 @@ from evo_agents.kg.snapshot_rows import (  # noqa: F401  (read from here too)
     rows_clusters,
     rows_vectors,
 )
+from evo_agents.kg.visibility import Visibility
 from evo_agents.schema.policy import audience_below, audience_join
 
 
@@ -473,19 +474,13 @@ class SnapshotView:
     # -- what the reader sees ---------------------------------------------------------------------------------------
 
     def sees(self, x: dict) -> bool:
-        """Whether the row's audience, or that of one of its guards, is within the reader's."""
-        if "guards" in x:
-            return any(audience_below(g[0][3], self.reader) for g in x["guards"])
-        return audience_below(x["label"][3], self.reader)
+        """Whether the row's audience, or that of one of its guards, is within the reader's (``Visibility.sees``)."""
+        return Visibility.sees(Visibility.policy(x) if "guards" in x else x["label"], self.reader)
 
     def under(self, e: dict, ceiling: tuple[int, int] | None) -> bool:
-        """Whether the row's label is at most ``ceiling``: for a row with guards, one the reader sees."""
-        if "guards" in e:
-            return ceiling is None or any(
-                audience_below(g[0][3], self.reader) and g[0][0] <= ceiling[0] and g[0][1] <= ceiling[1]
-                for g in e["guards"]
-            )
-        return ceiling is None or (e["label"][0] <= ceiling[0] and e["label"][1] <= ceiling[1])
+        """Whether the row's label is at most ``ceiling``: for a row with guards, one the reader sees
+        (``Visibility.under``)."""
+        return Visibility.under(Visibility.policy(e), self.reader, ceiling)
 
     def read(self, x: dict, ceiling: tuple[int, int] | None = None) -> dict:
         """The row as the reader reads it, one it ``sees``: of one with guards, the label and props of the guard it
@@ -689,7 +684,7 @@ class SnapshotView:
     def shape_counts(self) -> list[tuple]:
         counts: dict[tuple, int] = defaultdict(int)
         for s_kind, rel, d_kind, e_lbl, s_lbl, d_lbl, count in self.snap.shape:
-            if all(audience_below(x[3], self.reader) for x in (e_lbl, s_lbl, d_lbl)):
+            if all(Visibility.sees(x, self.reader) for x in (e_lbl, s_lbl, d_lbl)):
                 counts[(s_kind, rel, d_kind, e_lbl[:3], s_lbl[:3], d_lbl[:3])] += count
         return [(*key, count) for key, count in counts.items()]
 
@@ -937,8 +932,8 @@ class SnapshotView:
             if any(audience_below(a, reader) for a in auds):
                 items[source] += 1
         out = {
-            "nodes": sum(c for _, key, c in snap.node_counts if snapshot_masks.seen_by(key, reader)),
-            "edges": sum(c for key, c in snap.edge_counts if snapshot_masks.seen_by(key, reader)),
+            "nodes": sum(c for _, key, c in snap.node_counts if Visibility.sees(key, reader)),
+            "edges": sum(c for key, c in snap.edge_counts if Visibility.sees(key, reader)),
             "units": sum(c for aud, c in snap.unit_counts if audience_below(aud, reader)),
             "items": dict(items),
             "audience": set(snap.audience_sources),
