@@ -288,9 +288,33 @@ def _shell_words(command: str) -> list[list[str]] | None:
 
     groups: list[list[str]] = [[]]
     target = False  # the token after a redirection names a file
+    # Where each open ``case`` is: its word and ``in`` ("word"), a pattern up to its ``)`` such as ``200|302)``, which
+    # names no program ("pattern"), or the commands of a branch up to ``;;`` ("body").
+    cases: list[str] = []
     for index, token in enumerate(tokens):
         if target:
             target = False
+            continue
+        if cases and cases[-1] == "word":
+            if token == "in":
+                cases[-1] = "pattern"
+            continue
+        if cases and cases[-1] == "pattern":
+            if token == "esac":
+                cases.pop()
+            elif token == ")":
+                cases[-1] = "body"
+                groups.append([])
+            continue
+        if not groups[-1] and token == "case":
+            cases.append("word")
+            continue
+        if cases and not groups[-1] and token == "esac":
+            cases.pop()
+            continue
+        if cases and token.startswith((";;", ";&")) and set(token) <= set(";&"):  # ;; ;& ;;& with a ; of a newline
+            cases[-1] = "pattern"
+            groups.append([])
             continue
         if token and all(char in "&|;()<>" for char in token):
             if redirection(token):
