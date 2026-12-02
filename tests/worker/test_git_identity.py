@@ -101,10 +101,11 @@ def test_a_replay_without_any_identity_commits_as_the_worker_and_keeps_the_autho
     git(repo, "add", "c.txt")
     git(repo, *ANN, "commit", "--quiet", "-m", "lumen: c")
 
-    new = asyncio.run(replay_commits(repo, "main", "work", tmp_path / "scratch"))
+    new, merged = asyncio.run(replay_commits(repo, "main", "work", tmp_path / "scratch"))
 
     assert git(repo, "log", "-1", "--format=%an|%cn", new) == f"Ann Lumen|{gitops.WIP_IDENTITY['name']}"
     assert git(repo, "rev-parse", f"{new}^") == git(repo, "rev-parse", "main")
+    assert merged == ()
 
 
 def test_please_tell_me_who_you_are_is_environment_never_push_conflict():
