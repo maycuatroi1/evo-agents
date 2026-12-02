@@ -1,7 +1,7 @@
 import { translate, type Locale, type MessageKey, type Vars } from "./i18n";
 import type { MailConfig } from "./config";
 
-// The sign-in mail (address verification, password reset), sent through Mailgun's API with the platform's key and
+// The sign-in mail (address verification, password reset, invitation), sent through Mailgun's API with the platform's key and
 // sending domain. Each message carries Vietnamese and English, from the interface's catalogs: the person's language is
 // not known before they sign in. Nothing here logs a link or a key: a link signs a person in.
 
@@ -14,11 +14,12 @@ export interface Mail {
 
 export type SendMail = (mail: Mail) => Promise<void>;
 
-export type MailKind = "verify" | "reset";
+export type MailKind = "verify" | "reset" | "invite";
 
 const KEYS: Record<MailKind, { subject: MessageKey; body: MessageKey; action: MessageKey }> = {
   verify: { subject: "mail.verify.subject", body: "mail.verify.body", action: "mail.verify.action" },
   reset: { subject: "mail.reset.subject", body: "mail.reset.body", action: "mail.reset.action" },
+  invite: { subject: "mail.invite.subject", body: "mail.invite.body", action: "mail.invite.action" },
 };
 
 const escapeHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");

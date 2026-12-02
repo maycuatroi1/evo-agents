@@ -156,6 +156,8 @@ export const authPolicy = pgTable("auth_policy", {
   id: integer("id").primaryKey().default(1),
   /** Every member who signs in with a password must set up TOTP before reaching the workspace. */
   mfaRequired: boolean("mfa_required").notNull().default(false),
+  /** Members sign in through the organization's SSO alone; its admins may still use a password, with TOTP. */
+  ssoRequired: boolean("sso_required").notNull().default(false),
   updatedBy: text("updated_by"),
   updatedAt: authStamp("updated_at"),
 });
@@ -894,6 +896,71 @@ export const ssoGroupMappings = pgTable(
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex("sso_group_mappings_claim_space").on(t.claim, sql`coalesce(${t.spaceId}::text, '')`)],
+);
+
+/** The SSO plugin's own table of providers, which it requires to exist. It stays empty: the organization's connections
+ * are kept in sso_connections and handed to the plugin as its defaults, and the plugin's routes that would write here
+ * are closed (src/lib/auth/instance.ts). */
+export const ssoProviders = pgTable("sso_providers", {
+  id: text("id").primaryKey(),
+  issuer: text("issuer").notNull(),
+  oidcConfig: text("oidc_config"),
+  samlConfig: text("saml_config"),
+  userId: text("user_id").references(() => authUsers.id, { onDelete: "cascade" }),
+  providerId: text("provider_id").notNull().unique(),
+  organizationId: text("organization_id"),
+  domain: text("domain").notNull(),
+});
+
+/** The organization's own identity providers: one OIDC and one SAML connection at most, each tested by an admin
+ * before it is enabled. The OIDC client secret is sealed under the organization's data key. */
+export const ssoConnections = pgTable("sso_connections", {
+  /** The Better Auth provider id, "oidc" or "saml": also the last part of the callback and ACS URLs. */
+  id: text("id").$type<"oidc" | "saml">().primaryKey(),
+  issuer: text("issuer"),
+  clientId: text("client_id"),
+  /** sealSecret(dataKey, "sso-client-secret:oidc", secret); never returned by any route. */
+  clientSecretSealed: text("client_secret_sealed"),
+  /** The IdP's SAML metadata XML, as the admin pasted it. */
+  idpMetadata: text("idp_metadata"),
+  enabled: boolean("enabled").notNull().default(false),
+  /** The last test sign-in through the connection while it was off: who came back, with which groups. */
+  lastTest: jsonb("last_test").$type<SsoTestResult | null>(),
+  updatedBy: text("updated_by").notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export interface SsoTestResult {
+  at: string;
+  ok: boolean;
+  subject?: string;
+  email?: string;
+  name?: string;
+  groups?: string[];
+  error?: string;
+}
+
+/** An invitation by email: the link carries a random token, of which only an HMAC under the organization's key is
+ * kept. Good once, for INVITE_DAYS, on the organization's own subdomain. */
+export const invites = pgTable(
+  "invites",
+  {
+    id: id(),
+    tokenHash: text("token_hash").notNull().unique(),
+    email: text("email").notNull(),
+    name: text("name").notNull().default(""),
+    workspaceRole: workspaceRole("workspace_role").notNull(),
+    spaceId: uuid("space_id").references(() => spaces.id, { onDelete: "set null" }),
+    spaceRole: spaceRole("space_role"),
+    /** The member row held for the person until they accept. */
+    memberId: uuid("member_id").references(() => members.id, { onDelete: "set null" }),
+    invitedBy: text("invited_by").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    acceptedAt: timestamp("accepted_at", { withTimezone: true }),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("invites_email").on(t.email)],
 );
 
 /** What was moved when a person was deactivated, so a reactivation within 30 days can move it back. */

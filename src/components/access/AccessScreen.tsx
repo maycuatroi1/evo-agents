@@ -6,13 +6,15 @@ import { MfaPolicySwitch } from "@/components/auth/AuthForms";
 import { Button } from "@/components/ui/Button";
 import { Chip } from "@/components/ui/Chip";
 import { useT } from "@/components/ui/PrefsProvider";
-import { WORKSPACE_ROLES, type WorkspaceRole } from "@/lib/access/model";
+import { SPACE_ROLES, WORKSPACE_ROLES, type WorkspaceRole } from "@/lib/access/model";
 import type { UserView } from "@/lib/access/store";
 import type { MessageKey } from "@/lib/i18n";
 import { AuditTab } from "./AuditTab";
 import { GroupsTab, type GroupsData } from "./GroupsTab";
+import { InvitesList } from "./InvitesList";
 import { ProfilesTab } from "./ProfilesTab";
 import { SpacesTab } from "./SpacesTab";
+import { SsoPanel } from "./SsoPanel";
 import { UsersTab } from "./UsersTab";
 import { field, roleKey } from "./shared";
 
@@ -42,6 +44,7 @@ export function AccessScreen() {
   const [error, setError] = useState("");
   const [inviting, setInviting] = useState(false);
   const [pick, setPick] = useState<string | null>(null);
+  const [invitesSeen, setInvitesSeen] = useState(0);
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
   const loadUsers = useCallback(async () => {
@@ -94,10 +97,11 @@ export function AccessScreen() {
       </div>
       {inviting && (
         <InviteForm
+          spaces={groups?.spaces ?? []}
           close={() => setInviting(false)}
-          done={async (login) => {
+          done={async () => {
             await loadUsers();
-            setPick(login);
+            setInvitesSeen((n) => n + 1);
             setTab("users");
           }}
         />
@@ -130,13 +134,22 @@ export function AccessScreen() {
         </p>
       )}
       <div role="tabpanel" id={`acc-panel-${tab}`} aria-labelledby={`acc-tab-${tab}`}>
-        {tab === "users" &&
-          (users ? (
-            <UsersTab data={users} pick={pick} setPick={setPick} reload={loadUsers} toProfiles={() => setTab("profiles")} groups={groups} />
-          ) : (
-            !error && <p className="m-0 text-ink-2">{t("acc.loading")}</p>
-          ))}
-        {tab === "groups" && (groups ? <GroupsTab data={groups} reload={loadGroups} /> : <p className="m-0 text-ink-2">{t("acc.loading")}</p>)}
+        {tab === "users" && (
+          <div className="flex flex-col gap-6">
+            {users ? (
+              <UsersTab data={users} pick={pick} setPick={setPick} reload={loadUsers} toProfiles={() => setTab("profiles")} groups={groups} />
+            ) : (
+              !error && <p className="m-0 text-ink-2">{t("acc.loading")}</p>
+            )}
+            <InvitesList key={invitesSeen} changed={loadUsers} />
+          </div>
+        )}
+        {tab === "groups" && (
+          <div className="flex flex-col gap-6">
+            {groups ? <GroupsTab data={groups} reload={loadGroups} /> : <p className="m-0 text-ink-2">{t("acc.loading")}</p>}
+            <SsoPanel changed={loadGroups} />
+          </div>
+        )}
         {tab === "profiles" && <ProfilesTab users={users?.users ?? []} />}
         {tab === "spaces" && <SpacesTab />}
         {tab === "audit" && <AuditTab />}
@@ -145,20 +158,24 @@ export function AccessScreen() {
   );
 }
 
-function InviteForm({ close, done }: { close: () => void; done: (login: string) => Promise<void> }) {
+function InviteForm({ spaces, close, done }: { spaces: GroupsData["spaces"]; close: () => void; done: () => Promise<void> }) {
   const t = useT();
   const [role, setRole] = useState<WorkspaceRole>("author");
+  const [space, setSpace] = useState("");
+  const [spaceRole, setSpaceRole] = useState<string>("member");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = new FormData(e.currentTarget);
-    const login = String(form.get("login") ?? "").trim();
     setBusy(true);
     try {
-      await api("/api/access/users", { method: "POST", body: { login, email: form.get("email"), name: form.get("name"), role } });
+      await api("/api/access/users", {
+        method: "POST",
+        body: { email: form.get("email"), name: form.get("name"), role, space: space || null, spaceRole: space ? spaceRole : null },
+      });
       close();
-      await done(login);
+      await done();
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -170,18 +187,15 @@ function InviteForm({ close, done }: { close: () => void; done: (login: string) 
       <h2 id="acc-invite" className="m-0 text-base font-semibold">
         {t("acc.inviteForm.title")}
       </h2>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <label className="flex flex-col gap-1 text-sm text-ink-2">
-          {t("acc.inviteForm.login")}
-          <input name="login" required pattern="[A-Za-z0-9][A-Za-z0-9._\-]*" maxLength={64} autoComplete="off" className={field} />
-        </label>
+      <p className="m-0 text-[13px] text-ink-2">{t("acc.inviteForm.note")}</p>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
         <label className="flex flex-col gap-1 text-sm text-ink-2">
           {t("acc.inviteForm.email")}
           <input name="email" type="email" required maxLength={254} autoComplete="off" className={field} />
         </label>
         <label className="flex flex-col gap-1 text-sm text-ink-2">
           {t("acc.inviteForm.name")}
-          <input name="name" maxLength={200} autoComplete="off" className={field} />
+          <input name="name" maxLength={80} autoComplete="off" className={field} />
         </label>
         <label className="flex flex-col gap-1 text-sm text-ink-2">
           {t("acc.roleLabel")}
@@ -193,6 +207,29 @@ function InviteForm({ close, done }: { close: () => void; done: (login: string) 
             ))}
           </select>
         </label>
+        <label className="flex flex-col gap-1 text-sm text-ink-2">
+          {t("acc.inviteForm.space")}
+          <select value={space} onChange={(e) => setSpace(e.target.value)} className={field}>
+            <option value="">{t("acc.inviteForm.noSpace")}</option>
+            {spaces.map((s) => (
+              <option key={s.slug} value={s.slug}>
+                {s.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        {space && (
+          <label className="flex flex-col gap-1 text-sm text-ink-2">
+            {t("acc.inviteForm.spaceRole")}
+            <select value={spaceRole} onChange={(e) => setSpaceRole(e.target.value)} className={field}>
+              {SPACE_ROLES.map((r) => (
+                <option key={r} value={r}>
+                  {t(`acc.spaceRole.${r}` as MessageKey)}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
       </div>
       {error && (
         <p role="alert" className="m-0 text-sm text-bad">

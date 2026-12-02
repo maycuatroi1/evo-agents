@@ -5,6 +5,7 @@ import { audit, type Actor } from "../access/store";
 import type { Org } from "../tenant/context";
 import { hasPassword } from "./accounts";
 import { hubSessionFor, type HubDeps } from "./hub-session";
+import { ssoRequired } from "./sso-connections";
 
 // From a sign-in session to the app's Session: the member it belongs to, their role in the organization, and their hub
 // session. The hub's own admin flag plays no part: an organization's admins are the members its database names admin.
@@ -51,7 +52,10 @@ export async function setMfaRequired(db: Db, by: Pick<Actor, "login" | "name">, 
 export async function resolveSignIn(db: Db, org: Org, signedIn: SignInSession, deps: HubDeps): Promise<Resolved | null> {
   const [member] = await db.select().from(members).where(eq(members.authUserId, signedIn.user.id));
   if (!member || member.status !== "active") return null;
-  if (!signedIn.user.twoFactorEnabled && (await mfaRequired(db)) && (await hasPassword(db, signedIn.user.id))) {
+  // TOTP for every password member when the organization requires MFA, and for the admins who keep a password when it
+  // requires SSO.
+  const needsMfa = (await mfaRequired(db)) || (member.workspaceRole === "admin" && (await ssoRequired(db)));
+  if (!signedIn.user.twoFactorEnabled && needsMfa && (await hasPassword(db, signedIn.user.id))) {
     return { kind: "mfa-setup", org: org.slug, login: member.hubLogin, name: member.displayName };
   }
   const hub = await hubSessionFor(db, org, signedIn.session.id, member, deps);

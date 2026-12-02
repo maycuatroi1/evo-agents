@@ -11,11 +11,15 @@ export interface Config {
   /** The control plane's database (CONTROL_DATABASE_URL): the directory of organizations, never their data. */
   controlDatabaseUrl: string;
   sessionKey: string;
+  /** "oidc": people sign in with a password or through the organization's own SSO connections (OIDC or SAML, set on
+   * its Access screen); "dev": the local stand-in, development and test only. */
   sso: "oidc" | "dev";
   /** The local dev stand-in's person (WORKSPACE_SSO=dev only): DEV_SSO_NAME, and DEV_SSO_ADMIN=1 to open the admin
    * screens in this app, DEV_SSO_GROUPS (comma-separated) for the IdP groups its sign-in carries. It never makes
    * anyone an admin on the hub. */
   devUser: { name?: string; admin: boolean; groups: string[] };
+  /** The single-organization deployment's OIDC provider (OIDC_*), optional: no sign-in uses it any longer, it is only
+   * what the legacy import turns into that organization's own SSO connection. Empty when not set. */
   oidc: { issuer: string; clientId: string; clientSecret: string; redirectUri: string };
   /** The bucket service and the platform's keys on it, which provisioning uses to make an organization's bucket and
    * its access key (src/lib/tenant/minio.ts); each organization's media is reached with its own key. */
@@ -69,7 +73,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
   if (sso === "dev" && env.NODE_ENV !== "development" && env.NODE_ENV !== "test") {
     throw new Error("WORKSPACE_SSO=dev is allowed only with NODE_ENV=development or test");
   }
-  const oidc = (name: string) => (sso === "oidc" ? need(env, name) : (env[name] ?? ""));
+  const oidc = (name: string) => env[name]?.trim() ?? "";
   return {
     hubUrl: need(env, "HUB_URL").replace(/\/+$/, ""),
     rootDomain: rootDomainOf(need(env, "WORKSPACE_ROOT_DOMAIN")),

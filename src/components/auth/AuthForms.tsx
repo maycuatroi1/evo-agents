@@ -18,6 +18,7 @@ function errorKey(e: unknown): MessageKey {
   if (!(e instanceof ApiError)) return "auth.error.generic";
   if (e.status === 429 || e.body.code === "ACCOUNT_LOCKED") return "auth.error.tooMany";
   if (e.status === 403 && e.body.code === "EMAIL_NOT_VERIFIED") return "auth.error.unverified";
+  if (e.status === 403 && e.body.code === "SSO_REQUIRED") return "auth.error.ssoRequired";
   if (e.status === 401) return "auth.error.invalid";
   return "auth.error.generic";
 }
@@ -46,15 +47,25 @@ function Alert({ k }: { k: MessageKey | null }) {
   ) : null;
 }
 
-/** Email and password, then a TOTP or backup code when the account has two-step verification. */
-export function SignInForm({ sso }: { sso: boolean }) {
+/** What an SSO sign-in that came back to /sign-in?error=<code> says. */
+export function ssoErrorKey(code: string | undefined): MessageKey | null {
+  if (!code) return null;
+  if (code === "SSO_REQUIRED") return "auth.error.ssoRequired";
+  if (code === "SSO_OFF") return "auth.error.ssoOff";
+  if (code === "ACCOUNT_DEACTIVATED") return "auth.error.deactivated";
+  return "auth.error.sso";
+}
+
+/** Email and password, then a TOTP or backup code when the account has two-step verification; the company's SSO when
+ * the organization has a connection turned on. */
+export function SignInForm({ sso, initialError = null }: { sso: boolean; initialError?: MessageKey | null }) {
   const t = useT();
   const [step, setStep] = useState<"password" | "totp" | "backup">("password");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<MessageKey | null>(null);
+  const [error, setError] = useState<MessageKey | null>(initialError);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -140,6 +151,65 @@ export function SignInForm({ sso }: { sso: boolean }) {
         </>
       )}
     </div>
+  );
+}
+
+/** An invitation's page: a name and a password make the account, then sign it in; when the organization requires
+ * SSO, the company sign-in instead (the invited address finds the member the invitation holds). */
+export function InviteAcceptForm({ token, name: invitedName, sso }: { token: string; name: string; sso: string | null }) {
+  const t = useT();
+  const [name, setName] = useState(invitedName);
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<MessageKey | null>(null);
+  if (sso) {
+    return (
+      <div className="flex flex-col gap-4">
+        <p className="m-0 text-ink-2">{sso}</p>
+        {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- a route handler that redirects to the IdP, not a page */}
+        <a href="/api/auth/login" className="inline-flex min-h-11 items-center justify-center rounded-[10px] border border-line-2 px-4 text-sm font-semibold text-ink no-underline">
+          {t("invite.ssoAction")}
+        </a>
+      </div>
+    );
+  }
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await api<{ signIn?: boolean; twoFactor?: boolean }>("/api/invites/accept", { method: "POST", body: { token, name, password } });
+      window.location.assign(r.signIn || r.twoFactor ? "/sign-in" : "/");
+    } catch (err) {
+      setError(err instanceof ApiError && err.status === 404 ? "invite.invalid" : err instanceof ApiError && err.status === 409 ? "auth.error.ssoRequired" : "auth.error.generic");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <form onSubmit={submit} className="flex flex-col gap-4">
+      <label className={fieldLabel}>
+        {t("invite.name")}
+        <input className={input} value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" maxLength={80} />
+      </label>
+      <label className={fieldLabel}>
+        {t("invite.password")}
+        <input
+          className={input}
+          type="password"
+          value={password}
+          minLength={MIN_PASSWORD}
+          maxLength={128}
+          onChange={(e) => setPassword(e.target.value)}
+          autoComplete="new-password"
+          required
+        />
+      </label>
+      <Alert k={error} />
+      <Button type="submit" variant="primary" className="min-h-11" disabled={busy}>
+        {t("invite.submit")}
+      </Button>
+    </form>
   );
 }
 

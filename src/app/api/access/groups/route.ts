@@ -7,18 +7,22 @@ import { bad, body, refused, str } from "@/lib/access/http";
 import { isWorkspaceRole } from "@/lib/access/model";
 import { syncAfter } from "@/lib/access/run-sync";
 import { addMapping, listMappings } from "@/lib/access/store";
+import { listConnections } from "@/lib/auth/sso-connections";
 import { config } from "@/lib/config";
 
-// The Groups and SSO tab: which IdP group (claim `groups`) gives which role.
+// The Groups and SSO tab: which IdP group (the OIDC claim `groups`, or the SAML group attribute) gives which role.
 export async function GET(req: Request) {
   const guard = await guardWorkspaceAdmin(req);
   if (!guard.ok) return guard.response;
   const cfg = config();
+  const on = (await listConnections(db())).filter((c) => c.enabled && c.issuer);
   return NextResponse.json(
     {
       mappings: await listMappings(db()),
       spaces: await db().select({ slug: spaces.slug, name: spaces.name }).from(spaces).orderBy(spaces.name),
-      issuer: cfg.sso === "oidc" ? cfg.oidc.issuer : null,
+      // The organization's own connections that are on (the groups come from them), or the dev stand-in.
+      issuer: on.length ? on.map((c) => `${c.id.toUpperCase()} ${c.issuer}`).join(", ") : null,
+      dev: cfg.sso === "dev",
     },
     { headers: { "Cache-Control": "no-store" } },
   );

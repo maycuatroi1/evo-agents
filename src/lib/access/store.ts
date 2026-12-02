@@ -205,16 +205,6 @@ export class AccessError extends Error {
 /** The workspace role of a person whose IdP groups map to none: the default of the members table. */
 const DEFAULT_ROLE: WorkspaceRole = "author";
 
-/** Invite a person by hand: their role does not follow an IdP group, and they get access at their first sign-in. */
-export async function invite(db: Db, by: Actor, input: { login: string; email: string; name: string; role: WorkspaceRole }): Promise<void> {
-  await db.transaction(async (tx) => {
-    const [held] = await tx.select({ id: members.id }).from(members).where(eq(members.hubLogin, input.login));
-    if (held) throw new AccessError(409, `${input.login} is already a member`);
-    await tx.insert(members).values({ hubLogin: input.login, displayName: input.name, email: input.email, workspaceRole: input.role, status: "invited", source: "invite" });
-    await audit(tx, { actor: by, category: "access", action: "user.invite", target: `${input.name} (${input.login}), ${input.role}`, result: "ok" });
-  });
-}
-
 async function memberOf(db: Pick<Db, "select">, login: string) {
   const [m] = await db.select().from(members).where(eq(members.hubLogin, login));
   if (!m) throw new AccessError(404, `no member ${login}`);
