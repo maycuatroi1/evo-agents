@@ -24,8 +24,8 @@ if not pg.DSN:
 
 from sqlalchemy import func, insert, select, update
 
-from evo_agents.hub import tables
 from evo_agents.hub.server.app import create_app
+from evo_agents.hub.tables import core as tables
 from tests.hub.contract_keys import assert_json_keys
 from tests.hub.live import sql
 from tests.hub.test_merge_gate import PROJECT, REPO, gate_pass, green, put_policy, world  # noqa: F401 (world)

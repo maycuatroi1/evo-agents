@@ -25,8 +25,8 @@ if not pg.DSN:
 
 from sqlalchemy import select
 
-from evo_agents.hub import tables
 from evo_agents.hub.accounts import DEFAULT_COOLDOWN_SECONDS, DEFAULT_MAX_FAILOVERS
+from evo_agents.hub.tables import core as tables
 from tests.hub import test_credentials_api as credentials_api
 from tests.hub.live import sql
 from tests.hub.test_accounts_api import VAR, account_of, cool, events, run_on, set_policy, three

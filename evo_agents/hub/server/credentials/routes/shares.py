@@ -5,12 +5,11 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Request, Response
 
-from evo_agents.hub.server.credentials.models.shares import SecretName, ShareId, ShareWrite
+from evo_agents.hub.server.credentials.models.shares import CredentialShare, SecretName, ShareId, ShareWrite
 from evo_agents.hub.server.credentials.service import shares
 from evo_agents.hub.server.errors import ErrorBody
 from evo_agents.hub.server.identity.models.auth import NO_STORE
 from evo_agents.hub.server.security import CurrentUser
-from evo_agents.hub.server.share_views import CredentialShare
 
 router = APIRouter(prefix="/v1", tags=["shares"], responses={401: {"model": ErrorBody}})
 

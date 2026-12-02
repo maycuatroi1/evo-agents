@@ -6,7 +6,8 @@ from __future__ import annotations
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import ops_queue, tables
+from evo_agents.hub import ops_queue
+from evo_agents.hub.tables import core as tables
 
 
 async def counts(conn: AsyncConnection, project_id: int) -> dict[str, int]:

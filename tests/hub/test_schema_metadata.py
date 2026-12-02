@@ -1,4 +1,4 @@
-"""The metadata of ``evo_agents.hub.tables`` is the schema the migrations make.
+"""The metadata of ``evo_agents.hub.tables.core`` is the schema the migrations make.
 
 Alembic's ``compare_metadata``, comparing types and server defaults, finds no difference on a database migrated to
 head, procrastinate's tables aside; the migration environment autogenerates from that metadata and finds nothing to
@@ -26,10 +26,10 @@ from alembic.migration import MigrationContext
 from sqlalchemy import create_engine
 from sqlalchemy.pool import NullPool
 
-from evo_agents.hub import tables
 from evo_agents.hub.migrate import alembic_config, migrate
 from evo_agents.hub.migrations.owned import PLUGIN_OWNED_TABLES
 from evo_agents.hub.plugin_schema import installed_tables
+from evo_agents.hub.tables import core as tables
 from tests.hub.test_migrate import TABLES
 
 # Alembic compares a generated column's expression as text and warns at the casts Postgres adds to it.

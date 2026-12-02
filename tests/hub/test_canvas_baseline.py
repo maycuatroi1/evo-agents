@@ -25,13 +25,14 @@ if not pg.DSN:
 
 from sqlalchemy import insert, select
 
-from evo_agents.hub import plugin_jobs, tables
+from evo_agents.hub import plugin_jobs
 from evo_agents.hub.server import app  # noqa: F401 (the server's modules import in its order)
 from evo_agents.hub.server.canvas import WEEKDAYS, routes, schedule
 from evo_agents.hub.server.canvas.models.content import CanvasError
 from evo_agents.hub.server.canvas.models.writing import Author, Writer
 from evo_agents.hub.server.canvas.service import decisions
 from evo_agents.hub.server.security import Principal, RunScope
+from evo_agents.hub.tables import core as tables
 from tests.hub.live import sql
 from tests.hub.test_ba_agent import agent_of, enable, granted, members, mention, running, tool  # noqa: F401
 from tests.hub.test_runs import PROJECT

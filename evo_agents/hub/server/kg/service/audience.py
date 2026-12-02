@@ -24,10 +24,10 @@ from __future__ import annotations
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
 from evo_agents.hub.server.chats.service.access import cleared_chats
 from evo_agents.hub.server.chats.service.prompts import run_clearers
 from evo_agents.hub.server.security import Principal
+from evo_agents.hub.tables import core as tables
 
 CHAT_RUN = "chat"  # the kind of a chat run (``runs.kind``)
 

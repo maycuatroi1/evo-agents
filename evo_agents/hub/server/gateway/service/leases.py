@@ -149,7 +149,9 @@ async def record(conn: AsyncConnection, found: Prepared | None, run, worker_id: 
     if found is None:
         return []
     if not found.accounts:
-        from evo_agents.hub.server.run_state import write_event  # it imports the routes that import this module
+        from evo_agents.hub.server.runs.service.state import (
+            write_event,  # it imports the routes that import this module
+        )
 
         text = f"model {found.prefix}/... gets no lease of the model gateway: {'; '.join(dict.fromkeys(found.reasons))}"
         await write_event(conn, found.run_id, {"text": text})

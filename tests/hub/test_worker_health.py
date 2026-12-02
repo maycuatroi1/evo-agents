@@ -13,8 +13,8 @@ if not pg.DSN:
 
 from sqlalchemy import insert, select  # noqa: E402
 
-from evo_agents.hub import tables  # noqa: E402
 from evo_agents.hub.server.runs.models.heartbeat import HeartbeatAnswer  # noqa: E402
+from evo_agents.hub.tables import core as tables
 from tests.hub.live import sql  # noqa: E402
 from tests.hub.test_decisions import fit_of  # noqa: E402
 from tests.hub.test_plans import registration  # noqa: E402

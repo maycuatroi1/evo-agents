@@ -31,10 +31,11 @@ from dataclasses import asdict, dataclass, field
 from sqlalchemy import delete, exists, func, null, select, union_all, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import blob_gc, tables
+from evo_agents.hub import blob_gc
 from evo_agents.hub.blobs import BlobStore
 from evo_agents.hub.config import DEFAULT_KG_KEEP_ARTIFACTS, MAX_KG_KEEP_ARTIFACTS
 from evo_agents.hub.kg.build.build import ARTIFACT_KIND
+from evo_agents.hub.tables import core as tables
 
 log = logging.getLogger(__name__)
 

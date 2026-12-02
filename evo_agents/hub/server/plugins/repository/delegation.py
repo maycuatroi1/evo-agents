@@ -8,7 +8,7 @@ from datetime import timedelta
 from sqlalchemy import delete, func, insert, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
+from evo_agents.hub.tables import core as tables
 
 
 async def add_lease(conn: AsyncConnection, values: dict, lasts: timedelta) -> None:

@@ -10,8 +10,9 @@ from sqlalchemy import and_, exists, false, func, or_, select, true, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import excerpts, history, history_index, tables
+from evo_agents.hub import excerpts, history, history_index
 from evo_agents.hub.server.history.models import MAX_RUNS_LISTED, SCAN_HITS, SCAN_ROWS
+from evo_agents.hub.tables import core as tables
 
 HEADLINE = "MaxWords=35, MinWords=12, MaxFragments=2, FragmentDelimiter= ... , StartSel=«, StopSel=»"
 

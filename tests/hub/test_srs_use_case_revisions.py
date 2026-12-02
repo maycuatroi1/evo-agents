@@ -17,10 +17,10 @@ if not pg.DSN:
 
 from sqlalchemy import delete, select
 
-from evo_agents.hub import tables
 from evo_agents.hub.server.srs import kg as srs_kg
 from evo_agents.hub.server.srs.models.doc import Document, Item
 from evo_agents.hub.server.srs.service import notices
+from evo_agents.hub.tables import core as tables
 from tests.hub.live import engine as live_engine
 from tests.hub.live import sql
 from tests.hub.test_ba_agent import (  # noqa: F401 (fixtures)

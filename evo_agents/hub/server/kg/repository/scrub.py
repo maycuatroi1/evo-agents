@@ -60,12 +60,13 @@ from pydantic import BaseModel, Field
 from sqlalchemy import Text, cast, delete, func, literal, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import blob_gc, tables
+from evo_agents.hub import blob_gc
 from evo_agents.hub.blobs import KIND_LIMITS, PARALLEL, BlobStore, BlobStoreUnavailable, blob_key
 from evo_agents.hub.kg.build.build import ARTIFACT_KIND
 from evo_agents.hub.kg.store.rows import MAIN
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.security import Principal
+from evo_agents.hub.tables import core as tables
 from evo_agents.kg.scrub import blob_secrets, might_hold_secret, row_secrets, run_summary
 from evo_agents.sqlite_legacy import graph_text_rows
 

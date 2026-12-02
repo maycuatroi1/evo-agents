@@ -21,8 +21,9 @@ pytest.importorskip("sqlalchemy", reason="the hub tables need the hub-server ext
 from fastapi.testclient import TestClient
 from sqlalchemy import Text, cast, func, select, update
 
-from evo_agents.hub import bus, deliverer, jobs, plugin_events, tables
+from evo_agents.hub import bus, deliverer, jobs, plugin_events
 from evo_agents.hub.server.app import create_app
+from evo_agents.hub.tables import core as tables
 from tests.hub import live
 from tests.hub.test_plugin_points import (  # noqa: F401 (fixtures)
     ASKED,

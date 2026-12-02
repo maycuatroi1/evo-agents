@@ -17,7 +17,7 @@ import re
 from sqlalchemy import BigInteger, Insert, String, bindparam, insert, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
+from evo_agents.hub.tables import core as tables
 
 LOGIN = "auth.login"
 LOGOUT = "auth.logout"
@@ -353,7 +353,7 @@ TASK_DISPATCH = "task.dispatch"  # the plugin, granted runs:dispatch, handed it 
 # instance v<n>" outside any project, "<project>/plugin:<name> config project v<n>" or "<project>/@<handle>/plugin:
 # <name> config agent v<n>" in the project, then " fields=<names>" or " rollback-to=v<n>"; never a value.
 PLUGIN_CONFIG = "plugin.config"
-# A new version of a layer of the hub's own settings (evo_agents.hub.server.hub_settings): "branding v<n>" or
+# A new version of a layer of the hub's own settings (evo_agents.hub.server.hub_admin.service.settings): "branding v<n>" or
 # "features v<n>" for the hub's, "<project>/features v<n>" in the project, then " fields=<names>" or
 # " rollback-to=v<n>"; never a value.
 SETTINGS_BRANDING = "settings.branding"
@@ -392,7 +392,7 @@ OPPORTUNITY_EVIDENCE = "opportunity.evidence"
 # tasks=<count>"; never a source's name or an excerpt.
 INTAKE_START = "intake.start"
 INTAKE_PUT = "intake.put"
-# The org chart belongs to no project (evo_agents.hub.server.org_store). A target names the unit by slug and the seat
+# The org chart belongs to no project (evo_agents.hub.server.orgs.repository.chart). A target names the unit by slug and the seat
 # by id with its holder, then each field that changed as "<field>=<was>-><is>" and the unit's revision after it:
 # "unit:<slug> parent=<slug> kind=<kind> revision=1", "seat:<id> unit=<slug> login=<l> role=<role> primary=true->false
 # revision=<n>"; never a ceiling's note.
@@ -463,7 +463,7 @@ CREDENTIAL_LEASE = "credential.lease"  # the worker holding the run asked for it
 # Leases given back: "... run:<id> leases=<n> secrets=<names> github-app=<tokens> by=<worker|run-<state>|...>",
 # by the worker (its actor), or by the hub itself when the run left the held states or its worker was revoked.
 CREDENTIAL_REVOKE = "credential.revoke"
-# A run that runs as its owner (evo_agents.hub.server.run_access), in the run's project: its owner let it, "<run as
+# A run that runs as its owner (evo_agents.hub.server.runs.service.access), in the run's project: its owner let it, "<run as
 # above> by=dispatch" or "by=rerun of run:<id>" or "by=access", or stopped letting it, "<run as above> by=access
 # tokens=<n>" or "by=token"; and each write made with its token, refused or not, "<run as above> <method> <path>
 # <status>" (run_access_rules), the actor its owner and the token the run's. Never the token, a query string or a body.

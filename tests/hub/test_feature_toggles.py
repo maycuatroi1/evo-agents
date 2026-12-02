@@ -1,5 +1,5 @@
 """Turning the features of the hub on and off, as criterion a11 of plan hub-agent-plugins names it
-(``evo_agents.hub.features``, ``evo_agents.hub.server.hub_admin.routes.features``, ``evo_agents.hub.server.hub_settings``): core
+(``evo_agents.hub.features``, ``evo_agents.hub.server.hub_admin.routes.features``, ``evo_agents.hub.server.hub_admin.service.settings``): core
 declares chats, curator, kg, market and the rest; with nothing set every feature is on and no route is turned away, as on
 0.16.1; a hub admin turns a feature off for the whole hub or for one project, a project's layer over the hub's, and the
 routes and /mcp tools of a feature that is off answer 404 for that project (the 404 of an unknown project to someone
@@ -99,9 +99,9 @@ if pg.DSN:
     from fastapi.testclient import TestClient
     from sqlalchemy import literal, select
 
-    from evo_agents.hub import tables
     from evo_agents.hub.server.app import create_app
-    from evo_agents.hub.server.hub_settings import feature_on
+    from evo_agents.hub.server.hub_admin.service.settings import feature_on
+    from evo_agents.hub.tables import core as tables
     from tests.hub.test_curator import NIGHT, charter_body, fire, night, written  # noqa: F401 (night: a fixture)
     from tests.hub.test_mcp import failed, hub, ok  # noqa: F401 (hub: a fixture)
     from tests.hub.test_plans import registration
@@ -382,7 +382,7 @@ def test_the_features_the_gate_keeps_between_requests_are_dropped_by_a_write_to_
     from sqlalchemy.sql import util as sql_util
 
     from evo_agents.hub import cache
-    from evo_agents.hub.server import hub_settings
+    from evo_agents.hub.server.hub_admin.service import settings as hub_settings
 
     found = sql_util.find_tables(hub_settings._features_query("demo"), include_aliases=True, include_joins=True)
     read = {t.name for t in found if isinstance(t, Table)}

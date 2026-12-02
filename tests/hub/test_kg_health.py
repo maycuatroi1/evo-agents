@@ -27,7 +27,6 @@ if not pg.DSN:
 
 from sqlalchemy import delete, func, insert, select
 
-from evo_agents.hub import tables
 from evo_agents.hub.kg.client.push import Pusher
 from evo_agents.hub.kg.eval.coverage import REVIEW_WORDS
 from evo_agents.hub.kg.protocol import knowledge_config
@@ -35,6 +34,7 @@ from evo_agents.hub.migrate import migrate
 from evo_agents.hub.server.collect import collect
 from evo_agents.hub.server.kg.routes import health as kg_health
 from evo_agents.hub.server.kg.service import health as health_service
+from evo_agents.hub.tables import core as tables
 from evo_agents.kg.project import load_project_at
 from evo_agents.kg.review import RULES
 from evo_agents.kg.sync import sync_project

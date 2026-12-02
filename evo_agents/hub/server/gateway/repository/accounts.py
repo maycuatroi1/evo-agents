@@ -7,8 +7,9 @@ from __future__ import annotations
 from sqlalchemy import and_, exists, func, or_, select, true
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import gateway_runs, tables
+from evo_agents.hub import gateway_runs
 from evo_agents.hub.credentials import PROVIDER_KIND
+from evo_agents.hub.tables import core as tables
 
 
 def claim_gate(agent_version: str | None):

@@ -43,7 +43,7 @@ from dataclasses import dataclass
 
 import yaml
 
-from evo_agents.hub.tables_docs import SLUG
+from evo_agents.hub.tables.areas.docs import SLUG
 from evo_agents.schema.ontology import HUB_KINDS, entry_name, known_relations
 from evo_agents.schema.policy import DEFAULT_LEVELS
 

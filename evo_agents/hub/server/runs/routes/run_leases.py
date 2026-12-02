@@ -10,7 +10,7 @@ agent (``agent_accounts``) is named ``@<handle>:<name>``, which no secret of the
 account's model (``evo_agents.hub.gateway_runs``) shows provider and kind ``gateway``: its key of the gateway as
 ``gateway:<model>``, and each provider account that key reaches by the account's name, the target being the model. A
 run that runs as its owner shows the lease of its token of the hub as ``run-access:<owner>``, provider run-access and
-kind hub (``run_access``), and a KG run the lease of its own as ``kg-run:<project>`` (``kg_run_access``). Each
+kind hub (``runs.service.access``), and a KG run the lease of its own as ``kg-run:<project>`` (``kg_run_access``). Each
 lease names the agent profile and version it was handed out under (``evo_agents.hub.profiles``), null for one from
 before schema 0030.
 """

@@ -40,7 +40,7 @@ from sqlalchemy import Text, func, insert, literal, or_, select, true, update
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import merge_gate, runs, tables
+from evo_agents.hub import merge_gate, runs
 from evo_agents.hub.server.loop.model import (
     ACT,
     BUILD,
@@ -58,6 +58,7 @@ from evo_agents.hub.server.loop.model import (
 from evo_agents.hub.server.runs.models.placement import selector_of
 from evo_agents.hub.server.runs.service.worker_fit import OFFLINE
 from evo_agents.hub.server.security import holds
+from evo_agents.hub.tables import core as tables
 
 log = logging.getLogger(__name__)
 

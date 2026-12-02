@@ -22,11 +22,12 @@ from fastapi import HTTPException
 from sqlalchemy import exists, func, insert, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import gateway_runs, tables
+from evo_agents.hub import gateway_runs
 from evo_agents.hub.credentials import PROVIDER_KIND
 from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.runs.models.placement import POOL_KEY
 from evo_agents.hub.server.security import Principal
+from evo_agents.hub.tables import core as tables
 
 MANUAL = "manual"  # run_accounts.how of an account picked by hand (evo_agents.hub.accounts.CHOICES)
 
@@ -193,7 +194,7 @@ async def _pick_shared(
     """The env secret ``name`` of member ``owner`` (or, with ``secret_id``, the secret of that id) that a live share
     for every run lends the caller on the project, or the HTTPException that says why not."""
     # share_leases reaches the routes of runs, which import this module
-    from evo_agents.hub.server.share_leases import grantee_clause, live_share
+    from evo_agents.hub.server.credentials.service.share_leases import grantee_clause, live_share
 
     s, cs, csp, a, u = (
         tables.secrets,

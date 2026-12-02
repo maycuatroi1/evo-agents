@@ -39,7 +39,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import func, insert, select, update
 
-from evo_agents.hub import plugin_calls, plugin_events, tables
+from evo_agents.hub import plugin_calls, plugin_events
 from evo_agents.hub.openapi import document
 from evo_agents.hub.server import core_plugin_api as hub
 from evo_agents.hub.server.app import create_app
@@ -53,6 +53,7 @@ from evo_agents.hub.server.notifications.service.notifier import NOTIFIER
 from evo_agents.hub.server.plugins.routes import extension as plugin_routes
 from evo_agents.hub.server.plugins.service.extension import route_paths
 from evo_agents.hub.server.security import CSRF_HEADER, SESSION_COOKIE, Principal, csrf_token, hash_token
+from evo_agents.hub.tables import core as tables
 from evo_agents.plugins import core
 from evo_agents.plugins.core import ENTRY_POINT_GROUP, core_plugins
 from tests.hub.account_pool_setup import give_account_pool

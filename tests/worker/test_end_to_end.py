@@ -59,10 +59,11 @@ pytest.importorskip("aiohttp", reason="the daemon needs the worker extra, evo-ak
 import httpx
 from sqlalchemy import func, update
 
-from evo_agents.hub import jobs, runs, tables
+from evo_agents.hub import jobs, runs
 from evo_agents.hub.config import HubConfig
 from evo_agents.hub.db import open_pool
 from evo_agents.hub.jobs import JobQueue
+from evo_agents.hub.tables import core as tables
 from evo_agents.worker import interactive
 from tests.hub import live
 from tests.hub.live import ADMIN, bearer

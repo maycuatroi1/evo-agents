@@ -26,9 +26,10 @@ if not pg.DSN:
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 
-from evo_agents.hub import attachment_prune, attachments, blob_gc, blobs, tables
+from evo_agents.hub import attachment_prune, attachments, blob_gc, blobs
 from evo_agents.hub.cli import base
 from evo_agents.hub.server.app import create_app
+from evo_agents.hub.tables import core as tables
 from tests.hub import live
 from tests.hub import test_credentials_api as credentials_api
 from tests.hub.test_chat_runs import OTHER, PROJECT, beat, chat_worker, claim, created, ended, hub, sent, started

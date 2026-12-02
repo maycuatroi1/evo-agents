@@ -39,12 +39,13 @@ from datetime import date, datetime, timedelta
 from sqlalchemy import exists, func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import curator, ledger, ops_events, review, tables, tiers
+from evo_agents.hub import curator, ledger, ops_events, review, tiers
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.changes.service import tiers as change_tiers
 from evo_agents.hub.server.curator.service import ledger as ledger_lines
 from evo_agents.hub.server.releases.service import skill_release
 from evo_agents.hub.server.shift_hours import cancel_queued
+from evo_agents.hub.tables import core as tables
 
 log = logging.getLogger(__name__)
 
@@ -194,8 +195,8 @@ def _evidence(after: dict, found: dict) -> list[dict]:
 async def propose_revert(conn: AsyncConnection, change, proposal, found: dict, after: dict, charter, owner, project):
     """Propose reverting the merge commit of ``change`` (of ``proposal``), whose figures got worse (``found``); the new
     proposal's id. Its owner gets it in the Inbox."""
+    from evo_agents.hub.server.curator.service.review_inbox import proposal_link
     from evo_agents.hub.server.notifications.service.notifier import NOTIFIER
-    from evo_agents.hub.server.review_inbox import proposal_link
 
     p = tables.proposals
     paths = [

@@ -26,7 +26,7 @@ from evo_agents.hub.server.tasks.models.rows import (
     Waiting,
 )
 from evo_agents.hub.server.tasks.models.values import Settings
-from evo_agents.hub.tables_tasks import (
+from evo_agents.hub.tables.areas.tasks import (
     LINK_KINDS,
     MAX_COMMENT_CHARS,
     MAX_DESCRIPTION_CHARS,

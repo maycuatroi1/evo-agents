@@ -48,7 +48,7 @@ class ClaimRow:
     signal_keys: list[str] = field(default_factory=list)  # the signal keys it links
     problems: list[str] = field(default_factory=list)  # the codes of the problems of the project it answers
     opportunities: list[str] = field(default_factory=list)  # the codes of the opportunities of the project it links
-    delivery: str = "code"  # code or action (tables_canvas.DELIVERIES)
+    delivery: str = "code"  # code or action (tables.areas.canvas.DELIVERIES)
 
     @property
     def code(self) -> str:

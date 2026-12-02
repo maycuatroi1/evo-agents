@@ -1,4 +1,4 @@
-"""MCP on the hub (POST /mcp, ``evo_agents.hub.server.mcp``) and the stdio proxy ``evo-agents hub mcp``
+"""MCP on the hub (POST /mcp, ``evo_agents.hub.server.mcp.core``) and the stdio proxy ``evo-agents hub mcp``
 (``evo_agents.hub.mcp_proxy``).
 
 Checked here, as step 8 asks: tools/list names exactly the 45 tools, the kg_* ones with the schemas of ``kg serve``;
@@ -917,7 +917,7 @@ def install_graph(db, cache: Path, laptop) -> None:
     is not written."""
     from sqlalchemy import func, insert, literal, select
 
-    from evo_agents.hub import tables
+    from evo_agents.hub.tables import core as tables
 
     report, projects = laptop.report, tables.projects
     build = select(
@@ -1031,7 +1031,7 @@ def test_mcp_needs_a_live_machine_token_as_bearer(hub):
     assert basic.status_code == 401
     from sqlalchemy import func, update
 
-    from evo_agents.hub import tables
+    from evo_agents.hub.tables import core as tables
 
     token = hub.alice["Authorization"].removeprefix("Bearer ")
     tokens = tables.tokens
@@ -1058,8 +1058,8 @@ def test_a_host_or_origin_outside_the_allow_list_is_refused_and_malformed_header
     too_large = hub.client.post("/mcp", content=b" " * (4 * 1024 * 1024 + 1), headers=huge)
     assert too_large.status_code == 413 and too_large.json()["error"] == "too_large"
 
-    from evo_agents.hub.server.mcp_gate import allowed as host_allowed
-    from evo_agents.hub.server.mcp_gate import transport_security
+    from evo_agents.hub.server.mcp.gate import allowed as host_allowed
+    from evo_agents.hub.server.mcp.gate import transport_security
 
     security = transport_security(hub.app.state.config)
     assert host_allowed("hub.test", security.allowed_hosts) and not host_allowed("evil.test", security.allowed_hosts)
@@ -1284,7 +1284,7 @@ def test_memory_write_from_one_token_reaches_memory_search_of_another_only_as_th
     assert got["content"][0]["text"].endswith(f"kangaroo {SECRET}\n")
     from sqlalchemy import select
 
-    from evo_agents.hub import tables
+    from evo_agents.hub.tables import core as tables
 
     memories = tables.memories
     private_id = live.sql(hub.db, select(memories.c.id).where(memories.c.name == "private.md"))[0][0]
@@ -1297,7 +1297,7 @@ def test_memory_write_from_one_token_reaches_memory_search_of_another_only_as_th
 def test_memory_write_refuses_what_the_write_rule_and_revisions_refuse_and_writes_nothing(hub):
     from sqlalchemy import func, select
 
-    from evo_agents.hub import tables
+    from evo_agents.hub.tables import core as tables
 
     revisions = select(func.count()).select_from(tables.memory_revisions)
     before = live.sql(hub.db, revisions)[0][0]
@@ -1356,7 +1356,7 @@ def register_local_run(hub, member: str) -> int:
 def test_plan_step_with_the_local_run_header_records_the_revision_as_that_runs(hub):
     from sqlalchemy import select
 
-    from evo_agents.hub import tables
+    from evo_agents.hub.tables import core as tables
 
     put = hub.client.put(f"/v1/projects/{PROJECT}/plans/rollout", json={"body": plan_body()}, headers=hub.alice)
     assert put.status_code in (200, 201), put.text
@@ -1428,7 +1428,7 @@ def test_plan_tools_list_show_and_mark_steps_on_the_hub(hub, monkeypatch):
     assert "was already done" in again["content"][0]["text"] and not again["structuredContent"]["changed"]
     from sqlalchemy import select
 
-    from evo_agents.hub import tables
+    from evo_agents.hub.tables import core as tables
 
     trail, projects = tables.audit, tables.projects
     audit = live.sql(
@@ -1448,7 +1448,7 @@ def test_plan_tools_list_show_and_mark_steps_on_the_hub(hub, monkeypatch):
     assert "bad arguments" in failed(hub, "alice", "plan_step", {"plan_id": "rollout", "step": 2, "status": "gone"})
 
     # another write lands between the read and the patch: retried on the new revision, nothing lost
-    from evo_agents.hub.server import mcp as hub_mcp
+    from evo_agents.hub.server.mcp import core as hub_mcp
 
     real_show, reads = hub_mcp.plans.show, []
 
@@ -1713,7 +1713,7 @@ def home_node(hub, worker) -> None:
     unless it has one: where a run of rollout goes."""
     from sqlalchemy import select, update
 
-    from evo_agents.hub import tables
+    from evo_agents.hub.tables import core as tables
     from tests.hub.account_pool_setup import give_account_pool
 
     ap, p, w, wp = tables.agent_profiles, tables.projects, tables.workers, tables.worker_pools
@@ -1766,7 +1766,7 @@ def agent_tool(hub, worker, run_id: int, name: str, arguments: dict | None = Non
 
 def agent_principal(hub, worker, run_id: int):
     """The principal the gate gives the agent of run ``run_id`` on ``worker``."""
-    from evo_agents.hub.server.mcp_run import run_principal
+    from evo_agents.hub.server.mcp.run import run_principal
     from evo_agents.hub.server.security import WORKER, authenticate
 
     async def find():
@@ -1780,7 +1780,7 @@ def agent_principal(hub, worker, run_id: int):
 
 @needs_pg
 def test_a_worker_token_opens_mcp_only_with_x_evo_run_naming_a_run_its_worker_holds(hub):
-    from evo_agents.hub.server.mcp_run import NOT_HELD
+    from evo_agents.hub.server.mcp.run import NOT_HELD
 
     push_plan(hub)
     grant(hub, "eve", "writer", "internal")
@@ -1865,7 +1865,7 @@ def test_a_run_scope_binds_the_session_to_the_run_s_project_and_every_tool_to_it
     assert not agent_tool(hub, worker, run_id, "kg_search", {"query": "guide"}).get("isError")
     from sqlalchemy import select
 
-    from evo_agents.hub import tables
+    from evo_agents.hub.tables import core as tables
 
     audit, tokens = tables.audit, tables.tokens
     kinds = live.sql(
@@ -1957,7 +1957,7 @@ def test_the_agent_of_a_run_on_a_shared_worker_acts_as_the_member_who_dispatched
 
 @needs_pg
 def test_a_run_scope_holds_while_the_run_is_held_and_ends_with_it(hub):
-    from evo_agents.hub.server.mcp_run import NOT_HELD
+    from evo_agents.hub.server.mcp.run import NOT_HELD
 
     push_plan(hub)
     worker = worker_of(hub, "alice", "mac-mini")
@@ -1973,7 +1973,7 @@ def test_a_run_scope_holds_while_the_run_is_held_and_ends_with_it(hub):
     # waiting is a held state; review and parked are not. A run of one step reaches neither so: set in place.
     from sqlalchemy import func, update
 
-    from evo_agents.hub import tables
+    from evo_agents.hub.tables import core as tables
 
     runs = tables.runs
     for state, opens in (("waiting", True), ("review", False), ("parked", False), ("verifying", True)):
@@ -2147,7 +2147,7 @@ def test_printf_tools_list_into_evo_agents_hub_mcp_prints_the_forty_five_tools(h
         assert sorted(p.name for p in (home / ".evo" / "hub").iterdir()) == ["config.json", "token"]
         from sqlalchemy import select
 
-        from evo_agents.hub import tables
+        from evo_agents.hub.tables import core as tables
 
         assert live.sql(hub_db, select(tables.memories.c.name)) == [("cli.md",)]
 
@@ -2198,7 +2198,7 @@ def test_hub_mcp_in_a_2026_session_with_evo_kg_hands_on_the_hub_s_discovery_with
 
 @needs_pg
 def test_plan_step_whose_last_attempt_meets_a_run_the_hub_lacks_is_written_without_it(hub, monkeypatch):
-    from evo_agents.hub.server import mcp
+    from evo_agents.hub.server.mcp import core as mcp
 
     monkeypatch.setattr(mcp, "ATTEMPTS", 1)  # the 404 must not use up the attempt the write needs
     put = hub.client.put(f"/v1/projects/{PROJECT}/plans/rollout", json={"body": plan_body()}, headers=hub.alice)
@@ -2212,8 +2212,8 @@ def test_plan_step_whose_last_attempt_meets_a_run_the_hub_lacks_is_written_witho
 def test_ask_member_asks_the_local_run_s_member_and_returns_the_first_answer(hub, monkeypatch):
     from sqlalchemy import select
 
-    from evo_agents.hub import tables
-    from evo_agents.hub.server import mcp
+    from evo_agents.hub.server.mcp import core as mcp
+    from evo_agents.hub.tables import core as tables
 
     monkeypatch.setattr(mcp, "ASK_WAIT_SECONDS", 0)
     header = {mcp_tools.LOCAL_RUN_HEADER: str(register_local_run(hub, "alice"))}
@@ -2242,7 +2242,7 @@ def test_ask_member_asks_the_local_run_s_member_and_returns_the_first_answer(hub
 
 @needs_pg
 def test_ask_member_passes_on_the_recommended_reason_reversible_undo_and_decision_evidence(hub, monkeypatch):
-    from evo_agents.hub.server import mcp
+    from evo_agents.hub.server.mcp import core as mcp
 
     monkeypatch.setattr(mcp, "ASK_WAIT_SECONDS", 0)
     header = {mcp_tools.LOCAL_RUN_HEADER: str(register_local_run(hub, "alice"))}
@@ -2310,7 +2310,7 @@ def big_digest(cwd: str = "/work/alpha") -> dict:
 
 def test_fit_digest_leaves_out_the_last_items_of_the_longest_lists_until_the_text_fits():
     # mcp_text, not mcp: this test needs no database, and mcp imports what needs the hub-server extra (psycopg)
-    from evo_agents.hub.server.mcp_text import TEXT_CHARS, digest_json, fit_digest
+    from evo_agents.hub.server.mcp.text import TEXT_CHARS, digest_json, fit_digest
 
     body = big_digest()
     assert len(digest_json(body)) > 4 * TEXT_CHARS

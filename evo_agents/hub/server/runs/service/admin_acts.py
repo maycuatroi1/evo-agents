@@ -22,7 +22,7 @@ from dataclasses import dataclass
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
-from evo_agents.hub.server.run_state import write_event
+from evo_agents.hub.server.runs.service.state import write_event
 from evo_agents.hub.server.security import Principal, holds
 
 ADMIN_NOTICE = "run_admin_action"  # runs.NOTICE_KINDS: an admin acted on a run the member dispatched

@@ -1,4 +1,4 @@
-"""Traces of agent systems in the database (``evo_agents.hub.tables_traces``): every SQL statement of
+"""Traces of agent systems in the database (``evo_agents.hub.tables.areas.traces``): every SQL statement of
 ``service.traces``, on system_traces, system_spans and agent_ask_briefs and what they read of runs, chat messages,
 agent systems and plans, each taking the caller's connection."""
 
@@ -9,7 +9,8 @@ from sqlalchemy.dialects.postgresql import JSONB, distinct_on
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import runs, system_context, tables
+from evo_agents.hub import runs, system_context
+from evo_agents.hub.tables import core as tables
 
 # Systems and runs
 

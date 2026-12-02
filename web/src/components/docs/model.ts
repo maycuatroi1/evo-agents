@@ -1,12 +1,12 @@
 /**
  * The rules of the Docs pages that need no React: the hub's limits, which version a page shows, how an image's source
  * in the Markdown finds the image a version holds, and the names the editor gives the images it uploads. The hub
- * checks the same (evo_agents.hub.tables_docs); the web repeats them so nothing goes out that it would refuse.
+ * checks the same (evo_agents.hub.tables.areas.docs); the web repeats them so nothing goes out that it would refuse.
  */
 
-/** A document's slug (evo_agents.hub.tables_docs.SLUG). */
+/** A document's slug (evo_agents.hub.tables.areas.docs.SLUG). */
 export const SLUG = /^[a-z0-9][a-z0-9-]{0,99}$/;
-/** The name a version gives an image (evo_agents.hub.tables_docs.IMAGE_NAME). */
+/** The name a version gives an image (evo_agents.hub.tables.areas.docs.IMAGE_NAME). */
 export const IMAGE_NAME = /^[A-Za-z0-9_][A-Za-z0-9._-]{0,99}(\/[A-Za-z0-9_][A-Za-z0-9._-]{0,99}){0,4}$/;
 export const MAX_TITLE = 300;
 export const MAX_BODY = 500_000;

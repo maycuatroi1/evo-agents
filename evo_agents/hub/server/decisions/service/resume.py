@@ -7,9 +7,9 @@ from __future__ import annotations
 
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub.server import run_access_rules
 from evo_agents.hub.server.decisions import repository
-from evo_agents.hub.server.run_state import move_run, notify_queued, write_event
+from evo_agents.hub.server.runs.service import access_rules as run_access_rules
+from evo_agents.hub.server.runs.service.state import move_run, notify_queued, write_event
 from evo_agents.hub.server.runs.service.views import lock_plan
 from evo_agents.hub.server.security import Principal
 
@@ -24,7 +24,7 @@ async def resume_parked(
     parked, which its agent reads in the new run's first turn. ``woken_by``, the answer or the message that resumes
     it, titles the new run of a chat run (``chats.service.runs.go_on_parked``); any other keeps the parked run's title.
     ``user`` is None when the hub resumes it itself, as the reaper, for a wait that woke (``run_waits``). A request that
-    carries a run's token resumes none (``run_access_rules.refuse_new_run``)."""
+    carries a run's token resumes none (``runs.service.access_rules.refuse_new_run``)."""
     run_access_rules.refuse_new_run()
     token_id = None if user is None else user.token_id
     kind = await repository.run_kind(conn, parked_id)

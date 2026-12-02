@@ -49,7 +49,7 @@ from evo_agents.hub.server.kg.service.eval_sets import latest_set
 from evo_agents.hub.server.kg.service.health import measure_review, owner_reads, snapshot_of
 from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.security import Principal, holds
-from evo_agents.hub.tables_kg import OPTIMIZE_ACTIVE
+from evo_agents.hub.tables.areas.kg import OPTIMIZE_ACTIVE
 from evo_agents.kg import rank, semantic
 from evo_agents.kg import search as text_search
 from evo_agents.kg.evaluate import TUNE
@@ -83,6 +83,9 @@ def _measure_graph(
     with reading(project, snapshot_of(loaded, graphs, ceiling)) as (store, graph):
         if store.latest_ready() is None:
             return {"why": f"build {graph.build_id} holds no ready graph"}
+        holdout = kg_health_eval.drop_stale(holdout, kg_health_eval.GraphCommits(store), project)[0]
+        if not holdout:
+            return {"why": "every holdout question names only files absent from the graph"}
         session = HubSession(project, access.rules.policy, ceiling, sink, store, graph, graphs[0])
 
         def asked(questions, *, meaning: bool, at: float, kept: dict | None = None):

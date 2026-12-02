@@ -25,9 +25,10 @@ if not pg.DSN:
 from sqlalchemy import func, insert, select
 from sqlalchemy.ext.asyncio import create_async_engine
 
-from evo_agents.hub import chats, tables
+from evo_agents.hub import chats
 from evo_agents.hub.server.security import MACHINE, Principal
 from evo_agents.hub.server.work_chats import service as work_chats
+from evo_agents.hub.tables import core as tables
 from tests.hub.account_pool_setup import give_account_pool
 from tests.hub.live import sql
 from tests.hub.test_agent_delegation import KB, KB_AGENT, kb_node, kb_project
@@ -555,7 +556,7 @@ def test_work_set_parses_and_sends_only_the_fields_given():
 def test_the_hub_runtimes_work_set_tool_sets_the_work(client, hub, hub_db):
     from types import SimpleNamespace
 
-    from evo_agents.hub.server import hub_tools
+    from evo_agents.hub.server.hub_runtime import tools as hub_tools
 
     assert "work_set" in hub_tools.NAMES
     studio, _, _, _, parent = desk(client, hub)
@@ -706,7 +707,7 @@ def test_a_home_mention_of_two_agents_of_one_system_makes_one_run_of_its_entry_a
 def test_work_set_records_outcome(client, hub, hub_db):
     import argparse
 
-    from evo_agents.hub.server import work_status_models
+    from evo_agents.hub.server.systems.models import work_status as work_status_models
     from evo_agents.worker.cli import work as work_command
 
     parser = argparse.ArgumentParser(prog="evo-agents worker")

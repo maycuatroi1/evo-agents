@@ -12,7 +12,7 @@ from __future__ import annotations
 from sqlalchemy import Select, and_, func, insert, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
+from evo_agents.hub.tables import core as tables
 
 
 def open_manual(task_ids: list[int] | None = None) -> Select:

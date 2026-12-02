@@ -8,7 +8,7 @@ import type { SrsComment } from "./api";
  */
 
 export const CONTEXT_CHARS = 40; // of the text kept before and after a passage
-export const MAX_QUOTE_CHARS = 2_000; // evo_agents.hub.tables_srs.MAX_QUOTE_CHARS
+export const MAX_QUOTE_CHARS = 2_000; // evo_agents.hub.tables.areas.srs.MAX_QUOTE_CHARS
 
 /** An element's text as one string, white space runs as one space, and where each of its characters comes from. */
 export type FlatText = { text: string; at: { node: Text; offset: number }[] };

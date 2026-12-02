@@ -23,8 +23,9 @@ import psycopg
 from fastapi.testclient import TestClient
 from sqlalchemy import insert, select
 
-from evo_agents.hub import plugin_calls, tables
+from evo_agents.hub import plugin_calls
 from evo_agents.hub.server.app import create_app
+from evo_agents.hub.tables import core as tables
 from evo_agents.plugins import core
 from evo_agents.plugins.core import ENTRY_POINT_GROUP
 from tests.hub import live

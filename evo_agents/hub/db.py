@@ -16,7 +16,7 @@ nothing again until the process restarted. To
 the psycopg connection, the engine undoes as it gives the connection back (``make_engine``).
 
 ``engine.begin()`` gives an ``AsyncConnection`` whose transaction commits when the block ends cleanly and rolls
-back otherwise; queries on it are SQLAlchemy Core on ``evo_agents.hub.tables``. ``driver(conn)`` is the psycopg
+back otherwise; queries on it are SQLAlchemy Core on ``evo_agents.hub.tables.core``. ``driver(conn)`` is the psycopg
 connection under it, in the same transaction: what procrastinate defers a job on (``evo_agents.hub.jobs``), and
 nothing else; ``docs/hub.md`` (Data access) says how queries are written.
 

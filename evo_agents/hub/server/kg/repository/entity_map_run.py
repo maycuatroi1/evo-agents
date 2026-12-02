@@ -11,8 +11,8 @@ from typing import Any
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
-from evo_agents.hub.tables_kg import ENTITY_MAP_ACTIVE
+from evo_agents.hub.tables import core as tables
+from evo_agents.hub.tables.areas.kg import ENTITY_MAP_ACTIVE
 
 
 async def now(conn: AsyncConnection) -> datetime:

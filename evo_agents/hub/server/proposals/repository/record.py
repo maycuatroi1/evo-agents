@@ -8,7 +8,8 @@ from datetime import timedelta
 from sqlalchemy import func, insert, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables, tiers
+from evo_agents.hub import tiers
+from evo_agents.hub.tables import core as tables
 
 
 async def review_run_row(conn: AsyncConnection, run_id: int):

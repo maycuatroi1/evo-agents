@@ -21,11 +21,11 @@ from collections.abc import Iterable, Mapping
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
 from evo_agents.hub.server.loop import delivery
 from evo_agents.hub.server.loop.model import BUILD, CANCELLED, DELIVER, DONE
 from evo_agents.hub.srs_backlog import DELIVER as FROM_DELIVER
 from evo_agents.hub.srs_backlog import DELIVERED, DELIVERING, UNDELIVERED
+from evo_agents.hub.tables import core as tables
 
 
 async def hold(

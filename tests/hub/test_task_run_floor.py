@@ -17,8 +17,9 @@ from datetime import timedelta
 
 from sqlalchemy import func, select
 
-from evo_agents.hub import tables, task_runs
+from evo_agents.hub import task_runs
 from evo_agents.hub.runs import TERMINAL_STATES
+from evo_agents.hub.tables import core as tables
 from tests.hub.live import sql
 from tests.hub.test_runs import PROJECT, of_run, set_run
 from tests.hub.test_task_runs import (  # noqa: F401  (fixtures)

@@ -72,7 +72,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import curator, facet_job, review, runs, tables
+from evo_agents.hub import curator, facet_job, review, runs
 from evo_agents.hub.friction import SKILL_FIELDS
 from evo_agents.hub.kg.build import entity_relay as kg_entity_relay
 from evo_agents.hub.kg.runs import entity_map as kg_entity_map_run
@@ -81,8 +81,10 @@ from evo_agents.hub.kg.runs import init_db as kg_init_db
 from evo_agents.hub.kg.runs import optimize as optimize_model
 from evo_agents.hub.kg.store import labels as kg_labels
 from evo_agents.hub.plugin_calls import enabled_in
-from evo_agents.hub.server import audit, facet_figures, product_figures, review_trigger, runtime_figures
+from evo_agents.hub.server import audit, facet_figures, product_figures, runtime_figures
+from evo_agents.hub.server.curator.service import review_trigger
 from evo_agents.hub.server.curator.service import threads as curator_threads
+from evo_agents.hub.server.curator.service.night_duty import Duty
 from evo_agents.hub.server.facet_figures import Cause, cut, rate
 from evo_agents.hub.server.goals import service as project_goals
 from evo_agents.hub.server.history.service import runs as history_figures
@@ -93,14 +95,14 @@ from evo_agents.hub.server.kg.service import optimize as kg_optimize
 from evo_agents.hub.server.kg.service import passes as kg_passes
 from evo_agents.hub.server.kg.service import pipeline as kg_pipeline
 from evo_agents.hub.server.memories.service import promotion as memory_promotion
-from evo_agents.hub.server.night_duty import Duty
 from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
-from evo_agents.hub.server.run_state import notify_queued, write_event
 from evo_agents.hub.server.runs.service.dispatch import Pinned, insert_run, unfit
 from evo_agents.hub.server.runs.service.kg_duties import keeper_of
+from evo_agents.hub.server.runs.service.state import notify_queued, write_event
 from evo_agents.hub.server.runs.service.views import visible_plans
 from evo_agents.hub.server.systems.service import curation as system_curation
-from evo_agents.hub.tables_kg import OPTIMIZE_ACTIVE
+from evo_agents.hub.tables import core as tables
+from evo_agents.hub.tables.areas.kg import OPTIMIZE_ACTIVE
 
 log = logging.getLogger(__name__)
 

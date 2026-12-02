@@ -21,7 +21,8 @@ if not pg.DSN:
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 
-from evo_agents.hub import runs, tables
+from evo_agents.hub import runs
+from evo_agents.hub.tables import core as tables
 from tests.hub import test_credentials_api as credentials_api
 from tests.hub.live import sql
 from tests.hub.test_accounts_api import VAR, account_of, change, consecutive, taken_how, three

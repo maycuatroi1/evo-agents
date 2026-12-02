@@ -8,8 +8,8 @@ from datetime import timedelta
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
 from evo_agents.hub.server.proposals.repository.record import findings_query, proposals_query
+from evo_agents.hub.tables import core as tables
 
 
 async def project_findings(conn: AsyncConnection, project_id: int, run_id: int | None, lens, limit: int) -> list:

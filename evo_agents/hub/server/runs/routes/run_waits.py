@@ -5,9 +5,9 @@ The route stores a decision of category ``wait`` (``runs.WAIT_DECISION_CATEGORY`
 whose context says what the run waits for, and whose options let the person asked cut it short: Go on now and Stop
 waiting. It notifies nobody, since it asks nobody anything, but it is open like any decision: the daemon moves the run
 to waiting at the end of the agent's turn, and the reaper parks it at its next pass, since nobody answers it, so the
-wait holds no worker (``run_reaper.park_waiting``); a wait that wakes within ``runs.DECISION_WAIT_SECONDS`` keeps the
+wait holds no worker (``runs.service.reaper.park_waiting``); a wait that wakes within ``runs.DECISION_WAIT_SECONDS`` keeps the
 slot as a decision does that long. ``wake_at`` is when it wakes at the latest: ``until``, or MAX_WAIT_DAYS from now when
-only ``on`` is given, and never later than that, so a parked run is still there (``run_reaper.expire_parked`` leaves a
+only ``on`` is given, and never later than that, so a parked run is still there (``runs.service.reaper.expire_parked`` leaves a
 run alone while a wait of it has not come). ``wake_on`` is the event that wakes it sooner: an event of the run's project
 in hub_events of kind ``on`` (``hub_events.KINDS``, or a kind a core plugin records of its own) whose payload contains
 ``contains``, written after the wait was asked (``after`` is the project's last event then). A wait on another plan's
@@ -30,14 +30,14 @@ wait, still open, moves to the new run with the session's other decisions. A thr
 ``chat_runs.MAX_THREAD_WAITS`` open waits and the chat runs of one person at most ``chat_runs.MAX_PERSON_WAITS``: one
 more is 409.
 
-``wake_waits``, on each pass of the reaper (``run_reaper.recover_runs``), answers every open wait whose event or time
+``wake_waits``, on each pass of the reaper (``runs.service.reaper.recover_runs``), answers every open wait whose event or time
 came, each in a transaction of its own under the locks an answer takes (``decision_resume.lock_run_of``): the decision
 is answered by nobody (``answered_by`` NULL), its ``answer_text`` the words the agent gets (within MAX_ANSWER_BYTES; the
 inbox takes an asked agent's answer whole), and those go to the run's inbox as a message naming the decision, as an owner's answer does; a parked run is resumed first, by the reaper
 (``decision_resume.resume_parked``). A wait of a run that ended was cancelled with the run's other decisions.
 
 A run still waiting when its wait wakes takes the message in its inbox from its worker; but when the reaper ran late,
-the same pass parks it right after (``run_reaper.park_waiting``), and no worker hands a parked run its inbox: runs #1568
+the same pass parks it right after (``runs.service.reaper.park_waiting``), and no worker hands a parked run its inbox: runs #1568
 and #1582 stayed parked on no open decision, the answer untaken. ``resume_answered``, right after the parking, resumes
 each parked run with no open decision and a message of its inbox no worker took, and moves those messages to the run
 that resumes it; an owner's answer given just before the run parked is taken the same way.

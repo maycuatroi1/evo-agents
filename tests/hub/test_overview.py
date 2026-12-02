@@ -18,10 +18,10 @@ if not pg.DSN:
 from fastapi.testclient import TestClient
 from sqlalchemy import ColumnElement, Date, cast, func, insert, literal, null, select
 
-from evo_agents.hub import tables
 from evo_agents.hub.server.app import create_app
 from evo_agents.hub.server.runs.models.overview import DAYS, MAX_ACTIVE, MAX_DECISIONS, MAX_RECENT, RUNNING_STATES
 from evo_agents.hub.server.security import SESSION_COOKIE, WEB
+from evo_agents.hub.tables import core as tables
 from tests.hub.live import ADMIN, bearer, sql
 from tests.hub.test_plan_runs import plan_body
 from tests.hub.test_plans import registration

@@ -8,9 +8,9 @@
 - The same under /v1/admin/projects/{project}/features: a project's layer, for hub admins.
 
 A write turns features on (true) or off (false) and unsets others, which then follow the layer below
-(``hub_settings.write_layer``); a feature turned on or off for the whole hub only (chats, market) has no project
-layer (422). The routes and the /mcp tools of a feature that is off answer 404 (``hub_settings.FeatureGate``,
-``hub_settings.require_tool``).
+(``hub_admin.service.settings.write_layer``); a feature turned on or off for the whole hub only (chats, market) has no project
+layer (422). The routes and the /mcp tools of a feature that is off answer 404 (``hub_admin.service.settings.FeatureGate``,
+``hub_admin.service.settings.require_tool``).
 """
 
 from __future__ import annotations
@@ -21,7 +21,7 @@ from evo_agents.hub.server.base.models import ProjectName
 from evo_agents.hub.server.errors import ErrorBody
 from evo_agents.hub.server.hub_admin.models.features import READ_REFUSALS, WRITE_REFUSALS, Features
 from evo_agents.hub.server.hub_admin.service import features as service
-from evo_agents.hub.server.hub_settings import SettingsLayer, SettingsRollback, SettingsWrite
+from evo_agents.hub.server.hub_admin.service.settings import SettingsLayer, SettingsRollback, SettingsWrite
 from evo_agents.hub.server.security import AdminUser, CurrentUser, admin
 
 router = APIRouter(prefix="/v1", tags=["features"], responses={401: {"model": ErrorBody}})

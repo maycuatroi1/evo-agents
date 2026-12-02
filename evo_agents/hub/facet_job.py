@@ -49,12 +49,13 @@ from sqlalchemy.dialects.postgresql import aggregate_order_by
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import curator, facets, runs, tables
+from evo_agents.hub import curator, facets, runs
 from evo_agents.hub import transcripts as local
 from evo_agents.hub.blobs import KIND_LIMITS, BlobStore, BlobStoreUnavailable, blob_key
 from evo_agents.hub.digest import MAX_SESSION_ID
 from evo_agents.hub.facet_readers import RunFacet, session_facet
 from evo_agents.hub.kg.store import labels as kg_labels
+from evo_agents.hub.tables import core as tables
 
 log = logging.getLogger(__name__)
 

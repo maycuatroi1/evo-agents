@@ -9,8 +9,8 @@ from datetime import timedelta
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
 from evo_agents.hub.server.forge.models.forges import GITHUB
+from evo_agents.hub.tables import core as tables
 
 
 async def left_open(conn: AsyncConnection, every: timedelta, limit: int) -> list:

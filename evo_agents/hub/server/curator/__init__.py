@@ -9,7 +9,7 @@ null to anyone else. GET .../curator/charter/revisions lists every revision, new
 PUT .../curator/charter (admin of the project) writes a new revision: the time zone of its window, or of its pacing,
 must be one Postgres knows; a charter has one of the two, and with pacing ``night_budget_usd`` is left out. The
 charter names no worker and no pool: the night shift runs on the pool of the project's default agent
-(``evo_agents.hub.server.night_duty``). The project's schedule (one per kind, here ``night_shift``) follows it: its
+(``evo_agents.hub.server.curator.service.night_duty``). The project's schedule (one per kind, here ``night_shift``) follows it: its
 owner, the member it dispatches as, is that pool's owner. A body equal to the newest revision's writes nothing and
 answers that revision. ``judge.hidden_checks`` null keeps the checks of the newest revision. The keys ``charter show
 --json`` prints besides the body (``curator.CHARTER_META``) are ignored, so what was shown can be written back. Each
@@ -52,7 +52,7 @@ reports a session's running total. The charter also names what the Curator's run
 The package has four layers, which import-linter keeps in order (contract ``hub-curator-layers``): ``routes`` (the
 HTTP routes of the charter and the night shift, ``charter``, and of the agent of a proposal's thread, ``threads``),
 then ``service`` (who may do what and what a route answers: ``charter``, ``status``, ``shift``, the job, and
-``threads``), ``repository`` (every SQL statement, on ``evo_agents.hub.tables``) and ``models`` (the Pydantic bodies,
+``threads``), ``repository`` (every SQL statement, on ``evo_agents.hub.tables.core``) and ``models`` (the Pydantic bodies,
 the charter's settings, the audit actions and the limits). Other modules import ``service`` and ``models``, never
 ``routes``.
 """

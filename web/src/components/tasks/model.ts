@@ -8,7 +8,7 @@ import type { Role, Sprint, Task, TaskEdit, TaskEvent, TaskGroup, TaskList, Task
 
 export type Viewer = { login: string; role: "reader" | "writer" | "admin" | null };
 
-export const MAX_TITLE = 300; // evo_agents.hub.tables_tasks.MAX_TITLE_CHARS
+export const MAX_TITLE = 300; // evo_agents.hub.tables.areas.tasks.MAX_TITLE_CHARS
 export const MAX_DESCRIPTION = 100_000; // MAX_DESCRIPTION_CHARS
 
 export function canWrite(viewer: Viewer | null): boolean {
@@ -135,7 +135,7 @@ export function linkedCodes(tasks: readonly Task[]): string[] {
 /** Links to add, as the API takes them. */
 export type LinksIn = { use_cases: string[]; steps: string[]; runs: number[]; pulls: string[] };
 
-const MAX_REF = 100; // a code or a plan#step (evo_agents.hub.tables_tasks.MAX_STEP_CHARS)
+const MAX_REF = 100; // a code or a plan#step (evo_agents.hub.tables.areas.tasks.MAX_STEP_CHARS)
 
 /**
  * What a writer typed as links, one or more parted by commas or lines: a URL is a pull or merge request, `#431` or

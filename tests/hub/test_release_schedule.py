@@ -29,11 +29,12 @@ from fastapi.testclient import TestClient
 from psycopg import errors
 from sqlalchemy import func, insert, select, update
 
-from evo_agents.hub import jobs, releases, runs, tables
+from evo_agents.hub import jobs, releases, runs
 from evo_agents.hub.cli.curator.release import CHECK_KEYS, STATUS_KEYS
 from evo_agents.hub.server.app import create_app, loop_tick, memory_upkeep
 from evo_agents.hub.server.releases.service.check import fire_release_schedules, release_pass
 from evo_agents.hub.server.releases.service.github import ls_refs, parse_refs
+from evo_agents.hub.tables import core as tables
 from evo_agents.hub.worker import queue
 from tests.hub.contract_keys import assert_json_keys
 from tests.hub.live import sql
@@ -583,7 +584,7 @@ def test_the_hub_worker_command_hands_the_worker_the_servers_release_pass(monkey
     )
     assert WORKER.run(WORKER.context(args)).status == 0
     from evo_agents.hub.server.cron.service.fire import cron_pass
-    from evo_agents.hub.server.hub_runtime import take_turn as hub_turn
+    from evo_agents.hub.server.hub_runtime.core import take_turn as hub_turn
     from evo_agents.hub.server.kg.repository.entity_key import find as entity_key
 
     assert handed == [

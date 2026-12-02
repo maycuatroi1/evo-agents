@@ -12,12 +12,12 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from evo_agents.hub import curator, problems, runs
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
+from evo_agents.hub.server.curator.service.review_inbox import proposal_link
 from evo_agents.hub.server.loop.view import measure
 from evo_agents.hub.server.notifications.service.notifier import NOTIFIER
 from evo_agents.hub.server.plans import service as plan_service
 from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.releases.models.cycles import releases_link
-from evo_agents.hub.server.review_inbox import proposal_link
 from evo_agents.hub.server.runs.models.today import (
     BODY_CHARS,
     DEFAULT_WINDOW,

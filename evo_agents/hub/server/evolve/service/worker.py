@@ -29,9 +29,9 @@ from evo_agents.hub.server.evolve.models import (
 from evo_agents.hub.server.evolve.repository import candidates, evolutions, tasks
 from evo_agents.hub.server.evolve.service import report, views
 from evo_agents.hub.server.evolve.service.runs import cached_arms, settings_of, task_inputs
-from evo_agents.hub.server.run_state import write_event
 from evo_agents.hub.server.runs.models import NOT_HELD
 from evo_agents.hub.server.runs.service.claims import worker_of
+from evo_agents.hub.server.runs.service.state import write_event
 from evo_agents.hub.server.security import Principal
 from evo_agents.hub.server.systems.service import curation as system_curation
 

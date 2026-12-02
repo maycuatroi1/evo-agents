@@ -472,7 +472,7 @@ def committed(hub, login: str, data: bytes, project: str | None = None) -> None:
 def rows(db, table: str) -> int:
     from sqlalchemy import func, select
 
-    from evo_agents.hub import tables
+    from evo_agents.hub.tables import core as tables
 
     return live.sql(db, select(func.count()).select_from(tables.metadata.tables[table]))[0][0]
 
@@ -481,7 +481,7 @@ def published(db) -> list[tuple]:
     """The action and target of the audit rows of skill publishing."""
     from sqlalchemy import select
 
-    from evo_agents.hub import tables
+    from evo_agents.hub.tables import core as tables
 
     audit = tables.audit
     return live.sql(db, select(audit.c.action, audit.c.target).where(audit.c.action == "skill.publish"))
@@ -574,7 +574,7 @@ def test_a_version_needs_its_bundle_committed_with_that_sha256(hub, tmp_path):
     assert answer["latest"]["version"] == 1 and answer["latest"]["published_by"] == live.ADMIN
     from sqlalchemy import select
 
-    from evo_agents.hub import tables
+    from evo_agents.hub.tables import core as tables
 
     versions = tables.skill_versions
     assert live.sql(
@@ -678,7 +678,7 @@ def test_who_publishes_and_who_may_download_a_project_skill(hub, tmp_path):
     # Each row of the trail is filed under the project it happened in (schema 0007); global skills have none.
     from sqlalchemy import select
 
-    from evo_agents.hub import tables
+    from evo_agents.hub.tables import core as tables
 
     audit, projects = tables.audit, tables.projects
     filed = live.sql(
@@ -702,7 +702,7 @@ def test_who_publishes_and_who_may_download_a_project_skill(hub, tmp_path):
 def test_the_list_orders_by_scope_then_project_then_name_ignoring_case_with_the_latest_version(hub):
     from sqlalchemy import insert, select
 
-    from evo_agents.hub import tables
+    from evo_agents.hub.tables import core as tables
 
     skills, versions = tables.skills, tables.skill_versions
     with live.engine(hub.db).begin() as conn:
@@ -965,7 +965,7 @@ def test_a_downloaded_bundle_with_another_sha256_stops_the_sync_before_any_write
     committed(hub, live.ADMIN, evil)
     from sqlalchemy import delete, insert, select
 
-    from evo_agents.hub import tables
+    from evo_agents.hub.tables import core as tables
 
     skills = tables.skills
     with live.engine(hub.db).begin() as conn:
@@ -1114,8 +1114,8 @@ def test_the_schema_holds_bundles_of_global_skills_and_names_unique_ignoring_cas
     from psycopg import errors
     from sqlalchemy import insert, select
 
-    from evo_agents.hub import tables
     from evo_agents.hub.migrate import migrate
+    from evo_agents.hub.tables import core as tables
 
     migrate(hub_db.dsn)
     project = live.add_project(hub_db, "alpha")

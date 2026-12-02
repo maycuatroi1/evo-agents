@@ -575,7 +575,7 @@ project's features, or its Plugins page):
   emits `tasks.status` (`evo_agents.hub.task_status`).
 
 Import-linter keeps each in its own package (contracts srs-plugin-own-package and tasks-plugin-own-package): neither
-imports the other, nor canvas,, and tasks reads the items of srs through the hub's tables (`evo_agents.hub.tables_srs`).
+imports the other, nor canvas,, and tasks reads the items of srs through the hub's tables (`evo_agents.hub.tables.areas.srs`).
 
 ### crm, pm and marketing
 

@@ -3,15 +3,29 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
 from types import SimpleNamespace
 
-from sqlalchemy import and_, func, insert, select
+from sqlalchemy import Date, and_, cast, func, insert, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import opportunities, tables
+from evo_agents.hub import opportunities
 from evo_agents.hub.server.base.revisions import RevisionedStore
 from evo_agents.hub.server.opportunities.models import Answer
-from evo_agents.hub.server.opportunity_deadlines import closing_filter
+from evo_agents.hub.tables import core as tables
+
+
+def today_utc():
+    """The database's date in UTC, as an expression."""
+    return cast(func.timezone("UTC", func.now()), Date)
+
+
+def closing_filter(query, days: int):
+    """``query`` (an opportunity at its revision, ``_select``) narrowed to the open
+    ones whose window ends within ``days`` days of today, ordered nearest end first."""
+    r = tables.opportunity_revisions
+    until = today_utc() + timedelta(days=days)
+    return query.where(r.c.status == opportunities.OPEN, r.c.window_until.is_not(None), r.c.window_until <= until)
 
 
 def _select():

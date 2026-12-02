@@ -231,7 +231,7 @@ if pg.DSN:
     from psycopg import errors
     from sqlalchemy import insert, select
 
-    from evo_agents.hub import tables
+    from evo_agents.hub.tables import core as tables
     from tests.hub import live
     from tests.hub.live import sql
     from tests.hub.test_chats import OPEN_SINKS

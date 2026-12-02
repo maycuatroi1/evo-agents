@@ -22,7 +22,7 @@ a member's worker runs the agent, and the hub's GitHub App, never the agent, mer
 | the routes and the command line | `evo_agents/hub/server/releases/` (its routes, service, repository and models), `evo_agents/hub/cli/curator/release.py` |
 | the run on the machine | `evo_agents/worker/runner/release.py`, `evo_agents/worker/gitops.py` (`check_push`) |
 | the web's Releases page | `web/src/components/releases/`, `web/DESIGN.md` |
-| the tables (schema 0067) | `evo_agents/hub/tables_release.py`: `release_schedules`, `release_cycles`, `release_runs`, `release_tags`, `release_checks` |
+| the tables (schema 0067) | `evo_agents/hub/tables/areas/release.py`: `release_schedules`, `release_cycles`, `release_runs`, `release_tags`, `release_checks` |
 
 ## One cycle
 

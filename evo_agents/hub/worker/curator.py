@@ -113,7 +113,7 @@ class OpportunityDeadlines(Job):
     cron = "7 * * * *"
 
     async def run(self, context: JobContext, timestamp: int | None = None) -> dict:
-        from evo_agents.hub.server.opportunity_deadlines import remind
+        from evo_agents.hub.server.opportunities.deadlines import remind
 
         return await remind(hub_engine(context))
 

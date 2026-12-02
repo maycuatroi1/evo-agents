@@ -18,10 +18,10 @@ if not pg.DSN:
 from fastapi.testclient import TestClient
 from sqlalchemy import select, update
 
-from evo_agents.hub import tables
 from evo_agents.hub.server import collect
 from evo_agents.hub.server.app import create_app
 from evo_agents.hub.server.runs.service import local as local_runs
+from evo_agents.hub.tables import core as tables
 from tests.hub.live import sql
 from tests.hub.test_runs import PLAN, PROJECT, add_worker, claim, members, recover, state_of
 

@@ -23,13 +23,14 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import goals, tables
+from evo_agents.hub import goals
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.loop import backlog, baseline, delivery, srs_ledger, tick
 from evo_agents.hub.server.loop.model import DELIVER, DONE, ENGINE, QUEUED, WorkSpec
 from evo_agents.hub.server.loop.runs_of import goal_owner
 from evo_agents.hub.server.security import holds
 from evo_agents.hub.srs_backlog import DELIVERING, ref_key
+from evo_agents.hub.tables import core as tables
 
 ADOPT = "loop.adopt"  # a plan adopted as a deliver: "<project>/goal G-<n> plan=<plan> use_cases=<count>"
 MAX_CODES = 200

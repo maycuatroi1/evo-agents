@@ -9,7 +9,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, Field, model_validator
 
 from evo_agents.hub import org
-from evo_agents.hub.server.org_models import LOGIN_PATTERN
+from evo_agents.hub.server.orgs.models.chart import LOGIN_PATTERN
 
 LOGIN, UNIT, ALL = "login", "unit", "all"
 SCOPES = (LOGIN, UNIT, ALL)

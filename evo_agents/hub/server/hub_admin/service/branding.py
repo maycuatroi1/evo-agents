@@ -25,7 +25,7 @@ from evo_agents.hub.server.hub_admin.models.branding import (
     BrandingImage,
 )
 from evo_agents.hub.server.hub_admin.repository import branding as repository
-from evo_agents.hub.server.hub_settings import (
+from evo_agents.hub.server.hub_admin.service.settings import (
     BRANDING,
     Place,
     SettingsLayer,

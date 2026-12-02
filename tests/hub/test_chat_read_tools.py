@@ -34,9 +34,10 @@ if not pg.DSN:
 
 from sqlalchemy import func, insert, select
 
-from evo_agents.hub import chat_runs, chats, tables
+from evo_agents.hub import chat_runs, chats
 from evo_agents.hub.contract import check_command, commands
 from evo_agents.hub.server.chats.models.read import DATA_LINE, NOT_THERE
+from evo_agents.hub.tables import core as tables
 from evo_agents.kg import serve
 from tests.hub import live
 from tests.hub.test_kg import PROJECT, REGISTRATION, Machine, doc, grant, open_hub, push, run_jobs, tool_ok

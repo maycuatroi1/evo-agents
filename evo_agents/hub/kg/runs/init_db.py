@@ -11,10 +11,10 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
 from evo_agents.hub.kg.runs import init as kg_init
 from evo_agents.hub.kg.runs.base import KgRun, RunStore
-from evo_agents.hub.tables_kg import INIT_ACTIVE
+from evo_agents.hub.tables import core as tables
+from evo_agents.hub.tables.areas.kg import INIT_ACTIVE
 
 
 class InitStore(RunStore):

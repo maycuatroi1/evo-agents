@@ -8,7 +8,7 @@ chat run does, and the hub checks the frame again on each call, so an agent that
 
 - POST /v1/worker/runs/{id}/triage/rerun: run the failed step again (``controls.rerun_in``), on its agent's pool, with a
   runtime or account the owner names, for the causes of ``triage_rules.RERUN_CAUSES``, within the chain cap; a plan run
-  only for a program it lacked or a 5xx of the hub, ``triage_rules.PLAN_RERUN`` (``controls.rerun_plan_in``). Nobody picks the machine. The rerun never runs as its owner (``run_access``), whatever the failed run did: only the owner lets a
+  only for a program it lacked or a 5xx of the hub, ``triage_rules.PLAN_RERUN`` (``controls.rerun_plan_in``). Nobody picks the machine. The rerun never runs as its owner (``runs.service.access``), whatever the failed run did: only the owner lets a
   run act as them.
 - POST /v1/worker/runs/{id}/triage/invite: invite the agent of another project, one the failed run's error names, into
   the thread's chat, so a mention can hand it work (a chat's mention limits, the hop of 3, stay). It is the group chat's
@@ -191,7 +191,7 @@ async def rerun_failed(conn: AsyncConnection, frame: Frame, options: RerunOption
     if refusal:
         raise Conflict(refusal)
     # the agent of the triage reruns the step as a run of the owner's that does not run as them: only the owner lets
-    # a run act as them (``run_access``), never an agent on their behalf
+    # a run act as them (``runs.service.access``), never an agent on their behalf
     if plan_run:
         if options.account is not None or options.runtime is not None:
             raise Unprocessable(f"plan run {failed.id} goes on with the account and the runtime it asked for")

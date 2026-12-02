@@ -236,7 +236,7 @@ REPOLESS_REVIEW = "repoless_review"
 PROBE_CHANGE_ARMS = "probe_change_arms"
 AGENT_HOME = "agent_home"  # a daemon that gives a claude-code agent of a non-default profile its own config dir
 # a daemon whose heartbeat names apart (``orphans``) the runs a previous daemon left, and that takes a run's leases again
-# when the answer says ``renew``: the hub re-attaches a run it lost for no other (evo_agents.hub.server.run_reattach)
+# when the answer says ``renew``: the hub re-attaches a run it lost for no other (evo_agents.hub.server.runs.service.reattach)
 REATTACH = "reattach"
 # a daemon whose plan run checks out the repos the plan reads as context (the plan's context_repos, the entries of the
 # run's repos with read_only) detached at origin's default branch, and never pushes, preflights a push to or opens a
@@ -295,7 +295,7 @@ RUNTIMES: tuple[str, ...] = get_args(Runtime)  # the runtimes of the core; a plu
 # name of this shape; schema 0039 holds runs to it.
 RUNTIME_NAME = "^(" + "|".join(("any", *RUNTIMES)) + r"|[a-z][a-z0-9-]{0,62}/[a-z][a-z0-9_-]{0,62})$"
 # The runtime of a chat run of an agent that runs on the hub (profile runs_on hub): a job of the hub's queue takes each
-# turn through the hub's gateway, with no worker (``evo_agents.hub.server.hub_runtime``). No dispatch names it; schema
+# turn through the hub's gateway, with no worker (``evo_agents.hub.server.hub_runtime.core``). No dispatch names it; schema
 # 0219 lets a run of it go past queued without a worker.
 HUB_RUNTIME = "hub"
 MAX_MODEL_CHARS = 200  # a run's model, one line (runs.model, as schema 0010 bounds it), and each model a runtime lists
@@ -322,7 +322,7 @@ def runtime_name(value: str) -> str:
 # at once; one that waits only for a time or an event of the hub, later than this, is parked at once
 DECISION_WAIT_SECONDS = 10 * 60
 PARKED_DAYS = 7  # a run parked this long is cancelled, and its open decisions expire
-# The priority of a run (runs.priority, schema 0255), highest first, as a task's (tables_tasks.PRIORITIES): a worker
+# The priority of a run (runs.priority, schema 0255), highest first, as a task's (tables.areas.tasks.PRIORITIES): a worker
 # claims the queued runs by it first, then by id. A plan or step run, or a run of the reaper or a schedule, has the
 # default.
 Priority = Literal["urgent", "high", "medium", "low"]
@@ -372,7 +372,7 @@ MESSAGE_STATES = ("queued", *HELD_STATES)  # a message waits in the inbox only w
 # has nothing to go on from, and is refused. The follow-up is 'reopened' on the old run's worker, in its session and
 # worktrees, while that worker keeps them (KEEP_WORKTREES of ``worker.daemon_cleanup``); else 'fresh', on any fitting
 # worker with the old run's summary and evidence. A reopened one whose worker stays offline FOLLOW_UP_OFFLINE past
-# its queueing goes fresh (``run_reaper``).
+# its queueing goes fresh (``runs.service.reaper``).
 FOLLOW_UP_KINDS = ("plan", "step", "author")
 FOLLOW_UP_STATES = ("done", "failed")
 FollowUp = Literal["reopened", "fresh"]

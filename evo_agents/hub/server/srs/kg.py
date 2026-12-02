@@ -10,7 +10,7 @@ A document is the item ``plugin.srs:document:<slug>`` of kind ``doc``, a Documen
 title and label and the time its version was approved. Each heading item is a fragment, a Section, keyed by the item's
 key, so a section keeps its node when it is renamed, moved or renumbered; its text is the heading's block as the
 version exports it, its coded table rows included. A use case is a UseCase node and a business rule, an NFR or a common
-business rule a Requirement node, with the id the link stage gives a mention of its code (``evo_agents.hub.tables_srs.
+business rule a Requirement node, with the id the link stage gives a mention of its code (``evo_agents.hub.tables.areas.srs.
 kg_node_id``: ``usecase:UC ORD-1``, ``requirement:BR ORD1-2``), so a plan step, a document or a binding that names the
 code reaches the very node. The node holds its code alone: a mention of the code in a document of a lower label
 shows the node at that label (``evo_agents.kg.pipeline.stages.declared``), so its title, aliases, actors and steps stay
@@ -48,7 +48,7 @@ from evo_agents.hub.server.srs.models.doc import Document, Item
 from evo_agents.hub.server.srs.models.markdown import block_text
 from evo_agents.hub.server.srs.models.template import Template, heading_text
 from evo_agents.hub.server.srs.repository import revisions, store
-from evo_agents.hub.tables_srs import KG_NODE_KINDS, kg_node_id
+from evo_agents.hub.tables.areas.srs import KG_NODE_KINDS, kg_node_id
 from evo_agents.kg.ids import utc_text
 
 DOCUMENT = "document"  # the kind in an item's id: plugin.srs:document:<slug>

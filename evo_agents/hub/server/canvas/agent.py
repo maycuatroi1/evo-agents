@@ -55,7 +55,7 @@ from evo_agents.hub.server.canvas.service.acting import (
 )
 from evo_agents.hub.server.canvas.service.commands import undo_command, undone_text
 from evo_agents.hub.server.signals.service import readable
-from evo_agents.hub.tables_canvas import CELLS
+from evo_agents.hub.tables.areas.canvas import CELLS
 
 SHOWN_REVS = 10  # of a claim, the latest
 SHOWN_PROPOSALS = 50

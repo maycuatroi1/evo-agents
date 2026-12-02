@@ -1,4 +1,4 @@
-"""No SQL in the hub's Python: queries are SQLAlchemy Core on the tables of ``evo_agents.hub.tables``.
+"""No SQL in the hub's Python: queries are SQLAlchemy Core on the tables of ``evo_agents.hub.tables.core``.
 
 The guard reads every module under evo_agents/hub and tests/hub and reports, by file and line:
 
@@ -90,7 +90,7 @@ MIGRATIONS_RUN = (
     "0241_ops_threads.py",  # the downgrade's DELETE of the ops threads, as it ran
 )
 # Migrations that have run: each is the record of how databases at its revision were built, so the guard leaves
-# them as they are. A new migration is written with Alembic's operations on evo_agents.hub.tables.
+# them as they are. A new migration is written with Alembic's operations on evo_agents.hub.tables.core.
 MIGRATIONS_RUN_PATHS = frozenset(f"evo_agents/hub/migrations/versions/{name}" for name in MIGRATIONS_RUN)
 # The SQL other files keep for good, with the reason. A change that only raw SQL can make adds its place here, in
 # the same pull request.

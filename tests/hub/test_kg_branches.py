@@ -205,7 +205,7 @@ needs_db = pytest.mark.skipif(not pg.DSN, reason=pg.SKIP_REASON)
 if pg.DSN:
     from sqlalchemy import select, update
 
-    from evo_agents.hub import tables
+    from evo_agents.hub.tables import core as tables
     from tests.hub.live import sql
     from tests.hub.test_kg import PROJECT, Machine, call_tool, doc, hub, push, tool_ok  # noqa: F401 (hub: a fixture)
     from tests.hub.test_kg_postgres_build import build, project_id, read_back

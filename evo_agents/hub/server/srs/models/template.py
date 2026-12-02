@@ -16,7 +16,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 from evo_agents.hub.server.srs import CODED_KINDS, TEMPLATES, USE_CASE_FIELDS
-from evo_agents.hub.tables_srs import code_key
+from evo_agents.hub.tables.areas.srs import code_key
 
 CODE_PATTERNS = {
     "use_case": r"^UC [A-Z]+-\d+$",

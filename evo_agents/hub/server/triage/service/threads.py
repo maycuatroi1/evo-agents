@@ -1,4 +1,4 @@
-"""The thread a failed run opens in the triage chat (``evo_agents.hub.tables_triage``), with no model call.
+"""The thread a failed run opens in the triage chat (``evo_agents.hub.tables.areas.triage``), with no model call.
 
 When a run of kind step, plan or author ends ``failed``, ``open_thread`` finds or makes the triage chat of its project
 ("Triage: <project>"), one for all its plans and its runs with no plan, with the run's owner and the project's default
@@ -52,14 +52,14 @@ import logging
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from evo_agents.hub import chats, features, runs, triage_rules
-from evo_agents.hub.server import hub_settings
 from evo_agents.hub.server.chats.models.runs import Hand
 from evo_agents.hub.server.chats.repository.store import insert_mentions
 from evo_agents.hub.server.chats.service.messages import resolve_mentions
 from evo_agents.hub.server.chats.service.posting import insert_message
 from evo_agents.hub.server.chats.service.runs import hand_mentions, hub_reply
+from evo_agents.hub.server.hub_admin.service import settings as hub_settings
 from evo_agents.hub.server.profile_store import ensure_default
-from evo_agents.hub.server.run_state import RunStep, run_step
+from evo_agents.hub.server.runs.service.state import RunStep, run_step
 from evo_agents.hub.server.security import MACHINE, Principal
 from evo_agents.hub.server.triage.models.threads import (
     KINDS,
@@ -312,7 +312,7 @@ async def on_stale(conn: AsyncConnection, found: RunStep) -> Thread | None:
 
 
 async def open_stale(engine: AsyncEngine, batch: int = STALE_BATCH) -> int:
-    """One pass, of the reaper (``run_reaper.recover_runs``): a thread for each stale run
+    """One pass, of the reaper (``runs.service.reaper.recover_runs``): a thread for each stale run
     (``triage.repository.threads.stale_runs``), each in a transaction of its own that locks the run and checks again;
     a run has one thread, so it is opened once. How many were opened."""
     async with engine.connect() as conn:

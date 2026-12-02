@@ -24,8 +24,9 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents import private_names
-from evo_agents.hub import cache, tables
+from evo_agents.hub import cache
 from evo_agents.hub.plugin_calls import enabled_query
+from evo_agents.hub.tables import core as tables
 from evo_agents.private_names import Policy
 
 log = logging.getLogger(__name__)

@@ -1,4 +1,4 @@
-"""Agent profiles in the database (``evo_agents.hub.tables_profiles``): a profile as the hub holds it, the default
+"""Agent profiles in the database (``evo_agents.hub.tables.areas.profiles``): a profile as the hub holds it, the default
 profile of a project and the version rows, for the routes of ``agent_profiles``, the registration of a project
 (``projects``) and the runs (``runs.service.profiles``).
 
@@ -21,7 +21,8 @@ from sqlalchemy import Select, insert, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import profiles, tables
+from evo_agents.hub import profiles
+from evo_agents.hub.tables import core as tables
 
 DEFAULT_DESCRIPTION = "The project's default agent: every permission, no instructions."
 POOL_PREFIX = "agent-"  # an agent's pool is ``agent-<handle>``; a member's pool never starts with it

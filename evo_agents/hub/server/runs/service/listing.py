@@ -13,7 +13,7 @@ import re
 
 from sqlalchemy import Boolean, Integer, String, and_, bindparam, func, or_, select
 
-from evo_agents.hub import chat_runs, runs, tables
+from evo_agents.hub import chat_runs, runs
 from evo_agents.hub.db import one_of
 from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.runs.models import PlanProgress, Run, RunList, StateCounts
@@ -29,6 +29,7 @@ from evo_agents.hub.server.runs.service.views import (
     with_spend,
 )
 from evo_agents.hub.server.security import Principal
+from evo_agents.hub.tables import core as tables
 
 RUN_NUMBER = re.compile(r"#?([0-9]{1,18})")
 

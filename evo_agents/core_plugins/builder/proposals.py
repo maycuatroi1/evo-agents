@@ -102,14 +102,15 @@ from evo_agents.core_plugins.builder.kinds import (
     Target,
     Writing,
 )
-from evo_agents.hub import chats, goals, system_spec, tables
+from evo_agents.hub import chats, goals, system_spec
 from evo_agents.hub import problems as problem_model
 from evo_agents.hub.access import has_role
 from evo_agents.hub.self_managed import SelfManaged, state_of
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.security import Principal, admin_login
-from evo_agents.hub.tables_settings import PROPOSAL_KINDS, PROPOSAL_STATES
+from evo_agents.hub.tables import core as tables
+from evo_agents.hub.tables.areas.settings import PROPOSAL_KINDS, PROPOSAL_STATES
 
 log = logging.getLogger(__name__)
 

@@ -18,11 +18,9 @@ from datetime import timedelta
 from fastapi import HTTPException
 from sqlalchemy import and_, case, exists, func, null, or_, select, update
 
-from evo_agents.hub import guard, machine_samples, machines, ops_events, proofs, runs, spend_store, tables
+from evo_agents.hub import guard, machine_samples, machines, ops_events, proofs, runs, spend_store
 from evo_agents.hub.server import token_strategy, update_now
 from evo_agents.hub.server.browser.service import install as browser_install
-from evo_agents.hub.server.run_reattach import reattach_lost
-from evo_agents.hub.server.run_state import evidence, move_run, run_step, settle
 from evo_agents.hub.server.runs.models import (
     NOT_HELD,
     HeartbeatAnswer,
@@ -37,9 +35,12 @@ from evo_agents.hub.server.runs.service import plugin_runtimes, reroute
 from evo_agents.hub.server.runs.service.claim_rules import resume_waits
 from evo_agents.hub.server.runs.service.claims import worker_of
 from evo_agents.hub.server.runs.service.kg_duties import kg_duties
+from evo_agents.hub.server.runs.service.reattach import reattach_lost
+from evo_agents.hub.server.runs.service.state import evidence, move_run, run_step, settle
 from evo_agents.hub.server.runs.service.views import beating, run_view
 from evo_agents.hub.server.security import Principal
 from evo_agents.hub.server.workers.repository import placement as worker_placement
+from evo_agents.hub.tables import core as tables
 
 log = logging.getLogger("evo_agents.hub.server.runs")  # the package's one logger, as before it was split
 
@@ -179,7 +180,7 @@ async def _reattached(
     conn, worker_id: int, name: str, body: HeartbeatRequest, reported: list[int], lease: timedelta
 ) -> set[int]:
     """The runs of ``reported`` the worker lost while it was silent that the hub gives back to it
-    (``run_reattach.reattach_lost``), for a daemon that says it re-attaches, the orphans it names left out; inside a
+    (``runs.service.reattach.reattach_lost``), for a daemon that says it re-attaches, the orphans it names left out; inside a
     savepoint, as ``_optional``, so a failure here never keeps the heartbeat from extending the leases."""
     if runs.REATTACH not in (body.features or ()):
         return set()

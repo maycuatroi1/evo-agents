@@ -26,7 +26,7 @@ from evo_agents.hub.server.canvas.models.writing import MAX_OPEN, MAX_PROPOSED, 
 from evo_agents.hub.server.canvas.repository import proposals as proposal_rows
 from evo_agents.hub.server.canvas.repository import store
 from evo_agents.hub.server.canvas.service import links, reads, writes
-from evo_agents.hub.tables_canvas import MAX_REASON_CHARS
+from evo_agents.hub.tables.areas.canvas import MAX_REASON_CHARS
 
 
 def _reason(reason: str) -> str:

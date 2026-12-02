@@ -44,7 +44,6 @@ from evo_agents.core_plugins.builder.kinds import (
     Target,
     Writing,
 )
-from evo_agents.hub import tables
 from evo_agents.hub.credentials import dispatch_credential
 from evo_agents.hub.self_managed import ProjectScope, own_signer
 from evo_agents.hub.server.chats.models.runs import Hand
@@ -55,6 +54,7 @@ from evo_agents.hub.server.chats.service.runs import hand_mentions, hub_reply
 from evo_agents.hub.server.market.models.install import GitHubInstallIn, MarketInstalled
 from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.security import Principal
+from evo_agents.hub.tables import core as tables
 from evo_agents.plugins.market import DEFAULT_SOURCE
 
 ACTIONS = (PLUGIN, PLUGIN_INSTALL, PLUGIN_LISTING)

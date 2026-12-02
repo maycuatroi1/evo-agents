@@ -17,7 +17,7 @@ dispatches anything. One pass writes at most MAX_PLANS of these stalls.
 ``run.queued_long``: a chat run still queued ``ops.plan_stall_minutes`` after it was queued, once a run, unless it is pinned to a worker of ``ops.quiet_workers`` (a run with no pin is not skipped).
 
 The pass of a project takes a lock of its own (``LOCK``, tried, not waited on), so two hubs never write one stall
-twice. SQLAlchemy Core on ``evo_agents.hub.tables``; nothing here imports ``evo_agents.hub.server``.
+twice. SQLAlchemy Core on ``evo_agents.hub.tables.core``; nothing here imports ``evo_agents.hub.server``.
 """
 
 from __future__ import annotations
@@ -27,7 +27,8 @@ from datetime import timedelta
 from sqlalchemy import and_, exists, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import hub_events, ops_events, ops_queue, runs, system_context, tables
+from evo_agents.hub import hub_events, ops_events, ops_queue, runs, system_context
+from evo_agents.hub.tables import core as tables
 
 LOCK = "evo-ops-stalls:{project_id}"  # the text whose hash names the lock of a project's pass
 OWN_KINDS = ("plan", "step")  # the runs of a plan of its own; a trace's chat runs are the others

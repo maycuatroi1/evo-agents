@@ -1,6 +1,6 @@
 """Deleting outputs of runs (``evo_agents.hub.outputs``): one a member deletes (``evo_agents.hub.server.outputs``),
 and those of source tool that go with their run's events (the job hub.prune_run_events, through
-``evo_agents.hub.server.run_reaper.prune_run_events``).
+``evo_agents.hub.server.runs.service.reaper.prune_run_events``).
 
 ``drop`` deletes the outputs a condition selects, their links to questions and chat messages with them. The project's
 blobs of kind run-output that no output of the project names any longer lose their ``blobs`` row, and
@@ -23,8 +23,9 @@ from datetime import timedelta
 from sqlalchemy import and_, delete, exists, func, select
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import blob_gc, outputs, tables
+from evo_agents.hub import blob_gc, outputs
 from evo_agents.hub.blobs import BlobStore, BlobStoreUnavailable
+from evo_agents.hub.tables import core as tables
 
 log = logging.getLogger(__name__)
 

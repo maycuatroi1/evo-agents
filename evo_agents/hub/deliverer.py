@@ -41,8 +41,9 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from evo_agents import __version__
-from evo_agents.hub import bus, jobs, plugin_events, tables
+from evo_agents.hub import bus, jobs, plugin_events
 from evo_agents.hub.db import CONNECT_TIMEOUT
+from evo_agents.hub.tables import core as tables
 
 log = logging.getLogger(__name__)
 

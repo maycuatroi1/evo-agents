@@ -5040,7 +5040,7 @@
                 }
             }
         ],
-        "./evo_agents/hub/server/hub_settings.py": [
+        "./evo_agents/hub/server/hub_admin/service/settings.py": [
             {
                 "code": "reportInvalidTypeForm",
                 "range": {
@@ -6458,7 +6458,7 @@
                 }
             }
         ],
-        "./evo_agents/hub/server/mcp.py": [
+        "./evo_agents/hub/server/mcp/core.py": [
             {
                 "code": "reportOptionalMemberAccess",
                 "range": {
@@ -6660,7 +6660,7 @@
                 }
             }
         ],
-        "./evo_agents/hub/server/mcp_run.py": [
+        "./evo_agents/hub/server/mcp/run.py": [
             {
                 "code": "reportArgumentType",
                 "range": {
@@ -6670,7 +6670,7 @@
                 }
             }
         ],
-        "./evo_agents/hub/server/opportunity_deadlines.py": [
+        "./evo_agents/hub/server/opportunities/deadlines.py": [
             {
                 "code": "reportArgumentType",
                 "range": {
@@ -6688,7 +6688,7 @@
                 }
             }
         ],
-        "./evo_agents/hub/server/org_store.py": [
+        "./evo_agents/hub/server/orgs/repository/chart.py": [
             {
                 "code": "reportArgumentType",
                 "range": {
@@ -6754,7 +6754,7 @@
                 }
             }
         ],
-        "./evo_agents/hub/server/org_writes.py": [
+        "./evo_agents/hub/server/orgs/service/writes.py": [
             {
                 "code": "reportArgumentType",
                 "range": {
@@ -7318,7 +7318,7 @@
                 }
             }
         ],
-        "./evo_agents/hub/server/review_inbox.py": [
+        "./evo_agents/hub/server/curator/service/review_inbox.py": [
             {
                 "code": "reportArgumentType",
                 "range": {
@@ -7388,7 +7388,7 @@
                 }
             }
         ],
-        "./evo_agents/hub/server/run_state.py": [
+        "./evo_agents/hub/server/runs/service/state.py": [
             {
                 "code": "reportArgumentType",
                 "range": {
@@ -8102,7 +8102,7 @@
                 }
             }
         ],
-        "./evo_agents/hub/server/share_leases.py": [
+        "./evo_agents/hub/server/credentials/service/share_leases.py": [
             {
                 "code": "reportArgumentType",
                 "range": {
@@ -8112,7 +8112,7 @@
                 }
             }
         ],
-        "./evo_agents/hub/server/share_views.py": [
+        "./evo_agents/hub/server/credentials/repository/share_views.py": [
             {
                 "code": "reportInvalidTypeForm",
                 "range": {
@@ -9308,7 +9308,7 @@
                 }
             }
         ],
-        "./evo_agents/hub/tables_sessions.py": [
+        "./evo_agents/hub/tables/areas/sessions.py": [
             {
                 "code": "reportArgumentType",
                 "range": {

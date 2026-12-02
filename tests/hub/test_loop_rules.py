@@ -35,7 +35,7 @@ from evo_agents.hub.server.loop.model import (
     WorkSpec,
 )
 from evo_agents.hub.server.loop.tick import tick
-from evo_agents.hub.tables_srs import frame_task_key
+from evo_agents.hub.tables.areas.srs import frame_task_key
 
 NOW = datetime(2026, 10, 21, 10, 0, tzinfo=UTC)
 POLICY = effective({"loop": {"enabled": True}}, {})["loop"]

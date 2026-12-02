@@ -81,7 +81,7 @@ def _parks_at(state: str, waiting_since: datetime | None, parked_at: datetime | 
 
 
 def parks_at(fields: dict, wait: timedelta) -> datetime | None:
-    """When the run of a decision parks for want of an answer, from its row's ``run_kind``, ``run_state``,
+    """When the run of a decision parks for want of an answer, from its row's ``run_kind``, ``runs.service.state``,
     ``waiting_since`` and ``parked_at``, which it takes out of ``fields``: ``wait`` after it started waiting, when it
     parked, or None while its agent works and for a local run."""
     waiting_since, parked_at = fields.pop("waiting_since"), fields.pop("parked_at")

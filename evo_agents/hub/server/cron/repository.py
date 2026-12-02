@@ -10,8 +10,9 @@ from sqlalchemy import and_, func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 from sqlalchemy.orm import aliased
 
-from evo_agents.hub import runs, tables
-from evo_agents.hub.server.night_cost import usage_cost
+from evo_agents.hub import runs
+from evo_agents.hub.server.curator.repository.night_cost import usage_cost
+from evo_agents.hub.tables import core as tables
 
 
 async def costs(conn: AsyncConnection, job_ids: list[int], since: datetime) -> dict[int, float]:

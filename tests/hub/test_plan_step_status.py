@@ -18,7 +18,8 @@ if not pg.DSN:
 
 from sqlalchemy import select
 
-from evo_agents.hub import plan_step_status, tables
+from evo_agents.hub import plan_step_status
+from evo_agents.hub.tables import core as tables
 from tests.hub.live import sql
 from tests.hub.test_plan_runs import (  # noqa: F401
     PLAN,

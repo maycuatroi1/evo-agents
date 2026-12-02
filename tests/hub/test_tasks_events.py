@@ -22,7 +22,8 @@ if not pg.DSN:
 
 from sqlalchemy import select
 
-from evo_agents.hub import hub_events, plugin_events, tables
+from evo_agents.hub import hub_events, plugin_events
+from evo_agents.hub.tables import core as tables
 from evo_agents.plugins import protocol
 from tests.hub import live
 from tests.hub.live import sql

@@ -7,7 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncConnection
 from sqlalchemy.orm import aliased
 
-from evo_agents.hub import tables
+from evo_agents.hub.tables import core as tables
 
 
 def _owner_query(run_id: int):

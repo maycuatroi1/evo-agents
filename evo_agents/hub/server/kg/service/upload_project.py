@@ -24,7 +24,6 @@ from fastapi import HTTPException
 from sqlalchemy import insert, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
 from evo_agents.hub.access import HUB_KIND, ProjectRules, Refused
 from evo_agents.hub.kg.protocol import config_digest
 from evo_agents.hub.server import audit
@@ -33,6 +32,7 @@ from evo_agents.hub.server.identity.service import invites
 from evo_agents.hub.server.profile_store import ensure_default
 from evo_agents.hub.server.project_registry.service.projects import create_project
 from evo_agents.hub.server.security import Principal
+from evo_agents.hub.tables import core as tables
 from evo_agents.schema.policy import DEFAULT_LEVELS, DEFAULT_LOCATIONS
 
 DEFAULT_LEVEL = "internal"  # the label of the data without --label, as `harness init` labels a new harness's sources

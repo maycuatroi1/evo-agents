@@ -35,8 +35,8 @@ from evo_agents.hub.server.chats.repository.views import profiles_by_id
 from evo_agents.hub.server.chats.service.access import label_reader
 from evo_agents.hub.server.profile_store import Profile
 from evo_agents.hub.server.security import Principal
-from evo_agents.hub.server.work_status import briefs
-from evo_agents.hub.server.work_status_models import WorkBrief
+from evo_agents.hub.server.systems.models.work_status import WorkBrief
+from evo_agents.hub.server.systems.service.work_status import briefs
 
 
 def _face(member, profiles: dict[int, Profile]) -> ChatAuthor:

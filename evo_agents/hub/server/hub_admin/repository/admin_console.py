@@ -8,8 +8,8 @@ from datetime import datetime
 from sqlalchemy import and_, case, func, literal, select, tuple_, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
 from evo_agents.hub.server.hub_admin.repository.admin import TOKEN_EXPIRING, TOKEN_LIVE, TOKEN_UNUSED
+from evo_agents.hub.tables import core as tables
 
 
 def _key(after: tuple[datetime, int], at, row_id):

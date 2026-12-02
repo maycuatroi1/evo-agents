@@ -29,7 +29,7 @@ models) and ``page_text`` import none of them.
 """
 
 from evo_agents.hub.server.base.tools import Tool, Tools
-from evo_agents.hub.tables_docs import MAX_IMAGE_BYTES, SLUG
+from evo_agents.hub.tables.areas.docs import MAX_IMAGE_BYTES, SLUG
 
 SERVER = "evo_agents.hub.server.docs.routes"
 AGENT = "evo_agents.hub.server.docs.agent"

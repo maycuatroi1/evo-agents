@@ -6,8 +6,9 @@ from __future__ import annotations
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import post_merge, tables
+from evo_agents.hub import post_merge
 from evo_agents.hub.server import audit
+from evo_agents.hub.tables import core as tables
 
 
 async def decided(conn: AsyncConnection, user_id: int, since) -> list[str]:

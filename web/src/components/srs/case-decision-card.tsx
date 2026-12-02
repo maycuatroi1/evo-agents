@@ -21,7 +21,7 @@ import type { QueueCard } from "./review-queue-model";
 import { StepCard } from "./step-card";
 import { caseRef, ownReview } from "./use-case-model";
 
-const MAX_REVIEW_CHARS = 10_000; // evo_agents.hub.tables_srs.MAX_REVIEW_CHARS
+const MAX_REVIEW_CHARS = 10_000; // evo_agents.hub.tables.areas.srs.MAX_REVIEW_CHARS
 type Decision = SrsReviewIn["decision"];
 type Done = { decision: Decision; approvedAll: boolean };
 

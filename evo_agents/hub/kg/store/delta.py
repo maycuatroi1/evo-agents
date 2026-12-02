@@ -17,7 +17,6 @@ from dataclasses import dataclass
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
 from evo_agents.hub.kg.store.rows import (
     BATCH,
     CODE,
@@ -28,6 +27,7 @@ from evo_agents.hub.kg.store.rows import (
     read_columns,
     row_pairs,
 )
+from evo_agents.hub.tables import core as tables
 from evo_agents.kg.snapshot import Snapshot, StoreRows
 from evo_agents.kg.snapshot_delta import Delta
 

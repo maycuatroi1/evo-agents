@@ -1,7 +1,7 @@
 """The shapes of the autonomy routes (``evo_agents.hub.server.autonomy.routes.levels``, plan autonomy-levels): the effective
 autonomy GET /v1/autonomy answers, whose keys are those `evo-agents hub autonomy show --json` prints (criterion a3),
 a person's own preference PUT /v1/autonomy/prefs writes (criterion a2), and the run reach of a person that GET and PUT
-/v1/autonomy/run-reach read and write (``run_access_rules.REACH_GROUPS``)."""
+/v1/autonomy/run-reach read and write (``runs.service.access_rules.REACH_GROUPS``)."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 
 from evo_agents.hub.credentials import RUN_REACH_GROUPS as REACH_GROUPS
 from evo_agents.hub.server.base.models import StrictModel
-from evo_agents.hub.server.org_models import CLASSES_FIELD, Level
+from evo_agents.hub.server.orgs.models.chart import CLASSES_FIELD, Level
 
 Mode = Literal["deny", "ask", "notify", "auto"]
 ReachGroup = Literal[REACH_GROUPS]

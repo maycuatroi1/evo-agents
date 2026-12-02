@@ -21,8 +21,9 @@ if not pg.DSN:
 
 from sqlalchemy import select, update
 
-from evo_agents.hub import judge, merge_infra, tables
+from evo_agents.hub import judge, merge_infra
 from evo_agents.hub.server.merge.service import holds as merge_holds
+from evo_agents.hub.tables import core as tables
 from tests.hub.live import sql
 from tests.hub.test_chat_runs import thread
 from tests.hub.test_credentials_api import app_key  # noqa: F401 (a fixture of world)

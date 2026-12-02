@@ -9,10 +9,11 @@ from sqlalchemy import Text, cast, func, literal, select, union, update
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import runs, tables
+from evo_agents.hub import runs
 from evo_agents.hub.db import one_of
 from evo_agents.hub.server.curator.repository.charter import zone_sql
-from evo_agents.hub.server.night_cost import QUEUED_OR_HELD, usage_cost
+from evo_agents.hub.server.curator.repository.night_cost import QUEUED_OR_HELD, usage_cost
+from evo_agents.hub.tables import core as tables
 
 
 def schedules(project_id: int):

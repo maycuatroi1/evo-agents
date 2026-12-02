@@ -13,7 +13,7 @@ if not pg.DSN:
 
 from sqlalchemy import update
 
-from evo_agents.hub import tables
+from evo_agents.hub.tables import core as tables
 from tests.hub.live import sql
 from tests.hub.test_runs import PROJECT, client, count_runs, dispatch, hub  # noqa: F401 (client and hub are fixtures)
 

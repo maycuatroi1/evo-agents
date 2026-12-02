@@ -1,4 +1,4 @@
-"""The SQL of push notifications, in SQLAlchemy Core on ``evo_agents.hub.tables``: the push devices of members
+"""The SQL of push notifications, in SQLAlchemy Core on ``evo_agents.hub.tables.core``: the push devices of members
 (schema 0156), adding, listing and removing a member's devices, which of them still reach their member, the
 deliveries a notification gets on them; and the notification preferences of members (schema 0157), their tiers, quiet
 hours and the choice to hide details, with what the hub's default tier of a notification reads. ``service`` decides
@@ -35,9 +35,9 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
 from evo_agents.hub.server.push.models import MAX_DEVICES, PREFERENCES
-from evo_agents.hub.tables_push import KINDS
+from evo_agents.hub.tables import core as tables
+from evo_agents.hub.tables.areas.push import KINDS
 
 PG_TIMEZONES = table("pg_timezone_names", column("name", Text))  # the zones Postgres knows
 

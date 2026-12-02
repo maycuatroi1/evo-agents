@@ -23,13 +23,13 @@ Jobs (names in ``evo_agents.hub.jobs``), each a class of ``evo_agents.hub.worker
   ``attachments.STALE_AFTER`` (``attachment_prune.remove_stale``).
 - ``hub.expire_seats``, hourly: the org seats past their end date or that of a cohort holding them are ended, audited
   with the hub as actor, and the leases still out of the runs of every person whose primary seat ended are taken back
-  and their GitHub tokens revoked (``evo_agents.hub.server.org_expiry``).
+  and their GitHub tokens revoked (``evo_agents.hub.server.orgs.service.expiry``).
 - ``hub.reap_pool_nodes``, hourly: each worker pool node offline longer than its pool's ``reap_after_days`` is
   revoked as its owner's revoke would, with the hub as actor (``evo_agents.hub.server.workers.service.reaper``); workers
   outside a pool are left alone.
 - ``hub.hub_turn``: one turn of a chat run of an agent that runs on the hub (runtime ``hub``), deferred by the api
   when the run queues: the model answers through the hub's gateway with the tools of the hub runtime, bounded in
-  rounds and time (``evo_agents.hub.server.hub_runtime``).
+  rounds and time (``evo_agents.hub.server.hub_runtime.core``).
 - ``hub.prune_jobs``, daily: finished jobs older than JOB_RETENTION, failed ones included.
 - ``hub.kg_build``: one build of a project's knowledge graph (``evo_agents.hub.kg.build.build``), deferred by the api
   under the project's kg lock.
@@ -44,7 +44,7 @@ Jobs (names in ``evo_agents.hub.jobs``), each a class of ``evo_agents.hub.worker
   of their step is queued, or fail on their last attempt; runs past their timeout fail; a plan run that waited
   EVO_HUB_DECISION_WAIT_SECONDS (10 minutes by default) for an answer, or waits only for a time or an event of the hub,
   is parked, and one parked for 7 days cancelled
-  (``evo_agents.hub.server.run_state``); a queued run dispatched with browser that no worker can take has its owner's
+  (``evo_agents.hub.server.runs.service.state``); a queued run dispatched with browser that no worker can take has its owner's
   nearest worker that lacks only Chromium asked to install it (``evo_agents.hub.server.browser.service.install``). The runs that end give back their leases, and the GitHub tokens of every lease
   given back and not revoked at GitHub yet are revoked there (``evo_agents.hub.server.credentials``).
 - ``hub.deliver_notifications``, every minute, and queued by each transaction that stores a notification: the
@@ -103,7 +103,7 @@ Jobs (names in ``evo_agents.hub.jobs``), each a class of ``evo_agents.hub.worker
   the Loop's zone, each once (``evo_agents.hub.server.loop.notices``, through ``evo_agents.hub.server.brief``).
 - ``hub.opportunity_deadlines``, hourly: the owner of each open opportunity whose window ends gets one notice at 14
   days left, one at 3 and one the day after, each once per value of the date; the hub changes no status
-  (``evo_agents.hub.server.opportunity_deadlines``).
+  (``evo_agents.hub.server.opportunities.deadlines``).
 - ``hub.today_digest``, every minute: the summary push of Today to each member with a push device who has been away
   from the hub for 8 hours, at the local time they chose, when something changed since they last looked, once a day
   (``evo_agents.hub.server.digests.service.today``, through ``evo_agents.hub.server.brief``).

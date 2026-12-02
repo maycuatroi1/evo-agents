@@ -31,7 +31,6 @@ from sqlalchemy import Text, any_, literal, select
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
 from evo_agents.hub.blobs import BLOB_PREFIX, BlobStore, BlobStoreUnavailable, blob_key
 from evo_agents.hub.config import HubConfig
 from evo_agents.hub.server import audit
@@ -49,6 +48,7 @@ from evo_agents.hub.server.plugins.repository import publishers as publisher_row
 from evo_agents.hub.server.plugins.repository import store as repository
 from evo_agents.hub.server.plugins.repository import tokens as token_rows
 from evo_agents.hub.server.security import Principal, admin_login
+from evo_agents.hub.tables import core as tables
 from evo_agents.plugins import compat, signing
 from evo_agents.plugins.bundle import MAX_BUNDLE, BundleError, read_bundle
 from evo_agents.plugins.environment import MAX_PLUGIN_ID

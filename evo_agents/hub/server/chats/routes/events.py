@@ -92,7 +92,7 @@ async def stream(
     """The chat's events as server-sent events, each with its seq as id; an ``end`` event once the reader may no
     longer read the chat. A ``: ping`` comment keeps an idle stream open. With ``progress``, a ``progress`` event too
     (``ChatProgressNow``, no id): at once, then each time the progress of the agents' runs under their messages
-    changed. The stream of a run's token (``run_access``) ends once the token no longer holds, which each look checks
+    changed. The stream of a run's token (``runs.service.access``) ends once the token no longer holds, which each look checks
     (``security.still_live``)."""
     chat_id, user = followed
     streams: ChatStreams = request.app.state.chat_streams

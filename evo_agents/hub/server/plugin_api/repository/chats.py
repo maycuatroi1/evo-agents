@@ -5,8 +5,8 @@ from __future__ import annotations
 from sqlalchemy import or_
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
 from evo_agents.hub.server.chats.repository.views import message_select
+from evo_agents.hub.tables import core as tables
 
 
 async def thread_rows(conn: AsyncConnection, chat_id: int, root: int, before: int | None, limit: int):

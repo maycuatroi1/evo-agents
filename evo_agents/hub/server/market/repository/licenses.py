@@ -11,7 +11,8 @@ from sqlalchemy import func, insert, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables, tables_seller
+from evo_agents.hub.tables import core as tables
+from evo_agents.hub.tables.areas import seller as tables_seller
 
 
 async def hub_id(conn: AsyncConnection) -> str:

@@ -31,10 +31,11 @@ if not pg.DSN:
 from sqlalchemy import func, literal, select, update
 from sqlalchemy.dialects.postgresql import JSONB
 
-from evo_agents.hub import hub_events, tables
+from evo_agents.hub import hub_events
 from evo_agents.hub.server.loop import texts
 from evo_agents.hub.server.loop.model import ItemView
 from evo_agents.hub.server.loop.tick import tick
+from evo_agents.hub.tables import core as tables
 from tests.hub import test_credentials_api as credentials_api
 from tests.hub.live import sql
 from tests.hub.test_author_plans import put

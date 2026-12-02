@@ -26,9 +26,9 @@ from sqlalchemy import and_, any_, exists, func, literal, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.runs.models.placement import POOL_KEY, normalized
+from evo_agents.hub.tables import core as tables
 
 log = logging.getLogger(__name__)
 

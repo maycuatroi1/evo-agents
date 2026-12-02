@@ -5,8 +5,8 @@ from __future__ import annotations
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
 from evo_agents.hub.server.hub_admin.models.branding import IMAGE_KIND
+from evo_agents.hub.tables import core as tables
 
 
 async def add_image_blob(conn: AsyncConnection, user_id: int, sha256: str, size: int) -> None:

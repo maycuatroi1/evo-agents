@@ -33,10 +33,11 @@ from datetime import timedelta
 from sqlalchemy import exists, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import ops_events, ops_queue, ops_stalls, runs, tables
+from evo_agents.hub import ops_events, ops_queue, ops_stalls, runs
 from evo_agents.hub.server.notifications.service.notifier import NOTIFIER
-from evo_agents.hub.server.run_state import move_run
 from evo_agents.hub.server.runs.service.queue_fit import queue_fit
+from evo_agents.hub.server.runs.service.state import move_run
+from evo_agents.hub.tables import core as tables
 
 log = logging.getLogger(__name__)
 

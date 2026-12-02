@@ -9,7 +9,7 @@ and the hub's answer comes back as one line on stdout, as the hub wrote it. Insi
 (EVO_RUN_ID, which the daemon sets for a run's agent, and the worker's token and configuration in its state directory,
 ``$EVO_WORKER_HOME`` or ~/.evo/worker), the message goes with the worker token and X-Evo-Run instead, whether or not
 ~/.evo/hub/token exists, and without X-Evo-Project: the hub binds the session to the run's project and scopes what it
-reads and writes to it (``evo_agents.hub.server.mcp``). A notification gets no line. Once the
+reads and writes to it (``evo_agents.hub.server.mcp.core``). A notification gets no line. Once the
 handshake is done, every message carries the negotiated MCP-Protocol-Version. A message of the 2026-07-28 revision,
 which has no handshake and carries its version in ``params._meta``, gets the headers that revision's HTTP binding
 asks for instead: MCP-Protocol-Version, Mcp-Method and Mcp-Name.

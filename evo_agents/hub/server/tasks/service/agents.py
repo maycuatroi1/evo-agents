@@ -27,7 +27,7 @@ from evo_agents.hub.server.tasks.repository import runs
 from evo_agents.hub.server.tasks.repository import tasks as task_rows
 from evo_agents.hub.server.tasks.service import links, writes
 from evo_agents.hub.server.tasks.service.project import graph_changed, settings, writer
-from evo_agents.hub.tables_srs import FRAME_TASK_PREFIX
+from evo_agents.hub.tables.areas.srs import FRAME_TASK_PREFIX
 from evo_agents.hub.task_runs import task_of
 
 

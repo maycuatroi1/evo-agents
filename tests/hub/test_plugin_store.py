@@ -128,7 +128,7 @@ def refusal(response, status: int = 422) -> str:
 def rows(db, table: str) -> int:
     from sqlalchemy import func, select
 
-    from evo_agents.hub import tables
+    from evo_agents.hub.tables import core as tables
 
     return live.sql(db, select(func.count()).select_from(tables.metadata.tables[table]))[0][0]
 
@@ -136,7 +136,7 @@ def rows(db, table: str) -> int:
 def audit_rows(db) -> list[tuple]:
     from sqlalchemy import select
 
-    from evo_agents.hub import tables
+    from evo_agents.hub.tables import core as tables
 
     audit = tables.audit
     query = select(audit.c.action, audit.c.target).where(audit.c.action.like("plugin.%")).order_by(audit.c.id)
@@ -342,7 +342,7 @@ def test_plugin_install_checks_the_stored_bytes_and_the_publisher_again(hub, hub
 def notices(db) -> list[tuple]:
     from sqlalchemy import select
 
-    from evo_agents.hub import tables
+    from evo_agents.hub.tables import core as tables
 
     n, u = tables.notifications, tables.users
     query = (

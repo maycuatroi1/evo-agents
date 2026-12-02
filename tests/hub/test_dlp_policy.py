@@ -109,7 +109,7 @@ if not pg.DSN:
 
 from sqlalchemy import select  # noqa: E402
 
-from evo_agents.hub import tables  # noqa: E402
+from evo_agents.hub.tables import core as tables  # noqa: E402
 from tests.hub import live  # noqa: E402
 from tests.hub.live import sql  # noqa: E402
 from tests.hub.test_chat_runs import created, sent  # noqa: E402

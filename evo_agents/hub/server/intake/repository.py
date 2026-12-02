@@ -9,7 +9,8 @@ from typing import Any
 from sqlalchemy import func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import intakes, tables
+from evo_agents.hub import intakes
+from evo_agents.hub.tables import core as tables
 
 
 def _select():

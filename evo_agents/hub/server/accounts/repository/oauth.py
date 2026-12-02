@@ -18,9 +18,9 @@ from sqlalchemy import func, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
 from evo_agents.hub.server.accounts.models.oauth import OAuthTokens
 from evo_agents.hub.server.credentials.models.sealing import Sealed, Sealer
+from evo_agents.hub.tables import core as tables
 
 
 def oauth_aad(secret_id: int) -> bytes:

@@ -7,8 +7,9 @@ from sqlalchemy import and_, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import runs, tables
+from evo_agents.hub import runs
 from evo_agents.hub.gateway_runs import GATEWAY, PICK_PREFIX
+from evo_agents.hub.tables import core as tables
 
 
 async def gateway_run(conn: AsyncConnection, run_id: int):

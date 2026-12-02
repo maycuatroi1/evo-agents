@@ -17,7 +17,7 @@ sink. A build of the project's knowledge graph is queued, as after a task made w
 ``parent`` puts the task under another task of the project, as T-12. A child whose title another child of the same
 parent has, compared with case and runs of whitespace folded, is refused, so a split run tried again makes no twin; the
 parent's row is locked first, so two calls cannot both pass. The split run always names a parent, and only a frame
-task (an external_key that starts with ``tables_srs.FRAME_TASK_PREFIX``); its child tasks link the use cases the frame
+task (an external_key that starts with ``tables.areas.srs.FRAME_TASK_PREFIX``); its child tasks link the use cases the frame
 task links too, besides those the call names.
 """
 

@@ -467,6 +467,32 @@ def test_the_eval_asks_the_done_steps_whose_commits_the_graph_read(demo):
     assert empty["methods"] == {} and empty["by_type"] == {} and empty["dropped"] == 0.0
 
 
+def stored(demo, qid: str, text: str, *files: tuple[str, str]):
+    return kg_health_eval.Question(qid, text, "where", "demo", "app", files)
+
+
+def test_a_stored_question_whose_answer_files_left_the_graph_is_skipped_as_stale(demo):
+    commits = kg_health_eval.GraphCommits(built.view_of(demo.project))
+    live = sorted(graph_health.source_files(demo.project)["app"]["files"])[0]
+    gone = stored(demo, "gone", "where is it", ("app", "removed/old.py"), ("app", "removed/older.py"))
+    kept, skipped = kg_health_eval.drop_stale([gone, stored(demo, "live", "where", ("app", live))], commits, "demo")
+    assert [q.id for q in kept] == ["live"]
+    assert [(s.step, s.reason, s.type) for s in skipped] == [("gone", "stale_answers", "where")]
+    scored = kg_health_eval.score(kept, skipped, 0, hub_session(demo.project, "agent"))
+    assert scored["skipped_by"] == {"stale_answers": 1} and scored["skipped_by_type"] == {"where": {"stale_answers": 1}}
+    assert scored["questions"] == 1 and scored["dropped"] == 0.0, "a stale stored question is no dropped plan step"
+
+
+def test_a_stored_question_with_some_answer_files_gone_is_scored_on_those_that_remain(demo):
+    commits = kg_health_eval.GraphCommits(built.view_of(demo.project))
+    live = sorted(graph_health.source_files(demo.project)["app"]["files"])[0]
+    mixed = stored(demo, "mixed", Path(live).stem, ("app", live), ("app", "removed/old.py"))
+    kept, skipped = kg_health_eval.drop_stale([mixed], commits, "demo")
+    assert skipped == [] and kept[0].files == (("app", live),)
+    row = kg_health_eval.score(kept, skipped, 0, hub_session(demo.project, "agent"))["methods"]["kg_search"]
+    assert row["n"] == 1 and row["hit@5"] == 1.0, "the live file ranks within 5 and the gone one costs no recall"
+
+
 def test_a_step_whose_commits_change_more_than_twenty_files_is_still_asked(demo):
     for index in range(21):  # more than kg eval-questions takes by default (DEFAULT_MAX_FILES, 20)
         write(demo.app / f"many/f{index}.py", f"X = {index}\n")

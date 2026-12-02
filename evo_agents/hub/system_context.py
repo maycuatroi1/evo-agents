@@ -42,8 +42,8 @@ MAX_REFS = 10  # the refs of a brief (--ref, repeatable)
 REF_CHARS = 300
 REASON_CHARS = 500  # the reason of an ask off the agent's interacts edges
 
-SPAN_NAMES = ("invoke_agent", "execute_tool")  # tables_traces.SPAN_NAMES
-SPAN_STATUSES = ("running", "ok", "error", "refused")  # tables_traces.SPAN_STATUSES
+SPAN_NAMES = ("invoke_agent", "execute_tool")  # tables.areas.traces.SPAN_NAMES
+SPAN_STATUSES = ("running", "ok", "error", "refused")  # tables.areas.traces.SPAN_STATUSES
 INVOKE, TOOL = SPAN_NAMES
 TOOL_ASK = "agent_ask"
 TOOL_MENTION = "chat_mention"

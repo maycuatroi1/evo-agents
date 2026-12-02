@@ -8,8 +8,9 @@ from datetime import date, datetime
 from sqlalchemy import Date, cast, delete, distinct, func, insert, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import runs, tables
+from evo_agents.hub import runs
 from evo_agents.hub.server.runs.models.tool_stats import TOOL_EVENTS
+from evo_agents.hub.tables import core as tables
 
 
 async def runtime_of(conn: AsyncConnection, run_id: int) -> str:

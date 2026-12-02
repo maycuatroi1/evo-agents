@@ -41,7 +41,7 @@ from evo_agents.hub.server.notifications.repository.channels import rules_of
 from evo_agents.hub.server.notifications.service.channels import Channel, channel_class
 from evo_agents.hub.server.notifications.service.member_channels import kept_from
 from evo_agents.hub.server.push import repository, webpush
-from evo_agents.hub.tables_push import KINDS, WEBPUSH
+from evo_agents.hub.tables.areas.push import KINDS, WEBPUSH
 
 TTL_SECONDS = 24 * 3600  # how long a push service keeps a push for a device that is offline
 HTTP_TIMEOUT_SECONDS = 20.0

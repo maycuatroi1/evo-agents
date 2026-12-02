@@ -15,8 +15,8 @@ if not pg.DSN:
 from psycopg import errors
 from sqlalchemy import insert, select
 
-from evo_agents.hub import tables
 from evo_agents.hub.contract import commands
+from evo_agents.hub.tables import core as tables
 from tests.hub.live import sql
 from tests.hub.test_agent_profiles import (  # noqa: F401 - the fixtures of the profile tests
     agent_cli,

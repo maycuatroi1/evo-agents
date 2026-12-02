@@ -26,7 +26,7 @@ criteria a4 and a11).
 The payload carries ids and states, never a text a project's labels may keep from a reader: the same payload a plugin
 granted the event's permission gets (``plugin_events``), whose ``v`` (VERSION) is the version of its shape.
 
-SQLAlchemy Core on ``evo_agents.hub.tables``; nothing here imports ``evo_agents.hub.server``.
+SQLAlchemy Core on ``evo_agents.hub.tables.core``; nothing here imports ``evo_agents.hub.server``.
 """
 
 from __future__ import annotations
@@ -38,7 +38,8 @@ from datetime import datetime
 from sqlalchemy import BigInteger, func, insert, literal, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import loop_jobs, tables
+from evo_agents.hub import loop_jobs
+from evo_agents.hub.tables import core as tables
 
 CLAIM = "canvas.claim"  # a rev of a claim of a Lean Canvas (core plugin canvas)
 BASELINE = "canvas.baseline"  # a baseline of a canvas, approved

@@ -1,4 +1,4 @@
-"""Leases under a credential share (``evo_agents.hub.server.share_leases``), as criteria a3 and a4 of plan
+"""Leases under a credential share (``evo_agents.hub.server.credentials.service.share_leases``), as criteria a3 and a4 of plan
 credential-sharing name them: a run of a member a share covers (by login, by a unit holding their primary seat, or
 all) on a project of the share is leased the shared secret after the member's own; a share that is past its usage
 ceiling, its most running runs or its budget, or whose account its owner's runs need, lends nothing and the run's
@@ -17,7 +17,7 @@ import pytest
 
 pytest.importorskip("sqlalchemy", reason="the leases under a share need the hub-server extra, evo-ak[hub-server]")
 
-from evo_agents.hub.server.share_leases import ESTIMATE_USD, MIN_ESTIMATE_USD, estimate, peak_usage  # noqa: E402
+from evo_agents.hub.server.credentials.service.share_leases import ESTIMATE_USD, MIN_ESTIMATE_USD, estimate, peak_usage  # noqa: E402
 from tests.hub import pg  # noqa: E402
 
 NOW = datetime(2026, 10, 22, 12, 0, tzinfo=UTC)
@@ -70,8 +70,8 @@ if not pg.DSN:
 
 from sqlalchemy import delete, func, insert, select, update  # noqa: E402
 
-from evo_agents.hub import tables  # noqa: E402
 from evo_agents.hub.migrate import migrate  # noqa: E402
+from evo_agents.hub.tables import core as tables  # noqa: E402
 from tests.hub import test_credentials_api as credentials_api  # noqa: E402
 from tests.hub.live import sql  # noqa: E402
 from tests.hub.test_accounts_api import cool, events, taken_how  # noqa: E402

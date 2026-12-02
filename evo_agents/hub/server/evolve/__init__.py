@@ -17,6 +17,6 @@ ends it.
 
 The package has four layers, which import-linter keeps in order (contract ``hub-evolve-layers``): ``routes`` and
 ``mcp`` (the HTTP routes and the curator_evolve tool of the hub's /mcp), then ``service`` (who may start an evolution
-and what its run reads and posts), ``repository`` (every SQL statement, on ``evo_agents.hub.tables``) and ``models``
+and what its run reads and posts), ``repository`` (every SQL statement, on ``evo_agents.hub.tables.core``) and ``models``
 (the Pydantic bodies, the states of an evolution and its limits).
 """

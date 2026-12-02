@@ -6,8 +6,8 @@ from __future__ import annotations
 from sqlalchemy import insert, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
 from evo_agents.hub.server.srs.repository.store import DocumentRow
+from evo_agents.hub.tables import core as tables
 
 
 async def authors_between(conn: AsyncConnection, doc: DocumentRow, since: int, number: int) -> set[int]:

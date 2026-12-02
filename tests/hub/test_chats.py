@@ -20,12 +20,13 @@ if not pg.DSN:
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select, update
 
-from evo_agents.hub import chats, tables
+from evo_agents.hub import chats
 from evo_agents.hub.server.app import create_app
 from evo_agents.hub.server.chats.repository.store import status_reaction
 from evo_agents.hub.server.chats.service.access import chat_access
 from evo_agents.hub.server.chats.service.posting import insert_message
 from evo_agents.hub.server.security import Principal
+from evo_agents.hub.tables import core as tables
 from tests.hub.account_pool_setup import give_account_pool
 from tests.hub.live import ADMIN, sql
 from tests.hub.test_plans import registration

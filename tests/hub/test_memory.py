@@ -482,7 +482,7 @@ def names(client, headers, **params) -> list[str]:
 def counts(db) -> dict:
     from sqlalchemy import func, select
 
-    from evo_agents.hub import tables
+    from evo_agents.hub.tables import core as tables
 
     return {
         table.name: live.sql(db, select(func.count()).select_from(table))[0][0]
@@ -494,7 +494,7 @@ def memory_rows(db, *columns: str, **equal) -> list[tuple]:
     """The ``columns`` of every memory whose columns hold the values ``equal`` names, in id order."""
     from sqlalchemy import select
 
-    from evo_agents.hub import tables
+    from evo_agents.hub.tables import core as tables
 
     m = tables.memories
     query = select(*(m.c[name] for name in columns)).where(*(m.c[name] == value for name, value in equal.items()))
@@ -592,7 +592,7 @@ def test_if_revision_conflicts_carry_the_current_version_and_delete_leaves_a_tom
 
     from sqlalchemy import select
 
-    from evo_agents.hub import tables
+    from evo_agents.hub.tables import core as tables
 
     r, a, p = tables.memory_revisions, tables.audit, tables.projects
     history = live.sql(
@@ -721,7 +721,7 @@ def test_the_schema_holds_the_same_bounds(client, who, hub_db):
     from sqlalchemy import insert, literal, select
     from sqlalchemy.dialects.postgresql import JSONB
 
-    from evo_agents.hub import tables
+    from evo_agents.hub.tables import core as tables
 
     put(client, who["alice"], name="kept.md")
     m, p, u = tables.memories, tables.projects, tables.users
@@ -955,7 +955,7 @@ def project_memories(db) -> list[tuple]:
     """The project, location and body of every project memory, in id order."""
     from sqlalchemy import select
 
-    from evo_agents.hub import tables
+    from evo_agents.hub.tables import core as tables
 
     m, p = tables.memories, tables.projects
     query = select(p.c.name, m.c.location, m.c.body).join_from(m, p, p.c.id == m.c.project_id).order_by(m.c.id)

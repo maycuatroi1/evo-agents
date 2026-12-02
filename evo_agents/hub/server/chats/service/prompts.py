@@ -4,7 +4,7 @@ it is cleared for read it, the repos of its project and the members of its chat.
 
 ``run_clearers`` names the people what a chat run reads must be cleared for: the person who started it and the member
 whose worker runs it, when another. ``chat_prompt`` builds the prompt the worker gives the agent, and the hub's own
-runtime gives a hub agent (``hub_runtime``).
+runtime gives a hub agent (``hub_runtime.core``).
 """
 
 from __future__ import annotations

@@ -24,7 +24,8 @@ from collections.abc import Iterable
 from sqlalchemy import and_, delete, func, insert, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import run_spend, tables
+from evo_agents.hub import run_spend
+from evo_agents.hub.tables import core as tables
 
 log = logging.getLogger(__name__)
 
@@ -118,7 +119,7 @@ async def write(conn: AsyncConnection, run_id: int, reports: list[run_spend.Repo
 async def write_figures(
     conn: AsyncConnection, run_id: int, session: str, model: str, tokens: dict[str, int], cost_usd: float | None
 ) -> None:
-    """Replace the rows of run ``run_id`` with the one of a turn of the hub runtime (``hub_runtime``), whose gateway
+    """Replace the rows of run ``run_id`` with the one of a turn of the hub runtime (``hub_runtime.core``), whose gateway
     key counted ``tokens`` (by ``run_spend.FIGURES`` key) and ``cost_usd`` for ``model``, and stamp its ``spend_at``,
     in the caller's transaction. No worker reports such a run's usage, so ``record`` never reaches it once stamped."""
     r, s = tables.runs, tables.run_spend

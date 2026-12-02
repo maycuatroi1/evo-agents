@@ -10,10 +10,11 @@ from collections import defaultdict
 from sqlalchemy import Text, func, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import chats, tables
+from evo_agents.hub import chats
 from evo_agents.hub.db import one_of
 from evo_agents.hub.server.chats.models.views import BridgedTo, ChatBridge, ChatMention, ChatReaction
 from evo_agents.hub.server.profile_store import Profile, profile_of, profile_select
+from evo_agents.hub.tables import core as tables
 
 
 async def profiles_by_id(conn: AsyncConnection, ids) -> dict[int, Profile]:

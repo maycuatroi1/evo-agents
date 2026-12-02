@@ -25,8 +25,8 @@ from sqlalchemy import and_, delete, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
 from evo_agents.hub.access import ProjectRules
+from evo_agents.hub.tables import core as tables
 
 COLLECTION = r"^[a-z][a-z0-9_-]{0,62}$"
 KEY = r"^[A-Za-z0-9][A-Za-z0-9._~:@=+-]{0,199}$"

@@ -688,7 +688,7 @@ def test_two_machines_share_memories_plans_and_skills_through_the_hooks(hub_db, 
         assert (pushed.returncode, pushed.stdout, pushed.stderr) == (0, "", "")
         from sqlalchemy import select
 
-        from evo_agents.hub import tables
+        from evo_agents.hub.tables import core as tables
 
         m = tables.memories
         stored = live.sql(hub_db, select(m.c.scope, m.c.location, m.c.name, m.c.revision, m.c.project_id.is_not(None)))
@@ -782,7 +782,7 @@ def test_stop_pushes_what_waited_while_the_hub_was_down(hub_db, tmp_path):
         assert started.returncode == 0 and told["context"].startswith(f"evo-hub {down}, project demo: the hub did not")
         from sqlalchemy import func, select
 
-        from evo_agents.hub import tables
+        from evo_agents.hub.tables import core as tables
 
         m = tables.memories
         assert live.sql(hub_db, select(func.count()).select_from(m)) == [(0,)]
@@ -821,7 +821,7 @@ def test_a_worker_run_in_a_harness_gets_no_plan_copy_and_pushes_no_memory(hub_db
         assert (stopped.returncode, stopped.stdout, stopped.stderr) == (0, "", "")
         from sqlalchemy import func, select
 
-        from evo_agents.hub import tables
+        from evo_agents.hub.tables import core as tables
 
         m = tables.memories
         assert live.sql(hub_db, select(func.count()).select_from(m)) == [(0,)]

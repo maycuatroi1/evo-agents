@@ -27,9 +27,10 @@ if not pg.DSN:
 import psycopg
 from sqlalchemy import func, insert, select, update
 
-from evo_agents.hub import curator, jobs, ledger, runs, tables
+from evo_agents.hub import curator, jobs, ledger, runs
 from evo_agents.hub.server.outcomes import measure_outcomes
 from evo_agents.hub.server.proposals.service.record import check_draft
+from evo_agents.hub.tables import core as tables
 from evo_agents.hub.worker import queue
 from tests.hub.fake_github import FakePull
 from tests.hub.live import sql

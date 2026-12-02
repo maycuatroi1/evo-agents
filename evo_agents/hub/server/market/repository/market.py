@@ -10,8 +10,8 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
 from evo_agents.hub.server.plugins.models.store import IMAGE
+from evo_agents.hub.tables import core as tables
 
 
 async def installed_plugins(conn: AsyncConnection) -> dict[str, dict]:

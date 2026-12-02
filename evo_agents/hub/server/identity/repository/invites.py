@@ -10,9 +10,9 @@ from sqlalchemy.engine import Row
 from sqlalchemy.ext.asyncio import AsyncConnection
 from sqlalchemy.sql import Executable
 
-from evo_agents.hub import tables
 from evo_agents.hub.server.identity.models.invites import ACCEPTED, EXPIRED, OPEN, REGISTER, REVOKED, InviteRow
 from evo_agents.hub.server.paging import Paging
+from evo_agents.hub.tables import core as tables
 
 
 def rows():

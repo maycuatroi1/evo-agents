@@ -8,9 +8,9 @@ from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
 from evo_agents.hub.server.workers.models.codes import PAIRING_KEPT, PAIRING_TTL, SELECTOR_LENGTH
 from evo_agents.hub.server.workers.models.workers import PairingRequest
+from evo_agents.hub.tables import core as tables
 
 
 async def lock_member(conn: AsyncConnection, user_id: int) -> None:

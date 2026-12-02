@@ -3,7 +3,7 @@ the opportunity they show, read and written by the ``EvidenceStore`` of a proble
 
 from __future__ import annotations
 
-from evo_agents.hub import tables
 from evo_agents.hub.server.problem_evidence.repository import EvidenceStore
+from evo_agents.hub.tables import core as tables
 
 STORE = EvidenceStore(tables.opportunity_evidence, tables.opportunities, "opportunity")

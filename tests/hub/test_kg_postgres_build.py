@@ -21,8 +21,8 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy.pool import NullPool
 
-from evo_agents.hub import tables
 from evo_agents.hub.kg.store import rows as kg_graph_rows
+from evo_agents.hub.tables import core as tables
 from evo_agents.kg import asked
 from evo_agents.kg.graph_rows import with_asked
 from evo_agents.kg.snapshot import Snapshot, SnapshotView, StoreRows, edge_row, node_row

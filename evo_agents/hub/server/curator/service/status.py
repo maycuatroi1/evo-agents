@@ -28,8 +28,8 @@ from evo_agents.hub.server.curator.models.charter import (
 )
 from evo_agents.hub.server.curator.repository import charter as charters
 from evo_agents.hub.server.curator.repository import status as store
+from evo_agents.hub.server.curator.repository.night_cost import NightFigures, night_figures
 from evo_agents.hub.server.curator.service.charter import charter_view, read_access, reader
-from evo_agents.hub.server.night_cost import NightFigures, night_figures
 from evo_agents.hub.server.plans import service as plan_service
 from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.project_registry.service.access import project_access

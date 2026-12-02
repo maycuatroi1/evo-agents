@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 
 from evo_agents.hub import curator, runs
 from evo_agents.hub.server.push.models import KINDS
-from evo_agents.hub.tables_push import TIERS
+from evo_agents.hub.tables.areas.push import TIERS
 
 
 class NoticeSetting(BaseModel):

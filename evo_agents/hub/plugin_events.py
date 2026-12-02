@@ -64,7 +64,7 @@ from datetime import datetime, timedelta
 from sqlalchemy import delete, func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import access, hub_events, tables, telegram, webhook_events
+from evo_agents.hub import access, hub_events, telegram, webhook_events
 from evo_agents.hub.plugin_calls import (
     CoreContext,
     PluginCallError,
@@ -76,6 +76,7 @@ from evo_agents.hub.plugin_calls import (
     enablements,
 )
 from evo_agents.hub.question_runs import ANSWER_EVENT as ANSWER
+from evo_agents.hub.tables import core as tables
 from evo_agents.hub.telegram import what_waits
 from evo_agents.plugins.protocol import EVENT_KINDS
 
@@ -183,7 +184,7 @@ async def emit_run_state(
     inferred: bool = False,
 ) -> int:
     """Store the ``run.state`` event of run ``run_id``, which ``actor`` moved from ``old`` to ``new``: ``row`` is what
-    ``run_state.move_run`` got back from its UPDATE (project_id, kind, plan_id and step_key). A move to ``failed``
+    ``runs.service.state.move_run`` got back from its UPDATE (project_id, kind, plan_id and step_key). A move to ``failed``
     adds ``failure_cause``, the run's cause when it has one, and ``failure_cause_inferred``, true when the hub guessed
     it from the error (plugin API 1.6); every other move has neither key."""
     change = {"run_id": run_id, "run_kind": row.kind, "from": old, "to": new, "actor": actor}

@@ -3,7 +3,7 @@ lease"); moved out of ``credentials``, whose service (``credentials.service.leas
 from here.
 
 ``end_leases`` marks revoked, in the caller's transaction, the leases of a run, of a worker or of that worker's run, and
-adds one credential.revoke audit row per run; the token of a run that runs as its owner (``run_access``) is revoked in
+adds one credential.revoke audit row per run; the token of a run that runs as its owner (``runs.service.access``) is revoked in
 the same statement and its sealed value dropped, so it stops working with its lease; ``end_member_leases`` does it for
 every run a member dispatched in a project. ``revoke_tokens`` then revokes at GitHub, once that transaction commits,
 each token of the leases marked revoked that still holds its sealed value, and ``drop_expired`` drops the sealed values
@@ -19,13 +19,13 @@ from sqlalchemy import BigInteger, case, distinct, func, null, select, update
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import tables
 from evo_agents.hub.credentials import RUN_ACCESS
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.credentials.models.sealing import Sealed, Sealer, Unsealable, lease_aad
 from evo_agents.hub.server.forge.client.github_app import GitHubApp
 from evo_agents.hub.server.forge.models.github import GitHubUnavailable
 from evo_agents.hub.server.runs.service.audits import run_target
+from evo_agents.hub.tables import core as tables
 
 log = logging.getLogger(__name__)
 

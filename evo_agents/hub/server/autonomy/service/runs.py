@@ -35,10 +35,11 @@ from sqlalchemy import Text, and_, false, func, literal, or_, true
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import autonomy, autonomy_levels, org, profiles, runs, tables
+from evo_agents.hub import autonomy, autonomy_levels, org, profiles, runs
 from evo_agents.hub.autonomy_levels import Reached
 from evo_agents.hub.server.autonomy.repository import runs as store
 from evo_agents.hub.server.autonomy.repository.levels import newest_pref
+from evo_agents.hub.tables import core as tables
 from evo_agents.plugins.run_environments import HOST
 
 HUB_KINDS = (*runs.CURATOR_KINDS, "release")  # the kinds of run the hub makes on its own
@@ -66,7 +67,7 @@ class Context:
 
 
 async def context(conn: AsyncConnection) -> Context:
-    from evo_agents.hub.server.org_store import load, today
+    from evo_agents.hub.server.orgs.repository.chart import load, today
 
     return Context(await load(conn), await today(conn))
 
@@ -221,7 +222,7 @@ async def recheck(
     gate acts on one (the run's repos without it), under the credential shares it is leased under and those
     ``lending`` (source 6), written back when stricter than the snapshot. None for a run without a snapshot (a local
     run, one queued before schema 0113): the gate acts as before."""
-    from evo_agents.hub.server.org_store import user_by_login
+    from evo_agents.hub.server.orgs.repository.chart import user_by_login
 
     row = await store.snapshot_row(conn, run_id)
     if row is None or row.autonomy is None or row.principal_id is None:

@@ -17,7 +17,7 @@ from evo_agents.hub.kg.serve.graph import BuiltGraph, GraphUnavailable, ReadScop
 from evo_agents.hub.kg.serve.snapshots import Held, requests_waiting
 from evo_agents.hub.kg.store import branches as kg_branches
 from evo_agents.hub.kg.store import named_graphs as kg_named_graphs
-from evo_agents.hub.server import rankers, run_audience
+from evo_agents.hub.server import rankers
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.kg.models.graph import CLI_SINK, GRAPHS_TRIED
 from evo_agents.hub.server.kg.repository.graph import built_graphs
@@ -26,6 +26,7 @@ from evo_agents.hub.server.kg.service.audience import reader_audience
 from evo_agents.hub.server.kg.service.graph import member
 from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.project_registry.service.access import project_access
+from evo_agents.hub.server.runs.repository import audience as run_audience
 from evo_agents.hub.server.security import Principal
 from evo_agents.hub.server.systems.service import traces as system_traces
 from evo_agents.kg.call_timing import phase

@@ -32,12 +32,12 @@ if not pg.DSN:
 from fastapi.testclient import TestClient
 from sqlalchemy import insert, select
 
-from evo_agents.hub import tables
 from evo_agents.hub.cli import base as cli_base
 from evo_agents.hub.cli.kg import review as kg_review_cli
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.app import create_app
 from evo_agents.hub.server.kg.routes.review import Rule
+from evo_agents.hub.tables import core as tables
 from evo_agents.kg import clusters as kg_clusters
 from evo_agents.kg.review import RULES
 from tests.hub.s3 import fake_s3

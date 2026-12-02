@@ -58,7 +58,7 @@ async def rerun(
 @router.put("/{project}/runs/{run_id}/access", response_model=Run, responses=REFUSALS)
 async def access(request: Request, project: ProjectName, run_id: RunId, body: AccessChange, user: CurrentUser) -> Run:
     """Let a run of yours call the hub's API as you, secrets, tokens and workers aside, or stop it: its token ends at
-    once (``evo_agents.hub.server.run_access``). A run's own token never reaches this route."""
+    once (``evo_agents.hub.server.runs.service.access``). A run's own token never reaches this route."""
     return await change_access(request.app.state.engine, user, project, run_id, body)
 
 

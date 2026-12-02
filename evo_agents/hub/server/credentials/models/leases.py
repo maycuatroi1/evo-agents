@@ -63,7 +63,7 @@ class GatewayLease(BaseModel):
 
 
 class HubLease(BaseModel):
-    """The lease of a run its owner lets run as them (``evo_agents.hub.server.run_access``): the run's own token of the
+    """The lease of a run its owner lets run as them (``evo_agents.hub.server.runs.service.access``): the run's own token of the
     hub, which calls the hub's API as the owner, and the hub's URL. A worker that knows no kind hub leaves it unused."""
 
     id: int = Field(description="the lease of the run's token; the same id, and token, when it is asked for again")

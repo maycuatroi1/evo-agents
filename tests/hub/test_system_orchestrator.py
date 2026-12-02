@@ -14,7 +14,8 @@ import pytest
 
 pytest.importorskip("sqlalchemy", reason="the hub tables need the hub-server extra, evo-ak[hub-server]")
 
-from evo_agents.hub import system_context, tables_orchestrator, triage_rules
+from evo_agents.hub import system_context, triage_rules
+from evo_agents.hub.tables.areas import orchestrator as tables_orchestrator
 from evo_agents.worker.cli import escalate
 from evo_agents.worker.cli.triage import TRIAGE, TriageAnswer, TriageAskOwner, TriageReassign
 
@@ -119,7 +120,7 @@ def test_the_orchestrator_commands_parse():
 
 
 def test_the_hub_runtime_has_the_escalate_and_orchestrator_tools():
-    from evo_agents.hub.server import hub_tools
+    from evo_agents.hub.server.hub_runtime import tools as hub_tools
 
     for name in ("escalate", "orchestrator_answer", "orchestrator_reassign", "orchestrator_ask_owner"):
         assert name in hub_tools.NAMES
@@ -134,8 +135,8 @@ if pg.DSN:
 
     from sqlalchemy import select, update
 
-    from evo_agents.hub import tables
     from evo_agents.hub.server.orchestrator.service import threads as orchestrator
+    from evo_agents.hub.tables import core as tables
     from tests.hub.account_pool_setup import give_account_pool
     from tests.hub.live import sql
     from tests.hub.test_chat_runs import (  # noqa: F401

@@ -13,7 +13,7 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.harness import plan_body
-from evo_agents.hub import author, proofs, runs, tables
+from evo_agents.hub import author, proofs, runs
 from evo_agents.hub.plans import PLAN_ID, PlanProblem, step_index
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.plans import Written
@@ -21,12 +21,13 @@ from evo_agents.hub.server.plans import models as plan_models
 from evo_agents.hub.server.plans import service as plan_service
 from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.project_registry.service.access import project_access
-from evo_agents.hub.server.run_state import StepNotWritten, report_updates, run_step, write_event, write_step
 from evo_agents.hub.server.runs.models import NOT_HELD, AuthoredPlan, StepReport, StepWritten
 from evo_agents.hub.server.runs.service.audits import run_target
 from evo_agents.hub.server.runs.service.claims import worker_of
+from evo_agents.hub.server.runs.service.state import StepNotWritten, report_updates, run_step, write_event, write_step
 from evo_agents.hub.server.runs.service.views import current_plan, text_or_none
 from evo_agents.hub.server.security import MACHINE, Principal, holds
+from evo_agents.hub.tables import core as tables
 
 log = logging.getLogger("evo_agents.hub.server.runs")  # the package's one logger, as before it was split
 
@@ -43,7 +44,7 @@ async def held_plan_run(
 
 async def held_row(conn: AsyncConnection, run_id: int, worker_id: int | None, *, lock: bool, kinds: tuple[str, ...]):
     """The row of ``held_plan_run`` for worker ``worker_id`` (None: the hub runtime's turn, which holds a run of no
-    worker, ``hub_runtime``)."""
+    worker, ``hub_runtime.core``)."""
     r, p, u = tables.runs, tables.projects, tables.users
     query = (
         select(

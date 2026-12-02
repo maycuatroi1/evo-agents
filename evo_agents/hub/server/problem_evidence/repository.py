@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from sqlalchemy import Table, delete, func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
+from evo_agents.hub.tables import core as tables
 
 
 @dataclass(frozen=True)

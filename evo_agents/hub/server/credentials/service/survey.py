@@ -18,13 +18,13 @@ from evo_agents.hub.server.base.errors import Forbidden, NotFound
 from evo_agents.hub.server.credentials.models.leases import MAX_TARGET_CHARS, RELEASE_OFF_GITHUB
 from evo_agents.hub.server.credentials.models.sealing import Sealed
 from evo_agents.hub.server.credentials.repository import leases as repository
-from evo_agents.hub.server.org_store import ended_refusal
+from evo_agents.hub.server.credentials.service.share_leases import Refusal, kg_pool_logins, own_secrets, shared_secrets
+from evo_agents.hub.server.orgs.repository.chart import ended_refusal
 from evo_agents.hub.server.repo_origins import RepoOrigin, repo_origins
 from evo_agents.hub.server.runs.models import NOT_HELD
 from evo_agents.hub.server.runs.service.audits import run_target
 from evo_agents.hub.server.runs.service.claims import worker_of
 from evo_agents.hub.server.security import Principal, holds
-from evo_agents.hub.server.share_leases import Refusal, kg_pool_logins, own_secrets, shared_secrets
 
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncConnection
@@ -59,7 +59,7 @@ class LeaseRun:
     credentials: dict | None = None  # its credential axis at that version
     profile_project_id: int | None = None  # the project of the profile: where its accounts are bound
     principal_id: int | None = None  # who it acts for (runs.principal_id); None for a local run or one before 0113
-    as_owner: bool = False  # its owner lets it call the hub as them (``run_access``)
+    as_owner: bool = False  # its owner lets it call the hub as them (``runs.service.access``)
     reads: tuple[str, ...] = ()  # the repos of a plan run it only reads (its plan's context_repos, ``runs.READ_ONLY``)
     account_pool_id: int | None = None  # its profile's account pool (``account_pools``)
     account_pool: str | None = None  # that pool's name

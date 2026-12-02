@@ -23,6 +23,6 @@ their Today once a local day.
 
 The package has four layers, which import-linter keeps in order (contract ``hub-digests-layers``): ``routes`` (the
 HTTP routes), then ``service`` (who may push and read a digest, and the summary push of Today), ``repository`` (every
-SQL statement, on ``evo_agents.hub.tables``) and ``models`` (the Pydantic bodies, the limits of a request and the
+SQL statement, on ``evo_agents.hub.tables.core``) and ``models`` (the Pydantic bodies, the limits of a request and the
 texts of the refusals).
 """

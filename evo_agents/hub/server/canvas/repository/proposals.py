@@ -7,10 +7,10 @@ from __future__ import annotations
 from sqlalchemy import func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
 from evo_agents.hub.server.canvas.models.content import code
 from evo_agents.hub.server.canvas.models.rows import ProposalRow
 from evo_agents.hub.server.canvas.repository.store import provenance_of
+from evo_agents.hub.tables import core as tables
 
 
 async def open_count(conn: AsyncConnection, canvas_id: int) -> int:

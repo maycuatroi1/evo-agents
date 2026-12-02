@@ -174,7 +174,7 @@ def test_without_a_blob_store_a_stranger_still_gets_403_and_a_member_a_503_namin
         # A version written straight into the database: without a blob store nothing can be published.
         from sqlalchemy import insert, select
 
-        from evo_agents.hub import tables
+        from evo_agents.hub.tables import core as tables
 
         skills = tables.skills
         with live.engine(hub_db).begin() as conn:

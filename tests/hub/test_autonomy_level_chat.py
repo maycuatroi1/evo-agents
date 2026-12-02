@@ -15,8 +15,8 @@ if not pg.DSN:
 
 from sqlalchemy import select
 
-from evo_agents.hub import tables
 from evo_agents.hub.server.autonomy.service import runs as run_autonomy
+from evo_agents.hub.tables import core as tables
 from tests.hub.live import sql
 from tests.hub.test_autonomy_level_runs import on_db, pref, user_id
 from tests.hub.test_chat_runs import (  # noqa: F401 (app_key, client and hub are fixtures)

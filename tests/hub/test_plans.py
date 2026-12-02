@@ -691,7 +691,7 @@ def plan_url(plan_id: str | None = None, *rest: str) -> str:
 def counts(db) -> dict:
     from sqlalchemy import func, select
 
-    from evo_agents.hub import tables
+    from evo_agents.hub.tables import core as tables
 
     return {
         table.name: live.sql(db, select(func.count()).select_from(table))[0][0]
@@ -1082,7 +1082,7 @@ def test_audit_rows_and_logs_name_plans_never_their_content(client, github, hub_
     assert put(alice, {**draft(), "goal": MARKER * 2}, if_revision=2).status_code == 200
     from sqlalchemy import func, select
 
-    from evo_agents.hub import tables
+    from evo_agents.hub.tables import core as tables
 
     audit = tables.audit
     trail = select(audit.c.action, audit.c.target).where(func.left(audit.c.action, 5) == "plan.").order_by(audit.c.id)

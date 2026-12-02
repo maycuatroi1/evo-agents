@@ -66,7 +66,7 @@ from evo_agents.hub.server.srs.models.api import (
 from evo_agents.hub.server.srs.models.doc import SrsError
 from evo_agents.hub.server.srs.repository import store
 from evo_agents.hub.server.srs.service import reading, writing
-from evo_agents.hub.tables_srs import FINDING_STATUSES, SLUG
+from evo_agents.hub.tables.areas.srs import FINDING_STATUSES, SLUG
 
 REFUSALS = {code: {"model": ErrorBody} for code in (403, 404, 409, 413, 422)}
 RACE = "another save in the project took a code or a version number at the same moment: nothing was written; try again"

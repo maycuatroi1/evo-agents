@@ -248,10 +248,10 @@ ignore_imports = [
     "evo_agents.hub.worker.** -> evo_agents.hub.server.merge.service.check",
     "evo_agents.hub.worker.** -> evo_agents.hub.server.market.service.install",
     "evo_agents.hub.worker.** -> evo_agents.hub.server.market.service.licenses",
-    "evo_agents.hub.worker.** -> evo_agents.hub.server.opportunity_deadlines",
+    "evo_agents.hub.worker.** -> evo_agents.hub.server.opportunities.deadlines",
     "evo_agents.hub.worker.** -> evo_agents.hub.server.notifications.service.deliveries",
     "evo_agents.hub.worker.** -> evo_agents.hub.server.outcomes",
-    "evo_agents.hub.worker.** -> evo_agents.hub.server.run_reaper",
+    "evo_agents.hub.worker.** -> evo_agents.hub.server.runs.service.reaper",
     "evo_agents.hub.worker.** -> evo_agents.hub.server.credentials.models.sealing",
     "evo_agents.hub.worker -> evo_agents.hub.server.credentials.models.sealing",
     "evo_agents.hub.worker.** -> evo_agents.hub.server.seller.service.signals",
@@ -284,7 +284,7 @@ layers = ["routes", "service", "repository", "models"]
 exhaustive = true
 broken_contract_guidance = """\
 In evo_agents.hub.server.runs a route handler only passes the request's parts to a public function of the service, \
-which checks and decides; the repository reads and moves runs with SQLAlchemy Core on evo_agents.hub.tables; the \
+which checks and decides; the repository reads and moves runs with SQLAlchemy Core on evo_agents.hub.tables.core; the \
 models import none of them. Move the code that reaches up into the layer that needs it: a check into the service, a \
 query into the repository, a shape or a limit into the models. Other modules import the service and the models, never \
 the routes. A new module of the package goes into one of the four layers. See docs/structure.md, section Package \
@@ -340,11 +340,12 @@ id = "hub-opportunities-layers"
 name = "The opportunities of a project go from their routes to their service to their repository to their models, never back"
 type = "layers"
 containers = ["evo_agents.hub.server.opportunities"]
-layers = ["routes", "service", "repository", "models"]
+layers = ["routes | mcp", "service | deadlines", "repository", "models"]
 exhaustive = true
 broken_contract_guidance = """\
 In evo_agents.hub.server.opportunities a route handler only passes its Scope (evo_agents.hub.server.base.scope) and the \
-request's parts to a public function of the service, which checks and decides; the repository (OpportunityStore, a \
+request's parts to a public function of the service, which checks and decides, as the MCP tools (mcp) call it; the \
+job that tells owners of closing windows (deadlines) sits beside the service; the repository (OpportunityStore, a \
 RevisionedStore) reads and writes the tables; the models import none of them. Move the code that reaches up into \
 the layer that needs it: a check or a message into the service, a query into the repository, a shape or a limit into \
 the models. Other modules import the service and the models, never the routes. A new module of the package goes into \
@@ -1075,6 +1076,22 @@ repository, a shape into the models. Other modules import the service and the mo
 of the package goes into one of the four layers. See docs/structure.md, section Package boundaries."""
 
 [[tool.importlinter.contracts]]
+id = "hub-orgs-layers"
+name = "The org chart goes from its routes to its service to its repository to its models, never back"
+type = "layers"
+containers = ["evo_agents.hub.server.orgs"]
+layers = ["routes", "service", "repository", "models"]
+exhaustive = true
+broken_contract_guidance = """\
+In evo_agents.hub.server.orgs a route handler only passes the request's parts and the app's engine to a public \
+function of the service, which opens the transaction and applies the rules of evo_agents.hub.org: the writes of units, \
+seats and ceilings, and the seats that end. The repository reads the chart and takes its lock; the models (the \
+chart's views and the bodies of its writes) import none of them. Move the code that reaches up into the layer that \
+needs it: a check or a message into the service, a query into the repository, a shape into the models. Other modules \
+import the service, the repository and the models, never the routes. A new module of the package goes into one of the \
+four layers. See docs/structure.md, section Package boundaries."""
+
+[[tool.importlinter.contracts]]
 id = "hub-cron-layers"
 name = "The cron jobs of a project go from their routes to their service to their repository to their models, never back"
 type = "layers"
@@ -1399,8 +1416,8 @@ forbidden_modules = [
 broken_contract_guidance = """\
 The hub feature tasks (once the core plugin tasks) is one package that leans on the hub alone (its tables, the tables of srs and plans it links \
 to, its access rules, its server's dependencies). It imports no other core plugin, the plugin srs included, nor the \
-worker or the command line: it reads srs items through evo_agents.hub.tables.srs and finds them by code with \
-evo_agents.hub.tables_srs.code_key. Move what both need into evo_agents.hub. See docs/plugins.md, section Core \
+worker or the command line: it reads srs items through evo_agents.hub.tables.core.srs and finds them by code with \
+evo_agents.hub.tables.areas.srs.code_key. Move what both need into evo_agents.hub. See docs/plugins.md, section Core \
 plugins."""
 
 [[tool.importlinter.contracts]]
@@ -1418,7 +1435,7 @@ forbidden_modules = [
 broken_contract_guidance = """\
 The hub feature canvas (once the core plugin canvas) is one package that leans on the hub alone (its tables, its access rules, its server's \
 dependencies). It imports no other core plugin, the plugin srs included, nor the worker or the command line: what \
-it reads of srs it reads through evo_agents.hub.tables.srs. Move what both need into evo_agents.hub. See \
+it reads of srs it reads through evo_agents.hub.tables.core.srs. Move what both need into evo_agents.hub. See \
 docs/plugins.md, section Core plugins."""
 
 [[tool.importlinter.contracts]]

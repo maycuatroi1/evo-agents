@@ -9,10 +9,10 @@ from sqlalchemy import DateTime, exists, func, insert, literal, or_, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
 from evo_agents.hub.server.digests.models.today import AWAY, NOTICE, TITLE, TODAY
 from evo_agents.hub.server.push import repository as push_repository
-from evo_agents.hub.tables_push import DEFAULT_DIGEST_AT, OFF
+from evo_agents.hub.tables import core as tables
+from evo_agents.hub.tables.areas.push import DEFAULT_DIGEST_AT, OFF
 
 
 async def now(conn: AsyncConnection) -> datetime:

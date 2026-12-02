@@ -11,8 +11,9 @@ from typing import TYPE_CHECKING
 from procrastinate import JobContext
 from sqlalchemy import delete, func
 
-from evo_agents.hub import jobs, tables
+from evo_agents.hub import jobs
 from evo_agents.hub.blobs import STALE_AFTER, BlobStore
+from evo_agents.hub.tables import core as tables
 from evo_agents.hub.worker.job import Job, hub, hub_engine
 
 if TYPE_CHECKING:
@@ -98,7 +99,7 @@ class PruneRunEvents(Job):
     cron = "13 4 * * *"
 
     async def run(self, context: JobContext, timestamp: int | None = None) -> dict:
-        from evo_agents.hub.server.run_reaper import prune_run_events as prune
+        from evo_agents.hub.server.runs.service.reaper import prune_run_events as prune
 
         found = hub(context)
         return await prune(hub_engine(context), found.config.run_log_days, found.blobs)

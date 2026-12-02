@@ -1,7 +1,7 @@
 """Hub credentials and the check every /v1 request goes through.
 
 A machine token is ``evh_``, a web session ``evs_``, the token of one worker ``evw_`` and the token of one run that runs
-as its owner ``evr_`` (``evo_agents.hub.server.run_access``), each followed by 32 random bytes in base64url. Postgres
+as its owner ``evr_`` (``evo_agents.hub.server.runs.service.access``), each followed by 32 random bytes in base64url. Postgres
 keeps only the hex SHA-256 of any of them, in ``tokens`` with its kind; 32 random bytes need no key, while a pairing
 code, which is short, is kept as a ``keyed_digest`` under the session secret. The plaintext exists only in the response
 that issues it and on the holder's side. A token expires after TOKEN_TTL without use: using it pushes the expiry
@@ -42,17 +42,17 @@ worker daemon, where machine tokens and web sessions get 403: neither side can s
 check happens before the database is asked. Every request under WORKER_PREFIX, the public /v1/worker/join included,
 carries ``X-Evo-Worker-Protocol: 1`` (``evo_agents.hub.runs``); any other value, or none, gets 426 so an old daemon
 learns it must be upgraded. A worker's principal is never a hub admin, whoever owns the worker. Outside /v1, the
-hub's /mcp takes a worker token too, for the agent of one run its worker holds (``evo_agents.hub.server.mcp``): that
+hub's /mcp takes a worker token too, for the agent of one run its worker holds (``evo_agents.hub.server.mcp.core``): that
 principal carries a ``RunScope``, and ``evo_agents.hub.server.project_registry.service.access.project_access`` holds
 every read and write to it.
 
 A run's token arrives as ``Authorization: Bearer`` and is its owner, with the owner's grants on every project and hub
-admin when the owner is one, while its lease is out (``run_access``): the run is held by the worker it was leased to,
+admin when the owner is one, while its lease is out (``runs.service.access``): the run is held by the worker it was leased to,
 its owner lets it run as them and still holds writer on its project, and neither the token nor its worker is revoked;
 otherwise it gets the same 401 as any other credential. It never works under WORKER_PREFIX, is refused the paths of
-``run_access_rules`` with 403 and the reason, but those of the groups its owner's run reach opens, which the statement
+``runs.service.access_rules`` with 403 and the reason, but those of the groups its owner's run reach opens, which the statement
 that finds the token reads with it (``Principal.run_reach``), and every write made with it, refused or not, adds an
-audit row naming the run. While it is answered, ``run_access_rules.ACTING_RUN`` names the run, so no run starts from
+audit row naming the run. While it is answered, ``runs.service.access_rules.ACTING_RUN`` names the run, so no run starts from
 it unless its owner's run reach holds ``runs``; its principal acts for the run (``Principal.acts_for_run``) as the agent of a run on /mcp does, for the rules of
 the routes open to it; and a stream it opened looks again at each turn whether it is still live (``still_live``). The
 token of a KG run (``kg_run_access``, host ``kg-run:<run id>``) lives the same way without its run running as its
@@ -89,20 +89,21 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from starlette.responses import Response
 from starlette.websockets import WebSocketClose
 
-from evo_agents.hub import cache, tables
+from evo_agents.hub import cache
 from evo_agents.hub.access import ROLES, has_role
 from evo_agents.hub.db import engine_for
 from evo_agents.hub.runs import HELD_STATES, PROTOCOL_HEADER, PROTOCOL_VERSION
-from evo_agents.hub.server import run_access_rules
 from evo_agents.hub.server.errors import error_response
 from evo_agents.hub.server.kg.repository import run_access as kg_run_access
+from evo_agents.hub.server.runs.service import access_rules as run_access_rules
+from evo_agents.hub.tables import core as tables
 
 log = logging.getLogger(__name__)
 
 MACHINE = "machine"
 WEB = "web"
 WORKER = "worker"
-RUN = "run"  # the token of a run that runs as its owner (``run_access``)
+RUN = "run"  # the token of a run that runs as its owner (``runs.service.access``)
 APP = "app"  # an app session as it arrives, Bearer; kept and seen as a web session (``app_sessions``)
 PREFIXES = {MACHINE: "evh_", WEB: "evs_", WORKER: "evw_", RUN: "evr_", APP: "eva_"}
 STORED_KIND = {APP: WEB}  # the tokens.kind of a credential whose kind is not its own there
@@ -265,10 +266,10 @@ AUTHENTICATE = _authenticate()
 
 
 def _live_run_token(match):
-    """The live token of a run that ``match`` names, while its lease is out (``run_access``): the lease is not given
+    """The live token of a run that ``match`` names, while its lease is out (``runs.service.access``): the lease is not given
     back, the run is held by the worker it was leased to and its owner lets it run as them, or the token is a KG run's
     (``kg_run_access``, its host says so), the owner dispatched it and still holds writer on its project, and the worker
-    is not revoked; with the owner's run reach (``run_access_rules.REACH_GROUPS``), whether it is a KG run's and the
+    is not revoked; with the owner's run reach (``runs.service.access_rules.REACH_GROUPS``), whether it is a KG run's and the
     run's project."""
     tokens, users, cl, r, w, g, p = (
         tables.tokens,
@@ -434,7 +435,7 @@ class Principal:
     @property
     def acts_for_run(self) -> int | None:
         """The run whose agent makes the request: the run of a ``RunScope`` on /mcp, or the run of a run's token
-        (RUN, ``run_access``) on the REST API; None for a member's own credential. A rule of the form "the agent of a
+        (RUN, ``runs.service.access``) on the REST API; None for a member's own credential. A rule of the form "the agent of a
         run never does X" tests this, not ``scope``, which /mcp alone sets."""
         if self.scope is not None:
             return self.scope.run_id
@@ -638,7 +639,7 @@ class Authenticate:
     takes, a write made with the session cookie needs its CSRF header, and a request under WORKER_PREFIX needs the
     worker protocol header. The principal goes to ``request.state.principal``. A websocket under /v1 passes only to
     the routes of SELF_CHECKED_WEBSOCKETS, which check their own credential. A run's token is refused the paths of
-    ``run_access_rules``, and each write made with it is audited once answered."""
+    ``runs.service.access_rules``, and each write made with it is audited once answered."""
 
     def __init__(self, app):
         self.app = app

@@ -17,9 +17,10 @@ if not pg.DSN:
 
 from sqlalchemy import func, insert, select, update
 
-from evo_agents.hub import hub_events, runs, system_context, tables
+from evo_agents.hub import hub_events, runs, system_context
 from evo_agents.hub.server.runs.service import stuck
 from evo_agents.hub.server.systems.service import traces as system_traces
+from evo_agents.hub.tables import core as tables
 from tests.hub.live import sql
 from tests.hub.test_ops_batches import a_run, project_id, run_pass, system
 from tests.hub.test_runs import OWNER, client, hub  # noqa: F401 (fixtures)

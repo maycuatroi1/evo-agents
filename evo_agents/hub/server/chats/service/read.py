@@ -1,5 +1,5 @@
 """Group chat messages read whole (``evo_agents.hub.chats``): the tools chat_message and chat_thread of /mcp
-(``evo_agents.hub.server.mcp``; their schemas are ``mcp_tools.CHAT_TOOLS``) and POST
+(``evo_agents.hub.server.mcp.core``; their schemas are ``mcp_tools.CHAT_TOOLS``) and POST
 /v1/worker/runs/{id}/chat/read, behind ``evo-agents worker chat read``. The knowledge graph finds messages (kg_search
 with kinds ChatMessage lists their ids, chats, authors, times and threads, never their text); these read what they say.
 
@@ -28,7 +28,7 @@ CAP_CHARS it is cut, and kg_more gives the rest while the reader's audience (``k
 the grants its messages need.
 
 What a reading reveals is that audience too: the chat, and a grant on each project its messages' labels name up to the
-level named. For the agent of a run it is noted as what the run was shown (``run_audience``), in the transaction that
+level named. For the agent of a run it is noted as what the run was shown (``runs.repository.audience``), in the transaction that
 reads, so a memory the agent writes next carries it. On /mcp the text says it in its READ_META, as a kg_* result says
 its label, so that ``evo-agents hub mcp`` joins it into the label of the person's Claude Code session
 (``evo_agents.kg.sessions``) and a memory the session writes carries it too.
@@ -63,7 +63,7 @@ from evo_agents.hub.server.chats.service.prompts import run_clearers
 from evo_agents.hub.server.chats.service.runs import chat_run
 from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.project_registry.service.access import project_access
-from evo_agents.hub.server.run_audience import note
+from evo_agents.hub.server.runs.repository.audience import note
 from evo_agents.hub.server.security import MACHINE, Principal
 from evo_agents.schema.policy import DEFAULT_LEVELS
 

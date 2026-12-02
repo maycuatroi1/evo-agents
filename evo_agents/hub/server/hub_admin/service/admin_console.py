@@ -10,10 +10,11 @@ from datetime import datetime
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from evo_agents.hub.server import audit, run_access
+from evo_agents.hub.server import audit
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.hub_admin.models.admin_console import MAX_ID, AdminToken, AuditPage, AuditRow, TokenPage
 from evo_agents.hub.server.hub_admin.repository import admin_console as repository
+from evo_agents.hub.server.runs.service import access as run_access
 from evo_agents.hub.server.workers.repository.workers import lock_worker_of_token
 from evo_agents.hub.server.workers.service import workers
 

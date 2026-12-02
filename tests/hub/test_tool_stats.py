@@ -19,8 +19,9 @@ if not pg.DSN:
 from fastapi.testclient import TestClient
 from sqlalchemy import delete, func, select
 
-from evo_agents.hub import jobs, tables
+from evo_agents.hub import jobs
 from evo_agents.hub.server.app import create_app
+from evo_agents.hub.tables import core as tables
 from evo_agents.hub.worker import queue
 from tests.hub.live import bearer, sql
 from tests.hub.test_runs import (

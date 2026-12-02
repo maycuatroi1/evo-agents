@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from sqlalchemy import insert, select, update
 
-from evo_agents.hub import tables
+from evo_agents.hub.tables import core as tables
 from tests.hub.live import sql
 
 TOKEN_VAR = "CLAUDE_CODE_OAUTH_TOKEN"

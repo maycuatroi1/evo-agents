@@ -17,8 +17,9 @@ if not pg.DSN:
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import create_async_engine
 
-from evo_agents.hub import jobs, tables
+from evo_agents.hub import jobs
 from evo_agents.hub.server import audit
+from evo_agents.hub.tables import core as tables
 from tests.hub import live
 from tests.hub.live import sql
 from tests.hub.test_run_tables import add_run
@@ -38,7 +39,7 @@ from tests.hub.test_workers import (  # noqa: F401 - the fixtures of the worker 
 
 def reap(db) -> dict:
     """One pass of the job's work on ``db``, as the hub's worker runs it."""
-    from evo_agents.hub.server.run_reaper import reap_pool_nodes
+    from evo_agents.hub.server.runs.service.reaper import reap_pool_nodes
 
     async def go():
         engine = create_async_engine(db.dsn.replace("postgresql://", "postgresql+psycopg://", 1))

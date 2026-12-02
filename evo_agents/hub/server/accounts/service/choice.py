@@ -178,7 +178,7 @@ def _decide(
 
 
 async def _ended_event(conn: AsyncConnection, run: Run, env_var: str) -> None:
-    from evo_agents.hub.server.run_state import write_event  # it imports the routes that import this module
+    from evo_agents.hub.server.runs.service.state import write_event  # it imports the routes that import this module
 
     handle = getattr(run, "profile", None)
     text = f"every account of agent @{handle} for {env_var} has ended: the run gets none, and not its dispatcher's"
@@ -225,7 +225,9 @@ async def choose_accounts(
         context = (await _policy_of(conn, run, by_var[env_var][0], member), run.curator is not None and not owned)
         choice = _decide(env_var, by_var[env_var], states, kept.get(env_var), held, context)
         if choice.note is not None:
-            from evo_agents.hub.server.run_state import write_event  # it imports the routes that import this module
+            from evo_agents.hub.server.runs.service.state import (
+                write_event,  # it imports the routes that import this module
+            )
 
             await write_event(conn, run.id, {"text": choice.note, "env_var": env_var, "secret_id": _id(choice)})
         if choice.secret is None:

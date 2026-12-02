@@ -7,9 +7,9 @@ from collections.abc import Sequence
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
 from evo_agents.hub.server.outputs.repository.views import columns
 from evo_agents.hub.server.runs.service.task_dispatch import task_select
+from evo_agents.hub.tables import core as tables
 
 
 async def task_run(conn: AsyncConnection, project_id: int, plugin_id: int, run_id: int):

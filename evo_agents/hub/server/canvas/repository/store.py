@@ -9,10 +9,10 @@ from __future__ import annotations
 from sqlalchemy import func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
 from evo_agents.hub.server.canvas.models.content import Content
 from evo_agents.hub.server.canvas.models.rows import CanvasRow, ClaimRow, EvidenceRow, Provenance, RevRow
-from evo_agents.hub.tables_canvas import CELLS
+from evo_agents.hub.tables import core as tables
+from evo_agents.hub.tables.areas.canvas import CELLS
 
 # Canvases
 
