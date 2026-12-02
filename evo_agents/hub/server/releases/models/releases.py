@@ -31,6 +31,12 @@ class ReleaseScheduleWrite(StrictModel):
     tag_pattern: str | None = Field(None, pattern=releases.TAG_PATTERN.pattern, description="a prefix, then *")
     workflow: str | None = Field(None, pattern=releases.WORKFLOW.pattern, description="the workflow that publishes")
     paths: list[str] | None = Field(None, min_length=1, max_length=releases.MAX_PATHS, description="packaging paths")
+    check_command: str | None = Field(
+        None,
+        max_length=releases.MAX_CHECK_CHARS,
+        description=f"the release check its cut and fix runs run in their worktree, {releases.BASE_TAG_VARIABLE} "
+        "naming the base tag of the release; the empty text drops it",
+    )
 
     @field_validator("target_ref")
     @classmethod
@@ -48,6 +54,17 @@ class ReleaseScheduleWrite(StrictModel):
             raise ValueError(problem)
         return value
 
+    @field_validator("check_command")
+    @classmethod
+    def _check_command(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        value = value.strip()
+        problem = releases.check_problem(value)
+        if problem:
+            raise ValueError(problem)
+        return value
+
 
 class ReleaseSchedule(BaseModel):
     repo: str
@@ -58,6 +75,9 @@ class ReleaseSchedule(BaseModel):
     tag_pattern: str = Field(description="the release tags: a literal prefix, then *, before a version X.Y.Z")
     workflow: str = Field(description="the workflow that publishes a tag")
     paths: list[str] = Field(description="the packaging paths: a check opens a cycle when one of them changed")
+    check_command: str | None = Field(
+        description="the release check the cut and fix runs run before they commit; null for none"
+    )
     owner: str = Field(description="the admin who set the schedule last, whom its runs are dispatched as")
     updated_by: str
     created_at: datetime

@@ -12,7 +12,9 @@ schedule names a repo of the project on GitHub, a local time and an IANA time zo
 the ref whose commit a release would ship (DEFAULT_TARGET_REF, the tag nightly, which the deploy of the hub moves once
 main runs), the pattern of the release tags (a literal prefix then ``*``, DEFAULT_TAG_PATTERN), the workflow that
 publishes a tag (DEFAULT_WORKFLOW), the paths whose files make the package (DEFAULT_PATHS: an entry ending in ``/`` is
-a directory, any other one a file or a directory of that name). A cycle has no cost cap: its runs stop on their agent
+a directory, any other one a file or a directory of that name) and, when an admin sets one, the release check
+(``check_command``, at most MAX_CHECK_CHARS on one line): a command the cut and fix runs run in their worktree before
+they commit and write their result, with BASE_TAG_VARIABLE naming the base tag of the release. A cycle has no cost cap: its runs stop on their agent
 time (RUN_MINUTES) and the cycle on its stop causes (``release_ci.STOP_CAUSES``).
 
 Each minute the job looks at every schedule whose local time came in the last CATCH_UP_MINUTES (``due_day``) and that
@@ -60,6 +62,8 @@ MAX_ATTEMPTS = 1  # a release run the hub lost is not tried again: the cycle dec
 MAX_PATHS = 50
 MAX_PATH_CHARS = 200
 MAX_REF_CHARS = 200
+MAX_CHECK_CHARS = 500  # the release check of a schedule, one line
+BASE_TAG_VARIABLE = "RELEASE_BASE_TAG"  # the environment variable naming the base tag of the release to its check
 MAX_REASON_CHARS = 2000
 MAX_TITLE_CHARS = 200
 SHOWN_CHECKS = 10  # the latest checks a status lists
@@ -106,6 +110,13 @@ def ref_problem(ref: str) -> str | None:
     """Why ``ref`` cannot be a target ref (``nightly``, ``main``, ``refs/heads/main``), or None."""
     if not REF.match(ref) or ".." in ref or "//" in ref or ref.startswith("/") or ref.endswith(("/", ".lock", ".")):
         return f"{ref!r} is not a git ref name: letters, digits, . _ / -, no .., no // and no / at either end"
+    return None
+
+
+def check_problem(command: str) -> str | None:
+    """Why ``command`` cannot be the release check of a schedule, or None; the empty text drops the check."""
+    if len(command) > MAX_CHECK_CHARS or CONTROL.search(command):
+        return f"the release check is one line of at most {MAX_CHECK_CHARS} characters, with no control character"
     return None
 
 

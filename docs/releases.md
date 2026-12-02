@@ -58,6 +58,7 @@ resume and circuit breaker never touch it, and pausing the release never touches
 | `tag_pattern` | `v*` | the release tags: a literal prefix, then `*`; the newest is the highest `X.Y.Z` after the prefix, pre-releases ignored |
 | `workflow` | `release.yml` | the workflow file that tests and publishes a tag |
 | `paths` (`--path`) | `evo_agents/`, `plugins/`, `web/`, `.claude-plugin/`, `pyproject.toml`, `uv.lock` | the packaging paths, 1 to 50; an entry ending in `/` is a directory |
+| `check_command` (`--check`) | none | the release check: one line of at most 500 characters that the cut and fix runs run in their worktree before they commit (see [The run on the worker](#the-run-on-the-worker)); `--check ""` drops it |
 
 Only an admin of the project sets it, and the admin who set it last is its **owner**: the runs of its cycles are
 dispatched as that member, through `dispatched_via` `release`, and pinned to no worker. Any worker of the owner, or one
@@ -138,6 +139,13 @@ three faults to look for in the range's diff:
 A fix's prompt names the red tag, the next patch and what the hub read of the failure, and forbids deleting a test,
 skipping one other than with `pytest.importorskip` or a skip on one platform with its reason, and making an assert
 always true.
+
+When the schedule has a release check, both prompts add one step before the commit: run it from the worktree's root as
+`RELEASE_BASE_TAG=<base tag> <command>`, the variable naming the cycle's base tag (the newest release tag when the
+cycle opened, the same for its fix runs; empty for a release with no tag before it), fix what it reports, run it again
+until it passes, and commit what it changed or regenerated before writing `.evo-run/result.json`. The command decides
+how it uses the variable, for example `python scripts/check.py --base "$RELEASE_BASE_TAG"`. A schedule without a
+check keeps the prompts as above. `evo-agents hub release status` prints the check on its `pre-check` line.
 
 The agent commits on the run's branch and writes `version`, `decision` and `summary` in `.evo-run/result.json`. When it
 ends, the daemon commits what it left, pushes HEAD to `release/<version>`, never a default branch, never a tag and

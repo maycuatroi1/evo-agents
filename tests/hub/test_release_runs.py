@@ -303,6 +303,30 @@ def test_the_check_keeps_the_range_and_only_a_daemon_that_runs_release_runs_is_h
     ):
         assert said in prompt, said
     assert len(prompt.encode()) <= runs.MAX_PROMPT_BYTES
+    assert releases.BASE_TAG_VARIABLE not in prompt, "a schedule without a release check keeps the prompt"
+
+
+def test_the_release_check_of_the_schedule_reaches_the_cut_and_fix_prompts_with_the_base_tag(world):
+    command = 'python scripts/check.py --base "$RELEASE_BASE_TAG"'
+    set_schedule(world, repo=REPO, check_command=command)
+    assert fire(world, SIX) == {"opened": 1}
+    says_release(world)
+    prompt = claim(world.client, world.worker)["prompt"]
+    assert f"`RELEASE_BASE_TAG=v0.24.0 {command}`" in prompt
+    assert (
+        prompt.index("release check")
+        < prompt.index("4. Commit all of it")
+        < prompt.index("5. Write .evo-run/result.json")
+    )
+    common = {"project": PROJECT, "run_id": 9, "cycle_id": 3, "repo": REPO, "tag_prefix": "v"}
+    fix = partial(release_runs.fix_prompt, **common, red_tag="v0.25.0", start_commit=HEAD, base_tag="v0.24.0")
+    assert f"`RELEASE_BASE_TAG=v0.24.0 {command}`" in fix(check=command)
+    assert fix(check=None) == fix(), "no release check, no step of it"
+    assert releases.BASE_TAG_VARIABLE not in fix()
+    first = "\n".join(release_runs.check_lines(command, None))
+    assert f"`RELEASE_BASE_TAG='' {command}`" in first, "a release with no tag before it gets an empty base"
+    quoted = release_runs.check_lines("make check", "v0.24.0; echo hi")[1]
+    assert quoted == "   `RELEASE_BASE_TAG='v0.24.0; echo hi' make check`"
 
 
 def test_a_range_github_does_not_list_still_opens_the_cycle_and_the_prompt_says_to_read_git(world):

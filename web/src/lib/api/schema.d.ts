@@ -42331,6 +42331,11 @@ export interface components {
              */
             paths: string[];
             /**
+             * Check Command
+             * @description the release check the cut and fix runs run before they commit; null for none
+             */
+            check_command: string | null;
+            /**
              * Owner
              * @description the admin who set the schedule last, whom its runs are dispatched as
              */
@@ -42392,6 +42397,11 @@ export interface components {
              * @description packaging paths
              */
             paths?: string[] | null;
+            /**
+             * Check Command
+             * @description the release check its cut and fix runs run in their worktree, RELEASE_BASE_TAG naming the base tag of the release; the empty text drops it
+             */
+            check_command?: string | null;
         };
         /**
          * ReleaseSpec
