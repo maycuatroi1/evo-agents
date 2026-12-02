@@ -296,6 +296,9 @@ class Adapter(abc.ABC):
     # The variables of a model account the runtime authenticates with when a lease sets them, and whose refusal it
     # reports as ``Outcome.auth``; none: the worker's health keeps the machine's login of the runtime (``health``).
     lease_auth_vars: ClassVar[tuple[str, ...]] = ()
+    # The variables of a model account whose usage limit the runtime reports as ``Outcome.limit``: the worker reports
+    # the limit of the run's lease of one of them to the hub, which moves the run or has it wait (``runner.limits``).
+    limit_vars: ClassVar[tuple[str, ...]] = ()
     compacts_window: ClassVar[bool] = False  # its agent gets the worker's auto-compact window (``compact_window``)
     subscription_curator: ClassVar[bool] = False  # a run of the Curator on it uses the subscription login alone
     serves_over_port: ClassVar[bool] = False  # the daemon reaches its server over a port: no container of network none

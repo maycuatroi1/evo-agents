@@ -85,6 +85,7 @@ from evo_agents.worker.runtimes.common import (
     usage_update,
     with_peak,
 )
+from evo_agents.worker.runtimes.usage_limits import limit_of_api_error
 
 log = logging.getLogger("evo_agents.worker")
 
@@ -330,6 +331,7 @@ class OpencodeAdapter(QueueAdapter):
     interactive = True
     pack_kinds = ("skills", "mcp_servers", "instructions")
     pack_transports = packs.TRANSPORTS
+    limit_vars = ("ANTHROPIC_API_KEY", "OPENAI_API_KEY")  # a usage limit of its error is Outcome.limit
 
     @classmethod
     def models(cls) -> list[str] | None:
@@ -355,6 +357,7 @@ class OpencodeAdapter(QueueAdapter):
         self._idle = False
         self._tools: set[str] = set()
         self._error: str | None = None
+        self._limit: dict | None = None  # the usage limit its error names (``usage_limits.limit_of_api_error``)
         self._usage: dict = {}
         self._peak: int | None = None  # the largest context of a step: input, cache read and cache write
         self._first: dict | None = None  # the cache read and cache write of the first step (FIRST_REQUEST)
@@ -529,6 +532,7 @@ class OpencodeAdapter(QueueAdapter):
                 self.emit([raw(event)])
         elif kind == "session.error":
             self._error = error_text(props.get("error"))
+            self._limit = limit_of_api_error(props.get("error")) or self._limit
             self.emit([raw(event)])
         elif kind == "todo.updated":
             todos = [todo for todo in props.get("todos") or [] if isinstance(todo, dict)]
@@ -550,6 +554,7 @@ class OpencodeAdapter(QueueAdapter):
             self._user_messages.add(str(info["id"]))
         elif info.get("role") == "assistant" and info.get("error"):
             self._error = error_text(info["error"])
+            self._limit = limit_of_api_error(info["error"]) or self._limit
 
     def _part(self, part: dict) -> list[AgentEvent]:
         kind = part.get("type")
@@ -626,7 +631,7 @@ class OpencodeAdapter(QueueAdapter):
         if self.interrupted:
             return Outcome(False, "interrupted", usage, self._summary)
         if self._error:
-            return Outcome(False, cut(f"opencode: {self._error}"), usage, self._summary)
+            return Outcome(False, cut(f"opencode: {self._error}"), usage, self._summary, limit=self._limit)
         return Outcome(True, None, usage, self._summary)
 
     async def _take(self, text: str) -> None:

@@ -18,7 +18,14 @@ from evo_agents.hub.server.decisions.service.asks import store_decision
 from evo_agents.hub.server.decisions.service.resume import lock_run_of, resume_parked
 from evo_agents.hub.server.notifications.service.notifier import NOTIFIER
 from evo_agents.hub.server.run_state import write_event
-from evo_agents.hub.server.runs.models.run_waits import MAX_WAIT, OPTIONS, PAYLOAD_IN_MESSAGE, WaitAsk, WaitIn
+from evo_agents.hub.server.runs.models.run_waits import (
+    MAX_REASON_CHARS,
+    MAX_WAIT,
+    OPTIONS,
+    PAYLOAD_IN_MESSAGE,
+    WaitAsk,
+    WaitIn,
+)
 from evo_agents.hub.server.runs.repository import run_waits as repository
 from evo_agents.hub.server.runs.service.plan_runs import held_plan_run
 from evo_agents.hub.server.runs.service.views import lock_plan
@@ -118,6 +125,21 @@ async def wait(engine: AsyncEngine, github_app, user: Principal, run_id: int, bo
             wake["wake_on"] = {"kind": body.on, "contains": body.contains, "after": after}
         view = await store_decision(conn, run_id, row, _ask(row.name, wake_at, body), wake=wake)
     log.info("wait asked", extra={"run_id": run_id, "decision_id": view.id, "on": body.on})
+    return view
+
+
+async def hub_wait(conn: AsyncConnection, run_id: int, row, reason: str, wake_at: datetime) -> Decision:
+    """A wait the hub opens itself for run ``run_id``, whose row (``held_row``) the caller holds locked: one that wakes
+    at ``wake_at``, on no event, with ``reason`` as its question, as the agent's own wait would be
+    (``rate_limits``: a run whose account hit its usage limit waits for an account). A chat run's wait counts toward
+    the limits of its thread and its person (409 past them, as ``store_decision`` is past MAX_OPEN_DECISIONS)."""
+    if row.kind == "chat":
+        await _within_limits(conn, run_id, row)
+    body = WaitIn(reason=runs.clip(reason, MAX_REASON_CHARS), until=wake_at)
+    view = await store_decision(
+        conn, run_id, row, _ask(row.name, wake_at, body), wake={"wake_at": wake_at, "wake_on": None}
+    )
+    log.info("wait opened by the hub", extra={"run_id": run_id, "decision_id": view.id})
     return view
 
 

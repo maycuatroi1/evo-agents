@@ -262,6 +262,11 @@ DOCTOR_FRESH_SECONDS = 48 * 3600  # a worker is narrowed to a unit only with a r
 # `hub skills sync` would, without `hub login`
 SKILL_SYNC = "skill_sync"
 SKILL_SYNC_EVERY_SECONDS = 6 * 3600  # how often a pool node syncs the skills, besides when it starts
+# a daemon whose plan or chat run, when its account hits its usage limit and no other account is ready, waits for the
+# account instead of failing: the hub answers its rate-limit report with wait and a wait decision that wakes when an
+# account is ready, the agent's turn ends there, the run parks and resumes in the same session
+# (evo_agents.hub.server.runs.service.rate_limits); the hub answers stop to any other daemon, as before
+LIMIT_WAITS = "limit_waits"
 # what this package's daemon says it does besides its kinds of run (features of its heartbeat)
 WORKER_FEATURES = (
     SESSION_PER_STEP,
@@ -286,6 +291,7 @@ WORKER_FEATURES = (
     REATTACH,
     PROBE_CHANGE_ARMS,
     CONTEXT_REPOS,
+    LIMIT_WAITS,
 )
 HUB_FEATURES = WORKER_FEATURES  # the features a heartbeat may name that the hub keeps
 Runtime = Literal["claude-code", "opencode", "codex"]

@@ -85,6 +85,26 @@ async def kept(conn: AsyncConnection, run_id: int) -> dict[str, int]:
     return found
 
 
+async def left_cooling(conn: AsyncConnection, run_id: int) -> set[str]:
+    """The variables whose account run ``run_id`` keeps from the run it resumes alone (it took none of its own), not
+    picked by hand, and cooling now: a run that waited for an account (``runs.service.rate_limits``) takes the one
+    ready instead, as a new choice."""
+    ra, r, a = tables.run_accounts, tables.runs, tables.accounts
+    resumed = select(r.c.resume_of_run_id).where(r.c.id == run_id).scalar_subquery()
+    own = select(ra.c.env_var).where(ra.c.run_id == run_id)
+    rows = await conn.execute(
+        select(ra.c.env_var)
+        .join(a, a.c.secret_id == ra.c.secret_id)
+        .where(
+            ra.c.run_id == resumed,
+            ra.c.env_var.not_in(own),
+            ra.c.how.is_distinct_from("manual"),
+            a.c.cooldown_until > func.now(),
+        )
+    )
+    return set(rows.scalars())
+
+
 async def record(
     conn: AsyncConnection, run_id: int, env_var: str, choice: Choice, failovers: int | None = None
 ) -> None:
