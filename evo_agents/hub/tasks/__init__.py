@@ -1,1 +1,2 @@
-"""TODO: what the package evo_agents/hub/tasks holds."""
+"""Tasks outside the server: ``runs`` the task runs a plugin hands an agent type, and ``status`` the event
+``tasks.status``, which the features tasks and srs both emit."""

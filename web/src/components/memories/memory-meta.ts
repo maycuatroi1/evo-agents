@@ -2,7 +2,7 @@ import { BookMarked, FolderKanban, type LucideIcon, MessageSquareQuote, UserRoun
 
 /**
  * What the memories pages read out of a memory: its frontmatter, its type and its label. A memory is a whole
- * Claude Code memory file, frontmatter included (`evo_agents.hub.memory`).
+ * Claude Code memory file, frontmatter included (`evo_agents.hub.memory.core`).
  */
 
 export const MEMORY_TYPES = ["project", "reference", "user", "feedback"] as const;

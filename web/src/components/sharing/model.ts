@@ -2,7 +2,7 @@ import type { components } from "@/lib/api/schema";
 
 /**
  * Shares of a secret or an account as the Accounts and Secrets pages read and write them (docs/credentials.md, section
- * "Sharing"; the rules are `evo_agents.hub.credential_shares`): the form of a new share with its checks, the body
+ * "Sharing"; the rules are `evo_agents.hub.credentials.shares`): the form of a new share with its checks, the body
  * POST /v1/secrets/{name}/shares takes, and what about a live share is unusual enough to say.
  */
 type Schemas = components["schemas"];

@@ -3233,7 +3233,7 @@ that is no fast-forward is refused, and the run fails with `push_conflict`.
 ### Step runs that edit the same files
 
 Before a worker takes a queued step run, the hub compares the files that the other step runs of the same plan and repo
-(held by a worker) edited, read from their `tool_call` events as `hub/facets.py` reads them, with the paths the new
+(held by a worker) edited, read from their `tool_call` events as `hub/sessions/facets/core.py` reads them, with the paths the new
 step names in its `what` and `note` (a word with a file extension, or a directory written with a trailing slash). When
 one of them matches, no worker takes the run: it stays `queued` until those runs end, and its `overlap_wait`
 (`{run_ids, paths}`) says who it waits for. The run page and `evo-agents hub run show` show it as `waits for`. A step

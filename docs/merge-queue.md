@@ -385,7 +385,7 @@ says why: fix it, push, and ask again. Turning `merge_check` off while a check j
 
 A judge run runs the code installed on its worker, never the pull request's, so a plan run cannot fix a failure of
 the merge check's own machinery, and waking it with one only has it retry, park again or ask its owner. The hub reads
-these failures as its own (`hub/merge_infra.py`): three judge runs ended without a verdict (`no_verdict`), the last one
+these failures as its own (`hub/merge/infra.py`): three judge runs ended without a verdict (`no_verdict`), the last one
 failing before its agent ran (`judge_setup`), the Judge's agent ended without a verdict (`judge_silent`), every check
 that failed also fails on the base branch alone (`base_fails`; the worker runs each failed check again on origin's base
 branch and the Judge reads that the base fails it), and the security pass gave no result (`no_security`). They count

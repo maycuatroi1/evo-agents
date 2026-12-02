@@ -1,1 +1,2 @@
-"""TODO: what the package evo_agents/hub/srs holds."""
+"""The goals that aim at an SRS document: ``backlog`` the backlog of such a goal, and ``baseline`` the baseline the
+hub proposes of it."""

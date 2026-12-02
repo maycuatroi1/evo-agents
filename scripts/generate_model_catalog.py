@@ -1,4 +1,4 @@
-"""Regenerate evo_agents/hub/model/catalog.json from a tag of OmniRoute (MIT, github.com/cheaper-inference/OmniRoute).
+"""Regenerate evo_agents/hub/model/model_catalog.json from a tag of OmniRoute (MIT, github.com/cheaper-inference/OmniRoute).
 
     python scripts/generate_model_catalog.py v3.8.52
     python scripts/generate_model_catalog.py v3.8.52 --source /path/to/omniroute-checkout   # a checkout already there
@@ -29,7 +29,7 @@ REPO = "https://github.com/cheaper-inference/OmniRoute.git"
 ESBUILD = "esbuild@0.25.12"
 ZOD = "zod@3"
 HERE = Path(__file__).resolve().parent
-OUT = HERE.parent / "evo_agents" / "hub" / "model_catalog.json"
+OUT = HERE.parent / "evo_agents" / "hub" / "model" / "model_catalog.json"
 
 API_FORMATS = {"openai": "openai", "claude": "anthropic", "openai-responses": "openai-responses", "gemini": "gemini"}
 # executors that speak a protocol of their own or need more than a base URL and a key (cloud accounts, cookies)

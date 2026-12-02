@@ -1,7 +1,7 @@
 import type { Route } from "next";
 
 /**
- * What a piece of evidence of a finding or a proposal names, as the hub resolved it (evo_agents.hub.review), and the
+ * What a piece of evidence of a finding or a proposal names, as the hub resolved it (evo_agents.hub.curator.review), and the
  * forge's addresses of a repo's files; `evidenceView` of model.ts says where each piece leads.
  */
 

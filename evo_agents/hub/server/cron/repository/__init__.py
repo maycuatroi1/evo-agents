@@ -1,1 +1,1 @@
-"""TODO: what the package evo_agents/hub/server/cron/repository/core holds."""
+"""The rows of the cron jobs of a project: ``store`` a job and its fires, and ``core`` the queries beyond them."""
