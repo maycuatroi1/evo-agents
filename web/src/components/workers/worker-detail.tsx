@@ -164,6 +164,13 @@ function StatusNote({ worker, isOwner, admin }: { worker: Worker; isOwner: boole
         </Note>,
       );
     }
+    if (worker.quarantined_until) {
+      notes.push(
+        <Note key="quarantined" tone="warning" icon={ShieldOff} testId="worker-quarantined">
+          {t("quarantined", { lost: worker.lost_runs ?? 0, time: when(worker.quarantined_until) })}
+        </Note>,
+      );
+    }
     if (admin && !isOwner) {
       notes.push(
         <Note key="admin" tone="info" icon={ShieldAlert} testId="worker-as-admin">

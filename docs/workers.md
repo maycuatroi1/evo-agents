@@ -404,6 +404,7 @@ States, in the order a list sorts them; a machine in none is healthy, and one ma
 | `offline` | every worker offline (no heartbeat for 300 seconds) | after 15 minutes |
 | `no_runs_disk` | a worker's disk band is low: the hub gives it no run | yes |
 | `held_memory` | its daemon has held claims back for want of memory for 10 minutes | yes |
+| `quarantined` | a worker of it lost runs and claims no new run until its quarantine ends ([Quarantine](#quarantine)) | yes |
 | `not_ready` | a worker not drained is not ready (a pool node with a high doctor finding or an old report) | yes |
 | `disk_low_soon` | free disk under 1.5 times the reserve, not yet low | yes |
 | `cpu_saturated` | `pressure_pct` at 50 or more in every sample of the last 15 minutes | no |
@@ -435,8 +436,8 @@ also carries `headroom_gb`, and `engine_gb` and `engine_unused_gb` when the daem
 
 ### When a machine stops taking runs
 
-A machine stops taking runs when it is `no_runs_disk`, `offline` for more than 15 minutes, or `held_memory` (held back
-for 10 minutes or more): the states of `machines.STOPPED` once they are in `needs_you`. The job `hub.machine_notices`,
+A machine stops taking runs when it is `no_runs_disk`, `offline` for more than 15 minutes, `held_memory` (held back
+for 10 minutes or more) or `quarantined`: the states of `machines.STOPPED` once they are in `needs_you`. The job `hub.machine_notices`,
 every minute, reads the states of each machine and owner as `GET /v1/machines` does, without the samples, and tells
 the owner of the workers on a machine that just stopped with one notice `machine_stopped`, in the Inbox and pushed to
 their devices (`evo_agents/hub/server/workers/service/machine_notices.py`). A job and not the heartbeat opens a stop,
@@ -450,11 +451,69 @@ states and not `offline_long`: the row is deleted, and the machine's next stop i
 
 The notice carries ids and figures in `details`, and the web writes its words from them: `machine` (the key),
 `hostname`, `state`, `worker_ids`, `last_heartbeat_at`, and `free_gb` and `reserve_gb` (the lowest of its workers) for
-`no_runs_disk` or `room_mb` for `held_memory`. Its title and body are the English the hub's channels and push show,
+`no_runs_disk`, `room_mb` for `held_memory`, or `quarantined_until` (the latest end) and `lost_runs` for `quarantined`.
+Its title and body are the English the hub's channels and push show,
 and its link is the machine's page, `/workers/machines/{key}`. A member turns the kind off in the Inbox's settings
 (`runs.MUTABLE_NOTICE_KINDS`, `docs/notifications.md`): the stop still opens for them, with no notice, so turning it on
 again mid-stop sends nothing. The table starts empty: the first pass after the deploy tells the owners of the machines
 stopped at that time, except those already `offline_long`.
+
+### Logins a claim reads
+
+Each heartbeat carries the state of each runtime's login on the machine (`health.logins`: `ok`, `leased`,
+`unauthorized`, `missing` or `unknown`). A worker whose last heartbeat says a runtime's login is `unauthorized` or
+`missing` (`runs.BLOCKING_LOGINS`) claims no run that would run that runtime on the machine's own login, which would
+fail at its first model call. A run runs a runtime when it asks for it, or asks for `any` and gets it: the claim puts
+the runtimes whose login works first, so a run asking for `any` that its profile lets run on one of them goes there.
+
+A run still goes to that worker when the hub leases it an account of the runtime, as it then logs in with the account
+and not the machine's login:
+
+- it took one already (`run_accounts`: a resumed run, one that failed over);
+- it runs through the model gateway, on a runtime of the gateway;
+- it is a run of an agent whose account pool has an account of the runtime it can use now (an env account of one of
+  the runtime's variables, or a provider account for a runtime of the gateway);
+- it is a run of no agent and no Curator kind, and an env secret of one of the runtime's variables bound to its
+  project reaches the worker.
+
+A Curator run (review, judge and the other night kinds) takes the accounts its charter names, so it counts as running on
+the machine's login. A command run and a browser login run no model and are never held back. `unknown` never blocks:
+a daemon that cannot tell does not stop the queue. The variables of each runtime are `ops_queue.LEASE_VARS`.
+
+Each blocked runtime is one condition of the claim, keyed `logins:<runtime>`
+(`evo_agents/hub/server/runs/service/claim_logins.py`), read by the claim and by the reasons a queued run waits
+(`evo-agents hub run candidates`, the inbox's diagnosis) from the same `Claimer`, so both say the same. The reason
+names the runtime and the login state, and what to do: sign the runtime in again on the machine, or give the run an
+account of it.
+
+### Quarantine
+
+A worker that loses runs claims none for a while, so a machine that sleeps, drops off the network or kills its daemon
+does not take the queue's runs one after another. A loss is a run of the worker whose lease ran out: `lost`, or
+`failed` on its last attempt for that (`failure_cause` `lease_lost`). A worker that loses 2 runs within 60 minutes
+claims no new run for 30 minutes after the last of them. A loss counts for none when it was the hub's: at least two
+workers, and more than half of the workers that held runs then, lost runs within 10 minutes of it (a deploy of the hub,
+its network going down).
+
+The thresholds are constants next to the other run constants (`runs.QUARANTINE_LOSSES`,
+`QUARANTINE_WINDOW_SECONDS`, `QUARANTINE_SECONDS`, `HUB_LOSS_WINDOW_SECONDS`). Nothing stores a quarantine: the hub
+reads it off the runs table each time, from the newest 200 runs of a worker
+(`evo_agents/hub/server/workers/repository/quarantine.py`).
+
+- The claim stops at `quarantine`, before the queue is read, and the reasons a queued run waits say the worker lost
+  runs and when it takes runs again (a wait, not a block).
+- `GET /v1/workers`, `GET /v1/workers/{id}` and `evo-agents worker list` show `quarantined_until` (null when in none)
+  and `lost_runs`; the worker's page shows a note with the end time.
+- Its machine is `quarantined`, a state of `machines.STOPPED`, so the owner gets one notice `machine_stopped` a
+  quarantine ([When a machine stops taking runs](#when-a-machine-stops-taking-runs)).
+
+The next attempt of a run lost on a worker goes to any other worker, as before; the worker that lost it takes it only
+once it is steady ([Re-attach](#re-attach)), and not while it is in quarantine. An attempt pinned to that worker (the
+next turn of a chat session) moves off it when the worker is in quarantine, or lost the attempt before too, and another
+ready node of the agent's pool can take it: the session goes along with the pool. Otherwise its session is on that
+machine alone, and the attempt waits out the quarantine there. No dispatch loses three attempts on one worker in a row:
+the claim passes over a run whose two attempts before it were lost on the worker (`lost_twice_here`), and a pinned
+attempt that could go nowhere else fails on its second loss there instead of queueing a third.
 
 ## Run states
 

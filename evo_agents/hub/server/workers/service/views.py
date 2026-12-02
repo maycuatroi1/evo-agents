@@ -10,6 +10,7 @@ from evo_agents.hub.server import update_now
 from evo_agents.hub.server.browser.service import install as browser_install
 from evo_agents.hub.server.security import Principal
 from evo_agents.hub.server.workers.models.workers import Worker, WorkerCredential
+from evo_agents.hub.server.workers.repository import quarantine
 from evo_agents.hub.server.workers.repository import workers as store
 from evo_agents.hub.server.workers.repository.placement import Placement
 
@@ -39,8 +40,20 @@ def worker(row) -> Worker:
     return Worker(**fields, status=status)
 
 
+async def with_quarantines(conn: AsyncConnection, found: list[Worker]) -> list[Worker]:
+    """``found``, each live worker with its quarantine (``repository.quarantine``)."""
+    held = await quarantine.quarantines(conn, [w.id for w in found if w.revoked_at is None])
+    return [
+        w
+        if w.id not in held
+        else w.model_copy(update={"quarantined_until": held[w.id].until, "lost_runs": held[w.id].lost})
+        for w in found
+    ]
+
+
 async def workers(conn: AsyncConnection, *where) -> list[Worker]:
-    return [worker(row) for row in await store.rows(conn, *where)]
+    """The workers of ``where``, each with its quarantine."""
+    return await with_quarantines(conn, [worker(row) for row in await store.rows(conn, *where)])
 
 
 async def one_worker(conn: AsyncConnection, worker_id: int) -> Worker:

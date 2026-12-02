@@ -25,15 +25,17 @@ export function pluginFacts(details: Notification["details"]): PluginFacts {
 
 export type MachineFacts = {
   hostname: string | null;
-  state: "no_runs_disk" | "offline" | "held_memory" | null;
+  state: "no_runs_disk" | "offline" | "held_memory" | "quarantined" | null;
   workers: number;
   lastHeartbeatAt: string | null;
   freeGb: number | null;
   reserveGb: number | null;
   roomMb: number | null;
+  quarantinedUntil: string | null;
+  lostRuns: number | null;
 };
 
-const MACHINE_STATES = ["no_runs_disk", "offline", "held_memory"] as const;
+const MACHINE_STATES = ["no_runs_disk", "offline", "held_memory", "quarantined"] as const;
 
 /** The machine a `machine_stopped` notice names, why it takes no run and its figures, from `details`. */
 export function machineFacts(details: Notification["details"]): MachineFacts {
@@ -48,5 +50,7 @@ export function machineFacts(details: Notification["details"]): MachineFacts {
     freeGb: figure(details?.free_gb),
     reserveGb: figure(details?.reserve_gb),
     roomMb: figure(details?.room_mb),
+    quarantinedUntil: text(details?.quarantined_until),
+    lostRuns: figure(details?.lost_runs),
   };
 }

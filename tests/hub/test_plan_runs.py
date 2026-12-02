@@ -758,7 +758,8 @@ def test_a_lost_plan_run_is_tried_again_as_a_plan_run_and_the_last_attempt_gives
     expire(hub_db, second)
     assert recover(client)["lost"] == 1
     ((third,),) = sql(hub_db, select(runs_table.c.id).where(runs_table.c.parent_run_id == second))
-    assert claim(client, worker)["attempt"] == 3
+    assert claim(client, worker) is None, "it lost two runs, this one twice: another worker takes the third attempt"
+    assert claim(client, fleet_worker(client, hub["owner"], "mac-studio"))["attempt"] == 3
     expire(hub_db, third)
     assert recover(client) == {"lost": 0, "failed": 1, "cancelled": 0, "parked": 0}
     ((error,),) = of_run(hub_db, third, "error")

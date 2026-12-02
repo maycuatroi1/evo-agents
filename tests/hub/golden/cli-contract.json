@@ -30811,7 +30811,7 @@
     "openapi": "3.1.0",
     "info": {
       "title": "evo-agents hub",
-      "version": "0.77.6"
+      "version": "0.77.7"
     },
     "paths": {
       "/v1/health": {
@@ -153019,6 +153019,7 @@
                   "offline",
                   "no_runs_disk",
                   "held_memory",
+                  "quarantined",
                   "not_ready",
                   "disk_low_soon",
                   "cpu_saturated",
@@ -153252,6 +153253,7 @@
                   "offline",
                   "no_runs_disk",
                   "held_memory",
+                  "quarantined",
                   "not_ready",
                   "disk_low_soon",
                   "cpu_saturated",
@@ -153659,6 +153661,7 @@
                   "offline",
                   "no_runs_disk",
                   "held_memory",
+                  "quarantined",
                   "not_ready",
                   "disk_low_soon",
                   "cpu_saturated",
@@ -204593,6 +204596,25 @@
                 }
               ],
               "title": "Revoked At"
+            },
+            "quarantined_until": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Quarantined Until",
+              "description": "when the quarantine of a worker that lost runs ends (docs/workers.md, Quarantine): it claims no new run until then; null when it is in none"
+            },
+            "lost_runs": {
+              "type": "integer",
+              "title": "Lost Runs",
+              "description": "the runs it lost in the window that opened its quarantine; 0 when it is in none",
+              "default": 0
             }
           },
           "type": "object",

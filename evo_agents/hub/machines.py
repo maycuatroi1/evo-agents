@@ -8,8 +8,9 @@ and its hostname for a daemon that sends none (``key``). A machine exists only t
 Its states (``states``), in the order a list sorts them: offline_long, no heartbeat from any of its workers for
 OFFLINE_LONG; offline, every worker past ``runs.OFFLINE_AFTER_SECONDS``; no_runs_disk, a worker's disk band is low
 (``ops_events.disk_band``), so the hub gives it no run; held_memory, its daemon has held claims back for want of memory
-for HELD_MEMORY_AFTER; not_ready, a worker that claims is not ready (a node of a pool whose doctor report has a high
-finding or is old); disk_low_soon, free disk under LOW_SOON_FACTOR times the reserve; cpu_saturated, CPU pressure at
+for HELD_MEMORY_AFTER; quarantined, a worker of it lost runs and claims no new one until its quarantine ends
+(``WorkerFacts.quarantined_until``, docs/workers.md, Quarantine); not_ready, a worker that claims is not ready (a node
+of a pool whose doctor report has a high finding or is old); disk_low_soon, free disk under LOW_SOON_FACTOR times the reserve; cpu_saturated, CPU pressure at
 CPU_SATURATED_PCT or more for CPU_SATURATED_FOR, read from the machine's samples; draining, every worker drained;
 busy, a worker holds a run; never_connected, no worker of it has sent a heartbeat. A machine in none is healthy. An
 offline machine says nothing of its figures, which are as old as its last heartbeat. ``needs_you`` keeps the states a
@@ -19,8 +20,8 @@ Its heartbeat over the last HEARTBEAT_MINUTES (``heartbeat``) comes from the min
 sample had a heartbeat, one after the first sample without one missed it, one before the first was not recorded.
 
 A machine takes no run in the states of STOPPED. A stop opens when one of them is among its needs (``stop``: offline
-past OFFLINE_NEEDS_YOU_AFTER, held_memory after HELD_MEMORY_AFTER, no_runs_disk at once), which the notice
-machine_stopped tells its owner once, and goes on while any of them, or offline_long, is among its states
+past OFFLINE_NEEDS_YOU_AFTER, held_memory after HELD_MEMORY_AFTER, no_runs_disk and quarantined at once), which the
+notice machine_stopped tells its owner once, and goes on while any of them, or offline_long, is among its states
 (``stopping``); the next stop after it ends is told again.
 
 Pure functions on plain values; nothing here imports ``evo_agents.hub.server``.
@@ -42,6 +43,7 @@ STATES = (
     "offline",
     "no_runs_disk",
     "held_memory",
+    "quarantined",
     "not_ready",
     "disk_low_soon",
     "cpu_saturated",
@@ -49,8 +51,8 @@ STATES = (
     "busy",
     "never_connected",
 )
-STOPPED = ("offline", "no_runs_disk", "held_memory")  # the states in which a machine takes no run
-NEEDS_YOU = ("offline_long", "offline", "no_runs_disk", "held_memory", "not_ready", "disk_low_soon")
+STOPPED = ("offline", "no_runs_disk", "held_memory", "quarantined")  # the states in which a machine takes no run
+NEEDS_YOU = ("offline_long", "offline", "no_runs_disk", "held_memory", "quarantined", "not_ready", "disk_low_soon")
 OFFLINE_LONG = timedelta(days=7)
 OFFLINE_NEEDS_YOU_AFTER = timedelta(minutes=15)
 HELD_MEMORY_AFTER = timedelta(minutes=10)
@@ -118,6 +120,7 @@ class WorkerFacts:
     held_runs: int
     health: dict | None = None
     self_update: dict | None = None
+    quarantined_until: datetime | None = None
 
 
 @dataclass(frozen=True)
@@ -165,6 +168,8 @@ def _live_states(live: list[WorkerFacts], samples: Sequence[Sample], now: dateti
         found.append("no_runs_disk")
     if any(_held_long(w.health, now) for w in live):
         found.append("held_memory")
+    if any(w.quarantined_until is not None and w.quarantined_until > now for w in live):
+        found.append("quarantined")
     if any(not w.ready for w in live if not w.drained):
         found.append("not_ready")
     if "no_runs_disk" not in found and any(_low_soon(w.health) for w in live):

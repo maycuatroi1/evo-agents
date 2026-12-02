@@ -30754,7 +30754,7 @@ export interface components {
              * States
              * @description its states in the order of machines.STATES; none: healthy
              */
-            states: ("offline_long" | "offline" | "no_runs_disk" | "held_memory" | "not_ready" | "disk_low_soon" | "cpu_saturated" | "draining" | "busy" | "never_connected")[];
+            states: ("offline_long" | "offline" | "no_runs_disk" | "held_memory" | "quarantined" | "not_ready" | "disk_low_soon" | "cpu_saturated" | "draining" | "busy" | "never_connected")[];
             /**
              * Needs You
              * @description whether one of its states is one a person acts on
@@ -30826,7 +30826,7 @@ export interface components {
              * States
              * @description its states in the order of machines.STATES; none: healthy
              */
-            states: ("offline_long" | "offline" | "no_runs_disk" | "held_memory" | "not_ready" | "disk_low_soon" | "cpu_saturated" | "draining" | "busy" | "never_connected")[];
+            states: ("offline_long" | "offline" | "no_runs_disk" | "held_memory" | "quarantined" | "not_ready" | "disk_low_soon" | "cpu_saturated" | "draining" | "busy" | "never_connected")[];
             /**
              * Needs You
              * @description whether one of its states is one a person acts on
@@ -30997,7 +30997,7 @@ export interface components {
             /** Key */
             key: string;
             /** States */
-            states: ("offline_long" | "offline" | "no_runs_disk" | "held_memory" | "not_ready" | "disk_low_soon" | "cpu_saturated" | "draining" | "busy" | "never_connected")[];
+            states: ("offline_long" | "offline" | "no_runs_disk" | "held_memory" | "quarantined" | "not_ready" | "disk_low_soon" | "cpu_saturated" | "draining" | "busy" | "never_connected")[];
         };
         /** MachineNeedsYou */
         MachineNeedsYou: {
@@ -53134,6 +53134,17 @@ export interface components {
             drained_at: string | null;
             /** Revoked At */
             revoked_at: string | null;
+            /**
+             * Quarantined Until
+             * @description when the quarantine of a worker that lost runs ends (docs/workers.md, Quarantine): it claims no new run until then; null when it is in none
+             */
+            quarantined_until?: string | null;
+            /**
+             * Lost Runs
+             * @description the runs it lost in the window that opened its quarantine; 0 when it is in none
+             * @default 0
+             */
+            lost_runs: number;
         };
         /**
          * WorkerBrowserInstall

@@ -105,6 +105,21 @@ REATTACH_SECONDS = 600
 # that woke for a moment).
 STEADY_SECONDS = 120
 STEADY_GAP_SECONDS = 30
+# A worker that loses QUARANTINE_LOSSES runs within QUARANTINE_WINDOW_SECONDS (lease expired: the run lost, or failed
+# on its last attempt) claims no new run for QUARANTINE_SECONDS after the last of them
+# (``server.workers.repository.quarantine``). A loss is the hub's, not the worker's, when more than half of the
+# workers that held runs then lost runs within HUB_LOSS_WINDOW_SECONDS of it: a deploy of the hub, its network. The
+# quarantine is read off the runs table each time, from the newest QUARANTINE_SCAN_RUNS runs of a worker; nothing
+# stores it.
+QUARANTINE_LOSSES = 2
+QUARANTINE_WINDOW_SECONDS = 3600
+QUARANTINE_SECONDS = 1800
+HUB_LOSS_WINDOW_SECONDS = 600
+QUARANTINE_SCAN_RUNS = 200
+# The login states (``ops_events.LOGIN_STATES``) with which a worker does not claim a run that would run the runtime
+# on the machine's own login, the hub leasing the run no account of it (``claim_rules.logins_gate``); unknown does
+# not block.
+BLOCKING_LOGINS = ("unauthorized", "missing")
 # Why a run failed, as its worker says with the report of the state failed (failure_cause, an optional field of the
 # worker protocol version 1, which an older daemon leaves out); the hub keeps it with the run. These are the causes
 # this release's worker sends; the hub takes any name of FAILURE_CAUSE, so a newer worker's causes reach it too, and
