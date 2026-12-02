@@ -6,6 +6,8 @@ import { PASS_MARK } from "../create/flow";
 import type { AgentId } from "../design/agents";
 import { agentOfRole, stepNumber, type ThreadState } from "./timeline";
 import { deskOf } from "./desk-state";
+import { noticesFor } from "../knowledge/store";
+import type { Notice } from "../knowledge/lifecycle";
 
 // Home and the thread list read every campaign of the person's spaces as a thread: what waits for them, what the crew
 // is doing, and the latest versions. One query per table, whatever the number of campaigns.
@@ -76,7 +78,7 @@ export function threadOfRow(row: { id: string; title: string; space: string; spa
   };
 }
 
-export async function inboxOf(db: Db, login: string): Promise<{ threads: InboxThread[]; crew: CrewNow[]; recent: RecentArtifact[] }> {
+export async function inboxOf(db: Db, login: string): Promise<{ threads: InboxThread[]; crew: CrewNow[]; recent: RecentArtifact[]; expiring: Notice[] }> {
   const rows = await db
     .select({
       id: campaigns.id,
@@ -132,5 +134,11 @@ export async function inboxOf(db: Db, login: string): Promise<{ threads: InboxTh
     version: v.version,
     excerpt: (v.body ?? "").slice(0, 140),
   }));
-  return { threads: list, crew: crew.slice(0, 6), recent };
+  // Knowledge and asset usage rights of the person's spaces that run out within 30 days.
+  const mine = await db
+    .select({ id: spaceMembers.spaceId })
+    .from(spaceMembers)
+    .innerJoin(members, and(eq(members.id, spaceMembers.memberId), eq(members.hubLogin, login)));
+  const expiring = (await noticesFor(db, mine.map((m) => m.id))).slice(0, 20);
+  return { threads: list, crew: crew.slice(0, 6), recent, expiring };
 }

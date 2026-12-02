@@ -6,6 +6,7 @@ import { assets } from "@/db/schema";
 import { loadAsset } from "@/lib/dam/asset";
 import { bucket } from "@/lib/dam/bucket";
 import { MAX_PARTS, completeUpload } from "@/lib/dam/s3";
+import { extractAssetText } from "@/lib/docs/store";
 import { guardUploadOwner } from "@/lib/guard";
 import { currentSession } from "@/lib/session";
 
@@ -26,5 +27,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   if (!parsed.success) return NextResponse.json({ error: "bad request" }, { status: 400 });
   await completeUpload(bucket(), asset.objectKey, asset.uploadId, parsed.data.parts);
   await d.update(assets).set({ status: "ready", uploadId: null }).where(eq(assets.id, asset.id));
-  return NextResponse.json({ ok: true });
+  // A document's text is read now, kept with the asset; the upload is done whether or not its text could be read.
+  const text = await extractAssetText(d, bucket(), asset.id).catch(() => null);
+  return NextResponse.json({ ok: true, text: text ? { status: text.status, length: text.text.length, cut: text.cut } : null });
 }

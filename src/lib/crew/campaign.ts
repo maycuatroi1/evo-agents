@@ -16,6 +16,7 @@ import type { CrewPreset } from "./roles";
 import { HUB_CONNECTOR } from "../budgets/model";
 import { pgBudgetGate, recordHubRun } from "../budgets/store";
 import { emitInto } from "../connectors/jobs";
+import { promptKnowledgeOf } from "../knowledge/store";
 import { CrewRuntime, initialCrewInternal, initialCrewState, type CampaignFacts, type CrewBudget, type CrewDeps, type CrewInternal, type CrewState } from "./runtime";
 
 // The crew runtime of one campaign, wired to the app: its thread on Postgres, the campaign's facts from the
@@ -87,6 +88,7 @@ export function campaignFacts(db: Db, campaign: Campaign, hub: HubCall): Campaig
       return loadBrain(db, space!);
     },
     gates: async () => (await reviewOf(db, campaign, hub, { inspect: true })).gates,
+    knowledge: () => promptKnowledgeOf(db, campaign.spaceId),
   };
 }
 

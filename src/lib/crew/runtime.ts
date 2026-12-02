@@ -126,6 +126,15 @@ export interface CampaignFacts {
   brain(): Promise<{ banned: BannedTerm[]; standards: Standard[] }>;
   /** The seven approval gates as they stand. */
   gates(): Promise<GateResult[]>;
+  /** The space's approved knowledge the prompts carry (brain layers and documents inside their window), and what was
+   * left out with why. Optional: without it the prompts carry the brief alone. */
+  knowledge?(): Promise<CrewKnowledge>;
+}
+
+export interface CrewKnowledge {
+  text: string;
+  included: { kind: string; id: string; title: string }[];
+  excluded: { kind: string; id: string; title: string; why: string }[];
 }
 
 export interface CrewDeps {
@@ -523,7 +532,7 @@ export class CrewRuntime {
 
   // ---- dispatching ----------------------------------------------------------------------------------------------
 
-  private prompt(s: CrewState, t: TaskState, brief: string, notes: CrewNote[]): string {
+  private prompt(s: CrewState, t: TaskState, brief: string, notes: CrewNote[], knowledge = ""): string {
     const done = t.dependsOn.map((k) => s.tasks[k]).filter((d): d is TaskState => Boolean(d?.output));
     return fitPrompt((scale) => {
       const n = (chars: number) => Math.max(200, Math.floor(chars * scale));
@@ -533,6 +542,7 @@ export class CrewRuntime {
         t.format ? `Format: ${t.format}.` : "",
         t.instructions ? `## How to answer\n${t.instructions}` : "",
         `## Brief\n${clip(brief, n(8000))}`,
+        knowledge ? `## Brand knowledge (approved)\n${clip(knowledge, n(6000))}` : "",
         earlier.length ? `## What the crew did before\n${earlier.join("\n\n")}` : "",
         notes.length ? `## Messages from the team\n${notes.map((x) => `- ${x.from}: ${clip(x.text, n(2000))}`).join("\n")}` : "",
       ]
@@ -546,9 +556,15 @@ export class CrewRuntime {
     const cur = await this.d.store.read();
     const t = cur.state.tasks[key]!;
     const member = this.member(t.role);
-    const [brief, brain] = await Promise.all([this.d.facts.brief(), this.d.facts.brain()]);
+    const [brief, brain, knowledge] = await Promise.all([
+      this.d.facts.brief(),
+      this.d.facts.brain(),
+      // Knowledge that cannot be read leaves the prompt with the brief alone; it never stops the task.
+      this.d.facts.knowledge ? this.d.facts.knowledge().catch((): CrewKnowledge => ({ text: "", included: [], excluded: [] })) : Promise.resolve(null),
+    ]);
     const notes = notesFor(cur.state, t.role);
-    const text = this.prompt(cur.state, t, brief, notes);
+    // The knowledge goes in the prompt, so it passes the brain check and the DLP inspection below with the rest.
+    const text = this.prompt(cur.state, t, brief, notes, knowledge?.text ?? "");
     const check = checkBrain(text, brain);
     const runId = cur.state.crew.runId;
     type Sent = { task_id: string | number; run_id: number; attempt?: number; state?: string };
@@ -578,6 +594,16 @@ export class CrewRuntime {
       const task = s.tasks[key]!;
       const events: Emitted[] = [];
       const after = nothing();
+      if (knowledge) {
+        events.push(
+          ...this.tool(
+            i,
+            "knowledge",
+            { task: key },
+            { included: knowledge.included.map((k) => `${k.kind}:${k.title}`), excluded: knowledge.excluded.map((k) => `${k.kind}:${k.title} (${k.why})`) },
+          ),
+        );
+      }
       events.push(
         ...this.tool(i, "brain_check", { task: key, of: "prompt", chars: text.length }, brainResult(check)),
         ...this.tool(

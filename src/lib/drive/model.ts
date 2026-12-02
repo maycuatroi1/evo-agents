@@ -148,12 +148,17 @@ export interface ImportPlan {
   unchanged: number;
   /** Too large or past the pass limit, with why. */
   skipped: { item: SourceItem; reason: string }[];
+  /** Copied before and no longer in the source: marked removed here, never deleted. Only from a complete listing. */
+  removed: string[];
 }
 
-/** What one pass copies. A file removed from the source stays here as it was copied: an import never deletes. */
-export function planImport(listed: readonly SourceItem[], known: readonly Known[], limit = MAX_IMPORT_FILES): ImportPlan {
+/** What one pass copies. A file removed from the source stays here as it was copied: an import never deletes. It is
+ * listed in `removed`, to be marked so and left out of the agents' prompts, only when `complete` says the listing
+ * held every file of the source: a listing cut at its limit says nothing of the files past it. */
+export function planImport(listed: readonly SourceItem[], known: readonly Known[], limit = MAX_IMPORT_FILES, complete = false): ImportPlan {
   const tags = new Map(known.map((k) => [k.externalId, k.externalTag]));
-  const plan: ImportPlan = { add: [], update: [], unchanged: 0, skipped: [] };
+  const seen = new Set(listed.map((i) => i.id));
+  const plan: ImportPlan = { add: [], update: [], unchanged: 0, skipped: [], removed: complete ? known.map((k) => k.externalId).filter((id) => !seen.has(id)) : [] };
   for (const item of listed) {
     const had = tags.has(item.id);
     if (had && tags.get(item.id) === item.tag) {

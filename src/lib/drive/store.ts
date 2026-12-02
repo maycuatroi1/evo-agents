@@ -1,10 +1,12 @@
 import { randomUUID } from "node:crypto";
-import { and, asc, desc, eq, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 import type { Db } from "@/db/client";
-import { assets, campaigns, driveFiles, driveFileVersions, driveFolders, driveImports, members } from "@/db/schema";
+import { assets, campaigns, driveFiles, driveFileVersions, driveFolders, driveImports, members, spaces } from "@/db/schema";
 import type { Http } from "../connectors/adapters/types";
 import type { Vault } from "../connectors/vault";
 import { objectKey, putStream, type Bucket } from "../dam/s3";
+import { madeAssetFields } from "../assets/store";
+import { extractAssetText } from "../docs/store";
 import { MAX_IMPORT_FILE, MAX_IMPORT_FILES, planImport, type DriveProvider, type DriveScope } from "./model";
 import { SignInError, sourceFor, type Source } from "./sources";
 
@@ -178,7 +180,8 @@ export async function addFile(
   return db.transaction(async (tx) => {
     const [file] = await tx
       .insert(driveFiles)
-      .values({ spaceId: f.spaceId, folderId: folder.id, name: f.name ?? asset.name, source: asset.origin === "generated" ? "generated" : "upload", createdBy: f.memberId })
+      // A new file is a draft: the agents read it once the Creative Director approves it.
+      .values({ spaceId: f.spaceId, folderId: folder.id, name: f.name ?? asset.name, source: asset.origin === "generated" ? "generated" : "upload", status: "draft", createdBy: f.memberId })
       .returning({ id: driveFiles.id });
     await tx.insert(driveFileVersions).values({ fileId: file!.id, version: 1, assetId: asset.id, note: f.note ?? null, createdBy: f.memberId });
     return { id: file!.id };
@@ -203,7 +206,8 @@ async function pushVersion(
     await tx.insert(driveFileVersions).values({ fileId: file.id, version, assetId: f.assetId, note: f.note, restoredFrom: f.restoredFrom, createdBy: f.memberId });
     await tx
       .update(driveFiles)
-      .set({ currentVersion: version, updatedAt: new Date(), ...(f.externalTag !== undefined ? { externalTag: f.externalTag } : {}) })
+      // A new version is a draft; the agents keep reading the approved one until it is approved.
+      .set({ currentVersion: version, status: "draft", updatedAt: new Date(), ...(f.externalTag !== undefined ? { externalTag: f.externalTag } : {}) })
       .where(eq(driveFiles.id, file.id));
     return { version };
   });
@@ -301,6 +305,8 @@ export interface ImportRun {
   added: number;
   updated: number;
   unchanged: number;
+  /** Files gone from the source this pass: marked removed, kept here. */
+  removed: number;
   skipped: { path: string; reason: string }[];
   failed: { path: string; reason: string }[];
   status: ImportRow["status"];
@@ -338,7 +344,7 @@ export async function runImport(db: Db, deps: ImportDeps, spaceId: string, impor
 async function runClaimed(db: Db, deps: ImportDeps, imp: typeof driveImports.$inferSelect, spaceId: string, memberId: string): Promise<ImportRun> {
   const [folder] = await db.select({ id: driveFolders.id }).from(driveFolders).where(eq(driveFolders.importId, imp.id));
   const now = deps.now ?? (() => new Date());
-  const run: ImportRun = { added: 0, updated: 0, unchanged: 0, skipped: [], failed: [], status: "connected", error: null };
+  const run: ImportRun = { added: 0, updated: 0, unchanged: 0, removed: 0, skipped: [], failed: [], status: "connected", error: null };
   const end = async () => {
     const [{ n } = { n: 0 }] = await db.select({ n: sql<number>`count(*)::int` }).from(driveFiles).where(eq(driveFiles.importId, imp.id));
     await db.update(driveImports).set({ status: run.status, lastError: run.error, lastSyncAt: now(), items: n }).where(eq(driveImports.id, imp.id));
@@ -364,13 +370,29 @@ async function runClaimed(db: Db, deps: ImportDeps, imp: typeof driveImports.$in
   }
   const source = (deps.source ?? ((s, c) => sourceFor(s, c, deps.http ?? fetch)))(imp.scope, credential);
   try {
-    const listed = await source.list(MAX_IMPORT_FILES * 10);
+    const max = MAX_IMPORT_FILES * 10;
+    const listed = await source.list(max);
     const known = await db
-      .select({ id: driveFiles.id, externalId: driveFiles.externalId, externalTag: driveFiles.externalTag })
+      .select({ id: driveFiles.id, externalId: driveFiles.externalId, externalTag: driveFiles.externalTag, removedAt: driveFiles.removedAt })
       .from(driveFiles)
       .where(and(eq(driveFiles.importId, imp.id), isNotNull(driveFiles.externalId)));
-    const plan = planImport(listed, known.map((k) => ({ externalId: k.externalId!, externalTag: k.externalTag })));
+    const plan = planImport(
+      listed,
+      known.map((k) => ({ externalId: k.externalId!, externalTag: k.externalTag })),
+      MAX_IMPORT_FILES,
+      listed.length < max,
+    );
     run.unchanged = plan.unchanged;
+    // A file deleted at its source is marked removed: it stays here, and leaves the agents' prompts. One back in the
+    // source is no longer removed.
+    const gone = known.filter((k) => plan.removed.includes(k.externalId!) && !k.removedAt).map((k) => k.id);
+    if (gone.length) await db.update(driveFiles).set({ removedAt: now(), updatedAt: now() }).where(inArray(driveFiles.id, gone));
+    run.removed = gone.length;
+    const listedIds = new Set(listed.map((i) => i.id));
+    const back = known.filter((k) => k.removedAt && listedIds.has(k.externalId!)).map((k) => k.id);
+    if (back.length) await db.update(driveFiles).set({ removedAt: null, updatedAt: now() }).where(inArray(driveFiles.id, back));
+    // A file copied in gets the space's default usage rights, when it has some.
+    const [space] = await db.select({ rights: spaces.defaultRights }).from(spaces).where(eq(spaces.id, spaceId));
     run.skipped = plan.skipped.map((s) => ({ path: s.item.path, reason: s.reason }));
     const fileOf = new Map(known.map((k) => [k.externalId!, k.id]));
     for (const item of [...plan.add, ...plan.update]) {
@@ -386,11 +408,12 @@ async function runClaimed(db: Db, deps: ImportDeps, imp: typeof driveImports.$in
           contentType: got.contentType,
           status: "uploading",
           createdBy: memberId,
-          origin: "import",
-          provenance: { source: { provider: imp.provider, path: item.path } },
+          ...madeAssetFields("import", space?.rights ?? null, { source: { provider: imp.provider, path: item.path } }),
         });
         const size = await putStream(deps.bucket(), key, got.contentType, got.body, MAX_IMPORT_FILE);
         await db.update(assets).set({ status: "ready", size }).where(eq(assets.id, assetId));
+        // The text of a document, for the space's knowledge; a file whose text cannot be read is still copied.
+        await extractAssetText(db, deps.bucket(), assetId).catch(() => undefined);
         const fileId = fileOf.get(item.id);
         if (fileId) {
           const out = await pushVersion(db, { spaceId, fileId, assetId, memberId, note: "changed in the source", restoredFrom: null, allowReadOnly: true, externalTag: item.tag });
@@ -400,7 +423,7 @@ async function runClaimed(db: Db, deps: ImportDeps, imp: typeof driveImports.$in
           await db.transaction(async (tx) => {
             const [file] = await tx
               .insert(driveFiles)
-              .values({ spaceId, folderId: folder.id, name: item.name, source: imp.provider, importId: imp.id, externalId: item.id, externalTag: item.tag, externalPath: item.path, readOnly: true, createdBy: memberId })
+              .values({ spaceId, folderId: folder.id, name: item.name, source: imp.provider, importId: imp.id, externalId: item.id, externalTag: item.tag, externalPath: item.path, readOnly: true, status: "draft", createdBy: memberId })
               .returning({ id: driveFiles.id });
             await tx.insert(driveFileVersions).values({ fileId: file!.id, version: 1, assetId, note: null, createdBy: memberId });
           });

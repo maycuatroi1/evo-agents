@@ -120,6 +120,13 @@
       "when": 1795780272705,
       "tag": "0016_skills",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796231702956,
+      "tag": "0017_knowledge_lifecycle",
+      "breakpoints": true
     }
   ]
 }

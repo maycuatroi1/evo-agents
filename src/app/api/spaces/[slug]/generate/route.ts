@@ -10,6 +10,7 @@ import { serviceDeps } from "@/lib/connectors/jobs";
 import { DATA_LEVELS, highestLevel, SPACE_LEVEL, slotById } from "@/lib/connectors/registry";
 import { governedCall } from "@/lib/connectors/service";
 import { refuseWithout } from "@/lib/access/guard";
+import { CHANNELS } from "@/lib/assets/rights";
 
 const Body = z.object({
   slot: z.string().min(1).max(60),
@@ -21,6 +22,9 @@ const Body = z.object({
   durationS: z.number().int().min(1).max(60).optional(),
   voice: z.string().min(1).max(80).optional(),
   imageUrl: z.string().url().startsWith("https://").max(2000).optional(),
+  /** Where the result goes out: an input asset whose usage rights do not cover it refuses the call. */
+  channel: z.enum(CHANNELS).optional(),
+  region: z.string().trim().toLowerCase().min(2).max(60).optional(),
 });
 
 // An agent's media call through its route: DLP inspection, the gate, the primary or its fallback, the result as an
@@ -32,7 +36,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ slug: string }
   if (refused) return refused;
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "bad request" }, { status: 400 });
-  const { slot, prompt, level, campaign, ...request } = parsed.data;
+  const { slot, prompt, level, campaign, channel, region, ...request } = parsed.data;
   const s = slotById(slot);
   if (!s || s.capability === "language") return NextResponse.json({ error: "a language task runs on the hub" }, { status: 400 });
   const d = db();
@@ -51,6 +55,8 @@ export async function POST(req: Request, ctx: { params: Promise<{ slug: string }
       prompt,
       level: highestLevel(level ?? SPACE_LEVEL, SPACE_LEVEL),
       request,
+      channel: channel ?? null,
+      region: region ?? null,
       login: guard.session.login,
       memberId,
     });

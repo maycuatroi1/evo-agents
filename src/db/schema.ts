@@ -19,7 +19,10 @@ import type { Applied, CuratorStep, CycleStatus, Pattern, Proposal, ReadStats, R
 import type { DlpCheck } from "../lib/review/dlp-check";
 import type { Approval } from "../lib/connectors/governance";
 import type { RouteTarget } from "../lib/connectors/registry";
-import type { AssetOrigin, Provenance } from "../lib/assets/rights";
+import type { AssetOrigin, Provenance, Rights, UnlicensedPolicy } from "../lib/assets/rights";
+import type { TextStatus } from "../lib/docs/extract";
+import type { KnowledgeStatus } from "../lib/knowledge/lifecycle";
+import type { Brain } from "../lib/brain/document";
 import type { DriveProvider, DriveScope } from "../lib/drive/model";
 import type { AtLimit, BudgetLevel, Period } from "../lib/budgets/model";
 import type { ComplianceResult } from "../lib/skills/compliance";
@@ -78,6 +81,10 @@ export const spaces = pgTable("spaces", {
   hubChatId: integer("hub_chat_id"),
   /** When the space's typed documents were last written to the enterprise graph. */
   graphSyncedAt: timestamp("graph_synced_at", { withTimezone: true }),
+  /** What a call does with an asset whose rights are not set: warn lets it through and flags it, block refuses it. */
+  unlicensedPolicy: text("unlicensed_policy").$type<UnlicensedPolicy>().notNull().default("warn"),
+  /** The rights a file copied from a company drive gets; null: none, someone fills them in the catalog. */
+  defaultRights: jsonb("default_rights").$type<Rights | null>(),
   createdAt: createdAt(),
 });
 
@@ -118,8 +125,61 @@ export const knowledgeLayers = pgTable(
     layer: integer("layer").notNull(),
     title: text("title").notNull(),
     body: text("body").notNull(),
+    // The lifecycle (src/lib/knowledge/lifecycle.ts): a layer here is the approved one; an edit waits in brain_drafts.
+    status: text("status").$type<KnowledgeStatus>().notNull().default("approved"),
+    validFrom: timestamp("valid_from", { withTimezone: true }),
+    validUntil: timestamp("valid_until", { withTimezone: true }),
+    reviewedBy: uuid("reviewed_by").references(() => members.id),
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
   },
   (t) => [uniqueIndex("knowledge_layers_space_layer").on(t.spaceId, t.layer)],
+);
+
+/** The brain's edit waiting for the Creative Director: one per space, made by an edit here or a pull from the hub. The
+ * live tables keep the approved brain, which is all the agents read and all a sync pushes. */
+export const brainDrafts = pgTable("brain_drafts", {
+  spaceId: uuid("space_id")
+    .primaryKey()
+    .references(() => spaces.id, { onDelete: "cascade" }),
+  brain: jsonb("brain").$type<Brain>().notNull(),
+  /** The hash of the approved brain the draft was made from. */
+  base: text("base").notNull(),
+  status: text("status").$type<"draft" | "in_review">().notNull().default("draft"),
+  source: text("source").$type<"workspace" | "hub">().notNull().default("workspace"),
+  /** The hub version a pulled draft came from, recorded as synced when it is approved. */
+  hubVersion: integer("hub_version"),
+  validFrom: timestamp("valid_from", { withTimezone: true }),
+  validUntil: timestamp("valid_until", { withTimezone: true }),
+  createdBy: uuid("created_by").references(() => members.id),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** A document attached to the space's knowledge: its text extracted from an asset or a Drive file. The agents read
+ * it only when approved and inside its window; an edit is a new draft that supersedes the approved one when approved. */
+export const knowledgeDocs = pgTable(
+  "knowledge_docs",
+  {
+    id: id(),
+    spaceId: uuid("space_id").notNull().references(() => spaces.id, { onDelete: "cascade" }),
+    assetId: uuid("asset_id").references(() => assets.id, { onDelete: "set null" }),
+    driveFileId: uuid("drive_file_id").references(() => driveFiles.id, { onDelete: "set null" }),
+    title: text("title").notNull(),
+    text: text("text").notNull().default(""),
+    textStatus: text("text_status").$type<TextStatus>().notNull().default("ok"),
+    status: text("status").$type<KnowledgeStatus>().notNull().default("approved"),
+    validFrom: timestamp("valid_from", { withTimezone: true }),
+    validUntil: timestamp("valid_until", { withTimezone: true }),
+    reviewedBy: uuid("reviewed_by").references(() => members.id),
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+    /** The approved document this draft replaces when approved. */
+    supersedes: uuid("supersedes"),
+    /** When its source was deleted: it leaves the prompt. */
+    removedAt: timestamp("removed_at", { withTimezone: true }),
+    createdBy: uuid("created_by").references(() => members.id),
+    createdAt: createdAt(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("knowledge_docs_space").on(t.spaceId, t.status)],
 );
 
 export const bannedTerms = pgTable(
@@ -158,6 +218,12 @@ export const popPrompts = pgTable(
     promptDetail: text("prompt_detail").notNull(),
     reuseCount: integer("reuse_count").notNull().default(0),
     note: text("note"),
+    // A new version is a draft the Creative Director approves before it is used; the rows before this were approved.
+    status: text("status").$type<KnowledgeStatus>().notNull().default("approved"),
+    validFrom: timestamp("valid_from", { withTimezone: true }),
+    validUntil: timestamp("valid_until", { withTimezone: true }),
+    reviewedBy: uuid("reviewed_by").references(() => members.id),
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
     createdBy: uuid("created_by").references(() => members.id),
     createdAt: createdAt(),
   },
@@ -220,6 +286,10 @@ export const assets = pgTable(
     rightsSetAt: timestamp("rights_set_at", { withTimezone: true }),
     /** How a generated or imported asset was made: the flow, node, model and redacted prompt, or the source drive. */
     provenance: jsonb("provenance").$type<Provenance | null>(),
+    /** The text of a document (PDF, DOCX, TXT, MD), extracted on upload or import (src/lib/docs/extract.ts). */
+    text: text("text"),
+    textStatus: text("text_status").$type<TextStatus>(),
+    textExtractedAt: timestamp("text_extracted_at", { withTimezone: true }),
   },
   (t) => [index("assets_space").on(t.spaceId)],
 );
@@ -809,6 +879,15 @@ export const driveFiles = pgTable(
     externalPath: text("external_path"),
     readOnly: boolean("read_only").notNull().default(false),
     currentVersion: integer("current_version").notNull().default(1),
+    // The lifecycle: a new version is a draft; the agents read the approved version, and none once the file was
+    // deleted at its source.
+    approvedVersion: integer("approved_version"),
+    status: text("status").$type<KnowledgeStatus>().notNull().default("approved"),
+    validFrom: timestamp("valid_from", { withTimezone: true }),
+    validUntil: timestamp("valid_until", { withTimezone: true }),
+    reviewedBy: uuid("reviewed_by").references(() => members.id),
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+    removedAt: timestamp("removed_at", { withTimezone: true }),
     createdBy: uuid("created_by").references(() => members.id),
     createdAt: createdAt(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),

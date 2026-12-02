@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/db/client";
-import { BrainChanged, loadBrain, recordSync, saveBrain } from "@/lib/brain/store";
+import { BrainChanged, loadBrain, recordSync } from "@/lib/brain/store";
+import { memberIdOf } from "@/lib/connectors/http-api";
+import { saveBrainDraft } from "@/lib/knowledge/store";
 import { brainHash } from "@/lib/brain/document";
 import { syncBrain } from "@/lib/brain/sync";
 import { guardSpaceRow } from "@/lib/guard";
@@ -10,9 +12,10 @@ import { hubAs } from "@/lib/hub-as";
 
 const Body = z.object({ prefer: z.enum(["hub", "workspace"]).optional() });
 
-// Two-way sync of the brain with the hub's knowledge graph. A pull rewrites the space's brain from the hub; a
-// conflict changes nothing until the admin names the side that wins. A pull writes only over the brain the sync read:
-// one changed meanwhile (a Curator approval, an admin's save) is kept and the sync answers 409.
+// Two-way sync of the brain with the hub's knowledge graph. A push sends the approved brain only: the live tables hold
+// nothing else, an edit waits in its draft. A pull does not change the live brain: it becomes a draft in review, which
+// the Creative Director approves before the agents read it, and the sync is recorded then. A conflict changes nothing
+// until the admin names the side that wins; a pull made from a brain that changed meanwhile answers 409.
 export async function POST(req: Request, ctx: { params: Promise<{ slug: string }> }) {
   const guard = await guardSpaceRow(req, (await ctx.params).slug, "creative_director");
   if (!guard.ok) return guard.response;
@@ -33,7 +36,13 @@ export async function POST(req: Request, ctx: { params: Promise<{ slug: string }
     );
     if (out.action === "conflict") return NextResponse.json(out, { status: 409 });
     if (out.action === "unavailable") return NextResponse.json(out, { status: 503 });
-    if (out.action === "pull") await saveBrain(d, space.id, { ...out.brain, name: space.name }, brainHash(local));
+    if (out.action === "pull") {
+      const pulled = { ...out.brain, name: space.name };
+      if (brainHash(pulled) !== brainHash(local)) {
+        await saveBrainDraft(d, space, pulled, brainHash(local), { memberId: await memberIdOf(d, session.login), source: "hub", hubVersion: out.version });
+        return NextResponse.json({ action: "pull", version: out.version, review: true });
+      }
+    }
     await recordSync(d, space.id, out.hash, out.version);
     return NextResponse.json({ action: out.action, version: out.version });
   } catch (e) {

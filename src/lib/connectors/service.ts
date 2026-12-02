@@ -30,7 +30,7 @@ export interface CallRecord {
   excerpt: string | null;
   costUsd: number;
   durationMs: number | null;
-  reason: Refusal | "dlp_block" | "locked_asset" | "rights_expired" | null;
+  reason: Refusal | "dlp_block" | "locked_asset" | "rights_expired" | "rights_not_allowed" | null;
   message: string | null;
   fallbackFrom: string | null;
   assetIds: string[];
@@ -88,8 +88,9 @@ export interface ServiceDeps {
   emit(campaignId: string, events: AGUIEvent[]): Promise<void>;
   /** The assets the space's active brand locks keep: none of them leaves in a call. */
   lockedAssets?(spaceId: string): Promise<LockedAsset[]>;
-  /** The input assets whose usage rights ran out: none of them enters a flow. */
-  unusableAssets?(spaceId: string, ids: string[]): Promise<{ id: string; name: string; reason: string }[]>;
+  /** The input assets the call may not use: their rights ran out, do not cover the call's channel or region, or are
+   * not set where the space blocks unlicensed assets. None of them enters a flow. */
+  unusableAssets?(spaceId: string, ids: string[], use?: { channel?: string | null; region?: string | null }): Promise<{ id: string; name: string; reason: string; code?: string }[]>;
   /** The budgets every live call asks first, the connector's and the route's caps among them as two of their levels;
    * without it the gate holds those two caps alone. */
   budgets?: BudgetGate;
@@ -109,6 +110,9 @@ export interface CallInput {
   request?: Omit<GenerateRequest, "model" | "prompt" | "webhookUrl">;
   /** The space's assets the call takes as inputs: a locked one refuses the call. */
   inputAssetIds?: string[];
+  /** Where what the call makes goes out: an input asset whose rights do not cover the channel or region refuses it. */
+  channel?: string | null;
+  region?: string | null;
   /** The Flow canvas's flow and node the call runs for, kept in the provenance of what it makes. */
   origin?: { flow?: { id: string; name: string } | null; node?: { id: string; label: string } | null };
   login: string;
@@ -245,13 +249,15 @@ export async function governedCall(deps: ServiceDeps, input: CallInput): Promise
     return { status: "refused", inspection: null, skipped: [], callId, message };
   }
 
-  // 0b. Usage rights: an input asset whose rights ran out enters no flow.
+  // 0b. Usage rights: an input asset whose rights ran out, or do not cover the call's channel or region, enters no flow.
   const inputs = [...(input.inputAssetIds ?? []), assetIdInKey(input.request?.imageUrl)].filter((id): id is string => !!id);
-  const unusable = deps.unusableAssets && inputs.length ? await deps.unusableAssets(input.spaceId, inputs) : [];
+  const use = input.channel || input.region ? { channel: input.channel ?? null, region: input.region ?? null } : undefined;
+  const unusable = deps.unusableAssets && inputs.length ? await (use ? deps.unusableAssets(input.spaceId, inputs, use) : deps.unusableAssets(input.spaceId, inputs)) : [];
   if (unusable.length) {
     const message = unusable.map((u) => u.reason).join("; ");
+    const reason = unusable.every((u) => !u.code || u.code === "rights_expired") ? "rights_expired" : "rights_not_allowed";
     const callId = firstTarget
-      ? await store.record({ ...base(firstTarget), status: "refused", mode: null, costUsd: 0, durationMs: null, reason: "rights_expired", message, fallbackFrom: null, assetIds: [] })
+      ? await store.record({ ...base(firstTarget), status: "refused", mode: null, costUsd: 0, durationMs: null, reason, message, fallbackFrom: null, assetIds: [] })
       : null;
     return { status: "refused", inspection: null, skipped: [], callId, message };
   }
