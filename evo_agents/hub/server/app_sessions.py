@@ -32,19 +32,17 @@ from evo_agents.hub.config import HubConfig
 from evo_agents.hub.server.autonomy.service import guards as route_autonomy
 from evo_agents.hub.server.credentials.models.sealing import Sealer
 from evo_agents.hub.server.errors import ErrorBody
-from evo_agents.hub.server.identity.models.app_sessions import APP_NAME as APP_NAME
-from evo_agents.hub.server.identity.models.app_sessions import HANDLE as HANDLE
-from evo_agents.hub.server.identity.models.app_sessions import HOST_PREFIX as HOST_PREFIX
+from evo_agents.hub.server.identity.models.app_sessions import (
+    APP_NAME,
+    AppSessionRequest,
+    AuthApp,
+    AuthAppCreate,
+    AuthAppCreated,
+)
 from evo_agents.hub.server.identity.models.app_sessions import REFUSED as REFUSED
-from evo_agents.hub.server.identity.models.app_sessions import SECRET_BYTES as SECRET_BYTES
-from evo_agents.hub.server.identity.models.app_sessions import SECRET_PREFIX as SECRET_PREFIX
 from evo_agents.hub.server.identity.models.app_sessions import SIGNATURE_HEADER as SIGNATURE_HEADER
 from evo_agents.hub.server.identity.models.app_sessions import TIMESTAMP_HEADER as TIMESTAMP_HEADER
 from evo_agents.hub.server.identity.models.app_sessions import WINDOW as WINDOW
-from evo_agents.hub.server.identity.models.app_sessions import AppSessionRequest as AppSessionRequest
-from evo_agents.hub.server.identity.models.app_sessions import AuthApp as AuthApp
-from evo_agents.hub.server.identity.models.app_sessions import AuthAppCreate as AuthAppCreate
-from evo_agents.hub.server.identity.models.app_sessions import AuthAppCreated as AuthAppCreated
 from evo_agents.hub.server.identity.models.auth import NO_STORE, SignedIn
 from evo_agents.hub.server.identity.service import app_sessions as service
 from evo_agents.hub.server.identity.service.app_sessions import signature as signature

@@ -13,7 +13,7 @@ import logging
 from fastapi import Request
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub.kg.build.build import queue_if_configured
+from evo_agents.hub.kg.build.queue import queue_if_configured
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.plugin_api.models.access import Acting
 from evo_agents.hub.server.plugin_api.models.tasks import FEATURE, PERMISSION, PluginTask, PluginTaskIn

@@ -22,6 +22,7 @@ import pytest
 
 from evo_agents.hub import diff_signs, judge, proofs, verify_words
 from evo_agents.hub.access import ProjectRules
+from evo_agents.hub.judges import judge_runtime
 
 REPO = "evo-agents"
 PROTECTED = ["curator.yaml", ".github/workflows/**", "evo-agents:evo_agents/hub/credentials.py"]
@@ -431,21 +432,21 @@ def test_judge_runs_codex_only_when_the_policy_clears_codex_for_the_projects_lab
 
     builder = {"runtime": "claude-code", "model": None}
     both = {"claude-code", "codex"}
-    assert judge.judge_runtime({"runtime": "claude-code"}, builder, codex_allowed=True, worker_runtimes=both)[:2] == (
+    assert judge_runtime({"runtime": "claude-code"}, builder, codex_allowed=True, worker_runtimes=both)[:2] == (
         "codex",
         None,
     )
     asked = {"runtime": "codex", "model": "gpt-5-codex"}
-    assert judge.judge_runtime(asked, builder, codex_allowed=True, worker_runtimes=both)[:2] == ("codex", "gpt-5-codex")
-    runtime, model, why = judge.judge_runtime(asked, builder, codex_allowed=False, worker_runtimes=both)
+    assert judge_runtime(asked, builder, codex_allowed=True, worker_runtimes=both)[:2] == ("codex", "gpt-5-codex")
+    runtime, model, why = judge_runtime(asked, builder, codex_allowed=False, worker_runtimes=both)
     assert (runtime, model) == ("claude-code", "sonnet") and "declares no sink for Codex" in why
-    no_codex = judge.judge_runtime(asked, builder, codex_allowed=True, worker_runtimes={"claude-code"})
+    no_codex = judge_runtime(asked, builder, codex_allowed=True, worker_runtimes={"claude-code"})
     assert no_codex[:2] == ("claude-code", "sonnet") and "has no Codex" in no_codex[2]
 
 
 def test_judge_on_claude_code_never_takes_the_builders_model():
     sonnet_builder = {"runtime": "claude-code", "model": "sonnet"}
-    found = judge.judge_runtime(
+    found = judge_runtime(
         {"runtime": "claude-code", "model": "sonnet"},
         sonnet_builder,
         codex_allowed=False,
@@ -453,17 +454,17 @@ def test_judge_on_claude_code_never_takes_the_builders_model():
     )
     assert found[:2] == ("claude-code", "opus")
     opus_builder = {"runtime": "claude-code", "model": "claude-opus-5-5"}
-    assert judge.judge_runtime(
+    assert judge_runtime(
         {"runtime": "claude-code"}, opus_builder, codex_allowed=False, worker_runtimes={"claude-code"}
     )[:2] == ("claude-code", "sonnet")
-    chosen = judge.judge_runtime(
+    chosen = judge_runtime(
         {"runtime": "claude-code", "model": "haiku"}, opus_builder, codex_allowed=False, worker_runtimes={"claude-code"}
     )
     assert chosen[:2] == ("claude-code", "haiku")
     codex_builder = {"runtime": "codex", "model": None}
-    assert judge.judge_runtime(
-        {"runtime": "codex"}, codex_builder, codex_allowed=False, worker_runtimes={"claude-code"}
-    )[:2] == ("claude-code", None)
+    assert judge_runtime({"runtime": "codex"}, codex_builder, codex_allowed=False, worker_runtimes={"claude-code"})[
+        :2
+    ] == ("claude-code", None)
 
 
 # The verdict

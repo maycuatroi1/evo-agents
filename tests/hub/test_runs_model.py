@@ -20,6 +20,7 @@ import pytest
 
 from evo_agents.harness import load_schema, load_yaml
 from evo_agents.hub import run_prompts, runs
+from evo_agents.hub.autonomy_card import DECISION_CATEGORIES, DECISION_CATEGORY_TEXT, PROMPTED_DECISION_CATEGORIES
 from evo_agents.hub.plans import step_key
 from evo_agents.hub.run_prompts import OUTPUTS_RULE, build_plan_prompt, build_prompt
 from evo_agents.hub.runs import (
@@ -339,7 +340,7 @@ def test_the_protocol_constants_the_plan_fixes():
 
 
 def test_decisions_and_notices_the_plan_names():
-    assert runs.DECISION_CATEGORIES == (
+    assert DECISION_CATEGORIES == (
         "deploy",
         "delete_data",
         "live_migration",
@@ -351,8 +352,8 @@ def test_decisions_and_notices_the_plan_names():
         "credential",
         "access",
     )
-    assert set(runs.DECISION_CATEGORY_TEXT) == set(runs.DECISION_CATEGORIES)
-    assert all(text and "\n" not in text for text in runs.DECISION_CATEGORY_TEXT.values())
+    assert set(DECISION_CATEGORY_TEXT) == set(DECISION_CATEGORIES)
+    assert all(text and "\n" not in text for text in DECISION_CATEGORY_TEXT.values())
     assert runs.WORKER_NOTICE_KINDS == ("push_default_branch", "merge_default_branch", "plan_finished", "run_failed")
     assert runs.NOTICE_KINDS == (
         *runs.WORKER_NOTICE_KINDS,
@@ -728,8 +729,8 @@ def test_the_plan_run_prompt_holds_the_rules_the_repos_and_the_open_steps(plan):
         "- 10 [pending] Release (repo evo-agents; after 1, 42)",
     ):
         assert text in prompt, text
-    for category in runs.PROMPTED_DECISION_CATEGORIES:
-        assert f"\n  - {category}: {runs.DECISION_CATEGORY_TEXT[category]}\n" in prompt, category
+    for category in PROMPTED_DECISION_CATEGORIES:
+        assert f"\n  - {category}: {DECISION_CATEGORY_TEXT[category]}\n" in prompt, category
     assert "\n  - deploy:" not in prompt, "merging, deploying and releasing are the agent's"
     for done in (1, 11):
         assert f"\n- {done} [" not in prompt

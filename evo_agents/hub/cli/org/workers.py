@@ -17,9 +17,9 @@ import sys
 from collections.abc import Callable
 
 from evo_agents.clikit import Arg, Group, Result, Text
+from evo_agents.clikit.json_output import returns_array, returns_object
 from evo_agents.hub.cli.base import HubCommand, HubContext
 from evo_agents.hub.cli.org.resources import OrgChart
-from evo_agents.hub.contract import returns_array, returns_object
 
 EXIT_UNKNOWN = 1  # as a 404 of the hub exits
 WORKER_SHARE_KEYS = ("id", "worker", "owner", "shared", "units", "doctor_at", "doctor_high", "doctor_medium")

@@ -74,20 +74,7 @@ from evo_agents.hub.kg.build import asked as kg_asked
 from evo_agents.hub.kg.build import entity_maps as kg_entity_maps
 from evo_agents.hub.kg.build import entity_relay as kg_entity_relay
 from evo_agents.hub.kg.build.passes import ROW_PASSES, Kept, Passed, after_build
-from evo_agents.hub.kg.build.queue import (  # noqa: F401 (where its callers import them, as before)
-    HALTED_NOTICE,
-    JOB_STATUS,
-    ORPHANED,
-    REPLACED,
-    STOPPED,
-    QueueBusy,
-    no_graph_reason,
-    procrastinate_jobs,
-    project_id_query,
-    queue_build,
-    queue_if_configured,
-    recover_stalled,
-)
+from evo_agents.hub.kg.build.queue import HALTED_NOTICE, STOPPED, QueueBusy, project_id_query, queue_build
 from evo_agents.hub.kg.protocol import ONTOLOGY_FILE, blob_refs
 from evo_agents.hub.kg.sources import plugins as kg_sources
 from evo_agents.hub.kg.sources import uploads as kg_upload_sources

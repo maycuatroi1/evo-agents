@@ -31,7 +31,7 @@ from evo_agents.hub import runs
 from evo_agents.hub.access import ProjectRules
 from evo_agents.hub.config import HubConfig
 from evo_agents.hub.jobs import JobQueue
-from evo_agents.hub.kg.build.build import queue_if_configured
+from evo_agents.hub.kg.build.queue import queue_if_configured
 from evo_agents.hub.kg.serve import snapshots as kg_snapshots
 from evo_agents.hub.kg.serve.graph import GraphUnavailable
 from evo_agents.hub.kg.serve.web import GraphProblem, WebSession, read

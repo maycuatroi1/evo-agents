@@ -47,7 +47,8 @@ from evo_agents.hub.blobs import (
     new_upload_id,
     upload_key,
 )
-from evo_agents.hub.config import S3_INTERNAL_ENDPOINT, S3_VARIABLES, ConfigError, HubConfig, load_config
+from evo_agents.hub.config import S3_INTERNAL_ENDPOINT, ConfigError, HubConfig, load_config
+from evo_agents.hub.config_sections import S3_VARIABLES
 from evo_agents.hub.db import make_engine, open_pool
 from evo_agents.hub.log import JsonFormatter, scrub
 from evo_agents.hub.migrate import head_revision, migrate

@@ -26,7 +26,7 @@
                                 result.json)
 ```
 
-Every file is replaced atomically (``evo_agents.hub.client.write_atomic``), so a crash leaves the old file or the new
+Every file is replaced atomically (``evo_agents.infra.files.write_atomic``), so a crash leaves the old file or the new
 one. Standard library only.
 """
 
@@ -42,7 +42,7 @@ from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 
-from evo_agents.hub.client import write_atomic
+from evo_agents.infra.files import write_atomic
 from evo_agents.worker.memory_room import MEMORY_FLOOR_MB, MEMORY_STALL_MAX
 
 DIR_MODE = 0o700

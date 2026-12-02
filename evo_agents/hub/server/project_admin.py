@@ -38,16 +38,13 @@ from evo_agents.hub.server.invites import InviteCreated
 from evo_agents.hub.server.market.models.install import MarketInstalled
 from evo_agents.hub.server.market.service.install import Installing, install_github
 from evo_agents.hub.server.plugins.models.store import Plugin, PluginName
-from evo_agents.hub.server.project_registry.models.project_admin import OWNER as OWNER
 from evo_agents.hub.server.project_registry.models.project_admin import (
     ProjectAdminView,
     ProjectInstallIn,
     ProjectInviteIn,
     SelfManagedIn,
 )
-from evo_agents.hub.server.project_registry.models.project_admin import ProjectGrant as ProjectGrant
 from evo_agents.hub.server.project_registry.service import project_admin as service
-from evo_agents.hub.server.project_registry.service.project_admin import view_of as view_of
 from evo_agents.hub.server.security import AdminUser, CurrentUser, admin
 
 REFUSALS = {code: {"model": ErrorBody} for code in (403, 404, 409, 422, 502, 503)}

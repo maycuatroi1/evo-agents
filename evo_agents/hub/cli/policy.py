@@ -27,8 +27,8 @@ from typing import ClassVar
 import yaml
 
 from evo_agents.clikit import Arg, Group, Result, Table, Text, UsageError
+from evo_agents.clikit.json_output import returns_array, returns_object
 from evo_agents.hub.cli.base import PROJECT, HubCommand, HubContext, ProjectResource, when
-from evo_agents.hub.contract import returns_array, returns_object
 
 MAX_FILE_BYTES = 64 * 1024
 SHOWN_KEYS = 3  # changed keys a row of history names before "+N more"

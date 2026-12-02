@@ -24,8 +24,9 @@ from pathlib import Path
 
 from evo_agents.harness import MANIFEST, SKILL_REGISTRY
 from evo_agents.hub.api import paths
-from evo_agents.hub.client import Hub, HubError, write_atomic
+from evo_agents.hub.client import Hub, HubError
 from evo_agents.hub.registration import place
+from evo_agents.infra.files import write_atomic
 
 DEFAULT_MODE = 0o644
 UNCHANGED_KEYS = ("registered_at",)  # a cluster is unchanged when it differs in these only

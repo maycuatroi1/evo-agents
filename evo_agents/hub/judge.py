@@ -55,7 +55,6 @@ from evo_agents.hub import proofs
 from evo_agents.hub.credentials import GITHUB_HOST, normalize_origin
 from evo_agents.hub.diff_signs import SIGN_KINDS
 from evo_agents.hub.judges import codex_cleared as codex_cleared  # their home before evo_agents.hub.judges
-from evo_agents.hub.judges import judge_runtime as judge_runtime
 from evo_agents.hub.runs import MAX_PROMPT_BYTES, RESULT_DIR, clip
 from evo_agents.hub.verify_words import programs as programs  # its home before evo_agents.hub.verify_words
 from evo_agents.hub.verify_words import shell_problem

@@ -42,7 +42,8 @@ from evo_agents.hub.blobs import (
     new_upload_id,
     upload_key,
 )
-from evo_agents.hub.config import S3_VARIABLES, ConfigError, load_blob_store
+from evo_agents.hub.config import ConfigError, load_blob_store
+from evo_agents.hub.config_sections import S3_VARIABLES
 
 DEFAULT_PARALLEL = 8
 MAX_PARALLEL = 64

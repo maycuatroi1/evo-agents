@@ -14,7 +14,7 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub.kg.build.build import queue_if_configured
+from evo_agents.hub.kg.build.queue import queue_if_configured
 from evo_agents.hub.plugin_calls import enabled_in
 from evo_agents.hub.server.plugins.service.configs import stored_stacks
 from evo_agents.hub.server.projects import ProjectAccess, project_access

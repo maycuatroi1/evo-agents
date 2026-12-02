@@ -9,6 +9,7 @@ import logging
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from evo_agents.hub import autonomy_card, autonomy_levels, credential_requests, ops_events, runs
+from evo_agents.hub.autonomy_card import DECISION_CATEGORIES
 from evo_agents.hub.autonomy_levels import AUTO
 from evo_agents.hub.plans import PlanProblem, step_index, step_key
 from evo_agents.hub.server import principals
@@ -163,12 +164,12 @@ async def checked_label(conn: AsyncConnection, run_id: int, label: str | None) -
 
 def _in_its_category(run_id: int, kind: str, category: str) -> None:
     """422 unless ``category`` is one the agent of a run of ``kind`` asks in: a chat run asks only
-    ``runs.CHAT_DECISION_CATEGORY``, the other kinds those of ``runs.DECISION_CATEGORIES``."""
+    ``runs.CHAT_DECISION_CATEGORY``, the other kinds those of ``DECISION_CATEGORIES``."""
     if (kind == "chat") != (category == runs.CHAT_DECISION_CATEGORY):
         if kind == "chat":
             allowed = f"only {runs.CHAT_DECISION_CATEGORY!r}"
         else:
-            allowed = ", ".join(runs.DECISION_CATEGORIES)
+            allowed = ", ".join(DECISION_CATEGORIES)
         raise Unprocessable(f"run {run_id} is a {kind} run: its agent asks decisions of {allowed}, not {category!r}")
 
 

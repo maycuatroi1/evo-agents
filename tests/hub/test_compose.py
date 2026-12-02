@@ -20,6 +20,7 @@ from pathlib import Path
 import yaml
 
 from evo_agents.hub import config
+from evo_agents.hub.config_sections import GATEWAY_VARIABLES
 from evo_agents.hub.model_catalog import GATEWAY_VERSION
 from evo_agents.plugins.environment import NPROC
 
@@ -193,7 +194,7 @@ GATEWAY_VARIABLES = {"EVO_HUB_GATEWAY_URL", "EVO_HUB_GATEWAY_SECRET"}
 
 def test_gateway_compose_variables_reach_the_api_and_worker_alone_and_default_to_off():
     data = compose()
-    assert set(data[GATEWAY_BLOCK]) == GATEWAY_VARIABLES == set(config.GATEWAY_VARIABLES)
+    assert set(data[GATEWAY_BLOCK]) == GATEWAY_VARIABLES == set(GATEWAY_VARIABLES)
     assert all(default_of(name, value) == "" for name, value in data[GATEWAY_BLOCK].items()), (
         "unset: the gateway is off"
     )

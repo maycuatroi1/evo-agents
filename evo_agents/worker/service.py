@@ -58,7 +58,7 @@ from collections.abc import Mapping
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
-from evo_agents.hub.client import write_atomic
+from evo_agents.infra.files import write_atomic
 from evo_agents.kg.schedule import executable
 from evo_agents.worker.extra import missing_extra as missing_extra  # install asks it here, where tests replace it
 from evo_agents.worker.home import EXIT_REVOKED, HOME_VARIABLE, REVOKED_EXIT_VARIABLE, WorkerHome

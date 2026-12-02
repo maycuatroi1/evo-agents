@@ -16,7 +16,7 @@ from fastapi import APIRouter, Request
 from pydantic import BaseModel, Field
 
 from evo_agents.hub.server.base.models import ProjectName
-from evo_agents.hub.server.kg.models.entities_setup import SetupOut as SetupOut
+from evo_agents.hub.server.kg.models.entities_setup import SetupOut
 from evo_agents.hub.server.kg.routes.push import REFUSALS
 from evo_agents.hub.server.kg.routes.settings import MAX_REASON_CHARS
 from evo_agents.hub.server.kg.service import entities_setup as service

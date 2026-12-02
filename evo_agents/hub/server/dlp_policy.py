@@ -16,23 +16,11 @@ from fastapi import APIRouter, Request
 from evo_agents.hub.server.autonomy.service import guards as route_autonomy
 from evo_agents.hub.server.base.models import ProjectName
 from evo_agents.hub.server.errors import ErrorBody
-from evo_agents.hub.server.hub_admin.models.dlp_policy import BLOCKED as BLOCKED
 from evo_agents.hub.server.hub_admin.models.dlp_policy import Blocked as Blocked
-from evo_agents.hub.server.hub_admin.models.dlp_policy import DlpCount as DlpCount
-from evo_agents.hub.server.hub_admin.models.dlp_policy import DlpFinding as DlpFinding
-from evo_agents.hub.server.hub_admin.models.dlp_policy import DlpInspectIn as DlpInspectIn
-from evo_agents.hub.server.hub_admin.models.dlp_policy import DlpInspection as DlpInspection
-from evo_agents.hub.server.hub_admin.models.dlp_policy import DlpPolicy as DlpPolicy
-from evo_agents.hub.server.hub_admin.models.dlp_policy import DlpPolicyWrite as DlpPolicyWrite
-from evo_agents.hub.server.hub_admin.models.dlp_policy import Keyword as Keyword
-from evo_agents.hub.server.hub_admin.models.dlp_policy import Kind as Kind
-from evo_agents.hub.server.hub_admin.models.dlp_policy import Mode as Mode
-from evo_agents.hub.server.hub_admin.models.dlp_policy import what as what
+from evo_agents.hub.server.hub_admin.models.dlp_policy import DlpInspectIn, DlpInspection, DlpPolicy, DlpPolicyWrite
 from evo_agents.hub.server.hub_admin.service import dlp_policy as service
-from evo_agents.hub.server.hub_admin.service.dlp_policy import count as count
 from evo_agents.hub.server.hub_admin.service.dlp_policy import enforce as enforce
 from evo_agents.hub.server.hub_admin.service.dlp_policy import enforce_json as enforce_json
-from evo_agents.hub.server.hub_admin.service.dlp_policy import policy_of as policy_of
 from evo_agents.hub.server.security import CurrentUser
 
 router = APIRouter(prefix="/v1/projects", tags=["dlp"], responses={401: {"model": ErrorBody}})

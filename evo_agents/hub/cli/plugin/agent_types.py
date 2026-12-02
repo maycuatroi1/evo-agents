@@ -17,8 +17,8 @@ from __future__ import annotations
 from typing import Any
 
 from evo_agents.clikit import Arg, Group, Result, Table, Text
+from evo_agents.clikit.json_output import returns_array, returns_object
 from evo_agents.hub.cli.base import HubCommand, HubContext, ProjectResource, call_object, when
-from evo_agents.hub.contract import returns_array, returns_object
 
 # The keys of the hub's answers with --json (the contract, `evo-agents hub contract print`).
 AGENT_TYPE_KEYS = (

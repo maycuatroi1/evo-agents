@@ -17,18 +17,9 @@ from fastapi import APIRouter, HTTPException, Request, Response
 from evo_agents.hub.config import HubConfig
 from evo_agents.hub.server.errors import ErrorBody
 from evo_agents.hub.server.identity.models.auth import NO_STORE as NO_STORE
-from evo_agents.hub.server.identity.models.auth import USER_RETRIES as USER_RETRIES
-from evo_agents.hub.server.identity.models.auth import AuthConfig as AuthConfig
-from evo_agents.hub.server.identity.models.auth import GitHubLogin as GitHubLogin
-from evo_agents.hub.server.identity.models.auth import GrantInfo as GrantInfo
-from evo_agents.hub.server.identity.models.auth import SignedIn as SignedIn
-from evo_agents.hub.server.identity.models.auth import TokenInfo as TokenInfo
-from evo_agents.hub.server.identity.models.auth import WhoAmI as WhoAmI
+from evo_agents.hub.server.identity.models.auth import AuthConfig, GitHubLogin, SignedIn, WhoAmI
 from evo_agents.hub.server.identity.service import auth as service
-from evo_agents.hub.server.identity.service.auth import github_errors as github_errors
-from evo_agents.hub.server.identity.service.auth import sign_in as sign_in
-from evo_agents.hub.server.identity.service.auth import sign_out as sign_out
-from evo_agents.hub.server.identity.service.auth import upsert_user as upsert_user
+from evo_agents.hub.server.identity.service.auth import sign_out
 from evo_agents.hub.server.security import WEB, CurrentUser, delete_session_cookie
 
 router = APIRouter(prefix="/v1/auth", tags=["auth"])

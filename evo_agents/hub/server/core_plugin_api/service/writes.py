@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from evo_agents.hub import hub_events, signals
 from evo_agents.hub.config import HubConfig
 from evo_agents.hub.jobs import JobQueue
-from evo_agents.hub.kg.build.build import queue_if_configured
+from evo_agents.hub.kg.build.queue import queue_if_configured
 from evo_agents.hub.plugin_calls import enabled_in, manifest_of
 from evo_agents.hub.server import audit as audit_log
 from evo_agents.hub.server.admin import project_ladder

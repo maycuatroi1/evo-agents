@@ -57,7 +57,7 @@ from pathlib import Path
 from evo_agents import filelock
 from evo_agents.hub.api import paths
 from evo_agents.hub.api.memories import Memories
-from evo_agents.hub.client import Hub, HubError, hub_dir, write_atomic
+from evo_agents.hub.client import Hub, HubError, hub_dir
 from evo_agents.hub.memory_files import (
     CONFLICT_COPY,
     FILE_MODE,
@@ -79,6 +79,7 @@ from evo_agents.hub.memory_files import (
 )
 from evo_agents.hub.memory_places import SLUG, Place, Places, claude_projects, slug
 from evo_agents.hub.registry import default_registry, read_registry
+from evo_agents.infra.files import write_atomic
 from evo_agents.kg.project import read_bindings
 
 SCOPES = ("project", "personal")

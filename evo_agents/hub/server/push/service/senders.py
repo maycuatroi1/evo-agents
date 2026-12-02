@@ -28,7 +28,7 @@ import httpx
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub import push_payload, telegram
-from evo_agents.hub.config import VAPID_VARIABLES
+from evo_agents.hub.config_sections import VAPID_VARIABLES
 from evo_agents.hub.server.notifications.models import (
     ANSWERABLE,
     BACKOFF_SECONDS,

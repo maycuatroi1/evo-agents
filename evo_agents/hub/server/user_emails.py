@@ -21,10 +21,7 @@ from fastapi import APIRouter, Path, Query, Request, Response
 
 from evo_agents.hub.server.base.models import LOGIN_NAME
 from evo_agents.hub.server.errors import ErrorBody
-from evo_agents.hub.server.identity.models.user_emails import MAX_BODY_CHARS as MAX_BODY_CHARS
-from evo_agents.hub.server.identity.models.user_emails import MAX_ID as MAX_ID
-from evo_agents.hub.server.identity.models.user_emails import EmailAdd as EmailAdd
-from evo_agents.hub.server.identity.models.user_emails import UserEmail as UserEmail
+from evo_agents.hub.server.identity.models.user_emails import MAX_ID, EmailAdd, UserEmail
 from evo_agents.hub.server.identity.service import user_emails as service
 from evo_agents.hub.server.identity.service.user_emails import logins_of_emails as logins_of_emails
 from evo_agents.hub.server.security import CurrentUser

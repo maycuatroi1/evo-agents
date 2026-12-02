@@ -43,11 +43,9 @@ from pydantic import BaseModel, Field
 from evo_agents.hub.kg.serve.web import MAX_HOPS, MAX_NODES, SEARCH_LIMIT, NotVisible, WebSession
 from evo_agents.hub.server.base.models import ProjectName
 from evo_agents.hub.server.errors import ErrorBody
-from evo_agents.hub.server.kg.models.web import GRAPHS_TRIED as GRAPHS_TRIED
-from evo_agents.hub.server.kg.models.web import GraphRef as GraphRef
+from evo_agents.hub.server.kg.models.web import GraphRef
 from evo_agents.hub.server.kg.service import web as service
 from evo_agents.hub.server.kg.service.web import no_graph, read_asked
-from evo_agents.hub.server.kg.service.web import require_reader as require_reader
 from evo_agents.hub.server.security import CurrentUser
 from evo_agents.kg.views.entities import (
     CITATIONS,

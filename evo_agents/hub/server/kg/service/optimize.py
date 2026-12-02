@@ -19,7 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 from evo_agents.hub import runs
 from evo_agents.hub.jobs import JobQueue
 from evo_agents.hub.kg.build import asked as kg_asked
-from evo_agents.hub.kg.build.build import QueueBusy, queue_build
+from evo_agents.hub.kg.build.queue import QueueBusy, queue_build
 from evo_agents.hub.kg.eval import health as kg_health_eval
 from evo_agents.hub.kg.runs import optimize as model
 from evo_agents.hub.kg.serve import snapshots as kg_snapshots

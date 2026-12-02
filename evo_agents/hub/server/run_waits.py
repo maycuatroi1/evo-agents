@@ -53,9 +53,9 @@ from evo_agents.hub.server.runs.models import REFUSALS, RunId
 from evo_agents.hub.server.runs.models.run_waits import (  # noqa: F401 (agents.service.asks, merge.service.check)
     MAX_WAIT,
     OPTIONS,
+    WaitIn,
 )
 from evo_agents.hub.server.runs.models.run_waits import WaitAsk as WaitAsk
-from evo_agents.hub.server.runs.models.run_waits import WaitIn as WaitIn
 from evo_agents.hub.server.runs.service import run_waits as service
 from evo_agents.hub.server.runs.service.run_waits import (  # noqa: F401 (run_reaper, wait_cycles, ops, orchestrator, agents, merge)
     resume_answered,

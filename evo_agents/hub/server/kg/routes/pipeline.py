@@ -27,8 +27,7 @@ from fastapi import Path as PathParam
 
 from evo_agents.hub.server.base.models import ProjectName
 from evo_agents.hub.server.errors import ErrorBody
-from evo_agents.hub.server.kg.models.pipeline import KgPipeline as KgPipeline
-from evo_agents.hub.server.kg.models.pipeline import KgPipelinePhase as KgPipelinePhase
+from evo_agents.hub.server.kg.models.pipeline import KgPipeline
 from evo_agents.hub.server.kg.service import pipeline as service
 from evo_agents.hub.server.kg.service.pipeline import tell  # noqa: F401 (curator.collect and the tests call it here)
 from evo_agents.hub.server.security import CurrentUser

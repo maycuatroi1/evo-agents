@@ -24,7 +24,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from evo_agents.hub import runs
-from evo_agents.hub.client import write_atomic
+from evo_agents.infra.files import write_atomic
 
 MAX_SPOOL_BYTES = 256 * 1024 * 1024
 BATCH_BYTES = runs.MAX_BATCH_BYTES - 64 * 1024  # room for the envelope of the batch

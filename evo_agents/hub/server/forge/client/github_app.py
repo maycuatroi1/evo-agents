@@ -51,7 +51,8 @@ from cryptography.exceptions import UnsupportedAlgorithm
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
 
-from evo_agents.hub.config import CURATOR_APP_VARIABLES, GITHUB_APP_VARIABLES, LOGIN, ConfigError, HubConfig
+from evo_agents.hub.config import LOGIN, ConfigError, HubConfig
+from evo_agents.hub.config_sections import CURATOR_APP_VARIABLES, GITHUB_APP_VARIABLES
 from evo_agents.hub.credentials import (
     GITHUB_CI_READ_PERMISSIONS,
     GITHUB_PERMISSIONS,

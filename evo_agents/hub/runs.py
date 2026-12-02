@@ -80,9 +80,7 @@ from collections.abc import Collection
 from datetime import datetime, timedelta
 from typing import Literal, get_args
 
-from evo_agents.hub.autonomy_card import DECISION_CATEGORIES as DECISION_CATEGORIES
-from evo_agents.hub.autonomy_card import DECISION_CATEGORY_TEXT as DECISION_CATEGORY_TEXT
-from evo_agents.hub.autonomy_card import PROMPTED_DECISION_CATEGORIES as PROMPTED_DECISION_CATEGORIES
+from evo_agents.hub.autonomy_card import DECISION_CATEGORIES
 from evo_agents.hub.plans import CLOSED_STEP_STATUSES, step_key
 
 PROTOCOL_HEADER = "X-Evo-Worker-Protocol"  # on every /v1/worker/* request; any other value is answered with 426

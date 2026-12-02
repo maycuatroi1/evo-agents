@@ -146,15 +146,17 @@ from evo_agents.hub.config_env import number as _number
 from evo_agents.hub.config_env import secret as _secret
 from evo_agents.hub.config_env import text as _text
 from evo_agents.hub.config_env import url as _url
-from evo_agents.hub.config_sections import APNS_VARIABLES as APNS_VARIABLES
-from evo_agents.hub.config_sections import CURATOR_APP_VARIABLES as CURATOR_APP_VARIABLES
-from evo_agents.hub.config_sections import FCM_VARIABLE as FCM_VARIABLE
-from evo_agents.hub.config_sections import GATEWAY_VARIABLES as GATEWAY_VARIABLES
-from evo_agents.hub.config_sections import GITHUB_APP_VARIABLES as GITHUB_APP_VARIABLES
-from evo_agents.hub.config_sections import PLUGIN_HOST_VARIABLES as PLUGIN_HOST_VARIABLES
-from evo_agents.hub.config_sections import S3_VARIABLES as S3_VARIABLES
-from evo_agents.hub.config_sections import TELEGRAM_VARIABLES as TELEGRAM_VARIABLES
-from evo_agents.hub.config_sections import VAPID_VARIABLES as VAPID_VARIABLES
+from evo_agents.hub.config_sections import (
+    APNS_VARIABLES,
+    CURATOR_APP_VARIABLES,
+    FCM_VARIABLE,
+    GATEWAY_VARIABLES,
+    GITHUB_APP_VARIABLES,
+    PLUGIN_HOST_VARIABLES,
+    S3_VARIABLES,
+    TELEGRAM_VARIABLES,
+    VAPID_VARIABLES,
+)
 from evo_agents.hub.curator import MAX_TIME_ZONE_CHARS, TIME_ZONE
 from evo_agents.hub.log import dsn_password, register_secret
 from evo_agents.hub.runs import DECISION_WAIT_SECONDS, LEASE_SECONDS

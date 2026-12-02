@@ -18,7 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from evo_agents.hub import curator, runs
 from evo_agents.hub.jobs import JobQueue
-from evo_agents.hub.kg.build.build import QueueBusy, queue_build
+from evo_agents.hub.kg.build.queue import QueueBusy, queue_build
 from evo_agents.hub.kg.runs import init as kg_init
 from evo_agents.hub.kg.runs import init_db as kg_init_db
 from evo_agents.hub.kg.store import settings as kg_settings

@@ -36,12 +36,6 @@ import shlex
 from dataclasses import dataclass
 from pathlib import Path
 
-from evo_agents.clikit.json_output import JsonOutput as JsonOutput
-from evo_agents.clikit.json_output import json_option as json_option
-from evo_agents.clikit.json_output import returns_array as returns_array
-from evo_agents.clikit.json_output import returns_map as returns_map
-from evo_agents.clikit.json_output import returns_object as returns_object
-
 CONTRACT_VERSION = 1
 EXIT_PROBLEMS = 1
 EXIT_USAGE = 2

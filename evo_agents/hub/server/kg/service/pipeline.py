@@ -9,7 +9,7 @@ import logging
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub.kg.build.build import REPLACED
+from evo_agents.hub.kg.build.queue import REPLACED
 from evo_agents.hub.kg.runs import pipeline as model
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.kg.models.pipeline import MAX_EARLIER_INITS, MAX_REQUEUED, MAX_TOLD, KgPipeline

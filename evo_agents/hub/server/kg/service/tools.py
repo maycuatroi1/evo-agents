@@ -11,7 +11,7 @@ from collections.abc import Callable
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from evo_agents.hub.kg.build.build import no_graph_reason
+from evo_agents.hub.kg.build.queue import no_graph_reason
 from evo_agents.hub.kg.serve import pool as kg_pool
 from evo_agents.hub.kg.serve.graph import BuiltGraph, GraphUnavailable, ReadScope, UnknownRefs
 from evo_agents.hub.kg.serve.snapshots import Held, requests_waiting

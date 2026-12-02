@@ -12,7 +12,8 @@ import time
 from collections.abc import Iterator
 from pathlib import Path
 
-from evo_agents.hub.client import FILE_MODE, hub_dir, write_atomic
+from evo_agents.hub.client import FILE_MODE, hub_dir
+from evo_agents.infra.files import write_atomic
 
 try:
     import fcntl

@@ -10,6 +10,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub import curator, judge, runs
+from evo_agents.hub.judges import judge_runtime
 from evo_agents.hub.plans import step_key
 from evo_agents.hub.server import audit
 from evo_agents.hub.server import ledger as ledger_lines
@@ -202,7 +203,7 @@ async def queue_builder(conn: AsyncConnection, due, gate, *, curator_app: bool, 
 async def queue_judge(conn: AsyncConnection, due, gate) -> int | None:
     """Queue the judge run of the oldest change of the project that waits for one; its id, or None. The Judge runs on
     Codex when the project's policy clears Codex for the change's label and the worker on duty has it, else on Claude
-    Code with a model other than the Builder's (``judge.judge_runtime``); a runtime of ``gate.avoid`` is not on duty.
+    Code with a model other than the Builder's (``judge_runtime``); a runtime of ``gate.avoid`` is not on duty.
     Called under the schedule's row lock."""
     waiting = await store.judge_waiting(conn, due.project_id)
     if waiting is None:
@@ -220,7 +221,7 @@ async def queue_judge(conn: AsyncConnection, due, gate) -> int | None:
     repo, head_sha = (row.repo, row.head_sha) if row is not None else (waiting.repo, waiting.head_sha)
     usable = {name for name in runs.RUNTIMES if duty.runtime(name) is not None and name not in gate.avoid}
     cleared = judge.codex_cleared(access.rules, waiting.proposal_label)
-    runtime, model, why = judge.judge_runtime(
+    runtime, model, why = judge_runtime(
         charter.get("judge") or {}, charter.get("builder") or {}, codex_allowed=cleared, worker_runtimes=usable
     )
     problems = duty.unfit(due.project, "judge", [repo], runtime)

@@ -31,7 +31,7 @@ import os
 from datetime import UTC, datetime
 from pathlib import Path
 
-from evo_agents.hub.client import write_atomic
+from evo_agents.infra.files import write_atomic
 from evo_agents.worker.home import WorkerHome
 
 DIR_MODE = 0o700

@@ -52,8 +52,8 @@ from evo_agents.hub.runs import (
     RUNTIMES,
     SHOWN_KINDS,
     SHOWN_STATES,
+    runtime_name,  # the type of --runtime, which the contract knows
 )
-from evo_agents.hub.runs import runtime_name as runtime_name  # the type of --runtime, which the contract knows
 
 REQUESTED_RUNTIMES = ("any", *RUNTIMES)
 RUNTIME_HELP = (

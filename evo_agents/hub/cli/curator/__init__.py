@@ -63,7 +63,6 @@ from evo_agents.hub.cli.curator.probe import PROBE
 from evo_agents.hub.cli.curator.proposal import CURATOR_PROPOSAL
 from evo_agents.hub.cli.curator.replay import REPLAY
 from evo_agents.hub.cli.curator.resources import CHANGE_KEYS as CHANGE_KEYS
-from evo_agents.hub.cli.curator.resources import PROPOSAL_KEYS as PROPOSAL_KEYS
 from evo_agents.hub.cli.curator.schedules import CuratorPause, CuratorResume, CuratorStatus
 from evo_agents.hub.cli.curator.session import FINDING, PROPOSE
 

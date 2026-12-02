@@ -55,7 +55,8 @@ from pathlib import Path, PurePosixPath
 
 from evo_agents import filelock
 from evo_agents.hub import hooks, outputs
-from evo_agents.hub.client import FILE_MODE, hub_dir, write_atomic
+from evo_agents.hub.client import FILE_MODE, hub_dir
+from evo_agents.infra.files import write_atomic
 
 DIRECTORY = "local-outputs"  # under ~/.evo/hub
 QUEUE = "queue.json"
