@@ -136,9 +136,11 @@ def worker_columns(w=None) -> list:
 
 
 async def worker_of(conn: AsyncConnection, user: Principal):
-    """The row of the worker whose token made the request, locked (``worker_columns``). 403 when there is none."""
+    """The row of the worker whose token made the request, locked (``worker_columns``). 403 when there is none. The
+    lock is FOR NO KEY UPDATE: the INSERT of a run pinned to the worker, which another transaction holding a run's row
+    may make (a retry, a resume), does not wait for it, so the two never deadlock over ``workers`` and ``runs``."""
     w = tables.workers
-    query = select(*worker_columns(w)).where(w.c.token_id == user.token_id).with_for_update()
+    query = select(*worker_columns(w)).where(w.c.token_id == user.token_id).with_for_update(key_share=True)
     row = (await conn.execute(query)).one_or_none()
     if row is None or row.revoked_at is not None:
         raise HTTPException(403, "this worker token belongs to no live worker: join the machine again")

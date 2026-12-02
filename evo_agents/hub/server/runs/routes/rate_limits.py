@@ -20,6 +20,15 @@ than ``max_failovers`` moves so far, another account ready), the run's run_accou
 the rules, the old lease is revoked, the answer's action is ``failover``, and the worker asks for its leases again:
 they carry the new account's value. Else the action is ``stop`` with the reason and the earliest time an account is
 ready again, and the worker ends the run failed with cause ``rate_limit``, or ``account_auth`` for ``unauthorized``.
+
+A ``rejected`` run of a kind whose agent waits (plan and chat, ``run_waits.WAIT_KINDS``), held by a daemon whose
+heartbeat says ``limit_waits`` (``runs.LIMIT_WAITS``), waits for an account instead of stopping
+(``service.rate_limits._wait``): the hub opens a wait decision of the run (``run_waits.hub_wait``) that wakes when an
+account is ready first (``ready_at``) when no other was ready, else when its own account's cooldown ends, and answers
+``wait`` with the decision's id and that time in ``ready_at``. The worker ends the agent's turn there; the run moves to
+waiting and parks, holding no slot (``runs.service.reaper.park_waiting``), and when the wait wakes the reaper resumes it in the
+same session with the account that is ready then (``accounts.service.choice``, ``left_cooling``) and a message saying
+why it stopped. A wake past ``runs.MAX_WAIT_DAYS``, or a wait refused (too many open), answers ``stop`` as before.
 Either way a ``system`` event of the run says so, naming each account by its secret's id, as the audit row
 ``account.failover`` does: never a name or a value. A worker of an older release never calls the route, and its runs
 run as before.

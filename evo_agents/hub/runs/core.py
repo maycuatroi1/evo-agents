@@ -108,6 +108,9 @@ REATTACH_SECONDS = 600
 # that woke for a moment).
 STEADY_SECONDS = 120
 STEADY_GAP_SECONDS = 30
+# The login states (``machines.LOGIN_STATES``) with which a worker claims no run on the machine's own login of the
+# runtime, the hub leasing it no account (``claim_rules.logins_gate``); unknown does not block.
+BLOCKING_LOGINS = ("unauthorized", "missing")
 # Why a run failed, as its worker says with the report of the state failed (failure_cause, an optional field of the
 # worker protocol version 1, which an older daemon leaves out); the hub keeps it with the run. These are the causes
 # this release's worker sends; the hub takes any name of FAILURE_CAUSE, so a newer worker's causes reach it too, and
@@ -128,7 +131,9 @@ FAILURE_CAUSES = (
     "branch_mismatch",  # the worktree is on another branch than the run's, compared by full ref
     "rate_limit",  # the agent's account hit its usage limit and the run could not move to another one
     "account_auth",  # the agent's account failed to authenticate (its token refused) and the run could not move
-    "environment",  # preflight: the worker cannot run the agent in the environment its claim names (no container engine)
+    # preflight: the worker cannot run the agent in the environment its claim names (no container engine); or git had
+    # no identity to commit with on the machine ("Please tell me who you are"), never push_conflict
+    "environment",
     # the remote declined the push of the run's branch by a rule of its own (a hook, a protected branch, a ruleset),
     # not for its credential nor because the branch moved on: the run's commits are still in its worktree
     "push_declined",
@@ -136,6 +141,11 @@ FAILURE_CAUSES = (
     "no_answer",  # the agent of a question run wrote no answer
     "steps_left",  # a plan run's agent kept ending its turn with steps of the plan to do and no decision open
     "command_failed",  # the shell command of a command run exited other than 0
+    "out_of_memory",  # the kernel killed the agent, or a process of it, at the memory limit of the run's scope
+    # a git fetch, clone, ls-remote or push could not reach its remote (TLS, DNS, no route, timeout, refused): the
+    # error names host and kind (``remote_failures``); the hub holds the host's runs while its outage lasts
+    "remote_unavailable",
+    "model_refusal",  # the model refused the request (its safeguards flagged it): no rerun on the same model
 )
 PREFLIGHT_CAUSES = ("origin", "credentials", "missing_tool", "environment")  # what a run checks before its agent starts
 FAILURE_CAUSE = r"^[a-z][a-z0-9_]{0,31}$"  # a cause a worker may send, known to this hub or not
@@ -262,6 +272,13 @@ DOCTOR_FRESH_SECONDS = 48 * 3600  # a worker is narrowed to a unit only with a r
 # `hub skills sync` would, without `hub login`
 SKILL_SYNC = "skill_sync"
 SKILL_SYNC_EVERY_SECONDS = 6 * 3600  # how often a pool node syncs the skills, besides when it starts
+# a daemon whose plan or chat run, its account at its usage limit and no other ready, waits for one instead of failing:
+# the hub answers its rate-limit report with wait and a decision that wakes once an account is ready, and the run parks
+# and resumes in the same session (``server.runs.service.rate_limits``); any other daemon is answered stop, as before
+LIMIT_WAITS = "limit_waits"
+# a daemon that runs `git ls-remote` of the remotes the hub names in remote_probes of its heartbeat answer and says in
+# its next heartbeat which answered: a passed probe ends the outage (``server.runs.service.remote_outages``)
+REMOTE_PROBES = "remote_probes"
 # what this package's daemon says it does besides its kinds of run (features of its heartbeat)
 WORKER_FEATURES = (
     SESSION_PER_STEP,
@@ -286,6 +303,8 @@ WORKER_FEATURES = (
     REATTACH,
     PROBE_CHANGE_ARMS,
     CONTEXT_REPOS,
+    LIMIT_WAITS,
+    REMOTE_PROBES,
 )
 HUB_FEATURES = WORKER_FEATURES  # the features a heartbeat may name that the hub keeps
 Runtime = Literal["claude-code", "opencode", "codex"]

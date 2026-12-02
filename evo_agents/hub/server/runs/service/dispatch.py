@@ -302,6 +302,39 @@ async def _refuse_without_origin(
         )
 
 
+class ActivePlanRun(IntegrityError):
+    """The plan run ``insert_run`` did not insert: its plan has a plan run active or parked already (``run_id``), which
+    ``runs_active_plan_key`` would refuse. An IntegrityError whose ``orig`` is a ``UniqueViolation``, as the refusal of
+    the index would be, so a dispatcher that caught that goes on as before; but no INSERT reached Postgres, whose log
+    named each refused one."""
+
+    def __init__(self, plan_id: str, run_id: int):
+        why = f"plan {plan_id} has plan run #{run_id} active already"
+        super().__init__("INSERT INTO runs", None, psycopg.errors.UniqueViolation(why))
+        self.run_id = run_id
+
+
+async def active_plan_run(conn: AsyncConnection, project_id: int, plan_id: str) -> int | None:
+    """The plan run of the plan that ``runs_active_plan_key`` counts (queued, held, in review or parked), or None."""
+    r = tables.runs
+    query = select(r.c.id).where(
+        r.c.project_id == project_id, r.c.plan_id == plan_id, r.c.kind == "plan", r.c.state.in_(tables.RUN_ACTIVE)
+    )
+    return (await conn.execute(query.limit(1))).scalar_one_or_none()
+
+
+async def _refuse_active_plan_run(conn: AsyncConnection, values: dict) -> None:
+    """For a new plan run (not one that resumes a parked run, which ends first), take the plan's dispatch lock and
+    raise ActivePlanRun when the plan has a plan run active: every dispatcher of plan runs (a member, a cron job, the
+    night shift, the Curator's Builder, the Loop) passes over such a plan before its INSERT."""
+    if values.get("kind") != "plan" or values.get("resume_of_run_id") is not None:
+        return
+    await lock_plan(conn, values["project_id"], values["plan_id"])
+    found = await active_plan_run(conn, values["project_id"], values["plan_id"])
+    if found is not None:
+        raise ActivePlanRun(values["plan_id"], found)
+
+
 async def insert_run(conn: AsyncConnection, values: dict, who: run_autonomy.For | None = None) -> int:
     """Insert a run with the column ``values`` in a savepoint and return its id; values that name no agent profile
     take the project's default, a run of an agent in pool mode the selector and tolerations of the agent's pool
@@ -310,9 +343,11 @@ async def insert_run(conn: AsyncConnection, values: dict, who: run_autonomy.For 
     with the psycopg error that says why in ``orig``, goes on to the caller, whose transaction stays usable. A stop of
     autonomy that holds the run's principal refuses it, ``autonomy_hold.Stopped``, a 403, before anything is written,
     and so does a request that carries a run's token, which starts no run (``runs.service.access_rules.refuse_new_run``), and an
-    archived project, ``project_archive.Archived``, a 409 that is a Stopped too."""
+    archived project, ``project_archive.Archived``, a 409 that is a Stopped too. A plan run of a plan that has one
+    active is refused before the INSERT, with ActivePlanRun, an IntegrityError too."""
     run_access_rules.refuse_new_run()
     await project_archive.refuse_archived(conn, values["project_id"])
+    await _refuse_active_plan_run(conn, values)
     r = tables.runs
     if "profile_id" not in values:
         default = await ensure_default(conn, values["project_id"])

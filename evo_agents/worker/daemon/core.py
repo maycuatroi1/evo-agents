@@ -80,6 +80,9 @@
   heartbeat says the feature browser, which ends the request on the hub; an install that fails says why in the
   heartbeat's ``browser_install`` until the hub ends the request. A request comes once per daemon: a new one, or the
   same one after a restart, installs again, which changes nothing once Chromium is there.
+- The answer's ``remote_probes`` (feature remote_probes) names the outages of Git remotes the hub holds runs for: the
+  daemon runs `git ls-remote` of each one's origin in the background (``daemon.probes``) and the next heartbeat says
+  whether the remote answered, which ends the outage.
 - A previous daemon that died with an agent started (``runs/<run>/agent.json``, ``orphans``) left it running. The
   first heartbeat that gets an answer also names those runs, and before any claim the daemon stops the process group
   of each one's agent, SIGTERM then SIGKILL. The run's worktree and its evo-run branch are removed when the hub no
@@ -113,6 +116,7 @@ from evo_agents.worker.daemon.cleanup import Cleanup
 from evo_agents.worker.daemon.heartbeat import Heartbeat, heartbeat_seconds
 from evo_agents.worker.daemon.kg import Graphs
 from evo_agents.worker.daemon.leftovers import Leftovers
+from evo_agents.worker.daemon.probes import RemoteProbes
 from evo_agents.worker.daemon.state import WorkerState
 from evo_agents.worker.daemon.updates import Updates
 from evo_agents.worker.doctor import report as doctor_report
@@ -198,6 +202,7 @@ class Daemon:
         self.graphs = Graphs(self)
         self.browser = BrowserInstall(self)
         self.updates = Updates(self)
+        self.remote_probes = RemoteProbes(self)  # the Git remotes the hub asks it to probe (remote_probes)
 
     def _events(self) -> None:
         """The events of a turn of ``run``, made again each time it starts."""
@@ -205,6 +210,7 @@ class Daemon:
         self.hard_stop = asyncio.Event()
         self.slot_free = asyncio.Event()
         self.beat_ok = asyncio.Event()
+        self.doctor_due = asyncio.Event()  # a run ended, or the hub asked: the doctor reports again (doctor_report)
 
     # Shared with the runs
 
@@ -373,7 +379,12 @@ class Daemon:
         cleanup = spawn(self.cleaner.loop(), "cleanup")
         updates = spawn(self.updates.loop(), "self-update")
         doctoring = doctor_report.report_loop(
-            self.hub, self.stopping, lambda: doctor_report.examine_here(self.env), secrets=(self.token,)
+            self.hub,
+            self.stopping,
+            lambda: doctor_report.examine_here(self.env),
+            secrets=(self.token,),
+            due=self.doctor_due,
+            watch=lambda: doctor_report.ssh_keys_here(self.env),
         )
         parts = [leftovers, claims, updates, heartbeat, cleanup, spawn(doctoring, "doctor-report")]
         if self.graphs.on:

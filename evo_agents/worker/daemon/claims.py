@@ -207,5 +207,6 @@ class Claims:
             daemon.keep_awake.update(len(daemon.runs))
             self.install_idle()
             daemon.slot_free.set()
+            daemon.doctor_due.set()  # what the run left on the machine (runner.keys) shows in the next report
 
         task.add_done_callback(ended)

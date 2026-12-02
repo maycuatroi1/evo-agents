@@ -11,6 +11,10 @@ All spools of the daemon share ``SpoolBudget``, 256 MiB of events not yet acknow
 is dropped and counted, never given a seq, so the seq stays without a gap; once there is room again the run gets a
 ``system`` event saying how many were dropped. A body over 64 KiB of JSON is cut here as the hub would cut it
 (``runs.fit_event_body``), so a batch always fits the hub's 1 MiB. Standard library only.
+
+A run the worker ended on its own deadline while the hub did not answer (``runner.deadline``) keeps the report that
+ends it in ``spool/<run>.end`` next to its events; it is sent after them once the hub answers, by this daemon or the
+next, and the spool is removed only then.
 """
 
 from __future__ import annotations
@@ -90,6 +94,7 @@ class Spool:
         self.run_id = int(run_id)
         self.path = Path(directory) / f"{self.run_id}.jsonl"
         self.ack_path = Path(directory) / f"{self.run_id}.ack"
+        self.end_path = Path(directory) / f"{self.run_id}.end"
         self.budget = budget
         self.entries: list[_Entry] = []
         self.ack_seq = 0
@@ -250,10 +255,29 @@ class Spool:
         self._save_ack()
         self._compact()
 
+    # The report that ends the run, kept until the hub takes it
+
+    def save_end(self, body: dict) -> None:
+        """Keep ``body``, the report that ends the run, until the hub takes it."""
+        data = json.dumps(body, ensure_ascii=False, separators=(",", ":")).encode() + b"\n"
+        write_atomic(self.end_path, data, FILE_MODE)
+
+    def load_end(self) -> dict | None:
+        """The report that ends the run, kept by ``save_end``; None when there is none, or it cannot be read."""
+        with contextlib.suppress(OSError, ValueError):
+            body = json.loads(self.end_path.read_text(encoding="utf-8"))
+            if isinstance(body, dict) and isinstance(body.get("state"), str):
+                return body
+        return None
+
+    def clear_end(self) -> None:
+        """The hub took the report that ends the run, or will never take it."""
+        self.end_path.unlink(missing_ok=True)
+
     def remove(self) -> None:
         """Delete the spool's files; the run is over and the hub has all it will take."""
         self.drop_all()
-        for path in (self.path, self.ack_path):
+        for path in (self.path, self.ack_path, self.end_path):
             path.unlink(missing_ok=True)
 
 
@@ -262,6 +286,6 @@ def leftover_runs(directory: Path) -> list[int]:
     found = set()
     with contextlib.suppress(OSError):
         for path in Path(directory).iterdir():
-            if path.suffix in (".jsonl", ".ack") and path.stem.isdigit():
+            if path.suffix in (".jsonl", ".ack", ".end") and path.stem.isdigit():
                 found.add(int(path.stem))
     return sorted(found)

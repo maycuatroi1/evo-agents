@@ -30,7 +30,14 @@ from evo_agents.hub.server.workers.models.workers import (
 from evo_agents.hub.server.workers.repository import projects as project_store
 from evo_agents.hub.server.workers.repository import workers as store
 from evo_agents.hub.server.workers.service.projects import serve, writable
-from evo_agents.hub.server.workers.service.views import credential_of, one_worker, seen_by, unique, worker
+from evo_agents.hub.server.workers.service.views import (
+    credential_of,
+    one_worker,
+    seen_by,
+    unique,
+    with_quarantines,
+    worker,
+)
 
 log = logging.getLogger(__name__)
 
@@ -118,7 +125,8 @@ async def listed(engine: AsyncEngine, user: Principal, revoked: bool, page: Pagi
     admin."""
     async with UnitOfWork(engine) as conn:
         where = store.live(revoked) if user.admin else store.visible_to(user.user_id, revoked=revoked)
-        return await seen_by(conn, user, [worker(row) for row in await store.paged(conn, page, *where)])
+        found = await with_quarantines(conn, [worker(row) for row in await store.paged(conn, page, *where)])
+        return await seen_by(conn, user, found)
 
 
 async def shown_worker(engine: AsyncEngine, user: Principal, worker_id: int) -> Worker:

@@ -4612,8 +4612,9 @@ the connection that read the rows stayed out, idle in its transaction, while the
 follow an api start (`READS` of them at once) held the pool's connections from the heartbeats and claims.
 
 What holds the pool is in the api's log. The pool times each connection it gives out (`evo_agents.hub.db.TimedPool`):
-one held 2 seconds or more is logged as `pool connection held` with its `holder`, the method and path of the request
-that took it (and the name of the task, when a named task such as `kg-snapshot-<project>` took it) and `held_ms`; a
+one held a second or more is logged as `pool connection held long` with its `holder`, the method and path of the
+request that took it (and the name of the task, when a named task such as `kg-snapshot-<project>` took it), its
+`call_site`, the file, line and function of the hub's code that began the transaction, and `held_ms`; a
 request that timed out waiting is logged as `pool timeout` with its own holder, `waited_ms` and `out`, the connections
 out at that moment, longest held first, each with its holder and `held_ms`. A turn of the event loop that took a
 second or more is logged as `event loop stalled` with `stalled_ms`: a burst of timeouts with no long hold in `out`

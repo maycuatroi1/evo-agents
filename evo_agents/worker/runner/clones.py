@@ -36,7 +36,7 @@ from typing import TYPE_CHECKING
 
 from evo_agents.worker import checkouts, gitops
 from evo_agents.worker.runner import parallel
-from evo_agents.worker.runner.common import RunFailed
+from evo_agents.worker.runner.common import RunFailed, fetch_cause
 
 if TYPE_CHECKING:
     from evo_agents.worker.runner.context import Run
@@ -114,7 +114,7 @@ async def _one(run: Run, name: str) -> None:
             with run.credentials.ticketed(daemon.env) as env:
                 await gitops.clone(origin, target, env=env)
         except gitops.GitError as exc:
-            cause = "credentials" if isinstance(exc, gitops.GitAuthError) else "checkout"
+            cause = fetch_cause(exc)
             raise RunFailed(f"cloning {name} from {origin} into {target} failed: {exc}", cause=cause) from None
         except OSError as exc:
             raise RunFailed(f"cloning {name} into {target} failed: {exc}", cause="checkout") from None

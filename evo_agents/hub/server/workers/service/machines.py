@@ -62,6 +62,7 @@ def worker_facts(worker: Worker) -> machines.WorkerFacts:
         held_runs=worker.held_runs,
         health=worker.health,
         self_update=None if worker.self_update is None else worker.self_update.model_dump(),
+        quarantined_until=worker.quarantined_until,
     )
 
 

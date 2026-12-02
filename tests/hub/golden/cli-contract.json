@@ -144672,6 +144672,19 @@
               "type": "object",
               "title": "Pools",
               "description": "per pool (api, heartbeat): max, size (connections held), available, waiting (requests)"
+            },
+            "reaper_last_pass_at": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Reaper Last Pass At",
+              "description": "when the newest pass of the reaper (job hub.recover_runs) that succeeded ended; older than 5 minutes fails the status as reaper"
             }
           },
           "type": "object",
@@ -144809,6 +144822,21 @@
                 }
               ],
               "description": "the owner asked the daemon to install Chromium, as `evo-agents worker browser install` does; once installed, its heartbeat lists the feature browser. Absent when no request is open; sent only to a daemon that says browser_install"
+            },
+            "remote_probes": {
+              "anyOf": [
+                {
+                  "items": {
+                    "$ref": "#/components/schemas/RemoteProbe"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Remote Probes",
+              "description": "for a daemon that says remote_probes: the outages of Git remotes it probes now, each with the origin to run `git ls-remote` on, reported in remote_probes of its next heartbeat. Absent when there is none"
             }
           },
           "type": "object",
@@ -144977,6 +145005,22 @@
                 }
               ],
               "description": "for a daemon that says browser_install, where it stands with the owner's Install browser the answer carried; null when it carries none"
+            },
+            "remote_probes": {
+              "anyOf": [
+                {
+                  "items": {
+                    "$ref": "#/components/schemas/RemoteProbeReport"
+                  },
+                  "type": "array",
+                  "maxItems": 64
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Remote Probes",
+              "description": "for a daemon that says remote_probes: how the probes of remote_probes in the last answers went; one that reached its remote ends the outage. None from an older daemon"
             },
             "health": {
               "anyOf": [
@@ -153112,6 +153156,7 @@
                   "offline",
                   "no_runs_disk",
                   "held_memory",
+                  "quarantined",
                   "not_ready",
                   "disk_low_soon",
                   "cpu_saturated",
@@ -153345,6 +153390,7 @@
                   "offline",
                   "no_runs_disk",
                   "held_memory",
+                  "quarantined",
                   "not_ready",
                   "disk_low_soon",
                   "cpu_saturated",
@@ -153752,6 +153798,7 @@
                   "offline",
                   "no_runs_disk",
                   "held_memory",
+                  "quarantined",
                   "not_ready",
                   "disk_low_soon",
                   "cpu_saturated",
@@ -178067,10 +178114,11 @@
               "enum": [
                 "none",
                 "failover",
-                "stop"
+                "stop",
+                "wait"
               ],
               "title": "Action",
-              "description": "none: usage kept, go on; failover: ask for the run's leases again, the new account's value is in them, and go on in the same session; stop: end the run failed with cause rate_limit, or account_auth for unauthorized"
+              "description": "none: usage kept, go on; failover: ask for the run's leases again, the new account's value is in them, and go on in the same session; stop: end the run failed with cause rate_limit, or account_auth for unauthorized; wait (only to a daemon whose heartbeat says limit_waits): end the agent's turn, the run's wait decision_id is open until ready_at, when the run resumes in the same session"
             },
             "secret_id": {
               "type": "integer",
@@ -178106,7 +178154,7 @@
                 }
               ],
               "title": "Ready At",
-              "description": "with stop: when an account is ready first"
+              "description": "with stop: when an account is ready first; with wait: when the run wakes"
             },
             "reason": {
               "anyOf": [
@@ -178118,7 +178166,19 @@
                 }
               ],
               "title": "Reason",
-              "description": "with stop: why the run cannot move"
+              "description": "with stop or wait: why the run cannot move"
+            },
+            "decision_id": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Decision Id",
+              "description": "with wait: the wait decision the hub opened"
             }
           },
           "type": "object",
@@ -180072,6 +180132,71 @@
             "checked_at"
           ],
           "title": "ReleaseTag"
+        },
+        "RemoteProbe": {
+          "properties": {
+            "id": {
+              "type": "integer",
+              "maximum": 9.223372036854776e+18,
+              "minimum": 1.0,
+              "title": "Id",
+              "description": "the outage, which the report of the probe names"
+            },
+            "host": {
+              "type": "string",
+              "title": "Host",
+              "description": "the remote's host, such as git.northwind.test"
+            },
+            "origin": {
+              "type": "string",
+              "title": "Origin",
+              "description": "the origin of a repo of a project the worker serves, on that host"
+            }
+          },
+          "type": "object",
+          "required": [
+            "id",
+            "host",
+            "origin"
+          ],
+          "title": "RemoteProbe",
+          "description": "An outage of a Git remote the daemon probes: `git ls-remote` of ``origin``, a repo on ``host``."
+        },
+        "RemoteProbeReport": {
+          "properties": {
+            "id": {
+              "type": "integer",
+              "maximum": 9.223372036854776e+18,
+              "minimum": 1.0,
+              "title": "Id",
+              "description": "the outage the answer named"
+            },
+            "ok": {
+              "type": "boolean",
+              "title": "Ok",
+              "description": "whether the remote answered (a refused credential counts: it was reached)"
+            },
+            "error": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 500
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Error",
+              "description": "what git said when it did not"
+            }
+          },
+          "type": "object",
+          "required": [
+            "id",
+            "ok"
+          ],
+          "title": "RemoteProbeReport",
+          "description": "How the probe of an outage of remote_probes in the answer went."
         },
         "Removal": {
           "properties": {
@@ -204720,6 +204845,25 @@
                 }
               ],
               "title": "Revoked At"
+            },
+            "quarantined_until": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Quarantined Until",
+              "description": "when the quarantine of a worker that lost runs ends (docs/workers.md, Quarantine): it claims no new run until then; null when it is in none"
+            },
+            "lost_runs": {
+              "type": "integer",
+              "title": "Lost Runs",
+              "description": "the runs it lost in the window that opened its quarantine; 0 when it is in none",
+              "default": 0
             }
           },
           "type": "object",

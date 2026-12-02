@@ -32,15 +32,19 @@ class RateLimitReport(BaseModel):
 
 
 class RateLimitAnswer(BaseModel):
-    action: Literal["none", "failover", "stop"] = Field(
+    action: Literal["none", "failover", "stop", "wait"] = Field(
         description="none: usage kept, go on; failover: ask for the run's leases again, the new account's value is "
         "in them, and go on in the same session; stop: end the run failed with cause rate_limit, or account_auth "
-        "for unauthorized"
+        "for unauthorized; wait (only to a daemon whose heartbeat says limit_waits): end the agent's turn, the "
+        "run's wait decision_id is open until ready_at, when the run resumes in the same session"
     )
     secret_id: int = Field(description="the account the run has now, by its secret's id")
     failovers: int = Field(description="the times the run moved to another account")
     cooldown_until: datetime | None = Field(
         default=None, description="with rejected or unauthorized: until when the account cools"
     )
-    ready_at: datetime | None = Field(default=None, description="with stop: when an account is ready first")
-    reason: str | None = Field(default=None, description="with stop: why the run cannot move")
+    ready_at: datetime | None = Field(
+        default=None, description="with stop: when an account is ready first; with wait: when the run wakes"
+    )
+    reason: str | None = Field(default=None, description="with stop or wait: why the run cannot move")
+    decision_id: int | None = Field(default=None, description="with wait: the wait decision the hub opened")

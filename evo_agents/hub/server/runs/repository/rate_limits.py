@@ -53,3 +53,10 @@ async def keep_usage(conn: AsyncConnection, secret_id: int, usage: dict) -> None
 async def revoke(conn: AsyncConnection, lease_id: int) -> None:
     cl = tables.credential_leases
     await conn.execute(update(cl).where(cl.c.id == lease_id, cl.c.revoked_at.is_(None)).values(revoked_at=func.now()))
+
+
+async def says(conn: AsyncConnection, worker_id: int, feature: str) -> bool:
+    """Whether the last heartbeat of worker ``worker_id`` named ``feature`` (``runs.WORKER_FEATURES``)."""
+    w = tables.workers
+    features = (await conn.execute(select(w.c.features).where(w.c.id == worker_id))).scalar_one_or_none()
+    return feature in (features or ())

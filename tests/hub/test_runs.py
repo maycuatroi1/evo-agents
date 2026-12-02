@@ -961,11 +961,14 @@ def test_an_expired_lease_loses_the_run_and_the_third_attempt_fails_back_to_pend
     expire(hub_db, second)
     assert recover(client)["lost"] == 1
     ((third,),) = sql(hub_db, select(run.c.id).where(run.c.parent_run_id == second))
-    assert claim(client, worker)["attempt"] == 3, "steady still: its heartbeats went on"
+    # Steady still, its heartbeats went on, but it lost two runs: quarantined, and never a third attempt of this one.
+    assert claim(client, worker) is None
+    lab = add_worker(client, hub["owner"], "lab-02")
+    assert claim(client, lab)["attempt"] == 3
     expire(hub_db, third)
     assert recover(client) == {"lost": 0, "failed": 1, "cancelled": 0, "parked": 0}
     ((state, error),) = of_run(hub_db, third, "state", "error")
-    assert state == "failed" and error == "its worker mac-mini stopped extending the lease, and it was attempt 3 of 3"
+    assert state == "failed" and error == "its worker lab-02 stopped extending the lease, and it was attempt 3 of 3"
     assert count_runs(hub_db, run.c.parent_run_id == third) == [(0,)]
     assert moves(hub_db, third) == [(1, "queued", "leased", "worker"), (2, "leased", "failed", "reaper")]
     back = step(client, hub["owner"], 2)
@@ -1096,7 +1099,7 @@ def test_a_lost_run_not_pinned_goes_to_another_worker_at_once_and_its_own_waits_
     assert claim(client, mac)["id"] == other
 
 
-def test_a_lost_run_pinned_to_its_worker_waits_until_it_is_stable_and_the_third_attempt_fails(client, hub, hub_db):
+def test_a_lost_run_pinned_to_its_worker_waits_until_it_is_stable_and_moves_off_it_once_lost_twice(client, hub, hub_db):
     mac = add_worker(client, hub["owner"], "mac-mini")
     lab = add_worker(client, hub["owner"], "lab-02")
     first, second = lost_once(client, hub, hub_db, mac, pinned=True)
@@ -1110,15 +1113,14 @@ def test_a_lost_run_pinned_to_its_worker_waits_until_it_is_stable_and_the_third_
     expire(hub_db, second)
     assert recover(client)["lost"] == 1
     ((third,),) = sql(hub_db, select(tables.runs.c.id).where(tables.runs.c.parent_run_id == second))
-    worker_clock(hub_db, mac, last_heartbeat_at=runs.STEADY_GAP_SECONDS + 1)  # it slept again
-    beat(client, mac)
-    assert claim(client, mac) is None
+    assert of_run(hub_db, third, "pinned_worker_id") == [(None,)], "lost twice there: it moves to lab-02, a ready node"
     steady(hub_db, mac)
-    assert claim(client, mac)["attempt"] == 3
+    assert claim(client, mac) is None, "mac-mini lost two runs: quarantined"
+    assert claim(client, lab)["attempt"] == 3
     expire(hub_db, third)
     assert recover(client) == {"lost": 0, "failed": 1, "cancelled": 0, "parked": 0}
     assert of_run(hub_db, third, "error") == [
-        (f"its worker mac-mini stopped extending the lease, and it was attempt 3 of {runs.MAX_ATTEMPTS}",)
+        (f"its worker lab-02 stopped extending the lease, and it was attempt 3 of {runs.MAX_ATTEMPTS}",)
     ]
     assert count_runs(hub_db, tables.runs.c.parent_run_id == third) == [(0,)]
 

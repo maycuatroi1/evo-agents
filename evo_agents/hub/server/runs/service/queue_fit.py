@@ -32,10 +32,11 @@ from evo_agents.hub.server.browser.repository import install as browser_install_
 from evo_agents.hub.server.browser.service import install as browser_install
 from evo_agents.hub.server.kg.repository import shared_pool as kg_shared_pool
 from evo_agents.hub.server.profile_store import profile_of, profile_select
-from evo_agents.hub.server.runs.service import claim_rules, claims, overlap
+from evo_agents.hub.server.runs.service import claim_rules, claims, login_gates, overlap, remote_outages
 from evo_agents.hub.server.runs.service.candidates import PoolCandidate, RerunCandidates, WorkerCandidate
 from evo_agents.hub.server.runs.service.worker_fit import OFFLINE, worker_problems
 from evo_agents.hub.server.workers.repository import placement as worker_placement
+from evo_agents.hub.server.workers.repository import quarantine as worker_quarantine
 from evo_agents.hub.tables import core as tables
 
 
@@ -157,6 +158,14 @@ def _stop_reasons(key: str, row, run, claimer: claim_rules.Claimer) -> tuple[str
         return f"has no free slot ({claimer.holding} of {row.slots} held): it takes the run once one frees", True
     if key == "runtime":
         return "reports no runtime available: install one on its machine (claude-code, codex, ...)", False
+    if key == "quarantine" and claimer.quarantine is not None:
+        until = claimer.quarantine.until.astimezone(UTC).strftime("%Y-%m-%d %H:%M UTC")
+        window = worker_quarantine.QUARANTINE_WINDOW_SECONDS // 60
+        return (
+            f"lost {claimer.quarantine.lost} runs within {window} min, so it claims no "
+            f"new run until {until}: it takes runs again then",
+            True,
+        )
     if key == "disk":
         found = (row.health or {}).get("disk") or {}
         reserve = machines.disk_reserve(row.health)
@@ -291,8 +300,8 @@ def _agent_pool_reason(row, run, profile, home) -> tuple[str, bool]:
 def _pool_accounts_reason(row, run, profile, home) -> tuple[str, bool]:
     handle = getattr(profile, "handle", None)
     return (
-        f"the account pool of @{handle or 'the agent'} has no account the run can use now: add one, or wait "
-        "for one to cool down",
+        f"the account pool of @{handle or 'the agent'} has no account the run can use now, or the account picked "
+        "for it by hand is paused or cools down: add one, or wait for one to cool down",
         False,
     )
 
@@ -317,6 +326,7 @@ _FIXED_REASONS = {  # the conditions whose reason reads nothing of the worker or
     "web_only": ("takes only runs dispatched from the web, as its owner set it, and this one was not", False),
     "task_worker": ("is not one of the workers the run's agent type names", False),
     "lost_here": ("lost an earlier attempt of the run and is not steady yet: it takes the run once it is", True),
+    "lost_twice_here": ("lost the two attempts of the run before this one, and takes no third", False),
 }
 _DAEMON_REASONS = {  # the conditions a newer daemon passes: {version} is the worker's, {kind} the run's
     "plan_runs": f"runs evo-agents {{version}}, and a plan run needs {runs.version_text(runs.PLAN_RUN_AGENT)} or "
@@ -350,6 +360,9 @@ def _condition_reason(key: str, row, run, profile, home) -> tuple[str, bool]:
         return _FIXED_REASONS[key]
     if key in _DAEMON_REASONS:
         return _DAEMON_REASONS[key].format(version=_version(row), kind=run.kind), False
+    runtime = login_gates.runtime_of(key)
+    if runtime is not None:
+        return login_gates.reason(runtime, login_gates.blocked(row.health).get(runtime, "not signed in"))
     reason = _REASONS.get(key)
     if reason is None:
         return f"fails the claim's condition {key}", False
@@ -384,6 +397,10 @@ async def _verdict(conn: AsyncConnection, run, row, profile, home) -> Verdict:
         if key == "dispatcher":
             for reason in await _dispatcher_reasons(conn, row, run):
                 add(key, reason)
+            continue
+        if key == "remote_outage":  # waits: the first probe that reaches the remote ends the outage
+            for line in await remote_outages.held_reasons(conn, run.id):
+                add(key, (line, True))
             continue
         add(key, _condition_reason(key, row, run, profile, home))
     if not failed and run.id in await overlap.blocked(conn, list(claimer.served)):

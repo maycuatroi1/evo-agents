@@ -35,7 +35,7 @@ from evo_agents.worker import gitops
 from evo_agents.worker.checkouts import default_branch_of
 from evo_agents.worker.hubapi import HubProblem, Unreachable, hub_retry
 from evo_agents.worker.runner import access, origin, parallel, pull_base, push
-from evo_agents.worker.runner.common import HARD_STOP_TRIES, RunFailed, push_cause, wait_or
+from evo_agents.worker.runner.common import HARD_STOP_TRIES, RunFailed, commit_cause, push_cause, wait_or
 
 if TYPE_CHECKING:
     from evo_agents.worker.runner.context import Run
@@ -242,7 +242,9 @@ class BranchWork:
         try:
             await push.commit(run, path, name)
         except gitops.GitError as exc:
-            raise RunFailed(f"committing what the agent left in {name} failed: {exc}") from None
+            raise RunFailed(
+                f"committing what the agent left in {name} failed: {exc}", cause=commit_cause(exc)
+            ) from None
         head_branch = await gitops.current_branch(path)
         if head_branch != workspace.local_branch and not await self.back_on_branch(name, workspace, head_branch):
             return dict(NOTHING)

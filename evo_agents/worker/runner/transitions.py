@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 from evo_agents.hub import tiers
 from evo_agents.hub.curator import core as curator
 from evo_agents.hub.runs import core as runs
+from evo_agents.hub.runs import remote_failures
 from evo_agents.infra.text import shorten
 from evo_agents.worker.runner.common import RunFailed, json_size
 
@@ -40,15 +41,22 @@ class Ending:
 
 
 def failure_ending(failed: RunFailed) -> Ending:
-    """The end of a run that failed with ``failed``: its cause, else the cause of the cap that stopped its agent."""
+    """The end of a run that failed with ``failed``: its cause, else the cause of the cap that stopped its agent, read
+    again from the error when that says a remote could not be reached or the model refused (``remote_failures``);
+    the error of a remote names its host and the kind of the failure."""
     cap = failed.fields.get("cap")
+    error = failed.error
+    cause = remote_failures.refine(failed.fields.get("cause") or CAP_CAUSES.get(cap or ""), error)
+    unreachable = remote_failures.remote_failure(error) if cause == remote_failures.REMOTE_UNAVAILABLE else None
+    if unreachable is not None:
+        error = remote_failures.marked(error, *unreachable)
     fields = {
-        "error": failed.error,
+        "error": error,
         "verify": failed.fields.get("verify"),
         "usage": failed.fields.get("usage"),
-        "failure_cause": failed.fields.get("cause") or CAP_CAUSES.get(cap),
+        "failure_cause": cause,
     }
-    return Ending(f"Run failed: {failed.error}", "failed", fields, {"cap": cap} if cap else {})
+    return Ending(f"Run failed: {error}", "failed", fields, {"cap": cap} if cap else {})
 
 
 def stop_ending(

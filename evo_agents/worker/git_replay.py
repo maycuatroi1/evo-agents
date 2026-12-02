@@ -23,13 +23,16 @@ from pathlib import Path, PurePosixPath
 
 from evo_agents.hub.runs.core import MAX_NOTICE_COMMITS
 from evo_agents.worker.gitops import (
+    NO_IDENTITY,
     GitAuthError,
     GitError,
+    GitIdentityError,
     PushConflict,
     Pushed,
     Replay,
     RunGit,
     has_commit,
+    identity_env,
     is_ancestor,
     new_commits,
     prune_worktrees,
@@ -166,9 +169,11 @@ async def replay_commits(
     their own at ``scratch``, detached and without the repository's hooks, which is removed after: the commit the
     replay ends on, and the files merged keeping both sides. A commit whose change ``onto`` has already is dropped.
     With ``union_markdown``, a stop whose every conflicting path is a Markdown file takes the lines of both sides there
-    and goes on. Unreplayable when one does not apply, naming the paths in conflict; nothing of the repository's
-    branches moves either way."""
-    local = {**without_hooks(None), "GIT_EDITOR": "true"}
+    and goes on. Unreplayable when one does not apply, naming the paths in conflict, and GitIdentityError, never
+    Unreplayable, when git had no identity to write the commits with; nothing of the repository's branches moves
+    either way. The commits keep their authors, and the committer is the machine's identity, WIP_IDENTITY's where it
+    has none (``identity_env``)."""
+    local = {**await identity_env(cwd, without_hooks(None)), "GIT_EDITOR": "true"}
     git = RunGit(scratch)
     merged: list[str] = []
     await _drop_scratch(cwd, scratch)
@@ -196,6 +201,8 @@ async def replay_commits(
                 code, out, err = await git.arun("rebase", "--continue", check=False, env=local)
                 continue
             await git.arun("rebase", "--abort", check=False, env=local)
+            if NO_IDENTITY.search(err or out):
+                raise GitIdentityError(f"git rebase found no identity to commit with: {tail(err or out, 300)}")
             if paths:
                 more = f" and {len(paths) - MAX_CONFLICT_PATHS} more" if len(paths) > MAX_CONFLICT_PATHS else ""
                 raise Unreplayable(f"conflict in {', '.join(paths[:MAX_CONFLICT_PATHS])}{more}")

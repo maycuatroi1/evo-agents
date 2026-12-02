@@ -71,7 +71,8 @@ from pathlib import Path
 
 from evo_agents.worker import packs
 from evo_agents.worker.adapter import AgentEvent, Detection, Outcome, RunContext
-from evo_agents.worker.runtimes import gateway, hub_tools, profiles
+from evo_agents.worker.runtimes import gateway, hub_tools, profiles, usage_limits
+from evo_agents.worker.runtimes.claude_events import unix_time
 from evo_agents.worker.runtimes.common import (
     HEADLESS_NOTE,
     INTERRUPT_TIMEOUT,
@@ -189,6 +190,18 @@ def rate_limit_event(params: dict) -> dict | None:
     if peak >= WARN_AT:
         info["utilization"] = peak
     return {"type": "rate_limit_event", "rate_limit_info": {k: v for k, v in info.items() if v is not None}}
+
+
+def limit_of_turn(error: str | None, code, rate_limits: dict | None) -> dict | None:
+    """The usage limit a failed turn of codex names (``usage_limits``): its error's codexErrorInfo says
+    usageLimitExceeded, or its message reads as one ("You've hit your usage limit ... try again in 3 days 2 hours");
+    the reset is the one the message names, else that of the fullest window of the last ``account/rateLimits/updated``
+    (``rate_limits``, as ``rate_limit_event`` reads it). None for any other end."""
+    coded = bool(code) and bool(usage_limits.USAGE_CODES.search(json.dumps(code, default=str)))
+    info = (rate_limits or {}).get("rate_limit_info") or {}
+    kind = info.get("rateLimitType") if isinstance(info.get("rateLimitType"), str) else None
+    resets_at = usage_limits.span_of(error) or unix_time(info.get("resetsAt"))
+    return usage_limits.limit_of(error, coded=coded, resets_at=resets_at, rate_limit_type=kind)
 
 
 def codex_home(env: Mapping[str, str]) -> Path:
@@ -386,6 +399,7 @@ class CodexAdapter(QueueAdapter):
     interactive = True
     pack_kinds = ("skills", "mcp_servers", "instructions")
     pack_transports = ("stdio", "http")
+    limit_vars = ("OPENAI_API_KEY",)  # a usage limit of its turn is Outcome.limit (``limit_of_turn``)
 
     @classmethod
     def detect(cls) -> Detection:
@@ -431,6 +445,8 @@ class CodexAdapter(QueueAdapter):
         self._pending: list[str] = []
         self._status: str | None = None
         self._turn_error: str | None = None
+        self._turn_code: object = None  # the codexErrorInfo of the turn's error
+        self._rate_limits: dict | None = None  # the last account/rateLimits/updated, as rate_limit_event reads it
         self._error: str | None = None
         self._usage: dict | None = None
         self._peak: int | None = None  # the largest context of one request of the model: ``last.inputTokens``
@@ -538,6 +554,7 @@ class CodexAdapter(QueueAdapter):
     async def _follow(self, turn) -> None:
         self._status = None
         self._turn_error = None
+        self._turn_code = None
         async for notification in turn.stream():
             params = wire(notification.payload)
             if notification.method == "turn/completed":
@@ -545,6 +562,9 @@ class CodexAdapter(QueueAdapter):
                 self._status = ended.get("status")
                 error = ended.get("error") or {}
                 self._turn_error = error.get("message") if isinstance(error, dict) else None
+                self._turn_code = error.get("codexErrorInfo") if isinstance(error, dict) else None
+            elif notification.method == "account/rateLimits/updated":
+                self._rate_limits = rate_limit_event(params) or self._rate_limits
             elif notification.method == "thread/tokenUsage/updated":
                 self._tokens(params.get("tokenUsage") or {})
             elif notification.method == "item/completed":
@@ -581,6 +601,7 @@ class CodexAdapter(QueueAdapter):
             usage,
             summary,
             cause=self._cause(self._turn_error),
+            limit=limit_of_turn(self._turn_error, self._turn_code, self._rate_limits),
         )
 
     @staticmethod

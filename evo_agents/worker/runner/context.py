@@ -28,6 +28,9 @@ from evo_agents.worker import verify_jobs
 from evo_agents.worker.adapter import AgentEvent, Outcome
 from evo_agents.worker.credentials import core as credentials
 from evo_agents.worker.credentials.core import RunCredentials
+from evo_agents.worker.runner import deadline
+from evo_agents.worker.runner import keys as run_keys
+from evo_agents.worker.runner import scope as run_scope
 from evo_agents.worker.runner import traits as run_kinds
 from evo_agents.worker.runner.agent import Agent
 from evo_agents.worker.runner.common import RunFailed, RunGone, Stopped, log, now
@@ -86,6 +89,7 @@ class Run:
         self.title = ""  # its kind names it
         self.state = "leased"
         self.ended = False
+        self.end_pending = False  # ended here on its own deadline: the report that ends it waits in the spool
         self.stop_reason: str | None = None
         self.stop_event = asyncio.Event()
         self.loop = asyncio.get_running_loop()
@@ -116,9 +120,10 @@ class Run:
         self.spool_failed = 0  # events the spool could not write (OSError: a full disk)
         home = daemon.home
         home.run_dir(self.id).mkdir(mode=0o700, parents=True, exist_ok=True)
-        self.log_path = home.run_dir(self.id) / "events.jsonl"
-        self.log_bytes = 0
+        self.log_path, self.log_bytes = home.run_dir(self.id) / "events.jsonl", 0
         self.spool = Spool(home.spool_dir, self.id, daemon.budget)
+        # what ~/.ssh holds as the run starts: a private key it adds goes out of the way when it is over (run_keys)
+        self.ssh_before = run_keys.Snapshot.taken(home.run_dir(self.id), run_keys.ssh_dir(daemon.env))
         self.sender = Sender(daemon, self.spool)
         self.watchdog = Watchdog(self, curator.budget_of(spec) or {})
         # A run of the Curator, and a release run, whose agent never holds a push credential: only the daemon's own git
@@ -131,8 +136,7 @@ class Run:
             guarded=self.curator is not None or run_kinds.of(spec.get("kind")).guarded,
         )
         self.agent = Agent(self)
-        self.inbox = Inbox(self)
-        self.reports = Reports(self)
+        self.inbox, self.reports = Inbox(self), Reports(self)
         self.record = run_record(spec, now().isoformat(), self.curator)
         home.save_run(self.record)
         self.kind: RunKind = kind_class(spec)(self)
@@ -181,7 +185,13 @@ class Run:
         if self.stop_reason is None:
             self.stop_reason = reason
             log.info("run asked to stop", extra={"run_id": self.id, "reason": reason})
+            if reason in deadline.STOP_REASONS:  # the hub let go of it or cancelled it: its `worker step` verify too
+                self.spawn(self._stop_verify_jobs())
         self.stop_event.set()
+
+    async def _stop_verify_jobs(self) -> None:
+        with contextlib.suppress(OSError):
+            await asyncio.to_thread(verify_jobs.stop_all, self.daemon.home.run_dir(self.id) / verify_jobs.JOBS_DIR)
 
     def check(self) -> None:
         """Stopped when the run was asked to stop or ran out of time."""
@@ -285,6 +295,13 @@ class Run:
         sender = asyncio.create_task(self.sender.run())
         self.outputs.start()
         try:
+            await deadline.bounded(self, self._work)
+        finally:
+            await self._wind_down(sender)
+
+    async def _work(self) -> None:
+        """The run's steps, its last report and its uploads; bounded by its local deadline (``deadline.bounded``)."""
+        try:
             await self._go()
             if self.ended:
                 await self.reports.upload(await self.kind.diff())
@@ -299,8 +316,6 @@ class Run:
             with contextlib.suppress(RunGone):
                 error = f"the worker on {self.daemon.config.name} failed while running"
                 await self.reports.end("failed", error=error, failure_cause="worker_stopped")
-        finally:
-            await self._wind_down(sender)
 
     async def _go(self) -> None:
         try:
@@ -339,19 +354,25 @@ class Run:
             "the run's outputs were not closed",
             functools.partial(self.outputs.close, 0 if self.daemon.hard_stop.is_set() else CLOSE_GRACE),
         )
+        await self._part("the run's ssh keys were not moved out of ~/.ssh", self._move_keys)
+        await self._part("the run's scope was not stopped", self._stop_scope)
+        # A run ended on its local deadline tries the hub once: what it did not take goes with deliver_later.
+        tries = {"tries": 1} if self.end_pending else {}
         await self._part(
             "the run's leases were not given back",
-            functools.partial(self.credentials.release, stop=self.daemon.hard_stop),
+            functools.partial(self.credentials.release, stop=self.daemon.hard_stop, **tries),
         )
         self.sender.close()
-        if not self.daemon.hard_stop.is_set():
+        if not self.daemon.hard_stop.is_set() and not self.end_pending:
             with contextlib.suppress(asyncio.TimeoutError):
                 await asyncio.wait_for(asyncio.shield(sender), SENDER_GRACE)
         if not sender.done():
             sender.cancel()
             with contextlib.suppress(asyncio.CancelledError):
                 await sender
-        if self.sender.settled:
+        if self.end_pending:
+            deadline.deliver_later(self.daemon, self.spool)
+        elif self.sender.settled:
             with contextlib.suppress(OSError):
                 self.spool.remove()
         # A verify job of `worker step` that still runs goes with the run (verify_jobs).
@@ -366,6 +387,31 @@ class Run:
         with contextlib.suppress(OSError):
             self.daemon.home.save_run(self.record)
         await self._part("the run's branches were not let go", self.kind.release_branch)
+
+    async def _stop_scope(self) -> None:
+        """Stop the scopes of the run's agent (``run_scope``), and every process in them, unless the run is parked:
+        the background jobs a parked run waits for go on in its scope until a run resumes it."""
+        if not self.parked:
+            await run_scope.stop(self.id, self.daemon.env)
+
+    async def _move_keys(self) -> None:
+        """Move the private keys the run left under ~/.ssh to ~/.evo/keys-of-runs/run-<id> (``run_keys``), and say so
+        in its log, naming the run and the paths, never what a key holds."""
+        env = self.daemon.env
+        moved = await asyncio.to_thread(
+            run_keys.move_keys, self.ssh_before, run_keys.ssh_dir(env), run_keys.keys_root(env), self.id
+        )
+        if not moved:
+            return
+        keys = [str(item.source) for item in moved if not item.source.name.endswith(".pub")]
+        where = str(moved[0].target.parent)
+        self.note(
+            f"run {self.id} left {len(keys)} private key(s) under ~/.ssh ({', '.join(keys)}); the worker moved them to "
+            f"{where}, so ssh and the doctor of every worker of the machine no longer find them there",
+            ssh_keys_moved=keys,
+            moved_to=where,
+        )
+        log.warning("moved the private keys a run left under ~/.ssh", extra={"run_id": self.id, "keys": keys})
 
     async def _part(self, failed: str, part) -> None:
         """Await ``part()`` of the teardown; what it raises is logged as ``failed`` and the teardown goes on."""

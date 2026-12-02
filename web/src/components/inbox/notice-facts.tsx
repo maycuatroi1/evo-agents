@@ -101,7 +101,14 @@ export function MachineStoppedFacts({ notification }: { notification: Notificati
       ? t("no_runs_disk", { free: facts.freeGb ?? 0, reserve: facts.reserveGb ?? 0 })
       : facts.state === "held_memory"
         ? t("held_memory", { room: facts.roomMb ?? 0 })
-        : facts.lastHeartbeatAt
+        : facts.state === "quarantined"
+          ? t("quarantined", {
+              lost: facts.lostRuns ?? 0,
+              until: facts.quarantinedUntil
+                ? format.dateTime(new Date(facts.quarantinedUntil), { dateStyle: "medium", timeStyle: "short" })
+                : "?",
+            })
+          : facts.lastHeartbeatAt
           ? t("offline", { since: format.dateTime(new Date(facts.lastHeartbeatAt), { dateStyle: "medium", timeStyle: "short" }) })
           : t("offlineNever");
   return (
