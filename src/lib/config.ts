@@ -26,6 +26,22 @@ export interface Config {
   /** The workspace's ops identity on the hub (EVO_HUB_TOKEN, the token `pnpm crew:sync` and `pnpm kg:sync` use):
    * it alone creates and changes the spaces' audience chats. Unset, the app leaves them to `pnpm kg:sync`. */
   opsToken?: string;
+  /** How a browser reaches an organization's subdomain: the scheme (WORKSPACE_PUBLIC_SCHEME, https in production and
+   * http elsewhere) and the port when it is not the scheme's own (WORKSPACE_PUBLIC_PORT, e.g. 3000 in development).
+   * Sign-in links in mail and the sign-in's own origin checks are built from them. */
+  publicScheme?: "http" | "https";
+  publicPort?: string;
+  /** Mailgun, which sends the sign-in mail (verification, password reset): the platform's key and sending domain. */
+  mail?: MailConfig;
+}
+
+export interface MailConfig {
+  apiKey: string;
+  domain: string;
+  /** https://api.mailgun.net, or https://api.eu.mailgun.net for a domain in the EU region. */
+  apiUrl: string;
+  /** The From header; "<app name> <no-reply@domain>" when unset. */
+  from?: string;
 }
 
 export interface S3Access {
@@ -81,6 +97,12 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
         ? { url: env.RENDER_URL.replace(/\/+$/, ""), token: env.RENDER_TOKEN, bucketEndpoint: env.S3_INTERNAL_ENDPOINT || undefined }
         : null,
     opsToken: env.EVO_HUB_TOKEN || undefined,
+    publicScheme: env.WORKSPACE_PUBLIC_SCHEME === "http" || env.WORKSPACE_PUBLIC_SCHEME === "https" ? env.WORKSPACE_PUBLIC_SCHEME : env.NODE_ENV === "production" ? "https" : "http",
+    publicPort: /^\d{1,5}$/.test(env.WORKSPACE_PUBLIC_PORT ?? "") ? env.WORKSPACE_PUBLIC_PORT : undefined,
+    mail:
+      env.MAILGUN_API_KEY && env.MAILGUN_DOMAIN
+        ? { apiKey: env.MAILGUN_API_KEY, domain: env.MAILGUN_DOMAIN, apiUrl: (env.MAILGUN_API_URL || "https://api.mailgun.net").replace(/\/+$/, ""), from: env.MAIL_FROM || undefined }
+        : undefined,
   };
 }
 

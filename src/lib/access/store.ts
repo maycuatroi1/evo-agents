@@ -63,14 +63,15 @@ export async function loadSettings(db: Db): Promise<Setting[]> {
   return rows.filter((r): r is typeof r & { permission: Permission } => (PERMISSIONS as readonly string[]).includes(r.permission));
 }
 
-/** May this person do `permission`? An admin of the hub may do everything. */
+/** May this person do `permission`? An admin of the organization (Session.admin, from their workspace role) may do
+ * everything. */
 export async function can(db: Db, who: { login: string; admin: boolean }, permission: Permission): Promise<Resolved & { actor: Actor }> {
   const actor = await actorOf(db, who.login);
   if (who.admin && actor.status !== "deactivated") return { allowed: true, source: "builtin", actor };
   return { ...resolve(await loadSettings(db), { id: actor.id ?? "", role: actor.role, status: actor.status }, permission), actor };
 }
 
-/** An admin of the app: an admin of the hub, or an active member whose workspace role is admin. */
+/** An admin of the app: an active member whose workspace role is admin (Session.admin says the same). */
 export async function isWorkspaceAdmin(db: Db, who: { login: string; admin: boolean }): Promise<boolean> {
   const actor = await actorOf(db, who.login);
   if (actor.status === "deactivated") return false;

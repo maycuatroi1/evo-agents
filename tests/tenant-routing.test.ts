@@ -261,27 +261,60 @@ describe("the database of the organization the code runs for", () => {
 });
 
 describe("a session is its organization's", () => {
-  const session = (o: string) => ({ org: o, token: "eva_t", login: "mai", admin: false, expiresAt: "2099-01-01T00:00:00Z" });
+  // A Better Auth session cookie as an organization's instance signs it: the token, a dot, and the HMAC-SHA256 of the
+  // token under the organization's own secret.
+  const signed = async (slug: string, token: string) => {
+    const { createHmac } = await import("node:crypto");
+    const { authSecret } = await import("@/lib/auth/keys");
+    const sig = createHmac("sha256", authSecret(org(slug), "session-key")).update(token).digest("base64");
+    return `cw.session_token=${encodeURIComponent(`${token}.${sig}`)}`;
+  };
+  const spyQueries = async () => {
+    const { orgPools } = await import("@/db/pools");
+    const asked: string[] = [];
+    vi.spyOn(orgPools(), "get").mockImplementation((o) => {
+      return { query: async () => (asked.push(o.slug), { rows: [], fields: [], command: "SELECT", rowCount: 0 }) } as never;
+    });
+    return asked;
+  };
 
-  it("refuses organization A's cookie on organization B's host", async () => {
-    const { packSession, readSession } = await import("@/lib/session");
-    const cookie = packSession("k", session("acme"));
-    expect(readSession("k", cookie, "acme")).toMatchObject({ org: "acme", login: "mai" });
-    expect(readSession("k", cookie, "globex")).toBeNull();
+  it("derives a secret of each organization's own", async () => {
+    const { authSecret } = await import("@/lib/auth/keys");
+    expect(authSecret(org("acme"), "k")).toBe(authSecret(org("acme"), "k"));
+    expect(authSecret(org("acme"), "k")).not.toBe(authSecret(org("globex"), "k"));
+    expect(authSecret({ ...org("acme"), dataKey: Buffer.alloc(32, 1) }, "k")).not.toBe(authSecret({ ...org("acme"), dataKey: Buffer.alloc(32, 2) }, "k"));
   });
 
-  it("has no signed-in person on another organization's host or on the root domain", async () => {
-    const { COOKIE, currentSession, packSession } = await import("@/lib/session");
-    const cookie = packSession("session-key", session("acme"));
-    (await inRequest("globex.creative.test")).cookies.set(COOKIE, cookie);
+  it("refuses organization A's cookie on organization B's host before reading any database", async () => {
+    const asked = await spyQueries();
+    const { currentSession } = await import("@/lib/session");
+    const cookie = await signed("acme", "tok-a");
+    (await inRequest("globex.creative.test")).headers.set("cookie", cookie);
     expect(await currentSession()).toBeNull();
-    (await inRequest("creative.test")).cookies.set(COOKIE, cookie);
+    expect(asked).toEqual([]);
+    // On A's own host the signature holds and A's database is asked for the session (which this fake does not have).
+    (await inRequest("acme.creative.test")).headers.set("cookie", cookie);
     expect(await currentSession()).toBeNull();
+    expect(new Set(asked)).toEqual(new Set(["acme"]));
+  });
+
+  it("has no signed-in person on the root domain", async () => {
+    const asked = await spyQueries();
+    const { currentSession } = await import("@/lib/session");
+    (await inRequest("creative.test")).headers.set("cookie", await signed("acme", "tok-a"));
+    expect(await currentSession()).toBeNull();
+    expect(asked).toEqual([]);
   });
 
   it("sets the cookie for the host alone, with no Domain", async () => {
-    const { cookieOptions } = await import("@/lib/session");
-    expect(cookieOptions("2099-01-01T00:00:00Z")).not.toHaveProperty("domain");
+    const { getCookies } = await import("better-auth/cookies");
+    const { authFor } = await import("@/lib/auth/instance");
+    const auth = authFor(org("acme"));
+    const cookies = getCookies(auth.options);
+    expect(cookies.sessionToken.name).toBe("cw.session_token");
+    expect((cookies.sessionToken.attributes as { domain?: string }).domain).toBeUndefined();
+    expect((auth.options.advanced as { crossSubDomainCookies?: unknown } | undefined)?.crossSubDomainCookies).toBeUndefined();
+    expect(auth.options.baseURL).toBe("http://acme.creative.test");
   });
 });
 

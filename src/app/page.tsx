@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Frame } from "@/components/frame/Frame";
 import { FrameControls } from "@/components/frame/FrameControls";
 import { AskBox } from "@/components/thread/AskBox";
@@ -11,6 +12,7 @@ import { db } from "@/db/client";
 import { spacesOf } from "@/lib/create/spaces";
 import { agentById } from "@/lib/design/agents";
 import { serverPrefs } from "@/lib/i18n/server";
+import { resolveSession } from "@/lib/session";
 import { inboxOf } from "@/lib/thread/inbox";
 
 export const dynamic = "force-dynamic";
@@ -22,6 +24,8 @@ const label = "m-0 font-mono text-[11px] font-medium uppercase tracking-[.08em] 
 export default async function Home() {
   const { t, login, name } = await serverPrefs();
   if (!login) {
+    // Signed in, but held until two-step verification is set up as the organization requires.
+    if ((await resolveSession())?.kind === "mfa-setup") redirect("/account/security");
     return (
       <main className="grid min-h-dvh place-items-center p-6">
         <div className="flex w-full max-w-md flex-col items-start gap-5">
@@ -30,8 +34,8 @@ export default async function Home() {
           </span>
           <h1 className="m-0 font-serif text-4xl font-medium leading-tight tracking-[-0.01em]">{t("app.name")}</h1>
           <p className="m-0 text-ink-2">{t("signin.lead")}</p>
-          <a href="/api/auth/login" className={buttonClass("primary", "md", "h-11 px-5")}>
-            {t("signin.action")}
+          <a href="/sign-in" className={buttonClass("primary", "md", "h-11 px-5")}>
+            {t("auth.signIn.title")}
           </a>
           <FrameControls signedIn={false} />
         </div>

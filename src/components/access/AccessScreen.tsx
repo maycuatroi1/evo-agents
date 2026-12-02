@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { api } from "@/components/create/api";
+import { MfaPolicySwitch } from "@/components/auth/AuthForms";
 import { Button } from "@/components/ui/Button";
 import { Chip } from "@/components/ui/Chip";
 import { useT } from "@/components/ui/PrefsProvider";
@@ -82,6 +83,7 @@ export function AccessScreen() {
           <p className="mt-1 mb-0 max-w-prose text-ink-2">{t("acc.lead")}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <MfaPolicySwitch />
           {users && groups && (
             <Chip mono>{t("acc.counts", { users: users.users.filter((u) => u.status !== "deactivated").length, groups: groups.mappings.length })}</Chip>
           )}

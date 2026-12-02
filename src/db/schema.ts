@@ -50,6 +50,127 @@ export const decision = pgEnum("decision", ["approved", "changes_requested"]);
 export const workspaceRole = pgEnum("workspace_role", ["admin", "author", "reader"]);
 export const memberStatus = pgEnum("member_status", ["active", "invited", "deactivated"]);
 
+// Sign-in (Better Auth, src/lib/auth): the organization's people, their sessions, credentials and TOTP secrets live in
+// the organization's own database. The JS names are Better Auth's field names, which its Drizzle adapter reads.
+const authStamp = (name: string) => timestamp(name, { withTimezone: true }).notNull().defaultNow();
+
+export const authUsers = pgTable("auth_users", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  email: text("email").notNull().unique(),
+  emailVerified: boolean("email_verified").notNull().default(false),
+  image: text("image"),
+  twoFactorEnabled: boolean("two_factor_enabled").default(false),
+  createdAt: authStamp("created_at"),
+  updatedAt: authStamp("updated_at"),
+});
+
+export const authSessions = pgTable(
+  "auth_sessions",
+  {
+    id: text("id").primaryKey(),
+    token: text("token").notNull().unique(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    ipAddress: text("ip_address"),
+    userAgent: text("user_agent"),
+    userId: text("user_id")
+      .notNull()
+      .references(() => authUsers.id, { onDelete: "cascade" }),
+    createdAt: authStamp("created_at"),
+    updatedAt: authStamp("updated_at"),
+  },
+  (t) => [index("auth_sessions_user_idx").on(t.userId)],
+);
+
+export const authAccounts = pgTable(
+  "auth_accounts",
+  {
+    id: text("id").primaryKey(),
+    accountId: text("account_id").notNull(),
+    providerId: text("provider_id").notNull(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => authUsers.id, { onDelete: "cascade" }),
+    accessToken: text("access_token"),
+    refreshToken: text("refresh_token"),
+    idToken: text("id_token"),
+    accessTokenExpiresAt: timestamp("access_token_expires_at", { withTimezone: true }),
+    refreshTokenExpiresAt: timestamp("refresh_token_expires_at", { withTimezone: true }),
+    scope: text("scope"),
+    /** The password's hash (scrypt), on the "credential" account; never the password. */
+    password: text("password"),
+    createdAt: authStamp("created_at"),
+    updatedAt: authStamp("updated_at"),
+  },
+  (t) => [index("auth_accounts_user_idx").on(t.userId)],
+);
+
+export const authVerifications = pgTable(
+  "auth_verifications",
+  {
+    id: text("id").primaryKey(),
+    identifier: text("identifier").notNull(),
+    value: text("value").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    createdAt: authStamp("created_at"),
+    updatedAt: authStamp("updated_at"),
+  },
+  (t) => [index("auth_verifications_identifier_idx").on(t.identifier)],
+);
+
+export const authTwoFactors = pgTable(
+  "auth_two_factors",
+  {
+    id: text("id").primaryKey(),
+    /** The TOTP secret, encrypted with the organization's auth secret. */
+    secret: text("secret").notNull(),
+    /** The backup codes, encrypted likewise. */
+    backupCodes: text("backup_codes").notNull(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => authUsers.id, { onDelete: "cascade" }),
+    verified: boolean("verified").default(true),
+    failedVerificationCount: integer("failed_verification_count").default(0),
+    lockedUntil: timestamp("locked_until", { withTimezone: true }),
+  },
+  (t) => [index("auth_two_factors_user_idx").on(t.userId)],
+);
+
+export const authRateLimits = pgTable("auth_rate_limits", {
+  id: text("id").primaryKey(),
+  key: text("key").notNull().unique(),
+  count: integer("count").notNull(),
+  lastRequest: bigint("last_request", { mode: "number" }).notNull(),
+});
+
+/** Failed password sign-ins per address, which lock the account for a while after too many, whatever the client's IP. */
+export const authSignInFailures = pgTable("auth_sign_in_failures", {
+  email: text("email").primaryKey(),
+  count: integer("count").notNull().default(0),
+  windowStart: timestamp("window_start", { withTimezone: true }).notNull().defaultNow(),
+  lockedUntil: timestamp("locked_until", { withTimezone: true }),
+});
+
+/** The organization's sign-in policy: one row, id 1. */
+export const authPolicy = pgTable("auth_policy", {
+  id: integer("id").primaryKey().default(1),
+  /** Every member who signs in with a password must set up TOTP before reaching the workspace. */
+  mfaRequired: boolean("mfa_required").notNull().default(false),
+  updatedBy: text("updated_by"),
+  updatedAt: authStamp("updated_at"),
+});
+
+/** The hub session behind a sign-in session, sealed under the organization's key: the hub token never leaves the
+ * server, and nothing Better Auth returns carries it. */
+export const hubSessions = pgTable("hub_sessions", {
+  authSessionId: text("auth_session_id")
+    .primaryKey()
+    .references(() => authSessions.id, { onDelete: "cascade" }),
+  sealed: text("sealed").notNull(),
+  login: text("login").notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+});
+
 export const members = pgTable("members", {
   id: id(),
   hubLogin: text("hub_login").notNull().unique(),
@@ -63,6 +184,13 @@ export const members = pgTable("members", {
   /** The IdP groups of the last sign-in, as the claim gave them. */
   ssoGroups: jsonb("sso_groups").$type<string[]>().notNull().default([]),
   lastSignInAt: timestamp("last_sign_in_at", { withTimezone: true }),
+  /** The person's sign-in account (Better Auth's user), once they have one. */
+  authUserId: text("auth_user_id")
+    .unique()
+    .references(() => authUsers.id, { onDelete: "set null" }),
+  /** The subject the hub knows this person by, fixed at their first hub session and sent at every one after, so a
+   * password sign-in and an SSO sign-in reach the same hub login. */
+  hubSubject: text("hub_subject").unique(),
   deactivatedAt: timestamp("deactivated_at", { withTimezone: true }),
   createdAt: createdAt(),
 });

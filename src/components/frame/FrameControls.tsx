@@ -2,7 +2,7 @@
 
 import type { Locale } from "@/lib/i18n";
 import type { Theme } from "@/lib/design/tokens";
-import { Button } from "../ui/Button";
+import { Button, buttonClass } from "../ui/Button";
 import { ChoiceGroup } from "../ui/ChoiceGroup";
 import { usePrefs } from "../ui/PrefsProvider";
 
@@ -35,6 +35,11 @@ export function FrameControls({ signedIn }: { signedIn: boolean }) {
           { value: "en", label: "EN", ariaLabel: t("lang.en") },
         ]}
       />
+      {signedIn && (
+        <a href="/account/security" className={buttonClass("quiet", "sm")}>
+          {t("security.link")}
+        </a>
+      )}
       {signedIn && (
         <Button size="sm" variant="quiet" onClick={signOut}>
           {t("frame.signOut")}

@@ -4,7 +4,9 @@ import { loadConfig } from "@/lib/config";
 import { sign, verify } from "@/lib/hmac";
 import { EventBus } from "@/lib/events";
 import { exchangeAppSession } from "@/lib/hub";
-import { packSession, readSession, redirectTo } from "@/lib/session";
+import { authSecret, orgSubkey } from "@/lib/auth/keys";
+import { redirectTo } from "@/lib/session";
+import { openSecret, sealSecret } from "@/lib/tenant/keys";
 import { toIdentity } from "@/lib/sso";
 import { streamPath } from "@/lib/stream";
 import { receiveWebhook } from "@/lib/webhook";
@@ -45,21 +47,22 @@ describe("app-session exchange", () => {
   });
 });
 
-describe("session cookie", () => {
-  const session = { org: "northwind", token: "eva_t", login: "mai_app", admin: false, expiresAt: "2030-01-01T00:00:00Z" };
-  it("round-trips, and the token is not readable in the cookie", () => {
-    const cookie = packSession("k", session);
-    expect(cookie).not.toContain("eva_t");
-    expect(readSession("k", cookie, "northwind", Date.parse("2029-01-01"))).toEqual(session);
+describe("sign-in session", () => {
+  const acme = { id: "org-acme", dataKey: Buffer.alloc(32, 1) };
+  const globex = { id: "org-globex", dataKey: Buffer.alloc(32, 2) };
+  it("signs each organization's sessions under a secret of its own", () => {
+    expect(authSecret(acme, "k")).not.toBe(authSecret(globex, "k"));
+    expect(authSecret(acme, "k")).toBe(authSecret(acme, "k"));
+    // Before its key is made, an organization's secret still differs from every other's.
+    expect(authSecret({ id: "a", dataKey: null }, "k")).not.toBe(authSecret({ id: "b", dataKey: null }, "k"));
   });
-  it("refuses a wrong key, a tampered cookie and an expired session", () => {
-    const cookie = packSession("k", session);
-    expect(readSession("other", cookie, "northwind")).toBeNull();
-    const raw = Buffer.from(cookie, "base64url");
-    raw.writeUInt8(raw.readUInt8(raw.length - 1) ^ 0x01, raw.length - 1);
-    expect(readSession("k", raw.toString("base64url"), "northwind")).toBeNull();
-    expect(readSession("k", cookie, "northwind", Date.parse("2031-01-01"))).toBeNull();
-    expect(readSession("k", undefined, "northwind")).toBeNull();
+  it("keeps the hub token sealed server-side, readable for its own organization and session only", () => {
+    const key = orgSubkey(acme, "k", "hub-session");
+    const sealed = sealSecret(key, "hub-session:s1", "eva_t");
+    expect(sealed).not.toContain("eva_t");
+    expect(openSecret(key, "hub-session:s1", sealed)).toBe("eva_t");
+    expect(() => openSecret(key, "hub-session:s2", sealed)).toThrow();
+    expect(() => openSecret(orgSubkey(globex, "k", "hub-session"), "hub-session:s1", sealed)).toThrow();
   });
 });
 
