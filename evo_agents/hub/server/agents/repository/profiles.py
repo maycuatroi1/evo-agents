@@ -7,8 +7,8 @@ from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
 from evo_agents.hub.server.profile_store import Profile, profile_of, profile_select
+from evo_agents.hub.tables import core as tables
 
 
 async def profile_row(conn: AsyncConnection, project_id: int, handle: str, *, lock: bool = False) -> Profile | None:

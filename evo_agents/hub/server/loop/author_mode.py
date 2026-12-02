@@ -19,8 +19,8 @@ import logging
 from sqlalchemy import exists, func, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
 from evo_agents.hub.server.loop.runs_of import earlier_runs, item_of_run
+from evo_agents.hub.tables import core as tables
 
 log = logging.getLogger(__name__)
 

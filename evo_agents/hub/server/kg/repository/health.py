@@ -10,9 +10,9 @@ from sqlalchemy import case, exists, func, insert, literal, select
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
 from evo_agents.hub.server.hub_admin.service import settings as hub_settings
 from evo_agents.hub.server.kg.models.health import HEALTH_EVERY, NIGHT_SHIFT, RETRY_AFTER
+from evo_agents.hub.tables import core as tables
 
 # Which projects
 

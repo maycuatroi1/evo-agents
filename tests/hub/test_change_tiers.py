@@ -23,12 +23,13 @@ import psycopg
 import yaml
 from sqlalchemy import column, func, insert, select, table, update
 
-from evo_agents.hub import knowledge_diff, tables
+from evo_agents.hub import knowledge_diff
 from evo_agents.hub.kg.serve import snapshots as kg_snapshots
 from evo_agents.hub.migrate import migrate
 from evo_agents.hub.server import kg
 from evo_agents.hub.server.changes.service import tiers as change_tiers
 from evo_agents.hub.server.proposals.service import record as proposal_routes
+from evo_agents.hub.tables import core as tables
 from tests.hub.live import sql
 from tests.hub.test_credentials_api import MINE, app_key  # noqa: F401 (app_key is a fixture)
 from tests.hub.test_curator import PROJECT

@@ -20,9 +20,9 @@ pytest.importorskip("sqlalchemy", reason="a source's state needs the hub-server 
 from sqlalchemy import Text, cast, select, update
 from sqlalchemy.ext.asyncio import create_async_engine
 
-from evo_agents.hub import tables
 from evo_agents.hub.kg import protocol as kg_ingest
 from evo_agents.hub.kg.store.source_state import fill_run_facts
+from evo_agents.hub.tables import core as tables
 from evo_agents.kg.sync import sync_project
 from tests.hub.test_kg import PROJECT, Machine, doc, hub, latest, push, query, run_jobs  # noqa: F401
 

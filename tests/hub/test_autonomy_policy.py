@@ -276,8 +276,8 @@ if pg.DSN:
     from fastapi.testclient import TestClient
     from sqlalchemy import func, select
 
-    from evo_agents.hub import tables
     from evo_agents.hub.server.app import create_app
+    from evo_agents.hub.tables import core as tables
     from tests.hub.test_chats import OPEN_SINKS
     from tests.hub.test_plans import PROJECT, registration
     from tests.hub.test_run_stream import serving

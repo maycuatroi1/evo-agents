@@ -6,8 +6,9 @@ from __future__ import annotations
 from sqlalchemy import exists, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import merge_gate, post_merge, tables
+from evo_agents.hub import merge_gate, post_merge
 from evo_agents.hub.server.merge.repository.gate import set_row
+from evo_agents.hub.tables import core as tables
 
 
 def _branch(project_id: int, repo: str, target: str):

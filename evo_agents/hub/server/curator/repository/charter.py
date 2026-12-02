@@ -7,8 +7,8 @@ from sqlalchemy import Text, and_, column, exists, func, insert, select, table
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
 from evo_agents.hub.server.curator.models.charter import MAX_CHARTER_REVISIONS, NIGHT_SHIFT
+from evo_agents.hub.tables import core as tables
 
 PG_TIMEZONES = table("pg_timezone_names", column("name", Text))
 

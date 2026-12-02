@@ -14,8 +14,8 @@ if not pg.DSN:
 
 from sqlalchemy import insert
 
-from evo_agents.hub import tables
 from evo_agents.hub.server.autonomy.service import ledger as autonomy_ledger
+from evo_agents.hub.tables import core as tables
 from tests.hub.live import sql
 from tests.hub.test_autonomy_level_routing import COHORT, interns
 from tests.hub.test_autonomy_level_runs import org, pref, user_id

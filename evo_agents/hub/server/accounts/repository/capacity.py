@@ -5,7 +5,7 @@ from __future__ import annotations
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
+from evo_agents.hub.tables import core as tables
 
 
 async def stored_usage(conn: AsyncConnection, secret_ids: list[int]) -> dict[int, tuple[dict | None, object]]:

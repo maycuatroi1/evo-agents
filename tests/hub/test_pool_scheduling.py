@@ -26,7 +26,7 @@ if not pg.DSN:
 
 from sqlalchemy import func, update
 
-from evo_agents.hub import tables
+from evo_agents.hub.tables import core as tables
 from tests.hub.live import sql
 from tests.hub.test_runs import (  # noqa: F401  (fixtures)
     PROJECT,

@@ -38,10 +38,11 @@ if not pg.DSN:
 from fastapi.testclient import TestClient
 from sqlalchemy import select, update
 
-from evo_agents.hub import jobs, release_runs, releases, runs, tables
+from evo_agents.hub import jobs, release_runs, releases, runs
 from evo_agents.hub.server.app import create_app
 from evo_agents.hub.server.releases.service.check import release_pass
 from evo_agents.hub.server.releases.service.land import land_releases
+from evo_agents.hub.tables import core as tables
 from evo_agents.hub.worker import queue
 from tests.hub.fake_github import FakePull
 from tests.hub.live import sql

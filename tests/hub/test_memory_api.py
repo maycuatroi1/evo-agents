@@ -377,7 +377,7 @@ def test_a_run_scope_reads_and_writes_the_memories_of_its_project_alone(client, 
 
     from sqlalchemy import select
 
-    from evo_agents.hub import tables
+    from evo_agents.hub.tables import core as tables
 
     users, tokens = tables.users, tables.tokens
     (user_id, token_id), *_ = live.sql(

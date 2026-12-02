@@ -13,7 +13,7 @@ from datetime import UTC, datetime
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import author, autonomy_card, curator, model_router, proofs, run_prompts, runs, tables
+from evo_agents.hub import author, autonomy_card, curator, model_router, proofs, run_prompts, runs
 from evo_agents.hub.blobs import MAX_GET_TTL
 from evo_agents.hub.plans import PlanProblem, step_index
 from evo_agents.hub.server import principals, token_strategy
@@ -37,6 +37,7 @@ from evo_agents.hub.server.runs.service import plugin_environments, plugin_runti
 from evo_agents.hub.server.runs.service.profiles import own_home, owner_setup, run_origin, run_profile
 from evo_agents.hub.server.runs.service.state import move_run
 from evo_agents.hub.server.runs.service.views import current_plan, run_view, text_or_none
+from evo_agents.hub.tables import core as tables
 from evo_agents.plugins.run_environments import ContainerEnvironment
 from evo_agents.plugins.runtimes import AcpRuntime
 

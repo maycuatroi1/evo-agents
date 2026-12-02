@@ -8,8 +8,9 @@ from datetime import timedelta
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables, tiers
+from evo_agents.hub import tiers
 from evo_agents.hub.server.runs.models.earlier import SCAN
+from evo_agents.hub.tables import core as tables
 
 
 async def findings(conn: AsyncConnection, project_id: int, lenses: list[str] | None) -> list:

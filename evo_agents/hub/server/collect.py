@@ -72,7 +72,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import curator, facet_job, review, runs, tables
+from evo_agents.hub import curator, facet_job, review, runs
 from evo_agents.hub.friction import SKILL_FIELDS
 from evo_agents.hub.kg.build import entity_relay as kg_entity_relay
 from evo_agents.hub.kg.runs import entity_map as kg_entity_map_run
@@ -101,7 +101,8 @@ from evo_agents.hub.server.runs.service.kg_duties import keeper_of
 from evo_agents.hub.server.runs.service.state import notify_queued, write_event
 from evo_agents.hub.server.runs.service.views import visible_plans
 from evo_agents.hub.server.systems.service import curation as system_curation
-from evo_agents.hub.tables_kg import OPTIMIZE_ACTIVE
+from evo_agents.hub.tables import core as tables
+from evo_agents.hub.tables.areas.kg import OPTIMIZE_ACTIVE
 
 log = logging.getLogger(__name__)
 

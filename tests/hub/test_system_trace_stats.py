@@ -89,9 +89,10 @@ if pg.DSN:
 
     from sqlalchemy import func, insert, literal, select, update
 
-    from evo_agents.hub import system_spec, tables
+    from evo_agents.hub import system_spec
     from evo_agents.hub.cli.system import SystemMetrics
     from evo_agents.hub.server.systems.models import traces as trace_models
+    from evo_agents.hub.tables import core as tables
     from tests.hub.live import sql
     from tests.hub.test_chat_runs import (  # noqa: F401
         OTHER,

@@ -9,8 +9,8 @@ from datetime import datetime
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
 from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
+from evo_agents.hub.tables import core as tables
 
 MAX_READ = 500  # labels one read gives
 

@@ -284,7 +284,7 @@ layers = ["routes", "service", "repository", "models"]
 exhaustive = true
 broken_contract_guidance = """\
 In evo_agents.hub.server.runs a route handler only passes the request's parts to a public function of the service, \
-which checks and decides; the repository reads and moves runs with SQLAlchemy Core on evo_agents.hub.tables; the \
+which checks and decides; the repository reads and moves runs with SQLAlchemy Core on evo_agents.hub.tables.core; the \
 models import none of them. Move the code that reaches up into the layer that needs it: a check into the service, a \
 query into the repository, a shape or a limit into the models. Other modules import the service and the models, never \
 the routes. A new module of the package goes into one of the four layers. See docs/structure.md, section Package \
@@ -1416,8 +1416,8 @@ forbidden_modules = [
 broken_contract_guidance = """\
 The hub feature tasks (once the core plugin tasks) is one package that leans on the hub alone (its tables, the tables of srs and plans it links \
 to, its access rules, its server's dependencies). It imports no other core plugin, the plugin srs included, nor the \
-worker or the command line: it reads srs items through evo_agents.hub.tables.srs and finds them by code with \
-evo_agents.hub.tables_srs.code_key. Move what both need into evo_agents.hub. See docs/plugins.md, section Core \
+worker or the command line: it reads srs items through evo_agents.hub.tables.core.srs and finds them by code with \
+evo_agents.hub.tables.areas.srs.code_key. Move what both need into evo_agents.hub. See docs/plugins.md, section Core \
 plugins."""
 
 [[tool.importlinter.contracts]]
@@ -1435,7 +1435,7 @@ forbidden_modules = [
 broken_contract_guidance = """\
 The hub feature canvas (once the core plugin canvas) is one package that leans on the hub alone (its tables, its access rules, its server's \
 dependencies). It imports no other core plugin, the plugin srs included, nor the worker or the command line: what \
-it reads of srs it reads through evo_agents.hub.tables.srs. Move what both need into evo_agents.hub. See \
+it reads of srs it reads through evo_agents.hub.tables.core.srs. Move what both need into evo_agents.hub. See \
 docs/plugins.md, section Core plugins."""
 
 [[tool.importlinter.contracts]]

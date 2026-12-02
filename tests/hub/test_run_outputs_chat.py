@@ -19,8 +19,9 @@ if not pg.DSN:
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 
-from evo_agents.hub import runs, tables
+from evo_agents.hub import runs
 from evo_agents.hub.server.app import create_app
+from evo_agents.hub.tables import core as tables
 from tests.hub import live
 from tests.hub import test_credentials_api as credentials_api
 from tests.hub.test_chat_runs import OTHER, chat_worker, created, ended, hub, in_chats, reply, started, thread

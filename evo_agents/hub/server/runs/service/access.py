@@ -39,13 +39,13 @@ from fastapi import HTTPException
 from sqlalchemy import func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
 from evo_agents.hub.credentials import HUB_KIND, HUB_TOKEN_ENV, RUN_ACCESS, Lease
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.credentials.models.sealing import Sealed, Sealer, Unsealable, lease_aad
 from evo_agents.hub.server.kg.repository import run_access as kg_run_access
 from evo_agents.hub.server.runs.service.audits import run_target
 from evo_agents.hub.server.security import RUN, Principal, issue_token
+from evo_agents.hub.tables import core as tables
 
 log = logging.getLogger(__name__)
 

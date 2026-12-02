@@ -8,8 +8,8 @@ from __future__ import annotations
 from sqlalchemy import func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
 from evo_agents.hub.server.tasks.models.rows import SprintRow
+from evo_agents.hub.tables import core as tables
 
 
 def _sprints_query(project_id: int):

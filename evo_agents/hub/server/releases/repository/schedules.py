@@ -10,8 +10,8 @@ from sqlalchemy import Text, case, cast, column, exists, func, insert, literal, 
 from sqlalchemy.dialects.postgresql import INTERVAL
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
 from evo_agents.hub.credentials import github_repo
+from evo_agents.hub.tables import core as tables
 
 PG_TIMEZONES = table("pg_timezone_names", column("name", Text))
 

@@ -25,10 +25,10 @@ if not pg.DSN:
 
 from sqlalchemy import func, select, update
 
-from evo_agents.hub import tables
 from evo_agents.hub.server.loop.model import ItemView, RunView, VersionView
 from evo_agents.hub.server.loop.rules import RULES
 from evo_agents.hub.server.loop.tick import tick
+from evo_agents.hub.tables import core as tables
 from tests.hub import test_credentials_api as credentials_api
 from tests.hub.live import sql
 from tests.hub.test_author_runs import CHECKOUTS as AUTHOR_CHECKOUTS

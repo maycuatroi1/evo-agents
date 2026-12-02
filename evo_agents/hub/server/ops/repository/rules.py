@@ -10,8 +10,9 @@ from sqlalchemy import and_, exists, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 from sqlalchemy.orm import aliased
 
-from evo_agents.hub import hub_events, runs, tables, triage_rules
+from evo_agents.hub import hub_events, runs, triage_rules
 from evo_agents.hub.server.ops.models.rules import CAUSES, KINDS, REDELIVER, Failed
+from evo_agents.hub.tables import core as tables
 
 
 async def failed_items(conn: AsyncConnection, project_id: int) -> list[Failed]:

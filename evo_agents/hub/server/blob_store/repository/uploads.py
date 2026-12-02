@@ -7,8 +7,9 @@ from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import blob_gc, tables
+from evo_agents.hub import blob_gc
 from evo_agents.hub.blobs import STALE_AFTER, Upload
+from evo_agents.hub.tables import core as tables
 
 
 async def held_hashes(conn: AsyncConnection, project_id: int | None, hashes: list[str]) -> set[str]:

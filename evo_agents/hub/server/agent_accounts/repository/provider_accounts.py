@@ -7,7 +7,7 @@ from __future__ import annotations
 from sqlalchemy import func, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
+from evo_agents.hub.tables import core as tables
 
 
 async def provider_accounts_of(conn: AsyncConnection, rows_of, profile_id: int, name: str | None = None) -> list:

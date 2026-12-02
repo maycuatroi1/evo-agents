@@ -22,9 +22,9 @@ pytestmark = pytest.mark.skipif(not pg.DSN, reason=pg.SKIP_REASON)
 if pg.DSN:
     from sqlalchemy import select, update
 
-    from evo_agents.hub import tables
     from evo_agents.hub.server.merge.service import draft_pulls
     from evo_agents.hub.server.orchestrator.service import threads as orchestrator
+    from evo_agents.hub.tables import core as tables
     from tests.hub.fake_github import FakePull
     from tests.hub.live import sql
     from tests.hub.test_chat_runs import (  # noqa: F401

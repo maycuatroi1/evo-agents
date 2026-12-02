@@ -8,8 +8,9 @@ from datetime import timedelta
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import post_merge, tables
+from evo_agents.hub import post_merge
 from evo_agents.hub.server.merge.models.view import MAX_EVENTS, MAX_SAMPLES
+from evo_agents.hub.tables import core as tables
 
 
 async def requests(conn: AsyncConnection, project_id: int, repo: str | None, limit: int) -> list:

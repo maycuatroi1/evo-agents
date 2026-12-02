@@ -18,7 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from evo_agents.hub.blobs import BlobStore
 from evo_agents.hub.plugin_calls import core_registry, load
 from evo_agents.hub.server.notifications.models import MAX_ERROR_CHARS, WEB, Outgoing, Sending
-from evo_agents.hub.tables_push import APNS, FCM, WEBPUSH
+from evo_agents.hub.tables.areas.push import APNS, FCM, WEBPUSH
 
 log = logging.getLogger(__name__)
 

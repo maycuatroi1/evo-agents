@@ -27,7 +27,7 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import runs, tables
+from evo_agents.hub import runs
 from evo_agents.hub.kg.serve import snapshots as kg_snapshots
 from evo_agents.hub.server.agents.service import placement as agent_placement
 from evo_agents.hub.server.autonomy.service import runs as run_autonomy
@@ -48,6 +48,7 @@ from evo_agents.hub.server.runs.service.run_specs import (
 from evo_agents.hub.server.runs.service.state import RUNS_CHANNEL, move_run
 from evo_agents.hub.server.security import Principal
 from evo_agents.hub.server.workers.repository import placement as worker_placement
+from evo_agents.hub.tables import core as tables
 
 log = logging.getLogger("evo_agents.hub.server.runs")  # the package's one logger, as before it was split
 

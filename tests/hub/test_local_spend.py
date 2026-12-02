@@ -14,8 +14,9 @@ if not pg.DSN:
 
 from sqlalchemy import func, select
 
-from evo_agents.hub import jobs, spend_store, tables
+from evo_agents.hub import jobs, spend_store
 from evo_agents.hub.local.spend import local_spend
+from evo_agents.hub.tables import core as tables
 from evo_agents.hub.worker import queue
 from tests.hub.live import sql
 from tests.hub.test_local_runs import path as local_path

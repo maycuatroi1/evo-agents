@@ -7,7 +7,8 @@ from datetime import timedelta
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import chats, tables
+from evo_agents.hub import chats
+from evo_agents.hub.tables import core as tables
 
 
 async def answer_rows(conn: AsyncConnection, chat_id: int, output_id: int) -> list:

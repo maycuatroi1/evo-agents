@@ -836,7 +836,7 @@ def runs_of(hub, monkeypatch, capsys, who: str, *args: str) -> SimpleNamespace:
 def test_a_dispatch_no_worker_can_take_warns_and_its_candidates_say_why(hub, monkeypatch, capsys):
     from sqlalchemy import delete
 
-    from evo_agents.hub import tables
+    from evo_agents.hub.tables import core as tables
 
     worker = add_worker(hub.client, hub.headers["owner"], "laptop")
     served = tables.worker_projects

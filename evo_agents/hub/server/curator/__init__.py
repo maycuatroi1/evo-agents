@@ -52,7 +52,7 @@ reports a session's running total. The charter also names what the Curator's run
 The package has four layers, which import-linter keeps in order (contract ``hub-curator-layers``): ``routes`` (the
 HTTP routes of the charter and the night shift, ``charter``, and of the agent of a proposal's thread, ``threads``),
 then ``service`` (who may do what and what a route answers: ``charter``, ``status``, ``shift``, the job, and
-``threads``), ``repository`` (every SQL statement, on ``evo_agents.hub.tables``) and ``models`` (the Pydantic bodies,
+``threads``), ``repository`` (every SQL statement, on ``evo_agents.hub.tables.core``) and ``models`` (the Pydantic bodies,
 the charter's settings, the audit actions and the limits). Other modules import ``service`` and ``models``, never
 ``routes``.
 """

@@ -19,10 +19,11 @@ import logging
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables, triage_rules
+from evo_agents.hub import triage_rules
 from evo_agents.hub.server.runs.repository.retry import next_attempt
 from evo_agents.hub.server.runs.service.candidates import WorkerCandidate, candidates_of
 from evo_agents.hub.server.runs.service.state import move_run, notify_queued, write_event
+from evo_agents.hub.tables import core as tables
 
 log = logging.getLogger(__name__)
 

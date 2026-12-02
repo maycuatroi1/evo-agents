@@ -161,10 +161,10 @@ if pg.DSN:
     from fastapi.testclient import TestClient
     from sqlalchemy import func, insert, select, update
 
-    from evo_agents.hub import tables
     from evo_agents.hub.kg.build import build as kg_build
     from evo_agents.hub.server.app import create_app
     from evo_agents.hub.server.kg.routes import pipeline as served
+    from evo_agents.hub.tables import core as tables
     from tests.hub import live
     from tests.hub.test_blobs import make_config, member
 

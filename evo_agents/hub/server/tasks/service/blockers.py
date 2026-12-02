@@ -19,7 +19,7 @@ from evo_agents.hub.server.tasks.repository import blockers as repository
 from evo_agents.hub.server.tasks.repository import history
 from evo_agents.hub.server.tasks.repository import tasks as task_rows
 from evo_agents.hub.server.tasks.service.project import members
-from evo_agents.hub.tables_tasks import MAX_REASON_CHARS, MAX_WAITING_CHARS
+from evo_agents.hub.tables.areas.tasks import MAX_REASON_CHARS, MAX_WAITING_CHARS
 
 FIELD = "blocker"  # of the history of a task
 

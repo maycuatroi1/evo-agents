@@ -127,10 +127,10 @@ def test_the_preview_prints_each_state_with_its_evidence_and_says_what_confirmin
 if pg.DSN:
     from sqlalchemy import func, select
 
-    from evo_agents.hub import tables
     from evo_agents.hub.server.loop import backlog as hub_backlog
     from evo_agents.hub.server.loop import baseline, delivery
     from evo_agents.hub.server.loop import routes as loop_routes
+    from evo_agents.hub.tables import core as tables
     from tests.hub.live import sql
     from tests.hub.test_ba_agent import (  # noqa: F401 (app_key, client, hub, members and srs_core are fixtures)
         PROJECT,

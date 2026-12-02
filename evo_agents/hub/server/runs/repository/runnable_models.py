@@ -6,8 +6,8 @@ from __future__ import annotations
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
 from evo_agents.hub.credentials import PROVIDER_KIND
+from evo_agents.hub.tables import core as tables
 
 
 def _candidates(user_id: int, project_id: int):

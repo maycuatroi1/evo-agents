@@ -13,7 +13,7 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.harness import plan_body
-from evo_agents.hub import author, proofs, runs, tables
+from evo_agents.hub import author, proofs, runs
 from evo_agents.hub.plans import PLAN_ID, PlanProblem, step_index
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.plans import Written
@@ -27,6 +27,7 @@ from evo_agents.hub.server.runs.service.claims import worker_of
 from evo_agents.hub.server.runs.service.state import StepNotWritten, report_updates, run_step, write_event, write_step
 from evo_agents.hub.server.runs.service.views import current_plan, text_or_none
 from evo_agents.hub.server.security import MACHINE, Principal, holds
+from evo_agents.hub.tables import core as tables
 
 log = logging.getLogger("evo_agents.hub.server.runs")  # the package's one logger, as before it was split
 

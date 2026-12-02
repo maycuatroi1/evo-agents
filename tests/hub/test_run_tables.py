@@ -28,8 +28,9 @@ from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.ext.compiler import compiles
 from sqlalchemy.sql.expression import ClauseElement, Executable
 
-from evo_agents.hub import runs, tables
+from evo_agents.hub import runs
 from evo_agents.hub.migrate import migrate
+from evo_agents.hub.tables import core as tables
 from tests.hub import live
 from tests.hub.test_migrate import ALEMBIC_VERSION, SNAPSHOT, move_to, one, query, seed
 from tests.hub.test_migrate import tables as table_names

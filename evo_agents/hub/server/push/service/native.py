@@ -51,7 +51,7 @@ from evo_agents.hub.server.push.service.senders import (
     retry_after,
 )
 from evo_agents.hub.server.push.webpush import b64url
-from evo_agents.hub.tables_push import APNS, APNS_ENVIRONMENTS, FCM
+from evo_agents.hub.tables.areas.push import APNS, APNS_ENVIRONMENTS, FCM
 
 PROVIDER_TOKEN_SECONDS = 50 * 60  # how long the hub signs in to APNs with one provider token: 20 to 60 minutes
 APNS_ORIGINS = {"production": "https://api.push.apple.com", "sandbox": "https://api.sandbox.push.apple.com"}

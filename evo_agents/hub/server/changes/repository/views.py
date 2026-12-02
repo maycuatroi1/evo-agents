@@ -7,8 +7,9 @@ from __future__ import annotations
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import diff_signs, tables
+from evo_agents.hub import diff_signs
 from evo_agents.hub.server.changes.models.views import Change, ChangeRepo
+from evo_agents.hub.tables import core as tables
 
 
 def changes_query():

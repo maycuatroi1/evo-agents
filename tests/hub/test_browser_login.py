@@ -13,7 +13,8 @@ if not pg.DSN:
 
 from sqlalchemy import select
 
-from evo_agents.hub import browser_login, runs, tables
+from evo_agents.hub import browser_login, runs
+from evo_agents.hub.tables import core as tables
 from tests.hub.live import sql
 from tests.hub.test_browser_claim import REPORT, add_browser_worker, browser_beat
 from tests.hub.test_browser_identity import PATH, audit_rows, created, opened, stored, user_id  # noqa: F401 (fixtures)

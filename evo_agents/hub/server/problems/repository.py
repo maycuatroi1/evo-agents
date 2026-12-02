@@ -6,9 +6,10 @@ from __future__ import annotations
 from sqlalchemy import and_, func, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import problems, tables
+from evo_agents.hub import problems
 from evo_agents.hub.server.base.revisions import RevisionedStore
 from evo_agents.hub.server.plans.repository import step_counts
+from evo_agents.hub.tables import core as tables
 
 
 def _select():

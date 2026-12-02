@@ -23,9 +23,10 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import runs, system_context, tables
+from evo_agents.hub import runs, system_context
 from evo_agents.hub.server.systems.repository import stats as system_trace_stats
 from evo_agents.hub.server.systems.service import work_status
+from evo_agents.hub.tables import core as tables
 
 SegmentKind = Literal["queued", "running", "parked", "waiting"]
 

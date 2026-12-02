@@ -25,7 +25,7 @@ from evo_agents.hub.server.runs.service.dispatch import check_dispatcher
 from evo_agents.hub.server.runs.service.profiles import profile_named
 from evo_agents.hub.server.security import Principal
 from evo_agents.hub.server.systems.repository import store as system_store
-from evo_agents.hub.tables_push import SYSTEM, WORKER
+from evo_agents.hub.tables.areas.push import SYSTEM, WORKER
 
 
 async def _entry_usable(conn: AsyncConnection, project_id: int, slug: str) -> bool:

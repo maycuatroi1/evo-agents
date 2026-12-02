@@ -22,11 +22,12 @@ from fastapi import HTTPException
 from sqlalchemy import exists, func, insert, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import gateway_runs, tables
+from evo_agents.hub import gateway_runs
 from evo_agents.hub.credentials import PROVIDER_KIND
 from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.runs.models.placement import POOL_KEY
 from evo_agents.hub.server.security import Principal
+from evo_agents.hub.tables import core as tables
 
 MANUAL = "manual"  # run_accounts.how of an account picked by hand (evo_agents.hub.accounts.CHOICES)
 

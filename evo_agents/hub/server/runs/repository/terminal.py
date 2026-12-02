@@ -6,8 +6,8 @@ from __future__ import annotations
 from sqlalchemy import Row, func, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
 from evo_agents.hub.server.runs.models.terminal import SESSION_MAX_AGE
+from evo_agents.hub.tables import core as tables
 
 
 def fresh_session(token_id: int):

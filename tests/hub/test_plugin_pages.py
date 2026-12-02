@@ -29,11 +29,11 @@ from pathlib import Path
 
 from sqlalchemy import func, update
 
-from evo_agents.hub import tables
 from evo_agents.hub.server.plugins.models.bridge import PLUGIN_HEADER
 from evo_agents.hub.server.plugins.service import ui as plugin_ui
 from evo_agents.hub.server.plugins.service.pages import ticket
 from evo_agents.hub.server.security import keyed_digest
+from evo_agents.hub.tables import core as tables
 from evo_agents.plugins.bundle import pack
 from tests.hub.test_plugin_store import act, publish, started
 from tests.plugins.samples import ed25519_signature

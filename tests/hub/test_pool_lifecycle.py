@@ -17,8 +17,9 @@ if not pg.DSN:
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import create_async_engine
 
-from evo_agents.hub import jobs, tables
+from evo_agents.hub import jobs
 from evo_agents.hub.server import audit
+from evo_agents.hub.tables import core as tables
 from tests.hub import live
 from tests.hub.live import sql
 from tests.hub.test_run_tables import add_run

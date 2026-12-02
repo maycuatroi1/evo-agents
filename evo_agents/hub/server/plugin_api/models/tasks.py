@@ -8,7 +8,7 @@ from pydantic import Field, field_validator
 
 from evo_agents.hub.server.base.models import StrictModel
 from evo_agents.hub.server.tasks.models.api import MAX_PEOPLE, TasksItemDetail, TasksLinksIn, TasksRolesIn
-from evo_agents.hub.tables_tasks import MAX_DESCRIPTION_CHARS, MAX_TITLE_CHARS, PRIORITIES
+from evo_agents.hub.tables.areas.tasks import MAX_DESCRIPTION_CHARS, MAX_TITLE_CHARS, PRIORITIES
 
 PERMISSION = "tasks:write"
 FEATURE = "tasks"

@@ -15,7 +15,7 @@ plugin; readers read, writers write. The hub's web shows them on the plugin's na
 a sprint by status, the backlog by sprint, the caller's own tasks, a task whole with its links, history and comments,
 and the import. ``evo-agents hub task list|show|create|edit|import`` is their client; an import reads ``evo-tasks/1``
 JSON once, linking its tasks to use cases by code. The tables are the hub's
-(``evo_agents.hub.tables_tasks``, migration 0047), every task carrying its label, the project's by default. Every task
+(``evo_agents.hub.tables.areas.tasks``, migration 0047), every task carrying its label, the project's by default. Every task
 is a Ticket of the project's knowledge graph (``kg``), which implements the use cases and requirements it links to and
 is implemented by the plan steps it links to.
 
@@ -50,8 +50,8 @@ DEFAULT_STATUSES = (
 )
 DEFAULT_TYPES = ("task", "bug", "story")
 PREFIX = r"^[A-Z][A-Z0-9]{0,9}$"
-KEY = r"^[a-z][a-z0-9_]{0,39}$"  # evo_agents.hub.tables_tasks.KEY
-PRIORITIES = ("urgent", "high", "medium", "low")  # evo_agents.hub.tables_tasks.PRIORITIES
+KEY = r"^[a-z][a-z0-9_]{0,39}$"  # evo_agents.hub.tables.areas.tasks.KEY
+PRIORITIES = ("urgent", "high", "medium", "low")  # evo_agents.hub.tables.areas.tasks.PRIORITIES
 
 _KEY = {"type": "string", "pattern": KEY}
 

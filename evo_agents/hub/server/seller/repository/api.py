@@ -9,8 +9,8 @@ from typing import Any
 from sqlalchemy import BigInteger, func, insert, literal, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
 from evo_agents.hub.server.seller.models.api import ORDER_LOCK
+from evo_agents.hub.tables import core as tables
 
 
 async def listed(conn: AsyncConnection) -> tuple[Sequence[Any], dict[int, list[str]]]:

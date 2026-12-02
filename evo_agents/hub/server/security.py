@@ -89,13 +89,14 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from starlette.responses import Response
 from starlette.websockets import WebSocketClose
 
-from evo_agents.hub import cache, tables
+from evo_agents.hub import cache
 from evo_agents.hub.access import ROLES, has_role
 from evo_agents.hub.db import engine_for
 from evo_agents.hub.runs import HELD_STATES, PROTOCOL_HEADER, PROTOCOL_VERSION
 from evo_agents.hub.server.errors import error_response
 from evo_agents.hub.server.kg.repository import run_access as kg_run_access
 from evo_agents.hub.server.runs.service import access_rules as run_access_rules
+from evo_agents.hub.tables import core as tables
 
 log = logging.getLogger(__name__)
 

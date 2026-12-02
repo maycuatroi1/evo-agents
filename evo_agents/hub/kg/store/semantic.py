@@ -17,7 +17,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents import sqlite_legacy
-from evo_agents.hub import tables
+from evo_agents.hub.tables import core as tables
 from evo_agents.kg import graph_rows, semantic
 from evo_agents.kg.packed import Packed
 from evo_agents.kg.snapshot import StoreRows

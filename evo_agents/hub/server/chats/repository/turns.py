@@ -7,8 +7,8 @@ from __future__ import annotations
 from sqlalchemy import Integer, func, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
 from evo_agents.hub.db import one_of
+from evo_agents.hub.tables import core as tables
 
 
 async def last_messages(conn: AsyncConnection, chat_id: int, run_ids: list[int]) -> dict[int, int]:

@@ -5,7 +5,8 @@ from __future__ import annotations
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import chats, tables
+from evo_agents.hub import chats
+from evo_agents.hub.tables import core as tables
 
 
 async def direct_user(conn: AsyncConnection, chat_id: int) -> int | None:

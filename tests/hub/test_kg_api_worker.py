@@ -24,13 +24,14 @@ if not pg.DSN:
 from fastapi.testclient import TestClient
 from sqlalchemy import insert, select, update
 
-from evo_agents.hub import review, runs, tables
+from evo_agents.hub import review, runs
 from evo_agents.hub.kg.client import push as kg_push
 from evo_agents.hub.server import collect
 from evo_agents.hub.server.app import create_app
 from evo_agents.hub.server.collect import kg_sync_figures
 from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.security import MACHINE, Principal
+from evo_agents.hub.tables import core as tables
 from evo_agents.kg.corpus import Corpus
 from evo_agents.kg.project import load_project_at
 from evo_agents.kg.sync import sync_source

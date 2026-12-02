@@ -20,7 +20,7 @@ before its batch closed leaves it (``settle``), and so does a run.ended item who
 run lost while its worker was silent and given back, or retried); a batch that closes with no pending item left is ``empty`` and opens
 no run, one with some is ``ready`` for the step that opens the Orchestrator's run. Nothing here calls a model.
 
-SQLAlchemy Core on ``evo_agents.hub.tables``; nothing here imports ``evo_agents.hub.server``.
+SQLAlchemy Core on ``evo_agents.hub.tables.core``; nothing here imports ``evo_agents.hub.server``.
 """
 
 from __future__ import annotations
@@ -33,11 +33,12 @@ from sqlalchemy import and_, case, delete, exists, func, insert, or_, select, up
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import hub_events, machines, system_spec, tables, triage_rules
+from evo_agents.hub import hub_events, machines, system_spec, triage_rules
 from evo_agents.hub.account_providers import MODEL_ENV_VARS
 from evo_agents.hub.credentials import PROVIDER_KIND
 from evo_agents.hub.gateway_runs import GATEWAY_RUNTIMES, PICK_PREFIX
 from evo_agents.hub.ops_events import LOGGED_IN
+from evo_agents.hub.tables import core as tables
 
 BATCH_STATES = ("open", "ready", "empty", "running", "done")  # 0240; running and done are the run's (a later step)
 CLOSED = ("ready", "empty", "running", "done")

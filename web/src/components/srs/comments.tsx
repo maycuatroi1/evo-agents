@@ -22,7 +22,7 @@ import { signInAgainOn401, useDocumentRefresh } from "./hooks";
 import { itemHref } from "./links";
 import type { Thread } from "./model";
 
-export const MAX_COMMENT_CHARS = 20_000; // evo_agents.hub.tables_srs.MAX_COMMENT_CHARS
+export const MAX_COMMENT_CHARS = 20_000; // evo_agents.hub.tables.areas.srs.MAX_COMMENT_CHARS
 
 /** A box that writes a comment: on the document, a version, an item, or as an answer to a thread. */
 export function CommentForm({

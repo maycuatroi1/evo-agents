@@ -52,7 +52,7 @@ from sqlalchemy import and_, func, literal, or_, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import curator, runs, tables
+from evo_agents.hub import curator, runs
 from evo_agents.hub.server.agents.service import placement as agent_placement
 from evo_agents.hub.server.curator.repository.night_cost import night_figures
 from evo_agents.hub.server.curator.repository.shift import due_schedules
@@ -65,6 +65,7 @@ from evo_agents.hub.server.notifications.service.notifier import NOTIFIER
 from evo_agents.hub.server.plans import service as plan_service
 from evo_agents.hub.server.probes.service import report as probe_report
 from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
+from evo_agents.hub.tables import core as tables
 
 log = logging.getLogger(__name__)
 

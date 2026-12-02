@@ -40,9 +40,9 @@ from functools import cache
 from sqlalchemy import ARRAY, Text, literal, or_, select, union_all
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import tables
 from evo_agents.hub.api import host as host_api
 from evo_agents.hub.feature_rule import feature_on
+from evo_agents.hub.tables import core as tables
 from evo_agents.plugins.core import CorePlugin, builtin_plugins, core_plugins
 from evo_agents.plugins.manifest import PERMISSIONS, Manifest, read_manifest
 from evo_agents.plugins.protocol import INTERNAL_ERROR, POINT_METHODS, result_problems

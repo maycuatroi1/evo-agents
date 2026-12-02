@@ -11,8 +11,8 @@ from __future__ import annotations
 from sqlalchemy import and_, exists, or_, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
 from evo_agents.hub.server.ops.models.views import HELD_STATES, OpsHolding, thread_path
+from evo_agents.hub.tables import core as tables
 
 
 def _matches(stored):

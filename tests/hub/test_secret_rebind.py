@@ -20,7 +20,8 @@ if not pg.DSN:
 
 from sqlalchemy import select
 
-from evo_agents.hub import runs, tables
+from evo_agents.hub import runs
+from evo_agents.hub.tables import core as tables
 from tests.hub.live import add_project, sql, table_dump
 from tests.hub.test_credentials_api import (  # noqa: F401  (app_key, client, config and hub are fixtures)
     OWNER,

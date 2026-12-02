@@ -9,7 +9,7 @@ from datetime import datetime, timedelta
 from sqlalchemy import and_, func, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables, triage_rules
+from evo_agents.hub import triage_rules
 from evo_agents.hub.server.ops.models.threads import (
     CAP_HOURS,
     DIGEST_HOURS,
@@ -19,6 +19,7 @@ from evo_agents.hub.server.ops.models.threads import (
     lead_of,
 )
 from evo_agents.hub.server.systems.service import traces as system_traces
+from evo_agents.hub.tables import core as tables
 
 
 async def default_of(conn: AsyncConnection, project_id: int, *, lock: bool = False) -> OpsSystem | None:

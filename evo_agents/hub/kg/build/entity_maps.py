@@ -16,8 +16,8 @@ from pathlib import Path
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
 from evo_agents.hub.blobs import BlobStore, blob_key
+from evo_agents.hub.tables import core as tables
 from evo_agents.kg import entity_map
 
 MAP_KIND = "kg-entity-map"

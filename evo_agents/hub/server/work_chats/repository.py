@@ -6,8 +6,9 @@ from __future__ import annotations
 from sqlalchemy import and_, exists, func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import chats, tables
+from evo_agents.hub import chats
 from evo_agents.hub.server.work_chats.models import Trace
+from evo_agents.hub.tables import core as tables
 
 
 def _trace_query():

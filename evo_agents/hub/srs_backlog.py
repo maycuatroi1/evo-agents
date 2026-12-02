@@ -57,7 +57,7 @@ class Group:
 
 
 def ref_key(ref: str) -> str:
-    """The form two refs are compared in, as ``tables_srs.code_key``: whitespace runs as one space, case folded."""
+    """The form two refs are compared in, as ``tables.areas.srs.code_key``: whitespace runs as one space, case folded."""
     return " ".join(ref.split()).casefold()
 
 

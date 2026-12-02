@@ -10,10 +10,11 @@ from typing import Annotated, Any, Literal
 from fastapi import Path
 from pydantic import BaseModel, Field
 
-from evo_agents.hub import payments, tables_seller
+from evo_agents.hub import payments
 from evo_agents.hub.server.errors import ErrorBody
 from evo_agents.hub.server.plugins.models.publishers import SIGNER
 from evo_agents.hub.server.project_registry.models.projects import PRINTABLE
+from evo_agents.hub.tables.areas import seller as tables_seller
 from evo_agents.plugins.bundle import MAX_BUNDLE
 from evo_agents.plugins.manifest import PLUGIN_ID
 

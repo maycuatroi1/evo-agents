@@ -12,7 +12,7 @@ from __future__ import annotations
 import logging
 from datetime import datetime
 
-from evo_agents.hub import cache, tables
+from evo_agents.hub import cache
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.notifications.models import (
     COUNT_TTL,
@@ -28,6 +28,7 @@ from evo_agents.hub.server.notifications.repository import listing
 from evo_agents.hub.server.ops.repository import views as ops_views
 from evo_agents.hub.server.outputs.service import views as output_views
 from evo_agents.hub.server.security import Principal
+from evo_agents.hub.tables import core as tables
 
 log = logging.getLogger(__name__)
 

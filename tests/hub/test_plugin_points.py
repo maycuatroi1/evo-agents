@@ -36,11 +36,12 @@ from fastapi.testclient import TestClient
 from sqlalchemy import column, delete, func, insert, select, table, update
 
 from evo_agents.hub import migrate as hub_migrate
-from evo_agents.hub import plugin_calls, plugin_events, plugin_jobs, runs, tables
+from evo_agents.hub import plugin_calls, plugin_events, plugin_jobs, runs
 from evo_agents.hub.plugin_calls import PluginCallError, PluginHostClient, PluginHostUnavailable
 from evo_agents.hub.server.app import create_app
 from evo_agents.hub.server.notifications.service.channels import channel_class
 from evo_agents.hub.server.notifications.service.notifier import NOTIFIER
+from evo_agents.hub.tables import core as tables
 from evo_agents.plugins import core
 from evo_agents.plugins.core import ENTRY_POINT_GROUP
 from tests.hub import core_notes

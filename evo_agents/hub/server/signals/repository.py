@@ -7,8 +7,8 @@ from sqlalchemy import func, insert, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
 from evo_agents.hub.server.base.errors import Conflict
+from evo_agents.hub.tables import core as tables
 
 UNIQUE_VIOLATION = "23505"
 TAKEN = "another write took this name at the same moment: list the keys and try again"

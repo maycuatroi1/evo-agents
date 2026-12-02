@@ -35,7 +35,6 @@ from psycopg import errors
 from sqlalchemy import Text, cast, delete, func, insert, literal, select, true, update
 
 from evo_agents import __version__
-from evo_agents.hub import tables
 from evo_agents.hub.blobs import (
     HUB_ONLY_KINDS,
     KIND_LIMITS,
@@ -53,6 +52,7 @@ from evo_agents.hub.db import make_engine, open_pool
 from evo_agents.hub.log import JsonFormatter, scrub
 from evo_agents.hub.migrate import head_revision, migrate
 from evo_agents.hub.server.app import create_app
+from evo_agents.hub.tables import core as tables
 from evo_agents.hub.worker import remove_stale_uploads
 
 HEAD = head_revision()

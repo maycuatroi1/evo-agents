@@ -18,7 +18,7 @@ CELLS = (
 )
 STATUSES = ("assumption", "testing", "validated", "invalidated", "retired")
 CONFIDENCES = ("low", "medium", "high")
-DELIVERIES = ("code", "action")  # tables_canvas.DELIVERIES
+DELIVERIES = ("code", "action")  # tables.areas.canvas.DELIVERIES
 ADDED_KINDS = ("interview", "experiment", "market", "doc", "simulation")
 DIRECTIONS = ("supports", "contradicts", "neutral")
 SUMMARY_KEYS = (

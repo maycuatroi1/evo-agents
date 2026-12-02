@@ -22,9 +22,11 @@ import pytest
 
 pytest.importorskip("sqlalchemy", reason="the hub tables need the hub-server extra, evo-ak[hub-server]")
 
-from evo_agents.hub import system_spec, tables_kg, tables_systems
+from evo_agents.hub import system_spec
 from evo_agents.hub.cli import base as cli_base
 from evo_agents.hub.client import HubError
+from evo_agents.hub.tables.areas import kg as tables_kg
+from evo_agents.hub.tables.areas import systems as tables_systems
 from tests.hub import pg
 
 SPEC = {

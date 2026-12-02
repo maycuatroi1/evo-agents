@@ -7,8 +7,8 @@ from __future__ import annotations
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
 from evo_agents.hub.server.changes.repository.job import NIGHT_SHIFT
+from evo_agents.hub.tables import core as tables
 
 
 def _night_owner(project_id: int):

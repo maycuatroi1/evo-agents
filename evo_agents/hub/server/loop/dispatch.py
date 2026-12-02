@@ -39,7 +39,7 @@ from sqlalchemy import insert, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import author, runs, tables
+from evo_agents.hub import author, runs
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.autonomy.service import hold as autonomy_hold
 from evo_agents.hub.server.autonomy.service import runs as run_autonomy
@@ -60,6 +60,7 @@ from evo_agents.hub.server.loop.runs_of import goal_owner
 from evo_agents.hub.server.repo_origins import repo_origins
 from evo_agents.hub.server.runs.models.placement import normalized
 from evo_agents.hub.server.security import holds
+from evo_agents.hub.tables import core as tables
 
 log = logging.getLogger(__name__)
 

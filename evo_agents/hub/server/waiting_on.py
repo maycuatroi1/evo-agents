@@ -30,8 +30,9 @@ from pydantic import BaseModel, Field
 from sqlalchemy import case, func, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import hub_events, runs, tables
+from evo_agents.hub import hub_events, runs
 from evo_agents.hub.plans import step_key
+from evo_agents.hub.tables import core as tables
 
 QUESTION_BYTES = 1000  # of the question an agent asked another, in UTF-8
 EVENT_NAMES = {  # a name a person reads for a kind of hub event the hub knows

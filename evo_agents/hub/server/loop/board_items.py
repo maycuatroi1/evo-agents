@@ -22,12 +22,12 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
 from evo_agents.hub.plugin_calls import enabled_in
 from evo_agents.hub.server.plugins.service.configs import stored_stacks
 from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.security import holds
-from evo_agents.hub.tables_canvas import CELLS, STATUSES
+from evo_agents.hub.tables import core as tables
+from evo_agents.hub.tables.areas.canvas import CELLS, STATUSES
 from evo_agents.plugins import config as plugin_config
 
 GROUPS = ("goal", "canvas", "policy", "exception", "srs")

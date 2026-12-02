@@ -25,7 +25,6 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
 from evo_agents.hub.server.notifications.models import (
     DECISION_WINDOW,
     MAX_ERROR_CHARS,
@@ -33,6 +32,7 @@ from evo_agents.hub.server.notifications.models import (
     WEB_SESSION,
 )
 from evo_agents.hub.server.push import repository as push_repository
+from evo_agents.hub.tables import core as tables
 
 
 async def store(

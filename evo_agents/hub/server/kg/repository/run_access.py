@@ -36,8 +36,8 @@ from typing import overload
 from sqlalchemy import exists, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
 from evo_agents.hub.credentials import KG_RUN
+from evo_agents.hub.tables import core as tables
 
 KINDS = ("review",)  # the kinds of a KG run
 _PROJECT = r"(?P<project>[^/]+)"

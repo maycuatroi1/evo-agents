@@ -27,9 +27,10 @@ from fastapi.testclient import TestClient
 from sqlalchemy import func, insert, select, update
 
 from evo_agents import secret_patterns
-from evo_agents.hub import tables, webhook_events
+from evo_agents.hub import webhook_events
 from evo_agents.hub.server.app import create_app
 from evo_agents.hub.server.webhooks.service import delivery as webhook_delivery
+from evo_agents.hub.tables import core as tables
 from tests.hub import live
 from tests.hub.live import sql
 from tests.hub.test_app_session_auth import client, hub  # noqa: F401 (fixtures)

@@ -9,7 +9,8 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from sqlalchemy.ext.compiler import compiles
 from sqlalchemy.sql import Select
 
-from evo_agents.hub import runs, tables
+from evo_agents.hub import runs
+from evo_agents.hub.tables import core as tables
 
 # Reading
 

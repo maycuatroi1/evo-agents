@@ -29,9 +29,9 @@ if not pg.DSN:
 
 from sqlalchemy import func, insert, select
 
-from evo_agents.hub import tables
 from evo_agents.hub.cli import base
 from evo_agents.hub.cli.memory import Memories, MemoryList
+from evo_agents.hub.tables import core as tables
 from tests.hub import live
 from tests.hub.test_kg_audience import (
     A,

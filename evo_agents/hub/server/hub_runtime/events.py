@@ -22,10 +22,11 @@ import logging
 from sqlalchemy import insert, select, update
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from evo_agents.hub import runs, tables
+from evo_agents.hub import runs
 from evo_agents.hub.server.agent_accounts.service.mask import masked, profile_values, run_values
 from evo_agents.hub.server.credentials.models.sealing import Sealer
 from evo_agents.hub.server.runs.service.state import notify_events
+from evo_agents.hub.tables import core as tables
 
 log = logging.getLogger(__name__)
 

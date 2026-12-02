@@ -6,8 +6,8 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub import chat_runs as rules
-from evo_agents.hub import tables
 from evo_agents.hub.server.chats.repository.views import message_select
+from evo_agents.hub.tables import core as tables
 
 
 async def worker_checkouts(conn: AsyncConnection, run_id: int) -> dict:

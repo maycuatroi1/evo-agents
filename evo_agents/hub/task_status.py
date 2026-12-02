@@ -15,7 +15,7 @@ caller's transaction: its number, its parent, and its links to SRS items and pla
 A payload carries ids, codes and states, never a task's title, description or the text of its history: a plugin that
 needs more reads the task through the API with its grant. ``v`` is the version of its shape (``hub_events.VERSION``).
 
-SQLAlchemy Core on ``evo_agents.hub.tables``; nothing here imports ``evo_agents.hub.server`` or a core plugin.
+SQLAlchemy Core on ``evo_agents.hub.tables.core``; nothing here imports ``evo_agents.hub.server`` or a core plugin.
 """
 
 from __future__ import annotations
@@ -25,7 +25,8 @@ from dataclasses import dataclass, field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import hub_events, plugin_events, tables
+from evo_agents.hub import hub_events, plugin_events
+from evo_agents.hub.tables import core as tables
 
 KIND = hub_events.TASK_STATUS
 # what set or changed the status: a task made by a member or for one (``create``), by an import, or as the frame task

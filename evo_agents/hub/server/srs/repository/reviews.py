@@ -9,9 +9,9 @@ from datetime import datetime
 from sqlalchemy import and_, func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
 from evo_agents.hub.server.srs.models.doc import SrsError
 from evo_agents.hub.server.srs.repository.store import DocumentRow, VersionRow
+from evo_agents.hub.tables import core as tables
 
 WITHDRAWN = "withdrawn"
 LAST_STATES = ("superseded", WITHDRAWN)  # a version in one never changes state again

@@ -131,12 +131,12 @@ if pg.DSN:
 
     from sqlalchemy import func, insert, select
 
-    from evo_agents.hub import tables
     from evo_agents.hub.kg.runs import init as init_model
     from evo_agents.hub.server.collect import review_prompt
     from evo_agents.hub.server.kg.routes import questions as server
     from evo_agents.hub.server.kg.service import passes as kg_passes
     from evo_agents.hub.server.kg.service import questions as service
+    from evo_agents.hub.tables import core as tables
     from tests.hub.live import sql
     from tests.hub.test_curator import PROJECT, night, set_run  # noqa: F401 (night is a fixture)
     from tests.hub.test_kg_init import INIT, init_row, profile, starter, with_profile

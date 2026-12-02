@@ -12,7 +12,7 @@ pytest.importorskip("aiohttp", reason="the daemon needs the worker extra, evo-ak
 
 from sqlalchemy import select  # noqa: E402
 
-from evo_agents.hub import tables  # noqa: E402
+from evo_agents.hub.tables import core as tables
 from tests.hub.live import sql  # noqa: E402
 from tests.worker.test_daemon import TOKEN_LEAK, finished_cleanly, make_stack, wait_until  # noqa: E402, F401
 

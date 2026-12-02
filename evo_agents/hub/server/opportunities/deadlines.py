@@ -30,9 +30,10 @@ from datetime import date
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import opportunities, tables
+from evo_agents.hub import opportunities
 from evo_agents.hub.server.notifications.service.notifier import NOTIFIER
 from evo_agents.hub.server.opportunities.repository import today_utc
+from evo_agents.hub.tables import core as tables
 
 log = logging.getLogger(__name__)
 

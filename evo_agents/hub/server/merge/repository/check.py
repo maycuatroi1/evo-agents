@@ -7,8 +7,8 @@ from datetime import datetime
 from sqlalchemy import func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
 from evo_agents.hub.server.merge.models.check import FAILED, JUDGING, PASSED
+from evo_agents.hub.tables import core as tables
 
 
 async def row_of(conn: AsyncConnection, check_id: int, *, lock: bool = False):

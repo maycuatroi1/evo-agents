@@ -27,10 +27,11 @@ import psycopg
 from fastapi.testclient import TestClient
 from sqlalchemy import func, insert, select, update
 
-from evo_agents.hub import jobs, tables
+from evo_agents.hub import jobs
 from evo_agents.hub import review as review_model
 from evo_agents.hub.server.app import create_app
 from evo_agents.hub.server.collect import collect
+from evo_agents.hub.tables import core as tables
 from evo_agents.hub.worker import queue
 from evo_agents.kg.serve import DATA_META
 from tests.hub.contract_keys import assert_json_keys

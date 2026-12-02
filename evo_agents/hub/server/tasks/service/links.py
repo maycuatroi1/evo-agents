@@ -26,7 +26,7 @@ from evo_agents.hub.server.tasks.models.rows import DONE, LinkView, StepState, T
 from evo_agents.hub.server.tasks.models.values import TasksError, visible
 from evo_agents.hub.server.tasks.repository import links as repository
 from evo_agents.hub.server.tasks.service.project import srs_enabled
-from evo_agents.hub.tables_tasks import MAX_STEP_CHARS, MAX_URL_CHARS
+from evo_agents.hub.tables.areas.tasks import MAX_STEP_CHARS, MAX_URL_CHARS
 
 # Finding a target
 

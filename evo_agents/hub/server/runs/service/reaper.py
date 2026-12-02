@@ -31,9 +31,10 @@ from typing import TYPE_CHECKING
 from sqlalchemy import and_, delete, exists, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import runs, tables
+from evo_agents.hub import runs
 from evo_agents.hub.server.runs.repository.retry import next_attempt
 from evo_agents.hub.server.runs.service.state import move_run, notify_queued, past_timeout
+from evo_agents.hub.tables import core as tables
 
 if TYPE_CHECKING:
     from collections.abc import Sequence

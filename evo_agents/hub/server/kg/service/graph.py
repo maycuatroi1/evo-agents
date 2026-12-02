@@ -9,7 +9,6 @@ import uuid
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import tables
 from evo_agents.hub.access import Refused
 from evo_agents.hub.kg.build.queue import QueueBusy, queue_build
 from evo_agents.hub.kg.protocol import RunLog
@@ -22,6 +21,7 @@ from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.project_registry.service import project_archive
 from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.security import holds
+from evo_agents.hub.tables import core as tables
 from evo_agents.schema.policy import Label
 
 log = logging.getLogger("evo_agents.hub.server.kg")

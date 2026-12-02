@@ -22,11 +22,12 @@ if not pg.DSN:
 from fastapi.testclient import TestClient
 from sqlalchemy import column, func, select, table, update
 
-from evo_agents.hub import cache, tables
+from evo_agents.hub import cache
 from evo_agents.hub import client as hub_client
 from evo_agents.hub.server import security
 from evo_agents.hub.server.app import create_app
 from evo_agents.hub.server.security import authenticate
+from evo_agents.hub.tables import core as tables
 from tests.hub.contract_keys import assert_json_keys
 from tests.hub.fake_github import Account
 from tests.hub.live import ADMIN, add_project, bearer, sign_in, sql

@@ -29,10 +29,10 @@ if not pg.DSN:
 
 from sqlalchemy import select
 
-from evo_agents.hub import tables
 from evo_agents.hub.blobs import blob_key
 from evo_agents.hub.client import Hub
 from evo_agents.hub.kg.client.push import Pusher
+from evo_agents.hub.tables import core as tables
 from evo_agents.kg.corpus import Corpus
 from evo_agents.kg.scrub import blob_refs, blob_secrets, secrets_in
 from tests.hub.test_kg import (

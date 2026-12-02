@@ -11,9 +11,9 @@ from sqlalchemy import insert, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
 from evo_agents.hub.server.tasks.models.rows import CommentRow, EventRow
-from evo_agents.hub.tables_tasks import MAX_VALUE_CHARS
+from evo_agents.hub.tables import core as tables
+from evo_agents.hub.tables.areas.tasks import MAX_VALUE_CHARS
 
 
 def _text(value) -> str | None:

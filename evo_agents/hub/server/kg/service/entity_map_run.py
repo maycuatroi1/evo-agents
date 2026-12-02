@@ -45,7 +45,7 @@ from evo_agents.hub.server.kg.repository.init import asker_of
 from evo_agents.hub.server.kg.service.init import queue_repoless
 from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.security import Principal
-from evo_agents.hub.tables_kg import ENTITY_MAP_ACTIVE
+from evo_agents.hub.tables.areas.kg import ENTITY_MAP_ACTIVE
 
 log = logging.getLogger(__name__)
 

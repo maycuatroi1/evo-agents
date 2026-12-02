@@ -121,7 +121,7 @@ def check(hubs) -> dict:
 def actions(db) -> list[str]:
     from sqlalchemy import select
 
-    from evo_agents.hub import tables
+    from evo_agents.hub.tables import core as tables
 
     a = tables.audit
     query = select(a.c.action).where(a.c.action.like("market.%")).order_by(a.c.id)
@@ -136,8 +136,8 @@ def plugin_row(hubs) -> dict:
 def test_a_hub_buys_a_paid_plugin_installs_it_with_its_licence_and_it_lapses_and_renews(hubs, monkeypatch):
     from sqlalchemy import func, insert, select, update
 
-    from evo_agents.hub import tables
     from evo_agents.hub.server.market.service import licenses as market_licenses
+    from evo_agents.hub.tables import core as tables
     from evo_agents.plugins.license import add_months
 
     project_id = live.add_project(hubs.seller.db, "demo")
@@ -307,7 +307,7 @@ def test_the_seller_serves_a_bundle_only_for_a_paid_licence_of_the_hub_that_asks
 
     from sqlalchemy import select
 
-    from evo_agents.hub import tables
+    from evo_agents.hub.tables import core as tables
 
     p = tables.market_purchases
     ((token,),) = live.sql(hubs.buyer.db, select(p.c.token))
@@ -340,9 +340,9 @@ def test_buying_needs_the_hubs_sealing_key_and_selling_needs_the_sellers_key(hub
 def test_seller_order_expiry_and_the_open_orders_counted_by_address_not_hub_id(hubs):
     from sqlalchemy import update
 
-    from evo_agents.hub import tables
     from evo_agents.hub.server.seller.models import api as seller_api
     from evo_agents.hub.server.seller.models import seller
+    from evo_agents.hub.tables import core as tables
 
     list_for_sale(hubs)
 

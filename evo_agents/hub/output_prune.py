@@ -23,8 +23,9 @@ from datetime import timedelta
 from sqlalchemy import and_, delete, exists, func, select
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import blob_gc, outputs, tables
+from evo_agents.hub import blob_gc, outputs
 from evo_agents.hub.blobs import BlobStore, BlobStoreUnavailable
+from evo_agents.hub.tables import core as tables
 
 log = logging.getLogger(__name__)
 

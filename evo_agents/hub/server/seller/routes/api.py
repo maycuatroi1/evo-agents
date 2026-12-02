@@ -7,7 +7,6 @@ from typing import Annotated
 
 from fastapi import APIRouter, Header, Path, Request
 
-from evo_agents.hub import tables_seller
 from evo_agents.hub.seller_client import ORDER_SECRET_HEADER
 from evo_agents.hub.server.seller.models.api import (
     REFUSALS,
@@ -22,6 +21,7 @@ from evo_agents.hub.server.seller.models.api import (
     SellerBundle,
 )
 from evo_agents.hub.server.seller.service import api as service
+from evo_agents.hub.tables.areas import seller as tables_seller
 
 router = APIRouter(prefix="/v1/seller-api", tags=["seller-api"], responses=REFUSALS)
 

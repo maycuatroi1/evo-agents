@@ -7,8 +7,9 @@ from __future__ import annotations
 from sqlalchemy import case, func, or_, select, true
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import chats, tables
+from evo_agents.hub import chats
 from evo_agents.hub.db import one_of
+from evo_agents.hub.tables import core as tables
 
 
 def summaries_query(user_id: int):

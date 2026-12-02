@@ -69,7 +69,7 @@ from evo_agents.hub.server.srs.repository import revisions, store
 from evo_agents.hub.server.srs.repository import settle as rows
 from evo_agents.hub.server.srs.repository.settle import SettleVersion
 from evo_agents.hub.server.srs.service import findings, notices
-from evo_agents.hub.tables_srs import KG_NODE_KINDS
+from evo_agents.hub.tables.areas.srs import KG_NODE_KINDS
 
 log = logging.getLogger(__name__)
 

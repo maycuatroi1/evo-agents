@@ -59,7 +59,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from sqlalchemy import func, insert, literal, select
 
-from evo_agents.hub import tables
+from evo_agents.hub.tables import core as tables
 from evo_agents.kg.sessions import READ_META
 from tests.hub import live
 from tests.hub.fake_github import Account

@@ -18,13 +18,14 @@ from datetime import timedelta
 from sqlalchemy import exists, func, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import runs, tables
+from evo_agents.hub import runs
 from evo_agents.hub.server.agents.service import placement as agent_placement
 from evo_agents.hub.server.kg.repository import shared_pool as kg_shared_pool
 from evo_agents.hub.server.runs.models import available
 from evo_agents.hub.server.runs.models.placement import selector_of
 from evo_agents.hub.server.runs.service.dispatch import Pinned, unfit
 from evo_agents.hub.server.workers.repository.placement import Placement, columns
+from evo_agents.hub.tables import core as tables
 
 
 def _fresh(w):

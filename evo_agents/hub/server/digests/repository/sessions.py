@@ -9,8 +9,8 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
 from evo_agents.hub.server.digests.models.sessions import SCAN_ROWS, DigestSummary, SessionDigest
+from evo_agents.hub.tables import core as tables
 
 
 def _summary_columns():

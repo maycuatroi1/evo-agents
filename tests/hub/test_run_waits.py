@@ -22,8 +22,9 @@ if not pg.DSN:
 from fastapi.testclient import TestClient
 from sqlalchemy import func, insert, select, update
 
-from evo_agents.hub import hub_events, run_prompts, runs, tables
+from evo_agents.hub import hub_events, run_prompts, runs
 from evo_agents.hub.server.app import create_app
+from evo_agents.hub.tables import core as tables
 from tests.hub import test_chat_runs as chat_tests
 from tests.hub.live import sql
 from tests.hub.test_credentials_api import app_key  # noqa: F401 (a fixture of chat_client)

@@ -9,7 +9,7 @@ from datetime import datetime
 from sqlalchemy import Text, column, func, literal, select, table
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
+from evo_agents.hub.tables import core as tables
 
 PG_TIMEZONES = table("pg_timezone_names", column("name", Text))  # curator.repository.charter.PG_TIMEZONES
 

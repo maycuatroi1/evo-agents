@@ -31,8 +31,9 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import exists, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import facets, review, tables
+from evo_agents.hub import facets, review
 from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
+from evo_agents.hub.tables import core as tables
 
 MAX_SESSIONS = 1000  # sessions one count reads, the latest first
 MAX_WEEKS = 520

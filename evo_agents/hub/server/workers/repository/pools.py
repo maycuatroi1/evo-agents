@@ -11,8 +11,8 @@ from sqlalchemy import case, delete, func, insert, select, update
 from sqlalchemy import exc as sa_exc
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
 from evo_agents.hub.server.workers.repository.placement import all_labels, columns
+from evo_agents.hub.tables import core as tables
 
 # Pools
 

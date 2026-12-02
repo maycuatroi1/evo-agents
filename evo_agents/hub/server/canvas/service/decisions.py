@@ -39,7 +39,7 @@ from evo_agents.hub.server.canvas.models.writing import Writer
 from evo_agents.hub.server.canvas.repository import baselines as baseline_rows
 from evo_agents.hub.server.canvas.repository import proposals as proposal_rows
 from evo_agents.hub.server.canvas.service import baselines, proposals, reads, writes
-from evo_agents.hub.tables_canvas import MAX_REASON_CHARS
+from evo_agents.hub.tables.areas.canvas import MAX_REASON_CHARS
 
 
 @dataclass(frozen=True)

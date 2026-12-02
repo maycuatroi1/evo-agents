@@ -30,11 +30,12 @@ import psycopg
 from fastapi.testclient import TestClient
 from sqlalchemy import delete, func, select, update
 
-from evo_agents.hub import judge, runs, tables
+from evo_agents.hub import judge, runs
 from evo_agents.hub.cli.curator import CHANGE_KEYS
 from evo_agents.hub.server.app import create_app
 from evo_agents.hub.server.changes.models.views import JudgeInputs
 from evo_agents.hub.server.changes.service.job import advance
+from evo_agents.hub.tables import core as tables
 from evo_agents.hub.worker import queue
 from tests.hub.contract_keys import assert_json_keys
 from tests.hub.live import sql

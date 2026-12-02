@@ -31,7 +31,8 @@ from urllib.parse import quote
 from sqlalchemy import and_, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import goals, problems, tables
+from evo_agents.hub import goals, problems
+from evo_agents.hub.tables import core as tables
 from evo_agents.kg.ids import utc_text
 
 SOURCE = "plugin.hub_problems"

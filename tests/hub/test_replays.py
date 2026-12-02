@@ -25,10 +25,11 @@ if not pg.DSN:
 import psycopg
 from sqlalchemy import func, select, update
 
-from evo_agents.hub import history_index, replay, tables
+from evo_agents.hub import history_index, replay
 from evo_agents.hub.mcp_tools import JUDGE_TOOLS, REPLAY_TOOLS, TOOLS, offered
 from evo_agents.hub.replay_suite import build_suites
 from evo_agents.hub.server.app import create_app
+from evo_agents.hub.tables import core as tables
 from tests.hub.contract_keys import assert_json_keys
 from tests.hub.live import sql
 from tests.hub.test_credentials_api import app_key  # noqa: F401 (a fixture)

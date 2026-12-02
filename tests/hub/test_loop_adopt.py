@@ -30,10 +30,10 @@ def test_adopt_takes_a_plan_a_goal_and_use_cases_and_is_in_the_contract():
 if pg.DSN:
     from sqlalchemy import func, select, update
 
-    from evo_agents.hub import tables
     from evo_agents.hub.server.loop import backlog as hub_backlog
     from evo_agents.hub.server.loop import delivery, notices
     from evo_agents.hub.server.loop.tick import tick
+    from evo_agents.hub.tables import core as tables
     from tests.hub.live import sql
     from tests.hub.test_ba_agent import (  # noqa: F401 (app_key, client, hub, members and srs_core are fixtures)
         CHI,

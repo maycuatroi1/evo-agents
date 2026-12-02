@@ -6,8 +6,9 @@ from __future__ import annotations
 from sqlalchemy import insert, null, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables, task_runs
+from evo_agents.hub import task_runs
 from evo_agents.hub.server.member_tasks.models import MemberTask
+from evo_agents.hub.tables import core as tables
 
 
 class TaskStore:

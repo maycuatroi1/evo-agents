@@ -22,8 +22,8 @@ if not pg.DSN:
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select, update
 
-from evo_agents.hub import tables
 from evo_agents.hub.server.app import create_app
+from evo_agents.hub.tables import core as tables
 from evo_agents.kg.serve import DATA_META
 from tests.hub import live
 from tests.hub.live import bearer, sql

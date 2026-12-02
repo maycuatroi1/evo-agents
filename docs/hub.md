@@ -733,7 +733,7 @@ project gets one notice `agent_pool_empty` for the outage (`worker_pools.empty_n
 node is ready again). The dispatch, plan-run, author-run, rerun and triage-rerun routes answer 422 with guidance when
 `worker_id`, `pool`, `labels` or `tolerations` is given.
 
-Schema 0030 adds the profiles (`evo_agents/hub/tables_profiles.py`): `agent_profiles`, each profile as it is now, and
+Schema 0030 adds the profiles (`evo_agents/hub/tables/areas/profiles.py`): `agent_profiles`, each profile as it is now, and
 `agent_profile_versions`, each version of it whole; the default profile of every project, made by the member who made
 the project, at version 1; and `profile_id` with `profile_version` on `runs` and on `credential_leases`, both null or
 both set, naming a version. Going back to 0029 drops the two tables and the columns: the profiles, and which profile
@@ -743,7 +743,7 @@ each run and lease went under, are lost.
 
 An agent system is an object of a project: its agents, named graphs, Curator and orchestrator laid out on a canvas,
 with typed edges between them. It is a spec, `evo-agent-system/1` (`evo_agents/hub/system_spec.py`), kept by revision
-like a plan, in `agent_systems` and `agent_system_revisions` (migration 0217, `evo_agents/hub/tables_systems.py`).
+like a plan, in `agent_systems` and `agent_system_revisions` (migration 0217, `evo_agents/hub/tables/areas/systems.py`).
 Every member of the project reads its systems; an admin of the project writes them.
 
 A node has an `id`, a `kind`, an optional `label` and a canvas `position` `{x, y}`:
@@ -954,7 +954,7 @@ through the latest trace of its chat; a profile in several systems takes the sys
 
 A person's message that wakes a system's entry agent opens a trace, in any chat, a Home direct chat included
 (`evo_agents/hub/server/systems/service/traces.py`, tables `system_traces`, `system_spans` and `agent_ask_briefs` of migration
-0218, `evo_agents/hub/tables_traces.py`). Every run the entry agent's run hands work to, by an ask or a mention, and
+0218, `evo_agents/hub/tables/areas/traces.py`). Every run the entry agent's run hands work to, by an ask or a mention, and
 every run those hand on, joins it: the hub follows `runs.spawned_by_run_id` and the run of the message that woke each
 run. A run that goes on in its session (a parked run resumed, an inbox untaken) gets a span of its own marked
 `evo.resume_of_run_id`; it counts on its node and crosses no edge.
@@ -1902,7 +1902,7 @@ evo-agents hub chat send 3 "@reviewer can you check the diff of run 120?"
 evo-agents hub chat react 3 41 👍
 ```
 
-Schema 0031 adds the chats (`evo_agents/hub/tables_chats.py`): `chats`; `chat_members`, a person or an agent, who
+Schema 0031 adds the chats (`evo_agents/hub/tables/areas/chats.py`): `chats`; `chat_members`, a person or an agent, who
 added them (a person, or the run of an agent), when they left, and how far a person read; `chat_messages`, each with
 the event that brought it, the first message of its thread, its author (a person, an agent or the hub; from 0266 a
 guest of a bridged group too, `docs/chat-bridges.md`), the run of the
@@ -5357,7 +5357,7 @@ retention) uses `engine.connect()` and commits or rolls back itself. Helpers tak
 argument, so the queries of one request share its transaction.
 
 Queries are SQLAlchemy Core (`select()`, `insert()`, `update()`, `delete()`, `func`, `case`, CTEs, and
-`sqlalchemy.dialects.postgresql.insert` for `ON CONFLICT`) on the tables of `evo_agents/hub/tables.py`, imported as
+`sqlalchemy.dialects.postgresql.insert` for `ON CONFLICT`) on the tables of `evo_agents/hub/tables/core.py`, imported as
 a module (`from evo_agents.hub import tables`, then `tables.runs.c.state`). There is no ORM: no mapped classes, no
 session, no lazy loading. A row maps to a Pydantic model by column name, `Model(**row._mapping)` with the columns
 labelled as the model's fields, never by position. A JSONB column takes and returns plain dicts and lists, and an

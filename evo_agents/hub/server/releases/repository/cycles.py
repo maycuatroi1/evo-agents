@@ -7,10 +7,11 @@ from __future__ import annotations
 from sqlalchemy import Text, and_, cast, exists, func, insert, literal, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import releases, tables
+from evo_agents.hub import releases
 from evo_agents.hub.server.curator.repository.night_cost import usage_cost
 from evo_agents.hub.server.releases.models.releases import ENDED
-from evo_agents.hub.tables import RUN_ACTIVE
+from evo_agents.hub.tables import core as tables
+from evo_agents.hub.tables.core import RUN_ACTIVE
 
 
 def cost_of(cycle_id: int):

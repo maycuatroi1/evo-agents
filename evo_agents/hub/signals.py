@@ -36,7 +36,7 @@ never a value or a text. Plugins granted ``signals:read`` get it, and the hub's 
 ``prune_signals`` (the job hub.prune_signals, daily) deletes the signals measured more than EVO_HUB_SIGNAL_DAYS days
 ago, 400 by default (``evo_agents.hub.config``), key by key along the index of each key's signals.
 
-SQLAlchemy Core on ``evo_agents.hub.tables``; nothing here imports ``evo_agents.hub.server``.
+SQLAlchemy Core on ``evo_agents.hub.tables.core``; nothing here imports ``evo_agents.hub.server``.
 """
 
 from __future__ import annotations
@@ -55,9 +55,10 @@ from sqlalchemy import BigInteger, case, delete, func, literal, or_, select, tup
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import hub_events, plugin_events, plugin_jobs, tables
+from evo_agents.hub import hub_events, plugin_events, plugin_jobs
 from evo_agents.hub.access import ProjectRules, Refused
-from evo_agents.hub.tables_signals import MAX_TEXT_BYTES
+from evo_agents.hub.tables import core as tables
+from evo_agents.hub.tables.areas.signals import MAX_TEXT_BYTES
 
 log = logging.getLogger(__name__)
 
@@ -94,7 +95,7 @@ class Pusher:
 
     project_id: int
     rules: ProjectRules
-    via: str  # ingest, member or run (tables_signals.VIAS)
+    via: str  # ingest, member or run (tables.areas.signals.VIAS)
     ingest_key_id: int | None = None
     ingest_key: str | None = None  # its name
     max_level: str | None = None  # an ingest key's; None for a member, whom the hub sink alone bounds

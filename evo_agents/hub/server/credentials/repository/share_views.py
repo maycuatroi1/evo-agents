@@ -12,9 +12,9 @@ from sqlalchemy import Text, cast, func, select
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
 from evo_agents.hub.credential_shares import credential_class
 from evo_agents.hub.server.credentials.models.shares import CredentialShare
+from evo_agents.hub.tables import core as tables
 
 
 def share_query():

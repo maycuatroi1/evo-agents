@@ -10,7 +10,8 @@ if not pg.DSN:
 
 from sqlalchemy import update
 
-from evo_agents.hub import runs, tables
+from evo_agents.hub import runs
+from evo_agents.hub.tables import core as tables
 from tests.hub import test_credentials_api as credentials_api
 from tests.hub.live import sql
 from tests.hub.test_credentials_api import OWNER, OWNER_ID, worker_of

@@ -132,7 +132,7 @@ def test_plans_paging_follows_the_area(client, github):
 def test_skills_paging_counts_the_skills_the_caller_sees(client, github, hub_db):
     from sqlalchemy import insert, select
 
-    from evo_agents.hub import tables
+    from evo_agents.hub.tables import core as tables
 
     hubs = setup_project(client, github)
     skills, versions = tables.skills, tables.skill_versions

@@ -20,7 +20,7 @@ if not pg.DSN:
 
 from sqlalchemy import func, insert, select, update
 
-from evo_agents.hub import tables
+from evo_agents.hub.tables import core as tables
 from tests.hub.live import sql
 from tests.hub.test_credentials_api import MINE, OWNER, app_key  # noqa: F401 (app_key is a fixture)
 from tests.hub.test_credentials_api import worker_of as credential_worker

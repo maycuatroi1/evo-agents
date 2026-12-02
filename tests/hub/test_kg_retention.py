@@ -32,7 +32,7 @@ if not pg.DSN:
 
 from sqlalchemy import Boolean, Text, cast, column, func, insert, select, table, update
 
-from evo_agents.hub import blob_gc, tables
+from evo_agents.hub import blob_gc
 from evo_agents.hub.blobs import BLOB_PREFIX, BlobStore, blob_key
 from evo_agents.hub.client import Hub
 from evo_agents.hub.config import MAX_KG_KEEP_ARTIFACTS
@@ -40,6 +40,7 @@ from evo_agents.hub.db import make_engine, open_pool
 from evo_agents.hub.jobs import PRUNE_KG_ARTIFACTS, JobQueue
 from evo_agents.hub.kg.build.prune import prune
 from evo_agents.hub.skills import pack
+from evo_agents.hub.tables import core as tables
 from evo_agents.hub.worker import HubContext, connector, queue
 from tests.hub.s3 import put_presigned
 from tests.hub.test_kg import (

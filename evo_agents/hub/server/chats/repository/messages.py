@@ -5,9 +5,9 @@ from __future__ import annotations
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
 from evo_agents.hub.db import one_of
 from evo_agents.hub.server.chats.repository.views import message_select
+from evo_agents.hub.tables import core as tables
 
 
 async def page_rows(conn: AsyncConnection, chat_id: int, before: int | None, thread: int | None, limit: int) -> list:

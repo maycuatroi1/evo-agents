@@ -11,8 +11,8 @@ from datetime import UTC, datetime
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
 from evo_agents.hub.kg.sources import plugins as kg_sources
+from evo_agents.hub.tables import core as tables
 from evo_agents.kg import asked, graph_rows
 from evo_agents.kg.evaluate import HOLDOUT, split_of
 from evo_agents.kg.snapshot import StoreRows

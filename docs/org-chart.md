@@ -11,7 +11,7 @@ The chart grants nothing on a project. What a person may read or push in a proje
 ceiling is a level that the hub keeps and shows. It gates nothing, with one exception: a person whose primary seat has
 ended is at A0, and the hub stops their runs (Seats that end, below).
 
-`evo_agents/hub/org.py` holds the rules as pure functions on a snapshot of the tables; `evo_agents/hub/tables_org.py`
+`evo_agents/hub/org.py` holds the rules as pure functions on a snapshot of the tables; `evo_agents/hub/tables/areas/org.py`
 the tables; `evo_agents/hub/server/orgs/` the routes (`routes/org.py`), the writes (`service/writes.py`), the reads
 (`repository/chart.py`) and the seats that end (`service/expiry.py`); `evo_agents/hub/cli/org/` the commands; `web/src/components/org/` the page.
 

@@ -49,13 +49,13 @@ if not pg.DSN:
 from fastapi.testclient import TestClient
 from sqlalchemy import delete, func, insert, select, update
 
-from evo_agents.hub import tables
 from evo_agents.hub.log import scrub
 from evo_agents.hub.server import audit, profile_store
 from evo_agents.hub.server.app import create_app
 from evo_agents.hub.server.security import MACHINE, WORKER, authenticate, hash_token
 from evo_agents.hub.server.workers.models.codes import CROCKFORD, normal_code
 from evo_agents.hub.server.workers.service.codes import RefusalLimit
+from evo_agents.hub.tables import core as tables
 from tests.hub.fake_github import Account
 from tests.hub.live import ADMIN, add_project, bearer, sql, table_dump
 from tests.hub.test_run_tables import PLAN, add_run

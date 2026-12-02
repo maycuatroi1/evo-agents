@@ -11,13 +11,14 @@ from sqlalchemy import exc as sa_exc
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import machines, runs, tables
+from evo_agents.hub import machines, runs
 from evo_agents.hub.server import update_now
 from evo_agents.hub.server.browser.repository import install as browser_install
 from evo_agents.hub.server.paging import Paging
 from evo_agents.hub.server.runs.service.worker_fit import unit_admits, writes
 from evo_agents.hub.server.workers.repository.placement import all_labels, pool_name
 from evo_agents.hub.server.workers.repository.placement import columns as placement_columns
+from evo_agents.hub.tables import core as tables
 
 SETTINGS = ("slots", "labels", "taints", "name", "plugins", "version_locked", "shared")  # PATCH's, but projects
 

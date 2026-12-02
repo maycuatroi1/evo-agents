@@ -56,7 +56,7 @@ from sqlalchemy import func, literal, select, update
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from evo_agents.hub import runs, system_context, system_spec, tables, task_runs
+from evo_agents.hub import runs, system_context, system_spec, task_runs
 from evo_agents.hub.server.agent_accounts.service.mask import mask_run, mask_values
 from evo_agents.hub.server.chats.service.prompts import chat_prompt
 from evo_agents.hub.server.chats.service.runs import agent_reply, chat_run
@@ -75,6 +75,7 @@ from evo_agents.hub.server.profile_store import by_id, version_rules
 from evo_agents.hub.server.runs.service.state import evidence, move_run, run_step
 from evo_agents.hub.server.systems.service import traces as system_traces
 from evo_agents.hub.spend_store import write_figures
+from evo_agents.hub.tables import core as tables
 
 log = logging.getLogger(__name__)
 

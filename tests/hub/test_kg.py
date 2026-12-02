@@ -43,7 +43,6 @@ if not pg.DSN:
 from fastapi.testclient import TestClient
 from sqlalchemy import Text, cast, column, delete, func, insert, select, table, update
 
-from evo_agents.hub import tables
 from evo_agents.hub.blobs import BlobStore, blob_key
 from evo_agents.hub.client import Hub, HubError, Unreachable
 from evo_agents.hub.config import HubConfig
@@ -54,6 +53,7 @@ from evo_agents.hub.kg.client import push as kg_push
 from evo_agents.hub.kg.client.push import Pusher
 from evo_agents.hub.kg.store.rows import MAIN
 from evo_agents.hub.server.app import create_app
+from evo_agents.hub.tables import core as tables
 from evo_agents.hub.worker import HubContext, connector, queue
 from evo_agents.kg import build as kg_build_module
 from evo_agents.kg import serve

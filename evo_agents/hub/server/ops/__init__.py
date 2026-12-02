@@ -6,6 +6,6 @@ that Orchestrator in its thread, and what the Inbox shows of the batches that ho
 The package has four layers, which import-linter keeps in order (contract ``hub-ops-layers``): ``routes`` (the ops
 actions of the worker protocol under /v1/worker), then ``service`` (``queue``, the pass; ``rules``, tier 0;
 ``threads``, the ops threads, the cap, the breaker and the digest; ``actions``, the Orchestrator's actions),
-``repository`` (every SQL statement, on ``evo_agents.hub.tables``) and ``models`` (the Pydantic bodies, the values
+``repository`` (every SQL statement, on ``evo_agents.hub.tables.core``) and ``models`` (the Pydantic bodies, the values
 the layers pass and the texts of a batch's summary).
 """

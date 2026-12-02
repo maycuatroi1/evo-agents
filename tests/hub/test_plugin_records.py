@@ -20,8 +20,9 @@ from types import SimpleNamespace
 
 from sqlalchemy import select, update
 
-from evo_agents.hub import plugin_records, tables
+from evo_agents.hub import plugin_records
 from evo_agents.hub.access import ProjectRules
+from evo_agents.hub.tables import core as tables
 from tests.hub import live
 from tests.hub.test_chats import OPEN_SINKS
 from tests.hub.test_credentials_api import DISPATCHED

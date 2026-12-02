@@ -19,10 +19,11 @@ if not pg.DSN:
 
 from sqlalchemy import func, update
 
-from evo_agents.hub import hub_events, plugin_calls, tables
+from evo_agents.hub import hub_events, plugin_calls
 from evo_agents.hub.server.loop.dispatch import hand_out
 from evo_agents.hub.server.loop.model import PLUGIN_KINDS
 from evo_agents.hub.server.loop.tick import tick
+from evo_agents.hub.tables import core as tables
 from evo_agents.plugins import core
 from evo_agents.plugins.core import ENTRY_POINT_GROUP
 from tests.hub import loop_plugin

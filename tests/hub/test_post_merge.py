@@ -24,7 +24,7 @@ if not pg.DSN:
 
 from sqlalchemy import func, select, update
 
-from evo_agents.hub import tables
+from evo_agents.hub.tables import core as tables
 from tests.hub.live import sql
 from tests.hub.test_merge_gate import (  # noqa: F401 (world: a fixture)
     CLEAN,

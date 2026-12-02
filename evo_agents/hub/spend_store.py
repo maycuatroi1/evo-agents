@@ -24,7 +24,8 @@ from collections.abc import Iterable
 from sqlalchemy import and_, delete, func, insert, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import run_spend, tables
+from evo_agents.hub import run_spend
+from evo_agents.hub.tables import core as tables
 
 log = logging.getLogger(__name__)
 
