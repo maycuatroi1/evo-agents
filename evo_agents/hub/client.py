@@ -50,7 +50,7 @@ from pathlib import Path
 from evo_agents import __version__
 from evo_agents.hub.api import paths
 from evo_agents.hub.credentials import HUB_TOKEN_ENV, HUB_URL_ENV
-from evo_agents.infra.files import write_atomic, write_private  # noqa: F401  (their callers import them from here)
+from evo_agents.infra.files import write_private
 
 DEFAULT_GITHUB_URL = "https://github.com"
 GITHUB_URL_VARIABLE = "EVO_HUB_GITHUB_URL"

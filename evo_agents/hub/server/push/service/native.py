@@ -39,7 +39,7 @@ from cryptography.hazmat.primitives.asymmetric import ec, padding, rsa
 from cryptography.hazmat.primitives.asymmetric.utils import decode_dss_signature
 
 from evo_agents.hub import push_payload
-from evo_agents.hub.config import APNS_VARIABLES, FCM_VARIABLE
+from evo_agents.hub.config_sections import APNS_VARIABLES, FCM_VARIABLE
 from evo_agents.hub.log import register_secret, unregister_secret
 from evo_agents.hub.server.notifications.models import ChannelGone, RetryAfter, Undeliverable
 from evo_agents.hub.server.push.models import APNS_TOKEN, APNS_TOPIC, FCM_TOKEN

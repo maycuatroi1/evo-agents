@@ -52,7 +52,6 @@ from evo_agents.hub import terminal as frames
 from evo_agents.hub.runs import PROTOCOL_HEADER, PROTOCOL_VERSION
 from evo_agents.hub.server.base.models import ProjectName
 from evo_agents.hub.server.runs.models import NOT_HELD, RunId
-from evo_agents.hub.server.runs.models.terminal import OPEN_STATES as OPEN_STATES
 from evo_agents.hub.server.runs.models.terminal import SESSION_MAX_AGE as SESSION_MAX_AGE
 from evo_agents.hub.server.runs.models.terminal import WORKER_STATES, Refusal
 from evo_agents.hub.server.runs.service import terminal as service

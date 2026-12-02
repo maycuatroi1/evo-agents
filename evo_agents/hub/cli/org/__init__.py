@@ -23,11 +23,11 @@ import argparse
 from datetime import date
 
 from evo_agents.clikit import Arg, Group, Result, Text, UsageError
+from evo_agents.clikit.json_output import returns_object
 from evo_agents.hub.cli.base import HubCommand, HubContext
 from evo_agents.hub.cli.org.resources import OrgChart
 from evo_agents.hub.cli.org.workers import WORKER
 from evo_agents.hub.client import HubError
-from evo_agents.hub.contract import returns_object
 
 LEVELS = ("A0", "A1", "A2", "A3", "A4", "A5")
 ROLES = ("lead", "member", "intern", "agent")

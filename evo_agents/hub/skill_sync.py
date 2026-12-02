@@ -64,7 +64,7 @@ from evo_agents.harness import MANIFEST
 from evo_agents.hub.access import ProjectRules, Refused
 from evo_agents.hub.api import paths
 from evo_agents.hub.api.skills import Skills
-from evo_agents.hub.client import LOOPBACK, Hub, HubError, hub_dir, write_atomic
+from evo_agents.hub.client import LOOPBACK, Hub, HubError, hub_dir
 from evo_agents.hub.registry import cluster_of, default_registry, read_registry
 from evo_agents.hub.skills import (
     KIND,
@@ -78,6 +78,7 @@ from evo_agents.hub.skills import (
     tree_digest,
     write_tree,
 )
+from evo_agents.infra.files import write_atomic
 
 RUNTIMES = ("claude", "agents", "codex", "cursor", "gemini")
 PROJECT_RUNTIMES = ("claude", "agents")  # the runtimes reading skills from a repo

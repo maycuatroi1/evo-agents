@@ -29,11 +29,11 @@ import argparse
 from urllib.parse import urlencode
 
 from evo_agents.clikit import Arg, Group, Result, Text, UsageError
+from evo_agents.clikit.json_output import returns_object
 from evo_agents.hub import autonomy_levels
 from evo_agents.hub.api import route
 from evo_agents.hub.autonomy_levels import CLASSES, LEVELS
 from evo_agents.hub.cli.base import HubCommand, HubContext, HubRoutes, call_object
-from evo_agents.hub.contract import returns_object
 from evo_agents.hub.credentials import RUN_REACH_GROUPS
 
 # The keys of the hub's answers these commands print with --json (``evo_agents.hub.server.autonomy.models.levels`` and

@@ -7,6 +7,7 @@ its mode for an author run (EVO_RUN_KIND=author) and where the worker wrote the 
 member's request whole."""
 
 from evo_agents.hub import author, runs
+from evo_agents.hub.autonomy_card import DECISION_CATEGORIES
 
 
 def test_an_author_request_is_1_to_16_kib_of_utf8():
@@ -76,7 +77,7 @@ def test_the_author_prompt_of_a_worker_with_author_decisions_asks_options_as_dec
     assert "the last message of each of your turns goes to the chat as yours" in prompt
     assert "Do not use an interactive question tool (AskUserQuestion, or any tool like it)" in prompt
     assert "ask it in that last message and end your turn" not in prompt
-    assert set(author.ASK_CATEGORIES) <= set(runs.DECISION_CATEGORIES)
+    assert set(author.ASK_CATEGORIES) <= set(DECISION_CATEGORIES)
     assert len(prompt.encode()) <= runs.MAX_PROMPT_BYTES
 
 

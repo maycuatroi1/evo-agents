@@ -70,13 +70,14 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from evo_agents.hub import friction
-from evo_agents.hub.client import FILE_MODE, write_atomic
+from evo_agents.hub.client import FILE_MODE
 
 # The hub's checks of a digest (``server.digests``) and the tests read these here.
 from evo_agents.hub.friction import MAX_NAME as MAX_NAME
 from evo_agents.hub.friction import MAX_PROGRAMS as MAX_PROGRAMS
 from evo_agents.hub.friction import MAX_SKILLS as MAX_SKILLS
 from evo_agents.hub.friction import program as program
+from evo_agents.infra.files import write_atomic
 
 MIN_MESSAGES = 6  # a session with fewer is not digested (harness.py digest)
 MAX_SESSION_ID = 100

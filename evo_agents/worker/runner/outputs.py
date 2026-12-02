@@ -45,7 +45,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from evo_agents.hub import outputs
-from evo_agents.hub.client import write_atomic
+from evo_agents.infra.files import write_atomic
 from evo_agents.worker import credentials
 from evo_agents.worker.home import FILE_MODE
 from evo_agents.worker.hubapi import Backoff, HubProblem, Outdated, Refused, Unreachable

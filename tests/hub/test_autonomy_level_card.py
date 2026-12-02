@@ -6,7 +6,14 @@ categories of decision, a category belongs to one class. The claim's side: test_
 from __future__ import annotations
 
 from evo_agents.hub import autonomy_card, autonomy_levels, run_prompts, runs
-from evo_agents.hub.autonomy_card import CLASS_CATEGORIES, FREE_CATEGORIES, HEADING, Who
+from evo_agents.hub.autonomy_card import (
+    CLASS_CATEGORIES,
+    DECISION_CATEGORIES,
+    FREE_CATEGORIES,
+    HEADING,
+    PROMPTED_DECISION_CATEGORIES,
+    Who,
+)
 from evo_agents.hub.autonomy_levels import NO_ASK, Source, effective, pref_source, snapshot
 
 TAKEN = "2026-10-22T00:00:00+00:00"
@@ -62,7 +69,7 @@ def test_autonomy_level_card_replaces_the_fixed_categories_of_a_plan_runs_prompt
     repos = [{"name": "app", "branch": "main"}]
     bare = run_prompts.build_plan_prompt(plan, repos)
     assert not bare.startswith(HEADING) and SHIPS in bare
-    for category in runs.PROMPTED_DECISION_CATEGORIES:
+    for category in PROMPTED_DECISION_CATEGORIES:
         assert f"\n  - {category}: " in bare, category
     spec = autonomy_card.card(of(pref_source("ivan", "A2")), IVAN).spec()
     carded = run_prompts.build_plan_prompt(plan, repos, None, spec)
@@ -86,7 +93,7 @@ def test_autonomy_level_categories_one_class_each_and_every_class_that_takes_ask
     assert sorted(CLASS_CATEGORIES, key=autonomy_levels.CLASSES.index) == takes_ask
     named = [category for categories in CLASS_CATEGORIES.values() for category in categories]
     assert len(named) == len(set(named)), "a category belongs to one class"
-    assert set(named) | set(FREE_CATEGORIES) == set(runs.DECISION_CATEGORIES)
+    assert set(named) | set(FREE_CATEGORIES) == set(DECISION_CATEGORIES)
     assert (CLASS_CATEGORIES["K5"], CLASS_CATEGORIES["K8"], CLASS_CATEGORIES["K12"]) == (
         ("merge",),
         ("credential",),
@@ -94,5 +101,5 @@ def test_autonomy_level_categories_one_class_each_and_every_class_that_takes_ask
     )
     assert CLASS_CATEGORIES["K6"] == ("deploy",) and CLASS_CATEGORIES["K9"] == ("delete_data", "live_migration")
     assert (CLASS_CATEGORIES["K10"], CLASS_CATEGORIES["K11"]) == (("external_send",), ("spend_money",))
-    assert set(runs.DECISION_CATEGORIES) <= set(runs.ASKED_DECISION_CATEGORIES), "worker ask takes them"
+    assert set(DECISION_CATEGORIES) <= set(runs.ASKED_DECISION_CATEGORIES), "worker ask takes them"
     assert set(runs.ASKED_DECISION_CATEGORIES) <= set(runs.SHOWN_DECISION_CATEGORIES)

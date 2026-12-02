@@ -15,8 +15,7 @@ from typing import Annotated
 from fastapi import APIRouter, Path, Query, Request, Response
 
 from evo_agents.hub.server.errors import ErrorBody
-from evo_agents.hub.server.identity.models.tokens import MAX_ID as MAX_ID
-from evo_agents.hub.server.identity.models.tokens import TokenRow as TokenRow
+from evo_agents.hub.server.identity.models.tokens import MAX_ID, TokenRow
 from evo_agents.hub.server.identity.service import tokens as service
 from evo_agents.hub.server.security import WEB, CurrentUser, delete_session_cookie
 

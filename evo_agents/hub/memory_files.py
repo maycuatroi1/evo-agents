@@ -14,7 +14,8 @@ from urllib.parse import quote
 
 import yaml
 
-from evo_agents.hub.client import host_name, write_atomic
+from evo_agents.hub.client import host_name
+from evo_agents.infra.files import write_atomic
 
 TYPES = ("user", "feedback", "project", "reference")
 SHARED_TYPES = frozenset({"project", "reference"})  # in a project, its members see these; their owner the others

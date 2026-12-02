@@ -51,23 +51,19 @@ from evo_agents.hub.server.errors import ErrorBody
 from evo_agents.hub.server.paging import PAGED, WHOLE, Paging
 from evo_agents.hub.server.security import AdminUser, CurrentUser, Principal
 from evo_agents.hub.server.skill_bundles.models.skills import ADMINS as ADMINS
-from evo_agents.hub.server.skill_bundles.models.skills import AUDIENCE as AUDIENCE
-from evo_agents.hub.server.skill_bundles.models.skills import AUDIENCE_TEXT as AUDIENCE_TEXT
 from evo_agents.hub.server.skill_bundles.models.skills import AUDIENCES as AUDIENCES
 from evo_agents.hub.server.skill_bundles.models.skills import EVERYONE as EVERYONE
-from evo_agents.hub.server.skill_bundles.models.skills import GLOBAL_PLACE as GLOBAL_PLACE
-from evo_agents.hub.server.skill_bundles.models.skills import MAX_SOURCE_REPO as MAX_SOURCE_REPO
-from evo_agents.hub.server.skill_bundles.models.skills import PUBLISH as PUBLISH
-from evo_agents.hub.server.skill_bundles.models.skills import SCOPES, SKILL_NAME, AudienceChange
-from evo_agents.hub.server.skill_bundles.models.skills import UNAVAILABLE as UNAVAILABLE
-from evo_agents.hub.server.skill_bundles.models.skills import BundleTicket as BundleTicket
-from evo_agents.hub.server.skill_bundles.models.skills import Place as Place
-from evo_agents.hub.server.skill_bundles.models.skills import Published as Published
-from evo_agents.hub.server.skill_bundles.models.skills import PublishRequest as PublishRequest
-from evo_agents.hub.server.skill_bundles.models.skills import Skill as Skill
-from evo_agents.hub.server.skill_bundles.models.skills import SkillAudience as SkillAudience
-from evo_agents.hub.server.skill_bundles.models.skills import SkillHistory as SkillHistory
-from evo_agents.hub.server.skill_bundles.models.skills import Version as Version
+from evo_agents.hub.server.skill_bundles.models.skills import (
+    SCOPES,
+    SKILL_NAME,
+    AudienceChange,
+    BundleTicket,
+    Published,
+    PublishRequest,
+    Skill,
+    SkillAudience,
+    SkillHistory,
+)
 from evo_agents.hub.server.skill_bundles.repository.skills import latest_skills as latest_skills
 from evo_agents.hub.server.skill_bundles.service import skills as service
 

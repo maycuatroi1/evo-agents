@@ -34,7 +34,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub import signals
-from evo_agents.hub.kg.build.build import queue_if_configured
+from evo_agents.hub.kg.build.queue import queue_if_configured
 from evo_agents.hub.plugin_calls import CoreContext
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.canvas.models import rules

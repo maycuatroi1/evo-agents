@@ -33,7 +33,6 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from evo_agents.hub import db, tables
-from evo_agents.hub.kg.serve.collector import COLLECTOR as COLLECTOR
 from evo_agents.hub.kg.serve.collector import ONLY_YOUNG as ONLY_YOUNG
 from evo_agents.hub.kg.serve.collector import SETTLE as SETTLE
 from evo_agents.hub.kg.serve.collector import settle, uncollected

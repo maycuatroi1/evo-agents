@@ -36,11 +36,8 @@ from evo_agents.hub.server.runs.models.earlier import (  # noqa: F401 (proposals
     MAX_LIMIT,
     REPEATED,
     STATUSES,
+    EarlierView,
 )
-from evo_agents.hub.server.runs.models.earlier import EarlierFinding as EarlierFinding
-from evo_agents.hub.server.runs.models.earlier import EarlierProposal as EarlierProposal
-from evo_agents.hub.server.runs.models.earlier import EarlierView as EarlierView
-from evo_agents.hub.server.runs.models.earlier import RejectedProposal as RejectedProposal
 from evo_agents.hub.server.runs.service import earlier as service
 from evo_agents.hub.server.runs.service.earlier import (  # noqa: F401 (collect, history.mcp, proposals, the tests)
     closed_like,

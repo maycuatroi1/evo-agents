@@ -42,9 +42,7 @@ from evo_agents.hub.server.kg.models.answers import (
     KgAnswerReplied,
     KgAnswerReply,
 )
-from evo_agents.hub.server.kg.repository.answers import answer_runs as answer_runs
 from evo_agents.hub.server.kg.service import answers as service
-from evo_agents.hub.server.kg.service.answers import prompt_of as prompt_of
 from evo_agents.hub.server.security import CurrentUser
 
 router = APIRouter(prefix="/v1/kg", tags=["kg"], responses={401: {"model": ErrorBody}})

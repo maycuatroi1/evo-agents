@@ -36,10 +36,7 @@ from evo_agents.hub.server.base.models import ProjectName
 from evo_agents.hub.server.errors import ErrorBody
 from evo_agents.hub.server.project_registry.models.projects import Project
 from evo_agents.hub.server.project_registry.service import project_archive as service
-from evo_agents.hub.server.project_registry.service.project_archive import MAX_NAMED_RUNS as MAX_NAMED_RUNS
 from evo_agents.hub.server.project_registry.service.project_archive import Archived as Archived
-from evo_agents.hub.server.project_registry.service.project_archive import archived_name as archived_name
-from evo_agents.hub.server.project_registry.service.project_archive import refusal as refusal
 from evo_agents.hub.server.project_registry.service.project_archive import refuse_archived as refuse_archived
 from evo_agents.hub.server.security import CurrentUser
 

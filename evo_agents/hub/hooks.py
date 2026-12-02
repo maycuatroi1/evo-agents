@@ -110,8 +110,8 @@ from evo_agents.hub.client import (
     hub_dir,
     load_credentials,
     transient,
-    write_atomic,
 )
+from evo_agents.infra.files import write_atomic
 
 REQUEST_TIMEOUT = 5.0  # seconds for one request to the hub
 # Seconds for a whole run; hooks.json gives Claude Code's limit. SessionEnd holds the session's exit while it runs.

@@ -44,9 +44,7 @@ from evo_agents.hub.server.kg.models.init import (
     InitRun,
     InitRuns,
 )
-from evo_agents.hub.server.kg.repository.init import asker_of as asker_of  # kg_answers and kg_entity_map_run's
 from evo_agents.hub.server.kg.service import init as service
-from evo_agents.hub.server.kg.service.init import queue_repoless as queue_repoless  # kg_answers and kg_entity_map_run's
 from evo_agents.hub.server.security import CurrentUser
 
 log = logging.getLogger(__name__)

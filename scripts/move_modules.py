@@ -90,9 +90,7 @@ def rewrite_imports(text: str, leaves: dict[tuple[str, str], str], noted: list[s
         for name, alias in moved:
             new_parent, _, new_leaf = leaves[(module, name)].rpartition(".")
             local = alias or name
-            lines.append(
-                f"{indent}from {new_parent} import {new_leaf}" + (f" as {local}" if local != new_leaf else "")
-            )
+            lines.append(f"{indent}from {new_parent} import {new_leaf}" + (f" as {local}" if local != new_leaf else ""))
         return "\n".join(lines)
 
     return IMPORT.sub(replace, text)

@@ -27,7 +27,7 @@ from evo_agents.hub.blobs import MAX_PARTS
 from evo_agents.hub.server.base.models import ProjectName
 from evo_agents.hub.server.blobs import blob_store
 from evo_agents.hub.server.errors import ErrorBody
-from evo_agents.hub.server.kg.models.uploads import KgPartSent as KgPartSent
+from evo_agents.hub.server.kg.models.uploads import KgPartSent
 from evo_agents.hub.server.kg.routes.uploads import REFUSALS, UploadId
 from evo_agents.hub.server.kg.service import upload_relay as service
 from evo_agents.hub.server.security import CurrentUser

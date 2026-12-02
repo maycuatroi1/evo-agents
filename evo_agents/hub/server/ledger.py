@@ -29,16 +29,13 @@ from typing import Annotated
 from fastapi import APIRouter, Header, Path, Request
 
 from evo_agents.hub.server.base.models import ProjectName
-from evo_agents.hub.server.curator.models.ledger import SHA as SHA
 from evo_agents.hub.server.curator.models.ledger import Ledger
-from evo_agents.hub.server.curator.models.ledger import LedgerLine as LedgerLine
 from evo_agents.hub.server.curator.service import ledger as service
 from evo_agents.hub.server.curator.service.ledger import append as append
 from evo_agents.hub.server.curator.service.ledger import build_failed as build_failed
 from evo_agents.hub.server.curator.service.ledger import change_moved as change_moved
 from evo_agents.hub.server.curator.service.ledger import change_recorded as change_recorded
 from evo_agents.hub.server.curator.service.ledger import cites_corrections as cites_corrections
-from evo_agents.hub.server.curator.service.ledger import outcome_due_at as outcome_due_at
 from evo_agents.hub.server.curator.service.ledger import proposal_answered as proposal_answered
 from evo_agents.hub.server.curator.service.ledger import proposal_recorded as proposal_recorded
 from evo_agents.hub.server.curator.service.ledger import trigger_for as trigger_for

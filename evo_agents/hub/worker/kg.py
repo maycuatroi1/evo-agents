@@ -28,7 +28,7 @@ class RecoverKgBuilds(Job):
     cron = "*/5 * * * *"
 
     async def run(self, context: JobContext, timestamp: int | None = None) -> dict:
-        from evo_agents.hub.kg.build.build import recover_stalled
+        from evo_agents.hub.kg.build.queue import recover_stalled
 
         recovered = await recover_stalled(hub(context), context.app.job_manager)
         stalled = await jobs.fail_stalled(context.app.job_manager, but=frozenset({jobs.KG_BUILD}))

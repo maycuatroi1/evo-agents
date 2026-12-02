@@ -25,7 +25,7 @@ from evo_agents.hub.server.base.models import ProjectName
 from evo_agents.hub.server.errors import ErrorBody
 from evo_agents.hub.server.plans import models as plan_models
 from evo_agents.hub.server.runs.models import RunId
-from evo_agents.hub.server.runs.models.run_leases import RunLease as RunLease
+from evo_agents.hub.server.runs.models.run_leases import RunLease
 from evo_agents.hub.server.runs.service import run_leases as service
 from evo_agents.hub.server.security import CurrentUser
 

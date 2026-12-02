@@ -175,13 +175,7 @@ from evo_agents.hub.db import CONNECT_TIMEOUT, make_engine
 from evo_agents.hub.log import redact_dsn
 from evo_agents.hub.migrate import migrate
 from evo_agents.hub.worker.job import HubContext as HubContext
-from evo_agents.hub.worker.job import Job as Job
-from evo_agents.hub.worker.job import hub as hub
-from evo_agents.hub.worker.job import hub_engine as hub_engine
 from evo_agents.hub.worker.registry import register
-from evo_agents.hub.worker.upkeep import JOB_RETENTION as JOB_RETENTION
-from evo_agents.hub.worker.upkeep import PING_MAX_SECONDS as PING_MAX_SECONDS
-from evo_agents.hub.worker.upkeep import prune_audit as prune_audit
 from evo_agents.hub.worker.upkeep import remove_stale_uploads as remove_stale_uploads
 
 log = logging.getLogger(__name__)

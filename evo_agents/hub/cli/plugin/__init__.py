@@ -27,6 +27,7 @@ from pathlib import Path
 from typing import Any
 
 from evo_agents.clikit import Arg, Group, Result, Table, Text
+from evo_agents.clikit.json_output import JsonOutput, returns_object
 from evo_agents.hub.api import paths, route
 from evo_agents.hub.cli.base import EXIT_FAILED, HubCommand, HubContext, when
 from evo_agents.hub.cli.market import INSTALLED_KEYS, PUBLISHER, install_github
@@ -42,7 +43,6 @@ from evo_agents.hub.cli.plugin.projects import (
     project_list,
 )
 from evo_agents.hub.client import Hub, HubError
-from evo_agents.hub.contract import JsonOutput, returns_object
 from evo_agents.hub.skill_sync import put_bundle
 from evo_agents.plugins.bundle import KIND, MAX_BUNDLE, BundleError, read_bundle
 from evo_agents.plugins.signing import SignatureError, read_signature, sha256_of

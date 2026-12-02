@@ -27,7 +27,6 @@ from evo_agents.hub.server.errors import ErrorBody
 from evo_agents.hub.server.kg.models.questions import QuestionsBody, QuestionsOut
 from evo_agents.hub.server.kg.service import questions as service
 from evo_agents.hub.server.kg.service.passes import check_questions
-from evo_agents.hub.server.kg.service.questions import shown as shown  # kg_init's, for hub kg init --status
 from evo_agents.hub.server.security import CurrentUser
 
 log = logging.getLogger(__name__)

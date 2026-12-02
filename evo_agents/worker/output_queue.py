@@ -33,7 +33,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from evo_agents.hub import outputs
-from evo_agents.hub.client import write_atomic
+from evo_agents.infra.files import write_atomic
 from evo_agents.worker.home import DIR_MODE, FILE_MODE, WorkerHome
 
 OUTPUTS_DIR = "outputs"  # under the run's directory of the worker's state

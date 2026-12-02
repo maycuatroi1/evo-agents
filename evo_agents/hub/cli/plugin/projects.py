@@ -34,11 +34,11 @@ from typing import Any
 from urllib.parse import urlencode
 
 from evo_agents.clikit import Arg, Result, Table, Text, View, Views
+from evo_agents.clikit.json_output import returns_array, returns_object
 from evo_agents.hub.api import route
 from evo_agents.hub.cli.base import HubCommand, HubContext, ProjectResource, when
 from evo_agents.hub.cli.secret.values import Refused, read_value
 from evo_agents.hub.client import Hub, HubError
-from evo_agents.hub.contract import returns_array, returns_object
 
 # The keys of the hub's answers with --json (the contract, `evo-agents hub contract print`).
 PROJECT_PLUGIN_KEYS = (

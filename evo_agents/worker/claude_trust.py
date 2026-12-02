@@ -9,7 +9,7 @@ import os
 from collections.abc import Iterable
 from pathlib import Path
 
-from evo_agents.hub.client import write_atomic
+from evo_agents.infra.files import write_atomic
 
 
 class TrustError(Exception):

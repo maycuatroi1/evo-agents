@@ -39,8 +39,9 @@ from evo_agents.harness import (
     plan_digest,
 )
 from evo_agents.hub.api.project import Plans
-from evo_agents.hub.client import HubError, write_atomic
+from evo_agents.hub.client import HubError
 from evo_agents.hub.plans import AREAS
+from evo_agents.infra.files import write_atomic
 from evo_agents.infra.git import Git, GitError, GitFailed
 from evo_agents.kg.protocol import canonical_json
 

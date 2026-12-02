@@ -38,22 +38,13 @@ from evo_agents.hub.server.errors import ErrorBody
 from evo_agents.hub.server.paging import PAGED, WHOLE, Paging
 from evo_agents.hub.server.project_registry.models.projects import PRINTABLE as PRINTABLE
 from evo_agents.hub.server.project_registry.models.projects import REFUSALS, Project, Registered, Registration
-from evo_agents.hub.server.project_registry.models.projects import SINK_KINDS as SINK_KINDS
-from evo_agents.hub.server.project_registry.models.projects import Clearance as Clearance
-from evo_agents.hub.server.project_registry.models.projects import Harness as Harness
 from evo_agents.hub.server.project_registry.models.projects import LabelIn as LabelIn
-from evo_agents.hub.server.project_registry.models.projects import Name as Name
-from evo_agents.hub.server.project_registry.models.projects import PathText as PathText
 from evo_agents.hub.server.project_registry.models.projects import ProjectAccess as ProjectAccess
-from evo_agents.hub.server.project_registry.models.projects import Repo as Repo
-from evo_agents.hub.server.project_registry.models.projects import Sink as Sink
 from evo_agents.hub.server.project_registry.models.projects import not_found as not_found
 from evo_agents.hub.server.project_registry.service import projects as service
 from evo_agents.hub.server.project_registry.service.access import access_of as access_of
 from evo_agents.hub.server.project_registry.service.access import project_access as project_access
-from evo_agents.hub.server.project_registry.service.access import scoped_grant as scoped_grant
 from evo_agents.hub.server.project_registry.service.projects import create_project as create_project
-from evo_agents.hub.server.project_registry.service.projects import project_view as project_view
 from evo_agents.hub.server.security import CurrentUser
 
 log = logging.getLogger(__name__)

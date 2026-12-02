@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from evo_agents.hub import tables
 from evo_agents.hub.access import Refused
-from evo_agents.hub.kg.build.build import QueueBusy, queue_build
+from evo_agents.hub.kg.build.queue import QueueBusy, queue_build
 from evo_agents.hub.kg.protocol import RunLog
 from evo_agents.hub.kg.store.source_state import SourceState, source_state
 from evo_agents.hub.server import audit, project_archive

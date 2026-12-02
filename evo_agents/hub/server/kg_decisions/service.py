@@ -9,7 +9,7 @@ from fastapi import Request
 from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub.kg.build.build import queue_if_configured
+from evo_agents.hub.kg.build.queue import queue_if_configured
 from evo_agents.hub.kg.sources import decisions as kg_decisions
 from evo_agents.hub.kg.sources.decisions import ABSENT, HIDDEN, MAX_REASON_CHARS, TRANSITIONS, plugin_actor, seen_state
 from evo_agents.hub.server import audit

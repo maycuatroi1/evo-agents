@@ -49,6 +49,7 @@ from evo_agents.hub.client import Hub, HubError, Unreachable
 from evo_agents.hub.config import HubConfig
 from evo_agents.hub.kg.build import build as hub_kg_build
 from evo_agents.hub.kg.build.build import worker_project
+from evo_agents.hub.kg.build.queue import HALTED_NOTICE, JOB_STATUS, queue_if_configured
 from evo_agents.hub.kg.client import push as kg_push
 from evo_agents.hub.kg.client.push import Pusher
 from evo_agents.hub.kg.store.rows import MAIN
@@ -274,7 +275,7 @@ procrastinate_jobs = table(
     "procrastinate_jobs",
     column("id"),
     column("task_name"),
-    column("status", hub_kg_build.JOB_STATUS),
+    column("status", JOB_STATUS),
     column("lock"),
     column("queueing_lock"),
 )
@@ -1399,7 +1400,7 @@ def recover(hub, data_dir: Path) -> dict:
     """One pass of ``hub.recover_kg_builds``."""
     from evo_agents.hub.db import make_engine, open_pool
     from evo_agents.hub.jobs import JobQueue
-    from evo_agents.hub.kg.build.build import recover_stalled
+    from evo_agents.hub.kg.build.queue import recover_stalled
 
     async def main():
         pool = await open_pool(make_config(hub.db, data_dir, hub.s3))
@@ -1454,7 +1455,7 @@ def halted_notices(hub) -> list[tuple]:
     n = tables.notifications
     return query(
         hub.db,
-        select(n.c.user_id, n.c.title, n.c.details, n.c.link).where(n.c.notice_kind == hub_kg_build.HALTED_NOTICE),
+        select(n.c.user_id, n.c.title, n.c.details, n.c.link).where(n.c.notice_kind == HALTED_NOTICE),
     )
 
 
@@ -1521,7 +1522,7 @@ def test_a_project_whose_builds_keep_killing_their_worker_is_not_queued_again_an
 def test_builds_their_worker_stopped_cleanly_do_not_count_in_the_row(hub, tmp_path):
     """A deploy stops worker-kg during a long build: ``_stopped`` records STOPPED and queues the next build. Two such
     stops, then one lost machine, are not three builds that killed their worker: the pass queues the next build."""
-    from evo_agents.hub.kg.build.build import STOPPED
+    from evo_agents.hub.kg.build.queue import STOPPED
 
     builds, projects = tables.kg_builds, tables.projects
     ((project_id,),) = query(hub.db, select(projects.c.id).where(projects.c.name == PROJECT))
@@ -1563,7 +1564,7 @@ def plugin_change(hub, data_dir: Path) -> None:
             job_queue = await JobQueue.open(pool)
             async with make_engine(pool).begin() as conn:
                 project_id = await conn.scalar(select(tables.projects.c.id).where(tables.projects.c.name == PROJECT))
-                await hub_kg_build.queue_if_configured(job_queue, conn, project_id, PROJECT)
+                await queue_if_configured(job_queue, conn, project_id, PROJECT)
         finally:
             await pool.close()
 
@@ -1761,7 +1762,8 @@ def test_a_source_holding_a_nul_character_builds_its_graph(hub, tmp_path):
 def test_a_build_the_worker_stops_is_recorded_and_queued_again(hub, tmp_path, monkeypatch):
     from evo_agents.hub.db import open_pool
     from evo_agents.hub.jobs import JobQueue
-    from evo_agents.hub.kg.build.build import STOPPED, run_build
+    from evo_agents.hub.kg.build.build import run_build
+    from evo_agents.hub.kg.build.queue import STOPPED
 
     laptop = Machine(tmp_path, "laptop")
     laptop.sync("docs", doc("guide", "How the app works."))

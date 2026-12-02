@@ -41,21 +41,12 @@ from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 
 from evo_agents.hub.blobs import BlobStore, Upload, blob_key
-from evo_agents.hub.server.blob_store.models.uploads import GLOBAL as GLOBAL
-from evo_agents.hub.server.blob_store.models.uploads import GLOBAL_KINDS as GLOBAL_KINDS
-from evo_agents.hub.server.blob_store.models.uploads import MAX_ITEMS as MAX_ITEMS
-from evo_agents.hub.server.blob_store.models.uploads import UNAVAILABLE as UNAVAILABLE
-from evo_agents.hub.server.blob_store.models.uploads import Blob as Blob
 from evo_agents.hub.server.blob_store.models.uploads import CommitRequest, OverLimit, UploadRequest
 from evo_agents.hub.server.blob_store.models.uploads import Committed as Committed
-from evo_agents.hub.server.blob_store.models.uploads import Holder as Holder
 from evo_agents.hub.server.blob_store.models.uploads import Mismatch as Mismatch
-from evo_agents.hub.server.blob_store.models.uploads import ProjectField as ProjectField
 from evo_agents.hub.server.blob_store.models.uploads import UploadItem as UploadItem
 from evo_agents.hub.server.blob_store.models.uploads import Uploads as Uploads
-from evo_agents.hub.server.blob_store.models.uploads import UploadTicket as UploadTicket
 from evo_agents.hub.server.blob_store.service import uploads as service
-from evo_agents.hub.server.blob_store.service.uploads import holder as holder
 from evo_agents.hub.server.errors import ErrorBody, error_response
 from evo_agents.hub.server.security import CurrentUser, Principal
 

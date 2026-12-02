@@ -19,7 +19,7 @@ from sqlalchemy import func, insert, select, update
 from evo_agents.hub import loop_jobs, plugin_jobs, tables
 from evo_agents.hub.cli.project import archive_lines
 from evo_agents.hub.jobs import JobQueue
-from evo_agents.hub.kg.build import build as kg_build
+from evo_agents.hub.kg.build.queue import queue_build
 from evo_agents.hub.server import project_archive
 from evo_agents.hub.server.autonomy.service import hold as autonomy_hold
 from evo_agents.hub.server.curator.repository.shift import due_schedules
@@ -133,9 +133,7 @@ def test_project_archive_refuses_a_kg_push_and_a_build_and_queues_none_itself(cl
     assert pushed.status_code == 409 and "no kg push" in pushed.json()["message"], pushed.text
     built = client.post(f"/v1/kg/{PROJECT}/builds", headers=hub["owner"])
     assert built.status_code == 409 and "not built again" in built.json()["message"], built.text
-    queued = on_db(
-        hub_db, lambda conn: kg_build.queue_build(JobQueue.in_transaction(), conn, project_id(hub_db), PROJECT, None)
-    )
+    queued = on_db(hub_db, lambda conn: queue_build(JobQueue.in_transaction(), conn, project_id(hub_db), PROJECT, None))
     assert queued == (None, False)
     b = tables.kg_builds
     assert sql(hub_db, select(b.c.id).where(b.c.project_id == project_id(hub_db))) == []
