@@ -80,7 +80,7 @@ def _attest(project: str, evidence: list[dict]) -> None:
     """Check each piece of code evidence against this machine's checkout of its repo, when it has one."""
     if not any(item["kind"] == "code" for item in evidence):
         return
-    from evo_agents.kg.evaluate import project_checkouts
+    from evo_agents.kg.eval.core import project_checkouts
     from evo_agents.worker.agent_input import attest
 
     checkouts = project_checkouts(project)

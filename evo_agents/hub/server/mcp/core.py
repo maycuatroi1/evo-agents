@@ -20,7 +20,7 @@ same rules: the read rule of ``evo_agents.hub.access`` through the session's sin
 conflicts and audit rows. Their
 arguments are checked against their schema first, and their text goes through the envelope of ``kg serve``: over
 CAP_CHARS it is cut and kg_more gives the rest. As from ``kg serve``, a tool's answer is its text alone
-(``evo_agents.kg.serve.for_model``), which is what the model reads; its structuredContent comes only when the call's
+(``evo_agents.kg.serve.core.for_model``), which is what the model reads; its structuredContent comes only when the call's
 ``_meta`` asks for it (``DATA_META``), as ``kg query --json --backend hub`` does. A refusal of the hub becomes a tool
 error carrying its message, an unexpected failure one carrying the request id only; so does a tool of a feature a hub
 admin turned off (``hub_admin.service.settings.require_tool``: kg_*, the Curator's, chat_*). The log has one line per tool call with
@@ -121,8 +121,8 @@ from evo_agents.hub.server.security import (
 from evo_agents.hub.server.skill_bundles.models.skills import ADMINS
 from evo_agents.hub.server.skill_bundles.service import skills as skill_service
 from evo_agents.kg import call_timing
-from evo_agents.kg.serve import Session, error_result, for_model, wants_data
-from evo_agents.kg.serve_tool import Answered
+from evo_agents.kg.serve.core import Session, error_result, for_model, wants_data
+from evo_agents.kg.serve.tool import Answered
 from evo_agents.schema import errors, validate
 
 log = logging.getLogger(__name__)
@@ -319,7 +319,7 @@ class HubMcp(MCPServer):
         if caller.project is None:
             return error_result(NO_PROJECT)
         scope = caller.user.scope
-        # an agent's search may explore the ranking (evo_agents.kg.explore); the loop's lookups never do
+        # an agent's search may explore the ranking (evo_agents.kg.rank.explore); the loop's lookups never do
         explore = name == "kg_search" and (scope is None or scope.kind not in runs.CURATOR_KINDS)
         with call_timing.timing() as timed:  # the phases reach a client that asks for the data (DATA_META)
             result = await kg.tool_result(

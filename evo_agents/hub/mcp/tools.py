@@ -2,7 +2,7 @@
 proxy ``evo-agents hub mcp`` answers with it too while the hub cannot be reached, so a session sees the same tools
 either way.
 
-The seven kg_* tools are ``evo_agents.kg.serve.TOOLS`` unchanged, names and schemas, so a session reads the graph of
+The seven kg_* tools are ``evo_agents.kg.serve.core.TOOLS`` unchanged, names and schemas, so a session reads the graph of
 its project the same way whether ``kg serve`` answers on the machine or the hub does. The twenty-eight others read and
 write what the hub holds: memories, plans and their handoffs, the project's problems, skills, the caller's projects,
 the tool figures of runs, proposals of decisions on the graph (kg_propose, which no kg_* tool of evo-kg has), and
@@ -20,7 +20,7 @@ evo-kg plugin gets the kg_* tools from evo-kg alone, so the proxy hands it the h
 tool, and HUB_INSTRUCTIONS, which leave the graph's paragraph to evo-kg's instructions, whichever answer carries them
 (INSTRUCTED_BY).
 
-Standard library only, besides ``evo_agents.kg.serve`` and the hub's pure modules: the proxy runs on a core install.
+Standard library only, besides ``evo_agents.kg.serve.core`` and the hub's pure modules: the proxy runs on a core install.
 """
 
 from __future__ import annotations
@@ -40,8 +40,8 @@ from evo_agents.hub.problems import REF as PROBLEM_REF
 from evo_agents.hub.problems import STATUSES as PROBLEM_STATUSES
 from evo_agents.hub.runs.core import DECISION_STATES, EVENT_KINDS, RUNTIMES
 from evo_agents.kg.protocol import PRINCIPAL
-from evo_agents.kg.serve import INSTRUCTIONS as KG_INSTRUCTIONS
-from evo_agents.kg.serve import TOOLS as KG_TOOLS
+from evo_agents.kg.serve.core import INSTRUCTIONS as KG_INSTRUCTIONS
+from evo_agents.kg.serve.core import TOOLS as KG_TOOLS
 
 SERVER_NAME = "evo-hub"
 PROJECT_HEADER = "X-Evo-Project"

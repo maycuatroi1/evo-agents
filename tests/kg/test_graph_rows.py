@@ -1,8 +1,8 @@
-"""The rows of a build made in memory (``evo_agents.kg.graph_rows``): the same rows for the same corpus, the asked
+"""The rows of a build made in memory (``evo_agents.kg.graph.rows``): the same rows for the same corpus, the asked
 index's nodes and the texts semantic search embeds."""
 
 from evo_agents.kg.build import build_rows, unchanged_rows
-from evo_agents.kg.graph_rows import RowsVectors, asked_nodes, with_asked
+from evo_agents.kg.graph.rows import RowsVectors, asked_nodes, with_asked
 from evo_agents.kg.sync import sync_project
 from tests.kg.conftest import doc
 

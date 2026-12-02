@@ -46,8 +46,8 @@ NOT_PASSED = {
 
 # Passed to api and worker though config.py does not read them: the libraries the hub runs read them themselves.
 LIBRARY_VARIABLES = {
-    "EVO_KG_EMBEDDINGS": "evo_agents.kg.semantic: openrouter embeds the graphs' rows through OpenRouter, not on the CPUs",
-    "OPENROUTER_API_KEY": "evo_agents.kg.semantic: the key of that backend",
+    "EVO_KG_EMBEDDINGS": "evo_agents.kg.rank.semantic: openrouter embeds the graphs' rows through OpenRouter, not on the CPUs",
+    "OPENROUTER_API_KEY": "evo_agents.kg.rank.semantic: the key of that backend",
 }
 
 
@@ -338,7 +338,7 @@ def test_dockerfile_installs_the_pinned_then_the_extra_core_plugins_into_the_ven
 
 
 def test_compose_passes_the_library_variables_to_api_and_worker_and_semantic_still_reads_them():
-    from evo_agents.kg import semantic
+    from evo_agents.kg.rank import semantic
 
     data = compose()
     assert LIBRARY_VARIABLES.keys() <= set(data[BLOCK])

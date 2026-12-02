@@ -1,4 +1,4 @@
-"""Named graphs of a project (``docs/kg.md``, Named graphs): ``evo_agents.kg.graph_scope``, ``evo_agents.hub.
+"""Named graphs of a project (``docs/kg.md``, Named graphs): ``evo_agents.kg.graph.scope``, ``evo_agents.hub.
 kg_named_graphs``, the routes of ``evo_agents.hub.server.kg.routes.graphs`` and ``evo-agents hub kg graph``.
 
 Checked here, on the fixture of ``tests.hub.kg_fixture`` (two sources: docs and deals) built in memory and read through the hub's engine: a kg
@@ -23,7 +23,7 @@ pytest.importorskip("sqlalchemy", reason="the hub tables need the hub-server ext
 from evo_agents.hub.cli import base as cli_base
 from evo_agents.hub.kg.store import named_graphs as kg_named_graphs
 from evo_agents.hub.mcp.tools import KG_TOOLS
-from evo_agents.kg.serve import Session
+from evo_agents.kg.serve.core import Session
 from tests.hub import live, pg
 from tests.hub.kg_fixture import (
     AGENT,

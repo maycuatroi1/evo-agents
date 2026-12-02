@@ -15,7 +15,7 @@ import json
 
 from evo_agents.hub import intakes, problems
 from evo_agents.hub.memory.files import FRONTMATTER, frontmatter
-from evo_agents.kg.serve import CAP_CHARS
+from evo_agents.kg.serve.core import CAP_CHARS
 
 # Characters of the text of digest_show and run_events, under the envelope's cut: the Curator's review reads them
 # whole, without kg_more, and the spool hook leaves the tools of evo-hub whole.

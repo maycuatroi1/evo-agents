@@ -37,8 +37,8 @@ from evo_agents.hub.kg.store.rows import (
 from evo_agents.hub.tables import core as tables
 from evo_agents.kg import branch_ops
 from evo_agents.kg.ontology_rules import Rules
-from evo_agents.kg.snapshot import StoreRows
-from evo_agents.kg.snapshot_delta import Delta
+from evo_agents.kg.snapshot.core import StoreRows
+from evo_agents.kg.snapshot.delta.core import Delta
 
 
 @dataclass(frozen=True)

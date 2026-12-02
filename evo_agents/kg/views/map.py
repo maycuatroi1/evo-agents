@@ -31,7 +31,7 @@ from typing import Generic, TypeVar
 
 from evo_agents.kg import clusters as kg_clusters
 from evo_agents.kg.pacing import paced
-from evo_agents.kg.snapshot import SnapshotView
+from evo_agents.kg.snapshot.core import SnapshotView
 from evo_agents.kg.visibility import Visibility
 
 WHOLE_NODES = 20_000  # most nodes the whole-graph view takes

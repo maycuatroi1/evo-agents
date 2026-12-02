@@ -34,7 +34,7 @@ from evo_agents.hub.kg.store import branch_scope as kg_branch_scope
 from evo_agents.hub.kg.store.rows import MAIN, GraphStore
 from evo_agents.hub.tables import core as tables
 from evo_agents.kg import branch_ops, ontology_rules
-from evo_agents.kg.snapshot import Snapshot, StoreRows
+from evo_agents.kg.snapshot.core import Snapshot, StoreRows
 
 log = logging.getLogger(__name__)
 

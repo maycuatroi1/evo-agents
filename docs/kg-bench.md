@@ -259,7 +259,7 @@ dimensions), not from a local model. The spend ledger lists provider Parasail fo
 | MuLocBench Acc@5 | 13.1 (183 holdout tasks); 10.7 on the 300-task holdout sample the file run used | 15.0 | 24.5 |
 | SWE-Explore line F1 | 0.069 | - | 0.024 |
 
-Whole-file BM25 (`kg bench run --search files`, `evo_agents/kg/filebm25.py`) ranks the files of the task's commit by Okapi BM25
+Whole-file BM25 (`kg bench run --search files`, `evo_agents/kg/rank/filebm25.py`) ranks the files of the task's commit by Okapi BM25
 over their whole text, on the same 300 LocBench holdout tasks. It lifts LocBench from 28.3 to 44.0, so ranking
 nodes (symbols, sections, files) rather than files is the main cause of the gap, 16 of 21 points; scoring and sample are
 sound. The rest (about 5 points) is probably the 53 non-Python answers; I did not measure that split. Counting distinct files
@@ -303,7 +303,7 @@ disk read of graphs built hours before (django: 829 ms on the first search, 160 
 does not pay.
 
 What changed in the ranking (docs/kg.md, `kg_search`): a caller that names a `limit` gets that many results even when
-none holds the whole query; on a code graph the text matches are read again by `evo_agents/kg/locate.py` (exact
+none holds the whole query; on a code graph the text matches are read again by `evo_agents/kg/rank/locate.py` (exact
 anchors from the issue, expansion along parsed or confident edges, tests and co-changed files, scores per file, one
 symbol per file before any file's second).
 
@@ -348,7 +348,7 @@ answers, so it needs the baselines asked again and is left to a later step.
 
 ## Learned ranking (M1, step 5)
 
-`evo_agents/kg/rank.py` holds a LightGBM LambdaMART model that picks the first results of a code question. locate
+`evo_agents/kg/rank/core.py` holds a LightGBM LambdaMART model that picks the first results of a code question. locate
 orders files and places their nodes as before; the model then scores the first 6 nodes of each of locate's first 15
 files and puts the 3 it scores best first. locate's own order follows, without those 3. Each node is described by
 numbers only, so the model file holds no text of any project:

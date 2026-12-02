@@ -39,7 +39,7 @@ class KgEvalSet(KgResource):
 
 def read_set_file(path: str) -> tuple[str | None, list[dict]]:
     """(the header's set name, the question objects) of a set file; ValueError names a line that is no object."""
-    from evo_agents.kg.evaluate import is_header
+    from evo_agents.kg.eval.core import is_header
 
     try:
         text = Path(path).expanduser().read_text(encoding="utf-8")

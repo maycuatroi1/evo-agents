@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from typing import Any, Protocol
 
 from evo_agents.hub.plans.core import step_key
-from evo_agents.kg.evaluate import PLAN_TEXTS
+from evo_agents.kg.eval.core import PLAN_TEXTS
 
 
 @dataclass(frozen=True)

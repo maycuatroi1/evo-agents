@@ -2,7 +2,7 @@
 project's default agent pool has one, logged in with the lease of the pool's account.
 
 A build whose entities mapping runs Claude Code (``evo_agents.kg.claude_code``) calls nothing on the hub: the step
-defers each item its memo lacks (``evo_agents.kg.entities.run`` with an outbox), and the build keeps those requests as
+defers each item its memo lacks (``evo_agents.kg.entities.core.run`` with an outbox), and the build keeps those requests as
 one blob of kind REQUESTS_KIND, made by the hub (``HubBuild.record``), named in ``kg_builds.coverage`` under
 ``entity_requests`` with their count. Each request holds the text of an item that the mapping's llm-backend sink
 cleared, the node kinds and relations it may name, the model, and its key in the memo.

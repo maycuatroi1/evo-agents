@@ -47,9 +47,10 @@ from evo_agents.hub.server.kg.service.questions import shown as questions_shown
 from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.security import Principal, holds
 from evo_agents.hub.tables.areas.kg import INIT_ACTIVE
-from evo_agents.kg import entities, init_run
+from evo_agents.kg import init_run
 from evo_agents.kg import settings as tuning
 from evo_agents.kg import strategy as kg_strategy
+from evo_agents.kg.entities import core as entities
 
 log = logging.getLogger(__name__)
 

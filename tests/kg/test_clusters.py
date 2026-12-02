@@ -5,7 +5,7 @@ import random
 import pytest
 
 from evo_agents.kg import clusters as kg_clusters
-from evo_agents.kg.graph_model import Graph, edge_id
+from evo_agents.kg.graph.model import Graph, edge_id
 from evo_agents.schema.policy import Label, Policy
 from tests.kg import built
 from tests.kg.built import sync_build  # imported from here by tests.kg.test_review

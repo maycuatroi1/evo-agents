@@ -2,7 +2,7 @@
 ``evo_agents.hub.server.kg.routes.entity_map_run`` holds the rows, the routes and the job that moves the runs on.
 
 A project whose strategy is entity-graph-agent gets its entities from the maps an agent posts
-(``evo_agents.kg.entity_map``). The hub queues a review run with lens ``kg_entity_map`` on the project's default agent
+(``evo_agents.kg.entities.map``). The hub queues a review run with lens ``kg_entity_map`` on the project's default agent
 pool (``kg_init.queue_repoless``: the runtime the charter names for the Reviewer, claude-code by default, on the pool's
 own login, under the charter's review cost cap or ``kg_init.HUB_CAP_USD``) when the first successful build under that
 strategy is recorded, when a writer asks (``evo-agents hub kg entity-map --run``, POST /v1/kg/{project}/entity-map/run),
@@ -30,8 +30,9 @@ from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
-from evo_agents.kg import entity_map, entity_map_reads
 from evo_agents.kg import profile as kg_profile
+from evo_agents.kg.entities import map as entity_map
+from evo_agents.kg.entities import reads as entity_map_reads
 
 LENS = "kg_entity_map"
 STALE_SHARE = 0.2  # a map whose citations are stale beyond this share asks for a run

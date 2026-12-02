@@ -11,9 +11,10 @@ from pathlib import Path
 
 import pytest
 
-from evo_agents.kg import claude_code, entities
+from evo_agents.kg import claude_code
 from evo_agents.kg import settings as kg_settings
 from evo_agents.kg.build import unchanged_rows
+from evo_agents.kg.entities import core as entities
 from tests.kg import built
 from tests.kg.test_extract_entities import entity_nodes, setup
 

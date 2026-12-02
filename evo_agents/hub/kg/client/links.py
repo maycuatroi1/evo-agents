@@ -15,7 +15,7 @@ from urllib.parse import urlencode
 from evo_agents.hub.api import route
 from evo_agents.hub.client import Hub, HubError
 from evo_agents.hub.memory.core import AGENT_SINK
-from evo_agents.kg.serve import DATA_META
+from evo_agents.kg.serve.core import DATA_META
 
 TOOL = "kg_propose"
 REVIEW_RULES = ("dangling_mention", "ambiguous_match")

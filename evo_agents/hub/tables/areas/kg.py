@@ -326,7 +326,7 @@ def query_labels(metadata: MetaData) -> Table:
 
 def eval_sets(metadata: MetaData) -> Table:
     """kg_eval_sets (0179), added to ``metadata``: each version of a project's question set for ``kg eval``, its
-    name, its questions as JSON objects (``evo_agents.kg.evaluate``), the digest of what they ask and answer, and who
+    name, its questions as JSON objects (``evo_agents.kg.eval.core``), the digest of what they ask and answer, and who
     put it."""
     name = "kg_eval_sets"
     return Table(
@@ -351,7 +351,7 @@ SEMANTIC_MODES = ("off", "index", "on")  # whether a project's graph is searched
 
 def semantic_settings(metadata: MetaData) -> Table:
     """kg_semantic (0181), added to ``metadata``: whether a project's graph is searched by meaning too
-    (``evo_agents.kg.semantic``): ``off``; ``index``, its builds write the vectors but kg_search ranks by words; ``on``,
+    (``evo_agents.kg.rank.semantic``): ``off``; ``index``, its builds write the vectors but kg_search ranks by words; ``on``,
     kg_search fuses both. A project without a row is off. The model the vectors come from, who set it last, when."""
     name = "kg_semantic"
     return Table(
@@ -394,7 +394,7 @@ def named_graphs(metadata: MetaData) -> Table:
     """kg_named_graphs (0216), added to ``metadata``: the named graphs of a project (``docs/kg.md``, Named graphs): a
     name, what it is for, and the sources of the project it holds (``sources``, ids of repos, uploads and connectors).
     The kg tools read one by narrowing the project's one build to those sources at query time
-    (``evo_agents.kg.graph_scope``); nothing else of the graph is kept per named graph. ``default``, every source, has
+    (``evo_agents.kg.graph.scope``); nothing else of the graph is kept per named graph. ``default``, every source, has
     no row. Who made it, who changed it last, when."""
     name = "kg_named_graphs"
     return Table(

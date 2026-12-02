@@ -6,8 +6,9 @@ import pytest
 import yaml
 
 from evo_agents.cli import main
-from evo_agents.kg import claude_code, entities, init_run, strategy
+from evo_agents.kg import claude_code, init_run, strategy
 from evo_agents.kg import settings as kg_settings
+from evo_agents.kg.entities import core as entities
 from evo_agents.kg.project import load_project_at
 from evo_agents.kg.sync import sync_project
 from evo_agents.schema.ontology import HUB_KINDS, HUB_RELATIONS

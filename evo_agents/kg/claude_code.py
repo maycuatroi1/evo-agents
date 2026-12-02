@@ -1,4 +1,4 @@
-"""``evo-agents kg claude-entities``: the model command of the entities step (``evo_agents.kg.entities``) that asks
+"""``evo-agents kg claude-entities``: the model command of the entities step (``evo_agents.kg.entities.core``) that asks
 Claude Code, run headless with the subscription login of this machine, never an API key.
 
 A mapping names it as its ``command`` (``["evo-agents", "kg", "claude-entities"]``) with the model, such as
@@ -190,8 +190,8 @@ def answer(
     runner: Callable[..., subprocess.CompletedProcess] = subprocess.run,
 ) -> dict:
     """The model's answer to ``request`` with its ``usage``. ClaudeStop or ClaudeError when the call fails."""
-    from evo_agents.kg import entity_merge
-    from evo_agents.kg.entity_mapping import EntitiesError, parse_answer, prompt
+    from evo_agents.kg.entities import merge as entity_merge
+    from evo_agents.kg.entities.mapping import EntitiesError, parse_answer, prompt
 
     env = os.environ if env is None else env
     model = request.get("model")

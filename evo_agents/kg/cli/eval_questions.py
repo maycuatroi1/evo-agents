@@ -1,6 +1,6 @@
 """``evo-agents kg eval-questions``: print a question set for ``kg eval`` (JSONL), from the done steps of the hub's
 plans (``evo_agents.hub.kg.eval.plans``) or, with ``--from-sessions``, from how agents searched the code in the Claude Code
-transcripts of the harness (``evo_agents.kg.eval_sessions``). What it read and left out goes to stderr."""
+transcripts of the harness (``evo_agents.kg.eval.sessions``). What it read and left out goes to stderr."""
 
 from __future__ import annotations
 
@@ -9,8 +9,8 @@ import time
 from pathlib import Path
 
 from evo_agents.clikit import Arg, Result, Stderr, Text, Views
-from evo_agents.kg import evaluate as ev
 from evo_agents.kg.cli.base import Failed, KgCommand, KgContext, bounded, project_failed, repo_overrides
+from evo_agents.kg.eval import core as ev
 
 
 def jsonl(questions) -> Text:
@@ -92,7 +92,7 @@ class KgEvalQuestions(KgCommand):
     def from_sessions(self, ctx: KgContext) -> Result:
         from evo_agents.hub.memory.places import slug
         from evo_agents.hub.sessions.transcripts import claude_roots
-        from evo_agents.kg.eval_sessions import session_questions
+        from evo_agents.kg.eval.sessions import session_questions
         from evo_agents.kg.project import ProjectError, resolve_project
 
         args = ctx.args

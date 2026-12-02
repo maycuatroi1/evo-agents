@@ -6,8 +6,8 @@ from __future__ import annotations
 from evo_agents.hub.server.chats.service.read import read, readers_of, session_label
 from evo_agents.hub.server.runs.repository.audience import note
 from evo_agents.hub.server.security import Principal
-from evo_agents.kg.serve import Session
-from evo_agents.kg.serve_tool import Answered
+from evo_agents.kg.serve.core import Session
+from evo_agents.kg.serve.tool import Answered
 from evo_agents.kg.sessions import READ_META
 
 

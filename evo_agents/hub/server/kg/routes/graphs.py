@@ -2,7 +2,7 @@
 
 A named graph is a name and a set of the project's sources (repos, uploads, connectors); one source can be in several.
 The kg tools take ``graph`` and then answer from the nodes and edges of its sources alone, on the project's one build
-(``evo_agents.kg.graph_scope``). ``default`` is every source and has no row.
+(``evo_agents.kg.graph.scope``). ``default`` is every source and has no row.
 
 - GET /v1/kg/{project}/graphs: ``default`` and the named graphs, with the sources of the newest build.
 - POST /v1/kg/{project}/graphs {name, sources, description}: a writer, or the agent of a run of the project, adds one.

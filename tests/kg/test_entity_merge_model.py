@@ -1,4 +1,4 @@
-"""The model merges the entities of a build and summarizes their descriptions (evo_agents.kg.entity_merge): candidate
+"""The model merges the entities of a build and summarizes their descriptions (evo_agents.kg.entities.merge): candidate
 pairs, decisions memoized by pair and model, a merge recorded with its reason and undone by a decision, relations
 summed and their keywords joined, summaries of one label only, all within the step's ceiling and sink."""
 
@@ -12,10 +12,10 @@ import yaml
 pytest.importorskip("sqlalchemy", reason="the entity relay needs the hub-server extra, evo-ak[hub-server]")
 
 from evo_agents.hub.kg.build import entity_relay as kg_entity_relay
-from evo_agents.kg import claude_code, entities, strategy
-from evo_agents.kg import entity_links as links
-from evo_agents.kg import entity_merge as merge
+from evo_agents.kg import claude_code, strategy
 from evo_agents.kg.build import verify_rows
+from evo_agents.kg.entities import core as entities
+from evo_agents.kg.entities import links, merge
 from evo_agents.kg.memo import Memo
 from evo_agents.kg.project import load_project_at
 from evo_agents.kg.sync import sync_project

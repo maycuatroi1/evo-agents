@@ -52,8 +52,9 @@ from datetime import UTC, datetime
 from evo_agents.hub.curator import review
 from evo_agents.hub.sessions import digest
 from evo_agents.hub.sessions.digest import MAX_COUNT, TOOL_NAME, USAGE_KEYS
-from evo_agents.kg import explore, refs
+from evo_agents.kg import refs
 from evo_agents.kg.budget import Budget
+from evo_agents.kg.rank import explore
 
 FACET_VERSION = 3  # 2: sources.skills_again, sources.skill_bodies and skills[].chars; 3: kg read from text, labels
 KINDS = ("session", "run")
@@ -190,7 +191,7 @@ def kg_op(tool: str) -> str | None:
 
 
 def kg_tokens(text) -> int:
-    """The tokens a kg result costs the model, as ``evo_agents.kg.evaluate.estimate_tokens`` counts them: its UTF-8
+    """The tokens a kg result costs the model, as ``evo_agents.kg.eval.core.estimate_tokens`` counts them: its UTF-8
     bytes over BYTES_PER_TOKEN (``evo_agents.kg.budget``), rounded up."""
     return Budget.tokens_of(str(text or ""))
 

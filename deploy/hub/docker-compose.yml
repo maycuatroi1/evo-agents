@@ -80,7 +80,7 @@ x-hub-environment: &hub-environment
   # redis://:PASSWORD@evo-agents-hub-redis:6379/0. Empty, the hub delivers through its jobs and caches in memory.
   EVO_HUB_BROKER_URL: ${EVO_HUB_BROKER_URL:-}
   EVO_HUB_REDIS_URL: ${EVO_HUB_REDIS_URL:-}
-  # Read by evo_agents.kg.semantic, not config.py: "openrouter" embeds the graphs' rows through OpenRouter's API with
+  # Read by evo_agents.kg.rank.semantic, not config.py: "openrouter" embeds the graphs' rows through OpenRouter's API with
   # OPENROUTER_API_KEY instead of the local BAAI/bge-m3 on the worker's CPUs; empty keeps the local model.
   EVO_KG_EMBEDDINGS: ${EVO_KG_EMBEDDINGS:-}
   OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}

@@ -30,7 +30,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 
 from evo_agents.hub.api import V1
-from evo_agents.kg.serve import TOOLS as KG_TOOLS
+from evo_agents.kg.serve.core import TOOLS as KG_TOOLS
 
 INSTANCE = "instance"
 PROJECT = "project"

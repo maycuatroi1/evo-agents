@@ -94,7 +94,7 @@ STAMP = ".pruned"  # its mtime says when the last clean-up ran
 NAME = re.compile(r"[A-Za-z0-9_-]{1,128}")  # a session id or tool_use_id that may name a file
 SAVED_KEYS = ("persistedOutputPath", "persistedOutputSize")  # Claude Code's own saved copy of a long Bash output
 # The tools of evo-hub and evo-kg, as a plugin (plugin_<plugin>_<server>) or a server of their own name: they cut their
-# own text at CAP_CHARS of ``evo_agents.kg.serve`` and give the rest through kg_more.
+# own text at CAP_CHARS of ``evo_agents.kg.serve.core`` and give the rest through kg_more.
 SELF_LIMITED = ("mcp__plugin_evo-hub_evo-hub__", "mcp__plugin_evo-kg_evo-kg__", "mcp__evo-hub__", "mcp__evo-kg__")
 HANDOFF_COMMAND = re.compile(r"\bhub\s+plan\s+handoff\b")  # `evo-agents hub plan handoff`: a budget of its own
 STDERR_NOTE = "[evo-hub: stderr cut here; all of it follows the stdout in the file the stdout names]"

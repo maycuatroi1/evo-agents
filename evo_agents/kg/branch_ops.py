@@ -1,5 +1,5 @@
 """The operations of a draft branch of a graph (plan kg-centralized-on-hub, criterion a5), applied to the rows of its
-main branch (``evo_agents.kg.snapshot.StoreRows``) without changing them.
+main branch (``evo_agents.kg.snapshot.core.StoreRows``) without changing them.
 
 A branch holds a list of operations, each a JSON object with ``op``:
 
@@ -26,7 +26,7 @@ import json
 from hashlib import sha256
 
 from evo_agents.kg import search as text_search
-from evo_agents.kg.snapshot import StoreRows, edge_dict, edge_row, node_dict, node_row
+from evo_agents.kg.snapshot.core import StoreRows, edge_dict, edge_row, node_dict, node_row
 from evo_agents.kg.visibility import Visibility
 from evo_agents.schema.policy import Label, audience_below, audience_join
 
@@ -43,7 +43,7 @@ class OpError(ValueError):
 
 
 def edge_id(src: str, rel: str, dst: str) -> str:
-    """The id a store gives the edge ``src`` ``rel`` ``dst`` (``evo_agents.kg.graph_model.edge_id``)."""
+    """The id a store gives the edge ``src`` ``rel`` ``dst`` (``evo_agents.kg.graph.model.edge_id``)."""
     return "e:" + sha256(f"{src}\x1f{rel}\x1f{dst}".encode()).hexdigest()[:16]
 
 

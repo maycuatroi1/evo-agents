@@ -52,10 +52,10 @@ def _no_container_engine_of_this_machine(monkeypatch):
 
 @pytest.fixture(autouse=True)
 def _no_exploration(monkeypatch):
-    """Tests never explore the ranking of kg_search (``evo_agents.kg.explore``): a hub agent's search would put a
+    """Tests never explore the ranking of kg_search (``evo_agents.kg.rank.explore``): a hub agent's search would put a
     random candidate at rank 4 or 5 one time in twenty, and a test of what it finds would fail by chance. A test of
     exploration gives its explorer a rate of its own."""
-    from evo_agents.kg import explore
+    from evo_agents.kg.rank import explore
 
     monkeypatch.setattr(explore, "RATE", 0.0)
 

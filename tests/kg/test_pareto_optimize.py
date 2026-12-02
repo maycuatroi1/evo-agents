@@ -1,4 +1,4 @@
-"""The KG optimize loop's estimates and gate: clipped IPS over the 5% exploration channel (``evo_agents.kg.rank``) and
+"""The KG optimize loop's estimates and gate: clipped IPS over the 5% exploration channel (``evo_agents.kg.rank.core``) and
 the Pareto choice of a configuration by a paired bootstrap on the holdout (``evo_agents.hub.kg.runs.optimize``)."""
 
 import random
@@ -6,7 +6,8 @@ import random
 import pytest
 
 from evo_agents.hub.kg.runs import optimize as opt
-from evo_agents.kg import explore, rank
+from evo_agents.kg.rank import core as rank
+from evo_agents.kg.rank import explore
 
 
 def label(rank_: int, p: float, clicked: bool, grep: bool = False, cid: str = "n1") -> dict:

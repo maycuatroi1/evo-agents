@@ -44,7 +44,7 @@ from evo_agents.hub.server.kg.service.init import queue_repoless
 from evo_agents.hub.server.kg.service.optimize import Measure as OptimizeMeasure
 from evo_agents.hub.server.security import MACHINE, Principal
 from evo_agents.kg import init_run
-from evo_agents.kg.evaluate import TUNE
+from evo_agents.kg.eval.core import TUNE
 
 log = logging.getLogger(__name__)
 

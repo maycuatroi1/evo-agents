@@ -18,7 +18,7 @@ from evo_agents.hub.server.kg.repository import run_access as kg_run_access
 from evo_agents.hub.server.plans.service import core as plan_service
 from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.security import holds
-from evo_agents.kg.evaluate import ALL_TYPES, HOLDOUT, QuestionError, QuestionSet, parse_set, split_of
+from evo_agents.kg.eval.core import ALL_TYPES, HOLDOUT, QuestionError, QuestionSet, parse_set, split_of
 
 
 def parsed(name: str, entries: list[dict]) -> QuestionSet:

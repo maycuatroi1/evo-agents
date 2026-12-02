@@ -1,5 +1,5 @@
 """The graph a build makes of the demo project, read in memory (``tests.kg.built``): the keys of its symbols, its
-counts, size and highest label, its full-text search (``evo_agents.kg.search``, ``evo_agents.kg.snapshot_text``) and
+counts, size and highest label, its full-text search (``evo_agents.kg.search``, ``evo_agents.kg.snapshot.text``) and
 the asked index search reads (``evo_agents.kg.asked``). Helpers other test files import live here too."""
 
 import datetime as dt
@@ -8,10 +8,10 @@ import pytest
 
 from evo_agents.kg import asked
 from evo_agents.kg import search as text_search
-from evo_agents.kg.graph_rows import with_asked
+from evo_agents.kg.graph.rows import with_asked
 from evo_agents.kg.pipeline.code import leading_comment
 from evo_agents.kg.project import load_project_at
-from evo_agents.kg.snapshot import Snapshot, SnapshotView
+from evo_agents.kg.snapshot.core import Snapshot, SnapshotView
 from evo_agents.kg.sync import sync_project
 from evo_agents.kg.text import split_passages
 from tests.kg import built

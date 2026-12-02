@@ -613,7 +613,7 @@ def through_entities(
     each entity also brings, after its documents, up to ENTITY_CODE visible nodes it points to through ENTITY_CODE_RELS
     (the code that implements it), which count among its sources. With ``words`` (the ``entity_words`` setting) and the
     ``query``, an unranked non-entity source stays only when ``store.matched`` reports a query word in it."""
-    from evo_agents.kg.ppr import is_entity
+    from evo_agents.kg.rank.ppr import is_entity
 
     if not any(is_entity(h["id"]) for h in hits):
         return hits, {}
@@ -645,7 +645,7 @@ def _sources(store, entity: dict, rank: dict[str, int], visibility, query: str |
     """Up to ENTITY_DOCS visible non-entity nodes that mention ``entity`` through visible edges: those the search ranked,
     best first, then, unless more than ENTITY_SPREAD mention it, the others by the edge's confidence. An unranked node of
     a kind in ENTITY_RANKED_ONLY never comes: a commit naming the entity would take the slot of a file the query hit."""
-    from evo_agents.kg.ppr import is_entity
+    from evo_agents.kg.rank.ppr import is_entity
 
     edges = [
         e
@@ -676,7 +676,7 @@ def _sources(store, entity: dict, rank: dict[str, int], visibility, query: str |
 def _code_of(store, entity: dict, rank: dict[str, int], visibility) -> list[dict]:
     """Up to ENTITY_CODE visible non-entity nodes ``entity`` points to through visible ENTITY_CODE_RELS edges: those the
     search ranked, best first, then the others by the edge's confidence."""
-    from evo_agents.kg.ppr import is_entity
+    from evo_agents.kg.rank.ppr import is_entity
 
     edges = store.edges_of(entity["id"], direction="out", limit=500)
     conf: dict[str, float] = {}

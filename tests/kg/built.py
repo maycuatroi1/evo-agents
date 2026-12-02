@@ -14,11 +14,11 @@ import pytest
 
 pytest.importorskip("sqlalchemy", reason="a hub build needs the hub-server extra, evo-ak[hub-server]")
 
-from evo_agents.kg import semantic  # noqa: E402
 from evo_agents.kg.build import BuildReport, build_rows, tuning_of, unchanged_rows, verify_rows  # noqa: E402
 from evo_agents.kg.clusters import Clusters  # noqa: E402
 from evo_agents.kg.project import Project, ProjectError  # noqa: E402
-from evo_agents.kg.snapshot import Snapshot, SnapshotView, StoreRows, edge_dict, node_dict, rows_clusters  # noqa: E402
+from evo_agents.kg.rank import semantic
+from evo_agents.kg.snapshot.core import Snapshot, SnapshotView, StoreRows, edge_dict, node_dict, rows_clusters  # noqa: E402
 from evo_agents.kg.sync import sync_project  # noqa: E402
 
 

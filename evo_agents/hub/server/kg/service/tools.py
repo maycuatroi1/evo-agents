@@ -30,9 +30,9 @@ from evo_agents.hub.server.runs.repository import audience as run_audience
 from evo_agents.hub.server.security import Principal
 from evo_agents.hub.server.systems.service import traces as system_traces
 from evo_agents.kg.call_timing import phase
-from evo_agents.kg.graph_scope import DEFAULT_GRAPH
+from evo_agents.kg.graph.scope import DEFAULT_GRAPH
 from evo_agents.kg.pacing import pacing
-from evo_agents.kg.serve_view import ToolError
+from evo_agents.kg.serve.view import ToolError
 from evo_agents.kg.tools import SIGNATURES
 from evo_agents.schema.policy import Label
 
@@ -124,7 +124,7 @@ async def tool_result(
 ) -> dict:
     """One kg_* tool of ``evo-agents kg serve`` for ``user``, answered from the project's latest successful build
     through ``sink``, holding ``user``'s audience as the database says now, or ``audience`` when given, exploring the
-    ranking when ``explore`` (``evo_agents.kg.explore``): the MCP tool result, an error included. ``state`` is the app's. Raises HTTPException: 404 for a project the caller cannot see,
+    ranking when ``explore`` (``evo_agents.kg.rank.explore``): the MCP tool result, an error included. ``state`` is the app's. Raises HTTPException: 404 for a project the caller cannot see,
     403 without a grant on it, 503 when no graph can be fetched, 502 for an artifact whose bytes are not the build's.
     A read across projects (``agent_reads``) passes ``narrow``, which lowers the ceiling to what the run's project
     lets in (``cross_labels``), and ``whole`` for the data alone, uncut and not reranked (``kg_graph.WholeSession``)."""

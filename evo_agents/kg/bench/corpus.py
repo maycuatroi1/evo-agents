@@ -628,7 +628,7 @@ def build_corpus(
 
 def _entities_finished(report) -> str | None:
     """Why a build of a strategy graph is not the graph to ask: its entities step left items for a later build."""
-    from evo_agents.kg import entities
+    from evo_agents.kg.entities import core as entities
 
     found = report.coverage.get("entities") or {}
     if not entities.unfinished(report.coverage):

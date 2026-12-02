@@ -1,5 +1,5 @@
 """Pacing of a long CPU-bound build run in a thread of a process whose event loop serves requests: the api making a
-graph's snapshot (``evo_agents.kg.snapshot.Snapshot.from_stored``) beside the requests of agents and workers.
+graph's snapshot (``evo_agents.kg.snapshot.core.Snapshot.from_stored``) beside the requests of agents and workers.
 
 A thread that never blocks keeps the GIL until the interpreter forces a switch, once per ``sys.getswitchinterval()``
 (5 ms). The event loop gives the GIL up at every wait on its sockets and then waits up to that interval to get it

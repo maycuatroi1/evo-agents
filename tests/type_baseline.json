@@ -9986,7 +9986,7 @@
                 }
             }
         ],
-        "./evo_agents/kg/entities.py": [
+        "./evo_agents/kg/entities/core.py": [
             {
                 "code": "reportMissingImports",
                 "range": {
@@ -10012,7 +10012,7 @@
                 }
             }
         ],
-        "./evo_agents/kg/eval_sessions.py": [
+        "./evo_agents/kg/eval/sessions.py": [
             {
                 "code": "reportReturnType",
                 "range": {
@@ -10038,7 +10038,7 @@
                 }
             }
         ],
-        "./evo_agents/kg/evaluate.py": [
+        "./evo_agents/kg/eval/core.py": [
             {
                 "code": "reportOperatorIssue",
                 "range": {
@@ -10444,7 +10444,7 @@
                 }
             }
         ],
-        "./evo_agents/kg/semantic.py": [
+        "./evo_agents/kg/rank/semantic.py": [
             {
                 "code": "reportOptionalMemberAccess",
                 "range": {
@@ -10462,7 +10462,7 @@
                 }
             }
         ],
-        "./evo_agents/kg/serve.py": [
+        "./evo_agents/kg/serve/core.py": [
             {
                 "code": "reportOptionalMemberAccess",
                 "range": {

@@ -693,7 +693,7 @@ def test_merge_adds_the_sets_and_names_where_hybrid_vectors_came_from(tmp_path):
 
 
 def test_whole_file_bm25_ranks_files_by_their_whole_text():
-    from evo_agents.kg import filebm25
+    from evo_agents.kg.rank import filebm25
 
     index = filebm25.Index({"a.py": "def parse_config(path): read config file", "b.py": "cats " * 50, "c.py": "config"})
     assert index.rank("how to parse the config file", 5) == ["a.py", "c.py"]

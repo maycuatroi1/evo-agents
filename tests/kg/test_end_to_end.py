@@ -1,7 +1,7 @@
 import json
 
 from evo_agents.kg.project import load_project_at
-from evo_agents.kg.snapshot import SnapshotView
+from evo_agents.kg.snapshot.core import SnapshotView
 from evo_agents.kg.sync import sync_project
 from tests.kg.built import build, edges_of, nodes_of, rows_of, snapshot_of, sync_build
 from tests.kg.hub_graph import hub_session

@@ -1,4 +1,4 @@
-"""`evo-agents kg rank`: train the learned order of kg_search's first results (evo_agents.kg.rank, docs/kg-bench.md)."""
+"""`evo-agents kg rank`: train the learned order of kg_search's first results (evo_agents.kg.rank.core, docs/kg-bench.md)."""
 
 from __future__ import annotations
 
@@ -76,8 +76,8 @@ class RankTrain(KgCommand):
     )
 
     def run(self, ctx: KgContext) -> Result:
-        from evo_agents.kg import rank
         from evo_agents.kg.bench import datasets, rank_train
+        from evo_agents.kg.rank import core as rank
 
         args = ctx.args
         try:

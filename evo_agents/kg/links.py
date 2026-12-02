@@ -40,7 +40,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from evo_agents.kg.snapshot import SnapshotView
+    from evo_agents.kg.snapshot.core import SnapshotView
 
 MODELS = ("distmult", "rotate")  # the first is the default
 DIM = 64  # complex dimensions of RotatE, real ones of DistMult
