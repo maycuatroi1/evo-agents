@@ -8,9 +8,11 @@ import { bucket } from "@/lib/dam/bucket";
 import { guardCampaign } from "@/lib/guard";
 import { hubAs } from "@/lib/hub-as";
 import { serverPrefs } from "@/lib/i18n/server";
-import { parseVideoCommand } from "@/lib/video/commands";
+import { answerLine, type AnsweredBy } from "@/lib/model/answer";
+import { readVideoCommand } from "@/lib/video/model";
 import { askCrew, videoCaller, type CrewRequest } from "@/lib/video/service";
 import { ensureCut } from "@/lib/video/store";
+import { postExchange } from "@/lib/video/thread";
 import { MAX_EXTEND_MS, MAX_TOTAL_MS, readTimeline } from "@/lib/video/timeline";
 import { videoError } from "@/lib/video/view";
 import { refuseWithout } from "@/lib/access/guard";
@@ -18,7 +20,7 @@ import { refuseWithout } from "@/lib/access/guard";
 export const dynamic = "force-dynamic";
 
 // A message to the crew on the Video screen: free text ("tell the crew what to change, at which second"), read by
-// parseVideoCommand, or a request the shot panel makes (regenerate, extend). Every prompt goes through the space's
+// Producer's model through the hub (src/lib/video/model.ts) or, when it cannot, by parseVideoCommand, or a request the shot panel makes (regenerate, extend). Every prompt goes through the space's
 // DLP policy on the hub before a connector sees it, and every call is a governed one (route, approvals, the space's
 // switch, caps, sandbox without a key, the call log); the exchange is written to the campaign's thread.
 
@@ -52,7 +54,27 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   const hub = hubAs(guard.session.token);
   const { store } = await crewRuntimeFor(d, guard.campaign, hub);
   const { t } = await serverPrefs();
-  const request: CrewRequest = parsed.data.request ?? parseVideoCommand(parsed.data.text!, readTimeline(cut.timeline), parsed.data.playheadMs);
+  // Free text is read by Producer's model through the hub, the rule reader answering when the model cannot; the
+  // person's message and "asking the model" go to the thread as soon as the task run starts.
+  const text = parsed.data.text?.trim() ?? "";
+  let asked = false;
+  let answeredBy: AnsweredBy | null = null;
+  let request: CrewRequest;
+  if (parsed.data.request) request = parsed.data.request;
+  else {
+    const read = await readVideoCommand(text, readTimeline(cut.timeline), parsed.data.playheadMs, {
+      hub,
+      project: guard.campaign.hubProject,
+      spaceSlug: guard.campaign.space,
+      input: { campaign: guard.campaign.id },
+      onStart: async (task) => {
+        asked = true;
+        await postExchange(store as never, { user: { name: guard.session.login, text: text.slice(0, 4000) }, agent: "producer", reply: t("answer.asking", { task }), lines: [] });
+      },
+    });
+    answeredBy = read.by;
+    request = { ...read.command, readBy: { agent: "producer", ...answerLine(read.by, t) } };
+  }
   try {
     const out = await askCrew(
       {
@@ -66,9 +88,9 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
         thread: store as never,
         t,
       },
-      { ...request, ...(parsed.data.text?.trim() ? { text: parsed.data.text } : {}) },
+      { ...request, ...(text && !asked ? { text: parsed.data.text } : {}) },
     );
-    return NextResponse.json({ op: request.op, revision: out.cut.revision, shotId: out.shotId, blocked: out.blocked, refused: out.refused, pending: out.pending, pinId: out.pinId });
+    return NextResponse.json({ op: request.op, revision: out.cut.revision, shotId: out.shotId, blocked: out.blocked, refused: out.refused, pending: out.pending, pinId: out.pinId, answeredBy });
   } catch (x) {
     return videoError(x);
   }

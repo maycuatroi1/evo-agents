@@ -47,7 +47,8 @@ export function videoCaller(deps: ServiceDeps, c: { campaign: Campaign; login: s
     });
 }
 
-export type CrewRequest = VideoCommand & { connector?: string; voice?: string; text?: string };
+/** `readBy` is the line that says who read the message: the model through the hub or the rule reader. */
+export type CrewRequest = VideoCommand & { connector?: string; voice?: string; text?: string; readBy?: ToolLine };
 
 export interface CrewAnswer {
   cut: CutRow;
@@ -69,7 +70,7 @@ export async function askCrew(ctx: VideoContext, req: CrewRequest): Promise<Crew
   const timeline = readTimeline(ctx.cut.timeline);
   const ops = videoOps({ hub: ctx.hub, project: ctx.campaign.hubProject ?? "", call: ctx.call, t });
   const said = req.text?.trim() ? { name: ctx.person, text: req.text.trim().slice(0, 4000) } : null;
-  const post = (agent: string, reply: string, lines: ToolLine[]) => postExchange(ctx.thread, { user: said, agent, reply, lines });
+  const post = (agent: string, reply: string, lines: ToolLine[]) => postExchange(ctx.thread, { user: said, agent, reply, lines: req.readBy ? [req.readBy, ...lines] : lines });
 
   if (req.op === "pin") {
     const pinId = await addPin(ctx.db, ctx.cut.id, { timeMs: Math.max(0, Math.round(req.atMs)), body: req.body.slice(0, 2000), memberId: ctx.memberId });

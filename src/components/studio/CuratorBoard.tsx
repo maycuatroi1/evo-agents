@@ -11,6 +11,7 @@ import type { KeptRow } from "@/lib/curator/history";
 import { agentsOf, nextStrategy, type Applied, type CycleAction, type DiffBlock, type Pattern, type Proposal, type Quote, type ReadStats, type Replay } from "@/lib/curator/loop";
 import { agentById, type AgentId } from "@/lib/design/agents";
 import type { MessageKey } from "@/lib/i18n";
+import { answeredText } from "@/lib/model/answered";
 import type { SpaceOption } from "./SpacePage";
 import { streamWhileVisible } from "@/components/ui/visibleStream";
 import { SpaceSelect, useSpace } from "./SpaceSelect";
@@ -276,6 +277,11 @@ export function CuratorBoard({ spaces }: { spaces: SpaceOption[] }) {
                         ? t("curator.intro", { threads: read?.threads ?? 0, notes: cycle.signals.length, patterns: patterns.length })
                         : t("curator.intro.captured", { notes: cycle.signals.length })}
                   </p>
+                  {cycle?.proposal?.groupedBy && (
+                    <p className={`m-0 text-xs ${cycle.proposal.groupedBy.path === "model" ? "text-ink-3" : "text-warn"}`}>
+                      {t("answer.label")}: {answeredText(cycle.proposal.groupedBy, t)}
+                    </p>
+                  )}
                   {patterns.length > 0 && (
                     <div role="listbox" aria-label={t("curator.findings")} className="flex flex-col gap-1.5" onKeyDown={onListKey}>
                       {patterns.map((p, i) => {

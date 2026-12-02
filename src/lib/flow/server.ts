@@ -15,6 +15,7 @@ import { bucket } from "../dam/bucket";
 import { presignDownload } from "../dam/s3";
 import type { HubCall } from "../dlp";
 import type { Translate } from "../i18n";
+import { answerLine, type AnsweredBy } from "../model/answer";
 import { brandImageAsk } from "../rules/checker";
 import type { BrandRule } from "../rules/model";
 import { asRule } from "../rules/store";
@@ -26,7 +27,7 @@ import { FLOW_PREFIX, postExchange, videoChat } from "../video/thread";
 import { MAX_SHOT_MS, MIN_SHOT_MS, TimelineError, addShot, setMusic, setVoice, type Media } from "../video/timeline";
 import { composeSvg, type Embedded } from "./compose";
 import { MODEL_KINDS, SLOT_OF, flowEstimate, isModelKind, modelChoices, nodeEstimate, readGraph, staleNodes, targetOf, type FlowGraph, type ModelChoice, type ModelKind } from "./graph";
-import { propose, type Proposal } from "./proposals";
+import { proposeFlow } from "./model";
 import { ruleSignature, runFlow, settleResults, statusOf, type FlowRunDeps, type NodeResults, type OutputDone, type OutputWrite, type RunOutcome } from "./run";
 import { addProposals, ensureFlow, failRun, finishRun, keepResults, lastResults, openProposals, runsOf, startRun, type FlowRow } from "./store";
 
@@ -190,16 +191,35 @@ function runExchange(g: FlowGraph, out: RunOutcome, t: Translate, login: string)
 }
 
 /** The crew's proposals on the person's message, kept open on the flow and written to the thread. */
-export async function askFlowCrew(d: Db, campaign: Campaign, flow: FlowRow, actor: FlowActor, thread: ThreadStore<unknown, unknown> | null, text: string, t: Translate): Promise<{ proposals: string[] }> {
+export async function askFlowCrew(d: Db, campaign: Campaign, flow: FlowRow, actor: FlowActor, thread: ThreadStore<unknown, unknown> | null, text: string, t: Translate): Promise<{ proposals: string[]; answeredBy: AnsweredBy }> {
   const rules = await spaceRules(d, campaign.spaceId);
-  const said: Proposal[] = propose(text, { graph: readGraph(flow.graph), rules, t, newId: () => crypto.randomUUID().slice(0, 8) });
+  const user = { name: actor.session.login, text: text.slice(0, 4000) };
+  // The person's message and Lead's "asking the model" go to the thread as soon as the task run starts: the run takes
+  // some tens of seconds, and the thread's stream shows the crew at work meanwhile.
+  let asked = false;
+  const { proposals: said, by } = await proposeFlow(
+    text,
+    { graph: readGraph(flow.graph), rules, t, newId: () => crypto.randomUUID().slice(0, 8) },
+    {
+      hub: actor.hub,
+      project: campaign.hubProject,
+      spaceSlug: campaign.space,
+      input: { campaign: campaign.id, flow: flow.id },
+      onStart: async (task) => {
+        if (!thread) return;
+        asked = true;
+        await postExchange(thread, { user, agent: "lead", reply: t("answer.asking", { task }), lines: [] }, Date.now(), FLOW_PREFIX);
+      },
+    },
+  );
   const ids = await addProposals(d, flow.id, actor.memberId, said);
   if (thread) {
-    const user = { name: actor.session.login, text: text.slice(0, 4000) };
-    if (!said.length) await postExchange(thread, { user, agent: "lead", reply: t("flow.propose.none"), lines: [] }, Date.now(), FLOW_PREFIX);
-    for (const [i, p] of said.entries()) await postExchange(thread, { user: i === 0 ? user : null, agent: p.agent, reply: p.message, lines: [] }, Date.now(), FLOW_PREFIX);
+    const first = asked ? null : user;
+    const line = answerLine(by, t);
+    if (!said.length) await postExchange(thread, { user: first, agent: "lead", reply: t("flow.propose.none"), lines: [{ agent: "lead", ...line }] }, Date.now(), FLOW_PREFIX);
+    for (const [i, p] of said.entries()) await postExchange(thread, { user: i === 0 ? first : null, agent: p.agent, reply: p.message, lines: i === 0 ? [{ agent: "lead", ...line }] : [] }, Date.now(), FLOW_PREFIX);
   }
-  return { proposals: ids };
+  return { proposals: ids, answeredBy: by };
 }
 
 export interface NodeModelView {

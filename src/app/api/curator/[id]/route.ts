@@ -13,7 +13,8 @@ import { CURATOR_DEFAULT } from "@/lib/crew/roles";
 import { applyAgentLines, compensate, keptOf, named, revertAgentLines } from "@/lib/curator/agents";
 import { addedTerms, brainWithout, brainWithUpdate, leadershipBlock, templateReverts, templateUpdates } from "@/lib/curator/apply";
 import { withEvidence } from "@/lib/curator/history";
-import { clusterSignals, nextStrategy, proposeUpdate, refusal, replayTask, sandboxReplay, type Applied, type CycleAction, type Replay } from "@/lib/curator/loop";
+import { groupSignals } from "@/lib/curator/model";
+import { nextStrategy, proposeUpdate, refusal, replayTask, sandboxReplay, type Applied, type CycleAction, type Replay } from "@/lib/curator/loop";
 import { historyThreads, testSetOf } from "@/lib/curator/store";
 import { dispatchInspected } from "@/lib/dlp";
 import { guardSpaceRow } from "@/lib/guard";
@@ -90,7 +91,14 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
 
   if (action === "cluster") {
     const brain = await loadBrain(d, space);
-    const found = clusterSignals(cycle.signals, brain.banned);
+    // The Curator's model groups the notes through the hub; clusterSignals does when the space has no hub project or
+    // the model's answer does not come or does not hold.
+    const { patterns: found, by: groupedBy } = await groupSignals(cycle.signals, brain.banned, {
+      hub: space.hubProject ? hubAs(session.token) : null,
+      project: space.hubProject,
+      spaceSlug: space.slug,
+      input: { cycle: cycle.id },
+    });
     if (found.length === 0) return NextResponse.json({ error: "no note repeats yet: nothing to update" }, { status: 409 });
     // Each pattern with its agents, the hub history's count of its words and its quotes, each through the DLP
     // inspection of the space's hub project.
@@ -100,7 +108,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
       threads: await historyThreads(d, space.id),
       since: cycle.read?.from?.slice(0, 10) ?? null,
     });
-    const proposal = proposeUpdate(patterns, latestVersions(await templatesOf(d, space.id)));
+    const proposal = { ...proposeUpdate(patterns, latestVersions(await templatesOf(d, space.id))), groupedBy };
     const [row] = await d.update(curatorCycles).set({ step: "cluster", patterns, proposal }).where(stillOpen).returning();
     return row ? NextResponse.json(row) : moved();
   }
@@ -108,7 +116,8 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   if (action === "revise") {
     // Another fix of the same patterns: the next strategy, replayed again before anyone may approve it.
     const strategy = nextStrategy(cycle.proposal!.strategy)!;
-    const proposal = proposeUpdate(cycle.patterns, latestVersions(await templatesOf(d, space.id)), 5, strategy);
+    const grouped = cycle.proposal?.groupedBy;
+    const proposal = { ...proposeUpdate(cycle.patterns, latestVersions(await templatesOf(d, space.id)), 5, strategy), ...(grouped ? { groupedBy: grouped } : {}) };
     const [row] = await d.update(curatorCycles).set({ step: "cluster", proposal, replay: null, testSet: [] }).where(stillOpen).returning();
     return row ? NextResponse.json(row) : moved();
   }

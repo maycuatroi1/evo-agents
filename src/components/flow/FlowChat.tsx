@@ -8,6 +8,7 @@ import { EventLine } from "@/components/ui/EventLine";
 import { useT } from "@/components/ui/PrefsProvider";
 import { AGENTS, type AgentId } from "@/lib/design/agents";
 import type { ChatItem } from "@/lib/video/thread";
+import { answeredText } from "@/lib/model/answered";
 import type { FlowProposalView } from "./types";
 
 const isAgent = (name: string): name is AgentId => AGENTS.some((a) => a.id === name);
@@ -89,6 +90,11 @@ export function FlowChat({
               <p className="m-0 mt-1 text-xs text-ink-2">
                 {t("flow.proposal.counts", { nodes: p.ops.add.nodes.length, edges: p.ops.add.edges.length + p.ops.remove.length, edits: p.ops.edit.length })}
               </p>
+              {p.by && (
+                <p className={`m-0 mt-1 text-xs ${p.by.path === "model" ? "text-ink-2" : "text-warn"}`}>
+                  {t("answer.label")}: {answeredText(p.by, t)}
+                </p>
+              )}
               <div className="mt-2.5 flex flex-wrap gap-2">
                 {canAsk && (
                   <Button variant="primary" size="sm" disabled={busy} onClick={() => onDecide(p.id, "add")}>
