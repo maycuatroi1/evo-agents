@@ -73,6 +73,7 @@ from evo_agents.hub.server.forge.models.github import GitHubRefused, GitHubUnava
 from evo_agents.hub.server.merge.service import pulls
 from evo_agents.hub.server.releases.service.actions import recent_successes, run_by_id, run_jobs, with_actions
 from evo_agents.hub.tables import core as tables
+from evo_agents.infra.times import instant
 
 log = logging.getLogger(__name__)
 
@@ -305,10 +306,7 @@ def snapshot(repo: str, run_id: int, data: dict, jobs: list[dict]) -> dict:
 
 
 def _at(value) -> datetime | None:
-    try:
-        return datetime.fromisoformat(value.replace("Z", "+00:00")) if isinstance(value, str) else None
-    except ValueError:
-        return None
+    return instant(value) if isinstance(value, str) else None
 
 
 def took(item: dict) -> int | None:

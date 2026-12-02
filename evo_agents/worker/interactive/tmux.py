@@ -41,7 +41,7 @@ def pane_target(name: str) -> str:
 
 
 def _cut(text: str, limit: int = 300) -> str:
-    return common.cut(text, limit)
+    return common.error_line(text, limit)
 
 
 def _socket_of(tmux_variable: str | None) -> str | None:

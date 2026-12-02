@@ -33,12 +33,13 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from evo_agents.hub import outputs
-from evo_agents.infra.files import write_atomic
+from evo_agents.infra.files import JsonFile, write_atomic
 from evo_agents.worker.home import DIR_MODE, FILE_MODE, WorkerHome
 
 OUTPUTS_DIR = "outputs"  # under the run's directory of the worker's state
 ITEM_KEYS = ("name", "media_type", "caption", "source", "tool_call_id")
 COPY_CHUNK = 1024 * 1024
+UNREAD = object()  # what reading a file that is missing or not JSON gives
 
 
 @dataclass(frozen=True)
@@ -123,9 +124,8 @@ class OutputQueue:
         found = []
         for name in names:
             path = self.queue / name
-            try:
-                entry = json.loads(path.read_text(encoding="utf-8"))
-            except (OSError, ValueError):
+            entry = JsonFile(path).read(UNREAD)
+            if entry is UNREAD:
                 path.unlink(missing_ok=True)
                 continue
             if isinstance(entry, dict) and isinstance(entry.get("id"), str):
@@ -162,9 +162,8 @@ class OutputQueue:
     def answer(self, item_id: str) -> dict | None:
         """What became of the item ``item_id`` a command waits on, once the daemon took it; it is read once."""
         path = self.answers / f"{item_id}.json"
-        try:
-            found = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
+        found = JsonFile(path).read(UNREAD)
+        if found is UNREAD:
             return None
         path.unlink(missing_ok=True)
         return found if isinstance(found, dict) else {"error": "the worker's answer does not read"}

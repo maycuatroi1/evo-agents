@@ -55,8 +55,9 @@ from evo_agents.hub.client import FILE_MODE, HubError, hub_dir, load_credentials
 from evo_agents.hub.memory.places import SLUG, claude_projects, slug
 from evo_agents.hub.redact import redact, redact_data
 from evo_agents.hub.sessions.digest import SESSION_ID, is_codex
-from evo_agents.infra import lock as filelock
 from evo_agents.infra.files import JsonFile, write_atomic
+from evo_agents.infra.lock import FileLock
+from evo_agents.infra.times import instant
 
 MiB = 1024 * 1024
 KIND = "transcript"  # the blob kind of a part (evo_agents.hub.blobs.core.KIND_LIMITS)
@@ -445,13 +446,7 @@ def _line(stream) -> tuple[bytes | None, int, bool]:
 
 
 def _moment(value) -> datetime | None:
-    if not isinstance(value, str):
-        return None
-    try:
-        found = datetime.fromisoformat(value.replace("Z", "+00:00"))
-    except ValueError:
-        return None
-    return found if found.tzinfo else found.replace(tzinfo=UTC)
+    return instant(value, UTC) if isinstance(value, str) else None
 
 
 def _cwd_of(data) -> str | None:
@@ -611,17 +606,10 @@ class Queue:
 
     @contextlib.contextmanager
     def _locked(self, wait: float = QUEUE_WAIT):
-        self.base.mkdir(mode=0o700, parents=True, exist_ok=True)
-        fd = os.open(self.base / QUEUE_LOCK, os.O_RDWR | os.O_CREAT, FILE_MODE)
-        try:
-            deadline = time.monotonic() + wait
-            while not filelock.try_lock(fd):
-                if time.monotonic() >= deadline:
-                    raise TimeoutError("the queue of transcripts is locked")
-                time.sleep(0.05)
+        with FileLock(self.base / QUEUE_LOCK, mode=FILE_MODE).held(wait, 0.05) as got:
+            if not got:
+                raise TimeoutError("the queue of transcripts is locked")
             yield
-        finally:
-            os.close(fd)
 
     def entries(self) -> dict[str, dict]:
         sessions = _read_json(self.path).get("sessions")
@@ -664,15 +652,8 @@ def log_line(base: Path, text: str) -> None:
 @contextlib.contextmanager
 def sync_lock(base: Path, wait: float = 0.0):
     """Hold this machine's sync lock; yields False when another sync held it for ``wait`` seconds."""
-    base.mkdir(mode=0o700, parents=True, exist_ok=True)
-    fd = os.open(base / LOCK_FILE, os.O_RDWR | os.O_CREAT, FILE_MODE)
-    try:
-        deadline = time.monotonic() + wait
-        while not (held := filelock.try_lock(fd)) and time.monotonic() < deadline:
-            time.sleep(0.2)
+    with FileLock(base / LOCK_FILE, mode=FILE_MODE).held(wait, 0.2) as held:
         yield held
-    finally:
-        os.close(fd)  # releases the lock
 
 
 def sync_running(base: Path) -> bool:

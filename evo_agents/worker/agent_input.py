@@ -14,6 +14,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from evo_agents.hub.runs import core as runs
+from evo_agents.infra.times import instant
 from evo_agents.worker.home import WorkerStateError
 
 
@@ -86,10 +87,7 @@ def wait_until(text: str, now: datetime) -> str:
     if relative:
         at = now + timedelta(**{UNITS[relative[2]]: int(relative[1])})
     else:
-        try:
-            at = datetime.fromisoformat(text.strip().replace("Z", "+00:00").replace("z", "+00:00"))
-        except ValueError:
-            at = None
+        at = instant(text.strip())
         if at is None or at.utcoffset() is None:
             raise WorkerStateError(
                 f"--until takes a time with a timezone, such as 2026-10-30T09:00Z, or a span such as +6h, not {text!r}"

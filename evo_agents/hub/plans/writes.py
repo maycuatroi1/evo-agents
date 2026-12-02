@@ -19,6 +19,7 @@ from evo_agents.clikit.json_output import returns_object
 from evo_agents.hub.client import HubError
 from evo_agents.hub.mirror import PLAN_ID, harness_project, harness_root, plans_path, read_plan, render, write_copy
 from evo_agents.hub.plans.core import AREAS, UPDATABLE, PlanProblem, step_index
+from evo_agents.infra.retry import RetryPolicy
 
 ATTEMPTS = 5  # writes sent for one patch or complete before a run of revision conflicts is reported
 REVISION_CONFLICT = "revision_conflict"
@@ -140,42 +141,39 @@ def patch_item(
     if if_revision is not None:
         return write_plan(hub, "PATCH", path, {**request, "if_revision": if_revision}, project)
     base = hub.call("GET", path)
-    for attempt in range(attempts):
-        try:
-            return write_plan(hub, "PATCH", path, {**request, "if_revision": base["revision"]}, project)
-        except HubError as exc:
-            if exc.code != REVISION_CONFLICT or attempt == attempts - 1:
-                raise
+
+    def write() -> dict:
+        return write_plan(hub, "PATCH", path, {**request, "if_revision": base["revision"]}, project)
+
+    def on_latest(_conflict: BaseException, _seconds: float) -> None:
+        nonlocal base
         latest = hub.call("GET", path)
         check_retry(base, latest, plan_id, section, index, step, updates)
         base = latest
-    raise AssertionError("unreachable")
+
+    return conflicts(attempts).call(write, retrying=on_latest)
 
 
 def complete_plan(hub, project: str, plan_id: str, if_revision: int | None = None, attempts: int = ATTEMPTS) -> dict:
     """Move the plan to completed. The hub checks that every step is done in the revision it completes, so a
     conflict is retried on the latest revision unless ``if_revision`` pins one."""
-    path = plans_path(project, plan_id)
-    for attempt in range(attempts):
-        revision = if_revision if if_revision is not None else hub.call("GET", path)["revision"]
-        try:
-            return hub.call("POST", f"{path}/complete", {"if_revision": revision})
-        except HubError as exc:
-            if exc.code != REVISION_CONFLICT or if_revision is not None or attempt == attempts - 1:
-                raise
-    raise AssertionError("unreachable")
+    return _post_revisioned(hub, project, plan_id, "complete", {}, if_revision, attempts)
+
+
+def conflicts(attempts: int) -> RetryPolicy:
+    """Up to ``attempts`` writes, the next one at once while the hub refuses the last with a revision conflict."""
+    return RetryPolicy(tries=attempts, retry_on=lambda exc: isinstance(exc, HubError) and exc.code == REVISION_CONFLICT)
 
 
 def _post_revisioned(hub, project: str, plan_id: str, action: str, request: dict, if_revision, attempts: int) -> dict:
+    """POST ``action`` at ``if_revision``, or at the latest revision, read again after each conflict."""
     path = plans_path(project, plan_id)
-    for attempt in range(attempts):
+
+    def post() -> dict:
         revision = if_revision if if_revision is not None else hub.call("GET", path)["revision"]
-        try:
-            return hub.call("POST", f"{path}/{action}", {**request, "if_revision": revision})
-        except HubError as exc:
-            if exc.code != REVISION_CONFLICT or if_revision is not None or attempt == attempts - 1:
-                raise
-    raise AssertionError("unreachable")
+        return hub.call("POST", f"{path}/{action}", {**request, "if_revision": revision})
+
+    return conflicts(1 if if_revision is not None else attempts).call(post)
 
 
 def abandon_plan(

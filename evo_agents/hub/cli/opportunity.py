@@ -48,9 +48,9 @@ from evo_agents.hub.cli.ledger import (
     ListItems,
     SetItem,
     ShowItem,
-    clip,
     metric,
 )
+from evo_agents.infra.text import one_line
 
 # The keys of the hub's answers these commands print with --json (the contract, `evo-agents hub contract print`).
 OPPORTUNITY_KEYS = (
@@ -146,7 +146,7 @@ class OpportunityList(OpportunityCommand, ListItems):
             item["rank"],
             item["owner"],
             opportunities.window_text(item),
-            clip(item["statement"], SHOWN_STATEMENT_CHARS),
+            one_line(item["statement"], SHOWN_STATEMENT_CHARS),
         )
 
 

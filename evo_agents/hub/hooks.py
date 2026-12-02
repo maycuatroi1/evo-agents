@@ -111,7 +111,7 @@ from evo_agents.hub.client import (
     transient,
 )
 from evo_agents.hub.sessions import digest
-from evo_agents.infra.files import write_atomic
+from evo_agents.infra.files import JsonFile, write_atomic
 
 REQUEST_TIMEOUT = 5.0  # seconds for one request to the hub
 # Seconds for a whole run; hooks.json gives Claude Code's limit. SessionEnd holds the session's exit while it runs.
@@ -231,9 +231,8 @@ class HookState:
         self.path = directory / STATE_FILE
 
     def _read(self) -> dict:
-        try:
-            data = json.loads(self.path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
+        data = JsonFile(self.path).read()
+        if data is None:
             return {}
         down = data.get("down") if isinstance(data, dict) and data.get("version") == STATE_VERSION else None
         return {url: at for url, at in (down or {}).items() if isinstance(at, (int, float))}

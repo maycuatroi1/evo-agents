@@ -36,6 +36,8 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Literal, get_args
 
+from evo_agents.infra.times import instant
+
 QUOTA_PACING = "quota-pacing"
 STRATEGIES = ("round-robin", "weighted-round-robin", "fill-first", QUOTA_PACING)
 Strategy = Literal["round-robin", "weighted-round-robin", "fill-first", "quota-pacing"]  # STRATEGIES, as a type
@@ -108,15 +110,7 @@ class Candidate:
 
 
 def _moment(value) -> datetime | None:
-    if isinstance(value, datetime):
-        return value if value.tzinfo is not None else value.replace(tzinfo=UTC)
-    if not isinstance(value, str):
-        return None
-    try:
-        found = datetime.fromisoformat(value.replace("Z", "+00:00"))
-    except ValueError:
-        return None
-    return found if found.tzinfo is not None else found.replace(tzinfo=UTC)
+    return instant(value, UTC)
 
 
 def window_of(usage, name: str) -> Window | None:

@@ -17,10 +17,11 @@ count for nothing. Standard library only.
 
 from __future__ import annotations
 
-import json
 import os
 from collections.abc import Mapping
 from pathlib import Path
+
+from evo_agents.infra.files import JsonFile
 
 PLUGIN_ROOT = "CLAUDE_PLUGIN_ROOT"
 SETTINGS = ("settings.json", "settings.local.json")  # under the project's .claude, in the order they override
@@ -44,11 +45,7 @@ def _installed_plugin(root: str | None, env: Mapping[str, str]) -> bool:
 
 def _object(path: Path) -> dict:
     """The JSON object in ``path``; {} when it is missing, unreadable or no object."""
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
-    return data if isinstance(data, dict) else {}
+    return JsonFile(path).read_object()
 
 
 def enabled_plugins(env: Mapping[str, str], cwd: Path | None = None) -> dict:

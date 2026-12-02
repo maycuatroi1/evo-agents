@@ -53,14 +53,13 @@ import hashlib
 import logging
 import re
 import threading
-import time
 import uuid
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import BinaryIO
+from typing import BinaryIO, TypeVar
 
 import boto3
 from botocore.config import Config
@@ -74,10 +73,12 @@ from evo_agents.hub.config.core import (
     S3_PROVIDERS,
     HubConfig,
 )
+from evo_agents.infra.retry import Exponential, RetryPolicy
 from evo_agents.plugins.bundle import KIND as PLUGIN_KIND
 from evo_agents.plugins.bundle import MAX_BUNDLE as MAX_PLUGIN_BUNDLE
 
 log = logging.getLogger(__name__)
+_T = TypeVar("_T")
 
 REGION = "auto"  # what Cloudflare documents for R2, the default provider; the signature carries it, R2 ignores it
 BLOB_PREFIX = "blobs/sha256/"
@@ -196,6 +197,32 @@ def _missing(exc: ClientError) -> bool:
     code = exc.response.get("Error", {}).get("Code")
     status = exc.response.get("ResponseMetadata", {}).get("HTTPStatusCode")
     return code in ("NoSuchKey", "NoSuchUpload", "NotFound", "404") or (status == 404 and code != "NoSuchBucket")
+
+
+class _CutOff(Exception):
+    """The body of an object was cut off on the way (``error``): it is read again from the start."""
+
+    def __init__(self, error: Exception):
+        super().__init__(str(error))
+        self.error = error
+
+
+# a body cut off on the way is read again after 0.5 s, then 1 s: READ_ATTEMPTS reads in all
+READ_RETRY = RetryPolicy(Exponential(0.5, 60.0), tries=READ_ATTEMPTS, retry_on=(_CutOff,))
+
+
+def _read_again(cut: BaseException, seconds: float) -> None:
+    error = cut.error if isinstance(cut, _CutOff) else Exception(str(cut))
+    log.info("reading a blob was cut off; reading it again", extra={"error": _error_code(error)})
+
+
+def _read(once: Callable[[], _T]) -> _T:
+    """``once()``, a streamed read of an object's body, read again while it is cut off (READ_RETRY);
+    BlobStoreUnavailable once the last try was cut off too."""
+    try:
+        return READ_RETRY.call(once, retrying=_read_again)
+    except _CutOff as cut:
+        raise _unavailable("GetObject", cut.error) from None
 
 
 def _unavailable(operation: str, exc: Exception) -> BlobStoreUnavailable:
@@ -392,7 +419,8 @@ class BlobStore:
         """The SHA-256 and size of the object at ``key``, streamed in CHUNK pieces and reading at most ``limit`` + 1
         bytes; None when there is none. An object the store says is larger than ``limit`` is not read at all: its size
         comes back with an empty digest. A body cut off on the way is read again from the start."""
-        for attempt in range(READ_ATTEMPTS):
+
+        def once() -> tuple[str, int] | None:
             response = self._call("GetObject", "get_object", Key=key)
             if response is None:
                 return None
@@ -411,13 +439,11 @@ class BlobStore:
                     digest.update(chunk)
                 return digest.hexdigest(), read
             except (BotoCoreError, OSError) as exc:
-                if attempt == READ_ATTEMPTS - 1:
-                    raise _unavailable("GetObject", exc) from None
-                log.info("reading a blob was cut off; reading it again", extra={"error": _error_code(exc)})
-                time.sleep(0.5 * 2**attempt)
+                raise _CutOff(exc) from None
             finally:
                 body.close()
-        raise AssertionError("unreachable")
+
+        return _read(once)
 
     def fetch(self, key: str, sink: BinaryIO, limit: int) -> tuple[str, int] | None:
         """Write the object at ``key`` into ``sink`` (a binary file open for writing, from its start), reading at most
@@ -425,7 +451,8 @@ class BlobStore:
         on the way is written again from the start, ``sink`` emptied first. The caller compares both with what it
         expects before trusting what ``sink`` holds: a size over ``limit`` means the object is larger. For a caller
         that has checked the requester may see what refers to the object."""
-        for attempt in range(READ_ATTEMPTS):
+
+        def once() -> tuple[str, int] | None:
             response = self._call("GetObject", "get_object", Key=key)
             if response is None:
                 return None
@@ -444,13 +471,11 @@ class BlobStore:
                 return digest.hexdigest(), read
             # Not every OSError: one from writing to ``sink`` (a full disk) is the caller's, not the blob store's.
             except (BotoCoreError, ConnectionError, TimeoutError) as exc:
-                if attempt == READ_ATTEMPTS - 1:
-                    raise _unavailable("GetObject", exc) from None
-                log.info("reading a blob was cut off; reading it again", extra={"error": _error_code(exc)})
-                time.sleep(0.5 * 2**attempt)
+                raise _CutOff(exc) from None
             finally:
                 body.close()
-        raise AssertionError("unreachable")
+
+        return _read(once)
 
     def open_range(self, sha256: str, first: int | None = None, last: int | None = None):
         """(an iterator of the bytes of blob ``sha256`` in CHUNK pieces, their count): bytes ``first`` to ``last``

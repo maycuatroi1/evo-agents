@@ -25,6 +25,7 @@ import signal
 import subprocess
 from datetime import UTC, datetime
 
+from evo_agents.infra.process import ProcessGroup
 from evo_agents.worker.environments import find_engine, remove_containers
 from evo_agents.worker.runtimes.common import descendants, kill_group
 
@@ -73,13 +74,7 @@ def describe(pid: int | None) -> dict:
 
 def group_alive(pgid: int) -> bool:
     """Whether the process group ``pgid`` has a process this user may signal."""
-    try:
-        os.killpg(pgid, 0)
-    except (ProcessLookupError, PermissionError):
-        return False
-    except OSError:
-        return False
-    return True
+    return ProcessGroup(pgid).alive()
 
 
 def _alive(pid: int) -> bool:

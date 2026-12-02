@@ -360,7 +360,7 @@ class OpencodeWatcher(opencode.OpencodeAdapter):
         self._http = aiohttp.ClientSession(auth=aiohttp.BasicAuth(self._server.username, self._server.password))
         if self._session is None:
             self.model = await self._resolve_model()
-            title = common.cut(
+            title = common.error_line(
                 f"evo-agents run {self.context.run.get('id')}: {self.context.run.get('title') or ''}", 100
             )
             created = await self._request("POST", "/session", {"title": title})

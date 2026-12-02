@@ -18,14 +18,14 @@ started at once (``evo_agents.worker.orphans``); its output goes to a log file n
 
 from __future__ import annotations
 
-import contextlib
 import json
 import os
-import signal
 import subprocess
 from collections.abc import Mapping
 from pathlib import Path
 
+from evo_agents.infra.files import JsonFile
+from evo_agents.infra.process import ProcessGroup
 from evo_agents.worker import platform as platforms
 
 PORT_FILE = "DevToolsActivePort"
@@ -82,10 +82,7 @@ def quiet_passwords(profile: Path) -> None:
     """Turn off Chromium's password manager in the Preferences of ``profile``, keeping what else they hold."""
     path = profile / PREFERENCES
     path.parent.mkdir(mode=DIR_MODE, parents=True, exist_ok=True)
-    held: dict = {}
-    with contextlib.suppress(OSError, ValueError):
-        found = json.loads(path.read_text(encoding="utf-8"))
-        held = found if isinstance(found, dict) else {}
+    held = JsonFile(path).read_object()
     held["credentials_enable_service"] = False
     section = held.get("profile") if isinstance(held.get("profile"), dict) else {}
     held["profile"] = {**section, "password_manager_enabled": False}
@@ -135,14 +132,16 @@ def port(profile: Path) -> tuple[int, str] | None:
 
 def kill(process: subprocess.Popen, grace: float = TERM_GRACE) -> None:
     """Stop the process group ``process`` leads: SIGTERM, then SIGKILL after ``grace`` seconds; and reap it."""
-    for sig in (signal.SIGTERM, signal.SIGKILL):
-        with contextlib.suppress(OSError):
-            os.killpg(process.pid, sig)
-        try:
-            process.wait(grace)
-            return
-        except subprocess.TimeoutExpired:
-            continue
+    if not ProcessGroup(process.pid).stop(grace, lambda seconds: _reaped(process, seconds)):
+        _reaped(process, grace)
+
+
+def _reaped(process: subprocess.Popen, seconds: float) -> bool:
+    try:
+        process.wait(seconds)
+    except subprocess.TimeoutExpired:
+        return False
+    return True
 
 
 def tail_text(text: str, limit: int = 600) -> str:

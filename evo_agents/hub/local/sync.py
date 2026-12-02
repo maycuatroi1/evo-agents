@@ -82,8 +82,9 @@ from evo_agents.hub.client import Hub, HubError, hub_dir, load_credentials, tran
 from evo_agents.hub.local import outputs as local_outputs
 from evo_agents.hub.local import usage as local_usage
 from evo_agents.hub.local.delivery import MAX_ASKS, Delivery, Late
-from evo_agents.hub.local.store import Store, cut, directory, locked, read_record
+from evo_agents.hub.local.store import Store, directory, locked, read_record
 from evo_agents.hub.sessions import digest
+from evo_agents.infra.text import shorten
 
 DISABLE_VARIABLE = "EVO_HUB_LOCAL_SYNC"
 SESSION_VARIABLE = "CLAUDE_CODE_SESSION_ID"  # set by Claude Code in the environment of its tools
@@ -195,14 +196,14 @@ def run_for(url: str, project: str | None, env: Mapping[str, str] | None = None,
 
 def _tool_input(name: str, data) -> object:
     if not isinstance(data, dict):
-        return cut(data, INPUT_CHARS) if data is not None else None
+        return shorten(data, INPUT_CHARS) if data is not None else None
     if name == "Bash":
-        shown = {"command": cut(data.get("command", ""), INPUT_CHARS)}
+        shown = {"command": shorten(data.get("command", ""), INPUT_CHARS)}
         if isinstance(data.get("description"), str):
-            shown["description"] = cut(data["description"], INPUT_CHARS)
+            shown["description"] = shorten(data["description"], INPUT_CHARS)
         return shown
     return {
-        str(k): cut(v if isinstance(v, str) else json.dumps(v, ensure_ascii=False), INPUT_CHARS)
+        str(k): shorten(v if isinstance(v, str) else json.dumps(v, ensure_ascii=False), INPUT_CHARS)
         for k, v in data.items()
     }
 
@@ -238,7 +239,7 @@ def tool_events(payload: dict, found: local_outputs.Found | None = None) -> list
     call = payload.get("tool_use_id")
     call = call if isinstance(call, str) and call else f"{payload.get('session_id')}-{int(_now() * 1000)}"
     text = " ".join(_text_of(found.response).split())
-    content = [{"type": "content", "content": {"type": "text", "text": cut(text, OUTPUT_CHARS)}}]
+    content = [{"type": "content", "content": {"type": "text", "text": shorten(text, OUTPUT_CHARS)}}]
     content += [{"type": "content", "content": reference} for reference in found.references()]
     return [
         (
@@ -327,7 +328,7 @@ def _title(payload: dict) -> str | None:
     from evo_agents.hub.redact import redact
 
     line = " ".join(redact(prompt).split())
-    return cut(line, TITLE_CHARS) if line else None
+    return shorten(line, TITLE_CHARS) if line else None
 
 
 def _answer_text(answer) -> str | None:
@@ -335,7 +336,7 @@ def _answer_text(answer) -> str | None:
     label may hold commas, and one picked alone stays that label, so it is still reported as its option."""
     if isinstance(answer, list):
         answer = "; ".join(" ".join(a.split()) for a in answer if isinstance(a, str) and a.strip())
-    return cut(answer, ANSWER_CHARS) if isinstance(answer, str) and answer.strip() else None
+    return shorten(answer, ANSWER_CHARS) if isinstance(answer, str) and answer.strip() else None
 
 
 def _keep_answers(rec: dict, payload: dict) -> None:
@@ -362,7 +363,9 @@ def _hook_events(hook: str, payload: dict, rec: dict, found: local_outputs.Found
     events = []
     transcript = _absolute(payload.get("transcript_path"))
     if hook in ("tool", "stop") and transcript:
-        events += [("agent_message_chunk", {"text": cut(t, TEXT_CHARS)}) for t in agent_words(rec, Path(transcript))]
+        events += [
+            ("agent_message_chunk", {"text": shorten(t, TEXT_CHARS)}) for t in agent_words(rec, Path(transcript))
+        ]
         events += local_usage.usage_events(rec, Path(transcript), str(payload.get("session_id") or ""))
     if hook == "tool":
         events += tool_events(payload, found)
@@ -550,7 +553,7 @@ def _end_turn(rec: dict, sid: str, token: str) -> None:
     transcript = _transcript_of(rec, sid)
     if transcript is not None:
         words = agent_words(rec, transcript)
-        _append(rec, [("agent_message_chunk", {"text": cut(t, TEXT_CHARS)}) for t in words], token)
+        _append(rec, [("agent_message_chunk", {"text": shorten(t, TEXT_CHARS)}) for t in words], token)
         _append(rec, local_usage.usage_events(rec, transcript, sid), token)
     rec["wanted"] = "idle"
 
@@ -618,7 +621,7 @@ def answers_context(notes: list[str]) -> str:
         "evo-hub: the member answered, on the hub, a question this session asked and stopped waiting for. "
         f"Take it into account:\n{lines}"
     )
-    return cut(text, NOTE_CHARS)
+    return shorten(text, NOTE_CHARS)
 
 
 def on_stop(payload: dict) -> None:

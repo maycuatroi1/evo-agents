@@ -17,7 +17,8 @@ from evo_agents.hub.api.project import LocalRuns
 from evo_agents.hub.client import Hub, HubError, transient
 from evo_agents.hub.local import account as local_account
 from evo_agents.hub.local import outputs as local_outputs
-from evo_agents.hub.local.store import cut, prune
+from evo_agents.hub.local.store import prune
+from evo_agents.infra.text import shorten
 
 BATCH = 100  # events in one request
 BATCHES = 3  # requests of events one run sends at most
@@ -31,7 +32,7 @@ OPTIONS = (2, 6)
 
 def machine_name() -> str:
     name = socket.gethostname().strip().removesuffix(".local") or "unknown"
-    return cut(" ".join(name.split()), 200)
+    return shorten(" ".join(name.split()), 200)
 
 
 class Late(Exception):
@@ -201,7 +202,7 @@ class Delivery:
             if isinstance(said, str) and said.strip():
                 from evo_agents.hub.redact import redact
 
-                body = {"text": cut(redact(said.strip()), 1000)}
+                body = {"text": shorten(redact(said.strip()), 1000)}
                 if said in entry["keys"]:
                     body = {"option": entry["keys"][said]}
             try:
@@ -269,9 +270,9 @@ def _options(options: list) -> tuple[list[dict], dict[str, str]]:
         label = " ".join(str(option.get("label") if isinstance(option, dict) else option).split())
         if not label:
             continue
-        shown = {"key": str(n), "label": cut(redact(label), LABEL_CHARS)}
+        shown = {"key": str(n), "label": shorten(redact(label), LABEL_CHARS)}
         if isinstance(option, dict) and isinstance(option.get("description"), str) and option["description"]:
-            shown["description"] = cut(redact(option["description"]), DESCRIPTION_CHARS)
+            shown["description"] = shorten(redact(option["description"]), DESCRIPTION_CHARS)
         keys[label] = shown["key"]
         sent.append(shown)
     return sent, keys
@@ -287,9 +288,9 @@ def _question(q) -> tuple[dict, dict[str, str]] | None:
     sent, keys = _options(options)
     if len(sent) < OPTIONS[0]:
         return None
-    body = {"category": "question", "question": cut(redact(q["question"]).strip(), QUESTION_CHARS), "options": sent}
+    body = {"category": "question", "question": shorten(redact(q["question"]).strip(), QUESTION_CHARS), "options": sent}
     header = q.get("header")
     multi = "Several options may be picked in the session. " if q.get("multiSelect") else ""
     if multi or isinstance(header, str) and header.strip():
-        body["context"] = cut(multi + (redact(header) if isinstance(header, str) else ""), 1000).strip()
+        body["context"] = shorten(multi + (redact(header) if isinstance(header, str) else ""), 1000).strip()
     return body, keys

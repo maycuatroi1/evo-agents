@@ -13,17 +13,13 @@ from typing import Any, ClassVar
 
 from evo_agents.clikit import Result, Table, Text, UsageError, Views
 from evo_agents.hub.cli.base import HubCommand, HubContext, ProjectResource, when
+from evo_agents.infra.text import one_line
 
 SHOWN_STATEMENT_CHARS = 60  # of a statement in a row of list
 METRIC_OPTIONS = {"metric": "key", "aggregate": "aggregate", "window_days": "window_days", "tenant": "tenant"}
 NEEDED = ("metric", "aggregate")  # the options a metric cannot go without
 REVISION_COLUMNS = ("REVISION", "WRITTEN (UTC)", "BY", "CHANGED")
 EVIDENCE_COLUMNS = ("CODE", "SIGNAL", "LABEL", "SOURCE", "SPEAKER", "STATE", "EXCERPT")
-
-
-def clip(text: str, most: int) -> str:
-    text = " ".join(text.split())
-    return text if len(text) <= most else text[: most - 3] + "..."
 
 
 def metric(args: argparse.Namespace, held: dict | None) -> dict | None:
@@ -208,10 +204,10 @@ class ListEvidence(LedgerCommand):
             line["code"],
             line["signal"],
             line["label"],
-            f"{line['source_kind']} {clip(line['source_uri'], 40)}",
+            f"{line['source_kind']} {one_line(line['source_uri'], 40)}",
             line["speaker"] or "-",
             "confirmed by " + line["confirmed_by"] if line["confirmed_by"] else "not confirmed",
-            clip(line["excerpt"], SHOWN_STATEMENT_CHARS),
+            one_line(line["excerpt"], SHOWN_STATEMENT_CHARS),
         )
 
 

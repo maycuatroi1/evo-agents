@@ -31,10 +31,10 @@ import re
 from bisect import bisect_left
 from collections import Counter, deque
 from collections.abc import Iterable, Mapping
-from datetime import datetime
 from functools import lru_cache
 from pathlib import Path
 
+from evo_agents.infra.times import instant
 from evo_agents.kg.asked import terms
 from evo_agents.kg.rank import locate
 
@@ -341,12 +341,8 @@ def _pagerank(pool: locate.Pool, base: dict[str, float]) -> dict[str, float]:
 
 
 def _time(text) -> float | None:
-    if not isinstance(text, str):
-        return None
-    try:
-        return datetime.fromisoformat(text.replace("Z", "+00:00")).timestamp()
-    except ValueError:
-        return None
+    found = instant(text) if isinstance(text, str) else None
+    return None if found is None else found.timestamp()
 
 
 def _graph_counts(store, file_ids: list[str]) -> dict[str, dict]:

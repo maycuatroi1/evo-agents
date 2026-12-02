@@ -63,6 +63,7 @@ from collections.abc import Callable, Mapping
 from pathlib import Path
 
 from evo_agents.hub.runs import core as runs
+from evo_agents.infra import lock as file_lock
 
 RUNTIME = "claude-code"
 CONFIG_DIR = f"{runs.RESULT_DIR}/claude-config"  # in the run's directory
@@ -296,11 +297,9 @@ class _Lock:
 
     def __enter__(self):
         if self.path is not None:
-            import fcntl
-
             self.path.parent.mkdir(parents=True, exist_ok=True)
             self.fd = os.open(self.path, os.O_RDWR | os.O_CREAT, 0o600)
-            fcntl.flock(self.fd, fcntl.LOCK_EX)
+            file_lock.lock(self.fd)
         return self
 
     def __exit__(self, *exc):

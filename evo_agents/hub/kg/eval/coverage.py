@@ -13,6 +13,7 @@ from collections.abc import Iterable, Mapping
 from datetime import datetime
 
 from evo_agents.hub.sessions.facets.core import KG_LOOKUPS
+from evo_agents.infra.times import instant
 from evo_agents.kg.health import SAMPLES, positive_int, ratio
 from evo_agents.kg.review import ONTOLOGY_RULES
 
@@ -23,13 +24,8 @@ LABEL_KEYS = ("chains", "grep_after", "queries", "clicked")  # of the facets' kg
 def lag_hours(oldest_unread: str | None, now: datetime) -> float | None:
     """Hours from the oldest commit of the default branch the graph has not read (its committer time, ISO 8601) to
     ``now``; None when that time does not read."""
-    if not isinstance(oldest_unread, str):
-        return None
-    try:
-        when = datetime.fromisoformat(oldest_unread.replace("Z", "+00:00"))
-    except ValueError:
-        return None
-    if when.tzinfo is None:
+    when = instant(oldest_unread) if isinstance(oldest_unread, str) else None
+    if when is None or when.tzinfo is None:
         return None
     return round(max((now - when).total_seconds(), 0.0) / 3600, 2)
 

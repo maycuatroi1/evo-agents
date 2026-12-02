@@ -77,7 +77,8 @@ from evo_agents.hub.sessions.friction import MAX_NAME as MAX_NAME
 from evo_agents.hub.sessions.friction import MAX_PROGRAMS as MAX_PROGRAMS
 from evo_agents.hub.sessions.friction import MAX_SKILLS as MAX_SKILLS
 from evo_agents.hub.sessions.friction import program as program
-from evo_agents.infra.files import write_atomic
+from evo_agents.infra.files import JsonFile, write_atomic
+from evo_agents.infra.times import instant
 
 MIN_MESSAGES = 6  # a session with fewer is not digested (harness.py digest)
 MAX_SESSION_ID = 100
@@ -245,13 +246,7 @@ def read_lines(path: Path):
 
 
 def _timestamp(value) -> datetime | None:
-    if not isinstance(value, str):
-        return None
-    try:
-        found = datetime.fromisoformat(value.replace("Z", "+00:00"))
-    except ValueError:
-        return None
-    return found if found.tzinfo else found.replace(tzinfo=UTC)
+    return instant(value, UTC) if isinstance(value, str) else None
 
 
 def _ranked(counts: Counter) -> list:
@@ -677,10 +672,7 @@ class DigestState:
         self.hub_url = hub_url
 
     def _read(self) -> dict:
-        try:
-            data = json.loads(self.path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            return {"version": STATE_VERSION, "hubs": {}}
+        data = JsonFile(self.path).read()
         if not isinstance(data, dict) or data.get("version") != STATE_VERSION or not isinstance(data.get("hubs"), dict):
             return {"version": STATE_VERSION, "hubs": {}}
         return data

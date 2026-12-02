@@ -29,15 +29,16 @@ creation tokens of its first request (``common.FIRST_REQUEST``), and the run's t
 from __future__ import annotations
 
 import contextlib
-import json
 from typing import TYPE_CHECKING
 
 from evo_agents.hub import handoff
 from evo_agents.hub.plans.core import PlanProblem, step_index
 from evo_agents.hub.runs import core as runs
 from evo_agents.hub.runs import prompts as run_prompts
+from evo_agents.infra.files import JsonFile
+from evo_agents.infra.text import shorten
 from evo_agents.worker.hubapi import OUTAGE_TRIES, HubProblem, Unreachable, hub_retry
-from evo_agents.worker.runner.common import RunFailed, cut, now, wait_or
+from evo_agents.worker.runner.common import RunFailed, now, wait_or
 from evo_agents.worker.runner.transitions import MAX_SUMMARY_CHARS, summary_of
 from evo_agents.worker.runner.verify import RESULT_MAX_BYTES
 from evo_agents.worker.runtimes.common import FIRST_REQUEST, reports_first_request
@@ -210,7 +211,7 @@ class StepSessions:
         except RunFailed as exc:  # the run's usage is its sessions', not the last turn's
             exc.fields["usage"] = self.usage()
             raise
-        run.summary = cut("\n\n".join(self.summaries), MAX_SUMMARY_CHARS) if self.summaries else None
+        run.summary = shorten("\n\n".join(self.summaries), MAX_SUMMARY_CHARS) if self.summaries else None
 
     async def resume(self, cls, body: dict, revision: int | None) -> tuple[dict, int | None, bool]:
         """Go on with the parked run this run resumes: the step whose session was parked (the next step when the
@@ -313,8 +314,8 @@ class StepSessions:
         if path.is_symlink() or not path.is_file():
             return None
         try:
-            data = json.loads(path.read_text(encoding="utf-8")) if path.stat().st_size <= RESULT_MAX_BYTES else None
-        except (OSError, ValueError):
+            data = JsonFile(path).read() if path.stat().st_size <= RESULT_MAX_BYTES else None
+        except OSError:
             data = None
         with contextlib.suppress(OSError):
             path.unlink()
