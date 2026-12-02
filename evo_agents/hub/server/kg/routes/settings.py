@@ -26,7 +26,6 @@ from evo_agents.hub.kg.runs import optimize as model
 from evo_agents.hub.kg.serve.graph import GraphUnavailable, HubSession, reading
 from evo_agents.hub.server.base.models import ProjectName
 from evo_agents.hub.server.errors import ErrorBody
-from evo_agents.hub.server.kg.models.settings import MAX_REASON_CHARS as MAX_REASON_CHARS
 from evo_agents.hub.server.kg.models.settings import (
     MeasureBody,
     MeasureOut,

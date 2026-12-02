@@ -28,7 +28,6 @@ from evo_agents.hub.server.kg.models.graphs import (
     NamedGraphUpdate,
 )
 from evo_agents.hub.server.kg.service import graphs as service
-from evo_agents.hub.server.kg.service.graphs import may_change as may_change
 from evo_agents.hub.server.security import CurrentUser
 
 router = APIRouter(

@@ -16,8 +16,7 @@ from fastapi import APIRouter, HTTPException, Request, Response
 
 from evo_agents.hub.config.core import HubConfig
 from evo_agents.hub.server.errors import ErrorBody
-from evo_agents.hub.server.identity.models.auth import NO_STORE as NO_STORE
-from evo_agents.hub.server.identity.models.auth import AuthConfig, GitHubLogin, SignedIn, WhoAmI
+from evo_agents.hub.server.identity.models.auth import NO_STORE, AuthConfig, GitHubLogin, SignedIn, WhoAmI
 from evo_agents.hub.server.identity.service import auth as service
 from evo_agents.hub.server.identity.service.auth import sign_out
 from evo_agents.hub.server.security import WEB, CurrentUser, delete_session_cookie
