@@ -2996,7 +2996,7 @@ path the graph has no file for, one the latest measure of its health found missi
 `off`, below), or any path while the graph cannot be read, makes it at least tier 1, the reason saying which
 (`evo_agents/hub/server/changes/service/tiers.py`). A protected file the graph says a path reaches (`kg_impact`) makes a
 proposal at least tier 2; once its pull request is open, tier 3 only when the diff removes or changes the signature of
-a module-level name that file uses (`evo_agents/hub/api_surface.py`, at most 40 files read a pull request), or the hub
+a module-level name that file uses (`evo_agents/hub/module_api.py`, at most 40 files read a pull request), or the hub
 could not read it. A proposal like one the owner rejected in
 the last 30 days is dropped unless its evidence doubled. When the review run ends, its tier 2 proposals with the most
 evidence become Inbox items of the owner (notifications of kind `proposal`), up to the charter's
@@ -4411,7 +4411,7 @@ a link or a device (`symlink`, `link`, `device`), it is encrypted (`encrypted`),
 compressed size (`ratio`), it repeats a path (`duplicate`) or it cannot be read (`corrupt`). An archive inside the
 archive is read too, two levels deep (`depth`). The whole read stops at 200,000 entries (`too_many_entries`) or 100 GiB
 unpacked (`total_size`). Each file becomes kg/1 items of the source `upload.<name>`, the name in lowercase
-(`evo_agents/kg/extract_office.py`): PDF, Word, PowerPoint, Excel and HTML files through markitdown (kinds `pdf`,
+(`evo_agents/kg/extract/office.py`): PDF, Word, PowerPoint, Excel and HTML files through markitdown (kinds `pdf`,
 `docx`, `pptx`, `xlsx`, `html`, each Excel sheet a `table`), CSV and TSV files as `table`, JSON arrays of objects as
 `json` with one `record` per object, and Markdown and text as a git source gives them, long text split into passages.
 A file with no text to read is kept as an `asset` by path and size only, counted by reason: `no_text_layer` (a scanned

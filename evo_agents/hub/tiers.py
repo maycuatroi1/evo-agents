@@ -18,7 +18,7 @@ and the owner alone makes the change. ``tier_of`` computes it from these:
 - the paths those reach in the project's knowledge graph (``kg_impact``), when the project has one: a reached path
   that is protected or one of HARD_PATHS makes it tier 3 only when the pull request's diff removes a module-level name
   that file imports or calls, or changes its signature (``api``: of each such path, the names it uses that the diff
-  breaks, ``evo_agents.hub.api_surface.reached_api``; one the hub could not read makes it tier 3 too); before the
+  breaks, ``evo_agents.hub.module_api.reached_api``; one the hub could not read makes it tier 3 too); before the
   diff is known (``api`` None) it makes it at least tier 2 and no more, so the Builder still builds the branch whose
   diff the tier is computed again from;
 - what that raise cannot know (``unknown``): a path the graph has no file for, one whose file the graph holds older
