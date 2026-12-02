@@ -23,11 +23,14 @@ from tests.structure import (
     MODULE_LINES,
     PYPROJECT,
     ROOT,
+    SITE_RULE,
+    SITE_RULES,
     TIGHTEN,
     TYPE_BASELINE,
     Measures,
 )
 
+NO_SITES = {rule.section: {} for rule in SITE_RULES}
 CONTRACTS = {
     "worker-not-hub-server",
     "kg-not-hub-or-worker",
@@ -84,6 +87,13 @@ def test_private_names_are_not_imported_across_modules_beyond_the_baseline(measu
 
 
 @pytest.mark.structure
+@pytest.mark.parametrize("rule", SITE_RULES, ids=lambda rule: rule.section)
+def test_the_code_adds_no_site_of_a_rule_past_the_baseline(measures, baseline, rule):
+    problems = structure.check_sites(rule, measures.sites[rule.section], baseline[rule.section])
+    assert not problems, structure.problems_text(rule.title, problems)
+
+
+@pytest.mark.structure
 def test_the_baseline_file_is_written_as_tighten_writes_it(baseline):
     assert (ROOT / BASELINE).read_text(encoding="utf-8") == structure.dump_baseline(baseline), (
         f"{BASELINE} is not in the layout `{TIGHTEN}` writes (one entry a line, sorted); run it to rewrite the file"
@@ -95,8 +105,9 @@ def test_the_baseline_file_is_written_as_tighten_writes_it(baseline):
 
 @pytest.mark.structure
 def test_the_baseline_adds_or_raises_nothing_against_main(baseline):
-    main = structure.load_baseline(on_main(BASELINE))
-    problems = structure.compare_baselines(baseline, main)
+    text = on_main(BASELINE)
+    ruled = {rule.section for rule in SITE_RULES} & set(json.loads(text))
+    problems = structure.compare_baselines(baseline, structure.load_baseline(text), ruled)
     assert not problems, structure.problems_text(f"{BASELINE} against main", problems)
 
 
@@ -127,12 +138,6 @@ def test_the_package_boundaries_are_declared():
         f"{PYPROJECT} no longer declares the import-linter contracts {', '.join(missing)}; the package boundaries of "
         f"{GUIDE} (section Package boundaries) need them"
     )
-
-
-@pytest.mark.structure
-def test_a_router_module_is_imported_only_by_the_registry_the_app_and_its_own_routes_package():
-    problems = structure.check_router_imports(structure.router_imports())
-    assert not problems, structure.problems_text("router imports", problems)
 
 
 # The checks themselves
@@ -374,11 +379,15 @@ def test_tighten_lowers_and_drops_but_never_adds_or_raises():
         },
         private_imports={"evo_agents/a.py": ["evo_agents.b._x", "evo_agents.b._z"]},
     )
-    assert structure.tighten(baseline, measures) == {
-        "modules": {"evo_agents/a.py": 1800, "evo_agents/b.py": 1500},
-        "functions": {"evo_agents/a.py::f": {"statements": 58}, "evo_agents/new.py::moved": {"statements": 54}},
-        "private_imports": {"evo_agents/a.py": ["evo_agents.b._x"]},
-    }
+    assert (
+        structure.tighten(baseline, measures)
+        == {
+            "modules": {"evo_agents/a.py": 1800, "evo_agents/b.py": 1500},
+            "functions": {"evo_agents/a.py::f": {"statements": 58}, "evo_agents/new.py::moved": {"statements": 54}},
+            "private_imports": {"evo_agents/a.py": ["evo_agents.b._x"]},
+        }
+        | NO_SITES
+    )
 
 
 def test_the_baseline_layout_round_trips():
@@ -389,11 +398,16 @@ def test_the_baseline_layout_round_trips():
     }
     text = structure.dump_baseline(baseline)
     assert '    "evo_agents/a.py::A.f": {"complexity": 20, "statements": 60}' in text
-    assert structure.load_baseline(text) == baseline | {
-        "private_imports": {"evo_agents/a.py": ["evo_agents.b._x", "evo_agents.b._y"]}
-    }
-    empty = {"modules": {}, "functions": {}, "private_imports": {}}
+    assert (
+        structure.load_baseline(text)
+        == baseline | {"private_imports": {"evo_agents/a.py": ["evo_agents.b._x", "evo_agents.b._y"]}} | NO_SITES
+    )
+    empty = {"modules": {}, "functions": {}, "private_imports": {}} | NO_SITES
     assert structure.load_baseline(structure.dump_baseline(empty)) == empty
+    sited = empty | {"os_checks": {"evo_agents/a.py": ["sys.platform", "os.name"]}}
+    text = structure.dump_baseline(sited)
+    assert '  "os_checks": {\n    "evo_agents/a.py": [\n      "os.name",\n      "sys.platform"\n    ]\n  }' in text
+    assert structure.load_baseline(text) == sited | {"os_checks": {"evo_agents/a.py": ["os.name", "sys.platform"]}}
 
 
 # Measuring
@@ -508,12 +522,15 @@ def test_a_router_module_imported_outside_its_routes_package_is_named_with_the_f
         "evo_agents.hub.server.routers": ["evo_agents.hub.server.identity.routes.auth"],
         "evo_agents.hub.server.runs.routes.local": ["evo_agents.hub.server.identity.routes.auth"],
     }
-    problems = structure.check_router_imports(found)
-    assert [problem.split(".\n")[0] for problem in problems] == [
-        "evo_agents.hub.server.mcp.core imports the router module evo_agents.hub.server.identity.routes.auth",
-        "evo_agents.hub.server.runs.routes.local imports the router module evo_agents.hub.server.identity.routes.auth",
-    ]
-    assert "service, repository or models" in problems[0] and GUIDE in problems[0]
+    frozen = {"evo_agents.hub.server.mcp.core": ["evo_agents.hub.server.identity.routes.auth"]}
+    [problem] = structure.check_router_imports(found, frozen)
+    assert problem.startswith(
+        "evo_agents.hub.server.runs.routes.local imports the router module evo_agents.hub.server.identity.routes.auth "
+        f"(2 imports of router modules, 1 in {BASELINE})"
+    )
+    assert "service, repository or models" in problem and GUIDE in problem
+    [stale] = structure.check_router_imports({}, frozen)
+    assert "no longer has evo_agents.hub.server.identity.routes.auth" in stale and TIGHTEN in stale
 
 
 def test_a_router_module_is_found_by_its_apirouter_call_and_any_import_of_it(tmp_path):
@@ -544,3 +561,126 @@ def test_an_ignored_import_of_a_router_module_may_move_to_the_module_the_route_t
         {"c": {"x -> s.feature_service", "w.** -> s.other"}}, main, routers={"s.feature"}
     )
     assert "`x -> s.feature_service`" in elsewhere
+
+
+# The rules counted by site
+
+
+def test_a_module_that_starts_a_prefix_group_is_named_with_the_group_the_count_and_the_package_to_join():
+    found = {"evo_agents/hub": ["local/", "local_sync.py", "run.py", "run_cause.py"]}
+    frozen = {"evo_agents/hub": ["run.py", "run_cause.py"]}
+    package, problem = structure.check_sites(SITE_RULE["prefix_groups"], found, frozen)
+    assert package.startswith("evo_agents/hub/local/ shares the prefix `local` with local_sync.py (4 modules")
+    assert problem.startswith(
+        f"evo_agents/hub/local_sync.py shares the prefix `local` with local/ (4 modules of prefix groups, 2 in {BASELINE})"
+    )
+    assert "joins the package of its prefix" in problem and "scripts/move_modules.py" in problem and GUIDE in problem
+    [stale] = structure.check_sites(SITE_RULE["prefix_groups"], {}, frozen | {"evo_agents/hub": ["run.py"]})
+    assert "evo_agents/hub no longer has run.py" in stale and "prefix_groups" in stale and TIGHTEN in stale
+
+
+def test_prefix_groups_gather_modules_and_a_package_of_one_prefix_in_each_package_directory(tmp_path):
+    package = tmp_path / "evo_agents"
+    for directory in ("", "local", "deep", "deep/one_a", "deep/one_b", "data"):
+        (package / directory).mkdir(parents=True, exist_ok=True)
+        if directory != "data":
+            (package / directory / "__init__.py").write_text("")
+    for module in ("local_sync.py", "solo.py", "_private.py", "_other.py", "deep/x.py", "data/a.py", "data/a_b.py"):
+        (package / module).write_text("")
+    for module in ("deep/one.py", "deep/two_a.py", "deep/two_b.py"):
+        (package / module).write_text("")
+    assert structure.prefix_groups(tmp_path) == {
+        "evo_agents": ["local/", "local_sync.py"],
+        "evo_agents/deep": ["one.py", "one_a/", "one_b/", "two_a.py", "two_b.py"],
+    }
+
+
+@pytest.mark.parametrize(
+    ("section", "site", "says", "fix"),
+    [
+        ("os_checks", "sys.platform", "evo_agents/a.py checks the operating system with `sys.platform`", "Platform"),
+        ("git_commands", "git rev-parse", "evo_agents/a.py runs `git rev-parse` itself", "evo_agents/infra/git.py"),
+        ("os_replace", "os.replace", "evo_agents/a.py uses `os.replace`", "write_atomic"),
+        ("reexports", "evo_agents.b.name", "evo_agents/a.py re-exports name from evo_agents.b", "defines it"),
+    ],
+)
+def test_a_new_site_of_a_rule_is_named_with_the_count_and_the_fix(section, site, says, fix):
+    rule = SITE_RULE[section]
+    [problem] = structure.check_sites(rule, {"evo_agents/a.py": [site, site]}, {"evo_agents/a.py": [site]})
+    assert problem.startswith(f"{says} (2 {rule.noun}, 1 in {BASELINE}).\n  Do not add one: ")
+    assert fix in problem and GUIDE in problem
+    assert structure.check_sites(rule, {"evo_agents/a.py": [site]}, {"evo_agents/a.py": [site]}) == []
+    [stale] = structure.check_sites(rule, {}, {"evo_agents/a.py": [site]})
+    assert f"evo_agents/a.py no longer has {site}" in stale and TIGHTEN in stale
+
+
+def test_the_sites_of_each_rule_are_read_from_the_code():
+    source = (
+        "import os, sys, platform, subprocess, asyncio\n"
+        "from evo_agents.infra.files import JsonFile as JsonFile\n"
+        "from evo_agents.infra import git as other\n"
+        "from . import sibling as sibling\n"
+        "WINDOWS = os.name == 'nt' or sys.platform == 'win32' or platform.system() == 'Darwin'\n"
+        "KINDS = ('git', 'harness')\n"
+        "def f(path, ref):\n"
+        "    from evo_agents.x import y as y\n"
+        "    subprocess.run(['git', '-C', str(path), '-c', 'a=b', 'show', ref])\n"
+        "    subprocess.run(['git', *ref])\n"
+        "    asyncio.create_subprocess_exec('git', '--no-pager', 'log')\n"
+        "    os.replace(path, ref)\n"
+        "    return map(os.replace, [path], [ref])\n"
+    )
+    tree = structure.ast.parse(source)
+    assert sorted(structure.os_checks_in(tree)) == ["os.name", "platform.system", "sys.platform"]
+    assert sorted(structure.git_commands_in(tree)) == ["git", "git log", "git show"]
+    assert structure.os_replaces_in(tree) == ["os.replace", "os.replace"]
+    assert structure.reexports_in("evo_agents/pkg/__init__.py", tree) == [
+        "evo_agents.infra.files.JsonFile",
+        "evo_agents.pkg.sibling",
+    ]
+
+
+def test_measure_counts_the_sites_of_each_rule_outside_its_home(tmp_path):
+    package = tmp_path / "evo_agents"
+    for directory in ("worker", "infra"):
+        (package / directory).mkdir(parents=True)
+        (package / directory / "__init__.py").write_text("")
+    (package / "__init__.py").write_text("")
+    (package / "worker" / "platform.py").write_text("import sys\nMAC = sys.platform == 'darwin'\n")
+    (package / "worker" / "power.py").write_text("import sys\nMAC = sys.platform == 'darwin'\n")
+    (package / "infra" / "git.py").write_text("COMMAND = ['git', 'status']\n")
+    (package / "infra" / "files.py").write_text("import os\nREPLACE = os.replace\n")
+    (package / "infra" / "lock.py").write_text("import os\nREPLACE = os.replace\n")
+    found = structure.measure(tmp_path).sites
+    assert found["os_checks"] == {"evo_agents/worker/power.py": ["sys.platform"]}
+    assert found["git_commands"] == {}
+    assert found["os_replace"] == {"evo_agents/infra/lock.py": ["os.replace"]}
+    assert set(found) == {rule.section for rule in SITE_RULES}
+
+
+def test_tighten_and_main_keep_the_sites_of_a_rule_from_growing():
+    baseline = {"modules": {}, "functions": {}, "private_imports": {}} | NO_SITES
+    baseline["os_replace"] = {"evo_agents/a.py": ["os.replace", "os.replace"], "evo_agents/b.py": ["os.replace"]}
+    measures = Measures(
+        {}, {}, {}, {"os_replace": {"evo_agents/a.py": ["os.replace"], "evo_agents/c.py": ["os.replace"]}}
+    )
+    shrunk = structure.tighten(baseline, measures)
+    assert shrunk["os_replace"] == {"evo_agents/a.py": ["os.replace"]}
+    branch = baseline | {"os_replace": {"evo_agents/a.py": ["os.replace"] * 3}}
+    [problem] = structure.compare_baselines(branch, baseline)
+    assert "adds os.replace of evo_agents/a.py to os_replace, which main does not list" in problem
+    assert "write_atomic" in problem
+    assert structure.compare_baselines(branch, baseline, ruled={"reexports"}) == []
+    assert structure.compare_baselines(shrunk, baseline) == []
+
+
+def test_the_report_lists_the_sites_of_each_rule():
+    sites = {"reexports": {"evo_agents/a.py": ["m.x", "m.y"], "evo_agents/b.py": ["m.z"]}}
+    rows = structure.report_rows(Measures({}, {}, {}, sites), Counter())
+    assert rows["reexports"] == [
+        {"where": "evo_agents/a.py", "sites": ["m.x", "m.y"]},
+        {"where": "evo_agents/b.py", "sites": ["m.z"]},
+    ]
+    text = structure.render_report(rows)
+    assert "Module-level re-exports (`from x import n as n`) (3 re-exports), most first:" in text
+    assert "       2  evo_agents/a.py: m.x, m.y" in text
