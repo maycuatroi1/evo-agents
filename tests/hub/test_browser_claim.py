@@ -162,11 +162,11 @@ def test_browser_claim_cli_sends_browser_with_the_flag_alone(cli_hub, monkeypatc
     plain = as_json(runs_of(cli_hub, monkeypatch, capsys, "owner", "dispatch", PLAN, "5", "--json"))
     assert [run["browser"] for run in asked + plain] == [True, False]
     for run in asked + plain:
-        as_json(runs_of(cli_hub, monkeypatch, capsys, "owner", "cancel", str(run["id"]), "--json"))
+        as_json(runs_of(cli_hub, monkeypatch, capsys, "owner", "cancel", str(run["id"]), "--reason", "rerun", "--json"))
     rerun = as_json(runs_of(cli_hub, monkeypatch, capsys, "owner", "rerun", str(plain[0]["id"]), "--browser", "--json"))
     kept = as_json(runs_of(cli_hub, monkeypatch, capsys, "owner", "rerun", str(asked[0]["id"]), "--json"))
     assert (rerun["browser"], kept["browser"]) == (True, True)
     for run in (rerun, kept):
-        as_json(runs_of(cli_hub, monkeypatch, capsys, "owner", "cancel", str(run["id"]), "--json"))
+        as_json(runs_of(cli_hub, monkeypatch, capsys, "owner", "cancel", str(run["id"]), "--reason", "rerun", "--json"))
     planned = as_json(runs_of(cli_hub, monkeypatch, capsys, "owner", "plan", PLAN, "--browser", "--json"))
     assert (planned["kind"], planned["browser"]) == ("plan", True)

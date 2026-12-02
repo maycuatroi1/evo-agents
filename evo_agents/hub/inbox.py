@@ -36,6 +36,7 @@ from evo_agents.hub.client import (
     hub_dir,
     login_dirs,
 )
+from evo_agents.hub.runs.core import QUIET_KINDS as RUN_QUIET_KINDS
 from evo_agents.hub.runs.core import QUIET_MINUTES
 
 STALE_MINUTES = QUIET_MINUTES  # a running run with no event for this long is listed as stale
@@ -72,10 +73,11 @@ ACTION_NOTICES = frozenset(
         "market_install_request",
         "market_license_expiring",
         "editorial_gate",
+        "run_stuck",
+        "plan_idle",
     }
 )
-# Run kinds that are a person's own session or a review of the hub's, never waiting on anyone.
-QUIET_KINDS = frozenset({"local", "history", "probe", "judge", "replay", "evolve"})
+QUIET_KINDS = frozenset(RUN_QUIET_KINDS)  # a person's own session or a review of the hub's, never waiting on anyone
 # What an item is, in the order the person should see them.
 ORDER = ("decision", "review", "credential", "failed", "lost", "waiting", "parked", "stale", "notice", "proposal")
 

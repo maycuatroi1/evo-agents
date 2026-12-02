@@ -658,8 +658,8 @@ def test_gitops_push_sends_commits_that_do_not_rebase_or_verify_to_the_side_bran
     each leave main as the remote has it and put HEAD, as it was, on the side branch; any other branch the remote
     moved on is refused as before (diverged)."""
     alpha, beta = machine.checkouts["alpha"], machine.checkouts["beta"]
-    mine = commit_file(alpha, "README.md", "mine\n")
-    tip = move_origin(machine, "alpha", "README.md")
+    mine = commit_file(alpha, "app.py", "mine\n")
+    tip = move_origin(machine, "alpha", "app.py")
     ran = []
 
     async def never(head: str) -> str | None:
@@ -675,7 +675,7 @@ def test_gitops_push_sends_commits_that_do_not_rebase_or_verify_to_the_side_bran
         return conflict.value
 
     conflict = asyncio.run(go())
-    assert "did not go on top of it (conflict in README.md)" in str(conflict)
+    assert "did not go on top of it (conflict in app.py)" in str(conflict)
     assert conflict.side_branch == "evo-run/7" and conflict.head == mine and conflict.onto == tip
     assert conflict.commits == (mine,) and not ran, "no verify runs when nothing replays"
     assert machine.origin_rev("alpha", "refs/heads/main") == tip, "main was not touched"
@@ -841,18 +841,18 @@ def test_worker_step_pushes_the_side_branch_and_the_run_fails_when_its_commit_do
     found = default_branch_run(
         machine,
         [
-            {"write": {"alpha/README.md": "mine\n"}},
-            {"cli": ["step", "1", "done", "--verify", "test -f README.md"]},
+            {"write": {"alpha/app.py": "mine\n"}},
+            {"cli": ["step", "1", "done", "--verify", "test -f app.py"]},
             {"cli": ["step", "1", "done", "--verify", "true"]},
             {"result": {"summary": "Tried step 1."}},
         ],
-        lambda: move_origin(machine, "alpha", "README.md"),
+        lambda: move_origin(machine, "alpha", "app.py"),
     )
     run_id, hub, tip = found["run"], found["hub"], found["moved"]
     run = hub.runs[run_id]
     assert run["state"] == "failed" and run["failure_cause"] == "push_conflict", (run, hub.texts(run_id))
     side = f"evo-run/{run_id}"
-    assert "did not go on top of it (conflict in README.md)" in run["error"] and side in run["error"]
+    assert "did not go on top of it (conflict in app.py)" in run["error"] and side in run["error"]
     first, second = machine.commands()
     assert first["exit"] == 1 and "ends failed (push_conflict) once this turn ends" in first["stderr"], first
     assert second["exit"] == 1 and "Nothing more is pushed or reported done" in second["stderr"], second
@@ -914,8 +914,8 @@ def test_the_push_at_the_end_rebases_what_the_run_left_on_a_default_branch_the_r
 def test_the_push_at_the_end_sends_the_side_branch_when_the_rebase_conflicts(machine):
     found = default_branch_run(
         machine,
-        [{"write": {"alpha/README.md": "mine\n"}}, {"result": {"summary": "Changed the README."}}],
-        lambda: move_origin(machine, "alpha", "README.md"),
+        [{"write": {"alpha/app.py": "mine\n"}}, {"result": {"summary": "Changed app.py."}}],
+        lambda: move_origin(machine, "alpha", "app.py"),
     )
     run_id, hub, tip = found["run"], found["hub"], found["moved"]
     run = hub.runs[run_id]
@@ -927,6 +927,92 @@ def test_the_push_at_the_end_sends_the_side_branch_when_the_rebase_conflicts(mac
     assert machine.origin("alpha", "log", "-1", "--format=%s", side) == f"run #{run_id}: Two repos"
     assert [(notice["kind"], notice["branch"]) for notice in hub.notices] == [("run_failed", side)]
     assert any(f"{side} on origin has them" in text for text in hub.texts(run_id))
+
+
+# A default branch the remote moved on in Markdown files alone, or to the run's own content (plan plan-runs-reach-done)
+
+
+def test_markdown_conflict_on_default_branch_keeps_both_sides(machine):
+    """a4: the push at the end of a plan run whose change to README.md conflicts with what another member pushed to
+    main keeps the lines of both sides, pushes as a fast-forward, and names the file in the run's notes and notice; a
+    branch that is not a default branch still gets PushConflict for the same conflict."""
+    found = default_branch_run(
+        machine,
+        [{"write": {"alpha/README.md": "mine\n"}}, {"result": {"summary": "Changed the README."}}],
+        lambda: move_origin(machine, "alpha", "README.md"),
+    )
+    run_id, hub, tip = found["run"], found["hub"], found["moved"]
+    run = hub.runs[run_id]
+    assert run["state"] == "done" and run.get("failure_cause") is None, (run, hub.texts(run_id))
+    main = machine.origin_rev("alpha", "refs/heads/main")
+    assert machine.origin("alpha", "rev-parse", "main^") == tip, "on top of the remote's tip, never forced"
+    lines = machine.origin("alpha", "show", "main:README.md").splitlines()
+    assert lines == ["README.md", "mine"], "the lines of both sides, the remote's first"
+    texts = " ".join(hub.texts(run_id))
+    assert "kept the lines of both sides in Markdown files that conflicted: README.md" in texts, texts
+    assert f"Pushed {main[:12]} of alpha to main on origin (1 commit(s))." in texts
+    assert [(notice["kind"], notice["commits"]) for notice in hub.notices] == [("push_default_branch", [main])]
+    assert "(Markdown conflicts): README.md" in hub.notices[0]["body"]
+    assert machine.origin_rev("alpha", f"refs/heads/evo-run/{run_id}") is None, "no side branch"
+
+    beta = machine.checkouts["beta"]
+    mine = commit_file(beta, "README.md", "mine\n")
+    moved = move_origin(machine, "beta", "README.md")
+
+    async def go():
+        with pytest.raises(gitops.PushConflict) as conflict:
+            await _push_step(beta, replay_rules(machine))
+        return conflict.value
+
+    conflict = asyncio.run(go())
+    assert "conflict in README.md" in str(conflict), "a branch that is not a default branch merges nothing"
+    assert machine.origin_rev("beta", "refs/heads/main") == moved
+    assert machine.origin_rev("beta", "refs/heads/evo-run/7") == mine
+
+
+def test_code_conflict_on_default_branch_still_fails(machine):
+    """a4: a replay onto main that conflicts in a file other than Markdown, here beside a Markdown one, ends as
+    before: the commits go to evo-run/<run>, main is not touched, and the run fails with push_conflict."""
+    found = default_branch_run(
+        machine,
+        [
+            {"write": {"alpha/README.md": "mine\n", "alpha/app.py": "mine\n"}},
+            {"result": {"summary": "Changed the README and app.py."}},
+        ],
+        lambda: (move_origin(machine, "alpha", "README.md"), move_origin(machine, "alpha", "app.py"))[-1],
+    )
+    run_id, hub, tip = found["run"], found["hub"], found["moved"]
+    run = hub.runs[run_id]
+    side = f"evo-run/{run_id}"
+    assert run["state"] == "failed" and run["failure_cause"] == "push_conflict", (run, hub.texts(run_id))
+    assert "conflict in README.md, app.py" in run["error"] and side in run["error"], run["error"]
+    assert machine.origin_rev("alpha", "refs/heads/main") == tip, "main was not touched"
+    assert machine.origin("alpha", "log", "-1", "--format=%s", side) == f"run #{run_id}: Two repos"
+    assert [(notice["kind"], notice["branch"]) for notice in hub.notices] == [("run_failed", side)]
+
+
+def test_content_already_on_remote_ends_done(machine):
+    """a5: the run's commits, replayed one by one, would conflict with main, but main on the remote holds every file
+    they change with the content they give it already: the run ends done, pushing nothing, with no side branch."""
+    commit = "git -C alpha -c user.name=Agent -c user.email=agent@example.org commit --quiet --all -m"
+    found = default_branch_run(
+        machine,
+        [
+            {"sh": f"printf 'draft\\n' > alpha/notes.txt && git -C alpha add notes.txt && {commit} draft"},
+            {"sh": f"printf 'notes.txt\\n' > alpha/notes.txt && {commit} final"},
+            {"result": {"summary": "Wrote notes.txt."}},
+        ],
+        lambda: move_origin(machine, "alpha", "notes.txt"),
+    )
+    run_id, hub, tip = found["run"], found["hub"], found["moved"]
+    run = hub.runs[run_id]
+    assert run["state"] == "done" and run.get("failure_cause") is None, (run, hub.texts(run_id))
+    assert machine.origin_rev("alpha", "refs/heads/main") == tip, "nothing was pushed"
+    assert machine.origin_rev("alpha", f"refs/heads/evo-run/{run_id}") is None, "no side branch"
+    texts = " ".join(hub.texts(run_id))
+    assert f"main of alpha on origin had moved on to {tip[:12]}, which has the run's changes already." in texts, texts
+    assert f"main of alpha on origin has {tip[:12]} already: nothing to push." in texts
+    assert not hub.notices, "nothing was pushed to a default branch"
 
 
 def test_a_decision_asked_then_answered_through_the_inbox_takes_the_run_from_waiting_to_running(machine):

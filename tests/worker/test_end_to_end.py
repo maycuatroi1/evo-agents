@@ -749,7 +749,7 @@ def test_the_owners_message_goes_from_the_inbox_to_the_runtime_and_a_cancel_stop
         world.explain,
     )
 
-    cancelled = mac.run_cli("cancel", str(run_id))
+    cancelled = mac.run_cli("cancel", str(run_id), "--reason", "end of test")
     assert f"Asked the worker of run #{run_id} (running) to stop it" in cancelled.stdout
     run = world.wait_state(run_id, "cancelled")
     assert run["cancel_requested_at"] is not None and run["finished_at"] is not None

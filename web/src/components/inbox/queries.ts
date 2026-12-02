@@ -70,6 +70,8 @@ export const NOTICE_KINDS = [
   "run_admin_action",
   "kg_build_halted",
   "machine_stopped",
+  "run_stuck",
+  "plan_idle",
 ] as const satisfies readonly NoticeKind[];
 export const DECISION_STATES = ["open", "answered", "expired", "cancelled"] as const satisfies readonly DecisionState[];
 export const DECISION_CATEGORIES = [

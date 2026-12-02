@@ -96,6 +96,9 @@ MAX_WORKER_PLUGINS = 16  # plugins whose runtimes and environments a worker take
 # web shows "No event for 34m" (web/src/components/status/liveness.ts keeps the same number). The triage of a stale run
 # waits longer (triage.models.threads.STALE_MINUTES), since it acts.
 QUIET_MINUTES = 30
+# Run kinds that are a person's own session or a review of the hub's, never waiting on anyone: ``hub inbox`` lists
+# none of them, and none is ever stuck (``server.runs.service.stuck``).
+QUIET_KINDS = ("local", "history", "probe", "judge", "replay", "evolve")
 MAX_ATTEMPTS = 3  # runs of one dispatch, the first included; the last one's expired lease fails it
 # A run lost this recently goes back to its worker when that worker's heartbeat names it and the next attempt still
 # waits unclaimed (``server.run_reattach``); a later heartbeat is told to stop the agent, as before.
@@ -491,6 +494,11 @@ PROBE_REPORT_NOTICE = "curator_probe_report"
 # machine_stopped: a machine of the member's workers stopped taking runs (disk low, offline past 15 minutes, held back for
 # want of memory for 10), once a stop (``server.workers.service.machine_notices``)
 MACHINE_STOPPED_NOTICE = "machine_stopped"
+# run_stuck: a run no worker took for 2 hours, or waiting or parked for 24 hours with no open decision, told once to the
+# member who dispatched it (``server.runs.service.stuck``); plan_idle: an active plan with a ready step that no run or
+# trace ever took, told once a revision to its writer in a project whose default system has ops off (same)
+RUN_STUCK_NOTICE = "run_stuck"
+PLAN_IDLE_NOTICE = "plan_idle"
 NOTICE_KINDS = (
     *WORKER_NOTICE_KINDS,
     "curator_brief",
@@ -533,6 +541,8 @@ NOTICE_KINDS = (
     "run_admin_action",  # an admin of the project acted on a run the member dispatched (``runs.service.admin_acts``)
     "kg_build_halted",  # a project's kg builds kept killing their worker, so none is queued again (``kg_build``)
     MACHINE_STOPPED_NOTICE,
+    RUN_STUCK_NOTICE,
+    PLAN_IDLE_NOTICE,
 )
 # The notices that only report what went as it should (plan hub-attention-runtime, criterion a4): a push or merge into a
 # default branch, a plan finished, a run's files. Stored read, delivered on the web alone (no channel, no device), and

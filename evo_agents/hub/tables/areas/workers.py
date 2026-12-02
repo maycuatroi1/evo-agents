@@ -23,7 +23,7 @@ machine (0278) is the key of its machine its daemon last sent, which groups the 
 daemon that sends none, grouped by hostname (``evo_agents.hub.machines``). machine_samples holds one row a machine a
 minute and owner of what their heartbeats said (``evo_agents.hub.machine_samples``). machine_stops (0279) holds one row
 a machine and owner while the machine takes no run, the stop its owner got the notice machine_stopped of
-(``evo_agents.hub.server.workers.service.machine_notices``). remote_outages (0280) holds one row an outage of a Git
+(``evo_agents.hub.server.workers.service.machine_notices``). remote_outages (0281) holds one row an outage of a Git
 remote, by its host and kind (``REMOTE_OUTAGE_KINDS``), open while ended_at is NULL, one open outage a host at most.
 worker_projects lists the projects a worker takes runs of; worker_pairings holds the pairing codes a member creates
 for a machine to join with.
@@ -218,7 +218,7 @@ def machine_stops_table(metadata: MetaData) -> Table:
 
 
 def remote_outages_table(metadata: MetaData) -> Table:
-    """remote_outages (0280), added to ``metadata`` with its indexes: one row an outage of a Git remote, open while
+    """remote_outages (0281), added to ``metadata`` with its indexes: one row an outage of a Git remote, open while
     ended_at is NULL, and one open outage a host at most (``remote_outages_open_key``)."""
     outages = Table(
         "remote_outages",

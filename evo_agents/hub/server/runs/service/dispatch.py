@@ -375,6 +375,23 @@ async def warned(conn: AsyncConnection, view: Run) -> Run:
     return view if said is None else view.model_copy(update={"warning": said})
 
 
+async def refuse_default_branch(
+    conn: AsyncConnection, project_id: int, repo: str, branch: str | None, what: str
+) -> None:
+    """422 when ``branch`` is the default branch of ``repo`` as the project's repo records it: the worker never pushes
+    a step run's branch to a default branch, so the run would only fail on its worker."""
+    if branch is None:
+        return
+    pr = tables.project_repos
+    query = select(pr.c.default_branch).where(pr.c.project_id == project_id, pr.c.name == repo)
+    if (await conn.execute(query)).scalar_one_or_none() == branch:
+        raise HTTPException(
+            422,
+            f"{what} works on {branch} of {repo}, which is its default branch: a step run never pushes one; "
+            "give the plan's repo another branch; nothing was dispatched",
+        )
+
+
 async def queue_run(
     conn: AsyncConnection,
     access: ProjectAccess,
@@ -422,6 +439,7 @@ async def queue_run(
             422, f"step {key} names no repo and the plan does not list exactly one: give the step a repo"
         )
     _fits(pinned, access, "step", [name], runtime, browser=browser)
+    await refuse_default_branch(conn, access.project_id, name, _short(repo.get("branch")), f"step {key}")
     await _refuse_without_origin(conn, access, user, [name], f"step {key} of plan {held.plan_id}")
     values = {
         "project_id": access.project_id,

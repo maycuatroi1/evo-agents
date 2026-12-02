@@ -1135,20 +1135,23 @@ def test_the_owner_steers_and_ends_a_run_and_others_are_refused(hub, monkeypatch
     assert step(hub.client, hub.headers["owner"], 2)["status"] == "done"
 
     queued = dispatched(hub.client, hub.headers["owner"], [4])[0]["id"]
-    cancelled = ok(runs_of(hub, monkeypatch, capsys, "owner", "cancel", str(queued)))
+    cancelled = ok(runs_of(hub, monkeypatch, capsys, "owner", "cancel", str(queued), "--reason", "not needed"))
     assert cancelled.out == f"Cancelled run #{queued}, step 4 (Docs) of plan {PLAN}.\n"
     again = as_json(runs_of(hub, monkeypatch, capsys, "owner", "rerun", str(queued), "--json"))
     assert_json_keys("hub run rerun", again)
     assert (again["parent_run_id"], again["step_key"], again["state"]) == (queued, "4", "queued")
     assert claim(hub.client, worker)["id"] == again["id"]
     moved(hub.client, worker, again["id"], "running")
-    stopping = ok(runs_of(hub, monkeypatch, capsys, "owner", "cancel", str(again["id"])))
+    stopping = ok(runs_of(hub, monkeypatch, capsys, "owner", "cancel", str(again["id"]), "--reason", "stuck"))
     assert stopping.out == (
         f"Asked the worker of run #{again['id']} (running) to stop it; it ends cancelled once the worker does.\n"
     )
-    after = as_json(runs_of(hub, monkeypatch, capsys, "owner", "cancel", str(again["id"]), "--json"))
+    after = as_json(
+        runs_of(hub, monkeypatch, capsys, "owner", "cancel", str(again["id"]), "--reason", "stuck", "--json")
+    )
     assert_json_keys("hub run cancel", after)
     assert after["cancel_requested_at"] is not None and after["state"] == "running"
+    assert (after["cancel_reason"], after["cancelled_by"]) == ("stuck", OWNER)
     finished = runs_of(hub, monkeypatch, capsys, "owner", "rerun", run)
     assert finished.code == 1 and "step 2 of plan rollout is not ready: " in finished.err
 
@@ -1272,7 +1275,7 @@ def test_a_plan_run_is_dispatched_listed_and_shown(hub, monkeypatch, capsys):
         f"Its decisions: `evo-agents hub decision list --run {run['id']} --project {PROJECT}`."
     )
 
-    cancelled = ok(runs_of(hub, monkeypatch, capsys, "owner", "cancel", str(run["id"])))
+    cancelled = ok(runs_of(hub, monkeypatch, capsys, "owner", "cancel", str(run["id"]), "--reason", "replaced"))
     assert cancelled.out.startswith(f"Asked the worker of run #{run['id']} (running) to stop it")
     moved(hub.client, worker, run["id"], "cancelled")
     printed = ok(runs_of(hub, monkeypatch, capsys, "owner", "plan", FLEET)).out.splitlines()
@@ -1505,7 +1508,7 @@ def test_dispatch_plan_author_and_rerun_send_the_account_picked_by_hand(hub, mon
     assert as_json(runs_of(hub, monkeypatch, capsys, "owner", "list", "--json"))["runs"] == []
 
     queued = str(dispatched(hub.client, hub.headers["owner"], [4])[0]["id"])
-    ok(runs_of(hub, monkeypatch, capsys, "owner", "cancel", queued))
+    ok(runs_of(hub, monkeypatch, capsys, "owner", "cancel", queued, "--reason", "wrong account"))
     result = runs_of(hub, monkeypatch, capsys, "owner", "rerun", queued, "--account", "claude-z")
     assert result.code == 1 and refused in result.err
     with pytest.raises(SystemExit) as both:

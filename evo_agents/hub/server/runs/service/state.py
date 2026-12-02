@@ -101,7 +101,16 @@ LEASE = timedelta(seconds=runs.LEASE_SECONDS)  # the api's own comes from EVO_HU
 CAUSED_KINDS = ("step", "plan", "author", "chat", "review", "judge", "replay", "history", "probe", "evolve")
 # Columns a move may set besides the state, its times and the lease.
 MOVE_COLUMNS = frozenset({"worker_id", "runtime", "environment", "session_id", "commit_sha", "diffstat", "verify"})
-MOVE_COLUMNS |= {"evidence", "usage", "failure_cause", "model_used", "routing", "proofs"}
+MOVE_COLUMNS |= {
+    "evidence",
+    "usage",
+    "failure_cause",
+    "model_used",
+    "routing",
+    "proofs",
+    "cancel_reason",
+    "cancelled_by",
+}
 
 
 # Agent time, in an UPDATE of runs (whose right-hand sides read the row as it was) or a query of it.
@@ -146,7 +155,16 @@ def _column_value(value):
     return null() if value is None else value
 
 
-def _move(run_id: int, old: str, new: str, error: str | None, columns: dict, lease: timedelta):
+def _move(
+    run_id: int,
+    old: str,
+    new: str,
+    error: str | None,
+    columns: dict,
+    lease: timedelta,
+    reason: str = "",
+    actor: str = "",
+):
     """The UPDATE of a move: ``new`` is known here, so what it sets is decided in Python; the right-hand sides that
     read the row (the agent time) are SQL and read it as it was."""
     r = tables.runs
@@ -180,6 +198,9 @@ def _move(run_id: int, old: str, new: str, error: str | None, columns: dict, lea
         values["takeover_requested_at"] = None
     if new not in runs.HANDBACK_STATES:
         values["handback_requested_at"] = None
+    if new == "cancelled":  # who and why, unless the owner's request of a held run kept them already (0280)
+        for name, value in (("cancel_reason", reason or None), ("cancelled_by", actor or None)):
+            values[name] = func.coalesce(r.c[name], columns.pop(name, value))
     values |= {name: _column_value(value) for name, value in columns.items()}
     moved = update(r).values(**values).where(r.c.id == run_id, r.c.state == old)
     return moved.returning(
@@ -251,7 +272,7 @@ async def move_run(
     unknown = set(columns) - MOVE_COLUMNS
     if unknown:
         raise ValueError(f"a move cannot set {', '.join(sorted(unknown))}")
-    row = (await conn.execute(_move(run_id, old, new, error, columns, lease))).one_or_none()
+    row = (await conn.execute(_move(run_id, old, new, error, columns, lease, reason, actor))).one_or_none()
     if row is None:
         raise runs.TransitionRefused(f"run {run_id} is no longer {old}: it moved meanwhile")
     if actor == "reaper" and new in reaped_usage.ENDS:  # no report of its worker ends it, nor says what it spent

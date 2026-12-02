@@ -205,7 +205,7 @@ TABLES |= {"dlp_policies", "dlp_counts"}  # migration 0264
 TABLES |= {"cron_offers"}  # migration 0274
 TABLES |= {"machine_samples"}  # migration 0278
 TABLES |= {"machine_stops"}  # migration 0279
-TABLES |= {"remote_outages"}  # migration 0280
+TABLES |= {"remote_outages"}  # migration 0281
 ALL = revisions()  # every revision the package ships, in order
 HEAD = ALL[-1]
 # The catalogs the tests read, as much of each as they use.
@@ -6885,12 +6885,23 @@ def test_0279_keeps_machine_stops_and_lets_members_mute_machine_stopped_and_goin
     assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0279") :]
 
 
-def test_0280_keeps_one_open_outage_a_remote_host_and_going_back_drops_the_table(hub_db):
-    """0280 adds the table remote_outages, its kinds checked, one open outage a host at most and any number of ended
-    ones; going back drops its indexes and the table, and going up again makes them anew."""
+def test_0280_gives_runs_a_cancel_reason_and_who_cancelled_and_going_back_drops_them(hub_db):
+    """0280 adds the nullable columns cancel_reason and cancelled_by to runs; going back drops them."""
     move_to(hub_db, "0279")
-    assert columns(hub_db, "remote_outages") == set()
+    assert {"cancel_reason", "cancelled_by"}.isdisjoint(columns(hub_db, "runs"))
     move_to(hub_db, "0280")
+    assert {"cancel_reason", "cancelled_by"} <= columns(hub_db, "runs")
+    move_to(hub_db, "0279", down=True)
+    assert {"cancel_reason", "cancelled_by"}.isdisjoint(columns(hub_db, "runs"))
+    assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0280") :]
+
+
+def test_0281_keeps_one_open_outage_a_remote_host_and_going_back_drops_the_table(hub_db):
+    """0281 adds the table remote_outages, its kinds checked, one open outage a host at most and any number of ended
+    ones; going back drops its indexes and the table, and going up again makes them anew."""
+    move_to(hub_db, "0280")
+    assert columns(hub_db, "remote_outages") == set()
+    move_to(hub_db, "0281")
     assert columns(hub_db, "remote_outages") == {
         "id",
         "host",
@@ -6922,8 +6933,8 @@ def test_0280_keeps_one_open_outage_a_remote_host_and_going_back_drops_the_table
         (host, "timeout"),
         (host, "tls"),
     ]
-    move_to(hub_db, "0279", down=True)
+    move_to(hub_db, "0280", down=True)
     assert columns(hub_db, "remote_outages") == set()
     assert not _index_named(hub_db, "remote_outages_open_key")
-    assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0280") :]
+    assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0281") :]
     assert columns(hub_db, "remote_outages") and _index_named(hub_db, "remote_outages_open_key")

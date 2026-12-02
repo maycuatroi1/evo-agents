@@ -61,12 +61,12 @@ async def count_rerun(conn: AsyncConnection, triage_id: int) -> None:
     await conn.execute(update(t).where(t.c.id == triage_id).values(auto_reruns=t.c.auto_reruns + 1))
 
 
-async def ask_cancel(conn: AsyncConnection, run_id: int) -> bool:
+async def ask_cancel(conn: AsyncConnection, run_id: int, *, reason: str, by: str) -> bool:
     """Ask the worker of run ``run_id`` to stop it; False when it was asked already."""
     r = tables.runs
     ask = (
         update(r)
-        .values(cancel_requested_at=func.now())
+        .values(cancel_requested_at=func.now(), cancel_reason=reason, cancelled_by=by)
         .where(r.c.id == run_id, r.c.cancel_requested_at.is_(None))
         .returning(r.c.id)
     )

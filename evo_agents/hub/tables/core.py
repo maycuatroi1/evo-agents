@@ -422,7 +422,7 @@ Index(
 workers, worker_projects, worker_pairings, hub_nightly = tables_workers.worker_tables(metadata)  # 0009 to 0119
 machine_samples = tables_workers.machine_samples_table(metadata)  # 0278
 machine_stops = tables_workers.machine_stops_table(metadata)  # 0279
-remote_outages = tables_workers.remote_outages_table(metadata)  # 0280
+remote_outages = tables_workers.remote_outages_table(metadata)  # 0281
 worker_pools, worker_pool_projects, worker_join_tokens = tables_pools.pool_tables(metadata, workers)  # 0148
 
 runs = Table(
@@ -461,6 +461,8 @@ runs = Table(
     Column("event_seq", Integer, nullable=False, server_default="0"),
     Column("events_acked", Integer, nullable=False, server_default="0"),
     when("cancel_requested_at"),
+    Column("cancel_reason", Text),  # why the run was cancelled (0280)
+    Column("cancelled_by", Text),  # who: a login, or reaper (0280)
     when("takeover_requested_at"),
     when("handback_requested_at"),
     stamp("queued_at"),

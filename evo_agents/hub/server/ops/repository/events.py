@@ -2,8 +2,10 @@
 of the project fails or is lost (``run.ended``), is parked (``run.parked``), asks a person a decision
 (``decision.opened``), when the circuit breaker pauses its night shift (``curator.paused``), when the health of a
 worker that serves it changes (``worker.health``), when a plan a system ran stalls (``plan.stalled``) or a chat run
-waits for a slot too long (``run.queued_long``), both found by the pass of ``ops_stalls``, and when a mention or an ask
-of one of its agents is refused for want of a node that can take the run (``mention.refused``).
+waits for a slot too long (``run.queued_long``), both found by the pass of ``ops_stalls``, when a run of any kind but
+the quiet ones is stuck (``run.stuck``: no worker can take it, or it waits with no open decision; the reaper's pass
+``server.runs.service.stuck``), and when a mention or an ask of one of its agents is refused for want of a node that
+can take the run (``mention.refused``).
 
 Each one is written in the transaction that made what it tells of, through ``hub_events.record``, so it exists exactly
 when that was committed. Its payload carries ids and states alone (``mention.refused`` adds the agent's handle and a
@@ -108,6 +110,20 @@ async def run_queued_long(
     any node of its pool) past ``ops.plan_stall_minutes``, at ``priority``."""
     payload = {"v": VERSION, "run_id": run_id, "run_kind": "chat", "state": "queued", "worker_id": worker_id}
     return await hub_events.record(conn, "run.queued_long", project_id, {**payload, "priority": priority})
+
+
+STUCK_REASONS = ("no_worker", "no_decision")  # why a run is stuck: no worker can take it, or no decision of it is open
+
+
+async def run_stuck(
+    conn: AsyncConnection, *, project_id: int, run_id: int, kind: str, state: str, reason: str, worker_id: int | None
+) -> int:
+    """Write ``run.stuck`` for run ``run_id`` of ``kind``, in ``state``, stuck for ``reason`` (of STUCK_REASONS): the
+    worker it is pinned to or held by is ``worker_id`` (None for none)."""
+    if reason not in STUCK_REASONS:
+        raise ValueError(f"{reason!r} is not a reason a run is stuck")
+    payload = {"v": VERSION, "run_id": run_id, "run_kind": kind, "state": state, "reason": reason}
+    return await hub_events.record(conn, hub_events.RUN_STUCK, project_id, {**payload, "worker_id": worker_id})
 
 
 async def mention_refused(
@@ -220,6 +236,7 @@ async def worker_health(conn: AsyncConnection, worker_id: int, before: dict | No
 
 __all__ = [
     "ENDED_STATES",
+    "STUCK_REASONS",
     "curator_paused",
     "decision_opened",
     "health_state",
@@ -228,6 +245,7 @@ __all__ = [
     "plan_stalled",
     "run_moved",
     "run_queued_long",
+    "run_stuck",
     "with_band",
     "worker_health",
 ]

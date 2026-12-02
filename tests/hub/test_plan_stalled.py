@@ -18,6 +18,8 @@ if not pg.DSN:
 from sqlalchemy import func, insert, select, update
 
 from evo_agents.hub import hub_events
+from evo_agents.hub.runs import core as runs
+from evo_agents.hub.server.runs.service import stuck
 from evo_agents.hub.server.systems.service import traces as system_traces
 from evo_agents.hub.system import context as system_context
 from evo_agents.hub.tables import core as tables
@@ -106,3 +108,61 @@ def test_a_plan_with_a_ready_step_and_no_active_run_writes_plan_stalled(client, 
     ]
     sql(hub_db, update(tables.plans).values(revision=4).where(tables.plans.c.plan_id == PLAN))
     assert run_pass(client)["stalled"] == 1, "a new revision re-arms it"
+
+
+# A plan nothing ever ran (plan plan-runs-reach-done, criterion a7)
+
+
+def idle_notices(db) -> list[tuple]:
+    n, u = tables.notifications, tables.users
+    query = (
+        select(u.c.login, n.c.details["plan_id"].as_string(), n.c.details["revision"].as_integer())
+        .join_from(n, u, u.c.id == n.c.user_id)
+        .where(n.c.notice_kind == runs.PLAN_IDLE_NOTICE)
+    )
+    return sql(db, query.order_by(n.c.id))
+
+
+def test_a_plan_nothing_ever_ran_stalls_once_a_revision_with_ops_on(client, hub, hub_db):
+    system(hub_db, {"enabled": True, "plan_stall_minutes": 30, "plan_idle_hours": 24})
+    run_pass(client)
+    day = 25 * 60
+    a_plan(hub_db, age_minutes=day)
+    a_plan(hub_db, "northwind-young", age_minutes=120)  # no revision in 2 hours: not yet a day
+    a_plan(hub_db, "northwind-traced", age_minutes=day)
+    a_trace(hub_db, a_run(client, hub_db, "failed"), plan_id="northwind-traced")  # a system took it just now
+    a_plan(hub_db, "northwind-ran", age_minutes=day)
+    owner = sql(hub_db, select(tables.users.c.id).where(tables.users.c.login == OWNER))[0][0]
+    revision = {"project_id": project_id(hub_db), "plan_id": "northwind-ran", "revision": 3, "area": "active"}
+    revision |= {"label": {}, "body": BODY, "digest": "sha256:" + "0" * 64, "actor_id": owner}
+    sql(hub_db, insert(tables.plan_revisions).values(**revision))  # the revision the plan run names
+    r = tables.runs
+    ran = a_run(client, hub_db, "failed")
+    once = {"kind": "plan", "plan_id": "northwind-ran", "plan_revision": 3, "request": None}  # a plan run, once
+    sql(hub_db, update(r).values(**once).where(r.c.id == ran))
+    assert run_pass(client)["stalled"] == 1
+    assert stalls(hub_db) == [
+        {"v": 1, "plan_id": PLAN, "revision": 3, "run_id": None, "steps": ["2"], "state": "stalled"}
+    ]
+    assert run_pass(client)["stalled"] == 0, "once a revision"
+    assert client.portal.call(stuck.sweep, client.app.state.engine)["plan_idle"] == 0, "ops on: no notice"
+    p = tables.plans
+    sql(hub_db, update(p).values(revision=4).where(p.c.plan_id == PLAN))
+    assert run_pass(client)["stalled"] == 1, "a new revision that is a day old stalls again"
+    assert not sql(hub_db, select(r.c.id).where(r.c.plan_id == PLAN)), "the hub dispatched nothing for it"
+
+
+def test_a_plan_nothing_ever_ran_tells_its_writer_once_a_revision_with_ops_off(client, hub, hub_db):
+    system(hub_db, None)
+    a_plan(hub_db, age_minutes=25 * 60)
+    a_plan(hub_db, "northwind-done", age_minutes=25 * 60)
+    p = tables.plans
+    finished = {**BODY, "steps": [{**step, "status": "done"} for step in BODY["steps"]]}
+    sql(hub_db, update(p).values(body=finished).where(p.c.plan_id == "northwind-done"))  # no ready step
+    sweep = lambda: client.portal.call(stuck.sweep, client.app.state.engine)  # noqa: E731
+    assert sweep()["plan_idle"] == 1
+    assert idle_notices(hub_db) == [(OWNER, PLAN, 3)]
+    assert sweep()["plan_idle"] == 0, "once a revision"
+    sql(hub_db, update(p).values(revision=4).where(p.c.plan_id == PLAN))
+    assert sweep()["plan_idle"] == 1
+    assert not stalls(hub_db), "ops off: no event"

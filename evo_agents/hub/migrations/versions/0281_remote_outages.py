@@ -1,7 +1,7 @@
 """The outages of Git remotes.
 
-Revision ID: 0280
-Revises: 0279
+Revision ID: 0281
+Revises: 0280
 Create Date: 2026-12-03
 
 Plan runs-survive-bad-machines, step 1. The names below are copies of ``evo_agents.hub.tables.areas.workers`` as of this
@@ -21,8 +21,8 @@ Going back drops the indexes, then the table.
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0280"
-down_revision = "0279"
+revision = "0281"
+down_revision = "0280"
 branch_labels = None
 depends_on = None
 

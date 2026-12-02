@@ -398,6 +398,8 @@ def test_decisions_and_notices_the_plan_names():
         "run_admin_action",
         "kg_build_halted",
         "machine_stopped",
+        "run_stuck",
+        "plan_idle",
     )
     assert (runs.MUTABLE_NOTICE_KINDS, runs.OUTPUT_NOTICE_SECONDS) == (("run_outputs", "machine_stopped"), 60)
     assert runs.NOTIFICATION_KINDS == ("decision", "notice", "proposal")
