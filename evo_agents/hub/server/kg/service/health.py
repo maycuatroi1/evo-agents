@@ -194,9 +194,12 @@ def evaluate(
             return {"why": f"build {graph.build_id} holds no ready graph"}
         commits = kg_health_eval.GraphCommits(store)
         question_set, set_digest = found_set if found_set else (None, None)
-        holdout = kg_health_eval.holdout_questions(question_set, project)
+        holdout, stale = kg_health_eval.drop_stale(
+            kg_health_eval.holdout_questions(question_set, project), commits, project
+        )
         held = {q.id for q in question_set.questions} if question_set else set()
         steps, skipped, available, sources = kg_health_eval.plan_questions(project, plans, commits, held)
+        skipped = stale + skipped
         questions = holdout + steps
         digest = kg_health_eval.questions_digest(questions)
         if (
