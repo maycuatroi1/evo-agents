@@ -23,6 +23,8 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
+from evo_agents.infra.files import replace
+
 KEYS_DIR = Path(".evo") / "keys-of-runs"  # under the home: one directory for each run, never removed by the worker
 MANIFEST = "moved.json"  # in each run's directory: the keys moved there and where each was
 SNAPSHOT = "ssh-before.json"  # in the run's directory (``WorkerHome.run_dir``)
@@ -151,12 +153,12 @@ def move_keys(snapshot: Snapshot, ssh: Path, root: Path, run_id: int) -> list[Mo
     for key in keys:
         relative = key.relative_to(ssh)
         target = _free(target_dir / str(relative).replace(os.sep, "__"))
-        os.replace(key, target)
+        replace(key, target)
         moved.append(Moved(key, target))
         public = key.with_name(key.name + ".pub")
         if str(relative) + ".pub" not in snapshot.files and public.is_file() and not public.is_symlink():
             public_target = _free(target.with_name(target.name + ".pub"))
-            os.replace(public, public_target)
+            replace(public, public_target)
             moved.append(Moved(public, public_target))
     _note(target_dir, run_id, moved)
     return moved

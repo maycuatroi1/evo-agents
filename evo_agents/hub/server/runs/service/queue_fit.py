@@ -32,7 +32,7 @@ from evo_agents.hub.server.browser.repository import install as browser_install_
 from evo_agents.hub.server.browser.service import install as browser_install
 from evo_agents.hub.server.kg.repository import shared_pool as kg_shared_pool
 from evo_agents.hub.server.profile_store import profile_of, profile_select
-from evo_agents.hub.server.runs.service import claim_logins, claim_rules, claims, overlap, remote_outages
+from evo_agents.hub.server.runs.service import claim_rules, claims, login_gates, overlap, remote_outages
 from evo_agents.hub.server.runs.service.candidates import PoolCandidate, RerunCandidates, WorkerCandidate
 from evo_agents.hub.server.runs.service.worker_fit import OFFLINE, worker_problems
 from evo_agents.hub.server.workers.repository import placement as worker_placement
@@ -360,9 +360,9 @@ def _condition_reason(key: str, row, run, profile, home) -> tuple[str, bool]:
         return _FIXED_REASONS[key]
     if key in _DAEMON_REASONS:
         return _DAEMON_REASONS[key].format(version=_version(row), kind=run.kind), False
-    runtime = claim_logins.runtime_of(key)
+    runtime = login_gates.runtime_of(key)
     if runtime is not None:
-        return claim_logins.reason(runtime, claim_logins.blocked(row.health).get(runtime, "not signed in"))
+        return login_gates.reason(runtime, login_gates.blocked(row.health).get(runtime, "not signed in"))
     reason = _REASONS.get(key)
     if reason is None:
         return f"fails the claim's condition {key}", False

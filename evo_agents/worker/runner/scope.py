@@ -24,10 +24,11 @@ import os
 import re
 import shutil
 import subprocess
-import sys
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
+
+from evo_agents.worker import platform as platforms
 
 VARIABLE = "EVO_RUN_SCOPE"  # the agent's environment: the call that puts it in its scope, which its launcher takes out
 SWITCH = "EVO_WORKER_RUN_SCOPE"  # "off" in the daemon's environment: no run gets a scope (the tests' daemons)
@@ -77,12 +78,12 @@ def _own_cgroup(proc: Path) -> str | None:
 
 
 def place(
-    env: Mapping[str, str], *, proc: Path = PROC, cgroups: Path = CGROUP_ROOT, platform: str = sys.platform
+    env: Mapping[str, str], *, proc: Path = PROC, cgroups: Path = CGROUP_ROOT, platform: str | None = None
 ) -> Place | None:
     """Where this daemon's runs get their scopes, or None when they get none (the module docstring's conditions)."""
     if (env.get(SWITCH) or "").strip().lower() == "off":
         return None
-    if not platform.startswith("linux") or not (cgroups / "cgroup.controllers").is_file():
+    if not platforms.of(platform).linux or not (cgroups / "cgroup.controllers").is_file():
         return None
     own = _own_cgroup(proc)
     if own is None or not USER_MANAGER.search(f"{own}/"):

@@ -481,7 +481,7 @@ the machine's login. A command run and a browser login run no model and are neve
 a daemon that cannot tell does not stop the queue. The variables of each runtime are `ops.repository.batches.LEASE_VARS`.
 
 Each blocked runtime is one condition of the claim, keyed `logins:<runtime>`
-(`evo_agents/hub/server/runs/service/claim_logins.py`), read by the claim and by the reasons a queued run waits
+(`evo_agents/hub/server/runs/service/login_gates.py`), read by the claim and by the reasons a queued run waits
 (`evo-agents hub run candidates`, the inbox's diagnosis) from the same `Claimer`, so both say the same. The reason
 names the runtime and the login state, and what to do: sign the runtime in again on the machine, or give the run an
 account of it.

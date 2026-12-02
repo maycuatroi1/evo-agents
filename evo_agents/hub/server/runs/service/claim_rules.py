@@ -23,7 +23,7 @@ from evo_agents.hub.server.kg.repository import shared_pool as kg_shared_pool
 from evo_agents.hub.server.runs.models import available
 from evo_agents.hub.server.runs.service import (
     browsers,
-    claim_logins,
+    login_gates,
     plugin_environments,
     plugin_runtimes,
     remote_outages,
@@ -279,7 +279,7 @@ class Claimer:
     clones: bool
     steady: bool
     environments: list[str]
-    logins: dict[str, str] = field(default_factory=dict)  # the runtimes whose login blocks, by state (claim_logins)
+    logins: dict[str, str] = field(default_factory=dict)  # the runtimes whose login blocks, by state (login_gates)
     quarantine: quarantines.Quarantine | None = None
 
     def stops(self) -> list[str]:
@@ -388,7 +388,7 @@ def _gates(at: ClaimShape) -> list[Condition]:
     """What the run's agent profile (``profiles.claim_clause``, with the plugins' environments the worker takes), its
     browser, the model gateway, a judge of merge requests, a review with no repo, a probe run, the agent pools, the
     account pools, the outages of the run's remotes (``remote_outages``) and the worker's labels and taints ask of the worker of ``at``, each by its key, then a condition for
-    each runtime whose login blocks (``claim_logins``)."""
+    each runtime whose login blocks (``login_gates``)."""
     clause = claim_clause(
         at.name,
         list(at.runtimes),
@@ -409,7 +409,7 @@ def _gates(at: ClaimShape) -> list[Condition]:
         ("pool_accounts", pool_accounts.claim_gate()),
         ("remote_outage", ~remote_outages.held(tables.runs)),  # a repo on a remote no worker reaches now
         ("placement", or_(agent_placement.home_run(at.worker_id), at.node.gate(at.worker_id))),
-        *claim_logins.conditions(at.worker_id, list(at.runtimes), at.logins),
+        *login_gates.conditions(at.worker_id, list(at.runtimes), at.logins),
     ]
 
 
@@ -467,13 +467,13 @@ async def read_claimer(conn: AsyncConnection, row, node: worker_placement.Placem
     reported, features = row.runtimes, row.features
     served = {found.project_id: found.name for found in await conn.execute(_served(row.id, row.owner_id))}
     steadiness = select(func.coalesce(steady(w), False)).where(w.c.id == row.id)
-    logins = claim_logins.blocked(row.health)
+    logins = login_gates.blocked(row.health)
     core = [runtime for runtime in runs.RUNTIMES if available((reported or {}).get(runtime))]
     return Claimer(
         row=row,
         node=node,
         holding=(await conn.execute(holding)).scalar_one(),
-        runtimes=claim_logins.ordered(core, logins),
+        runtimes=login_gates.ordered(core, logins),
         offered=list(plugin_runtimes.claimable(reported, row.plugins, features)),
         served=served,
         pairs=_checkout_pairs(served, row.checkouts),
