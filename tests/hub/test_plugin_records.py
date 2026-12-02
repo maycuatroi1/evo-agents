@@ -21,7 +21,7 @@ from types import SimpleNamespace
 from sqlalchemy import select, update
 
 from evo_agents.hub.access import ProjectRules
-from evo_agents.hub.server.plugin_api.repository import records as plugin_records
+from evo_agents.hub.server.plugin_api.models.records import MAX_BODY_BYTES, Reach
 from evo_agents.hub.tables import core as tables
 from tests.hub import live
 from tests.hub.test_chats import OPEN_SINKS
@@ -166,7 +166,7 @@ def test_records_are_written_read_updated_listed_and_deleted_with_revisions_and_
 
 def test_records_limits_and_names(client, vault):
     caller = delegation(client, vault)
-    assert put(client, caller, "k", body={"text": "x" * (plugin_records.MAX_BODY_BYTES + 1)}).status_code == 413
+    assert put(client, caller, "k", body={"text": "x" * (MAX_BODY_BYTES + 1)}).status_code == 413
     assert put(client, caller, "k" * 201).status_code == 422
     assert client.put(f"{BASE}/Bad/k", json={"body": {}}, headers=caller).status_code == 422
     assert client.put(f"{BASE}/notes/k", json={"body": [1]}, headers=caller).status_code == 422
@@ -246,15 +246,13 @@ def test_reach_filters_by_level_audience_and_the_people_a_chat_run_is_cleared_fo
     )
     row = SimpleNamespace(level="internal", audience_user_id=7)
     base = {"project_id": 1, "plugin_id": 1, "rules": rules, "max_level": "customer"}
-    both = plugin_records.Reach(**base, user_id=7, sink="s", people=frozenset({7, 8}))
-    alone = plugin_records.Reach(**base, user_id=7, sink="s", people=frozenset({7}))
+    both = Reach(**base, user_id=7, sink="s", people=frozenset({7, 8}))
+    alone = Reach(**base, user_id=7, sink="s", people=frozenset({7}))
     assert alone.sees(row) and not both.sees(row), "a run cleared for two people sees what both may"
-    assert not plugin_records.Reach(**base, user_id=7, sink="s").sees(
-        SimpleNamespace(level="customer", audience_user_id=None)
-    )
-    assert plugin_records.Reach(**base, user_id=7).sees(SimpleNamespace(level="customer", audience_user_id=None))
-    assert plugin_records.Reach(**base).sees(row), "a call with no caller has no audience to match"
-    assert plugin_records.Reach(**{**base, "max_level": None}).levels() == []
+    assert not Reach(**base, user_id=7, sink="s").sees(SimpleNamespace(level="customer", audience_user_id=None))
+    assert Reach(**base, user_id=7).sees(SimpleNamespace(level="customer", audience_user_id=None))
+    assert Reach(**base).sees(row), "a call with no caller has no audience to match"
+    assert Reach(**{**base, "max_level": None}).levels() == []
 
 
 def test_the_bridge_reaches_the_records_of_its_own_plugin_only_while_the_project_grants_it(client, vault, hub_db):

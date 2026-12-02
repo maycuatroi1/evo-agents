@@ -12,9 +12,8 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from evo_agents.hub.plugin import calls as plugin_calls
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
-from evo_agents.hub.server.plugin_api.models.records import RecordIn, RecordOut, RecordPage
+from evo_agents.hub.server.plugin_api.models.records import Reach, RecordError, RecordIn, RecordOut, RecordPage
 from evo_agents.hub.server.plugin_api.repository import records as plugin_records
-from evo_agents.hub.server.plugin_api.repository.records import RecordError
 from evo_agents.hub.server.plugins.models.delegation import Resolved
 from evo_agents.hub.server.plugins.service import delegation
 from evo_agents.hub.server.plugins.service.delegation import may_write
@@ -37,7 +36,7 @@ async def direct(conn: AsyncConnection, user: Any, plugin: str, project: str) ->
         conn, user.user_id, scope.run_id if scope else None, scope.kind if scope else None
     )
     project_id, plugin_id = row.project_id, row.id  # pyright: ignore[reportAttributeAccessIssue]
-    reach = plugin_records.Reach(
+    reach = Reach(
         project_id, plugin_id, access.rules, access.max_level, user.user_id, delegation.through(user, None), people
     )
     return Resolved(reach, access.role)

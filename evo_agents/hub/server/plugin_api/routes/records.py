@@ -25,8 +25,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub.server.base.models import ProjectName
 from evo_agents.hub.server.errors import ErrorBody
-from evo_agents.hub.server.plugin_api.models.records import RecordIn, RecordOut, RecordPage
-from evo_agents.hub.server.plugin_api.repository.records import COLLECTION, KEY, MAX_PAGE
+from evo_agents.hub.server.plugin_api.models.records import COLLECTION, KEY, MAX_PAGE, RecordIn, RecordOut, RecordPage
 from evo_agents.hub.server.plugin_api.service import records
 from evo_agents.hub.server.plugin_api.service.records import Door
 from evo_agents.hub.server.plugins.models.delegation import Resolved

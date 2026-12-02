@@ -6,7 +6,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import timedelta
 
-from evo_agents.hub.server.plugin_api.repository.records import Reach
+from evo_agents.hub.server.plugin_api.models.records import Reach
 
 PERMISSION = "records:use"
 HEADER = "X-Evo-On-Behalf-Of"
