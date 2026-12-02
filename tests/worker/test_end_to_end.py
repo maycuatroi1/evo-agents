@@ -65,7 +65,7 @@ from evo_agents.hub.db import open_pool
 from evo_agents.hub.jobs import JobQueue
 from evo_agents.hub.runs import core as runs
 from evo_agents.hub.tables import core as tables
-from evo_agents.worker import interactive
+from evo_agents.worker.interactive import core as interactive
 from tests.hub import live
 from tests.hub.live import ADMIN, bearer
 from tests.hub.test_plans import registration

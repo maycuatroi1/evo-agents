@@ -21,7 +21,7 @@ reaper, recording the event when the run completed or a job of it failed. A wait
 route takes the pull request to be there, and the hub records an event for each moment of it on each pass (its checks
 finished, it conflicts, it was merged or closed).
 
-A chat run waits as a plan run does (``run_kinds.Kind.waits`` on the worker, whose hook refuses its watches): its turn
+A chat run waits as a plan run does (``runner.traits.Kind.waits`` on the worker, whose hook refuses its watches): its turn
 ends with the wait open, its reply in the thread posted, and it parks. The wait wakes it as a plan run's does: the
 reaper resumes it (``decision_resume.resume_parked``, which goes on in the chat run's session through
 ``chats.service.runs.go_on_parked``), the new run takes the thread's message and the session's worker, and the agent's

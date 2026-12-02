@@ -1,5 +1,5 @@
 """``evo-agents worker git-credential --run N get|store|erase``: git's credential helper for run N, which the run's
-git configuration names; ``get`` answers from the run's leases through its socket (``credential_commands``),
+git configuration names; ``get`` answers from the run's leases through its socket (``credentials.commands``),
 ``store`` and ``erase`` do nothing. It needs the core package only."""
 
 from __future__ import annotations
@@ -21,7 +21,7 @@ class GitCredential(WorkerCommand):
     arguments = (RUN, Arg("action", help="get, store or erase, as git calls its helper"))
 
     def run(self, ctx: WorkerContext) -> Result:
-        from evo_agents.worker import credential_commands
+        from evo_agents.worker.credentials import commands as credential_commands
 
         status = credential_commands.git_credential(ctx.args.run, ctx.args.action, sys.stdin, ctx.out, sys.stderr)
         return Result(None, status=status)

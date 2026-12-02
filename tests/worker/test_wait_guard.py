@@ -1,4 +1,4 @@
-"""The hook of waits of a plan or chat run (``evo_agents.worker.wait_guard``): the waits run #1537 of evo-agents made in its
+"""The hook of waits of a plan or chat run (``evo_agents.worker.guards.waits``): the waits run #1537 of evo-agents made in its
 session (Monitor watches of a tag's CI, PyPI, builds of the knowledge graph and kg_init runs, loops that slept, a
 ``sleep 590``) are refused with words that name ``evo-agents worker wait``, the commands of work go through, only a
 plan or chat run gets the hook and the note beside the system prompt, and its prompt says how to wait for something elsewhere.
@@ -13,8 +13,8 @@ import pytest
 
 from evo_agents.harness import load_yaml
 from evo_agents.hub.runs import prompts as run_prompts
-from evo_agents.worker import wait_guard
-from evo_agents.worker.wait_guard import WaitGuard, waiting
+from evo_agents.worker.guards import waits as wait_guard
+from evo_agents.worker.guards.waits import WaitGuard, waiting
 
 WT = "/home/evo/.evo/worker-evo-agents/worktrees/evo-agents-1520/evo-agents"
 

@@ -509,14 +509,14 @@ def check_push(
     """Whether a push to ``branch`` goes to a default branch of the repo (one of ``protected``): False when it does
     not; True when it does and the rule of ``kind`` lets it (``push_rules``: a plan run whose plan names exactly that
     branch for the repo, ``plan_branch``); PushRefused otherwise. ``named_branch`` is the branch a task names for the
-    repo, which a task run may push; ``kind`` curator is a run of the Curator's (``run_kinds.CURATOR``)."""
-    from evo_agents.worker.run_kinds import push_rule  # it names the rules of push_rules, which import this module
+    repo, which a task run may push; ``kind`` curator is a run of the Curator's (``runner.traits.CURATOR``)."""
+    from evo_agents.worker.runner.traits import push_rule  # it names the rules of push_rules, which import this module
 
     return push_rule(kind).check(kind, branch, protected, plan_branch, named_branch)
 
 
 def _replays(kind: str) -> bool:
-    from evo_agents.worker.run_kinds import push_rule
+    from evo_agents.worker.runner.traits import push_rule
 
     return push_rule(kind).replays
 
@@ -582,7 +582,8 @@ async def send(
     remote declined it by a rule of its own, whose reason (``REMOTE_REJECTED``) ends the message; PushRefused when a
     commit it would send holds the value of one of the run's leases (``lease_leaks``, floor S3), or holds a private
     name of the hub's projects and goes to a repo they publish (``guard.check_push``)."""
-    from evo_agents.worker import guard, lease_leaks
+    from evo_agents.worker import lease_leaks
+    from evo_agents.worker.guards import policy as guard
 
     await lease_leaks.check(cwd, source, remote)
     await asyncio.to_thread(guard.check_push, cwd, source, branch, remote, env)

@@ -33,8 +33,10 @@ import pytest
 pytest.importorskip("aiohttp", reason="the daemon needs the worker extra, evo-ak[worker]")
 
 from evo_agents.hub.curator import judge
-from evo_agents.worker import credentials, gitops, interactive
+from evo_agents.worker import gitops
 from evo_agents.worker.adapter import RunContext
+from evo_agents.worker.credentials import core as credentials
+from evo_agents.worker.interactive import core as interactive
 from evo_agents.worker.runtimes import claude_code
 from tests.worker import test_credentials as leases_module
 from tests.worker.test_curator_runs import MARK, PLAN, PROTECTED, TEST_FILE, change_branch, curator, curator_plan

@@ -2,7 +2,7 @@
 "Accounts of an agent").
 
 The daemon replaces each lease value its runs hold by ``***`` in every event before it reaches the spool
-(``evo_agents.worker.credentials.scrub``). A message an agent posts to a chat goes to the hub's route straight from
+(``evo_agents.worker.credentials.core.scrub``). A message an agent posts to a chat goes to the hub's route straight from
 the agent's process, so the hub does the same there: ``mask_values`` opens each live account of the profile with its
 own associated data (``sealing.agent_secret_aad``), whichever worker it is bound to, and replaces every occurrence of
 its value in the text by ``***``, longest value first. A value that does not open with the hub's key is left out: it

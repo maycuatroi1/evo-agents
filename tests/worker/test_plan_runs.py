@@ -38,7 +38,7 @@ from evo_agents.hub.runs import prompts as run_prompts
 from evo_agents.worker import adapter as adapter_module
 from evo_agents.worker import checkouts as checkouts_module
 from evo_agents.worker import gitops
-from evo_agents.worker.daemon import Daemon
+from evo_agents.worker.daemon.core import Daemon
 from evo_agents.worker.home import WorkerConfig, WorkerHome
 from evo_agents.worker.run import ANSWER_PROMPT
 from evo_agents.worker.runner import access as access_module

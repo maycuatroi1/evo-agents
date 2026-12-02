@@ -19,8 +19,8 @@ from typing import TYPE_CHECKING
 
 from evo_agents.hub import question_runs
 from evo_agents.hub.runs import core as runs
-from evo_agents.worker import run_kinds
 from evo_agents.worker.runner import access
+from evo_agents.worker.runner import traits as run_kinds
 from evo_agents.worker.runner.common import RunFailed
 from evo_agents.worker.runner.conversation import Conversation
 from evo_agents.worker.runner.directory import RunDirectory

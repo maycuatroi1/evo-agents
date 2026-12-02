@@ -1,5 +1,5 @@
 """Claude Code's folder trust: ``trust_folder`` marks folders trusted in its state file, so an interactive run
-(``evo_agents.worker.interactive``) never stops at the trust dialog that comes in every new folder.
+(``evo_agents.worker.interactive.core``) never stops at the trust dialog that comes in every new folder.
 """
 
 from __future__ import annotations

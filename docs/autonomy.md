@@ -147,8 +147,8 @@ Every refusal writes `autonomy.refused`.
 
 The claim gives the worker the run's card (`RunSpec.autonomy`: the mode and the source of each class, the categories of
 a decision). For every run of Claude Code that has one, the worker adds a `PreToolUse` hook next to the refusal of
-`claude` calls (`evo_agents/worker/autonomy_hook.py`). It reads each Bash command against a table of patterns
-(`evo_agents/worker/command_classes.py`): K9 (a forced push or a deleted remote branch, `DROP`, `TRUNCATE` or a
+`claude` calls (`evo_agents/worker/guards/autonomy.py`). It reads each Bash command against a table of patterns
+(`evo_agents/worker/guards/command_classes.py`): K9 (a forced push or a deleted remote branch, `DROP`, `TRUNCATE` or a
 `DELETE` without `WHERE` given to an SQL client, `rm -rf` outside the worktree and the temp dir, `terraform destroy`,
 `kubectl delete`, the recursive deletion of a bucket), K5 (`gh pr merge`, `gh api` of a pull request's merge, `glab mr merge`, a push to a default branch),
 K6 (a push of a tag `v*`, `gh release create`, `glab release create`), K8 (`evo-agents hub secret` and `hub account`
@@ -199,7 +199,7 @@ merge, the deploy, the routes) are what hold; the hook catches the plain cases e
 ## The file floor on the worker
 
 Every run of Claude Code on the worker gets a second `PreToolUse` hook, the file floor (`Floor` in
-`evo_agents/worker/autonomy_hook.py`). It is a floor like S2 and S3: it does not follow the level, and a run without a
+`evo_agents/worker/guards/autonomy.py`). It is a floor like S2 and S3: it does not follow the level, and a run without a
 snapshot gets it too.
 
 - **No write outside the run.** Edit, Write, MultiEdit and NotebookEdit write only into the run's worktree (with the

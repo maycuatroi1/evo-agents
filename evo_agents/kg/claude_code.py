@@ -104,7 +104,7 @@ _lease_env: LeaseEnv | None = None  # how run_login asks a run's socket; the com
 
 def use_lease_env(lookup: LeaseEnv | None) -> None:
     """Set how ``run_login`` asks run N's socket what its leases add to the environment. The knowledge graph imports
-    no worker, so the command line (``evo_agents.cli``) hands it the worker's ``credential_commands.lease_env``;
+    no worker, so the command line (``evo_agents.cli``) hands it the worker's ``credentials.commands.lease_env``;
     without one, ``run_login`` asks nothing."""
     global _lease_env
     _lease_env = lookup

@@ -26,10 +26,11 @@ from typing import TYPE_CHECKING
 from evo_agents.hub.releases import core as releases
 from evo_agents.hub.releases import runs as release_runs
 from evo_agents.hub.runs import core as runs
-from evo_agents.worker import gitops, run_kinds
+from evo_agents.worker import gitops
 from evo_agents.worker.checkouts import default_branch_of
 from evo_agents.worker.hubapi import HubProblem, Unreachable, hub_retry
 from evo_agents.worker.runner import access, origin, push, verify
+from evo_agents.worker.runner import traits as run_kinds
 from evo_agents.worker.runner.common import HARD_STOP_TRIES, RunFailed, push_cause, wait_or
 from evo_agents.worker.runner.conversation import Conversation
 from evo_agents.worker.runner.directory import RunDirectory

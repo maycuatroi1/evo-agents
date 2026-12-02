@@ -1,5 +1,5 @@
 """The worker's hook of autonomy (plan autonomy-levels, criteria a8 and a9): the table of patterns that reads a Bash
-command into its classes (``evo_agents.worker.command_classes``), one case for each pattern; the gate that acts on the
+command into its classes (``evo_agents.worker.guards.command_classes``), one case for each pattern; the gate that acts on the
 mode of each class for the agent (deny refuses naming class, mode and source; ask refuses and names ``evo-agents worker
 ask --category``; notify lets through, records an event and asks the hub to tell the principal; auto lets through and
 records); the floor S2, a command of K9 only after a backup made within 24 hours, for every principal, A5 included;
@@ -19,9 +19,9 @@ from pathlib import Path
 import pytest
 
 from evo_agents.hub.autonomy.levels import CLASS_NAMES, CLASSES
-from evo_agents.worker import autonomy_hook
-from evo_agents.worker.autonomy_hook import Gate, add_backup, fresh_backup
-from evo_agents.worker.command_classes import classify, simple_commands
+from evo_agents.worker.guards import autonomy as autonomy_hook
+from evo_agents.worker.guards.autonomy import Gate, add_backup, fresh_backup
+from evo_agents.worker.guards.command_classes import classify, simple_commands
 
 WORKTREE = Path("/work/evo-run/7")
 OWN = ("acme/app",)

@@ -24,7 +24,7 @@ own goes back to the run's branch first, moved on to the agent's commits when th
 turn in its session to bring it there (``BranchWork.send_back``), and fails the run with cause branch_mismatch when it
 is still apart. Its agent may ask the owner decisions
 (``evo-agents worker ask``, category ``triage``) or wait for a time or an event (``evo-agents worker wait``, its
-watches refused by ``wait_guard``); a turn that ends with one open leaves the run ``waiting`` for the answers, the
+watches refused by ``guards.waits``); a turn that ends with one open leaves the run ``waiting`` for the answers, the
 wait's wake or a message in the thread, as an author run does, and a run the hub parks keeps its session and worktrees for
 the run that resumes it. A run that asked none ends with its turn: the next turn of the session is another run. The
 worktrees stay on their branch for it, until the cleanup of old runs.
@@ -36,7 +36,7 @@ the agent asked for is open), which the thread shows under the message the run t
 
 A daemon of ``runs.LAZY_CHAT_REPOS`` gets the first run of a session with the project's harness alone (or no repo),
 and its agent opens each other repo it needs with ``evo-agents worker repo open REPO`` (``chat_runs.OPEN_COMMAND``),
-which asks the daemon on the run's socket (``credential_commands.ask_open``). The daemon does the rest, never the agent
+which asks the daemon on the run's socket (``credentials.commands.ask_open``). The daemon does the rest, never the agent
 (``ChatRun.open_for_agent``): it asks the hub to add the repo to the run (POST /v1/worker/runs/{id}/chat/repos), takes
 the run's leases again so they cover it (``RunCredentials.add``), fetches its checkout with them and makes its
 worktree on the run's branch in the run's directory, as the first turn makes the others (``BranchWork.make_worktree``),
@@ -57,9 +57,10 @@ from typing import TYPE_CHECKING
 
 from evo_agents.hub import chat_runs
 from evo_agents.hub.runs import core as runs
-from evo_agents.worker import attachments, gitops, run_kinds
+from evo_agents.worker import attachments, gitops
 from evo_agents.worker.hubapi import HubProblem, Unreachable, hub_retry
 from evo_agents.worker.runner import access, clones, transitions, verify
+from evo_agents.worker.runner import traits as run_kinds
 from evo_agents.worker.runner.branch_work import CHAT, BranchWork
 from evo_agents.worker.runner.common import HARD_STOP_TRIES, Parked, RunFailed, Stopped, cut, wait_or
 from evo_agents.worker.runner.conversation import Conversation, post_last_message

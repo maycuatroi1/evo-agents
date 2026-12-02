@@ -1,4 +1,4 @@
-"""``evo-agents worker run``: the daemon in the foreground (``evo_agents.worker.daemon``). It needs the worker extra
+"""``evo-agents worker run``: the daemon in the foreground (``evo_agents.worker.daemon.core``). It needs the worker extra
 (aiohttp). On a machine that is not a worker, such as one revoked with ``revoke``, it exits ``home.EXIT_REVOKED`` (3,
 or what EVO_WORKER_REVOKED_EXIT says), so a service does not start it again and again."""
 
@@ -30,7 +30,7 @@ class Run(WorkerCommand):
         try:
             import aiohttp  # noqa: F401
 
-            from evo_agents.worker.daemon import Daemon
+            from evo_agents.worker.daemon.core import Daemon
         except ImportError as exc:
             raise MissingExtra(f"missing module {exc.name}") from None
         from evo_agents.worker import logs

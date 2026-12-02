@@ -263,7 +263,7 @@ class WorkerHub:
         return [item for item in found or [] if isinstance(item, int) and not isinstance(item, bool)]
 
     async def doctor(self, body: dict) -> dict:
-        """Send the findings of the machine's doctor (``evo_agents.worker.doctor_report``)."""
+        """Send the findings of the machine's doctor (``evo_agents.worker.doctor.report``)."""
         return await self.call("POST", self.worker("doctor"), body)
 
     async def report(self, run_id: int, body: dict) -> dict:

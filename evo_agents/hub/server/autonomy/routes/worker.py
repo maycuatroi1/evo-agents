@@ -1,5 +1,5 @@
 """What the worker tells the hub of a run's autonomy (plan autonomy-levels, criteria a8 and a9): the backups its agent
-made, and the commands of a class in notify its PreToolUse hook let through (``evo_agents.worker.autonomy_hook``).
+made, and the commands of a class in notify its PreToolUse hook let through (``evo_agents.worker.guards.autonomy``).
 
 - ``POST /v1/worker/runs/{id}/backups``: ``evo-agents worker backup`` records a backup the agent made (what, where,
   when, how to restore it): a ``system`` event of the run and the audit row ``autonomy.backup``. A backup made in the

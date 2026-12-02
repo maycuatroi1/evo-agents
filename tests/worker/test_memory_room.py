@@ -105,7 +105,7 @@ def test_the_config_takes_the_settings_and_keeps_the_defaults_for_values_that_ar
 
 def test_a_daemon_whose_memory_stalls_claims_nothing_and_says_no_free_slot(tmp_path, monkeypatch, caplog):
     pytest.importorskip("aiohttp")
-    from evo_agents.worker.daemon import Daemon
+    from evo_agents.worker.daemon.core import Daemon
     from evo_agents.worker.home import WorkerHome
 
     home = WorkerHome(tmp_path / "worker")

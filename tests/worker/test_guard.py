@@ -1,4 +1,4 @@
-"""The worker's guard of private names (``evo_agents.worker.guard``, ``docs/guard.md``): the run's git hooks refuse a
+"""The worker's guard of private names (``evo_agents.worker.guards.policy``, ``docs/guard.md``): the run's git hooks refuse a
 commit message or a push to a guarded repo that holds a name and still run the checkout's own hook with what git gave
 it, the daemon's own push is refused the same way, and the daemon keeps the hub's policy by its digest. The names are
 fictional (northwind, lumen).
@@ -16,7 +16,8 @@ import pytest
 
 from evo_agents import guard_check
 from evo_agents.private_names import Policy, entries
-from evo_agents.worker import gitops, guard
+from evo_agents.worker import gitops
+from evo_agents.worker.guards import policy as guard
 from evo_agents.worker.runner import authorship
 
 TARGET = "github.com/acme/public"

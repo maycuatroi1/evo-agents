@@ -36,8 +36,8 @@ from typing import TYPE_CHECKING
 from evo_agents.hub import author, skill_sync, skills
 from evo_agents.hub.client import HubError
 from evo_agents.hub.runs import core as runs
-from evo_agents.worker import run_kinds
 from evo_agents.worker.runner import access, transitions, verify
+from evo_agents.worker.runner import traits as run_kinds
 from evo_agents.worker.runner.common import Parked, ReportRefused, RunFailed, cut
 from evo_agents.worker.runner.conversation import Conversation, post_last_message
 from evo_agents.worker.runner.directory import RunDirectory

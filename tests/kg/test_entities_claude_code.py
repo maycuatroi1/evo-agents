@@ -269,7 +269,7 @@ def test_in_a_run_claude_takes_the_pool_login_from_the_run_socket_when_the_shell
 def test_the_command_line_hands_the_knowledge_graph_the_workers_lease_lookup(monkeypatch):
     """kg imports no worker: evo_agents.cli sets the lookup run_login asks a run's socket with."""
     from evo_agents import cli
-    from evo_agents.worker import credential_commands
+    from evo_agents.worker.credentials import commands as credential_commands
 
     asked = []
     monkeypatch.setattr(claude_code, "_lease_env", None)
@@ -292,7 +292,8 @@ def _parser_of(func):
 
 
 def test_the_lease_env_of_a_run_is_what_its_socket_answers_and_print_env_exports_it(monkeypatch):
-    from evo_agents.worker import credential_commands, credentials
+    from evo_agents.worker.credentials import commands as credential_commands
+    from evo_agents.worker.credentials import core as credentials
 
     requests = []
 

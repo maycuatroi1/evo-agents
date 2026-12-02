@@ -1,6 +1,6 @@
-"""The broad test runs a plan run's hook refuses (``evo_agents.worker.broad_tests``), from the commands of runs #1642
+"""The broad test runs a plan run's hook refuses (``evo_agents.worker.guards.test_runs``), from the commands of runs #1642
 and #1675 of evo-agents, which spent most of their time in tests the Judge and the release CI run again, and the checks
-of a whole JavaScript workspace it refuses (``evo_agents.worker.broad_checks``)."""
+of a whole JavaScript workspace it refuses (``evo_agents.worker.guards.workspace_checks``)."""
 
 from __future__ import annotations
 
@@ -10,9 +10,11 @@ import json
 import pytest
 
 from evo_agents.hub import record_rule
-from evo_agents.worker import broad_checks, broad_tests, wait_guard
-from evo_agents.worker.command_classes import without_heredocs
-from evo_agents.worker.wait_guard import WaitGuard
+from evo_agents.worker.guards import test_runs as broad_tests
+from evo_agents.worker.guards import waits as wait_guard
+from evo_agents.worker.guards import workspace_checks as broad_checks
+from evo_agents.worker.guards.command_classes import without_heredocs
+from evo_agents.worker.guards.waits import WaitGuard
 
 WT = "/home/evo/.evo/worker-evo-agents/worktrees/evo-agents-1642/evo-agents"
 HUB_FILES = " ".join(f"tests/hub/test_kg_{name}.py" for name in "abcdefghijk")  # 11 files
@@ -72,7 +74,7 @@ def test_the_plan_runs_prompt_names_the_same_limits():
     assert f"a `timeout` of at most {broad_tests.MAX_SECONDS} s" in rule
 
 
-# The checks of a whole JavaScript workspace (``evo_agents.worker.broad_checks``), from two plan runs on a worker of
+# The checks of a whole JavaScript workspace (``evo_agents.worker.guards.workspace_checks``), from two plan runs on a worker of
 # 14 GB that started `pnpm check` in the background and stalled every run of the machine for close to an hour; the
 # workspace has the shape of theirs: `check` calls `typecheck`, which runs turbo in every package.
 ROOT_SCRIPTS = {

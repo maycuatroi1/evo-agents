@@ -26,7 +26,7 @@ pytest.importorskip("aiohttp", reason="the daemon needs the worker extra, evo-ak
 from evo_agents.worker import adapter as adapter_module
 from evo_agents.worker import checkouts as checkouts_module
 from evo_agents.worker import venvs
-from evo_agents.worker.daemon import Daemon
+from evo_agents.worker.daemon.core import Daemon
 from tests.worker import fake_adapter
 from tests.worker.fake_hub import FakeHub
 from tests.worker.test_plan_runs import GIT_IDENTITY, PLAN, Machine, git, plan_body, run_repos, wait_for, with_daemon

@@ -48,7 +48,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 
 from evo_agents.plugins.run_environments import HOST, ContainerEnvironment, Mount
-from evo_agents.worker import run_kinds
+from evo_agents.worker.runner import traits as run_kinds
 
 ENGINE_VARIABLE = "EVO_WORKER_CONTAINER_ENGINE"  # docker, podman, or the path of either
 ENGINES = ("docker", "podman")

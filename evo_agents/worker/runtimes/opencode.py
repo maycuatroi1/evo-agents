@@ -335,7 +335,7 @@ class OpencodeAdapter(QueueAdapter):
 
     @classmethod
     def tui(cls, context: RunContext, session_id: str | None):
-        from evo_agents.worker.interactive import OpencodeTui
+        from evo_agents.worker.interactive.core import OpencodeTui
 
         return OpencodeTui(context, session_id)
 

@@ -283,9 +283,9 @@ def describe(record: dict, how: str) -> str:
 async def run(path: Path) -> int:
     """Run the job of record ``path``: note its pid, make the repo's Python environment again when the daemon made
     it, run the commands, and note the result, unless the record names another job by then."""
-    from evo_agents.worker import step_verify
     from evo_agents.worker.home import WorkerStateError
     from evo_agents.worker.orphans import process_start
+    from evo_agents.worker.step import verify as step_verify
 
     directory = path.parent
     with lock(directory):
