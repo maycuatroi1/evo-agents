@@ -11,7 +11,7 @@ import { EventLine, type AgentEvent } from "../ui/EventLine";
 import { useT } from "../ui/PrefsProvider";
 import { AngleOptionsCard, ScoreCard, type Option } from "./cards";
 import { FoldedMarkdown, Markdown } from "../ui/Markdown";
-import { clock, formatLabel, kindLabel, stepLabel, tierLabel } from "./labels";
+import { clock, formatLabel, kindLabel, stepLabel, levelLabel } from "./labels";
 
 type Tool = Extract<ThreadItem, { kind: "tool" }>;
 
@@ -51,7 +51,7 @@ export function toolEvent(t: Translate, it: Tool): AgentEvent {
     case "signoff":
       return {
         ...base,
-        summary: `${tierLabel(t, String(a.tier ?? ""))}: ${a.decision === "approved" ? t("signoff.approved") : t("signoff.changes")}`,
+        summary: `${levelLabel(t, String(a.tier ?? ""), typeof a.label === "string" ? a.label : null)}: ${a.decision === "approved" ? t("signoff.approved") : t("signoff.changes")}`,
         result: by ? t("event.by", { name: by }) : undefined,
         resultTone: a.decision === "approved" ? "ok" : "warn",
       };

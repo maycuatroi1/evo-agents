@@ -9,28 +9,31 @@ import { crewRuntimeFor } from "@/lib/crew/campaign";
 import { guardCampaign } from "@/lib/guard";
 import { hubAs } from "@/lib/hub-as";
 import { allPassed } from "@/lib/review/gates";
+import { redoAnswer, type OpenPin } from "@/lib/review/redo";
 import { sign } from "@/lib/review/signoff";
-import { reviewOf } from "@/lib/review/store";
+import { openPinsOf, reviewOf } from "@/lib/review/store";
+import { reviewView } from "@/lib/review/view";
 import { brandImageAsk } from "@/lib/rules/checker";
-import { displayName, recordDesk, signers, signoffEvents, type DeskStore } from "@/lib/thread/record";
+import { displayName, recordDesk, signoffEvents, type DeskStore } from "@/lib/thread/record";
 
 const Body = z.object({
   decision: z.enum(["approved", "changes_requested"]),
   note: z.string().trim().max(2000).optional(),
 });
 
-// The pre-publish review of a campaign: the seven gates on its live versions and the three-level sign-off. A view reads
-// the kept DLP inspection; only a signature, or a check asked at /review/dlp, sends the text to the hub.
+// The pre-publish review of a campaign: the gates on its live versions and the sign-off along the campaign's chain. A
+// view reads the kept DLP inspection; only a signature, or a check asked at /review/dlp, sends the text to the hub. Who
+// may sign a level is the chain's to say (a least role, or one named person), so the route lets any member through and
+// the sign-off decides.
 export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const guard = await guardCampaign(req, (await ctx.params).id, "viewer");
   if (!guard.ok) return guard.response;
   const review = await reviewOf(db(), guard.campaign, hubAs(guard.session.token));
-  const people = await signers(db(), review.signoff.signed.map((x) => x.actorId), guard.session.login);
-  return NextResponse.json({ ...review, ...people, role: guard.role, gatesPassed: allPassed(review.gates) });
+  return NextResponse.json(await reviewView(db(), review, guard.session.login, guard.role));
 }
 
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
-  const guard = await guardCampaign(req, (await ctx.params).id, "team_lead");
+  const guard = await guardCampaign(req, (await ctx.params).id, "member");
   if (!guard.ok) return guard.response;
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "bad request" }, { status: 400 });
@@ -43,7 +46,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   const signed = sign(review.signoff, { id: me, role: guard.role }, parsed.data.decision, review.headIds, allPassed(review.gates), parsed.data.note, failing);
   if (!signed.ok) return NextResponse.json({ error: signed.error }, { status: signed.status });
   const s = signed.signature;
-  const status = s.decision === "changes_requested" ? "returned" : s.tier === "cmo" ? "approved" : "in_review";
+  const status = s.decision === "changes_requested" ? "returned" : s.final ? "approved" : "in_review";
   try {
     await db().transaction(async (tx) => {
       await tx.insert(reviewHistory).values({
@@ -52,7 +55,9 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
         heads: s.heads,
         versionId: s.heads[0] ?? null,
         tier: s.tier,
+        label: s.label ?? null,
         decision: s.decision,
+        final: s.final ?? false,
         note: s.note ?? null,
         actorId: s.actorId,
       });
@@ -62,25 +67,39 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     if (isUniqueViolation(e)) return NextResponse.json({ error: "someone signed this level first: reload" }, { status: 409 });
     throw e;
   }
-  await threadSigned(guard.campaign, guard.session, { tier: s.tier, decision: s.decision, note: s.note, status, by: await displayName(db(), guard.session.login) });
-  return NextResponse.json({ signature: s, status }, { status: 201 });
+  const by = await displayName(db(), guard.session.login);
+  const pins = s.decision === "changes_requested" ? await openPinsOf(db(), review.heads) : [];
+  const redo = await threadSigned(guard.campaign, guard.session, { tier: s.tier, label: s.label ?? s.tier, decision: s.decision, note: s.note, status, by }, pins);
+  return NextResponse.json({ signature: s, status, redo }, { status: 201 });
 }
 
-/** The signature in the campaign thread; the CMO's approval also answers the crew's final approval when it waits. */
+/** The signature in the campaign thread. The last level's approval also answers the crew's final approval when it
+ * waits; a request for changes at any level answers it with `redo`, the note and the open pins, so the crew does the
+ * work again. Answers the tasks sent back, or null when no crew waited. */
 async function threadSigned(
   campaign: Parameters<typeof crewRuntimeFor>[1],
-  session: { token: string },
-  s: { tier: string; decision: string; note?: string | null; status: string; by: string },
-) {
+  session: { token: string; login: string },
+  s: { tier: string; label: string; decision: string; note?: string | null; status: string; by: string },
+  pins: OpenPin[],
+): Promise<string[] | null> {
   try {
     const { runtime, store } = await crewRuntimeFor(db(), campaign, hubAs(session.token));
     await recordDesk(store as unknown as DeskStore, (cur) => signoffEvents(cur, s));
-    if (s.status !== "approved") return;
-    const pending = (await store.read()).state.interrupts;
-    if (pending.length === 1 && pending[0]!.reason === "approval") {
+    const cur = (await store.read()).state;
+    const pending = cur.interrupts;
+    if (pending.length !== 1 || pending[0]!.reason !== "approval") return null;
+    if (s.status === "approved") {
       await runtime.start({ resume: [{ interruptId: pending[0]!.id, status: "resolved", payload: { approved: true, ...(s.note ? { note: s.note } : {}) } }] });
+      return null;
     }
+    if (s.decision !== "changes_requested" || !s.note) return null;
+    const tasks = cur.order.map((k) => cur.tasks[k]).filter((t) => t !== undefined).map((t) => ({ key: t.key, format: t.format ?? null }));
+    const answer = redoAnswer(tasks, { level: s.label, by: s.by, note: s.note, pins });
+    if (!answer.redo.length) return null;
+    await runtime.start({ resume: [{ interruptId: pending[0]!.id, status: "resolved", payload: answer }], by: session.login });
+    return answer.redo;
   } catch (e) {
     console.warn("the sign-off could not write to the campaign thread:", e instanceof Error ? e.message : e);
+    return null;
   }
 }

@@ -210,7 +210,12 @@ export function foldThread(events: { seq: number; event: AGUIEvent }[], from: Th
 
 export interface SignoffSummary {
   status: "open" | "approved" | "returned";
-  next: "team_lead" | "creative_director" | "cmo" | null;
+  /** The key of the chain level the sign-off waits on. */
+  next: string | null;
+  /** That level's label, as the chain names it. */
+  nextLabel?: string | null;
+  /** The level waited on is the chain's last: its approval approves the campaign. */
+  last?: boolean;
   /** The viewer may sign the next level now. */
   canSign: boolean;
   heads: number;
@@ -220,7 +225,7 @@ export type Waiting =
   | { kind: "gate"; total: number | null; passMark: number; maxScore: number; interruptId: string | null }
   | { kind: "dlp_block"; interruptId: string; message: string; tasks: string[] }
   | { kind: "approval"; interruptId: string; message: string; tasks: string[] }
-  | { kind: "signoff"; next: NonNullable<SignoffSummary["next"]>; canSign: boolean };
+  | { kind: "signoff"; next: NonNullable<SignoffSummary["next"]>; label: string; canSign: boolean };
 
 /**
  * What waits for a person now, most urgent first: the 28/35 gate (a crew interrupt, or an angle not yet at the mark
@@ -246,7 +251,7 @@ export function waitingOf(input: { state: ThreadState | null; angleTotal: number
     out.push({ kind: "approval", interruptId: i.id, message: i.message ?? "", tasks: Object.keys(tasks) });
   }
   const s = input.signoff;
-  if (s && s.status === "open" && s.next && s.heads > 0) out.push({ kind: "signoff", next: s.next, canSign: s.canSign });
+  if (s && s.status === "open" && s.next && s.heads > 0) out.push({ kind: "signoff", next: s.next, label: s.nextLabel ?? s.next, canSign: s.canSign });
   return out;
 }
 

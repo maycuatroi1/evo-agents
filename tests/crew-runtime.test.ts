@@ -3,6 +3,7 @@ import { EventSchema } from "@ag-ui/core/schemas";
 import { beforeEach, describe, expect, it } from "vitest";
 import { eventsOf, type ThreadRecord, type ThreadStore } from "@/lib/agui/store";
 import { GATES, type GateResult } from "@/lib/review/gates";
+import { redoAnswer } from "@/lib/review/redo";
 import { planCampaign, validatePlan, readyTasks, downstream } from "@/lib/crew/plan";
 import { crewOf, profilePatch, syncCrew } from "@/lib/crew/profiles";
 import { CrewPresetSchema } from "@/lib/crew/roles";
@@ -332,6 +333,23 @@ describe("the crew runtime", () => {
     expect(t.mem.state().crew.status).toBe("done");
     expect(t.mem.log.at(-1)).toMatchObject({ type: EventType.RUN_FINISHED, outcome: { type: "success" }, result: { approved: true, note: "ship it" } });
     lifecycle(t.mem.log);
+  });
+
+  it("hands a sign-off's request for changes, its note and its open pins, to the agents redoing the work", async () => {
+    await t.runtime.start();
+    await drain(t);
+    const s = t.mem.state();
+    const tasks = s.order.map((k) => s.tasks[k]!).map((x) => ({ key: x.key, format: x.format ?? null }));
+    const answer = redoAnswer(tasks, { level: "Legal", by: "Lan", note: "Add the rate's source.", pins: [{ format: "kv", version: 2, body: "The logo is too small" }] });
+    expect(answer.redo).toEqual(["visual-kv"]);
+    const before = t.hub.dispatchedTasks().length;
+    await t.runtime.start({ resume: [{ interruptId: s.interrupts[0]!.id, status: "resolved", payload: answer }] });
+    const role = s.tasks["visual-kv"]!.role;
+    expect(t.mem.state().notes).toContainEqual(expect.objectContaining({ to: role, from: "review", text: answer.note }));
+    expect(t.hub.dispatchedTasks().slice(before)).toEqual(["visual-kv"]);
+    const sent = t.hub.calls.filter((c) => c.path.endsWith("/task-runs")).at(-1)!.body as { task: string };
+    expect(sent.task).toContain("Add the rate's source.");
+    expect(sent.task).toContain("- kv v2: The logo is too small");
   });
 
   it("holds production under the 28/35 angle gate until the angle is rescored", async () => {

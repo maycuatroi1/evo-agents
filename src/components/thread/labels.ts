@@ -16,6 +16,8 @@ export const formatLabel = (t: Translate, f: FormatKey | string) => label(t, `fo
 export const sopLabel = (t: Translate, s: SopKey | string) => label(t, `sop.${s}`, s);
 export const criterionLabel = (t: Translate, c: CriterionKey | string) => label(t, `criterion.${c}`, c);
 export const tierLabel = (t: Translate, tier: Tier | string) => label(t, `tier.${tier}`, tier);
+/** A level of a sign-off chain: the catalog's word for the three default levels, else the label the chain gives it. */
+export const levelLabel = (t: Translate, key: string, given?: string | null) => label(t, `tier.${key}`, given || key);
 export const kindLabel = (t: Translate, k: DlpKind | string) => label(t, `dlp.kind.${k}`, k);
 export const gateLabel = (t: Translate, g: string, fallback: string) => label(t, `gate.${g}`, fallback);
 export const crewStatusLabel = (t: Translate, s: string) => label(t, `crew.status.${s}`, s);

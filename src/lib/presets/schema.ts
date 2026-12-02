@@ -2,6 +2,7 @@ import { z } from "zod";
 import { StandardSchema } from "../brain/check";
 import { SOP_KEYS } from "../create/flow";
 import type { CrewPreset } from "../crew/roles";
+import { ReviewConfigPatchSchema, type ReviewConfigPatch } from "../review/config";
 
 const slug = z.string().regex(/^[a-z0-9][a-z0-9-]{0,59}$/);
 
@@ -48,6 +49,11 @@ export const PresetManifestSchema = z.object({
   version: z.string().min(1),
 });
 
+/** review.json: the sign-off chain and the gates every brand space of the preset starts with, and a brand's own. */
+export const PresetReviewSchema = ReviewConfigPatchSchema.extend({
+  brands: z.record(slug, ReviewConfigPatchSchema).optional(),
+});
+
 export type Brand = z.infer<typeof BrandSchema>;
 export type Team = z.infer<typeof TeamSchema>;
 export type PopPrompt = z.infer<typeof PopPromptSchema>;
@@ -62,4 +68,7 @@ export interface Preset {
   costs: Costs | null;
   /** crew.json: the six agents of each brand space's crew; null: the role defaults. */
   crew: CrewPreset | null;
+  /** review.json: the chain and the gates a brand space starts with, by brand slug; a brand with none takes the
+   * defaults (src/lib/review/config.ts). */
+  review: Record<string, ReviewConfigPatch>;
 }

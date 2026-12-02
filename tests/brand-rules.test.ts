@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { checkBrain } from "@/lib/brain/check";
 import { PASS_MARK } from "@/lib/create/flow";
-import { allPassed, GATES, runGates, type GateInput } from "@/lib/review/gates";
+import { allPassed, DEFAULT_GATES, type GateInput, GATES, runGates } from "@/lib/review/gates";
 import { sign, signoffState } from "@/lib/review/signoff";
 import {
   DRY_RUN_SIZE,
@@ -122,10 +122,10 @@ describe("the review names the rule", () => {
     openPins: 0,
   };
 
-  it("fails the banned gate on a block rule and keeps the gates seven", () => {
+  it("fails the banned gate on a block rule and adds no gate of its own", () => {
     const violations = evaluateRules([claims], [version(1, "Lãi suất 0% trọn đời!")]);
     const gates = runGates({ ...ready, brandViolations: violations });
-    expect(gates).toHaveLength(GATES.length);
+    expect(gates).toHaveLength(DEFAULT_GATES.length);
     expect(GATES).toHaveLength(7);
     const banned = gates.find((g) => g.key === "banned")!;
     expect(banned.passed).toBe(false);
@@ -145,6 +145,6 @@ describe("the review names the rule", () => {
     const failing = gates.filter((g) => !g.passed);
     const r = sign(signoffState([], ["v-1"]), { id: "m-1", role: "cmo" }, "approved", ["v-1"], allPassed(gates), null, failing);
     expect(r).toMatchObject({ ok: false, status: 409 });
-    expect(!r.ok && r.error).toBe('the seven gates must pass before an approval: No banned term (rule "Không hứa lãi suất" on the social: "lãi suất 0% trọn đời" x1)');
+    expect(!r.ok && r.error).toBe('the gates must pass before an approval: No banned term (rule "Không hứa lãi suất" on the social: "lãi suất 0% trọn đời" x1)');
   });
 });

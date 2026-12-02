@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/components/create/api";
 import { KnowledgePanel } from "./KnowledgePanel";
+import { SpaceReviewConfig } from "./SpaceReviewConfig";
 import type { SpaceOption } from "./SpacePage";
 import { button, card, field, ghost, SpaceSelect, useSpace } from "./SpaceSelect";
 
@@ -243,6 +244,7 @@ export function BrainAdmin({ spaces }: { spaces: SpaceOption[] }) {
         </aside>
       </div>
       {slug && <KnowledgePanel slug={slug} />}
+      {slug && <SpaceReviewConfig slug={slug} />}
     </div>
   );
 }

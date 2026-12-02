@@ -127,6 +127,13 @@
       "when": 1796231702956,
       "tag": "0017_knowledge_lifecycle",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796233270369,
+      "tag": "0018_review_config",
+      "breakpoints": true
     }
   ]
 }

@@ -312,6 +312,14 @@ export class CrewRuntime {
           const redo = (Array.isArray(pay.redo) ? pay.redo : []).filter((k): k is string => typeof k === "string" && k in s.tasks);
           if (!redo.length) throw new CrewError(400, "name the tasks to do again, or approve");
           for (const k of downstream(Object.values(s.tasks), redo)) reset(s.tasks[k]!);
+          // Why the work came back (a sign-off's request for changes and its open pins) goes to each agent redoing a
+          // task, in the prompt of its next task.
+          if (note?.trim()) {
+            for (const role of new Set(redo.map((k) => s.tasks[k]!.role))) {
+              (s.notes ??= []).push({ id: `note-${p.id}-${role}`, to: role, from: "review", text: note.trim(), at: this.now(), delivered: null });
+            }
+            if (s.notes && s.notes.length > 200) s.notes.splice(0, s.notes.length - 200);
+          }
           s.gates.review = null;
           i.reviewing = false;
         } else {

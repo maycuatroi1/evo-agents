@@ -22,6 +22,8 @@ import type { RouteTarget } from "../lib/connectors/registry";
 import type { AssetOrigin, Provenance, Rights, UnlicensedPolicy } from "../lib/assets/rights";
 import type { TextStatus } from "../lib/docs/extract";
 import type { KnowledgeStatus } from "../lib/knowledge/lifecycle";
+import type { ReviewConfigPatch } from "../lib/review/config";
+import type { GateKey } from "../lib/review/gates";
 import type { Brain } from "../lib/brain/document";
 import type { DriveProvider, DriveScope } from "../lib/drive/model";
 import type { AtLimit, BudgetLevel, Period } from "../lib/budgets/model";
@@ -42,7 +44,6 @@ export const spaceRole = pgEnum("space_role", ["viewer", "member", "team_lead", 
 export const createStep = pgEnum("create_step", ["context", "research", "empathy", "angle", "translate", "execute"]);
 export const assetStatus = pgEnum("asset_status", ["uploading", "ready", "aborted"]);
 export const pinKind = pgEnum("pin_kind", ["frame", "timecode"]);
-export const approvalTier = pgEnum("approval_tier", ["team_lead", "creative_director", "cmo"]);
 export const decision = pgEnum("decision", ["approved", "changes_requested"]);
 
 export const workspaceRole = pgEnum("workspace_role", ["admin", "author", "reader"]);
@@ -85,6 +86,8 @@ export const spaces = pgTable("spaces", {
   unlicensedPolicy: text("unlicensed_policy").$type<UnlicensedPolicy>().notNull().default("warn"),
   /** The rights a file copied from a company drive gets; null: none, someone fills them in the catalog. */
   defaultRights: jsonb("default_rights").$type<Rights | null>(),
+  /** The sign-off chain and the gates of the space's campaigns; null parts take the defaults (review/config.ts). */
+  reviewConfig: jsonb("review_config").$type<ReviewConfigPatch | null>(),
   createdAt: createdAt(),
 });
 
@@ -241,6 +244,8 @@ export const campaigns = pgTable(
     /** The hub's last DLP inspection of the live versions' text, kept with the hash of that text: a view of the review
      * reads it instead of asking the hub again. */
     dlpCheck: jsonb("dlp_check").$type<DlpCheck>(),
+    /** The campaign's own sign-off chain or gates, over its space's; null: the space's. */
+    reviewConfig: jsonb("review_config").$type<ReviewConfigPatch | null>(),
     createdBy: uuid("created_by").notNull().references(() => members.id),
     createdAt: createdAt(),
   },
@@ -372,13 +377,41 @@ export const reviewHistory = pgTable(
     round: integer("round").notNull().default(1),
     heads: jsonb("heads").$type<string[]>().notNull().default([]),
     versionId: uuid("version_id").references(() => deliverableVersions.id, { onDelete: "set null" }),
-    tier: approvalTier("tier").notNull(),
+    /** The key of the chain level signed; the three fixed tiers of before keep their keys in the default chain. */
+    tier: text("tier").notNull(),
+    /** The level's label when it was signed. */
+    label: text("label"),
     decision: decision("decision").notNull(),
+    /** The approval of the chain's last level, which approved the campaign. */
+    final: boolean("final").notNull().default(false),
     note: text("note"),
     actorId: uuid("actor_id").notNull().references(() => members.id),
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex("review_history_campaign_round_tier").on(t.campaignId, t.round, t.tier)],
+);
+
+/** The review agent's score of one judgement gate of a campaign, on the live versions it read, and the person who
+ * confirmed or overruled it. Asking again replaces it. */
+export const gateJudgements = pgTable(
+  "gate_judgements",
+  {
+    id: id(),
+    campaignId: uuid("campaign_id").notNull().references(() => campaigns.id, { onDelete: "cascade" }),
+    gate: text("gate").$type<GateKey>().notNull(),
+    heads: jsonb("heads").$type<string[]>().notNull().default([]),
+    score: integer("score").notNull(),
+    passed: boolean("passed").notNull(),
+    reason: text("reason").notNull(),
+    taskId: text("task_id"),
+    askedBy: uuid("asked_by").references(() => members.id),
+    confirmedBy: uuid("confirmed_by").references(() => members.id),
+    confirmedPassed: boolean("confirmed_passed"),
+    confirmNote: text("confirm_note"),
+    confirmedAt: timestamp("confirmed_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("gate_judgements_campaign_gate").on(t.campaignId, t.gate)],
 );
 
 export const curatorCycles = pgTable(

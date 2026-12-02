@@ -6,7 +6,7 @@ import { api } from "@/components/create/api";
 import { streamWhileVisible } from "@/components/ui/visibleStream";
 import type { View } from "@/components/create/types";
 import { emptyThread, reduceThread, type SignoffSummary, type ThreadView } from "@/lib/thread/timeline";
-import type { Tier } from "@/lib/review/signoff";
+import type { Level } from "@/lib/review/config";
 
 /** The tool calls after which what the desk reads from the tables changed: a saved step, a version, a signature. */
 const DESK_TOOLS = new Set(["step_saved", "angle_options", "angle_choice", "angle_score", "artifact_version", "signoff", "dlp_send"]);
@@ -59,38 +59,55 @@ type Role = "viewer" | "member" | "team_lead" | "creative_director" | "cmo";
 const RANK: Record<Role, number> = { viewer: 0, member: 1, team_lead: 2, creative_director: 3, cmo: 4 };
 export const atLeast = (role: Role, needed: Role) => RANK[role] >= RANK[needed];
 
+export interface GateView {
+  key: string;
+  label: string;
+  passed: boolean;
+  detail: string;
+  kind?: "check" | "judgement";
+  judgement?: { state: "ask" | "confirm" | "done"; score: number | null; agentPassed: boolean | null; reason: string | null };
+}
+
 export interface ReviewView {
   heads: { id: string; format: string; version: number }[];
   headIds: string[];
-  gates: { key: string; label: string; passed: boolean; detail: string }[];
+  gates: GateView[];
   gatesPassed: boolean;
   role: Role;
   names: Record<string, string>;
   me: string | null;
+  /** Whether the viewer may sign the level the sign-off waits on: the server decides, from the chain. */
+  canSign: boolean;
+  /** The chain and the gates of the campaign, and where each came from. */
+  config: { chain: Level[]; gates: string[]; source: { chain: "campaign" | "space" | "default"; gates: "campaign" | "space" | "default" } };
   signoff: {
     status: "open" | "approved" | "returned";
     round: number;
-    next: Tier | null;
-    signed: { tier: Tier; decision: string; note?: string | null; actorId: string }[];
+    next: string | null;
+    chain: Level[];
+    signed: { tier: string; label?: string | null; decision: string; note?: string | null; actorId: string }[];
     reason?: string | null;
   };
 }
+
+/** The level of the chain a key names, or null. */
+export const levelOf = (r: ReviewView, key: string | null) => (key ? (r.signoff.chain.find((l) => l.key === key) ?? null) : null);
 
 /** What the thread's waiting cards need of the sign-off. */
 export function signoffSummary(r: ReviewView | null): SignoffSummary | null {
   if (!r) return null;
   const s = r.signoff;
-  const mine = r.me !== null && s.signed.some((x) => x.actorId === r.me);
+  const level = levelOf(r, s.next);
+  const last = s.chain.length > 0 && s.next === s.chain[s.chain.length - 1]!.key;
   return {
     status: s.status,
     next: s.next,
-    canSign: s.status === "open" && s.next !== null && atLeast(r.role, s.next) && !mine,
+    nextLabel: level?.label ?? s.next,
+    last,
+    canSign: s.status === "open" && s.next !== null && r.canSign,
     heads: r.heads.length,
   };
 }
-
-/** The sign-off levels in order; the server's list lives with the database access rules, out of the browser bundle. */
-export const TIERS: readonly Tier[] = ["team_lead", "creative_director", "cmo"];
 
 /**
  * The campaign as its tables hold it (steps, versions, pins) and its review, read again whenever the thread says
