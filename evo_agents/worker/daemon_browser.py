@@ -15,7 +15,7 @@ import asyncio
 import logging
 from typing import TYPE_CHECKING
 
-from evo_agents.hub import runs
+from evo_agents.hub.runs import core as runs
 from evo_agents.worker.background import spawn
 from evo_agents.worker.browser import install as browser_install
 

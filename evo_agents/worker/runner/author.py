@@ -33,8 +33,9 @@ import asyncio
 import hashlib
 from typing import TYPE_CHECKING
 
-from evo_agents.hub import author, runs, skill_sync, skills
+from evo_agents.hub import author, skill_sync, skills
 from evo_agents.hub.client import HubError
+from evo_agents.hub.runs import core as runs
 from evo_agents.worker import run_kinds
 from evo_agents.worker.runner import access, transitions, verify
 from evo_agents.worker.runner.common import Parked, ReportRefused, RunFailed, cut

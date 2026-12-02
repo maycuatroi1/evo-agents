@@ -7,7 +7,7 @@ from datetime import date
 
 from fastapi import Request
 
-from evo_agents.hub import curator
+from evo_agents.hub.curator import core as curator
 from evo_agents.hub.server.forge.service.protection import need_reader
 from evo_agents.hub.server.probes.models.report import DEFAULT_WEEKS
 from evo_agents.hub.server.probes.service.report import answer_lines, build, unprobed_lines, week_lines

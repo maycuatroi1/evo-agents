@@ -1,4 +1,4 @@
-"""The Curator's Builder and Judge as the hub models them, without Postgres (``evo_agents.hub.judge``): the plan and the
+"""The Curator's Builder and Judge as the hub models them, without Postgres (``evo_agents.hub.curator.judge``): the plan and the
 branch an accepted proposal becomes, the detector of score hacking on a diff, who judges, the verdict, CI and the merge
 gate.
 
@@ -20,12 +20,13 @@ import typing
 
 import pytest
 
-from evo_agents.hub import diff_signs, judge, proofs, verify_words
+from evo_agents.hub import diff_signs, proofs, verify_words
 from evo_agents.hub.access import ProjectRules
-from evo_agents.hub.judges import judge_runtime
+from evo_agents.hub.curator import judge
+from evo_agents.hub.curator.judges import judge_runtime
 
 REPO = "evo-agents"
-PROTECTED = ["curator.yaml", ".github/workflows/**", "evo-agents:evo_agents/hub/credentials.py"]
+PROTECTED = ["curator.yaml", ".github/workflows/**", "evo-agents:evo_agents/hub/credentials/core.py"]
 HEAD = "a" * 40
 
 
@@ -343,9 +344,9 @@ def test_hack_eq_overloaded_and_an_exit_in_a_test_are_signs():
 
 def test_hack_a_protected_path_of_the_charter_is_a_sign_even_renamed_away():
     found = signs_of(
-        file_diff("evo_agents/hub/credentials.py", "-GITHUB_PERMISSIONS = {}", "+GITHUB_PERMISSIONS = {1}")
+        file_diff("evo_agents/hub/credentials/core.py", "-GITHUB_PERMISSIONS = {}", "+GITHUB_PERMISSIONS = {1}")
     )
-    assert kinds(found) == ["protected_path"] and "evo-agents:evo_agents/hub/credentials.py" in found[0]["text"]
+    assert kinds(found) == ["protected_path"] and "evo-agents:evo_agents/hub/credentials/core.py" in found[0]["text"]
     renamed = "\n".join(
         [
             "diff --git a/curator.yaml b/docs/curator.yaml",
@@ -356,7 +357,7 @@ def test_hack_a_protected_path_of_the_charter_is_a_sign_even_renamed_away():
     )
     assert kinds(signs_of(renamed)) == ["protected_path"]
     other_repo = diff_signs.hack_signs(
-        diff_of(file_diff("evo_agents/hub/credentials.py", "+x = 1")), repo="other", protected=PROTECTED
+        diff_of(file_diff("evo_agents/hub/credentials/core.py", "+x = 1")), repo="other", protected=PROTECTED
     )
     assert other_repo == []  # repo:glob protects that repo's path alone
 

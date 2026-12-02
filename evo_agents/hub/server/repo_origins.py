@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub.credentials import normalize_origin
+from evo_agents.hub.credentials.core import normalize_origin
 from evo_agents.hub.tables import core as tables
 
 

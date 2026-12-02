@@ -1,6 +1,6 @@
 """The ledger of what is delivered of an SRS document (plan srs-backlog-loop, criterion a2): the rows of
 ``srs_delivery`` (``evo_agents.hub.tables.areas.delivery``) as functions. The states, sources and the use of the ledger in a
-backlog are in ``evo_agents.hub.srs_backlog``.
+backlog are in ``evo_agents.hub.srs.backlog``.
 
 ``record`` puts a use case of a document in a state, from a source, with its evidence, and says whether anything
 changed; a second call with the same state, source and evidence writes nothing, so a tick or a retry never moves
@@ -17,7 +17,7 @@ from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub.srs_backlog import SOURCES, STATES, ref_key
+from evo_agents.hub.srs.backlog import SOURCES, STATES, ref_key
 from evo_agents.hub.tables import core as tables
 
 

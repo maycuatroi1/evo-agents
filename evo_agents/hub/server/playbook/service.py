@@ -1,4 +1,4 @@
-"""The playbook of the Curator on the hub (``evo_agents.hub.playbook`` holds the model): its entries in
+"""The playbook of the Curator on the hub (``evo_agents.hub.curator.playbook`` holds the model): its entries in
 curator_playbook, and every delta in curator_playbook_deltas, never changed or deleted.
 
 POST /v1/worker/runs/{id}/playbook takes one delta of the agent of a review run the worker holds (404 for any other
@@ -31,11 +31,11 @@ from typing import Literal
 from pydantic import BaseModel, Field, model_validator
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import playbook, review
+from evo_agents.hub.curator import playbook, review
 from evo_agents.hub.server.base.errors import Conflict, NotFound, Unprocessable
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.forge.service.protection import need_reader
-from evo_agents.hub.server.plans import service as plan_service
+from evo_agents.hub.server.plans.service import core as plan_service
 from evo_agents.hub.server.playbook import repository as store
 from evo_agents.hub.server.playbook.models import PlaybookEntry, PlaybookView
 from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
@@ -50,7 +50,7 @@ log = logging.getLogger(__name__)
 
 
 class PlaybookDelta(BaseModel):
-    """One delta of the playbook (``evo_agents.hub.playbook.OPS``)."""
+    """One delta of the playbook (``evo_agents.hub.curator.playbook.OPS``)."""
 
     op: Literal[playbook.OPS]  # pyright: ignore[reportInvalidTypeForm]
     entry_id: int | None = Field(None, ge=1, le=MAX_ID, description="helpful, harmful, retire: the entry")

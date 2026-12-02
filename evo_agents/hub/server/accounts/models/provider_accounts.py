@@ -11,7 +11,7 @@ from fastapi import Path
 from pydantic import BaseModel, Field, SecretStr
 
 from evo_agents.hub.accounts import ACCOUNT_STATES, MAX_PRIORITY, MAX_WEIGHT
-from evo_agents.hub.credentials import MAX_SECRET_BYTES, SECRET_NAME
+from evo_agents.hub.credentials.core import MAX_SECRET_BYTES, SECRET_NAME
 from evo_agents.hub.provider_accounts import API_FORMATS, PROVIDER_ID
 from evo_agents.hub.server.credentials.models.shares import CredentialShare
 from evo_agents.hub.server.errors import ErrorBody

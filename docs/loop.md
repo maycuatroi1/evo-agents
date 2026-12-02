@@ -400,7 +400,7 @@ notice `loop_brief`.
 
 ## The policy's keys
 
-The Loop reads the section `loop` of the project's autonomy policy (`evo_agents/hub/autonomy.py`), which an admin
+The Loop reads the section `loop` of the project's autonomy policy (`evo_agents/hub/autonomy/core.py`), which an admin
 writes as a revision (`evo-agents hub policy`, `docs/merge-queue.md`). A key a revision leaves out reads its default.
 
 | Key | Default | What it sets |

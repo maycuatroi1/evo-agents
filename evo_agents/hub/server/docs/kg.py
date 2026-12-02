@@ -27,7 +27,7 @@ from urllib.parse import quote
 
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub.plugin_calls import CoreContext
+from evo_agents.hub.plugin.calls import CoreContext
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.docs import repository, typed
 from evo_agents.hub.server.docs.models import KgDocument

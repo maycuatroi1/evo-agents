@@ -11,7 +11,7 @@ gives others; PUT keeps the id of the secret, so its weight, priority, pause, co
 needs no token (the name, the day, the projects' writer role, the workers) comes before ``claude setup-token`` runs,
 so a token it makes is not lost to a refusal.
 
-``account oauth-login NAME`` does the same for an account of Claude's OAuth sign-in (``evo_agents.hub.claude_oauth``):
+``account oauth-login NAME`` does the same for an account of Claude's OAuth sign-in (``evo_agents.hub.claude.oauth``):
 the member approves on claude.ai, the command trades the code for an access token, a refresh token and the end of the
 access token, in memory alone, and writes them with PUT /v1/secrets/{name}: the access token as the value, the rest as
 ``oauth``, which the hub seals with it. ``account list`` and ``show`` tell such an account by ``auth``: oauth, where an
@@ -33,8 +33,9 @@ import webbrowser
 from datetime import UTC, datetime
 
 from evo_agents.clikit import Arg, Result, Text, UsageError, Views, returns_object
-from evo_agents.hub import claude_oauth, setup_token
+from evo_agents.hub import setup_token
 from evo_agents.hub.access import has_role
+from evo_agents.hub.claude import oauth as claude_oauth
 from evo_agents.hub.cli.account.views import ACCOUNT_KEYS, account_lines
 from evo_agents.hub.cli.base import EXIT_FAILED, HubCommand, HubContext, when
 from evo_agents.hub.cli.secret.bindings import bound_to, pool_arg, where_text

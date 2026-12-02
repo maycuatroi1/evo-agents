@@ -8,9 +8,9 @@ works. The hub then records the step's progress in the plan. From 0.4.0 a member
 their workers, as a plan run that does every step not done yet and asks the member only the decisions that matter
 (see [Plan runs](#plan-runs)). The worker always calls the hub over HTTPS and never opens a port on the machine.
 
-This page describes version 1 of the worker protocol. `evo_agents/hub/runs.py` holds the model it rests on: the run
+This page describes version 1 of the worker protocol. `evo_agents/hub/runs/core.py` holds the model it rests on: the run
 kinds and states and who may change them, a worker's status, the event kinds, which steps are ready, and the
-decisions and notices of a plan run; `evo_agents/hub/run_prompts.py` builds the prompts a run gives its agent. It needs
+decisions and notices of a plan run; `evo_agents/hub/runs/prompts.py` builds the prompts a run gives its agent. It needs
 only the standard library, so the api and the daemon share it. Schema 0009 holds the tables, and 0010 adds plan runs, decisions and notifications, and `evo_agents/hub/server/workers/` the routes that register and stop workers (pairings, join,
 direct registration, list, drain, undrain, revoke). The package `evo_agents/hub/server/runs` holds the queue: ready
 steps, dispatch, claim, heartbeat, state reports, the list of runs, and the owner's cancel, approve, rerun, takeover
@@ -1236,7 +1236,7 @@ row `curator.close` with the run, and the ledger line `closed` names the Builder
 
 ## Task runs
 
-A task run (kind `task`, `evo_agents.hub.task_runs`) is one turn of an agent type of a plugin on a task the plugin
+A task run (kind `task`, `evo_agents.hub.tasks.runs`) is one turn of an agent type of a plugin on a task the plugin
 handed it through the hub's API (`docs/plugins.md`, Agent types). The hub queues it with no plan (`plan_id` empty), the
 task in `request`, the agent type (`agent_type_id`), the type's profile, dispatched by the member the project named
 for the type (`run_as`), the branch `task/<id>` (the id of the run the dispatch made) and the repos of its project
@@ -2592,7 +2592,7 @@ agent sent no `usage_update` before it stopped still counts as free. Migration 0
 ended so before it.
 
 What a run spent itself is the hub's ledger of its `usage_update` events, kept as they come whatever the run's state
-(`run_spend`, `evo_agents.hub.run_spend`; Run's `spend`): its tokens and cost by agent session and model, so a run
+(`run_spend`, `evo_agents.hub.runs.spend`; Run's `spend`): its tokens and cost by agent session and model, so a run
 that runs, waits or is parked, or ends done because a new run resumes it, shows what it spent so far. A running total
 (Claude Code's cost and `models`, Codex's thread tokens, an ACP agent's cost) counts what earlier runs of the session
 spent too, so the ledger takes the run's share: from where the latest earlier run of the session left it (its `ends`),
@@ -2650,7 +2650,7 @@ neither way has its model chosen by the project's Token strategy:
 Every run, routed or not, reports `model_used`: the model the runtime said it used (the model of Claude Code's init
 message, opencode's `provider/model`), else the one the daemon asked for, else none. The hub keeps it as the run's
 `model_used`, so what runs cost can be read by model. The rules both sides share are in
-`evo_agents/hub/model_router.py`, the daemon's part in `evo_agents/worker/model_router.py`.
+`evo_agents/hub/model/router.py`, the daemon's part in `evo_agents/worker/model_router.py`.
 
 ### Runtimes of plugins
 
@@ -3245,7 +3245,7 @@ The night shift of a project's charter (`docs/curator.md`) queues its runs on th
 worker's owner, headless and with approval `auto`, inside the charter's window or, under its `pacing`, at any hour
 outside its quiet hours while a node of the pool holds no run a member dispatched: the night's review run and history run, judge runs, replay runs, probe runs and
 Builders of the Curator, and plan runs of the plans the charter's `night_plans` lists. Each carries caps the daemon
-enforces (`budget` in the claim, `evo_agents.hub.curator`):
+enforces (`budget` in the claim, `evo_agents.hub.curator.core`):
 
 - `max_usd`, the most the run may cost. Claude Code gets what is left of it once the session the run goes on in has
   cost what the claim's `spent_usd` says, as `max_budget_usd`, so the CLI stops the session there. opencode and Codex
@@ -3788,7 +3788,7 @@ The causes a failed run's report gives (`failure_cause`, `runs.FAILURE_CAUSES`):
 
 Every run of kind step, plan, author or chat that ends `failed` carries a `failure_cause`: the worker's when it sent
 one; otherwise (the agent's own error, an older daemon, a failure the hub ended: a revoked worker, a lost lease on the
-last attempt) the hub reads it from the error the way the Curator's figures do (`evo_agents.hub.review.run_cause`) and
+last attempt) the hub reads it from the error the way the Curator's figures do (`evo_agents.hub.curator.review.run_cause`) and
 writes a `system` event in the run's log saying the cause is a guess (`failure_cause_inferred: true`). A review or judge
 run keeps the cause its worker sent, and the Curator's figures read the rest from the error as before.
 

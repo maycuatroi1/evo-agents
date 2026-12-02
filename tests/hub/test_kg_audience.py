@@ -32,7 +32,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import func, insert, literal, select
 
 from evo_agents.hub.access import ProjectRules
-from evo_agents.hub.config import HubConfig
+from evo_agents.hub.config.core import HubConfig
 from evo_agents.hub.server.app import create_app
 from evo_agents.hub.server.kg.service.audience import person_audience, reader_audience
 from evo_agents.hub.server.security import Principal, RunScope

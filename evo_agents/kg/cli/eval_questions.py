@@ -90,8 +90,8 @@ class KgEvalQuestions(KgCommand):
         return Result(None, Views(jsonl(questions), Stderr(Text(*said))))
 
     def from_sessions(self, ctx: KgContext) -> Result:
-        from evo_agents.hub.memory_places import slug
-        from evo_agents.hub.transcripts import claude_roots
+        from evo_agents.hub.memory.places import slug
+        from evo_agents.hub.sessions.transcripts import claude_roots
         from evo_agents.kg.eval_sessions import session_questions
         from evo_agents.kg.project import ProjectError, resolve_project
 

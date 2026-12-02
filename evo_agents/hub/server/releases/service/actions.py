@@ -1,6 +1,6 @@
 """What the hub reads of GitHub Actions for a release tag, and the one thing it does there, with the workers' App
 (evo-agents-workers): the run of the schedule's workflow for the tag, its jobs and the logs of those that failed, and,
-for a failure of the infrastructure alone, the failed jobs run again (``evo_agents.hub.release_ci`` describes what it
+for a failure of the infrastructure alone, the failed jobs run again (``evo_agents.hub.releases.ci`` describes what it
 makes of them).
 
 Each read takes one token of the App's installation on the repo with actions read (``pulls.SERVER_PERMISSIONS``, use
@@ -24,8 +24,9 @@ from collections.abc import Awaitable, Callable
 from typing import TypeVar
 from urllib.parse import quote, urlsplit
 
-from evo_agents.hub import release_ci, release_runs
-from evo_agents.hub.releases import CONTROL
+from evo_agents.hub.releases import ci as release_ci
+from evo_agents.hub.releases import runs as release_runs
+from evo_agents.hub.releases.core import CONTROL
 from evo_agents.hub.server.forge.client.github_app import GitHubApp, not_installed
 from evo_agents.hub.server.forge.models.github import API_HEADERS, GitHubRefused, GitHubUnavailable
 from evo_agents.hub.server.merge.service import pulls

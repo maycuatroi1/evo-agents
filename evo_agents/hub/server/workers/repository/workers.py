@@ -11,7 +11,8 @@ from sqlalchemy import exc as sa_exc
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import machines, runs
+from evo_agents.hub import machines
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server import update_now
 from evo_agents.hub.server.browser.repository import install as browser_install
 from evo_agents.hub.server.paging import Paging

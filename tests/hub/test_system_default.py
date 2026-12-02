@@ -1,6 +1,6 @@
 """The default system of a project and the ops of a system (plan hub-steward, criterion a11;
 ``evo_agents.hub.server.systems``, ``system_seed``, the key ``ops`` and ``limits.ops_daily_usd`` of
-``evo_agents.hub.system_spec``).
+``evo_agents.hub.system.spec``).
 
 Without a database: a spec from before ``ops`` reads as ops off and is stored as it is; ``ops`` and ``ops_daily_usd``
 are checked in their bounds; ``hub system default`` and ``hub system ops`` call their routes. With a test database: only
@@ -16,8 +16,8 @@ import pytest
 
 pytest.importorskip("sqlalchemy", reason="the hub tables need the hub-server extra, evo-ak[hub-server]")
 
-from evo_agents.hub import system_spec
 from evo_agents.hub.cli import base as cli_base
+from evo_agents.hub.system import spec as system_spec
 from tests.hub import pg
 from tests.hub.test_agent_systems import SPEC, run_cli
 

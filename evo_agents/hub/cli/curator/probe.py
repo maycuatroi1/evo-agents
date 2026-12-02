@@ -1,5 +1,5 @@
 """``evo-agents hub curator probe list|show|add|edit|retire|requeue|report``: the probes of the Curator's proposals and
-changes (``evo_agents.hub.probes``; GET, POST .../curator/probes, PATCH .../curator/probes/{id}, POST
+changes (``evo_agents.hub.curator.probes``; GET, POST .../curator/probes, PATCH .../curator/probes/{id}, POST
 .../curator/probes/{id}/retire, POST .../curator/probes/{id}/requeue and GET .../curator/probe-report).
 
 ``probe list`` lists the probes the caller may read, newest first, by ``--change``, ``--proposal`` and ``--state``,
@@ -36,7 +36,7 @@ from pathlib import Path
 from evo_agents.clikit import Arg, Group, Result, Table, Text, Views, returns_object
 from evo_agents.hub.cli.base import PROJECT, HubCommand, HubContext, ProjectResource
 from evo_agents.hub.client import HubError
-from evo_agents.hub.probes import MAX_TASK_BYTES, STATES
+from evo_agents.hub.curator.probes import MAX_TASK_BYTES, STATES
 
 PROBE_KEYS = (
     "id",

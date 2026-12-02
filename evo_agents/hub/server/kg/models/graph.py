@@ -9,7 +9,7 @@ from typing import Annotated, Literal
 
 from pydantic import UUID4, BaseModel, Field, model_validator
 
-from evo_agents.hub.memory import AGENT_SINK
+from evo_agents.hub.memory.core import AGENT_SINK
 
 MAX_CHECK = 10_000  # hashes in one blobs/check
 MISSING_SHOWN = 100  # missing blobs named in a refused commit

@@ -28,9 +28,10 @@ from pydantic import BaseModel, Field
 from sqlalchemy import exists, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import profiles, runs, triage_rules
+from evo_agents.hub import profiles, triage_rules
 from evo_agents.hub.accounts import account_state
 from evo_agents.hub.chats import chat_link
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.profile_store import Profile, profile_of, profile_select
 from evo_agents.hub.server.runs.models import RunId
 from evo_agents.hub.server.runs.service.controls import controlled_run

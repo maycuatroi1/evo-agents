@@ -1,4 +1,4 @@
-"""Agent types of plugins and the task runs a plugin dispatches, on the hub (``evo_agents.hub.task_runs``,
+"""Agent types of plugins and the task runs a plugin dispatches, on the hub (``evo_agents.hub.tasks.runs``,
 ``evo_agents.hub.server.agents.service.agent_types`` and ``task_dispatch``), as criterion a9 of the plan hub-agent-plugins names it.
 
 A plugin contributes agent types; an admin of a project that enabled the plugin enables one there, which creates its
@@ -21,11 +21,13 @@ if not pg.DSN:
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 
-from evo_agents.hub import autonomy_card, runs, task_runs
+from evo_agents.hub.autonomy import card as autonomy_card
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.app import create_app
 from evo_agents.hub.server.merge.service import draft_pulls
 from evo_agents.hub.server.plugins.service.tokens import issue_token
 from evo_agents.hub.tables import core as tables
+from evo_agents.hub.tasks import runs as task_runs
 from tests.hub import live
 from tests.hub import test_credentials_api as credentials_api
 from tests.hub.account_pool_setup import give_account_pool

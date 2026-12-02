@@ -23,8 +23,10 @@ import pytest
 
 pytest.importorskip("aiohttp", reason="the daemon needs the worker extra, evo-ak[worker]")
 
-from evo_agents.hub import author, release_runs, runs
-from evo_agents.hub.credentials import Lease
+from evo_agents.hub import author
+from evo_agents.hub.credentials.core import Lease
+from evo_agents.hub.releases import runs as release_runs
+from evo_agents.hub.runs import core as runs
 from evo_agents.worker import gitops
 from evo_agents.worker.run import KINDS, ReleaseRun
 from tests.worker.git_http import GitHttp

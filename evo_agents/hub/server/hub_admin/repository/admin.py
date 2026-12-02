@@ -24,7 +24,7 @@ from sqlalchemy.dialects.postgresql import ARRAY, aggregate_order_by, array_agg
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub.runs import OFFLINE_AFTER_SECONDS
+from evo_agents.hub.runs.core import OFFLINE_AFTER_SECONDS
 from evo_agents.hub.server.hub_admin.models.admin import (
     ACTIVE_DAYS,
     AUDIT_HOURS,

@@ -1,6 +1,6 @@
 """The models of the night shift's routes (``evo_agents.hub.server.curator``): the charter an admin writes and shows,
 its revisions, the schedules, the night, and where a project's Curator stands, with the audit actions of the night
-shift and the limits of its lists. ``evo_agents.hub.curator`` holds the rules they check."""
+shift and the limits of its lists. ``evo_agents.hub.curator.core`` holds the rules they check."""
 
 from __future__ import annotations
 
@@ -9,10 +9,12 @@ from typing import Annotated, Literal, get_args
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-from evo_agents.hub import curator, ledger, runs
-from evo_agents.hub.credentials import SECRET_NAME
-from evo_agents.hub.judge import PLANNED_TIERS, PlannableTier
-from evo_agents.hub.plans import PLAN_ID
+from evo_agents.hub.credentials.core import SECRET_NAME
+from evo_agents.hub.curator import core as curator
+from evo_agents.hub.curator import ledger
+from evo_agents.hub.curator.judge import PLANNED_TIERS, PlannableTier
+from evo_agents.hub.plans.core import PLAN_ID
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.base.models import StrictModel
 from evo_agents.hub.server.curator.models.settings import (
     EvolveSettings,

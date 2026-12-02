@@ -16,7 +16,7 @@ import pytest
 
 pytest.importorskip("aiohttp", reason="the daemon needs the worker extra, evo-ak[worker]")
 
-from evo_agents.hub import runs  # noqa: E402
+from evo_agents.hub.runs import core as runs
 from evo_agents.worker.environments import ENGINE_VARIABLE  # noqa: E402
 from tests.worker.test_credentials import env_lease  # noqa: E402
 from tests.worker.test_environments import DECLARATION as ENVIRONMENT  # noqa: E402

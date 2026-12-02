@@ -33,8 +33,8 @@ import re
 from functools import partial
 from typing import TYPE_CHECKING
 
-from evo_agents.hub import runs
 from evo_agents.hub.accounts import MAX_FAILOVERS
+from evo_agents.hub.runs import core as runs
 from evo_agents.worker.adapter import AgentEvent, Outcome
 from evo_agents.worker.runner.common import log
 from evo_agents.worker.runtimes.claude_code import OAUTH_TOKEN, unix_time

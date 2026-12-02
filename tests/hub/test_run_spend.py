@@ -1,11 +1,11 @@
-"""What a run spent, from its usage reports (``evo_agents.hub.run_spend``): each runtime's reports, the run's own share
+"""What a run spent, from its usage reports (``evo_agents.hub.runs.spend``): each runtime's reports, the run's own share
 of a session it went on in, the cost reported and the cost estimated at list prices. No database: the ledger's rows
 and Run's ``spend`` are tests/hub/test_runs.py's."""
 
 import pytest
 
-from evo_agents.hub import run_spend
-from evo_agents.hub.run_spend import Price, goes_on, ledger, price_of, reports_of, summary
+from evo_agents.hub.runs import spend as run_spend
+from evo_agents.hub.runs.spend import Price, goes_on, ledger, price_of, reports_of, summary
 
 
 def claude(tokens: tuple, cost: float | None, **extra) -> dict:

@@ -10,7 +10,7 @@ from typing import BinaryIO
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from evo_agents.hub.blobs import BlobStore, BlobStoreUnavailable
+from evo_agents.hub.blobs.core import BlobStore, BlobStoreUnavailable
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.kg.repository import uploads as repository
 from evo_agents.hub.server.kg.service.uploads import part_sizes

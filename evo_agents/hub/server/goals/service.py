@@ -29,7 +29,7 @@ from evo_agents.hub.server.goals.models import (
 from evo_agents.hub.server.goals.repository import STORE
 from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.security import Principal, holds
-from evo_agents.hub.srs_backlog import BACKLOG_METRIC
+from evo_agents.hub.srs.backlog import BACKLOG_METRIC
 
 log = logging.getLogger(__name__)
 

@@ -11,7 +11,7 @@ answers for the repo.
 
 Transcripts: those of sessions started in the harness root, a directory under it (Claude Code's
 ``.claude/worktrees/<name>``) or another git worktree of the harness, in the Claude Code projects directories given
-(``evo_agents.hub.transcripts.claude_roots`` on this machine): ``<slug>/<session>.jsonl`` and the subagents' under
+(``evo_agents.hub.sessions.transcripts.claude_roots`` on this machine): ``<slug>/<session>.jsonl`` and the subagents' under
 ``<slug>/<session>/subagents/``, their tool calls since ``since``. Repos: those a source of knowledge.yaml reads (its
 ``repo``), other than the harness itself, under their harness.yaml names, so an answer ``repo:path`` names a file as
 the graph does. A worktree of a repo is a ``git worktree list`` entry of its checkout, ``<checkout>/.claude/worktrees/
@@ -626,7 +626,7 @@ def session_questions(
 ) -> SessionQuestions:
     """The questions of ``project``'s sessions with tool calls since ``since`` (seconds of the epoch), read from the
     Claude Code projects directories ``roots``, where ``slug`` names the directory of a path
-    (``evo_agents.hub.memory_places.slug``); ``checkouts`` gives a repo's checkout instead of harness.yaml."""
+    (``evo_agents.hub.memory.places.slug``); ``checkouts`` gives a repo's checkout instead of harness.yaml."""
     sources = source_repos(project, checkouts)
     repos = repo_map({name: checkout for name, (checkout, _) in sources.items()})
     known = {name: tracked_files(checkout, refs) for name, (checkout, refs) in sources.items()}

@@ -21,11 +21,11 @@ import pytest
 
 from evo_agents import filelock
 from evo_agents.hub import client as hub_client
-from evo_agents.hub import memory as hub_memory
 from evo_agents.hub.client import Hub, HubError
 from evo_agents.hub.hooks import _memory_place
-from evo_agents.hub.memory import MemorySync
-from evo_agents.hub.memory_files import (
+from evo_agents.hub.memory import core as hub_memory
+from evo_agents.hub.memory.core import MemorySync
+from evo_agents.hub.memory.files import (
     INDEX,
     MAX_BODY,
     add_pointers,
@@ -35,7 +35,7 @@ from evo_agents.hub.memory_files import (
     name_problem,
     pointer_line,
 )
-from evo_agents.hub.memory_places import HARNESS, SLUG, Place, Places, personal_location, personal_slug, slug
+from evo_agents.hub.memory.places import HARNESS, SLUG, Place, Places, personal_location, personal_slug, slug
 from tests.hub import live, pg
 from tests.hub.contract_keys import assert_json_keys
 

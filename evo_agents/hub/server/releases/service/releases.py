@@ -9,8 +9,9 @@ import logging
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import chats, releases
-from evo_agents.hub.credentials import github_repo
+from evo_agents.hub import chats
+from evo_agents.hub.credentials.core import github_repo
+from evo_agents.hub.releases import core as releases
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.project_registry.service.access import project_access

@@ -625,7 +625,7 @@ run_tool_stats = Table(
     PrimaryKeyConstraint("run_id", "tool_name", name="run_tool_stats_pkey"),
 )
 
-# What each run spent, by agent session and model, from its usage reports (evo_agents.hub.run_spend, 0210)
+# What each run spent, by agent session and model, from its usage reports (evo_agents.hub.runs.spend, 0210)
 
 run_spend = Table(
     "run_spend",

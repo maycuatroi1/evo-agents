@@ -6,7 +6,7 @@
 the first time), the approver (login and id), and the codes of the items the version added, changed (their text,
 fields or place) and dropped since that one, by kind; every coded item is added the first time. Plugins granted
 ``srs:read`` get it, and the plugin srs itself ungranted (``plugin_events.OWN``), at least once; the hub keeps it in
-hub_events, where the Loop reads it by cursor (``evo_agents.hub.plugin_events``).
+hub_events, where the Loop reads it by cursor (``evo_agents.hub.plugin.events``).
 
 ``handlers.on_version_approved`` is the plugin's events contribution ``approvals``: it calls ``auto_tasks.approved`` with the
 event's payload when the hub delivers it, in a transaction of its own, so the tasks of an approved version (frame
@@ -39,7 +39,8 @@ from dataclasses import dataclass
 
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import feature_rule, hub_events, plugin_events
+from evo_agents.hub import feature_rule, hub_events
+from evo_agents.hub.plugin import events as plugin_events
 from evo_agents.hub.server.security import Principal
 from evo_agents.hub.server.srs.models.diff import diff
 from evo_agents.hub.server.srs.models.doc import Document, Item

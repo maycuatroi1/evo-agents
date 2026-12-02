@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from sqlalchemy import func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub.plugin_calls import enabled_in
+from evo_agents.hub.plugin.calls import enabled_in
 from evo_agents.hub.server.srs import BA
 from evo_agents.hub.server.srs.repository.findings import OPEN
 from evo_agents.hub.server.srs.repository.store import PLUGIN

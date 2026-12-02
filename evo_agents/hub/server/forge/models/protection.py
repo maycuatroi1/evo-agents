@@ -9,7 +9,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from evo_agents.hub import judge
+from evo_agents.hub.curator import judge
 
 PROTECTION = "curator.protection"  # a repo's ruleset was checked: "<project> repo=<name> protected=<bool>"
 PROTECTION_DAYS = 2  # a ruleset check older than this no longer lets a Builder run

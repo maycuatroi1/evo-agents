@@ -9,12 +9,12 @@ and each subagent's (``subagents/...``): who uploaded it first, from which machi
 how far into the file on the machine the hub holds it (``source_bytes``, ``lines``), its parts and their bytes, the
 chain of their hashes, and ``deleted_at`` once its content was deleted. transcript_parts holds the parts in order,
 each the blob of kind transcript that holds its lines (``evo_agents.hub.server.runs.routes.transcripts``). session_facets (0054)
-holds the deterministic facet of each session and of each run that ended (``evo_agents.hub.facet_job``), and since 0059
-the facet a cheap model wrote of it (``llm``, ``evo_agents.hub.history``). history_runs (0059) holds one row per
+holds the deterministic facet of each session and of each run that ended (``evo_agents.hub.sessions.facets.job``), and since 0059
+the facet a cheap model wrote of it (``llm``, ``evo_agents.hub.curator.history``). history_runs (0059) holds one row per
 history run of the night shift, and facet_clusters (0059) the groups of a project's facets
 (``evo_agents.hub.server.history``). history_lines (0060) holds the words of the transcripts and run logs, one row per
 entry of a line, for search, and history_indexed (0060) how far each transcript and run is in it
-(``evo_agents.hub.history_index``).
+(``evo_agents.hub.sessions.index``).
 """
 
 from __future__ import annotations

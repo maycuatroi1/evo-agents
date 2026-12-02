@@ -28,11 +28,13 @@ from datetime import UTC, datetime, timedelta
 
 from aiohttp import WSMsgType, web
 
-from evo_agents.hub import credential_requests, run_prompts, runs
-from evo_agents.hub.history import HISTORY_KEY_HEADER
-from evo_agents.hub.judge import JUDGE_KEY_HEADER
-from evo_agents.hub.probes import PROBE_KEY_HEADER
-from evo_agents.hub.replay import REPLAY_KEY_HEADER
+from evo_agents.hub.credentials import requests as credential_requests
+from evo_agents.hub.curator.history import HISTORY_KEY_HEADER
+from evo_agents.hub.curator.judge import JUDGE_KEY_HEADER
+from evo_agents.hub.curator.probes import PROBE_KEY_HEADER
+from evo_agents.hub.curator.replay import REPLAY_KEY_HEADER
+from evo_agents.hub.runs import core as runs
+from evo_agents.hub.runs import prompts as run_prompts
 
 TOKEN = "evw_" + "f" * 43
 

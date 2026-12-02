@@ -11,7 +11,7 @@ from evo_agents.clikit import Result, Text
 from evo_agents.hub.cli.base import PROJECT, HubCommand, HubContext, when
 from evo_agents.hub.cli.curator.charter import period_of
 from evo_agents.hub.cli.curator.resources import STATUS, NightShift
-from evo_agents.hub.curator import money, zone_of
+from evo_agents.hub.curator.core import money, zone_of
 
 
 def _where(charter: dict, inside: bool) -> str:

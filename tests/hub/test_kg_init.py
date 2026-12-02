@@ -144,9 +144,9 @@ if pg.DSN:
 
     from sqlalchemy import func, select, update
 
-    from evo_agents.hub import runs
     from evo_agents.hub.kg.runs import init_db as kg_init_db
     from evo_agents.hub.kg.store import settings as kg_settings
+    from evo_agents.hub.runs import core as runs
     from evo_agents.hub.server.collect import review_prompt
     from evo_agents.hub.server.kg.service import passes as kg_passes
     from evo_agents.hub.tables import core as tables

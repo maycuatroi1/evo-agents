@@ -12,7 +12,7 @@ from datetime import UTC, datetime
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub.blobs import BLOB_PREFIX, GET_TTL, BlobStore, BlobStoreUnavailable, blob_key
+from evo_agents.hub.blobs.core import BLOB_PREFIX, GET_TTL, BlobStore, BlobStoreUnavailable, blob_key
 from evo_agents.hub.server.audit import record
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.blob_store.models.uploads import GLOBAL

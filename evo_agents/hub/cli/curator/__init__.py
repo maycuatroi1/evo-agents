@@ -1,4 +1,4 @@
-"""``evo-agents hub curator``: the night shift of a project, as its charter sets it (``evo_agents.hub.curator``).
+"""``evo-agents hub curator``: the night shift of a project, as its charter sets it (``evo_agents.hub.curator.core``).
 
 ``curator charter show`` prints the charter at its newest revision, or ``--revision N`` (GET
 /v1/projects/{p}/curator/charter); ``--json`` prints it whole, with ``planned_tiers``, ``auto_merge``,

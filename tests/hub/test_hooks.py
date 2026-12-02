@@ -30,12 +30,12 @@ from evo_agents.cli import main
 from evo_agents.harness import plan_digest, validate_harness
 from evo_agents.hub import client as hub_client
 from evo_agents.hub import hooks
-from evo_agents.hub import memory as hub_memory
 from evo_agents.hub.local import sync as local_sync
-from evo_agents.hub.mcp_tools import TOOLS
-from evo_agents.hub.memory import MemorySync
-from evo_agents.hub.memory_files import INDEX, MAX_BODY
-from evo_agents.hub.memory_places import slug
+from evo_agents.hub.mcp.tools import TOOLS
+from evo_agents.hub.memory import core as hub_memory
+from evo_agents.hub.memory.core import MemorySync
+from evo_agents.hub.memory.files import INDEX, MAX_BODY
+from evo_agents.hub.memory.places import slug
 from evo_agents.hub.mirror import export, read_plan, render
 from evo_agents.schema import errors
 from tests.hub import live, pg

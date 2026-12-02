@@ -77,12 +77,13 @@ from collections.abc import Mapping
 from datetime import UTC, datetime
 from pathlib import Path
 
-from evo_agents.hub import digest, hooks
+from evo_agents.hub import hooks
 from evo_agents.hub.client import Hub, HubError, hub_dir, load_credentials, transient
 from evo_agents.hub.local import outputs as local_outputs
 from evo_agents.hub.local import usage as local_usage
 from evo_agents.hub.local.delivery import MAX_ASKS, Delivery, Late
 from evo_agents.hub.local.store import Store, cut, directory, locked, read_record
+from evo_agents.hub.sessions import digest
 
 DISABLE_VARIABLE = "EVO_HUB_LOCAL_SYNC"
 SESSION_VARIABLE = "CLAUDE_CODE_SESSION_ID"  # set by Claude Code in the environment of its tools
@@ -526,7 +527,7 @@ def _transcript_of(rec: dict, sid: str) -> Path | None:
     given = _absolute(rec.get("transcript"))
     if given:
         return Path(given)
-    from evo_agents.hub.transcripts import claude_roots
+    from evo_agents.hub.sessions.transcripts import claude_roots
 
     with contextlib.suppress(OSError):
         for root in claude_roots():

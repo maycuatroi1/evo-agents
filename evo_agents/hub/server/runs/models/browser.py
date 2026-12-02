@@ -12,8 +12,8 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 
-from evo_agents.hub.credentials import MAX_SECRET_NAME_CHARS, SECRET_NAME
-from evo_agents.hub.runs import BROWSER_INSTALL, MAX_BROWSER_INSTALL_ERROR, MAX_BROWSERS
+from evo_agents.hub.credentials.core import MAX_SECRET_NAME_CHARS, SECRET_NAME
+from evo_agents.hub.runs.core import BROWSER_INSTALL, MAX_BROWSER_INSTALL_ERROR, MAX_BROWSERS
 
 CHROMIUM_VERSION = r"^[0-9]{1,4}(\.[0-9]{1,6}){0,3}$"
 DISPLAYS = ("headless", "screen")

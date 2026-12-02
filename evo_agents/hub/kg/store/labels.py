@@ -1,7 +1,7 @@
 """The labels of the knowledge graph's searches on the hub: each kg_search a session or a run made, as its facet read
-it (``evo_agents.hub.facets.QueryLabel``), in kg_query_labels (schema 0178).
+it (``evo_agents.hub.sessions.facets.core.QueryLabel``), in kg_query_labels (schema 0178).
 
-``replace`` writes the labels of one facet in the transaction that writes the facet (``evo_agents.hub.facet_job``),
+``replace`` writes the labels of one facet in the transaction that writes the facet (``evo_agents.hub.sessions.facets.job``),
 in place of those the facet made before, so a facet made again leaves one row per search. Each row carries the
 sensitivity label of its session (the label its transcripts came with), or of its run (the label of the run's plan,
 else the project's default label); the readers (``evo_agents.hub.server.kg.repository.labels``) show a row only through a sink
@@ -22,7 +22,9 @@ from sqlalchemy import and_, delete, insert, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import config, facets, signals
+from evo_agents.hub import signals
+from evo_agents.hub.config import core as config
+from evo_agents.hub.sessions.facets import core as facets
 from evo_agents.hub.tables import core as tables
 
 log = logging.getLogger(__name__)

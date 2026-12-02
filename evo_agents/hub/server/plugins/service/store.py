@@ -31,8 +31,8 @@ from sqlalchemy import Text, any_, literal, select
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub.blobs import BLOB_PREFIX, BlobStore, BlobStoreUnavailable, blob_key
-from evo_agents.hub.config import HubConfig
+from evo_agents.hub.blobs.core import BLOB_PREFIX, BlobStore, BlobStoreUnavailable, blob_key
+from evo_agents.hub.config.core import HubConfig
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.plugins.models.store import (
     FROM_IMAGE,

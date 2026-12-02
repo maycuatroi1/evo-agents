@@ -1,6 +1,6 @@
 """The live view of a run's browser (plan agent-browser, criterion a5): two websockets the api joins in its own memory,
 the viewer's and the worker's, as it joins the two ends of a web terminal (``evo_agents.hub.server.runs.routes.terminal``).
-``evo_agents.hub.browser_view`` is the wire format; ``docs/workers.md`` the protocol.
+``evo_agents.hub.browser.view`` is the wire format; ``docs/workers.md`` the protocol.
 
 ``Authenticate`` lets these two through (``security.SELF_CHECKED_WEBSOCKETS``) and each checks its own credential,
 after accepting the socket, so the client sees the close code.

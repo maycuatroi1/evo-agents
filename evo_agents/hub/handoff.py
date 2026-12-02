@@ -19,7 +19,7 @@ whole, so a Decision line is never cut, and the note at the end names what was l
 limit (the goal, the rest of an evidence) ends with CUT_MARK, which says how much was left out.
 
 The same plan at the same revision, for the same step and budget, gives the same text, byte for byte. Standard
-library only, besides ``evo_agents.hub.plans``: the server, the client and the worker may all import it.
+library only, besides ``evo_agents.hub.plans.core``: the server, the client and the worker may all import it.
 """
 
 from __future__ import annotations
@@ -28,7 +28,7 @@ import json
 import re
 from dataclasses import dataclass, field
 
-from evo_agents.hub.plans import step_index, step_key
+from evo_agents.hub.plans.core import step_index, step_key
 from evo_agents.kg.budget import BYTES_PER_TOKEN as BYTES_PER_TOKEN  # the runner reads it here
 from evo_agents.kg.budget import Budget
 

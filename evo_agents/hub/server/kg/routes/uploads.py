@@ -2,7 +2,7 @@
 --project P [--source NAME] [--label L]`` sends a .zip, .tar, .tar.gz or .tgz of up to EVO_HUB_KG_UPLOAD_MAX_BYTES.
 
 The bytes never pass through the API: they go to the blob store as an S3 multipart upload under ``kg-archives/``
-(``evo_agents.hub.blobs``), one presigned URL per part of PART_SIZE, below the 100 MB a proxy such as Cloudflare lets
+(``evo_agents.hub.blobs.core``), one presigned URL per part of PART_SIZE, below the 100 MB a proxy such as Cloudflare lets
 through. The routes, under /v1/kg/{project}/uploads:
 
 - POST: start an upload, or resume the one in flight for the same archive (project, sender, SHA-256, source). With

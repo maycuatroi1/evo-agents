@@ -7,7 +7,8 @@ from __future__ import annotations
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import profiles, runs
+from evo_agents.hub import profiles
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.plan_run_choice.models import (
     DEFAULT_TIMEOUT_H,

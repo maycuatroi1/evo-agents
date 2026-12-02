@@ -30,8 +30,8 @@ from dataclasses import dataclass
 from fastapi import HTTPException, Request
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub.blobs import BlobStore
-from evo_agents.hub.config import HubConfig
+from evo_agents.hub.blobs.core import BlobStore
+from evo_agents.hub.config.core import HubConfig
 from evo_agents.hub.market_refresh import GitHubMarket, MarketUnavailable
 from evo_agents.hub.self_managed import ProjectScope
 from evo_agents.hub.server import audit

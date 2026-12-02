@@ -27,9 +27,9 @@ from datetime import timedelta
 from fastapi import HTTPException, Request
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import plugin_calls
-from evo_agents.hub.plugin_records import Reach
+from evo_agents.hub.plugin import calls as plugin_calls
 from evo_agents.hub.server.chats.service.prompts import run_clearers
+from evo_agents.hub.server.plugin_api.repository.records import Reach
 from evo_agents.hub.server.plugins.models.delegation import (
     AGENT_SINK,
     CHAT_RUN,

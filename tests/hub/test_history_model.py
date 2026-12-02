@@ -1,5 +1,5 @@
-"""The model of the night's history run (``evo_agents.hub.history``) and the excerpts its model reads
-(``evo_agents.hub.excerpts``), without Postgres.
+"""The model of the night's history run (``evo_agents.hub.curator.history``) and the excerpts its model reads
+(``evo_agents.hub.sessions.excerpts``), without Postgres.
 
 Step 4 of plan history-driven-curator, criterion a3 (its part with a model): the cap of the charter and its default
 below the night's budget, the cheapest model of the reviewer's runtime, a facet's fields within their bounds and the 14
@@ -13,7 +13,8 @@ import json
 
 import pytest
 
-from evo_agents.hub import excerpts, history
+from evo_agents.hub.curator import history
+from evo_agents.hub.sessions import excerpts
 from tests.hub.test_digest import codex_rollout, said, session_lines
 
 FACET = {

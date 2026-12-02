@@ -8,7 +8,7 @@ anything runs: a hub never writes to a schema it cannot read.
 
 After the hub's chain, still under the lock, the chain of each installed core plugin that carries tables of its
 own runs, by plugin id, in a transaction of its own and with a version table of its own (``alembic_version_<id>``;
-``evo_agents.hub.plugin_schema``). A plugin whose chain does not load, does not apply or was written further by a newer
+``evo_agents.hub.plugin.schema``). A plugin whose chain does not load, does not apply or was written further by a newer
 release of the plugin is logged and left as it was: the hub's chain and the other plugins' still run.
 
 Alembic is driven from code against the scripts shipped in ``evo_agents/hub/migrations``; there is no
@@ -34,8 +34,8 @@ from sqlalchemy.exc import OperationalError
 from sqlalchemy.pool import NullPool
 
 from evo_agents import __version__
-from evo_agents.hub import plugin_schema
-from evo_agents.hub.plugin_schema import PluginChain, PluginSchemaError
+from evo_agents.hub.plugin import schema as plugin_schema
+from evo_agents.hub.plugin.schema import PluginChain, PluginSchemaError
 
 log = logging.getLogger(__name__)
 

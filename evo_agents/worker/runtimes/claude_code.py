@@ -112,7 +112,7 @@ here.
   launcher whatever leases it, and ``login_refusal`` refuses to start it on a machine where Claude Code has no
   subscription login for it (``subscription_login``: CLAUDE_CODE_OAUTH_TOKEN in the run's environment, the
   credentials file of Claude Code's configuration directory, or on macOS its keychain item).
-- A run the night shift queued has a budget (``evo_agents.hub.curator``): ``max_budget_usd`` is what is left of its
+- A run the night shift queued has a budget (``evo_agents.hub.curator.core``): ``max_budget_usd`` is what is left of its
   ``max_usd`` once the session it goes on in has cost ``context.spent_usd`` (the CLI counts only the spend of its own
   process against it, while its ``total_cost_usd`` goes on from the total the session's transcript saved), and
   ``max_turns`` its ``max_turns``. A ``result`` of ``error_max_budget_usd`` or ``error_max_turns`` ends the run with
@@ -177,7 +177,9 @@ import uuid
 from collections.abc import Callable, Mapping
 from pathlib import Path
 
-from evo_agents.hub import author, curator, runs
+from evo_agents.hub import author
+from evo_agents.hub.curator import core as curator
+from evo_agents.hub.runs import core as runs
 from evo_agents.worker import packs, run_kinds
 from evo_agents.worker import platform as platforms
 from evo_agents.worker.adapter import (

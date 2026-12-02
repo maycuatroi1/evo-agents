@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from fastapi import HTTPException
 
-from evo_agents.hub.plugin_calls import core_registry
+from evo_agents.hub.plugin.calls import core_registry
 from evo_agents.hub.server.notifications.models import (
     RESERVED_KEYS,
     ChannelLink,

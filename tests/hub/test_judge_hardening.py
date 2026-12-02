@@ -25,7 +25,7 @@ if not pg.DSN:
 
 from sqlalchemy import select
 
-from evo_agents.hub import judge
+from evo_agents.hub.curator import judge
 from evo_agents.hub.tables import core as tables
 from tests.hub.live import sql
 from tests.hub.test_credentials_api import MINE, app_key, leased  # noqa: F401 (app_key is a fixture)
@@ -104,13 +104,13 @@ def test_merge_a_docs_proposal_whose_pull_request_changes_code_is_tier_1_and_sta
     assert proposal["tier"] == 0
     files = [
         {"filename": "docs/wait.md", "status": "added", "patch": "@@ -0,0 +1 @@\n+# Wait\n"},
-        {"filename": "evo_agents/hub/runs.py", "status": "modified", "patch": "@@ -1 +1 @@\n-A = 1\n+A = 2\n"},
+        {"filename": "evo_agents/hub/runs/core.py", "status": "modified", "patch": "@@ -1 +1 @@\n-A = 1\n+A = 2\n"},
     ]
     builder(world, files)
     assert moved_on(world) == {"opened": 1}
     assert one_change(world)["tier"] == 1
     found = proposal_of(world, proposal["id"])
-    assert found["tier"] == 1 and "evo-agents:evo_agents/hub/runs.py is code" in " ".join(found["tier_reasons"])
+    assert found["tier"] == 1 and "evo-agents:evo_agents/hub/runs/core.py is code" in " ".join(found["tier_reasons"])
     assert found["tier_reasons"][-1] == "the files the change really touches give it tier 1, not 0"
     judged(world)
     world.github.ci(HEAD, runs=GREEN, statuses=SUCCESS)

@@ -22,8 +22,9 @@ from evo_agents.core_plugins.builder.kinds import (
     layer_problems,
     refuse,
 )
-from evo_agents.hub import autonomy, branding, features
-from evo_agents.hub.plugin_calls import enabled_in
+from evo_agents.hub import branding, features
+from evo_agents.hub.autonomy import core as autonomy
+from evo_agents.hub.plugin.calls import enabled_in
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.agents.models.packs import AgentPackPin
 from evo_agents.hub.server.agents.models.profiles import AgentEdit

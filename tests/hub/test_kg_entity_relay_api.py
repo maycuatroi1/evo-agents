@@ -13,7 +13,7 @@ if not pg.DSN:
 
 from sqlalchemy import func, insert, select
 
-from evo_agents.hub.blobs import blob_key
+from evo_agents.hub.blobs.core import blob_key
 from evo_agents.hub.kg.build import entity_relay as relay
 from evo_agents.hub.server import security
 from evo_agents.hub.server.security import RUN, Principal

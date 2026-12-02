@@ -23,7 +23,8 @@ if not pg.DSN:
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
-from evo_agents.hub import blob_gc, outputs
+from evo_agents.hub import outputs
+from evo_agents.hub.blobs import gc as blob_gc
 from evo_agents.hub.server.app import create_app
 from evo_agents.hub.server.docs import images
 from evo_agents.hub.tables import core as tables

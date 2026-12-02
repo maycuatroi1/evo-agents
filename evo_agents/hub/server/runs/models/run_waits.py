@@ -8,7 +8,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field, model_validator
 
-from evo_agents.hub import hub_events, runs
+from evo_agents.hub import hub_events
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server import workflow_waits
 from evo_agents.hub.server.decisions.models import DecisionAsk
 from evo_agents.hub.server.runs.models import LINE

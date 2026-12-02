@@ -25,7 +25,7 @@ from evo_agents.clikit import Arg, Result, Text, returns_object
 from evo_agents.hub.cli.base import PROJECT, HubCommand, HubContext, ProjectResource
 from evo_agents.hub.cli.curator.resources import PROPOSAL_KEYS
 from evo_agents.hub.client import Hub, HubError
-from evo_agents.hub.review import LENSES, MAX_BODY_BYTES, SEVERITIES
+from evo_agents.hub.curator.review import LENSES, MAX_BODY_BYTES, SEVERITIES
 from evo_agents.hub.tiers import CHANGE_KINDS, split_target
 
 FINDING_KEYS = ("id", "project", "run_id", "lens", "severity", "title", "body", "evidence", "created_at", "fix_of")

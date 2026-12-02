@@ -20,7 +20,7 @@ import pytest
 
 pytest.importorskip("aiohttp", reason="the daemon needs the worker extra, evo-ak[worker]")
 
-from evo_agents.hub import runs
+from evo_agents.hub.runs import core as runs
 from evo_agents.worker.cli.register import MAX_SLOTS, _slots
 from evo_agents.worker.daemon_state import settings_of
 from tests.worker.fake_hub import FakeHub

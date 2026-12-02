@@ -1,4 +1,4 @@
-"""Regenerate evo_agents/hub/model_catalog.json from a tag of OmniRoute (MIT, github.com/cheaper-inference/OmniRoute).
+"""Regenerate evo_agents/hub/model/catalog.json from a tag of OmniRoute (MIT, github.com/cheaper-inference/OmniRoute).
 
     python scripts/generate_model_catalog.py v3.8.52
     python scripts/generate_model_catalog.py v3.8.52 --source /path/to/omniroute-checkout   # a checkout already there
@@ -9,7 +9,7 @@ scratch directory (esbuild and zod, the one package the bundle imports, are the 
 with node. The bundle prints one JSON row per provider; ``build`` below, a pure function, turns the rows into the
 catalog, so the filtering is tested without Node. Needs git, node and npm on the PATH.
 
-The version of the gateway image step 3 pins is evo_agents.hub.model_catalog.GATEWAY_VERSION; a test fails when the
+The version of the gateway image step 3 pins is evo_agents.hub.model.catalog.GATEWAY_VERSION; a test fails when the
 catalog is of another version, so an upgrade is one change: this script on the new tag, and that constant. The logos
 of the providers follow the catalog: map its new ids in scripts/generate_provider_logos.py and run that script too (a
 test fails on a provider it does not map).

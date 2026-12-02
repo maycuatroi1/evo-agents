@@ -1,4 +1,4 @@
-"""How the hub lands a release run that is done (``evo_agents.hub.release_runs``): the pull request of its branch
+"""How the hub lands a release run that is done (``evo_agents.hub.releases.runs``): the pull request of its branch
 release/<version> into the repo's default branch, merged with a merge commit, and the tag ``<prefix><version>`` made
 on that merge commit, all with the hub's own GitHub App (evo-agents-workers). A run's agent and its worker never push
 the default branch or a tag (``gitops.check_push``, kind release); the hub is the only one that merges and tags, so
@@ -39,8 +39,12 @@ from collections import Counter
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import diff_signs, guard, release_ci, release_runs, releases
-from evo_agents.hub.credentials import github_repo
+from evo_agents.hub import diff_signs
+from evo_agents.hub.credentials.core import github_repo
+from evo_agents.hub.guard import core as guard
+from evo_agents.hub.releases import ci as release_ci
+from evo_agents.hub.releases import core as releases
+from evo_agents.hub.releases import runs as release_runs
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.autonomy.service import gates as autonomy_gates
 from evo_agents.hub.server.forge.client.github_app import GitHubApp

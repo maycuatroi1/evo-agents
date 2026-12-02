@@ -13,9 +13,14 @@ from datetime import UTC, datetime
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import author, autonomy_card, curator, model_router, proofs, run_prompts, runs
-from evo_agents.hub.blobs import MAX_GET_TTL
-from evo_agents.hub.plans import PlanProblem, step_index
+from evo_agents.hub import author, proofs
+from evo_agents.hub.autonomy import card as autonomy_card
+from evo_agents.hub.blobs.core import MAX_GET_TTL
+from evo_agents.hub.curator import core as curator
+from evo_agents.hub.model import router as model_router
+from evo_agents.hub.plans.core import PlanProblem, step_index
+from evo_agents.hub.runs import core as runs
+from evo_agents.hub.runs import prompts as run_prompts
 from evo_agents.hub.server import principals, token_strategy
 from evo_agents.hub.server.accounts.repository import pool_runs as pool_accounts
 from evo_agents.hub.server.agents.service.packs import tickets
@@ -242,7 +247,7 @@ async def _own_prompt(conn: AsyncConnection, view: Run, features: tuple[str, ...
 
         return await merge_prompt(conn, view) or await judge_prompt(conn, view)
     if view.kind == "history":
-        from evo_agents.hub.history import RUN_PROMPT
+        from evo_agents.hub.curator.history import RUN_PROMPT
 
         return RUN_PROMPT
     if view.kind == "probe":

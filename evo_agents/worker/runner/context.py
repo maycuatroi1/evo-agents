@@ -23,7 +23,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from evo_agents.hub import curator
+from evo_agents.hub.curator import core as curator
 from evo_agents.worker import credentials, run_kinds, verify_jobs
 from evo_agents.worker.adapter import AgentEvent, Outcome
 from evo_agents.worker.credentials import RunCredentials

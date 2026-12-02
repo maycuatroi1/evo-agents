@@ -11,7 +11,7 @@ from evo_agents.hub.server.base.errors import NotFound
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.forge.service.protection import need_reader
 from evo_agents.hub.server.memories.service.audience import Reader, label_reaches
-from evo_agents.hub.server.plans import service as plan_service
+from evo_agents.hub.server.plans.service import core as plan_service
 from evo_agents.hub.server.probes.models.probe import Probe, ProbeIn, ProbeList, view
 from evo_agents.hub.server.probes.repository import probes as repository
 from evo_agents.hub.server.project_registry.models.projects import ProjectAccess

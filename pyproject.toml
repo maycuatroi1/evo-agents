@@ -99,7 +99,7 @@ evo-agents = "evo_agents.cli:main"
 
 # The core plugins evo-ak ships (evo_agents.core_plugins), which the hub's image therefore has. telegram, chats, crm,
 # pm and marketing are evo-agents-core-plugins', which deploy/hub/core-plugins.txt pins into the image. canvas, srs and
-# tasks are features of the hub, not plugins: the hub registers them itself (evo_agents.hub.plugin_calls.BUILTIN).
+# tasks are features of the hub, not plugins: the hub registers them itself (evo_agents.hub.plugin.calls.BUILTIN).
 [project.entry-points."evo_agents.plugins"]
 browser = "evo_agents.core_plugins.browser:MANIFEST"
 builder = "evo_agents.core_plugins.builder:MANIFEST"
@@ -130,7 +130,7 @@ evo_agents = [
     "hub/migrations/versions/*.py",
     "hub/migrations/sql/*",
     "hub/security_review/*",  # the security pass of every Judge and the license of its source (evo_agents.hub.security_pass)
-    "hub/plugin_migrations/*.py",  # the environment of every core plugin's own chain (evo_agents.hub.plugin_schema)
+    "hub/plugin_migrations/*.py",  # the environment of every core plugin's own chain (evo_agents.hub.plugin.schema)
     "hub/plugin_migrations/*.mako",
     "hub/server/static/plugin-kit/*/*",  # the UI kit of plugin pages (evo_agents.hub.server.plugin_ui)
     "core_plugins/*/packs/**/*",  # the agent packs a core plugin ships (evo_agents.plugins.core.image_bundle)
@@ -200,7 +200,7 @@ source_modules = ["evo_agents.worker"]
 forbidden_modules = ["evo_agents.hub.server"]
 broken_contract_guidance = """\
 The worker runs on members' machines without the hub-server extra, so nothing it imports may reach \
-evo_agents.hub.server. Move what both need into a module outside evo_agents.hub.server (evo_agents.hub.runs holds \
+evo_agents.hub.server. Move what both need into a module outside evo_agents.hub.server (evo_agents.hub.runs.core holds \
 the run protocol both sides share), or ask the hub over HTTP. See docs/structure.md, section Package boundaries."""
 
 [[tool.importlinter.contracts]]
@@ -272,7 +272,7 @@ forbidden_modules = ["evo_agents.hub.cli"]
 broken_contract_guidance = """\
 The server runs the hub's API, and evo_agents.hub.cli holds the commands that call it: a command imports what it \
 shares with the server, never the reverse. Move the code the server needs out of the command into a module of its \
-own outside evo_agents.hub.cli (evo_agents.hub.plan_writes is one), and have the command import it from there. See \
+own outside evo_agents.hub.cli (evo_agents.hub.plans.writes is one), and have the command import it from there. See \
 docs/structure.md, section Package boundaries."""
 
 [[tool.importlinter.contracts]]
@@ -1102,7 +1102,7 @@ broken_contract_guidance = """\
 In evo_agents.hub.server.cron a route handler only passes the request's parts and the app's engine to a public \
 function of the service (jobs, the reads and writes of a job; fire, the pass that fires the jobs due), which opens \
 the transaction, checks \
-who may read, change or manage a job and decides; the repository holds the queries beyond evo_agents.hub.cron_store; \
+who may read, change or manage a job and decides; the repository holds the queries beyond evo_agents.hub.server.cron.repository.store; \
 the models (the API's shapes) import none of them. Move the code that reaches up into the layer that needs it. Other \
 modules import the service and the models, never the routes. A new module of the package goes into one of the four \
 layers. See docs/structure.md, section Package boundaries."""
@@ -1379,7 +1379,7 @@ source_modules = [
 forbidden_modules = ["evo_agents.core_plugins"]
 broken_contract_guidance = """\
 A core plugin that evo-ak ships is a plugin like any other: the hub and the worker find it in the entry point group \
-evo_agents.plugins and import the Python its manifest names when they use it (evo_agents.hub.plugin_calls), so it \
+evo_agents.plugins and import the Python its manifest names when they use it (evo_agents.hub.plugin.calls), so it \
 can leave the distribution without a change elsewhere. Reach it through its manifest, or move what the core needs \
 out of the plugin into evo_agents.hub. See docs/plugins.md, section Core plugins."""
 
@@ -1467,7 +1467,7 @@ ignore_imports = [
     # The CLI of the knowledge graph reaches the hub (contract kg-not-hub-or-worker).
     "evo_agents.kg.cli.** -> evo_agents.hub.**",
     # The MCP proxy finds a worker's home to serve the agent of a run.
-    "evo_agents.hub.mcp_proxy -> evo_agents.worker.home",
+    "evo_agents.hub.mcp.proxy -> evo_agents.worker.home",
     # The curator session commands read the agent's input files and the worker's state error, inside their functions.
     "evo_agents.hub.cli.curator.session -> evo_agents.worker.home",
     "evo_agents.hub.cli.curator.session -> evo_agents.worker.agent_input",

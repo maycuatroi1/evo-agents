@@ -1,4 +1,4 @@
-"""The credential model of evo_agents.hub.credentials, without Postgres or a server.
+"""The credential model of evo_agents.hub.credentials.core, without Postgres or a server.
 
 The checks step 2 of the worker-credentials plan names: normalize_origin on the four real origins of the hub's
 projects, DENIED_ENV refuses PATH and EVO_HUB_URL, and repr(Lease) does not carry the value."""
@@ -7,8 +7,8 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from evo_agents.hub import credentials
-from evo_agents.hub.credentials import (
+from evo_agents.hub.credentials import core as credentials
+from evo_agents.hub.credentials.core import (
     DENIED_ENV,
     Lease,
     env_name_refusal,

@@ -8,7 +8,7 @@ from datetime import timedelta
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import runs
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.merge.models.draft_pulls import KINDS, MAX_PULLS, SETTLE_MINUTES, WATCH_DAYS, Draft
 from evo_agents.hub.tables import core as tables
 

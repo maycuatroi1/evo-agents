@@ -40,7 +40,8 @@ from sqlalchemy import Text, func, insert, literal, or_, select, true, update
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import merge_gate, runs
+from evo_agents.hub.merge import gate as merge_gate
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.loop.model import (
     ACT,
     BUILD,

@@ -9,8 +9,8 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, Field, model_validator
 
-from evo_agents.hub.memory import MAX_AUDIENCE
-from evo_agents.hub.memory_files import MAX_BODY, SHARED_TYPES, body_problem, name_problem
+from evo_agents.hub.memory.core import MAX_AUDIENCE
+from evo_agents.hub.memory.files import MAX_BODY, SHARED_TYPES, body_problem, name_problem
 from evo_agents.hub.server.errors import ErrorBody
 from evo_agents.kg.protocol import PRINCIPAL
 

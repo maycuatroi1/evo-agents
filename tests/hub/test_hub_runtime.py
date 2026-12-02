@@ -32,7 +32,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import column, insert, select, table
 from sqlalchemy.dialects.postgresql import JSONB
 
-from evo_agents.hub import chat_runs, system_spec
+from evo_agents.hub import chat_runs
 from evo_agents.hub.jobs import HUB_TURN
 from evo_agents.hub.server.accounts.service import pool_runs as pool_accounts
 from evo_agents.hub.server.agents.service import tasking as agent_tasking
@@ -40,6 +40,7 @@ from evo_agents.hub.server.hub_runtime import core as hub_runtime
 from evo_agents.hub.server.hub_runtime import tools as hub_tools
 from evo_agents.hub.server.profile_store import by_handle
 from evo_agents.hub.server.runs.repository import retry as run_retry
+from evo_agents.hub.system import spec as system_spec
 from evo_agents.hub.tables import core as tables
 from tests.hub.account_pool_setup import give_account_pool
 from tests.hub.live import sql

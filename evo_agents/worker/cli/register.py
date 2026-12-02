@@ -6,9 +6,9 @@ from __future__ import annotations
 import argparse
 
 from evo_agents.clikit import Arg, Result, Text
-from evo_agents.hub import runs
 from evo_agents.hub.api import paths
 from evo_agents.hub.client import Hub, load_credentials
+from evo_agents.hub.runs import core as runs
 from evo_agents.worker.cli.base import WorkerCommand, WorkerContext
 from evo_agents.worker.membership import config_of, host_facts, joined, object_of, refuse_rejoin
 

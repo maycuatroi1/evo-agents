@@ -15,7 +15,7 @@ from datetime import datetime
 from sqlalchemy import delete, func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import system_spec
+from evo_agents.hub.system import spec as system_spec
 from evo_agents.hub.tables import core as tables
 
 

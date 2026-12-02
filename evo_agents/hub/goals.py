@@ -11,7 +11,7 @@ It may also have a deadline, the canvas whose product it drives, the problem of 
 an owner (a member with the writer role or above) and a status: active, paused, or closed with a reason (achieved,
 dropped, expired). It may aim at one SRS document of the project (``srs_document``, its slug), limited to the use cases
 under one heading of it (``srs_heading``, a code or title; never without a document): its backlog is then the document's
-approved use cases not delivered yet (``evo_agents.hub.srs_backlog``), and the metric ``srs.backlog.open`` counts them
+approved use cases not delivered yet (``evo_agents.hub.srs.backlog``), and the metric ``srs.backlog.open`` counts them
 with no signal pushed. A goal has no budget. A goal without a metric is read by the Curator, and nothing else is done for
 it.
 

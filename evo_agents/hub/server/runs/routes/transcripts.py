@@ -1,6 +1,6 @@
 """Session transcripts: the whole transcript of every Claude Code and Codex session of a project's directory, which the
-evo-hub plugin sends in parts as the session goes on (``evo_agents.hub.transcripts`` cuts and redacts them on the
-machine, ``evo_agents.hub.transcript_sync`` sends them).
+evo-hub plugin sends in parts as the session goes on (``evo_agents.hub.sessions.transcripts`` cuts and redacts them on the
+machine, ``evo_agents.hub.sessions.sync`` sends them).
 
 A part's lines live in the blob store, one blob of kind transcript each (gzip of the redacted lines), which the client
 uploads through POST /v1/blobs/uploads and the presigned PUT as any blob. Postgres holds the index:
@@ -33,9 +33,9 @@ parts, bytes, per member, and the retention; it needs a grant whose reach takes 
 that sink (404 otherwise, as the night's figures), and reveals counts only.
 
 DELETE .../transcripts/{session_id} and DELETE .../transcripts delete the content of one session's transcripts or of
-all the project's, for an admin of the project, with an audit row (``evo_agents.hub.transcript_prune``). The rows
+all the project's, for an admin of the project, with an audit row (``evo_agents.hub.sessions.prune``). The rows
 stay, without parts and marked deleted, so a backfill does not upload them again; the blobs no part refers to any
-longer leave the bucket (``evo_agents.hub.blob_gc``). The daily job hub.prune_transcripts does the same for the
+longer leave the bucket (``evo_agents.hub.blobs.gc``). The daily job hub.prune_transcripts does the same for the
 transcripts that got no part for EVO_HUB_TRANSCRIPT_DAYS days (365 by default), and drops the blobs of kind
 transcript that a project holds and no part names, a day after they came. Whatever is computed from transcripts
 elsewhere is not touched by either.
@@ -48,8 +48,6 @@ from typing import Annotated
 from fastapi import APIRouter, Header, Query, Request
 from pydantic import AwareDatetime
 
-from evo_agents.hub import digest
-from evo_agents.hub import transcripts as local
 from evo_agents.hub.server.base.models import LOGIN_NAME, ProjectName
 from evo_agents.hub.server.blob_store.models.uploads import Mismatch
 from evo_agents.hub.server.blob_store.service.store import commit_uploads
@@ -72,6 +70,8 @@ from evo_agents.hub.server.runs.models.transcripts import (
 )
 from evo_agents.hub.server.runs.service import transcripts as service
 from evo_agents.hub.server.security import CurrentUser
+from evo_agents.hub.sessions import digest
+from evo_agents.hub.sessions import transcripts as local
 
 REFUSALS = {code: {"model": ErrorBody} for code in (403, 404, 413, 422, 503)}
 READ_REFUSALS = {code: {"model": ErrorBody} for code in (403, 404)}

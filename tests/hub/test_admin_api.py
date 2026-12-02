@@ -27,11 +27,11 @@ from sqlalchemy.ext.asyncio import create_async_engine
 
 from evo_agents.hub import jobs
 from evo_agents.hub import migrate as hub_migrate
-from evo_agents.hub.config import ConfigError, load_config
+from evo_agents.hub.config.core import ConfigError, load_config
 from evo_agents.hub.migrate import alembic_config, migrate
 from evo_agents.hub.migrations.owned import PLUGIN_OWNED_TABLES
 from evo_agents.hub.openapi import document
-from evo_agents.hub.plugin_schema import installed_tables
+from evo_agents.hub.plugin.schema import installed_tables
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.app import create_app
 from evo_agents.hub.server.hub_admin.service.admin_console import decode_cursor, encode_cursor

@@ -9,8 +9,8 @@ import psycopg
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import browser_login
-from evo_agents.hub.credentials import dispatch_credential
+from evo_agents.hub.browser import login as browser_login
+from evo_agents.hub.credentials.core import dispatch_credential
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.agents.service import placement as agent_placement
 from evo_agents.hub.server.base.auditor import Auditor

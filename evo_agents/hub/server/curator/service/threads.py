@@ -1,7 +1,7 @@
 """The thread of a proposal of the Curator in the project's triage chat, where the project's agent answers it for the
 owner, and what the routes it answers through do (``routes.threads``), behind ``evo-agents worker curator answer``.
 
-A charter whose ``answer_by`` is ``agent`` (``evo_agents.hub.curator.ANSWERERS``) has the hub open a thread for each
+A charter whose ``answer_by`` is ``agent`` (``evo_agents.hub.curator.core.ANSWERERS``) has the hub open a thread for each
 proposal a review run records open (``proposals.record_proposal``) and ask again in it when a deferred proposal opens
 again (``collect.reopen_deferred``): ``on_open``, in a savepoint of the caller's transaction, so nothing that goes wrong
 in it undoes the proposal or its reopening. The thread is the one of ``triage.asking_thread``, in the project's triage
@@ -48,7 +48,9 @@ from dataclasses import dataclass
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import chats, judge, review, runs
+from evo_agents.hub import chats
+from evo_agents.hub.curator import judge, review
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.autonomy.service import gates as autonomy_gates
 from evo_agents.hub.server.base.errors import Conflict, Forbidden, NotFound
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork

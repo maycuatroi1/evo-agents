@@ -45,7 +45,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.dialects.postgresql import JSONB
 
-from evo_agents.hub.runs import PRIORITIES as PRIORITIES  # tasks_items.priority, a run's levels too
+from evo_agents.hub.runs.core import PRIORITIES as PRIORITIES  # tasks_items.priority, a run's levels too
 from evo_agents.hub.tables.columns import fkey
 
 SPRINT_STATES = ("planned", "active", "closed")  # tasks_sprints.state

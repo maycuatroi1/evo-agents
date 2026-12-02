@@ -1,4 +1,4 @@
-"""How the hub reads a credential share (``evo_agents.hub.credential_shares``): the shares of some secrets read in one
+"""How the hub reads a credential share (``evo_agents.hub.credentials.shares``): the shares of some secrets read in one
 query, as ``credentials.models.shares.CredentialShare``, which GET /v1/secrets, GET /v1/accounts and the share routes
 (``evo_agents.hub.server.credentials.service.shares``) give their owner. A share names its secret, grantee, projects and the
 logins of who created and revoked it; never a value.
@@ -12,7 +12,7 @@ from sqlalchemy import Text, cast, func, select
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub.credential_shares import credential_class
+from evo_agents.hub.credentials.shares import credential_class
 from evo_agents.hub.server.credentials.models.shares import CredentialShare
 from evo_agents.hub.tables import core as tables
 

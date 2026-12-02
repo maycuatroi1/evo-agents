@@ -15,8 +15,9 @@ import pytest
 
 pytest.importorskip("sqlalchemy")
 
-from evo_agents.hub import jobs, runs
+from evo_agents.hub import jobs
 from evo_agents.hub.contract import commands
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.opportunities.deadlines import milestone, remind
 from tests.hub import pg
 from tests.hub.test_opportunities import DEPOT, _close, _get, _put

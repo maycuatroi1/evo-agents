@@ -222,7 +222,7 @@ async def push_step(hub, agent, key: str, name: str, workspace, body: dict, titl
     """Push the run's branch of ``name`` for ``worker step KEY done``; the push, and the verify job of the replayed
     tree with how it came when the run's commits went on top of a default branch the remote moved on (else None).
     StillRunning when that verify runs past ``deadline``."""
-    from evo_agents.hub import runs
+    from evo_agents.hub.runs import core as runs
     from evo_agents.worker import gitops
 
     path = workspace.worktree

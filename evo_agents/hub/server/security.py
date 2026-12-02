@@ -40,7 +40,7 @@ takes a member's machine token or web session, checked here as anywhere.
 A worker token arrives as ``Authorization: Bearer`` too, and works only under WORKER_PREFIX, the routes of the
 worker daemon, where machine tokens and web sessions get 403: neither side can stand in for the other, and the
 check happens before the database is asked. Every request under WORKER_PREFIX, the public /v1/worker/join included,
-carries ``X-Evo-Worker-Protocol: 1`` (``evo_agents.hub.runs``); any other value, or none, gets 426 so an old daemon
+carries ``X-Evo-Worker-Protocol: 1`` (``evo_agents.hub.runs.core``); any other value, or none, gets 426 so an old daemon
 learns it must be upgraded. A worker's principal is never a hub admin, whoever owns the worker. Outside /v1, the
 hub's /mcp takes a worker token too, for the agent of one run its worker holds (``evo_agents.hub.server.mcp.core``): that
 principal carries a ``RunScope``, and ``evo_agents.hub.server.project_registry.service.access.project_access`` holds
@@ -92,7 +92,7 @@ from starlette.websockets import WebSocketClose
 from evo_agents.hub import cache
 from evo_agents.hub.access import ROLES, has_role
 from evo_agents.hub.db import engine_for
-from evo_agents.hub.runs import HELD_STATES, PROTOCOL_HEADER, PROTOCOL_VERSION
+from evo_agents.hub.runs.core import HELD_STATES, PROTOCOL_HEADER, PROTOCOL_VERSION
 from evo_agents.hub.server.errors import error_response
 from evo_agents.hub.server.kg.repository import run_access as kg_run_access
 from evo_agents.hub.server.runs.service import access_rules as run_access_rules

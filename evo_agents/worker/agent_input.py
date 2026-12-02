@@ -1,6 +1,6 @@
 """What the commands of a run's agent read (``evo_agents.worker.cli``): a text from a file or stdin, within a bound,
 an option of a decision and what else a question carries (``decision_extras``), the time and the event a wait wakes on (``wait_until``, ``payload_contains``), the evidence
-specs of a finding or a proposal (``evo_agents.hub.review.parse_evidence``) and the code evidence checked against the
+specs of a finding or a proposal (``evo_agents.hub.curator.review.parse_evidence``) and the code evidence checked against the
 run's worktrees (``attest``), and the draft plan, the promotion or the system change of a proposal from a YAML or
 JSON file (``plan_file``, ``promotion_file``, ``system_change_file``). A problem is a WorkerStateError, which the command prints as one ``error:``
 line."""
@@ -13,7 +13,7 @@ import sys
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from evo_agents.hub import runs
+from evo_agents.hub.runs import core as runs
 from evo_agents.worker.home import WorkerStateError
 
 
@@ -117,7 +117,7 @@ def payload_contains(texts: list[str]) -> dict:
 
 def evidence_items(texts: list[str]) -> list[dict]:
     """Each evidence spec of ``texts`` parsed, in order; the first that does not parse is the error."""
-    from evo_agents.hub.review import EvidenceProblem, parse_evidence
+    from evo_agents.hub.curator.review import EvidenceProblem, parse_evidence
 
     found = []
     for text in texts:
@@ -172,7 +172,7 @@ def _mapping_file(source: str, what: str, limit: int, holds: str) -> dict:
 
 def plan_file(source: str) -> dict:
     """The draft plan of a proposal (``worker propose --plan-file``)."""
-    from evo_agents.hub.review import MAX_DRAFT_BYTES
+    from evo_agents.hub.curator.review import MAX_DRAFT_BYTES
 
     return _mapping_file(source, "draft plan", MAX_DRAFT_BYTES, "a draft plan is a mapping with id, goal and steps")
 
@@ -180,7 +180,7 @@ def plan_file(source: str) -> dict:
 def probe_file(source: str) -> dict:
     """The probe of a proposal (``worker propose --probe-file``): its repo, commit, task and verify, the task and the
     verify masked as a digest is (``evo_agents.hub.redact``) before they leave this machine."""
-    from evo_agents.hub.probes import MAX_TASK_BYTES
+    from evo_agents.hub.curator.probes import MAX_TASK_BYTES
     from evo_agents.hub.redact import redact
 
     holds = "a probe is a mapping with repo, task and verify, and commit when the base is not the default branch"
@@ -193,7 +193,7 @@ def probe_file(source: str) -> dict:
 
 def promotion_file(source: str) -> dict:
     """The promotion of a proposal of kind memory (``worker propose --promote-file``): its target and its body."""
-    from evo_agents.hub.memory_files import MAX_BODY
+    from evo_agents.hub.memory.files import MAX_BODY
 
     return _mapping_file(source, "promotion", 2 * MAX_BODY, "a promotion is a mapping with target and body")
 

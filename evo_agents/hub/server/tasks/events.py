@@ -1,5 +1,5 @@
 """The plugin's events contribution ``steps``: the hub's ``plan.step`` event of a project that enabled the plugin and
-granted it ``plans:read`` (``evo_agents.hub.plugin_events``). What the event does to the tasks linked to the step is
+granted it ``plans:read`` (``evo_agents.hub.plugin.events``). What the event does to the tasks linked to the step is
 ``service.steps``'s: each gets a row of its history, and moves to ``on_steps_done`` once every plan step it links is
 done.
 
@@ -9,7 +9,7 @@ it, and a task that has its row already is passed over, so a second try writes n
 
 from __future__ import annotations
 
-from evo_agents.hub.plugin_calls import CoreContext
+from evo_agents.hub.plugin.calls import CoreContext
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.tasks.service.steps import steps_done
 

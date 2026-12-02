@@ -570,7 +570,7 @@
                 }
             }
         ],
-        "./evo_agents/hub/autonomy.py": [
+        "./evo_agents/hub/autonomy/core.py": [
             {
                 "code": "reportArgumentType",
                 "range": {
@@ -596,7 +596,7 @@
                 }
             }
         ],
-        "./evo_agents/hub/autonomy_levels.py": [
+        "./evo_agents/hub/autonomy/levels.py": [
             {
                 "code": "reportArgumentType",
                 "range": {
@@ -606,7 +606,7 @@
                 }
             }
         ],
-        "./evo_agents/hub/blob_migrate.py": [
+        "./evo_agents/hub/blobs/migrate.py": [
             {
                 "code": "reportArgumentType",
                 "range": {
@@ -616,7 +616,7 @@
                 }
             }
         ],
-        "./evo_agents/hub/blobs.py": [
+        "./evo_agents/hub/blobs/core.py": [
             {
                 "code": "reportAttributeAccessIssue",
                 "range": {
@@ -634,7 +634,7 @@
                 }
             }
         ],
-        "./evo_agents/hub/browser_archive.py": [
+        "./evo_agents/hub/browser/archive.py": [
             {
                 "code": "reportOptionalMemberAccess",
                 "range": {
@@ -644,7 +644,7 @@
                 }
             }
         ],
-        "./evo_agents/hub/browser_post_client.py": [
+        "./evo_agents/hub/browser/post/client.py": [
             {
                 "code": "reportGeneralTypeIssues",
                 "range": {
@@ -678,7 +678,7 @@
                 }
             }
         ],
-        "./evo_agents/hub/browser_post_pw.py": [
+        "./evo_agents/hub/browser/post/pw.py": [
             {
                 "code": "reportMissingImports",
                 "range": {
@@ -706,7 +706,7 @@
                 }
             }
         ],
-        "./evo_agents/hub/claude_oauth.py": [
+        "./evo_agents/hub/claude/oauth.py": [
             {
                 "code": "reportIncompatibleMethodOverride",
                 "range": {
@@ -832,7 +832,7 @@
                 }
             }
         ],
-        "./evo_agents/hub/config.py": [
+        "./evo_agents/hub/config/core.py": [
             {
                 "code": "reportOptionalSubscript",
                 "range": {
@@ -892,7 +892,7 @@
                 }
             }
         ],
-        "./evo_agents/hub/digest.py": [
+        "./evo_agents/hub/sessions/digest.py": [
             {
                 "code": "reportOptionalMemberAccess",
                 "range": {
@@ -1046,7 +1046,7 @@
                 }
             }
         ],
-        "./evo_agents/hub/excerpts.py": [
+        "./evo_agents/hub/sessions/excerpts.py": [
             {
                 "code": "reportOptionalMemberAccess",
                 "range": {
@@ -1192,7 +1192,7 @@
                 }
             }
         ],
-        "./evo_agents/hub/facet_job.py": [
+        "./evo_agents/hub/sessions/facets/job.py": [
             {
                 "code": "reportAttributeAccessIssue",
                 "range": {
@@ -1258,7 +1258,7 @@
                 }
             }
         ],
-        "./evo_agents/hub/facets.py": [
+        "./evo_agents/hub/sessions/facets/core.py": [
             {
                 "code": "reportOptionalMemberAccess",
                 "range": {
@@ -1396,7 +1396,7 @@
                 }
             }
         ],
-        "./evo_agents/hub/guard_hook.py": [
+        "./evo_agents/hub/guard/hook.py": [
             {
                 "code": "reportArgumentType",
                 "range": {
@@ -1424,7 +1424,7 @@
                 }
             }
         ],
-        "./evo_agents/hub/history.py": [
+        "./evo_agents/hub/curator/history.py": [
             {
                 "code": "reportOptionalMemberAccess",
                 "range": {
@@ -1450,7 +1450,7 @@
                 }
             }
         ],
-        "./evo_agents/hub/history_index.py": [
+        "./evo_agents/hub/sessions/index.py": [
             {
                 "code": "reportArgumentType",
                 "range": {
@@ -1530,7 +1530,7 @@
                 }
             }
         ],
-        "./evo_agents/hub/judge.py": [
+        "./evo_agents/hub/curator/judge.py": [
             {
                 "code": "reportArgumentType",
                 "range": {
@@ -2066,7 +2066,7 @@
                 }
             }
         ],
-        "./evo_agents/hub/ledger.py": [
+        "./evo_agents/hub/curator/ledger.py": [
             {
                 "code": "reportOptionalMemberAccess",
                 "range": {
@@ -2398,7 +2398,7 @@
                 }
             }
         ],
-        "./evo_agents/hub/mcp_proxy.py": [
+        "./evo_agents/hub/mcp/proxy.py": [
             {
                 "code": "reportPossiblyUnboundVariable",
                 "range": {
@@ -2496,7 +2496,7 @@
                 }
             }
         ],
-        "./evo_agents/hub/memory.py": [
+        "./evo_agents/hub/memory/core.py": [
             {
                 "code": "reportOptionalMemberAccess",
                 "range": {
@@ -2862,7 +2862,7 @@
                 }
             }
         ],
-        "./evo_agents/hub/model_router.py": [
+        "./evo_agents/hub/model/router.py": [
             {
                 "code": "reportOptionalMemberAccess",
                 "range": {
@@ -2900,7 +2900,7 @@
                 }
             }
         ],
-        "./evo_agents/hub/plans.py": [
+        "./evo_agents/hub/plans/core.py": [
             {
                 "code": "reportArgumentType",
                 "range": {
@@ -2918,7 +2918,7 @@
                 }
             }
         ],
-        "./evo_agents/hub/plugin_calls.py": [
+        "./evo_agents/hub/plugin/calls.py": [
             {
                 "code": "reportArgumentType",
                 "range": {
@@ -2944,7 +2944,7 @@
                 }
             }
         ],
-        "./evo_agents/hub/plugin_events.py": [
+        "./evo_agents/hub/plugin/events.py": [
             {
                 "code": "reportOptionalMemberAccess",
                 "range": {
@@ -3002,7 +3002,7 @@
                 }
             }
         ],
-        "./evo_agents/hub/plugin_jobs.py": [
+        "./evo_agents/hub/plugin/jobs.py": [
             {
                 "code": "reportOptionalMemberAccess",
                 "range": {
@@ -3088,7 +3088,7 @@
                 }
             }
         ],
-        "./evo_agents/hub/release_ci.py": [
+        "./evo_agents/hub/releases/ci.py": [
             {
                 "code": "reportOptionalIterable",
                 "range": {
@@ -3098,7 +3098,7 @@
                 }
             }
         ],
-        "./evo_agents/hub/release_runs.py": [
+        "./evo_agents/hub/releases/runs.py": [
             {
                 "code": "reportOptionalMemberAccess",
                 "range": {
@@ -3124,7 +3124,7 @@
                 }
             }
         ],
-        "./evo_agents/hub/replay.py": [
+        "./evo_agents/hub/curator/replay.py": [
             {
                 "code": "reportOptionalSubscript",
                 "range": {
@@ -3142,7 +3142,7 @@
                 }
             }
         ],
-        "./evo_agents/hub/review.py": [
+        "./evo_agents/hub/curator/review.py": [
             {
                 "code": "reportArgumentType",
                 "range": {
@@ -3168,7 +3168,7 @@
                 }
             }
         ],
-        "./evo_agents/hub/runs.py": [
+        "./evo_agents/hub/runs/core.py": [
             {
                 "code": "reportIndexIssue",
                 "range": {
@@ -9414,7 +9414,7 @@
                 }
             }
         ],
-        "./evo_agents/hub/task_runs.py": [
+        "./evo_agents/hub/tasks/runs.py": [
             {
                 "code": "reportOptionalSubscript",
                 "range": {
@@ -9434,7 +9434,7 @@
                 }
             }
         ],
-        "./evo_agents/hub/transcript_sync.py": [
+        "./evo_agents/hub/sessions/sync.py": [
             {
                 "code": "reportOptionalSubscript",
                 "range": {
@@ -9492,7 +9492,7 @@
                 }
             }
         ],
-        "./evo_agents/hub/transcripts.py": [
+        "./evo_agents/hub/sessions/transcripts.py": [
             {
                 "code": "reportOptionalMemberAccess",
                 "range": {

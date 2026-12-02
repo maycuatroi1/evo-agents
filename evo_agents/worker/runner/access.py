@@ -34,7 +34,7 @@ import contextlib
 from collections.abc import Collection, Iterable
 from typing import TYPE_CHECKING
 
-from evo_agents.hub.credentials import github_repo
+from evo_agents.hub.credentials.core import github_repo
 from evo_agents.worker import credentials, gitops, preflight
 from evo_agents.worker.browser import install as browser_install
 from evo_agents.worker.environments import Container

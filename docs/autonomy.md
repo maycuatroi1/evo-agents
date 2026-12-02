@@ -5,7 +5,7 @@ six levels, A0 to A5. A person picks the level they prefer; the org chart's ceil
 project policy, the agent profile's seat and a shared credential bound it. The hub holds the classes at its gates
 (the lease, the merge, the deploy, the routes), the worker's hook catches the plain commands early, the card tells the
 agent where it stands, and five floors and a stop hold whatever the level. The catalog is
-`evo_agents.hub.autonomy_levels`, standard library only.
+`evo_agents.hub.autonomy.levels`, standard library only.
 
 ## Classes, modes and levels
 
@@ -228,7 +228,7 @@ Like the hook of autonomy, the floor reads what a tool is given: a script the ag
 
 ## The card and the routing of decisions
 
-The hub builds the run's card from its snapshot when a worker claims it (`evo_agents/hub/autonomy_card.py`), and the
+The hub builds the run's card from its snapshot when a worker claims it (`evo_agents/hub/autonomy/card.py`), and the
 prompt of every run with an agent opens with it: the principal, their role and unit, the person they report to when
 they are an intern, the effective level, the classes in deny, those in ask with the category to ask each in, and those
 in notify. A run at A5 gets the floors S2 and S3 alone. Each class that takes ask has one category of decision: K5

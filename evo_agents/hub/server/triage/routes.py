@@ -11,7 +11,7 @@ from fastapi.responses import JSONResponse
 from evo_agents.hub.server.errors import CODES, ErrorBody
 from evo_agents.hub.server.plans import REFUSALS as PLAN_REFUSALS
 from evo_agents.hub.server.plans import models as plan_models
-from evo_agents.hub.server.plans import service as plan_service
+from evo_agents.hub.server.plans.service import core as plan_service
 from evo_agents.hub.server.runs.models import REFUSALS, RunId
 from evo_agents.hub.server.security import CurrentUser
 from evo_agents.hub.server.triage.models.actions import (

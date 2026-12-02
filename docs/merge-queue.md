@@ -14,13 +14,13 @@ pull request a run opened before the run merges it ([The merge check on GitHub](
 
 | Part | Where |
 | --- | --- |
-| the policy's keys, defaults and checks | `evo_agents/hub/autonomy.py` |
+| the policy's keys, defaults and checks | `evo_agents/hub/autonomy/core.py` |
 | the policy's revisions and routes | `evo_agents/hub/server/autonomy/routes/policies.py`, `evo_agents/hub/cli/policy.py` |
 | the forge secret and the GitLab client | `evo_agents/hub/server/forge/service/secrets.py`, `evo_agents/hub/server/forge/client/gitlab.py` |
-| scope, gates, the Judges' questions, the risk | `evo_agents/hub/merge_gate.py`, `evo_agents/hub/server/merge/service/gate.py` (a pass over one repo: `gate_pass.py`), `evo_agents/hub/server/merge/service/judge.py`, `evo_agents/hub/server/merge/service/judging.py` |
+| scope, gates, the Judges' questions, the risk | `evo_agents/hub/merge/gate.py`, `evo_agents/hub/server/merge/service/gate.py` (a pass over one repo: `gate_pass.py`), `evo_agents/hub/server/merge/service/judge.py`, `evo_agents/hub/server/merge/service/judging.py` |
 | the turn: rebase, pipeline, merge | `evo_agents/hub/server/merge/service/turn.py` |
 | after the merge: checks, PROD, revert, rollback, samples, figures | `evo_agents/hub/post_merge.py`, `evo_agents/hub/server/merge/service/post_merge.py` |
-| the breaker | `evo_agents/hub/merge_breaker.py`, `evo_agents/hub/server/merge/service/breaker.py` |
+| the breaker | `evo_agents/hub/merge/breaker.py`, `evo_agents/hub/server/merge/service/breaker.py` |
 | an admin's pass of a hold for a person | `evo_agents/hub/server/merge/service/passes.py` |
 | the merge check of a pull request on GitHub | `evo_agents/hub/server/merge/service/check.py`, `evo_agents/worker/cli/merge_check.py` |
 | the routes of the queue and the command line | `evo_agents/hub/server/merge/routes/view.py` (what they read: `merge/service/view.py`), `evo_agents/hub/cli/merge.py` |

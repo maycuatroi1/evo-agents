@@ -1,5 +1,5 @@
 """The breaker of each repo of the hub's merge queue on GitLab (plan gitlab-merge-queue, criterion a7; the rules are
-``evo_agents.hub.merge_breaker``'s), on the model of the Curator's circuit breaker (``outcomes.check_circuit``) but
+``evo_agents.hub.merge.breaker``'s), on the model of the Curator's circuit breaker (``outcomes.check_circuit``) but
 for one repo, so a repo that fails stops no other.
 
 ``tripped`` reads, at the start of a pass of the job hub.merge_queue over a repo (``gate_pass.RepoPass``), whether
@@ -26,8 +26,9 @@ from datetime import timedelta
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import merge_breaker as rules
-from evo_agents.hub import merge_gate, post_merge
+from evo_agents.hub import post_merge
+from evo_agents.hub.merge import breaker as rules
+from evo_agents.hub.merge import gate as merge_gate
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.forge.models.gitlab import GitLabRefused
 from evo_agents.hub.server.merge.models.breaker import BLOCKING, NOTICE

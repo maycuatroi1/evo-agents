@@ -1,6 +1,6 @@
 """The production compose file passes the hub every variable its configuration reads.
 
-A container gets only the variables its compose file names, so a variable ``evo_agents.hub.config`` reads that the
+A container gets only the variables its compose file names, so a variable ``evo_agents.hub.config.core`` reads that the
 block x-hub-environment of deploy/hub/docker-compose.yml leaves out keeps its default in production, whatever the
 platform's environment says. deploy/hub/.env.example is where an operator finds them all.
 
@@ -19,9 +19,9 @@ from pathlib import Path
 
 import yaml
 
-from evo_agents.hub import config
-from evo_agents.hub.config_sections import GATEWAY_VARIABLES
-from evo_agents.hub.model_catalog import GATEWAY_VERSION
+from evo_agents.hub.config import core as config
+from evo_agents.hub.config.sections import GATEWAY_VARIABLES
+from evo_agents.hub.model.catalog import GATEWAY_VERSION
 from evo_agents.plugins.environment import NPROC
 
 ROOT = Path(__file__).resolve().parents[2]

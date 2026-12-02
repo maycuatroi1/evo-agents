@@ -39,8 +39,9 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import func, insert, select, update
 
-from evo_agents.hub import plugin_calls, plugin_events
 from evo_agents.hub.openapi import document
+from evo_agents.hub.plugin import calls as plugin_calls
+from evo_agents.hub.plugin import events as plugin_events
 from evo_agents.hub.server import core_plugin_api as hub
 from evo_agents.hub.server.app import create_app
 from evo_agents.hub.server.chats.service.access import chat_access

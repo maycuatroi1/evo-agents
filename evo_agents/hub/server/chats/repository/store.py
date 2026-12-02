@@ -22,10 +22,11 @@ from sqlalchemy import delete, func, insert, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import chat_bridge_events, chats
+from evo_agents.hub import chats
 from evo_agents.hub import wake as wakeups
 from evo_agents.hub.server.chats.models.access import ChatAccess
 from evo_agents.hub.server.chats.models.views import ChatAuthor, agent_author
+from evo_agents.hub.server.chats.repository import bridge_events as chat_bridge_events
 from evo_agents.hub.server.chats.repository.views import profiles_by_id
 from evo_agents.hub.tables import core as tables
 

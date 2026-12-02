@@ -43,7 +43,7 @@ from evo_agents.hub.cli.secret.bindings import (
 from evo_agents.hub.cli.secret.resources import Secrets
 from evo_agents.hub.cli.secret.shares import SECRET_SHARE, SECRET_UNSHARE
 from evo_agents.hub.cli.secret.values import Refused, check_name, check_value, expires_at, read_value
-from evo_agents.hub.credentials import FORGE_KIND, SECRET_ENVIRONMENTS, SECRET_KINDS, env_name_refusal
+from evo_agents.hub.credentials.core import FORGE_KIND, SECRET_ENVIRONMENTS, SECRET_KINDS, env_name_refusal
 
 
 def target(args) -> dict:

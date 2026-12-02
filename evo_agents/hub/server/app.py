@@ -38,15 +38,15 @@ from starlette.middleware.gzip import DEFAULT_EXCLUDED_CONTENT_TYPES, GZipMiddle
 
 from evo_agents import __version__
 from evo_agents.hub import cache, wake
-from evo_agents.hub.blobs import BlobStore
-from evo_agents.hub.config import HubConfig
+from evo_agents.hub.blobs.core import BlobStore
+from evo_agents.hub.config.core import HubConfig
 from evo_agents.hub.db import holder, make_engine, open_pool
 from evo_agents.hub.jobs import JobQueue
 from evo_agents.hub.kg.serve import snapshots as kg_snapshots
 from evo_agents.hub.kg.serve.graph import Handles
 from evo_agents.hub.log import redact_dsn, scrub_data
 from evo_agents.hub.migrate import migrate
-from evo_agents.hub.plugin_calls import PluginHostClient
+from evo_agents.hub.plugin.calls import PluginHostClient
 from evo_agents.hub.server import errors, routers, security
 from evo_agents.hub.server.cron.service.fire import (
     cron_pass as cron_pass,  # handed down to the hub worker, as those below

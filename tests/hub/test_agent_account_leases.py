@@ -18,7 +18,7 @@ if not pg.DSN:
 
 from sqlalchemy import select, update
 
-from evo_agents.hub import runs
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.agent_accounts.service.mask import mask_values
 from evo_agents.hub.tables import core as tables
 from tests.hub import test_credentials_api as credentials_api

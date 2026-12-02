@@ -17,7 +17,7 @@ import argparse
 from evo_agents.clikit import Arg, Result, Table, UsageError, returns_object
 from evo_agents.hub.cli.base import HubCommand, HubContext, when
 from evo_agents.hub.cli.secret.resources import Secrets
-from evo_agents.hub.credentials import FORGE_KIND, SECRET_NAME
+from evo_agents.hub.credentials.core import FORGE_KIND, SECRET_NAME
 
 BOTH = "give --worker or --pool, not both: a pool covers each of its nodes already"
 # The keys of a secret in `hub secret list --json` and `hub secret bind --json` (the contract, `evo-agents hub contract

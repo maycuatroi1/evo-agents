@@ -44,7 +44,7 @@ from evo_agents.core_plugins.builder.kinds import (
     Target,
     Writing,
 )
-from evo_agents.hub.credentials import dispatch_credential
+from evo_agents.hub.credentials.core import dispatch_credential
 from evo_agents.hub.self_managed import ProjectScope, own_signer
 from evo_agents.hub.server.chats.models.runs import Hand
 from evo_agents.hub.server.chats.repository.store import insert_mentions

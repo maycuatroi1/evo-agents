@@ -1,4 +1,4 @@
-"""The agent systems of a project (``docs/hub.md``, Agent systems; ``evo_agents.hub.system_spec``).
+"""The agent systems of a project (``docs/hub.md``, Agent systems; ``evo_agents.hub.system.spec``).
 
 - GET /v1/projects/{p}/systems: its systems, by slug.
 - GET .../systems/{slug}[?revision=N]: one, its spec at the revision (the latest by default), each pinned node with

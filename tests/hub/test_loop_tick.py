@@ -42,7 +42,8 @@ from fastapi.testclient import TestClient
 from sqlalchemy import column, func, insert, select, table, update
 from sqlalchemy.dialects.postgresql import JSONB
 
-from evo_agents.hub import hub_events, jobs, loop_jobs, plugin_calls
+from evo_agents.hub import hub_events, jobs, loop_jobs
+from evo_agents.hub.plugin import calls as plugin_calls
 from evo_agents.hub.server.app import create_app
 from evo_agents.hub.server.loop import github_merges, rules, srs_ledger, texts
 from evo_agents.hub.server.loop.github_merges import CLOSED, MERGED, OPEN, Change

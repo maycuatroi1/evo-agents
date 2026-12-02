@@ -16,8 +16,8 @@ from contextlib import contextmanager
 
 import pytest
 
-from evo_agents.hub import browser_view as frames
 from evo_agents.hub import terminal as terminal_frames
+from evo_agents.hub.browser import view as frames
 from evo_agents.hub.terminal import FrameError
 from tests.hub import pg
 

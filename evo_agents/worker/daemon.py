@@ -101,7 +101,7 @@ from pathlib import Path
 
 from evo_agents import __version__
 from evo_agents.guard_check import ENV as GUARD_ENV
-from evo_agents.hub import runs
+from evo_agents.hub.runs import core as runs
 from evo_agents.plugins.runtimes import AcpRuntime
 from evo_agents.worker import checkouts, doctor_report, guard, health, interactive, memory_room, skill_sync_loop
 from evo_agents.worker.adapter import Adapter, detect_adapters, detect_runtimes

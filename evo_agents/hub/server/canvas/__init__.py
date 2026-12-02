@@ -82,8 +82,8 @@ BASELINE_CRON = "*/15 * * * *"  # proposes each canvas's weekly baseline once it
 STRATEGIST = "strategist"  # acting.STRATEGIST
 WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
 BASELINE_DEFAULT = {"weekday": "friday", "time": "16:00"}
-TIME_OF_DAY = r"^([01][0-9]|2[0-3]):[0-5][0-9]$"  # evo_agents.hub.curator.TIME_OF_DAY
-TIME_ZONE = r"^[A-Za-z][A-Za-z0-9_+-]*(/[A-Za-z0-9_+-]+)*$"  # evo_agents.hub.curator.TIME_ZONE
+TIME_OF_DAY = r"^([01][0-9]|2[0-3]):[0-5][0-9]$"  # evo_agents.hub.curator.core.TIME_OF_DAY
+TIME_ZONE = r"^[A-Za-z][A-Za-z0-9_+-]*(/[A-Za-z0-9_+-]+)*$"  # evo_agents.hub.curator.core.TIME_ZONE
 CONFIG = {
     "type": "object",
     "properties": {

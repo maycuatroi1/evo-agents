@@ -1,4 +1,4 @@
-"""Whether a merge check failed for a reason of the hub's own machinery (``evo_agents.hub.merge_infra``), as a verdict
+"""Whether a merge check failed for a reason of the hub's own machinery (``evo_agents.hub.merge.infra``), as a verdict
 of the Judge reads (``merge_judge.Judged.infra_causes``), and what the hold of such a check keeps in its verdict
 (``evo_agents.hub.server.merge.service.holds``), with no database.
 
@@ -17,7 +17,9 @@ import pytest
 pytest.importorskip("fastapi", reason="the merge holds need the hub-server extra, evo-ak[hub-server]")
 pytest.importorskip("sqlalchemy", reason="needs the hub-server extra, evo-ak[hub-server]")
 
-from evo_agents.hub import judge, merge_gate, merge_infra
+from evo_agents.hub.curator import judge
+from evo_agents.hub.merge import gate as merge_gate
+from evo_agents.hub.merge import infra as merge_infra
 from evo_agents.hub.server.merge.models.judge import MergeVerdictIn
 from evo_agents.hub.server.merge.service import holds as merge_holds
 from evo_agents.hub.server.merge.service.judging import Judged

@@ -45,7 +45,7 @@ def write_skill(base: Path, name: str, body: str) -> Path:
 def make_hub(hub_db, tmp_path, **store):
     from fastapi.testclient import TestClient
 
-    from evo_agents.hub.config import HubConfig
+    from evo_agents.hub.config.core import HubConfig
     from evo_agents.hub.server.app import create_app
 
     config = HubConfig(
@@ -207,7 +207,7 @@ def test_without_a_blob_store_a_stranger_still_gets_403_and_a_member_a_503_namin
 def test_a_presigned_get_names_its_attachment_only_with_a_safe_name():
     from datetime import timedelta
 
-    from evo_agents.hub.blobs import BlobStore
+    from evo_agents.hub.blobs.core import BlobStore
 
     store = BlobStore("http://127.0.0.1:9", "bucket", "AKIDTEST", "secret")
     plain = parse_qs(urlsplit(store.presign_get("c" * 64)).query)

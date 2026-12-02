@@ -62,8 +62,8 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from evo_agents.hub.autonomy_card import CLASS_CATEGORIES
-from evo_agents.hub.autonomy_levels import ASK, AUTO, CLASS_NAMES, DENY, NOTIFY
+from evo_agents.hub.autonomy.card import CLASS_CATEGORIES
+from evo_agents.hub.autonomy.levels import ASK, AUTO, CLASS_NAMES, DENY, NOTIFY
 from evo_agents.infra.git import Git
 from evo_agents.worker import pull_heads
 from evo_agents.worker.command_classes import SHELLS, Hit, classify, repo_slug, shell_script, simple_commands

@@ -9,9 +9,10 @@ from typing import Annotated, Literal, get_args
 from fastapi import Path
 from pydantic import Field
 
-from evo_agents.hub import profiles, runs
-from evo_agents.hub.credentials import MAX_SECRET_NAME_CHARS, SECRET_NAME
-from evo_agents.hub.runs import MAX_EVIDENCE_BYTES
+from evo_agents.hub import profiles
+from evo_agents.hub.credentials.core import MAX_SECRET_NAME_CHARS, SECRET_NAME
+from evo_agents.hub.runs import core as runs
+from evo_agents.hub.runs.core import MAX_EVIDENCE_BYTES
 from evo_agents.hub.server.errors import ErrorBody
 from evo_agents.plugins.manifest import PLUGIN_ID
 

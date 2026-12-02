@@ -6,16 +6,16 @@ curator_changes (0017, 0019, 0057) holds what each accepted proposal became, cur
 check of each repo's ruleset, and curator_ledger (0018) what happened to each proposal, never changed or deleted
 (``evo_agents.hub.server.changes``, ``evo_agents.hub.server.curator.routes.ledger``). replay_tasks (0056) holds each project's suite
 of replay tasks, made from its own history and only ever added to, and curator_replays (0056) each replay of one task
-for one change, with what its two arms found (``evo_agents.hub.replay``, ``evo_agents.hub.server.replays``).
+for one change, with what its two arms found (``evo_agents.hub.curator.replay``, ``evo_agents.hub.server.replays``).
 curator_playbook (0060) holds the entries of each project's playbook of the Curator, and curator_playbook_deltas (0060)
 every delta that added one, counted it helpful or harmful, or retired it, never changed or deleted
-(``evo_agents.hub.playbook``, ``evo_agents.hub.server.playbook``). curator_briefs (0015) holds the morning brief of
+(``evo_agents.hub.curator.playbook``, ``evo_agents.hub.server.playbook``). curator_briefs (0015) holds the morning brief of
 each project's night, one a day (``evo_agents.hub.server.brief``). curator_playbook keeps the proposal an entry holds
 until and how many review runs showed it (0256), and a delta its actor (0256): ``curator`` for a retire of the
 maintenance. curator_change_repos (0256) holds each repo of a change that works in several, with its own pull request
 and Judge. curator_evolve_runs, curator_evolve_candidates and curator_evolve_arm_cache (0256) hold the Curator's
 evolutions of a harness: each evolution, each candidate it measured with its whole text, and the results of baseline
-arms read again rather than run again (``evo_agents.hub.evolve``).
+arms read again rather than run again (``evo_agents.hub.curator.evolve``).
 """
 
 from __future__ import annotations

@@ -25,9 +25,10 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 from sqlalchemy import select, update
 
-from evo_agents.hub import autonomy_card, task_runs
+from evo_agents.hub.autonomy import card as autonomy_card
 from evo_agents.hub.server.app import create_app
 from evo_agents.hub.tables import core as tables
+from evo_agents.hub.tasks import runs as task_runs
 from tests.hub import live
 from tests.hub import test_credentials_api as credentials_api
 from tests.hub.account_pool_setup import give_account_pool

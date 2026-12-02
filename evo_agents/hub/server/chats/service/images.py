@@ -27,8 +27,9 @@ import hashlib
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import blob_gc, chats
-from evo_agents.hub.blobs import BlobStoreUnavailable
+from evo_agents.hub import chats
+from evo_agents.hub.blobs import gc as blob_gc
+from evo_agents.hub.blobs.core import BlobStoreUnavailable
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.agents.models.profiles import AVATAR_MAX_BYTES, AVATAR_TYPES, AvatarUpload
 from evo_agents.hub.server.agents.service.profiles import media_type

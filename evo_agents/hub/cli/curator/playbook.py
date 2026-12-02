@@ -2,7 +2,7 @@
 project remember of it.
 
 ``curator playbook`` lists the entries of the project's playbook (GET /v1/projects/{p}/curator/playbook,
-``evo_agents.hub.playbook``), the most helpful first, by ``--lens``, the retired ones too with ``--retired``; only the
+``evo_agents.hub.curator.playbook``), the most helpful first, by ``--lens``, the retired ones too with ``--retired``; only the
 agent of a review run changes it, by deltas (``evo-agents worker playbook``). ``curator earlier`` lists what earlier
 review nights found, newest first, with what became of each finding (open, proposed, rejected, merged, kept or
 reverted) and its proposals, and the proposals the owner rejected lately (GET .../curator/earlier).
@@ -18,7 +18,7 @@ from __future__ import annotations
 
 from evo_agents.clikit import Arg, Result, Table, Text, Views, returns_object
 from evo_agents.hub.cli.base import PROJECT, HubCommand, HubContext, ProjectResource
-from evo_agents.hub.review import LENSES
+from evo_agents.hub.curator.review import LENSES
 
 PLAYBOOK_KEYS = ("project", "entries", "live", "retired")
 EARLIER_KEYS = ("project", "findings", "rejected")

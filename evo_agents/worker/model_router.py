@@ -1,5 +1,5 @@
 """The rating of a run's difficulty before its agent starts, and the model it gives the run (plan
-super-board-parity-2, criterion a6; the shared rules are ``evo_agents.hub.model_router``).
+super-board-parity-2, criterion a6; the shared rules are ``evo_agents.hub.model.router``).
 
 A claim carries ``routing`` (the scorer and the ladder) only while the project's policy has routing on, for a run that
 names no model. ``route`` then:
@@ -25,7 +25,7 @@ import json
 import tempfile
 from collections.abc import Mapping
 
-from evo_agents.hub import model_router
+from evo_agents.hub.model import router as model_router
 from evo_agents.worker.runtimes import profiles
 from evo_agents.worker.runtimes.common import which
 

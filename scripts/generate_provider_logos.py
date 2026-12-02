@@ -2,7 +2,7 @@
 
     uv run --with pillow python scripts/generate_provider_logos.py
 
-Each provider of evo_agents/hub/model_catalog.json is mapped by LOGOS below to one source, in this order of preference:
+Each provider of evo_agents/hub/model/catalog.json is mapped by LOGOS below to one source, in this order of preference:
 Lobe Icons (``lobe:<name>``, the npm package @lobehub/icons-static-svg, MIT; the ``-color`` variant when there is
 one), OmniRoute's own provider SVGs at the catalog's commit (``omniroute:<name>``, MIT, provenance in its
 THIRD_PARTY_NOTICES.md), then an icon the provider publishes itself (an https URL: its favicon or app icon, a GitHub

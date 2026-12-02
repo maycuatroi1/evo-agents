@@ -20,7 +20,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from evo_agents.hub import chat_runs, chats, runs
+from evo_agents.hub import chat_runs, chats
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.cron.models import CronCard
 from evo_agents.hub.server.outputs.models import RunOutput
 from evo_agents.hub.server.profile_store import Profile, icon_url

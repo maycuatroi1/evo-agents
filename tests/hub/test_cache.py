@@ -157,7 +157,7 @@ def test_a_write_or_a_reconnection_drops_the_values_and_a_listener_down_bypasses
 
 
 def test_a_write_of_a_watched_table_names_its_areas_a_cte_and_a_cascade_included():
-    import evo_agents.hub.guard  # noqa: F401  the areas are watched where they are read
+    import evo_agents.hub.guard.core  # noqa: F401  the areas are watched where they are read
     import evo_agents.hub.server.kg.service.held_reads  # noqa: F401
     import evo_agents.hub.server.notifications.service.reads  # noqa: F401
 
@@ -326,7 +326,7 @@ def guard_client(hub_db, tmp_path, github, app_key, guard_core, backend):
 def test_the_guard_policy_is_cached_and_dropped_by_a_write_here_or_elsewhere(
     guard_client, github, hub_db, monkeypatch, backend
 ):
-    from evo_agents.hub import guard
+    from evo_agents.hub.guard import core as guard
     from tests.hub import test_credentials_api as credentials_api
     from tests.hub.live import sql
     from tests.hub.test_guard import LISTS, guarded_project

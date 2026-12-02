@@ -12,7 +12,7 @@ from pydantic import AwareDatetime, BaseModel, Field, SecretStr
 
 from evo_agents.hub.account_providers import Category, Provider
 from evo_agents.hub.accounts import ACCOUNT_STATES, MAX_PRIORITY, MAX_WEIGHT
-from evo_agents.hub.credentials import MAX_SECRET_BYTES
+from evo_agents.hub.credentials.core import MAX_SECRET_BYTES
 from evo_agents.hub.provider_accounts import API_FORMATS, MAX_MODELS, PROVIDER_ID
 from evo_agents.hub.server.accounts.models.provider_accounts import ModelsFrom
 from evo_agents.hub.server.accounts.models.views import AccountUsage, HeldBy

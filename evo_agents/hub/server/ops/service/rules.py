@@ -29,7 +29,7 @@ import logging
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import ops_queue, runs
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.chats.models.runs import Hand
 from evo_agents.hub.server.chats.repository.store import insert_mentions
 from evo_agents.hub.server.chats.service.access import chat_access
@@ -37,6 +37,7 @@ from evo_agents.hub.server.chats.service.messages import resolve_mentions
 from evo_agents.hub.server.chats.service.posting import insert_message
 from evo_agents.hub.server.chats.service.runs import chat_run, hand_mentions
 from evo_agents.hub.server.ops.models.rules import MAX_CHAIN, ORCHESTRATOR, REDELIVER, Failed, healthy
+from evo_agents.hub.server.ops.repository import batches as ops_queue
 from evo_agents.hub.server.ops.repository import rules as store
 from evo_agents.hub.server.orchestrator.service.threads import origin_of
 from evo_agents.hub.server.profile_store import by_id

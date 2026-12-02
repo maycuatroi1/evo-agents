@@ -28,8 +28,8 @@ from pathlib import Path
 
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub.blobs import BLOB_PREFIX, MAX_GET_TTL, BlobStoreUnavailable
-from evo_agents.hub.plugin_calls import core_registry, enabled_in, enabled_plugins
+from evo_agents.hub.blobs.core import BLOB_PREFIX, MAX_GET_TTL, BlobStoreUnavailable
+from evo_agents.hub.plugin.calls import core_registry, enabled_in, enabled_plugins
 from evo_agents.hub.server.agents.models.packs import IMAGE_KEY, NOTHING, POINT, AgentPack, AgentPackPin
 from evo_agents.hub.server.agents.repository import packs as repository
 from evo_agents.hub.server.base.errors import Forbidden, Unprocessable

@@ -9,7 +9,7 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, Field, model_validator
 
-from evo_agents.hub.runs import RUN_STATES
+from evo_agents.hub.runs.core import RUN_STATES
 from evo_agents.hub.server.base.models import StrictModel
 from evo_agents.hub.server.project_registry.models.projects import LabelIn
 from evo_agents.hub.tables.areas.srs import (

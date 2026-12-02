@@ -5,11 +5,11 @@ attributes (``tables.release_schedules``, ``tables.release_cycles``, ``tables.re
 release_schedules (0067) holds the release schedule of each project, at most one; release_cycles (0067) each cycle a
 check opened, at most one unfinished per schedule (``release_cycles_unfinished_key``), with why it stopped and the
 decision and triage thread its stop opened; release_runs (0067) the runs of each cycle with their mode, what each pushed
-and how the hub landed it (``evo_agents.hub.release_runs``); release_tags (0067) each tag a cycle follows and the CI of
-its workflow there (``evo_agents.hub.release_ci``), one row a tag; release_checks (0067) every check, the scheduled one
+and how the hub landed it (``evo_agents.hub.releases.runs``); release_tags (0067) each tag a cycle follows and the CI of
+its workflow there (``evo_agents.hub.releases.ci``), one row a tag; release_checks (0067) every check, the scheduled one
 of a local day once (``release_checks_day_key``, a check that failed aside). runs gains ``runs_active_release_key``: a
 project has one release run active at a time. 0176 dropped the cost cap of a schedule (cycle_budget_usd) and of a cycle
-(budget_usd). ``evo_agents.hub.releases`` describes the model.
+(budget_usd). ``evo_agents.hub.releases.core`` describes the model.
 """
 
 from __future__ import annotations
@@ -29,7 +29,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.dialects.postgresql import JSONB
 
-from evo_agents.hub.releases import UNFINISHED
+from evo_agents.hub.releases.core import UNFINISHED
 from evo_agents.hub.tables.columns import id_column, stamp, when
 
 

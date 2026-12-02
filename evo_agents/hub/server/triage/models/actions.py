@@ -7,8 +7,9 @@ from typing import Annotated
 
 from pydantic import BaseModel, Field, model_validator
 
-from evo_agents.hub import profiles, runs, triage_rules
-from evo_agents.hub.plans import MAX_VALUE_CHARS
+from evo_agents.hub import profiles, triage_rules
+from evo_agents.hub.plans.core import MAX_VALUE_CHARS
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.runs.models import AccountName
 from evo_agents.hub.server.runs.models.placement import HubPlaced
 

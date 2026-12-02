@@ -14,8 +14,8 @@ from types import MappingProxyType
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub import telegram
-from evo_agents.hub.config import HubConfig
-from evo_agents.hub.plugin_calls import ApiContext, core_registry, effective_grant, enabled_in
+from evo_agents.hub.config.core import HubConfig
+from evo_agents.hub.plugin.calls import ApiContext, core_registry, effective_grant, enabled_in
 from evo_agents.hub.server import audit as audit_log
 from evo_agents.hub.server.core_plugin_api.models.types import (
     Clearance,

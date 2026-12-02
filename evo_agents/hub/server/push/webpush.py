@@ -2,7 +2,7 @@
 content coding of RFC 8188) and the VAPID header that tells the push service which server sends it (RFC 8292).
 
 The hub's VAPID key pair is one P-256 key: EVO_HUB_VAPID_PRIVATE_KEY holds its private scalar, 32 bytes in base64url
-(``evo_agents.hub.config``), and the public key a browser subscribes with is derived from it (``public_key``), so the
+(``evo_agents.hub.config.core``), and the public key a browser subscribes with is derived from it (``public_key``), so the
 two can never disagree. ``vapid_authorization`` signs a JWT (ES256) for the origin of a subscription's endpoint, with
 the subject the push service may write to; ``encrypt`` makes the body a push service takes, a single record of at most
 RECORD_SIZE bytes, with a key pair of its own for each message.

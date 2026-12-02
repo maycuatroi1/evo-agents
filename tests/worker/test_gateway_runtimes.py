@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from evo_agents.hub.credentials import Lease
+from evo_agents.hub.credentials.core import Lease
 from evo_agents.worker import credentials, interactive, selftest
 from evo_agents.worker.adapter import RunContext
 from evo_agents.worker.runtimes import claude_code as claude_module

@@ -14,8 +14,8 @@ from typing import Annotated, Any, Literal
 from fastapi import Path
 from pydantic import BaseModel, Field, field_validator
 
-from evo_agents.hub import runs
-from evo_agents.hub.plans import AREAS, PLAN_ID, SECTIONS, UPDATABLE
+from evo_agents.hub.plans.core import AREAS, PLAN_ID, SECTIONS, UPDATABLE
+from evo_agents.hub.runs import core as runs
 
 PlanId = Annotated[str, Path(pattern=PLAN_ID)]
 SINK_HEADER = "X-Evo-Sink"

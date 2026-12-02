@@ -11,7 +11,7 @@ adapter in this order:
 2. ``adapter = Cls(context)`` for one run, then ``await adapter.start()``, which starts the agent on
    ``context.prompt`` in ``context.worktree`` and returns once it runs.
 3. ``async for event in adapter.events()``: the agent's events as ``AgentEvent``, in order, until the agent process
-   has ended. The kinds are those of ``evo_agents.hub.runs.WORKER_EVENT_KINDS``: ``agent_message_chunk``,
+   has ended. The kinds are those of ``evo_agents.hub.runs.core.WORKER_EVENT_KINDS``: ``agent_message_chunk``,
    ``agent_thought_chunk``, ``tool_call``, ``tool_call_update``, ``plan``, ``usage_update``, and ``output`` for a
    runtime event the adapter does not map, kept raw. ``system`` is the daemon's own; an adapter does not emit it.
    An event may carry files the adapter took out of it (``AgentEvent.files``, the images of a tool's result as
@@ -24,7 +24,7 @@ adapter in this order:
 5. ``outcome = await adapter.wait()`` once the events have ended: whether the last turn completed, the error when it
    did not, usage, the agent's last message, and the cap of the run's budget that stopped it, if one did.
 
-A run the night shift queued has a budget (``context.run["budget"]``, ``evo_agents.hub.curator``): Claude Code stops at
+A run the night shift queued has a budget (``context.run["budget"]``, ``evo_agents.hub.curator.core``): Claude Code stops at
 its cost cap and its turns, and every adapter stops its agent at the time cap (``QueueAdapter``), counting what the run
 spent before this agent started (``context.spent_usd``, ``context.spent_seconds``); the outcome then names the cap.
 
@@ -104,7 +104,8 @@ from pathlib import Path
 from typing import TYPE_CHECKING, ClassVar
 
 from evo_agents import __version__
-from evo_agents.hub import outputs, profiles, runs
+from evo_agents.hub import outputs, profiles
+from evo_agents.hub.runs import core as runs
 from evo_agents.plugins.core import python_contributions
 from evo_agents.worker import packs
 from evo_agents.worker.environments import HOST_ENVIRONMENT, Environment

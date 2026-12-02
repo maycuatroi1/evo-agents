@@ -1,5 +1,5 @@
 """``evo-agents hub curator evolve``: the evolutions of a harness or of an agent's configuration
-(``evo_agents.hub.evolve``).
+(``evo_agents.hub.curator.evolve``).
 
 ``curator evolve run`` starts one (POST /v1/projects/{p}/curator/evolve): of a repo's harness files with ``--repo`` and
 ``--path`` (target git), or of an agent of an agent system with ``--system-id`` and ``--agent`` (target agent_config);
@@ -22,7 +22,7 @@ import argparse
 
 from evo_agents.clikit import Arg, Group, Result, Table, Text, Views, returns_object
 from evo_agents.hub.cli.base import PROJECT, HubCommand, HubContext, ProjectResource, call_object
-from evo_agents.hub.curator import money
+from evo_agents.hub.curator.core import money
 
 EVOLVE_KEYS = (
     "id",

@@ -10,7 +10,8 @@ from __future__ import annotations
 
 import pytest
 
-from evo_agents.hub import system_context, triage_rules
+from evo_agents.hub import triage_rules
+from evo_agents.hub.system import context as system_context
 from tests.hub import pg
 
 
@@ -89,9 +90,9 @@ if pg.DSN:
 
     from sqlalchemy import func, insert, literal, select, update
 
-    from evo_agents.hub import system_spec
     from evo_agents.hub.cli.system import SystemMetrics
     from evo_agents.hub.server.systems.models import traces as trace_models
+    from evo_agents.hub.system import spec as system_spec
     from evo_agents.hub.tables import core as tables
     from tests.hub.live import sql
     from tests.hub.test_chat_runs import (  # noqa: F401

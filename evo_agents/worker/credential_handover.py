@@ -20,8 +20,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from evo_agents.hub.client import HubError, check_url
-from evo_agents.hub.credential_requests import NOTED
-from evo_agents.hub.credentials import (
+from evo_agents.hub.credentials.core import (
     HUB_KIND,
     HUB_TOKEN_ENV,
     HUB_URL_ENV,
@@ -32,6 +31,7 @@ from evo_agents.hub.credentials import (
     matches,
     normalize_origin,
 )
+from evo_agents.hub.credentials.requests import NOTED
 from evo_agents.hub.log import MASK, MIN_SECRET_LENGTH
 from evo_agents.worker import logs
 from evo_agents.worker.home import WorkerHome

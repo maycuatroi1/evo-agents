@@ -7,7 +7,7 @@ from __future__ import annotations
 from sqlalchemy import exists, func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import releases
+from evo_agents.hub.releases import core as releases
 from evo_agents.hub.server.curator.repository.night_cost import usage_cost
 from evo_agents.hub.tables import core as tables
 from evo_agents.hub.tables.core import RUN_ACTIVE

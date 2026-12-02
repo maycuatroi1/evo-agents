@@ -66,7 +66,14 @@ from collections.abc import Awaitable, Callable, Collection, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
-from evo_agents.hub.runs import MAX_NOTICE_BODY_BYTES, MAX_NOTICE_COMMITS, RESULT_DIR, WORKER_MADE, clip, worker_made
+from evo_agents.hub.runs.core import (
+    MAX_NOTICE_BODY_BYTES,
+    MAX_NOTICE_COMMITS,
+    RESULT_DIR,
+    WORKER_MADE,
+    clip,
+    worker_made,
+)
 from evo_agents.infra.git import Git, GitFailed, GitTimeout, GitUnavailable
 from evo_agents.infra.git import GitError as InfraGitError
 from evo_agents.worker.workspace import Workspace, folder_name, plan_branches  # noqa: F401 (callers import them here)

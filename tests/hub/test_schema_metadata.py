@@ -28,7 +28,7 @@ from sqlalchemy.pool import NullPool
 
 from evo_agents.hub.migrate import alembic_config, migrate
 from evo_agents.hub.migrations.owned import PLUGIN_OWNED_TABLES
-from evo_agents.hub.plugin_schema import installed_tables
+from evo_agents.hub.plugin.schema import installed_tables
 from evo_agents.hub.tables import core as tables
 from tests.hub.test_migrate import TABLES
 

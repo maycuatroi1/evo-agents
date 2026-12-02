@@ -40,7 +40,7 @@ from evo_agents.harness import (
 )
 from evo_agents.hub.api.project import Plans
 from evo_agents.hub.client import HubError
-from evo_agents.hub.plans import AREAS
+from evo_agents.hub.plans.core import AREAS
 from evo_agents.infra.files import write_atomic
 from evo_agents.infra.git import Git, GitError, GitFailed
 from evo_agents.kg.protocol import canonical_json
@@ -177,7 +177,7 @@ def render(body: dict, project: str, revision: int, digest: str) -> str:
 
 def plan_text(body: dict) -> str:
     """The plan as its copy writes it, without the header line and the hub key: the text two revisions of a plan are
-    compared on (``evo_agents.hub.plan_diff``), so a diff shows the lines a person sees change in git."""
+    compared on (``evo_agents.hub.plans.diff``), so a diff shows the lines a person sees change in git."""
     plan = ordered_plan(body)
     for dumper in (_BlockDumper, _QuotedDumper):
         text = _dump(plan, dumper)

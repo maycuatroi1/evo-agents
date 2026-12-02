@@ -1,5 +1,5 @@
 """The weekly report of the Curator's probes (plan correction-recurrence, criterion a4): what each probe run of the ISO
-weeks found (``service.runs`` queues them, ``evo_agents.hub.probes`` holds their shape, ``models.report`` the report's).
+weeks found (``service.runs`` queues them, ``evo_agents.hub.curator.probes`` holds their shape, ``models.report`` the report's).
 
 For each week (its Monday, in the charter's time zone), each probe and each runtime and model: the sessions and the
 failed sessions of arm on and of arm off, their 1 - pass^k (``probes.recurrence``), the status (``probes.status_of``:
@@ -36,7 +36,9 @@ from datetime import date
 
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import curator, probes, runs
+from evo_agents.hub.curator import core as curator
+from evo_agents.hub.curator import probes
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.curator.repository.charter import charter_row
 from evo_agents.hub.server.curator.service import ledger as ledger_lines
@@ -44,7 +46,7 @@ from evo_agents.hub.server.curator.service.shift import owner_access
 from evo_agents.hub.server.forge.service.protection import need_reader
 from evo_agents.hub.server.memories.service.audience import Reader, label_reaches
 from evo_agents.hub.server.notifications.service.notifier import NOTIFIER
-from evo_agents.hub.server.plans import service as plan_service
+from evo_agents.hub.server.plans.service import core as plan_service
 from evo_agents.hub.server.probes.models.report import (
     ARMS_AT_WORDS,
     BORN,

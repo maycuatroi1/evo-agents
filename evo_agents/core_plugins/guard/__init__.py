@@ -3,7 +3,7 @@
 A project that enables the plugin lists its private names (its own name, hosts, domains, groups, repos: ``terms``)
 and the repos it publishes (``targets``); its admins keep both on the hub, with the routes under /v1/x/guard/<project>/
 and the commands ``evo-agents hub guard``. The hub hands every worker and member the union over the projects that
-enable it, each term hashed (``evo_agents.hub.guard``, ``evo_agents.private_names``), and three guards read it:
+enable it, each term hashed (``evo_agents.hub.guard.core``, ``evo_agents.private_names``), and three guards read it:
 
 - the worker, for every run: its git hooks refuse a commit message or a push to a guarded repo that holds a name, a
   ``gh`` before the real one on the agent's PATH refuses a pull request, issue, comment or release whose text holds

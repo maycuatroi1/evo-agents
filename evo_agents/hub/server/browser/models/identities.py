@@ -9,7 +9,7 @@ from typing import Annotated, Any, Literal
 from fastapi import Path
 from pydantic import BaseModel, Field
 
-from evo_agents.hub.credentials import SECRET_NAME
+from evo_agents.hub.credentials.core import SECRET_NAME
 from evo_agents.hub.server.errors import ErrorBody
 
 MAX_DOMAINS = 50

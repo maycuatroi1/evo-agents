@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from evo_agents.hub import runs
+from evo_agents.hub.runs import core as runs
 from evo_agents.worker import adapter as adapter_module
 from evo_agents.worker import checkouts, logs
 from evo_agents.worker.home import PidLock, WorkerConfig, WorkerHome

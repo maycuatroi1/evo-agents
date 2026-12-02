@@ -31,9 +31,10 @@ if not pg.DSN:
 
 from sqlalchemy import func, select
 
-from evo_agents.hub import plugin_calls, plugin_events
 from evo_agents.hub.kg.build.build import worker_project
 from evo_agents.hub.kg.client import plans as kg_plans
+from evo_agents.hub.plugin import calls as plugin_calls
+from evo_agents.hub.plugin import events as plugin_events
 from evo_agents.hub.server import kg
 from evo_agents.hub.server.security import MACHINE, Principal
 from evo_agents.hub.tables import core as tables

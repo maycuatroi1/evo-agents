@@ -37,7 +37,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub import features
 from evo_agents.hub.feature_rule import FEATURES
-from evo_agents.hub.plugin_calls import asked_for, effective_grant
+from evo_agents.hub.plugin.calls import asked_for, effective_grant
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.hub_admin.service import settings as hub_settings
 from evo_agents.hub.server.plugins.models.grants import PluginPermission, ProjectPlugin

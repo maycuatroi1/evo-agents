@@ -5,7 +5,7 @@
 from __future__ import annotations
 
 from evo_agents.clikit import Result, Text, Verbatim, Views, returns_object
-from evo_agents.hub.plan_writes import PLAN_KEYS
+from evo_agents.hub.plans.writes import PLAN_KEYS
 from evo_agents.worker.cli.base import AgentCommand, AgentRunContext
 
 

@@ -16,12 +16,13 @@ import pytest
 
 from evo_agents.cli import main
 from evo_agents.hub import client as hub_client
-from evo_agents.hub import hooks, plan_writes
+from evo_agents.hub import hooks
 from evo_agents.hub.client import Hub, HubError, Unreachable
 from evo_agents.hub.local import account as local_account
 from evo_agents.hub.local import store as local_store
 from evo_agents.hub.local import sync as local_sync
-from evo_agents.hub.memory import MemorySync
+from evo_agents.hub.memory.core import MemorySync
+from evo_agents.hub.plans import writes as plan_writes
 from tests.hub import live, pg
 from tests.hub.test_digest import signature
 

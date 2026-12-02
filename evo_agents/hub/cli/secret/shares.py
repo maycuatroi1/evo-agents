@@ -1,6 +1,6 @@
 """``evo-agents hub secret share|unshare`` and ``hub account share|unshare``: the owner shares a secret or an account
 with a member, a unit of the org chart or everyone, for some of the projects it is bound to, and revokes a share
-(``docs/credentials.md``; the rules are ``evo_agents.hub.credential_shares``).
+(``docs/credentials.md``; the rules are ``evo_agents.hub.credentials.shares``).
 
 ``share NAME`` names the grantee with exactly one of ``--login``, ``--unit`` and ``--all``, and the projects with one
 ``--project`` or more (POST /v1/secrets/{name}/shares; an account is an env secret, so both nouns take the same route).
@@ -26,7 +26,7 @@ from evo_agents.clikit import Arg, Result, Text, UsageError, returns_object
 from evo_agents.hub.cli.base import EXIT_FAILED, HubCommand, HubContext
 from evo_agents.hub.cli.secret.resources import Secrets, Shares
 from evo_agents.hub.client import HubError
-from evo_agents.hub.credential_shares import MAX_BUDGET_USD, MAX_RUNNING, TERMS_WARNING
+from evo_agents.hub.credentials.shares import MAX_BUDGET_USD, MAX_RUNNING, TERMS_WARNING
 from evo_agents.hub.org import LEVELS
 
 DAY = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")

@@ -164,9 +164,9 @@ if pg.DSN:
 
     from sqlalchemy import insert, update
 
-    from evo_agents.hub import chat_bridge_events
-    from evo_agents.hub.blobs import BlobStore
+    from evo_agents.hub.blobs.core import BlobStore
     from evo_agents.hub.server import core_plugin_api as api
+    from evo_agents.hub.server.chats.repository import bridge_events as chat_bridge_events
     from evo_agents.hub.server.chats.repository.store import status_reaction
     from tests.hub.test_curator import night  # noqa: F401 (a fixture, on this module's web_client)
     from tests.hub.test_runs import OTHER, OWNER, audit_rows

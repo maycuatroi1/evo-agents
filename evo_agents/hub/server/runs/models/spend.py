@@ -1,5 +1,5 @@
 """What a run spent, as Run shows it (``spend``): its tokens and cost, and each model's, from the hub's ledger of its
-usage reports (``evo_agents.hub.run_spend``, ``evo_agents.hub.spend_store``)."""
+usage reports (``evo_agents.hub.runs.spend``, ``evo_agents.hub.spend_store``)."""
 
 from __future__ import annotations
 

@@ -30,8 +30,9 @@ from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from evo_agents.hub import author, runs
-from evo_agents.hub.credential_requests import NOTED
+from evo_agents.hub import author
+from evo_agents.hub.credentials.requests import NOTED
+from evo_agents.hub.runs import core as runs
 from evo_agents.worker import gitops
 from evo_agents.worker.credentials import credential_asks
 from evo_agents.worker.hubapi import HubProblem, Unreachable, hub_retry

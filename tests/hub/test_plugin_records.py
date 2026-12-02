@@ -1,4 +1,4 @@
-"""The records an isolated plugin keeps on the hub (``evo_agents.hub.plugin_records``, ``plugin_api.routes.records``,
+"""The records an isolated plugin keeps on the hub (``evo_agents.hub.server.plugin_api.repository.records``, ``plugin_api.routes.records``,
 ``plugin_delegation``; schema 0169), on the hub with Postgres.
 
 Criterion a1: a plugin writes, reads, updates, lists and deletes records through the plugin API with revisions, and they
@@ -20,8 +20,8 @@ from types import SimpleNamespace
 
 from sqlalchemy import select, update
 
-from evo_agents.hub import plugin_records
 from evo_agents.hub.access import ProjectRules
+from evo_agents.hub.server.plugin_api.repository import records as plugin_records
 from evo_agents.hub.tables import core as tables
 from tests.hub import live
 from tests.hub.test_chats import OPEN_SINKS

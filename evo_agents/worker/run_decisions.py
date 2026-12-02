@@ -10,8 +10,9 @@ import json
 from datetime import UTC, datetime
 from pathlib import Path
 
-from evo_agents.hub import credential_requests, runs
 from evo_agents.hub.client import HubError
+from evo_agents.hub.credentials import requests as credential_requests
+from evo_agents.hub.runs import core as runs
 from evo_agents.worker import pull_heads
 from evo_agents.worker.agent_input import decision_option
 from evo_agents.worker.home import WorkerHome, WorkerStateError

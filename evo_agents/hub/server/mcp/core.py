@@ -1,5 +1,5 @@
 """MCP on the hub: POST /mcp answers MCP's Streamable HTTP transport with the official SDK (``mcp``), for the stdio
-proxy every runtime starts, ``evo-agents hub mcp`` (``evo_agents.hub.mcp_proxy``).
+proxy every runtime starts, ``evo-agents hub mcp`` (``evo_agents.hub.mcp.proxy``).
 
 The SDK's app (``MCPServer.streamable_http_app``) is mounted at /mcp, stateless and with JSON responses: each POST
 carries one JSON-RPC message and gets its answer as application/json, never an SSE stream, so no session lives in the
@@ -7,7 +7,7 @@ process. The lifespan of a mounted app does not run, so the hub's lifespan enter
 ``McpGate`` (``evo_agents.hub.server.mcp.gate``) takes every request for /mcp before the router does and refuses what
 must not reach the SDK; the SDK then sees the request with the caller in ``request.state``.
 
-The 39 tools are ``evo_agents.hub.mcp_tools.TOOLS``; the tools of the plugins a session's project enabled follow them,
+The 39 tools are ``evo_agents.hub.mcp.tools.TOOLS``; the tools of the plugins a session's project enabled follow them,
 named ``<plugin>__<tool>`` (``evo_agents.hub.server.plugins.service.tools``). The kg_* tools are those of ``kg serve``, names,
 schemas, arguments and results, answered by ``evo_agents.hub.server.kg.tool_result`` as the REST route answers them;
 kg_more continues any cut result of the same user and session project whose audience the caller still holds
@@ -49,11 +49,10 @@ from starlette.requests import Request
 
 from evo_agents import __version__
 from evo_agents.hub import problems as problem_model
-from evo_agents.hub import runs
 from evo_agents.hub.client import HubError
-from evo_agents.hub.config import HubConfig
+from evo_agents.hub.config.core import HubConfig
 from evo_agents.hub.handoff import DEFAULT_BUDGET_TOKENS, routing_line
-from evo_agents.hub.mcp_tools import (
+from evo_agents.hub.mcp.tools import (
     CHAT_TOOL_NAMES,
     INSTRUCTIONS,
     KG_TOOL_NAMES,
@@ -63,11 +62,12 @@ from evo_agents.hub.mcp_tools import (
     TOOLS,
     offered,
 )
-from evo_agents.hub.memory_files import memory_type
-from evo_agents.hub.memory_places import HARNESS
+from evo_agents.hub.memory.files import memory_type
+from evo_agents.hub.memory.places import HARNESS
 from evo_agents.hub.mirror import ordered_plan, render
-from evo_agents.hub.plan_writes import ATTEMPTS, check_retry
-from evo_agents.hub.plans import PlanProblem, step_index
+from evo_agents.hub.plans.core import PlanProblem, step_index
+from evo_agents.hub.plans.writes import ATTEMPTS, check_retry
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server import kg, problem_evidence
 from evo_agents.hub.server.chats import mcp as chat_read
 from evo_agents.hub.server.decisions.service import reads as decision_reads

@@ -67,7 +67,7 @@ def evidence_ref(text: str) -> str:
             raise RefProblem(f"evidence {ref[:80]!r} is not an https URL with a host")
         return ref
     # here, not at the top: review imports runs, whose prompts import ASK_RULE from this module
-    from evo_agents.hub.review import EVIDENCE_KINDS, EvidenceProblem, evidence_text, parse_evidence
+    from evo_agents.hub.curator.review import EVIDENCE_KINDS, EvidenceProblem, evidence_text, parse_evidence
 
     try:
         return evidence_text(parse_evidence(ref))

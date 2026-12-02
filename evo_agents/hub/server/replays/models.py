@@ -9,7 +9,7 @@ from typing import Annotated, Any, Literal
 from fastapi import Header
 from pydantic import BaseModel, Field, model_validator
 
-from evo_agents.hub import replay
+from evo_agents.hub.curator import replay
 from evo_agents.hub.server.base.models import StrictModel
 from evo_agents.hub.server.errors import ErrorBody
 from evo_agents.hub.server.runs.models import OBJECT_NAME

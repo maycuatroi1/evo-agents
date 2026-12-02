@@ -4,8 +4,8 @@ its own tables with SQLAlchemy Core and reads the hub's through the API. Private
 
 from __future__ import annotations
 
-from evo_agents.hub.plugin_calls import core_registry
-from evo_agents.hub.plugin_schema import (
+from evo_agents.hub.plugin.calls import core_registry
+from evo_agents.hub.plugin.schema import (
     HUB_KEYS,
     PluginChain,
     PluginSchemaError,

@@ -17,7 +17,7 @@ import pytest
 
 pytest.importorskip("sqlalchemy", reason="the hub's graph health needs the hub-server extra, evo-ak[hub-server]")
 
-from evo_agents.hub import ledger, review
+from evo_agents.hub.curator import ledger, review
 from evo_agents.hub.kg.eval import coverage as kg_coverage
 from evo_agents.hub.kg.eval import health as kg_health_eval
 from evo_agents.hub.kg.serve.graph import BuiltGraph

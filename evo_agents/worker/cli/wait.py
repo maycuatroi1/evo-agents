@@ -8,7 +8,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 
 from evo_agents.clikit import Arg, Result, Text
-from evo_agents.hub import runs
+from evo_agents.hub.runs import core as runs
 from evo_agents.worker.agent_input import payload_contains, wait_until
 from evo_agents.worker.cli.base import AgentCommand, AgentRunContext
 from evo_agents.worker.home import WorkerStateError

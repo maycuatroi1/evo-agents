@@ -7,8 +7,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
-from evo_agents.hub import plugin_records
 from evo_agents.hub.server.base.models import StrictModel
+from evo_agents.hub.server.plugin_api.repository import records as plugin_records
 
 
 class RecordIn(StrictModel):

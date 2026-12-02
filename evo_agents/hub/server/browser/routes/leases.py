@@ -66,7 +66,7 @@ async def lease_browser_profile(
     openapi_extra={
         "requestBody": {
             "required": True,
-            "description": "the archive of the profile, as `evo_agents.hub.browser_archive.pack` makes it",
+            "description": "the archive of the profile, as `evo_agents.hub.browser.archive.pack` makes it",
             "content": {"application/octet-stream": {"schema": {"type": "string", "format": "binary"}}},
         }
     },

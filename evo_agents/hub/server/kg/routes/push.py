@@ -24,7 +24,7 @@ Pushing (the writer role, and a hub sink in the project's knowledge.yaml; ``evo-
 - DELETE /v1/kg/{project}/sources/{source} (``evo-agents hub kg forget-source``, ``kg_config``) takes every run of a
   source off the hub. A source the config no longer declares takes the highest label, so PUT config refuses to drop
   a source the hub holds runs of and names this command. In one transaction holding the blob lock exclusively
-  (``evo_agents.hub.blob_gc``) it deletes the source's kg_pending_runs and kg_ingests rows and the project's
+  (``evo_agents.hub.blobs.gc``) it deletes the source's kg_pending_runs and kg_ingests rows and the project's
   ``blobs`` rows of their logs, records the logs nothing else refers to for deletion (the next prune deletes the
   objects), writes an audit row ``kg.forget`` and queues a build. The blobs the runs refer to stay the project's, as
   those of superseded runs do. A source the config still declares comes back with the next push of a machine that
@@ -70,7 +70,7 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi import Path as PathParam
 from fastapi.responses import JSONResponse
 
-from evo_agents.hub.blobs import BlobStore, BlobStoreUnavailable, Upload, blob_key, sealed_key
+from evo_agents.hub.blobs.core import BlobStore, BlobStoreUnavailable, Upload, blob_key, sealed_key
 from evo_agents.hub.kg.protocol import LogProblem, RunLog, read_run_log, refusal
 from evo_agents.hub.kg.serve.graph import TOOL_NAMES
 from evo_agents.hub.kg.store.source_state import SourceState

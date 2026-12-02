@@ -37,9 +37,9 @@ import tempfile
 import time
 from pathlib import Path
 
-from evo_agents.hub import runs
-from evo_agents.hub.credentials import Lease
+from evo_agents.hub.credentials.core import Lease
 from evo_agents.hub.gateway_runs import GATEWAY, RUNTIME_FORMATS
+from evo_agents.hub.runs import core as runs
 from evo_agents.worker.adapter import AgentEvent, Outcome, RunContext
 from evo_agents.worker.runtimes import claude_home, gateway
 from evo_agents.worker.runtimes.common import package_version

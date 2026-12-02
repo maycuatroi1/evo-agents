@@ -1,4 +1,4 @@
-"""The SQL of the release schedules (``evo_agents.hub.releases``): each with its project, its owner's and pauser's
+"""The SQL of the release schedules (``evo_agents.hub.releases.core``): each with its project, its owner's and pauser's
 logins and its local time, the moment of its next check, the time zones Postgres knows, the project's repos on GitHub,
 and setting, pausing and resuming one."""
 
@@ -10,7 +10,7 @@ from sqlalchemy import Text, case, cast, column, exists, func, insert, literal, 
 from sqlalchemy.dialects.postgresql import INTERVAL
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub.credentials import github_repo
+from evo_agents.hub.credentials.core import github_repo
 from evo_agents.hub.tables import core as tables
 
 PG_TIMEZONES = table("pg_timezone_names", column("name", Text))

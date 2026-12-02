@@ -30,11 +30,13 @@ from dataclasses import dataclass
 
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import system_context, system_spec, wake
+from evo_agents.hub import wake
 from evo_agents.hub.server.plans.models import PlanTrace
 from evo_agents.hub.server.systems.models.traces import RESUME
 from evo_agents.hub.server.systems.repository import store as system_store
 from evo_agents.hub.server.systems.repository import traces as rows
+from evo_agents.hub.system import context as system_context
+from evo_agents.hub.system import spec as system_spec
 from evo_agents.kg.sessions import READ_META
 
 log = logging.getLogger(__name__)
