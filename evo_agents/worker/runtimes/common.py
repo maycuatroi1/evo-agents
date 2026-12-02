@@ -8,7 +8,8 @@
   start their runtime themselves and take no ``start_new_session``; the launcher gives them the rule of the adapter
   interface anyway: a Ctrl-C at the daemon's terminal does not reach the agent, and the daemon can kill the agent's
   process group, once the agent ended or did not stop when interrupted, and with it the processes the runtime started
-  in groups of their own (``descendants``, ``kill_tree``).
+  in groups of their own (``descendants``, ``kill_tree``). On Linux with a user manager the launcher first puts
+  itself in the run's scope when the daemon named one (``run_scope``), so the runtime and all it starts are there.
 - ``QueueAdapter``: an agent driven by a task of its own, which puts the agent's events on a queue that ``events``
   reads, and ends with an ``Outcome``.
 - ``run_setting``: the model and the reasoning effort of a run, from the run as the claim answered it (``model``,
@@ -49,6 +50,7 @@ from importlib import metadata
 from pathlib import Path
 
 from evo_agents.hub import curator
+from evo_agents.worker import run_scope
 from evo_agents.worker.adapter import (  # noqa: F401 (AgentFinished: the adapters raise it from here)
     Adapter,
     AgentEvent,
@@ -99,7 +101,8 @@ PLAN_STATUSES = {"pending": "pending", "inprogress": "in_progress", "in_progress
 _VERSION = re.compile(r"\s*v?(\d+(?:\.\d+)*)")
 _VARIABLE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*\Z")
 
-# The launcher: a new session (so a process group of its own), its pid in the file of argv[1], then the runtime.
+# The launcher: a new session (so a process group of its own), its pid in the file of argv[1], the run's scope when its
+# environment names one (``run_scope.JOIN``), then the runtime.
 _NEW_SESSION = (
     "import os, sys\n"
     "try:\n"
@@ -108,9 +111,9 @@ _NEW_SESSION = (
     "    pass\n"
     "fd = os.open(sys.argv[1], os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)\n"
     "os.write(fd, str(os.getpid()).encode())\n"
-    "os.close(fd)\n"
-    "os.execv(sys.argv[2], sys.argv[2:])\n"
+    "os.close(fd)\n" + run_scope.JOIN + "os.execv(sys.argv[2], sys.argv[2:])\n"
 )
+_JOIN_SCOPE = "import os, sys\n" + run_scope.JOIN + "os.execvp(sys.argv[1], sys.argv[1:])\n"  # for ``scoped_argv``
 
 
 # Versions and detection
@@ -196,6 +199,15 @@ def run_setting(context: RunContext, runtime: str, key: str) -> str | None:
 def new_session_argv(pid_file: Path, program: str, *args: str) -> list[str]:
     """The argv that runs ``program args`` as the leader of a new session, its pid written to ``pid_file`` first."""
     return [sys.executable or "python3", "-I", "-c", _NEW_SESSION, str(pid_file), program, *args]
+
+
+def scoped_argv(command: Iterable[str], env: Mapping[str, str]) -> list[str]:
+    """``command`` run in the run's scope when ``env`` names one (``run_scope.VARIABLE``), for a runtime started with
+    ``start_new_session`` rather than through the launcher; ``command`` as it is otherwise."""
+    command = list(command)
+    if not env.get(run_scope.VARIABLE):
+        return command
+    return [sys.executable or "python3", "-I", "-c", _JOIN_SCOPE, *command]
 
 
 def write_launcher(directory: Path, program: str, *args: str, unset: Iterable[str] = ()) -> Path:

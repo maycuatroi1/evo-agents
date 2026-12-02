@@ -86,6 +86,8 @@ class WorkerState:
             daemon.updater.hear_lock(None)
         daemon.updater.hear_answer(answer.get("nightly"), answer.get("update_now"))
         daemon.browser.take(answer.get("browser_install"))
+        if answer.get("doctor_now"):  # the hub asks for a doctor report now (doctor_report.report_loop)
+            daemon.doctor_due.set()
         self._take_plugin_runtimes(answer.get("plugin_runtimes"))
         if daemon.graphs.on:
             daemon.graphs.take_duties(answer.get("kg_sync"))

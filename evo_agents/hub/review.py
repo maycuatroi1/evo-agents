@@ -256,13 +256,21 @@ RUN_FAILURE_CAUSES: tuple[tuple[str, re.Pattern], ...] = (
     ("time_cap", re.compile(r"time cap", re.I)),
     ("timeout", re.compile(r"past its timeout|timed? ?out", re.I)),
     ("lease_lost", re.compile(r"stopped extending the lease", re.I)),
+    ("out_of_memory", re.compile(r"ran out of memory in its scope|\boom[- ]kill", re.I)),
     ("missing_tool", re.compile(r"exited 127\b|command not found|not on (?:this worker's |the run's )?PATH", re.I)),
     ("verify_failed", re.compile(r"verify command", re.I)),
     ("command_failed", re.compile(r"\bThe command (?:exited -?\d+|was killed by signal)", re.I)),
     ("worker_revoked", re.compile(r"\brevoked\b", re.I)),
     ("worker_stopped", re.compile(r"was stopped while|failed while running|daemon stopped", re.I)),
     ("origin", re.compile(r"lists no origin", re.I)),
-    ("environment", re.compile(r"environment [a-z][a-z0-9-]*/[a-z][a-z0-9_-]* of plugin|container engine", re.I)),
+    (
+        "environment",
+        re.compile(
+            r"environment [a-z][a-z0-9-]*/[a-z][a-z0-9_-]* of plugin|container engine"
+            r"|Please tell me who you are|Author identity unknown|no identity to commit with",
+            re.I,
+        ),
+    ),
     ("no_worker", re.compile(r"no worker claimed", re.I)),
     ("no_answer", re.compile(r"the question has no answer|wrote no \"answer\"", re.I)),
     ("account_auth", re.compile(r"failed to authenticate", re.I)),  # before credentials, whose 401 it holds

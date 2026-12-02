@@ -51,6 +51,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import functools
 import sys
 import tempfile
 from dataclasses import replace
@@ -70,6 +71,7 @@ from evo_agents.worker import (
     oom,
     orphans,
     packs,
+    run_scope,
     stacks,
     venvs,
     wait_guard,
@@ -310,6 +312,7 @@ class Agent:
             env.update(stacks.agent_env(env, run.daemon.home.root, Path(run.worktree)))  # its containers named
         if not run.spec.get("environment"):  # its commands, not its CLI, go when memory runs out (oom)
             env.update(oom.agent_env(env, run.daemon.home.root))
+            env.update(run_scope.spec(self.scope, run.id, self.scope_limit_mb))  # in a scope of its own (Linux)
         if claude_home.wanted(run.spec, run.runtime, route is not None) and run.worktree:  # a config dir of its own
             env["CLAUDE_CONFIG_DIR"] = str(claude_home.config_dir(run.worktree))
             env["GH_CONFIG_DIR"] = str(claude_home.gh_dir(run.worktree))  # empty: none of the owner's gh logins
@@ -318,6 +321,39 @@ class Agent:
                 env.pop(key, None)
             env["PATH"] = venvs.front(env.get("PATH"), [str(venvs.bin_dir(path)) for path in run.venvs.values()])
         return env
+
+    @functools.cached_property
+    def scope(self) -> run_scope.Place | None:
+        """Where the agent's scope goes (``run_scope``): None on a machine whose runs get none, which keep their
+        process group alone as before."""
+        found = run_scope.place(self.run.daemon.env)
+        if found is not None:
+            limit = self.scope_limit_mb_of(found)
+            shown = f"{limit} MB" if limit is not None else "no limit"
+            self.run.note(
+                f"The agent runs in a scope of its own ({run_scope.unit_pattern(self.run.id)}), memory {shown}"
+            )
+        return found
+
+    def scope_limit_mb_of(self, found: run_scope.Place) -> int | None:
+        return run_scope.memory_max_mb(found, self.run.daemon.env)
+
+    @property
+    def scope_limit_mb(self) -> int | None:
+        return self.scope_limit_mb_of(self.scope) if self.scope is not None else None
+
+    async def out_of_memory(self) -> None:
+        """RunFailed with the cause out_of_memory when the kernel killed the agent's scope at its memory limit."""
+        found = self.scope
+        if found is None or not await run_scope.oom_killed(found, self.run.id, self.run.daemon.env):
+            return
+        limit = self.scope_limit_mb
+        shown = f"{limit} MB" if limit is not None else "its limit"
+        raise RunFailed(
+            f"the agent ran out of memory in its scope: the kernel killed it at the scope's limit of {shown} "
+            f"({run_scope.MEMORY_VARIABLE} sets another), and the other runs of the machine went on",
+            cause="out_of_memory",
+        )
 
     def trailer_config(self, env: dict[str, str]) -> dict[str, str]:
         """The git configuration that names the run's hooks, which add its trailers Evo-Principal and Evo-Agent to the
@@ -514,7 +550,12 @@ class Agent:
                     in_terminal = False
                     prompt = HANDBACK_PROMPT if session_id else first_prompt
                     continue
-                outcome = await self.headless(cls, prompt, session_id)
+                try:
+                    outcome = await self.headless(cls, prompt, session_id)
+                except RunFailed:
+                    await self.out_of_memory()  # an agent the kernel killed fails for that, whatever else it said
+                    raise
+                await self.out_of_memory()
                 phases.append(outcome.usage)
                 outcome = replace(outcome, usage=with_first_request(outcome.usage, phases, unseen=unseen))
                 session_id = self.adapter.session_id or session_id

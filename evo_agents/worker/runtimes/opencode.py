@@ -77,6 +77,7 @@ from evo_agents.worker.runtimes.common import (
     plan,
     raw,
     run_setting,
+    scoped_argv,
     thought_chunk,
     token_sum,
     tool_call,
@@ -271,6 +272,8 @@ async def start_server(
     env = {**env, "OPENCODE_SERVER_PASSWORD": password}
     args = ("serve", "--hostname", environment.listen_host, "--port", str(port))
     command = environment.command(binary, args, context=context, directory=directory, env=env, publish=port)
+    if not environment.container:  # in the run's scope, when the daemon named one (run_scope)
+        command = scoped_argv(command, env)
     process = await asyncio.create_subprocess_exec(
         *command,
         cwd=cwd,
