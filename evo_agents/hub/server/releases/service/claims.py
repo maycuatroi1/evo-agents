@@ -5,7 +5,8 @@ the branch the worker reports it pushed, and what its end does to its cycle.
 the commit the worktree starts at (a cut's target commit; a fix's red tag's commit as the cycle follows it in
 release_tags, else the merge commit the hub tagged, else the cycle's base commit when the red tag is its base tag) and
 the tags' prefix. ``release_prompt`` is its prompt, built from what the cycle keeps (its range, ``span``, and for a fix
-what the hub read of the red tag's CI, ``release_ci.failures_text``), so a claim reads nothing of GitHub.
+what the hub read of the red tag's CI, ``release_ci.failures_text``) and the schedule's release check, run against the
+cycle's base tag, so a claim reads nothing of GitHub.
 
 POST /v1/worker/runs/{id}/release/branch: the worker that holds a release run pushed release/<version> of the
 schedule's repo; the hub keeps the version, the branch, the commit and the agent's Decision line on the run's row of
@@ -79,7 +80,13 @@ async def release_prompt(conn: AsyncConnection, view: Run) -> str:
         red = await tags_repo.tag_of(conn, found.cycle_id, found.red_tag)
         failures = release_ci.failures_text(found.red_tag or "", red.workflow_url, red.failures) if red else None
         prompt = release_runs.fix_prompt(
-            **common, red_tag=found.red_tag or "", start_commit=start, tag_prefix=prefix, failures=failures
+            **common,
+            red_tag=found.red_tag or "",
+            start_commit=start,
+            tag_prefix=prefix,
+            failures=failures,
+            base_tag=found.base_tag,
+            check=found.check_command,
         )
     else:
         prompt = release_runs.cut_prompt(
@@ -90,6 +97,7 @@ async def release_prompt(conn: AsyncConnection, view: Run) -> str:
             base_commit=found.base_commit,
             tag_prefix=prefix,
             span=found.span,
+            check=found.check_command,
         )
     return runs.clip(prompt, runs.MAX_PROMPT_BYTES)
 

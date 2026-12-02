@@ -6882,3 +6882,27 @@ def test_0279_keeps_machine_stops_and_lets_members_mute_machine_stopped_and_goin
     assert columns(hub_db, "machine_stops") == set()
     assert query(hub_db, select(mutes.c.notice_kind)) == [("run_outputs",)]
     assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0279") :]
+
+
+def test_0280_keeps_the_release_check_of_a_schedule_and_going_back_drops_it(hub_db):
+    """0280 adds release_schedules.check_command, null on the rows it finds, a non-empty line without a control
+    character; going back drops it."""
+    move_to(hub_db, "0279")
+    s = SCHEDULES_0067
+    with live.connect(hub_db) as conn:
+        ids = seed(conn)
+        schedule = {"project_id": ids["project"], "repo": "evo-agents", "check_at": "06:00", "timezone": "UTC"}
+        schedule |= {"target_ref": "nightly", "tag_pattern": "v*", "workflow": "release.yml", "paths": ["uv.lock"]}
+        conn.execute(insert(s).values(schedule | {"owner_id": ids["user"], "updated_by": ids["user"]}))
+    assert "check_command" not in columns(hub_db, "release_schedules")
+    move_to(hub_db, "0280")
+    t = hub_tables.release_schedules
+    assert query(hub_db, select(t.c.check_command)) == [(None,)]
+    with live.connect(hub_db) as conn:
+        conn.execute(update(t).values(check_command="python scripts/check.py"))
+    for refused in ("", "a\nb", "x" * 501):
+        with live.connect(hub_db) as conn, pytest.raises(errors.CheckViolation):
+            conn.execute(update(t).values(check_command=refused))
+    move_to(hub_db, "0279", down=True)
+    assert "check_command" not in columns(hub_db, "release_schedules")
+    assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0280") :]

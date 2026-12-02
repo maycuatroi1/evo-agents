@@ -37,6 +37,7 @@ def _release_run(run_id: int):
             c.c.span,
             s.c.repo,
             s.c.tag_pattern,
+            s.c.check_command,
             s.c.paused_at,
             p.c.name.label("project"),
         )

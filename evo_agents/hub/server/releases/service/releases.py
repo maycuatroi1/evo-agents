@@ -67,6 +67,7 @@ async def _schedule_view(conn: AsyncConnection, row) -> ReleaseSchedule:
         tag_pattern=row.tag_pattern,
         workflow=row.workflow,
         paths=list(row.paths),
+        check_command=row.check_command,
         owner=row.owner,
         updated_by=writer,
         created_at=row.created_at,
@@ -240,6 +241,7 @@ async def _values(conn: AsyncConnection, access: ProjectAccess, body: ReleaseSch
         "tag_pattern": kept(body.tag_pattern, "tag_pattern", releases.DEFAULT_TAG_PATTERN),
         "workflow": kept(body.workflow, "workflow", releases.DEFAULT_WORKFLOW),
         "paths": list(kept(body.paths, "paths", list(releases.DEFAULT_PATHS))),
+        "check_command": kept(body.check_command, "check_command", None) or None,  # the empty text drops it
     }
     await _time_zone(conn, values["timezone"])
     return values

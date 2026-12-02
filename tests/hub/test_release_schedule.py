@@ -268,9 +268,17 @@ def test_an_admin_sets_the_schedule_with_its_defaults_and_becomes_its_owner(worl
     assert (again["repo"], again["at"], again["paths"]) == (REPO, "05:30", ["evo_agents/", "uv.lock"])
     assert "cycle_budget_usd" not in again
     assert again["timezone"] == "Asia/Ho_Chi_Minh" and again["target_ref"] == "nightly"  # kept
+    assert again["check_command"] is None
+    for checked in ("", "a\nb", "x" * (releases.MAX_CHECK_CHARS + 1)):
+        response = world.client.put(path("schedule"), json={"check_command": checked}, headers=world.headers["owner"])
+        assert (response.status_code == 200) == (checked == ""), (checked, response.text)
+    command = 'python scripts/check.py --base "$RELEASE_BASE_TAG"'
+    assert set_schedule(world, check_command=f" {command} ")["schedule"]["check_command"] == command
+    assert set_schedule(world, at="06:00")["schedule"]["check_command"] == command, "kept when left out"
+    assert set_schedule(world, check_command="")["schedule"]["check_command"] is None, "the empty text drops it"
     a = tables.audit
     targets = sql(world.db, select(a.c.target).where(a.c.action == "release.set").order_by(a.c.id))
-    assert [row[0] for row in targets] == [
+    assert [row[0] for row in targets][:2] == [
         f"{PROJECT} repo={REPO} at=06:00 Asia/Ho_Chi_Minh",
         f"{PROJECT} repo={REPO} at=05:30 Asia/Ho_Chi_Minh",
     ]
@@ -635,6 +643,12 @@ def test_release_status_set_pause_resume_and_run_from_the_command_line(served, m
     assert (printed["schedule"]["at"], printed["schedule"]["paths"]) == ("06:30", ["evo_agents/", "uv.lock"])
     shown = ok(release_cli(served, monkeypatch, capsys, "other", "status")).out
     assert "06:30 Asia/Ho_Chi_Minh" in shown and "evo_agents/, uv.lock" in shown and "no cost cap" in shown
+    assert "pre-check none" in shown
+    command = "python scripts/check.py --base $RELEASE_BASE_TAG"
+    ok(release_cli(served, monkeypatch, capsys, "owner", "set", "--check", command))
+    assert f"pre-check {command}" in ok(release_cli(served, monkeypatch, capsys, "other", "status")).out
+    dropped = as_json(release_cli(served, monkeypatch, capsys, "owner", "set", "--check", "", "--json"))
+    assert dropped["schedule"]["check_command"] is None
     checked = as_json(release_cli(served, monkeypatch, capsys, "owner", "run", "--json"))
     assert_json_keys("hub release run", checked)
     assert checked["outcome"] == "opened" and checked["changed_paths"] == ["evo_agents/"]

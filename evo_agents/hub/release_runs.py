@@ -11,7 +11,8 @@ keeps it, and the claim of its cut run builds the prompt from it (``cut_prompt``
 The agent picks the version from the base tag's by the rule of ``bump_of``: the next minor when the range adds a
 migration or merges a pull request from a branch FEATURE_PREFIX..., else the next patch, never a new major; writes
 one line ``Decision: ...``; runs BUMP_SCRIPT; looks in the range for the three faults that fail only on macOS and
-Windows and fixes them; commits on the run's branch; and writes the version, the Decision line and its summary in
+Windows and fixes them; runs the schedule's release check when it has one (``check_lines``) and fixes what it
+reports; commits on the run's branch; and writes the version, the Decision line and its summary in
 ``.evo-run/result.json`` (RESULT_VERSION, RESULT_DECISION). It neither pushes nor tags: the daemon pushes HEAD to
 ``release/<version>`` (``branch_of``), the one branch a release run pushes (``is_release_branch``,
 ``gitops.check_push``), and tells the hub.
@@ -28,8 +29,9 @@ reason (LAND_STATES).
 from __future__ import annotations
 
 import re
+import shlex
 
-from evo_agents.hub.releases import CONTROL, VERSION, clip_reason, short
+from evo_agents.hub.releases import BASE_TAG_VARIABLE, CONTROL, VERSION, clip_reason, short
 
 BRANCH_PREFIX = "release/"  # the branches a release run pushes: release/<version>
 VERSION_FILE = "evo_agents/__init__.py"  # the file whose __version__ the default branch and a release branch name
@@ -251,6 +253,27 @@ def _closing(prefix: str, summary: str) -> list[str]:
     ]
 
 
+def check_lines(check: str | None, base_tag: str | None) -> list[str]:
+    """What a release prompt says of the schedule's release check ``check``, run with BASE_TAG_VARIABLE naming
+    ``base_tag``, the base tag of the release; none for a schedule without one."""
+    if not check:
+        return []
+    base = shlex.quote(base_tag) if base_tag else "''"
+    told = (
+        f"{base_tag}, the newest release tag when the cycle opened"
+        if base_tag
+        else "empty: the release has no base tag"
+    )
+    return [
+        "   Then run the release check of the schedule from the worktree's root, with the base tag of the release in "
+        f"the environment variable {BASE_TAG_VARIABLE} ({told}):",
+        f"   `{BASE_TAG_VARIABLE}={base} {check}`",
+        "   Fix what it reports, and run it again until it passes. It may change or regenerate files: keep them, and "
+        "commit them with the rest in step 4 before you write .evo-run/result.json. When it still fails on something "
+        "you cannot fix, say what in your summary.",
+    ]
+
+
 FAULTS = [
     "   - a test module that imports SQLAlchemy or psycopg at its top without `pytest.importorskip` before it;",
     '   - a file written with `write_text`, or `open` in text mode, without `newline="\\n"` whose bytes a test then '
@@ -272,9 +295,10 @@ def cut_prompt(
     base_commit: str | None,
     tag_prefix: str,
     span: dict | None,
+    check: str | None = None,
 ) -> str:
     """The prompt of the cut run of cycle ``cycle_id``: the range, the rule of the version, the bump, the three faults,
-    the commit and the result file."""
+    the schedule's release check ``check`` when it has one, the commit and the result file."""
     base = parse_version(base_tag[len(tag_prefix) :]) if base_tag and base_tag.startswith(tag_prefix) else None
     bump, why = bump_of(span)
     suggested = version_text(bumped(base, bump)) if base else None
@@ -306,6 +330,7 @@ def cut_prompt(
         "on macOS and Windows, and fix each one you find:",
         *FAULTS,
         "   Run the tests of each file you change.",
+        *check_lines(check, base_tag),
         *_closing(tag_prefix, "what you changed, and which of the three faults you found and fixed, or that none"),
     ]
     return "\n".join(lines) + "\n"
@@ -321,9 +346,12 @@ def fix_prompt(
     start_commit: str,
     tag_prefix: str,
     failures: str | None = None,
+    base_tag: str | None = None,
+    check: str | None = None,
 ) -> str:
     """The prompt of a fix run of cycle ``cycle_id``: the red tag stays, and the next patch fixes it forward;
-    ``failures`` is what the hub read of its CI."""
+    ``failures`` is what the hub read of its CI, ``check`` the schedule's release check, run against ``base_tag``,
+    the cycle's base tag."""
     red = parse_version(red_tag[len(tag_prefix) :]) if red_tag.startswith(tag_prefix) else None
     following = version_text(bumped(red, "patch")) if red else "the next patch"
     lines = [
@@ -349,6 +377,7 @@ def fix_prompt(
         "   Leave `.github/workflows/` as it is: the hub's GitHub App may not push a change there, and GitHub then "
         "refuses the whole push. Say in your summary what change of a workflow the CI would need, if any.",
         "   Run the tests of each file you change.",
+        *check_lines(check, base_tag),
         *_closing(tag_prefix, "why the CI failed and what you changed"),
     ]
     return "\n".join(lines) + "\n"

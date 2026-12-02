@@ -13,6 +13,7 @@ export const SCHEDULE: ReleaseSchedule = {
   tag_pattern: "v*",
   workflow: "release.yml",
   paths: ["evo_agents/", "web/", "pyproject.toml"],
+  check_command: null,
   owner: "octo",
   updated_by: "octo",
   created_at: "2026-10-20T01:00:00Z",

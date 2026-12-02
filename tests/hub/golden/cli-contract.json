@@ -22022,6 +22022,14 @@
         },
         {
           "flags": [
+            "--check"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
             "--json"
           ],
           "value": null,
@@ -30811,7 +30819,7 @@
     "openapi": "3.1.0",
     "info": {
       "title": "evo-agents hub",
-      "version": "0.77.6"
+      "version": "0.77.7"
     },
     "paths": {
       "/v1/health": {
@@ -179533,6 +179541,18 @@
               "title": "Paths",
               "description": "the packaging paths: a check opens a cycle when one of them changed"
             },
+            "check_command": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Check Command",
+              "description": "the release check the cut and fix runs run before they commit; null for none"
+            },
             "owner": {
               "type": "string",
               "title": "Owner",
@@ -179586,6 +179606,7 @@
             "tag_pattern",
             "workflow",
             "paths",
+            "check_command",
             "owner",
             "updated_by",
             "created_at",
@@ -179693,6 +179714,19 @@
               ],
               "title": "Paths",
               "description": "packaging paths"
+            },
+            "check_command": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 500
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Check Command",
+              "description": "the release check its cut and fix runs run in their worktree, RELEASE_BASE_TAG naming the base tag of the release; the empty text drops it"
             }
           },
           "additionalProperties": false,

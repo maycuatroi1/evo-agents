@@ -9,7 +9,8 @@ and how the hub landed it (``evo_agents.hub.release_runs``); release_tags (0067)
 its workflow there (``evo_agents.hub.release_ci``), one row a tag; release_checks (0067) every check, the scheduled one
 of a local day once (``release_checks_day_key``, a check that failed aside). runs gains ``runs_active_release_key``: a
 project has one release run active at a time. 0176 dropped the cost cap of a schedule (cycle_budget_usd) and of a cycle
-(budget_usd). ``evo_agents.hub.releases`` describes the model.
+(budget_usd); 0280 added the release check of a schedule (check_command). ``evo_agents.hub.releases`` describes the
+model.
 """
 
 from __future__ import annotations
@@ -52,6 +53,7 @@ def _schedules(metadata: MetaData) -> Table:
         stamp("updated_at"),
         when("paused_at"),
         Column("paused_by", BigInteger),
+        Column("check_command", Text),  # 0280: the release check its cut and fix runs run, null for none
         ForeignKeyConstraint(["owner_id"], ["users.id"], ondelete="RESTRICT", name="release_schedules_owner_id_fkey"),
         ForeignKeyConstraint(["paused_by"], ["users.id"], ondelete="RESTRICT", name="release_schedules_paused_by_fkey"),
         ForeignKeyConstraint(

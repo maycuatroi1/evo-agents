@@ -4,7 +4,8 @@
 with its runs, the tags it follows and their CI, and for a stopped cycle why and the decision it waits for (GET
 /v1/projects/{p}/releases). ``release set`` sets the schedule, which only an admin of the project may, and makes
 that admin its owner (PUT .../releases/schedule): each option left out keeps what the schedule holds, or its default
-the first time; ``--path`` repeats and replaces the packaging paths whole. ``release pause`` pauses it, cancels the
+the first time; ``--path`` repeats and replaces the packaging paths whole; ``--check`` sets the release check the cut and fix runs run
+before they commit, and an empty one drops it. ``release pause`` pauses it, cancels the
 release runs still queued and closes an open cycle left idle; ``release resume`` lets it check again; ``release run``
 checks now, through the same gates as the daily check, and prints the check. Each of these three needs the admin role
 too. None of them touches the night shift (``hub curator``).
@@ -23,7 +24,7 @@ import argparse
 from evo_agents.clikit import Arg, Group, Result, Text, returns_object
 from evo_agents.hub.cli.base import PROJECT, HubCommand, HubContext, ProjectResource, when
 from evo_agents.hub.curator import money
-from evo_agents.hub.releases import DEFAULT_AT, DEFAULT_TIMEZONE, MAX_PATHS, short
+from evo_agents.hub.releases import BASE_TAG_VARIABLE, DEFAULT_AT, DEFAULT_TIMEZONE, MAX_PATHS, short
 
 # The keys of the hub's answers these commands print with --json (the contract, `evo-agents hub contract print`).
 STATUS_KEYS = ("project", "schedule", "paused", "next_check_at", "last_check", "checks", "cycle")
@@ -52,6 +53,7 @@ SET_OPTIONS = {  # option, its key in the body
     "tag_pattern": "tag_pattern",
     "workflow": "workflow",
     "paths": "paths",
+    "check": "check_command",
 }
 
 
@@ -141,6 +143,7 @@ def status_lines(status: dict) -> list[str]:
         f"  compares  the newest tag {schedule['tag_pattern']} with {schedule['target_ref']}",
         f"  paths     {', '.join(schedule['paths'])}",
         f"  workflow  {schedule['workflow']}",
+        f"  pre-check {schedule.get('check_command') or 'none'}",
         f"  runs      dispatched as {schedule['owner']}, no cost cap",
     ]
     if status["cycle"] is not None:
@@ -181,6 +184,12 @@ class ReleaseSet(HubCommand):
             action="append",
             metavar="PATH",
             help=f"a packaging path, repeated up to {MAX_PATHS} times; replaces them all (a directory ends in /)",
+        ),
+        Arg(
+            "--check",
+            metavar="CMD",
+            help="the release check its cut and fix runs run in their worktree before they commit, "
+            f"{BASE_TAG_VARIABLE} naming the release's base tag; an empty CMD drops it",
         ),
     )
     output = STATUS
