@@ -1275,7 +1275,7 @@ def test_a_plan_run_is_dispatched_listed_and_shown(hub, monkeypatch, capsys):
         f"Its decisions: `evo-agents hub decision list --run {run['id']} --project {PROJECT}`."
     )
 
-    cancelled = ok(runs_of(hub, monkeypatch, capsys, "owner", "cancel", str(run["id"])))
+    cancelled = ok(runs_of(hub, monkeypatch, capsys, "owner", "cancel", str(run["id"]), "--reason", "replaced"))
     assert cancelled.out.startswith(f"Asked the worker of run #{run['id']} (running) to stop it")
     moved(hub.client, worker, run["id"], "cancelled")
     printed = ok(runs_of(hub, monkeypatch, capsys, "owner", "plan", FLEET)).out.splitlines()
@@ -1508,7 +1508,7 @@ def test_dispatch_plan_author_and_rerun_send_the_account_picked_by_hand(hub, mon
     assert as_json(runs_of(hub, monkeypatch, capsys, "owner", "list", "--json"))["runs"] == []
 
     queued = str(dispatched(hub.client, hub.headers["owner"], [4])[0]["id"])
-    ok(runs_of(hub, monkeypatch, capsys, "owner", "cancel", queued))
+    ok(runs_of(hub, monkeypatch, capsys, "owner", "cancel", queued, "--reason", "wrong account"))
     result = runs_of(hub, monkeypatch, capsys, "owner", "rerun", queued, "--account", "claude-z")
     assert result.code == 1 and refused in result.err
     with pytest.raises(SystemExit) as both:
