@@ -380,7 +380,7 @@ def run(
     """Run the step: ``(facts per item id, coverage)``. ``config`` is the mapping of ``enabled``; ``body(rec)`` the text
     of an item; ``first`` the facts the item's map stage gave (the document node an edge starts from, the code an
     entity may name); ``kinds`` and ``relations_known`` what the ontology holds (None: everything). ``offline`` reads
-    the memo and calls nothing. ``semantic_settings`` are the project's (``kg.semantic``): with vectors, near entities
+    the memo and calls nothing. ``semantic_settings`` are the project's (``kg.rank.semantic``): with vectors, near entities
     get synonym edges (``entity_links``). ``outbox``, a list, gets the requests of the items deferred on a machine
     without ``claude``; ``inbox`` maps a request's key to the answer a run that had ``claude`` gave. ``keys`` maps a
     variable named by ``key_env`` to its value, held in memory only (``key_of``)."""

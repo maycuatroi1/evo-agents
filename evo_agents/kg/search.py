@@ -593,7 +593,7 @@ def _mentioned(store, hit: dict, listed: set[str], visibility, kinds) -> list[tu
 ENTITY_DOCS = 3  # source documents one matched entity brings, at most
 ENTITY_SPREAD = 20  # an entity more nodes mention than this brings only the sources the search ranked itself
 ENTITY_CODE = 3  # code nodes one matched entity brings after its documents, at most, under entity_code
-ENTITY_CODE_RELS = ("implemented_by", "refers_to")  # an entity to its code (kg.entity_map, kg.entity_links)
+ENTITY_CODE_RELS = ("implemented_by", "refers_to")  # an entity to its code (kg.entities.map, kg.entities.links)
 ENTITY_RANKED_ONLY = ("Commit", "PullRequest")  # kinds an entity brings as a source only when the search ranked them
 
 

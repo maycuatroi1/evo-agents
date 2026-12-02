@@ -63,7 +63,7 @@ REL_WEIGHTS = {
     "part_of": 0.4,
     "in_source": 0.0,  # every node of a source shares it: a hub that says nothing of the question
     "in_repo": 0.0,  # the same of a repo
-    "implemented_by": 0.0,  # an entity to its code (kg.entity_map): ENTITY_CODE_WEIGHT under entity_code, else none
+    "implemented_by": 0.0,  # an entity to its code (kg.entities.map): ENTITY_CODE_WEIGHT under entity_code, else none
 }
 ENTITY_CODE_REL = "implemented_by"
 ENTITY_CODE_WEIGHT = 0.8  # implemented_by's weight when the project's entity_code setting is on

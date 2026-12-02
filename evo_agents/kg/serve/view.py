@@ -45,7 +45,7 @@ class SessionView:
         # kg_search ranks by meaning too (evo_agents.kg.rank.semantic): None as the graph's mode says, True or False always
         self.semantic: bool | None = None
         self.plain = False  # kg_search ranks by plain BM25 alone, the public benches' baseline (``plain_search``)
-        self.plain_files: tuple | None = None  # (clone, commit): with ``plain``, rank whole files (kg.filebm25)
+        self.plain_files: tuple | None = None  # (clone, commit): with ``plain``, rank whole files (kg.rank.filebm25)
         # kg_search orders files by the learned model (evo_agents.kg.rank.core): None as the setting says, True or False always
         self.rank: bool | None = None
         self.explorer: Explorer | None = (

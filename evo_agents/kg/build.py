@@ -485,7 +485,7 @@ def memo_path(project: Project) -> Path:
 
 
 def _semantic_of(tuning):
-    """The project's semantic settings (``kg.semantic``), None when they do not read."""
+    """The project's semantic settings (``kg.rank.semantic``), None when they do not read."""
     try:
         return tuning.semantic_settings()
     except ValueError:
@@ -522,7 +522,7 @@ def build_inputs(project: Project, corpus: Corpus) -> str | None:
     if maps and "entity_map" in strategy.steps_of(
         tuning.get("strategy"), getattr(getattr(project, "harness", None), "root", None)
     ):
-        parts["entity_maps"] = maps  # the maps an agent posted (kg.entity_map): a new one is a new build
+        parts["entity_maps"] = maps  # the maps an agent posted (kg.entities.map): a new one is a new build
     return sha256(json.dumps(parts, sort_keys=True, ensure_ascii=False, separators=(",", ":"), default=str))
 
 

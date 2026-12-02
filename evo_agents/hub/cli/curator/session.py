@@ -5,7 +5,7 @@ The session is the Claude Code session the command runs in: ``--session``, else 
 else the newest session of the working directory (``local.sync.live_session``); ``--run`` names its local run
 directly. The bodies are those of ``worker finding|propose``, read from the same flags and files
 (``evo_agents.worker.agent_input``); code evidence is checked against this machine's checkout of its repo when there is
-one (``kg.evaluate.project_checkouts``), which adds the commit it is at. POST /v1/projects/{p}/curator/findings and
+one (``kg.eval.core.project_checkouts``), which adds the commit it is at. POST /v1/projects/{p}/curator/findings and
 .../curator/proposals take them (``evo_agents.hub.server.proposals``): the hub resolves the evidence, gives a proposal
 its tier, its ledger line and, with the charter's ``answer_by`` agent, its thread, as for the night's review run. A
 fix proposal (``--fix-of``) is the night's alone. Standard library and PyYAML only, like the client.

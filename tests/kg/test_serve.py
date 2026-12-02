@@ -324,7 +324,7 @@ def test_impact_follows_no_proposed_edge(tmp_path, kg_env):
 
 def test_impact_follows_no_extracted_edge(tmp_path, kg_env):
     project = built(tmp_path, kg_env)
-    # What the entities step states (kg.entity_links): an entity a model named, linked to the code its name names.
+    # What the entities step states (kg.entities.links): an entity a model named, linked to the code its name names.
     add_edge(project, "entity:Concept:search", "refers_to", SEARCH, "extracted")
     add_edge(project, RANK, "calls", SEARCH, "extracted")
     got = impacted(hub_session(project, "agent").call("kg_impact", {"id": SEARCH, "depth": 2}))

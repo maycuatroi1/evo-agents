@@ -362,7 +362,7 @@ numbers only, so the model file holds no text of any project:
 - **The node itself (23 numbers):** where locate placed it, its score next to its file's best, its text match and
   anchor, its kind and the lines it spans, whether the question names it, and the number of results asked for.
 
-The model ships in the package as `evo_agents/kg/rank_model.txt` (LightGBM's text format: feature names, thresholds and
+The model ships in the package as `evo_agents/kg/rank/rank_model.txt` (LightGBM's text format: feature names, thresholds and
 leaf values, 300 trees, 542 KB). kg_search asks it only when the `rank` extra is installed (`pip install
 'evo-ak[rank]'`: LightGBM and NumPy; `hub-server` pulls it in) and the setting is on. The setting is a session's `rank`,
 else `EVO_KG_RANK=on|off`, else `rank.DEFAULT_ON`. Without LightGBM or the model file, or with the setting off, the

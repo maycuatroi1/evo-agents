@@ -37,7 +37,7 @@ semantic = ["fastembed>=0.9,<0.10", "numpy>=1.26"]
 # `kg bench`: reads the parquet files of the code benches (evo_agents.kg.bench, docs/kg-bench.md); downloads are stdlib.
 bench = ["pyarrow>=15"]
 # The learned order of kg_search's first results (evo_agents.kg.rank.core): a LightGBM LambdaMART model that ships in the package
-# (kg/rank_model.txt), trained by `kg rank train` on numbers only. Without it kg_search keeps its own order.
+# (kg/rank/rank_model.txt), trained by `kg rank train` on numbers only. Without it kg_search keeps its own order.
 rank = ["lightgbm>=4.5", "numpy>=1.26"]
 # Edges the graph may lack, proposed by a graph model (evo_agents.kg.links): DistMult or RotatE trained on CPU with numpy alone.
 links = ["numpy>=1.26"]
@@ -123,7 +123,7 @@ include = ["evo_agents*"]
 evo_agents = [
     "harness/schemas/*.json",
     "kg/strategies/*.yaml",  # the built-in KG strategies (evo_agents.kg.strategy)
-    "kg/rank_model.txt",  # the learned order of kg_search (evo_agents.kg.rank.core), at most 5 MB
+    "kg/rank/rank_model.txt",  # the learned order of kg_search (evo_agents.kg.rank.core), at most 5 MB
     "hub/model/model_catalog.json",
     "hub/migrations/*.py",
     "hub/migrations/*.mako",
@@ -1516,18 +1516,12 @@ id = "kg-ranking-not-eval"
 name = "The ranking and the serving of the knowledge graph do not import its evaluation"
 type = "forbidden"
 source_modules = [
+    "evo_agents.kg.snapshot",
+    "evo_agents.kg.serve",
+    "evo_agents.kg.rank",
     "evo_agents.kg.search",
     "evo_agents.kg.post_search",
-    "evo_agents.kg.grep.links",
-    "evo_agents.kg.serve.core",
-    "evo_agents.kg.serve.view",
-    "evo_agents.kg.serve.text",
-    "evo_agents.kg.serve.search",
-    "evo_agents.kg.serve.walk",
-    "evo_agents.kg.serve.impact",
-    "evo_agents.kg.rank.locate",
-    "evo_agents.kg.rank.ppr",
-    "evo_agents.kg.rank.core",
+    "evo_agents.kg.grep",
     "evo_agents.kg.links",
     "evo_agents.kg.tools",
     "evo_agents.kg.text",
@@ -1537,7 +1531,7 @@ source_modules = [
     "evo_agents.hub.kg.serve.web",
 ]
 forbidden_modules = [
-    "evo_agents.kg.eval.core",
+    "evo_agents.kg.eval",
     "evo_agents.kg.bench",
     "evo_agents.kg.cli.bench",
     "evo_agents.kg.cli.rank",
