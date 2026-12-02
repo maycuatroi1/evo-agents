@@ -243,7 +243,7 @@ async def take_decision(
     engine: AsyncEngine, streams, user: Principal, project: str, run_id: int, decision_id: int, wait_s: int
 ) -> Decision:
     """The decision as it is now, taken by the machine once it is answered; with ``wait_s`` it waits for the answer,
-    woken by ``streams`` (``run_events.RunStreams``), holding no connection meanwhile."""
+    woken by ``streams`` (``streams.RunStreams``), holding no connection meanwhile."""
     streams.start()
     deadline = time.monotonic() + wait_s
     with streams.subscribe(run_id) as wakeup:

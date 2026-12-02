@@ -28,7 +28,7 @@ answers a call of a tool the turn was not offered as one it does not know.
 - ``memory_write``: a memory of the project, under the rules of ``memories.put``.
 - ``skill_read``: the SKILL.md of a skill the turn lists, or one file of it, read from its latest bundle in the blob
   store (``skills.read_bundle``), at most MAX_SKILL_FILE bytes. The turn lists the skills the run's owner reads, the
-  global ones of an audience it is in and those of the run's project (``server.skills``), that the profile's skill axis
+  global ones of an audience it is in and those of the run's project (``server.skill_bundles.routes.skills``), that the profile's skill axis
   allows (``allowed_skills``); a project skill hides a global one of the same name. A turn with no such skill is not
   offered the tool, and the tool refuses a skill it did not list. Chat runs and task runs both get it.
 

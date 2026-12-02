@@ -5,7 +5,7 @@ import type { components } from "@/lib/api/schema";
 import type { ApiSource } from "@/lib/queries";
 
 /**
- * What a hub admin sets for the whole hub (evo_agents.hub.server.branding and .features): the branding the web
+ * What a hub admin sets for the whole hub (evo_agents.hub.server.hub_admin.routes.branding and .features): the branding the web
  * applies (the product's name, a logo, a favicon, the colours of four tokens of web/DESIGN.md) and which features
  * are on, for the hub and for each project. With nothing set the web is what it was without either: its own name,
  * the mark, the favicon and the colours of globals.css, and every menu entry.

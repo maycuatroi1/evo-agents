@@ -5,7 +5,7 @@ A tick is the job ``hub.loop_tick`` of one project, deferred with lock and queue
 meanwhile joins. ``hub.loop_ticks`` queues one for each project whose Loop is on (loop_states.enabled), every 5
 minutes; ``hub_events.record`` queues one in the transaction of each event of such a project (``on_event``), so the
 tick exists exactly when the event does. A project whose Loop is off gets no tick at all, nor does an archived one
-(``server.project_archive``), whose Loop counts as off.
+(``server.project_registry.routes.project_archive``), whose Loop counts as off.
 
 The tick's code is the server's (``evo_agents.hub.server.loop.tick``); this module imports no server module, so
 ``hub_events`` and the worker's job list may import it (docs/structure.md, section Package boundaries).

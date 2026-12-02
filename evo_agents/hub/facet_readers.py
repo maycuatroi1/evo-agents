@@ -36,7 +36,7 @@ from evo_agents.hub.digest import USAGE_KEYS
 from evo_agents.hub.facets import Tally, count, timestamp
 
 MAIN = "main"  # the session's own transcript (evo_agents.hub.transcripts.MAIN)
-NAMED_BY_TITLE = "claude-code"  # the runtime whose title of a call is its tool's name (server.tool_stats)
+NAMED_BY_TITLE = "claude-code"  # the runtime whose title of a call is its tool's name (server.runs.routes.tool_stats)
 UNNAMED = "unknown"
 ENDED = ("completed", "failed")
 HOOK_TYPES = frozenset(

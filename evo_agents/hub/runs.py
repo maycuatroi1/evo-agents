@@ -393,7 +393,7 @@ TRANSITIONS: dict[str, dict[str, frozenset[str]]] = {
     "waiting": {"running": _W, "parked": _R, **_HELD_EXITS},
     "review": {"done": _O, "cancelled": _O},
     # no worker holds it: the owner's answer queues the run that resumes it, and this one is done, as does the reaper
-    # when a wait of the run wakes (``server.run_waits``); PARKED_DAYS, or the owner, cancel it
+    # when a wait of the run wakes (``server.runs.routes.run_waits``); PARKED_DAYS, or the owner, cancel it
     "parked": {"done": _O | _R, "cancelled": _O | _R},
     **{state: {} for state in TERMINAL_STATES},
 }
@@ -417,7 +417,7 @@ HUB_DECISION_CATEGORIES = (RELEASE_DECISION_CATEGORY, LOOP_DECISION_CATEGORY, AU
 # itself: the run's end leaves them open (``server.run_state.move_run``)
 OUTLIVING_DECISION_CATEGORIES = (RELEASE_DECISION_CATEGORY, LOOP_DECISION_CATEGORY)
 # what the agent of a plan run opens with `evo-agents worker wait` to wait for a time or an event of the hub rather than
-# for its owner (``server.run_waits``): the hub answers it when either comes, the owner may answer it sooner
+# for its owner (``server.runs.routes.run_waits``): the hub answers it when either comes, the owner may answer it sooner
 WAIT_DECISION_CATEGORY = "wait"
 MAX_WAIT_DAYS = PARKED_DAYS  # the latest a wait wakes; a run parked a day after it asked is still there to wake
 SHOWN_DECISION_CATEGORIES = (
@@ -505,7 +505,7 @@ NOTICE_KINDS = (
 )
 # The notices that only report what went as it should (plan hub-attention-runtime, criterion a4): a push or merge into a
 # default branch, a plan finished, a run's files. Stored read, delivered on the web alone (no channel, no device), and
-# counted in Today's summary (``server.today``) rather than the unread count. A notice of these kinds whose details carry
+# counted in Today's summary (``server.runs.routes.today``) rather than the unread count. A notice of these kinds whose details carry
 # an ``ask`` (the merge queue's audit sample, revert or release, ``server.merge.service.post_merge``) waits for an answer: it is not one.
 REPORT_NOTICE_KINDS = ("push_default_branch", "merge_default_branch", "plan_finished", OUTPUT_NOTICE)
 REPORT_ASK = "ask"  # the key of a notice's details that makes a notice of REPORT_NOTICE_KINDS ask something

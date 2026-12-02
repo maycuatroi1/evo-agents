@@ -1,4 +1,4 @@
-"""``evo-agents hub email list|add|remove``: the emails of a member on the hub (``server.user_emails``), the addresses
+"""``evo-agents hub email list|add|remove``: the emails of a member on the hub (``server.identity.routes.user_emails``), the addresses
 the hub names that member by, such as the author of a commit.
 
 Each command acts on the signed-in member's own emails; ``--user LOGIN`` acts on another member's, which a hub admin

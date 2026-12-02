@@ -99,7 +99,7 @@ DIRECT_MESSAGES = 30  # or, in a direct chat, of its earlier threads: the person
 SNAPSHOT_MESSAGE_BYTES = 4 * 1024  # one message in the snapshot
 BRANCH_PREFIX = "chat/"
 BRANCH = re.compile(r"^chat/[1-9][0-9]{0,18}$")
-MAX_THREAD_WAITS = 3  # open waits of the chat runs of one thread; one more is refused (``server.run_waits``)
+MAX_THREAD_WAITS = 3  # open waits of the chat runs of one thread; one more is refused (``runs.routes.run_waits``)
 MAX_PERSON_WAITS = 10  # open waits of the chat runs one person dispatched, across the project's chats
 DRAFT_TITLE = "[Draft]"  # what the title of a chat run's pull request starts with on a repo that takes no draft
 CUT_MARK = (  # and how to find them again: in the knowledge graph, then read whole
@@ -512,7 +512,7 @@ def _repo_rule(branch: str, lazy: bool, harness: str | None, ships: bool = False
     )
 
 
-# How the agent of a chat run waits for a time or an event of the hub (``server.run_waits``) instead of watching.
+# How the agent of a chat run waits for a time or an event of the hub (``server.runs.routes.run_waits``) instead of watching.
 WAIT_RULE = (
     "- When the work waits for something elsewhere that takes more than a few minutes (the checks of a pull request, "
     "a GitHub Actions run, a step of a plan, a deploy), do not watch it in this session: no Monitor, no loop that "
