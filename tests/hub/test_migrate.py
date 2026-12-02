@@ -6897,7 +6897,7 @@ def test_0280_gives_runs_a_cancel_reason_and_who_cancelled_and_going_back_drops_
     assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0280") :]
 
 
-def test_0280_keeps_the_release_check_of_a_schedule_and_going_back_drops_it(hub_db):
+def test_0281_keeps_the_release_check_of_a_schedule_and_going_back_drops_it(hub_db):
     """0281 adds release_schedules.check_command, null on the rows it finds, a non-empty line without a control
     character; going back drops it."""
     move_to(hub_db, "0280")
@@ -6921,7 +6921,7 @@ def test_0280_keeps_the_release_check_of_a_schedule_and_going_back_drops_it(hub_
     assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0281") :]
 
 
-def test_0281_keeps_the_pretag_workflow_and_the_ci_of_a_release_branch_and_going_back_drops_them(hub_db):
+def test_0282_keeps_the_pretag_workflow_and_the_ci_of_a_release_branch_and_going_back_drops_them(hub_db):
     """0282 adds release_schedules.pretag_workflow, null on the rows it finds, a workflow file name; release_runs
     gains fixes_run and the CI of its branch before the tag (ci_*), under release_runs_ci_check; going back drops
     them."""
@@ -6952,7 +6952,7 @@ def test_0281_keeps_the_pretag_workflow_and_the_ci_of_a_release_branch_and_going
     assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0282") :]
 
 
-def test_0282_counts_the_retries_of_a_release_cycle_and_going_back_drops_them(hub_db):
+def test_0283_counts_the_retries_of_a_release_cycle_and_going_back_drops_them(hub_db):
     """0283 adds release_cycles.retries, a JSON object of the hub's retries per cause, empty by default, under
     release_cycles_retries_check; going back drops it."""
     move_to(hub_db, "0282")

@@ -3192,7 +3192,8 @@ export interface paths {
         put?: never;
         /**
          * Cancel
-         * @description Cancel a queued run or one in review at once; ask the worker holding a held run to stop it.
+         * @description Cancel a queued run or one in review at once; ask the worker holding a held run to stop it. ``reason`` and
+         *     ``superseded_by`` are optional; the run keeps them as cancel_reason, and the login as cancelled_by.
          */
         post: operations["cancel_v1_projects__project__runs__run_id__cancel_post"];
         delete?: never;
@@ -25319,7 +25320,7 @@ export interface components {
         };
         /**
          * EntityMap
-         * @description A map of format evo-entity-map/1 (``evo_agents.kg.entity_map``); the hub stamps the run itself.
+         * @description A map of format evo-entity-map/1 (``evo_agents.kg.entities.map``); the hub stamps the run itself.
          */
         EntityMap: {
             /**
