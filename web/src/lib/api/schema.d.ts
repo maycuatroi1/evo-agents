@@ -23868,7 +23868,7 @@ export interface components {
             engine_gb?: number | null;
             /**
              * Engine Unused Gb
-             * @description of engine_gb, the gigabytes nothing uses, as the engine counts them; the daemon itself prunes only the build cache and untagged images of it, an unused tagged image staying for its owner
+             * @description of engine_gb, the gigabytes nothing uses, as the engine counts them; the daemon itself prunes only the build cache, untagged images and anonymous volumes of it, an unused tagged image or named volume staying for its owner
              */
             engine_unused_gb?: number | null;
             /**

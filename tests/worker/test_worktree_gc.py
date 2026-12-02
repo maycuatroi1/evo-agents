@@ -463,6 +463,32 @@ def test_removing_stacks_takes_their_anonymous_volumes_and_the_images_of_project
     assert sum(1 for call in calls if call[0] == "rmi") == 1, "p2 still has a container: its images stay"
 
 
+@pytest.mark.parametrize("client", ["docker", "podman"])
+def test_a_prune_takes_dockers_anonymous_volumes_no_container_uses_and_no_named_one(tmp_path, client):
+    log = tmp_path / "engine.log"
+    fake = tmp_path / client
+    fake.write_text(
+        f"#!{sys.executable}\n"
+        "import json, os, sys\n"
+        "args = sys.argv[1:]\n"
+        "open(os.environ['FAKE_ENGINE_LOG'], 'a').write(json.dumps(args) + '\\n')\n"
+        "print('Total reclaimed space: ' + ('40GiB' if args[0] == 'volume' else '1GiB'))\n",
+        encoding="utf-8",
+    )
+    fake.chmod(0o755)
+    engine = daemon_cleanup.stacks.Engine(str(fake), {"FAKE_ENGINE_LOG": str(log)})
+
+    freed = engine.prune()
+    calls = [json.loads(line) for line in log.read_text().splitlines()]
+    volumes = [call for call in calls if call[0] == "volume"]
+    if client == "podman":
+        assert not volumes, "Podman's prune of volumes would take named ones too"
+        assert freed == daemon_cleanup.stacks.reclaimed_gb("Total reclaimed space: 1GiB")
+    else:
+        assert volumes == [["volume", "prune", "-f", "--filter", "label=com.docker.volume.anonymous"]]
+        assert freed == daemon_cleanup.stacks.reclaimed_gb("Total reclaimed space: 42GiB")
+
+
 def test_under_its_reserve_the_daemon_prunes_the_engines_caches_before_the_worktrees_once_per_interval(
     tmp_path, monkeypatch
 ):

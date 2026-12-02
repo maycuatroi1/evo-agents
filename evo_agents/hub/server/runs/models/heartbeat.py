@@ -128,7 +128,8 @@ class DiskReport(BaseModel):
         None,
         ge=0,
         description="of engine_gb, the gigabytes nothing uses, as the engine counts them; the daemon itself prunes "
-        "only the build cache and untagged images of it, an unused tagged image staying for its owner",
+        "only the build cache, untagged images and anonymous volumes of it, an unused tagged image or named volume "
+        "staying for its owner",
     )
     total_gb: float | None = Field(
         None,
