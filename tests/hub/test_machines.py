@@ -9,6 +9,8 @@ from types import SimpleNamespace
 
 import pytest
 
+pytest.importorskip("sqlalchemy")  # macOS and Windows install no hub-server extra
+
 from evo_agents.hub import machines
 from evo_agents.hub.machines import Sample, WorkerFacts
 from tests.hub import pg
