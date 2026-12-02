@@ -1,6 +1,7 @@
-import { asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import type { Db } from "@/db/client";
-import { campaigns, deliverableVersions, popPrompts, promptUses, reviewHistory } from "@/db/schema";
+import { campaigns, creativeSteps, deliverableVersions, popPrompts, promptUses, reviewHistory } from "@/db/schema";
+import { imcPlanOf } from "../create/imc";
 import type { CampaignFact } from "./metrics";
 
 /** Each campaign of a space as the dashboard counts it. Its team is the team of the templates it used most. */
@@ -11,7 +12,7 @@ export async function campaignFacts(db: Db, spaceId: string): Promise<CampaignFa
     .where(eq(campaigns.spaceId, spaceId));
   if (rows.length === 0) return [];
   const ids = rows.map((r) => r.id);
-  const [versions, signatures, uses] = await Promise.all([
+  const [versions, signatures, uses, steps] = await Promise.all([
     db
       .select({ id: deliverableVersions.id, campaignId: deliverableVersions.campaignId, format: deliverableVersions.format, createdAt: deliverableVersions.createdAt })
       .from(deliverableVersions)
@@ -33,6 +34,10 @@ export async function campaignFacts(db: Db, spaceId: string): Promise<CampaignFa
       .from(promptUses)
       .innerJoin(popPrompts, eq(popPrompts.id, promptUses.promptId))
       .where(inArray(promptUses.campaignId, ids)),
+    db
+      .select({ campaignId: creativeSteps.campaignId, payload: creativeSteps.payload })
+      .from(creativeSteps)
+      .where(and(inArray(creativeSteps.campaignId, ids), eq(creativeSteps.step, "research"))),
   ]);
   const formatOf = new Map(versions.map((v) => [v.id, v.format]));
   return rows.map((c) => {
@@ -58,6 +63,17 @@ export async function campaignFacts(db: Db, spaceId: string): Promise<CampaignFa
       approvedAt: approval?.createdAt ?? null,
       approvedFormats: approval ? [...new Set(approval.heads.map((h) => formatOf.get(h)).filter((f): f is string => Boolean(f)))] : [],
       usedTemplate: uses.some((u) => u.campaignId === c.id),
+      ...(sigs.length ? { rounds: new Set(sigs.filter((s) => s.decision === "changes_requested").map((s) => s.round)).size } : {}),
+      concepts: mine.length,
+      ...claimsOf(steps.find((s) => s.campaignId === c.id)?.payload),
     };
   });
+}
+
+/** How many claims of a campaign's IMC plan, market and competitors, there are and how many rest on a source. */
+function claimsOf(payload: Record<string, unknown> | undefined): { claims?: { total: number; sourced: number } } {
+  const plan = imcPlanOf(payload);
+  if (!plan) return {};
+  const all = [...plan.market, ...plan.competitors.flatMap((c) => c.claims)];
+  return { claims: { total: all.length, sourced: all.filter((c) => !c.unsourced && c.sources.length > 0).length } };
 }

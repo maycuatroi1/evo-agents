@@ -55,6 +55,12 @@ const ICONS: Record<Exclude<NavId, "home">, ReactNode> = {
       <path d="m4 12 8 4 8-4M4 17l8 4 8-4" />
     </>
   ),
+  pilot: (
+    <>
+      <path d="M3 3v18h18" />
+      <path d="m7 15 4-4 3 3 5-6" />
+    </>
+  ),
   connectors: (
     <>
       <path d="M9 2v5M15 2v5" />

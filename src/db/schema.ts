@@ -26,6 +26,7 @@ import type { ReviewConfigPatch } from "../lib/review/config";
 import type { GateKey } from "../lib/review/gates";
 import type { Brain } from "../lib/brain/document";
 import type { DriveProvider, DriveScope } from "../lib/drive/model";
+import type { PilotBaseline, PilotTargets } from "../lib/pilot/metrics";
 import type { AtLimit, BudgetLevel, Period } from "../lib/budgets/model";
 import type { ComplianceResult } from "../lib/skills/compliance";
 import type { EvalRun } from "../lib/skills/evals";
@@ -1103,4 +1104,34 @@ export const skillVersions = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("skill_versions_skill").on(t.skillId, t.createdAt)],
+);
+
+/** A pilot: the brand spaces it measures, its dates, the baseline of the old process and the target of each measure.
+ * The figures are not kept: the Pilot screen reads them from the campaigns, the ledger and the sign-offs. */
+export const pilots = pgTable("pilots", {
+  id: id(),
+  name: text("name").notNull(),
+  spaceIds: jsonb("space_ids").$type<string[]>().notNull().default([]),
+  startsOn: timestamp("starts_on", { withTimezone: true }).notNull(),
+  endsOn: timestamp("ends_on", { withTimezone: true }).notNull(),
+  baseline: jsonb("baseline").$type<PilotBaseline>().notNull(),
+  targets: jsonb("targets").$type<PilotTargets>().notNull().default({}),
+  updatedBy: text("updated_by").notNull(),
+  createdAt: createdAt(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** The score (1 to 5) a signer gave the sign-off they just made: one per signature. */
+export const signoffRatings = pgTable(
+  "signoff_ratings",
+  {
+    id: id(),
+    campaignId: uuid("campaign_id").notNull().references(() => campaigns.id, { onDelete: "cascade" }),
+    round: integer("round").notNull(),
+    tier: text("tier").notNull(),
+    actorId: uuid("actor_id").notNull().references(() => members.id),
+    score: integer("score").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("signoff_ratings_signature").on(t.campaignId, t.round, t.tier), index("signoff_ratings_created").on(t.createdAt)],
 );

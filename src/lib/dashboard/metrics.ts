@@ -17,6 +17,12 @@ export interface CampaignFact {
   approvedAt: Date | null;
   approvedFormats: string[];
   usedTemplate: boolean;
+  /** Rounds of the sign-off that asked for changes; undefined before any signature. */
+  rounds?: number;
+  /** Deliverable versions made. */
+  concepts?: number;
+  /** The claims of its IMC plan, and how many rest on a source; undefined without a plan. */
+  claims?: { total: number; sourced: number };
 }
 
 export interface Window {
