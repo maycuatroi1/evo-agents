@@ -1,6 +1,6 @@
 """Who holds the hub's pooled connections (``evo_agents.hub.db.TimedPool``): a connection held long is logged with the
-request path that took it, and a PoolTimeout is logged with the connections out at that moment, each with its holder,
-so the log of a burst of timeouts names what emptied the pool."""
+request path and the call site that took it, and a PoolTimeout is logged with the connections out at that moment, each
+with its holder, so the log of a burst of timeouts names what emptied the pool."""
 
 import asyncio
 import logging
@@ -50,6 +50,7 @@ def test_a_timeout_names_the_paths_that_hold_the_pool_and_a_long_hold_is_logged(
     assert timeout.holder == "POST /v1/worker/heartbeat"
     assert [h["holder"] for h in timeout.out] == ["GET /v1/slow task:slow-reader"]
     assert timeout.out[0]["held_ms"] >= 300
-    held = [r for r in caplog.records if r.getMessage() == "pool connection held"]
+    held = [r for r in caplog.records if r.getMessage() == "pool connection held long"]
     assert [r.holder for r in held] == ["GET /v1/slow task:slow-reader"]
     assert held[0].held_ms >= 300
+    assert held[0].call_site.startswith("test_pool_holders.py:") and held[0].call_site.endswith(" in slow")

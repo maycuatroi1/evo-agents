@@ -20,13 +20,14 @@ async def live_worker(conn: AsyncConnection, token_id):
 
 
 async def locked_run(conn: AsyncConnection, run_id: int):
-    """(worker_id, state, event_seq, events_acked, project) of run ``run_id``, its row locked; None for none."""
+    """(worker_id, state, event_seq, events_acked, project) of run ``run_id``, its row locked FOR NO KEY UPDATE, which
+    the INSERT of its events does not wait for; None for none."""
     r, p = tables.runs, tables.projects
     claimed = (
         select(r.c.worker_id, r.c.state, r.c.event_seq, r.c.events_acked, p.c.name.label("project"))
         .join_from(r, p, p.c.id == r.c.project_id)
         .where(r.c.id == run_id)
-        .with_for_update(of=r)
+        .with_for_update(of=r, key_share=True)
     )
     return (await conn.execute(claimed)).one_or_none()
 
