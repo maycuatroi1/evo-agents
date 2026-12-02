@@ -40,7 +40,7 @@ from evo_agents.hub.server.security import MACHINE, Principal
 from evo_agents.hub.tables import core as tables
 from evo_agents.kg.build import verify_rows
 from evo_agents.kg.project import load_project_at
-from evo_agents.kg.snapshot import rows_clusters
+from evo_agents.kg.snapshot.core import rows_clusters
 from evo_agents.kg.sync import sync_project
 from evo_agents.plugins import core
 from evo_agents.plugins.core import ENTRY_POINT_GROUP

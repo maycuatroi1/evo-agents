@@ -49,7 +49,7 @@ from pathlib import Path
 from evo_agents.kg.bench import datasets, graphs
 from evo_agents.kg.bench.datasets import BenchError, Source
 from evo_agents.kg.bench.tasks import Task, repo_split
-from evo_agents.kg.evaluate import estimate_tokens, p95
+from evo_agents.kg.eval.core import estimate_tokens, p95
 
 LONGMEMEVAL = "longmemeval"
 MEMORYAGENTBENCH = "memoryagentbench"

@@ -82,7 +82,7 @@ settings:
   and edge has the status `extracted`, below `resolved` in rank and left out of impact, and carries the model's name. An
   edge `mentions` joins the document to each entity. `kg_search` and `kg_context` answer a matched entity with the
   documents that mention it, the entity named as their reason (docs/kg.md, Search).
-- The answers of all items are read together (`evo_agents/kg/entity_links.py`). Names of one kind that differ only in
+- The answers of all items are read together (`evo_agents/kg/entities/links.py`). Names of one kind that differ only in
   case, accents, spaces, punctuation or number, or that the model gave as `aliases` of each other, are one node; it
   takes the name of the most public item that stated it. An entity whose name or alias names exactly one Symbol or File
   (looked up as `locate` looks names up) gets an edge `refers_to` to it; a name that names more is not linked. When
@@ -214,7 +214,7 @@ project declares it in its knowledge.yaml as for `multi-hop`.
 ## The entity-graph strategies
 
 `entity-graph` and `entity-graph-api` read prose as LightRAG does, into a graph a person can look at. Their mapping sets
-`style: lightrag`, and the model is asked (`evo_agents.kg.entities.prompt`) for:
+`style: lightrag`, and the model is asked (`evo_agents.kg.entities.core.prompt`) for:
 
 - each entity with its name, a type and a description of one sentence. The node kinds of the mapping are a suggestion
   (Actor, Creature, Organization, Place, Event, Concept, Method, Content, Data, Artifact, NaturalObject): a type that
@@ -232,7 +232,7 @@ the entities step's. `relates_to` states no `conflicting_claim` in the review qu
 of one subject are two links, not two answers.
 
 After all items are read, the model merges and summarizes as LightRAG does at merge time
-(`evo_agents/kg/entity_merge.py`; the mapping key `merge`, on by default in the lightrag style only):
+(`evo_agents/kg/entities/merge.py`; the mapping key `merge`, on by default in the lightrag style only):
 
 - Candidate pairs are `synonym_of` pairs, one name in two kinds, and near names of one kind (the words of one all in the
   other, or alike by `difflib` at 0.85). The model answers 20 pairs a call whether they are one entity and why; each
@@ -257,7 +257,7 @@ out per paragraph were 2,232 for `multi-hop-api`, 2,414 for the lightrag prompt 
 `entity-graph-agent` builds the graph `entity-graph-api` builds, but an agent reads the project instead of a model the
 build calls. A run of the project (the Curator's) reads the documents, plans and code itself and posts what it found as
 an entity map. The hub checks the map and keeps it, and the step `entity_map` of every build turns the maps kept into
-nodes and edges (`evo_agents/kg/entity_map.py`). The build calls no model and needs no key. The node kinds are those of
+nodes and edges (`evo_agents/kg/entities/map.py`). The build calls no model and needs no key. The node kinds are those of
 `entity-graph-api` plus `Component` (a part of a system: a service, module, store or interface) and `Feature`
 (something a system does for its users).
 

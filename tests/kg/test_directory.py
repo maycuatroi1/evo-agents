@@ -4,7 +4,7 @@ from evo_agents.kg.pipeline.link import Linker
 from evo_agents.kg.pipeline.link_forms import is_placeholder, looks_like_symbol
 from evo_agents.kg.pipeline.link_index import build_index
 from evo_agents.kg.pipeline.stages import map_item
-from evo_agents.kg.snapshot import StoreRows
+from evo_agents.kg.snapshot.core import StoreRows
 from tests.kg.built import rows_of, snapshot_of, sync_build
 from tests.kg.projects import commit, make_project, write
 

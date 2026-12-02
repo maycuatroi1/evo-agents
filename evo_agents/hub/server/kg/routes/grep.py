@@ -27,7 +27,7 @@ from evo_agents.hub.server.kg.repository import run_access as kg_run_access
 from evo_agents.hub.server.kg.routes.push import REFUSALS
 from evo_agents.hub.server.kg.service.tools import read_sink, readable_graphs, snapshot_view
 from evo_agents.hub.server.security import CurrentUser
-from evo_agents.kg import grep_links
+from evo_agents.kg.grep import links as grep_links
 
 Text = Annotated[str, Field(max_length=1000)]
 

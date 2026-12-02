@@ -15,12 +15,12 @@ import zlib
 from dataclasses import replace
 from pathlib import Path
 
-from evo_agents.kg import semantic
 from evo_agents.kg import settings as kg_settings
 from evo_agents.kg.bench.datasets import BenchError
 from evo_agents.kg.project import Project
-from evo_agents.kg.serve import Session
-from evo_agents.kg.snapshot import Snapshot, SnapshotView, StoreRows
+from evo_agents.kg.rank import semantic
+from evo_agents.kg.serve.core import Session
+from evo_agents.kg.snapshot.core import Snapshot, SnapshotView, StoreRows
 
 ROWS = "graph.rows"
 SUMMARY = "graph.summary.json"

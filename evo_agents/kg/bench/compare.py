@@ -46,7 +46,7 @@ from pathlib import Path
 from evo_agents.kg.bench.datasets import BenchError
 from evo_agents.kg.bench.run import FORMAT
 from evo_agents.kg.bench.tasks import HOLDOUT, TEST
-from evo_agents.kg.evaluate import p95
+from evo_agents.kg.eval.core import p95
 
 BOOTSTRAP = 2000
 SEED = 20261029

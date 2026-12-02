@@ -40,7 +40,7 @@ from evo_agents import __version__
 from evo_agents.hub.client import Credentials, HubError, NotSignedIn, Unreachable
 from evo_agents.hub.mcp import tools as mcp_tools
 from evo_agents.hub.mcp.proxy import McpClient, Proxy, hub_project
-from evo_agents.kg import serve
+from evo_agents.kg.serve import core as serve
 from evo_agents.kg.sessions import READ_META
 from tests.hub import live, pg
 
@@ -2329,7 +2329,7 @@ def test_fit_digest_leaves_out_the_last_items_of_the_longest_lists_until_the_tex
 
 @needs_pg
 def test_digest_show_keeps_its_text_under_the_cut_and_says_what_it_left_out(hub):
-    from evo_agents.kg.serve import CAP_CHARS
+    from evo_agents.kg.serve.core import CAP_CHARS
 
     session = "0b9b3a1e-6a4e-4f0e-9e4c-0c5f3f3d2a11"
     pushed = hub.client.put(f"/v1/projects/{PROJECT}/digests/{session}", json=big_digest(), headers=hub.alice)
@@ -2350,7 +2350,7 @@ def test_digest_show_keeps_its_text_under_the_cut_and_says_what_it_left_out(hub)
 def test_run_events_with_its_defaults_keeps_its_text_under_the_cut_and_says_where_to_go_on(hub):
     from datetime import UTC, datetime
 
-    from evo_agents.kg.serve import CAP_CHARS
+    from evo_agents.kg.serve.core import CAP_CHARS
 
     push_plan(hub)
     worker = worker_of(hub, "alice", "mac-events")

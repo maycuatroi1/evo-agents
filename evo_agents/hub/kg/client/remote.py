@@ -85,7 +85,7 @@ class RemoteSession:
 
     def call(self, name: str, args: dict) -> dict:
         from evo_agents.hub.mcp.proxy import McpClient
-        from evo_agents.kg.serve import DATA_META, TOOLS, error_result
+        from evo_agents.kg.serve.core import DATA_META, TOOLS, error_result
 
         if name not in {tool["name"] for tool in TOOLS}:
             return error_result(f"unknown tool {name!r}")
@@ -103,7 +103,7 @@ def open_session(backend: str, project: str | None, sink: str, timeout: float | 
     every tool with why the hub cannot be asked (see the module). ``backend`` is ``hub`` or ``auto``, the same."""
     from evo_agents.hub.mcp.proxy import run_credentials, session_credentials
     from evo_agents.kg.project import ProjectError, resolve_project
-    from evo_agents.kg.serve import Session
+    from evo_agents.kg.serve.core import Session
 
     run = run_credentials()
     if run is not None:  # the hub knows the run's project

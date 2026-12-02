@@ -1,5 +1,5 @@
 """A project's graph in the hub's tables (0248, plan kg-centralized-on-hub, criterion a3): what a build writes there,
-and what a snapshot of it reads back (``evo_agents.kg.snapshot.Snapshot.from_stored``).
+and what a snapshot of it reads back (``evo_agents.kg.snapshot.core.Snapshot.from_stored``).
 
 A build writes, for one branch (0 is main):
 
@@ -40,7 +40,7 @@ from evo_agents.hub.runs import core as runs
 from evo_agents.hub.tables import core as tables
 from evo_agents.kg.pacing import paced
 from evo_agents.kg.search import PASSAGE_MARK
-from evo_agents.kg.snapshot import StoreRows, asked_order, cluster_order
+from evo_agents.kg.snapshot.core import StoreRows, asked_order, cluster_order
 
 CHANNEL = "kg_graph"
 # the cache area of a project's kept builds (``kg.service.held_reads.graphs``), watched here, where the worker that

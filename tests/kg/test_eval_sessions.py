@@ -11,8 +11,8 @@ import pytest
 
 from evo_agents.cli import main
 from evo_agents.hub.memory.places import slug
-from evo_agents.kg import eval_sessions as ks
-from evo_agents.kg import evaluate as ev
+from evo_agents.kg.eval import core as ev
+from evo_agents.kg.eval import sessions as ks
 from evo_agents.kg.project import load_project_at
 from tests.kg.projects import commit, git, write
 
@@ -339,7 +339,7 @@ def test_eval_questions_command_prints_a_session_set_kg_eval_reads(cluster, tmp_
 
 
 def test_a_term_that_reads_as_a_secret_never_makes_a_question():
-    from evo_agents.kg.eval_sessions import terms_of
+    from evo_agents.kg.eval.sessions import terms_of
 
     token = "ghp_" + "A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8"
     assert terms_of([f"{token}\\|lumen_cards"]) == ["lumen_cards"]

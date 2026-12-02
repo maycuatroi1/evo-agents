@@ -14,9 +14,12 @@ import pytest
 from evo_agents.cli import main
 from evo_agents.hub import client, spool
 from evo_agents.hub.kg.client import grep_hook as kg_grep_hook
-from evo_agents.kg import grep_command, grep_links, hook_scope, post_search, serve, sessions
+from evo_agents.kg import hook_scope, post_search, sessions
 from evo_agents.kg.connectors import gitcli
+from evo_agents.kg.grep import command as grep_command
+from evo_agents.kg.grep import links as grep_links
 from evo_agents.kg.project import load_project_at
+from evo_agents.kg.serve import core as serve
 from tests.kg import built as in_memory
 from tests.kg.built import sync_build, view_of
 from tests.kg.hub_graph import hub_session, hub_status, sign_in

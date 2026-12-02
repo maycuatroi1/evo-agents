@@ -28,8 +28,8 @@ from evo_agents.hub.kg.store.rows import (
     row_pairs,
 )
 from evo_agents.hub.tables import core as tables
-from evo_agents.kg.snapshot import Snapshot, StoreRows
-from evo_agents.kg.snapshot_delta import Delta
+from evo_agents.kg.snapshot.core import Snapshot, StoreRows
+from evo_agents.kg.snapshot.delta.core import Delta
 
 
 @dataclass(frozen=True)

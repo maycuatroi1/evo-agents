@@ -72,7 +72,7 @@ def _by_type(found: dict) -> dict:
 def _measure(project, access, sink, audience, graphs, found_set, current, candidate, split, limit, snapshot=None):
     """The split of ``found_set`` asked of the newest graph with ``current`` and with ``candidate``: ``snapshot``, the
     snapshot of the hub's tables, when given, else the graph file (``kg_graph.reading``). Blocking."""
-    from evo_agents.kg.evaluate import HOLDOUT, TUNE
+    from evo_agents.kg.eval.core import HOLDOUT, TUNE
 
     question_set = found_set[0] if found_set else None
     if question_set is None:

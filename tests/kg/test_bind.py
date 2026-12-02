@@ -11,7 +11,6 @@ from evo_agents.cli import main
 from evo_agents.hub.kg.client.remote import RemoteSession, open_session
 from evo_agents.infra import files
 from evo_agents.kg import project as project_module
-from evo_agents.kg import serve
 from evo_agents.kg.project import (
     ProjectError,
     bind,
@@ -22,6 +21,7 @@ from evo_agents.kg.project import (
     resolve_project,
     unbind,
 )
+from evo_agents.kg.serve import core as serve
 from tests.kg.hub_graph import sign_in
 from tests.kg.projects import write
 

@@ -3,7 +3,7 @@
 Stages run as memoized tasks: map and structure per item, then one identifier index, then link and
 binding per item. Assembly merges facts, applies entity resolution (only declared ``same_as``),
 evaluates the provenance circuit, computes labels and checks node keys; ``build_rows`` gives the graph as the rows
-of one build (``evo_agents.kg.graph_rows``), which the hub keeps. Its coverage names, per source, what the build
+of one build (``evo_agents.kg.graph.rows``), which the hub keeps. Its coverage names, per source, what the build
 holds; for a git source that includes the commit read (``evo_agents.kg.freshness``).
 
 A build does only what changed. A link task is done again only for an item whose own text or structure changed or
@@ -23,14 +23,16 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from evo_agents import __version__
-from evo_agents.kg import audit, entities, entity_map, ontology_rules, strategy
+from evo_agents.kg import audit, ontology_rules, strategy
 from evo_agents.kg import clusters as kg_clusters
 from evo_agents.kg import review as kg_review
 from evo_agents.kg import search as text_search
 from evo_agents.kg.assembly import Facts, assemble
 from evo_agents.kg.corpus import Corpus
+from evo_agents.kg.entities import core as entities
+from evo_agents.kg.entities import map as entity_map
 from evo_agents.kg.freshness import add_reads
-from evo_agents.kg.graph_model import SCHEMA_VERSION, Clusters, Graph, label_columns
+from evo_agents.kg.graph.model import SCHEMA_VERSION, Clusters, Graph, label_columns
 from evo_agents.kg.id_bounds import bound_records
 from evo_agents.kg.ids import utc_now
 from evo_agents.kg.memo import Memo
@@ -49,7 +51,7 @@ from evo_agents.kg.protocol import canonical_json, sha256
 from evo_agents.kg.settings import DEFAULT as DEFAULT_TUNING
 from evo_agents.kg.settings import SettingsError, Tuning
 from evo_agents.kg.settings import read as read_tuning
-from evo_agents.kg.snapshot import Snapshot, StoreRows
+from evo_agents.kg.snapshot.core import Snapshot, StoreRows
 from evo_agents.kg.text import split_passages
 from evo_agents.plugins.connectors import REGISTRY as CONNECTORS
 from evo_agents.schema.ontology import known_kinds, known_relations
@@ -483,7 +485,7 @@ def memo_path(project: Project) -> Path:
 
 
 def _semantic_of(tuning):
-    """The project's semantic settings (``kg.semantic``), None when they do not read."""
+    """The project's semantic settings (``kg.rank.semantic``), None when they do not read."""
     try:
         return tuning.semantic_settings()
     except ValueError:
@@ -520,7 +522,7 @@ def build_inputs(project: Project, corpus: Corpus) -> str | None:
     if maps and "entity_map" in strategy.steps_of(
         tuning.get("strategy"), getattr(getattr(project, "harness", None), "root", None)
     ):
-        parts["entity_maps"] = maps  # the maps an agent posted (kg.entity_map): a new one is a new build
+        parts["entity_maps"] = maps  # the maps an agent posted (kg.entities.map): a new one is a new build
     return sha256(json.dumps(parts, sort_keys=True, ensure_ascii=False, separators=(",", ":"), default=str))
 
 
@@ -569,7 +571,7 @@ def build_rows(
     before; the corpus state the build read is the stats' ``state_digest``, for ``unchanged_rows``. The audit log
     gets its line. The memo is the project's (``memo_path``) unless ``memo`` is given, which
     the caller closes."""
-    from evo_agents.kg.graph_rows import graph_rows
+    from evo_agents.kg.graph.rows import graph_rows
 
     started_at = utc_now()
     report = BuildReport(project.name, ok=False)

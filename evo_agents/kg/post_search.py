@@ -13,7 +13,7 @@ This module is the hook's side on this machine: it reads the PostToolUse event, 
 paths to (repo, path) with the directories of the bound project's harness and repos (``evo_agents.kg.hook_scope``,
 kept between runs so the hook imports neither the harness loader nor PyYAML). The hub holds the graph: the matched
 lines go to POST /v1/kg/{project}/grep-links (``evo_agents.hub.kg.client.grep_hook``), which reads them against the
-project's latest graph with the sink's clearance and the member's grant (``evo_agents.kg.grep_links``), and its lines
+project's latest graph with the sink's clearance and the member's grant (``evo_agents.kg.grep.links``), and its lines
 follow NOTE. The hook runs as ``evo-agents kg hook post-search``, which skips the parsers of every other command
 (``evo_agents.cli.main``).
 
@@ -31,7 +31,7 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
-from evo_agents.kg import grep_command
+from evo_agents.kg.grep import command as grep_command
 from evo_agents.kg.hook_scope import scope_for
 
 SINK = "claude-code@anthropic"

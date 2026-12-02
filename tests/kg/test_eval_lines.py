@@ -5,7 +5,7 @@ import math
 
 import pytest
 
-from evo_agents.kg import evaluate as ev
+from evo_agents.kg.eval import core as ev
 
 
 def question(**more):

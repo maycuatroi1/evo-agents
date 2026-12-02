@@ -1,5 +1,5 @@
 """The kg tools as MCP lists them: names, descriptions and input schemas, the instructions a server sends with its
-handshake, and the argument names each tool takes. ``kg serve`` (``evo_agents.kg.serve``) answers them on this machine;
+handshake, and the argument names each tool takes. ``kg serve`` (``evo_agents.kg.serve.core``) answers them on this machine;
 the hub lists them unchanged (``evo_agents.hub.mcp.tools``) and answers them with the same code.
 
 The instructions and descriptions name only what a graph holds: the statuses its stages give (``parsed`` and
@@ -10,7 +10,7 @@ from __future__ import annotations
 
 IMPACT_LIMIT = 20  # dependents kg_impact lists per hop, and a quarter as many documents, unless a call passes limit
 IMPACT_MAX_LIMIT = 500
-GRAPH = {  # a named graph of the project on the hub: some of its sources (``evo_agents.kg.graph_scope``)
+GRAPH = {  # a named graph of the project on the hub: some of its sources (``evo_agents.kg.graph.scope``)
     "type": "string",
     "description": (
         "only nodes and edges of this named graph of the project, a set of its sources (`evo-agents hub kg graph "

@@ -8,7 +8,7 @@ of an older build than the newest, that one answers, and kg_status says which bu
 source of it read, with how far behind its remote's default branch the machine that read it counted (the hub has no
 checkout to count again).
 
-``HubSession`` is ``evo_agents.kg.serve.Session`` over such a snapshot, with the hub's read rule as its clearance: the
+``HubSession`` is ``evo_agents.kg.serve.core.Session`` over such a snapshot, with the hub's read rule as its clearance: the
 meet of the caller's grant and the sink's clearance (``ProjectRules.ceiling``), whose audience is the caller's, as the
 hub computed it for this call (``evo_agents.hub.server.kg.service.audience``). The tools, their schemas, CAP_CHARS and kg_more
 are the local server's; the handles kg_more continues live in this process for HANDLE_TTL, per user and project, and
@@ -50,12 +50,12 @@ from evo_agents.hub.srs.baseline import CODE_COMMENT, COMMIT, PLAN_COMPLETED, PU
 from evo_agents.kg import freshness
 from evo_agents.kg import settings as kg_settings
 from evo_agents.kg import status as status_text
-from evo_agents.kg.explore import Explorer
-from evo_agents.kg.serve import HANDLE_TTL, TOOLS, Session
-from evo_agents.kg.serve_impact import IMPACT_STATUSES
-from evo_agents.kg.serve_tool import Tool
-from evo_agents.kg.serve_view import ANSWERS_NOTHING, ToolError
-from evo_agents.kg.snapshot import SnapshotView
+from evo_agents.kg.rank.explore import Explorer
+from evo_agents.kg.serve.core import HANDLE_TTL, TOOLS, Session
+from evo_agents.kg.serve.impact import IMPACT_STATUSES
+from evo_agents.kg.serve.tool import Tool
+from evo_agents.kg.serve.view import ANSWERS_NOTHING, ToolError
+from evo_agents.kg.snapshot.core import SnapshotView
 from evo_agents.schema.policy import Label, Policy, audience_below
 
 TOOL_NAMES = tuple(tool["name"] for tool in TOOLS)
@@ -487,9 +487,9 @@ class ReadScope:
         named_graphs: dict[str, frozenset[str]] | None = None,
     ) -> dict:
         """One kg_* call; ``explore``: a kg_search of an agent's, which may explore the ranking
-        (``evo_agents.kg.explore``). ``tuning`` is what the project's search is tuned by (its kg_settings); ``whole``:
+        (``evo_agents.kg.rank.explore``). ``tuning`` is what the project's search is tuned by (its kg_settings); ``whole``:
         the data alone, uncut (``WholeSession``); ``named_graphs``: the named graph the call's ``graph`` names, to its
-        sources, as the database holds it (``evo_agents.kg.graph_scope``)."""
+        sources, as the database holds it (``evo_agents.kg.graph.scope``)."""
         with reading(self.project, self.snapshot) as (opened, graph):
             if tuning is not None:
                 opened.tuning = tuning
@@ -505,7 +505,7 @@ class ReadScope:
             return self.session(opened, graph).mentions(codes)
 
     def node_kinds(self, ids: list[str]) -> dict[str, tuple[str, str]]:
-        """``HubSession.node_kinds`` of ``ids``: what an entity map may cite (``evo_agents.kg.entity_map.check``).
+        """``HubSession.node_kinds`` of ``ids``: what an entity map may cite (``evo_agents.kg.entities.map.check``).
         Raises ToolError."""
         with reading(self.project, self.snapshot) as (opened, graph):
             return self.session(opened, graph).node_kinds(ids)

@@ -26,7 +26,7 @@ from dataclasses import dataclass, field
 from datetime import timedelta
 
 from evo_agents.kg import profile as kg_profile
-from evo_agents.kg.evaluate import file_matches, id_file, split_file
+from evo_agents.kg.eval.core import file_matches, id_file, split_file
 
 LENS = "kg_questions"
 MIN_COMMIT_QUESTIONS = 30  # a project whose commits give fewer gets a questions run

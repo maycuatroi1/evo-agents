@@ -25,7 +25,7 @@ from evo_agents.hub.server.curator.service.shift import owner_access
 from evo_agents.hub.server.kg.repository.labels import visible_labels
 from evo_agents.hub.sessions.facets import core as facets
 from evo_agents.hub.tables import core as tables
-from evo_agents.kg.evaluate import HOLDOUT, split_of
+from evo_agents.kg.eval.core import HOLDOUT, split_of
 from evo_agents.kg.sync import sync_project
 from evo_agents.schema.policy import Policy
 from tests.hub.live import sql

@@ -25,7 +25,7 @@ from evo_agents.hub.server.kg.service.audience import agent_audience
 from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.security import Principal, holds
 from evo_agents.hub.tables.areas.kg import INIT_ACTIVE
-from evo_agents.kg.evaluate import HOLDOUT, split_of
+from evo_agents.kg.eval.core import HOLDOUT, split_of
 
 log = logging.getLogger(__name__)
 

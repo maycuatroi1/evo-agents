@@ -3,7 +3,7 @@
 import pytest
 
 from evo_agents.kg.build import multiple_definitions
-from evo_agents.kg.graph_model import Graph
+from evo_agents.kg.graph.model import Graph
 from evo_agents.kg.pipeline.stages import frontmatter, structure_item
 from evo_agents.kg.project import load_project_at
 from evo_agents.kg.status import multiple_lines

@@ -19,8 +19,8 @@ from sqlalchemy.pool import NullPool
 
 from evo_agents import sqlite_legacy
 from evo_agents.hub.kg.store import semantic as kg_semantic
-from evo_agents.kg import semantic
-from evo_agents.kg.snapshot import StoreRows
+from evo_agents.kg.rank import semantic
+from evo_agents.kg.snapshot.core import StoreRows
 from tests.hub import live
 from tests.hub.test_migrate import seed
 from tests.kg import built

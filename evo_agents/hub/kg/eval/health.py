@@ -42,7 +42,7 @@ from dataclasses import dataclass, replace
 
 from evo_agents.hub.handoff import commits_of
 from evo_agents.hub.kg.eval.questions import Answers, PlanQuestions
-from evo_agents.kg.evaluate import (
+from evo_agents.kg.eval.core import (
     ALL_TYPES,
     DEFAULT_LIMIT,
     HOLDOUT,
@@ -299,7 +299,7 @@ def score(
     holdout: Iterable[str] = (),
     series: bool = False,
 ) -> dict:
-    """The score of ``questions`` asked through ``session`` (a ``evo_agents.kg.serve.Session``): {types, questions,
+    """The score of ``questions`` asked through ``session`` (a ``evo_agents.kg.serve.core.Session``): {types, questions,
     plan_steps, available (plan-step questions before the cut), skipped, skipped_by {reason: n}, skipped_by_type
     {type: {reason: n}}, dropped (the share of the plan steps with commits that ask nothing), reasons, answers_from, limit, sink, set, methods: {method: {n,
     hit@5, recall@1, recall@5, capped_recall@5, mrr, empty, errors, correct_per_1k_tokens, mean_tokens,

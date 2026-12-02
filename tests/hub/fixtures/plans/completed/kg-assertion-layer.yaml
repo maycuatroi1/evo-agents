@@ -103,7 +103,7 @@ references:
   - what: Plan đã đóng của giai đoạn 3
     where: plans/completed/kg-prototype.yaml
   - what: MCP tool hiện có, trần kết quả, thứ hạng status
-    where: evo-agents evo_agents/kg/serve.py (TOOLS, CAP_CHARS, STATUS_RANK, Session.tool_kg_context)
+    where: evo-agents evo_agents/kg/serve/core.py (TOOLS, CAP_CHARS, STATUS_RANK, Session.tool_kg_context)
   - what: Gắn dự án cho phiên và chỉ mục projects.json
     where: evo-agents evo_agents/kg/project.py (resolve_project, remember, read_index)
   - what: Hub schema và kiểm mở rộng bảo toàn chưa được gọi
@@ -274,7 +274,7 @@ steps:
     title: 'kg_impact và kg_path'
     repo: evo-agents
     what: >
-      Thêm hai tool vào TOOLS trong evo_agents/kg/serve.py và vào lựa chọn của kg query. kg_impact nhận id,
+      Thêm hai tool vào TOOLS trong evo_agents/kg/serve/core.py và vào lựa chọn của kg query. kg_impact nhận id,
       paths (repo:path) hoặc diff (unified diff; tệp và khoảng dòng ánh xạ về File và Symbol qua where_prov),
       đi ngược các quan hệ calls, imports, member_of, defines, depends_on, implements, verifies tối đa 3 hop,
       chỉ qua cạnh status declared, parsed, introspected, resolved; mentions trả riêng thành nhóm "tài liệu

@@ -16,7 +16,7 @@ unless a later run's is, so a git source's coverage names the commit its newest 
 A merge cannot be undone, so a corpus holding a run merged from the hub that kg_ingests no longer lists (its source
 was taken off the hub) is started again first, its blobs kept (``drop_forgotten``).
 Then every blob a live item refers to and the cache lacks is fetched, checked, and moved into place. The graph is
-built in memory by ``evo_agents.kg.build.build_rows``, into the rows of its build (``evo_agents.kg.graph_rows``),
+built in memory by ``evo_agents.kg.build.build_rows``, into the rows of its build (``evo_agents.kg.graph.rows``),
 its clustering started from the clusters of the graph the hub keeps; no graph file is written. Anything that fails
 marks the build failed with a message naming no content, and the worker goes on with the next job.
 
@@ -86,12 +86,13 @@ from evo_agents.hub.kg.store.branches import BranchStore
 from evo_agents.hub.kg.store.rows import GraphStore
 from evo_agents.hub.kg.store.source_state import fill_run_facts
 from evo_agents.hub.tables import core as tables
-from evo_agents.kg import graph_rows, settings
 from evo_agents.kg import health as graph_health
+from evo_agents.kg import settings
 from evo_agents.kg import strategy as kg_strategy
 from evo_agents.kg.corpus import Corpus
+from evo_agents.kg.graph import rows as graph_rows
 from evo_agents.kg.project import Project, load_project_at
-from evo_agents.kg.snapshot import StoreRows
+from evo_agents.kg.snapshot.core import StoreRows
 
 if TYPE_CHECKING:
     from evo_agents.kg.build import BuildReport
@@ -116,7 +117,7 @@ class Ingest:
 
 @dataclass(frozen=True)
 class Built:
-    rows: StoreRows  # the graph's rows, with its asked index and vectors (``evo_agents.kg.graph_rows``)
+    rows: StoreRows  # the graph's rows, with its asked index and vectors (``evo_agents.kg.graph.rows``)
     content_hash: str
     nodes: int
     edges: int
@@ -285,9 +286,9 @@ def build_graph(
     come back with a report of them, ``skipped``; otherwise the clustering starts from their clusters. ``whole``,
     when ``previous`` holds only the head and the clusters (``GraphStore.head``), reads all their rows, for
     a skipped build only: held during a build, they took as much memory as the build's own rows. ``entity_inbox``,
-    ``entity_outbox`` and ``entity_keys`` go to the entities step (``evo_agents.kg.entities.run``)."""
+    ``entity_outbox`` and ``entity_keys`` go to the entities step (``evo_agents.kg.entities.core.run``)."""
     from evo_agents.kg.build import build_rows, unchanged_rows
-    from evo_agents.kg.snapshot import rows_clusters
+    from evo_agents.kg.snapshot.core import rows_clusters
 
     current = unchanged_rows(project, previous)
     if current is not None and previous is not None:
@@ -669,7 +670,7 @@ async def _go_on(engine, manager, project_id: int, project: str, coverage: dict 
     """Queue the next build of a project whose entities step stopped at its ceiling after reading items
     (``entity_mapping.goes_on``), so the rest is read now rather than after the next push; a busy queue leaves it to
     that push, and a build that read nothing queues none."""
-    from evo_agents.kg.entity_mapping import goes_on
+    from evo_agents.kg.entities.mapping import goes_on
 
     if manager is None or not goes_on(coverage):
         return
@@ -686,7 +687,7 @@ async def _entity_key(conn: AsyncConnection, context, project_id: int, tuning) -
     """The key of the entities step's url model, opened from a member's secret by the server's finder the ``hub worker``
     command hands down (``HubContext.entity_key``, ``evo_agents.hub.server.kg.repository.entity_key.find``), and the secret's
     ``secret:<id>``; nothing when the project's strategy does not run the step with a url, or without a finder."""
-    from evo_agents.kg import entities
+    from evo_agents.kg.entities import core as entities
 
     find = getattr(context, "entity_key", None)
     mapping = entities.enabled(tuning) if tuning is not None else None

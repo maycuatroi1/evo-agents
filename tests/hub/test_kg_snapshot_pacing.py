@@ -16,7 +16,7 @@ pytest.importorskip("sqlalchemy", reason="the api's snapshots need the hub-serve
 
 from evo_agents.hub.kg.serve import snapshots as kg_snapshots  # noqa: E402
 from evo_agents.kg import pacing
-from evo_agents.kg.snapshot import StoreRows
+from evo_agents.kg.snapshot.core import StoreRows
 
 NODES = 30_000
 
@@ -121,7 +121,7 @@ def test_a_snapshot_dropped_in_the_api_is_freed_in_a_thread_a_part_at_a_time(mon
     import dataclasses
     import threading
 
-    from evo_agents.kg.snapshot import Snapshot
+    from evo_agents.kg.snapshot.core import Snapshot
 
     freed: list[str] = []
     done = threading.Event()
@@ -149,7 +149,7 @@ def test_a_part_that_raises_as_it_is_taken_apart_does_not_stop_the_thread_freein
     after it in memory until the api restarted."""
     import threading
 
-    from evo_agents.kg.snapshot import Snapshot
+    from evo_agents.kg.snapshot.core import Snapshot
 
     freed = threading.Event()
 
@@ -334,7 +334,7 @@ def test_the_maps_and_tables_the_end_of_a_snapshot_is_made_of_are_built_a_step_a
     stretch while the claims and heartbeats of the workers waited for the loop. Each entry is a step now."""
     import dataclasses
 
-    from evo_agents.kg.snapshot import Snapshot
+    from evo_agents.kg.snapshot.core import Snapshot
 
     keys = 3000
     rows = dataclasses.replace(

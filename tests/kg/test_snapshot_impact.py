@@ -1,10 +1,10 @@
-"""kg_impact on an in-RAM snapshot (``evo_agents.kg.snapshot_impact``): the dependents, documents and cut seeds a
+"""kg_impact on an in-RAM snapshot (``evo_agents.kg.snapshot.impact``): the dependents, documents and cut seeds a
 session's kg_impact found on a graph file of the same build, for each clearance (kept here as literal expected
 values), and the hub limit and seed cut of the walk."""
 
-from evo_agents.kg import snapshot_impact
-from evo_agents.kg.snapshot_impact import impact, impact_data
-from evo_agents.kg.snapshot_search import SnapshotSearch
+from evo_agents.kg.snapshot import impact as snapshot_impact
+from evo_agents.kg.snapshot.impact import impact, impact_data
+from evo_agents.kg.snapshot.search import SnapshotSearch
 from tests.kg.built import snapshot_of, sync_build
 from tests.kg.hub_graph import hub_session
 from tests.kg.test_store import make_searchable

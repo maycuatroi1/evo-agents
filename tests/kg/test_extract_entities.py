@@ -9,9 +9,10 @@ from pathlib import Path
 import pytest
 import yaml
 
-from evo_agents.kg import entities, strategy
 from evo_agents.kg import settings as kg_settings
+from evo_agents.kg import strategy
 from evo_agents.kg.build import unchanged_rows, verify_rows
+from evo_agents.kg.entities import core as entities
 from evo_agents.kg.project import load_project_at
 from evo_agents.kg.sync import sync_project
 from tests.kg import built

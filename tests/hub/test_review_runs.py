@@ -33,7 +33,7 @@ from evo_agents.hub.server.app import create_app
 from evo_agents.hub.server.collect import collect
 from evo_agents.hub.tables import core as tables
 from evo_agents.hub.worker import queue
-from evo_agents.kg.serve import DATA_META
+from evo_agents.kg.serve.core import DATA_META
 from tests.hub.contract_keys import assert_json_keys
 from tests.hub.live import sql
 from tests.hub.test_credentials_api import MINE, app_key, install, leased  # noqa: F401 (app_key is a fixture)

@@ -140381,7 +140381,7 @@
             "format"
           ],
           "title": "EntityMap",
-          "description": "A map of format evo-entity-map/1 (``evo_agents.kg.entity_map``); the hub stamps the run itself."
+          "description": "A map of format evo-entity-map/1 (``evo_agents.kg.entities.map``); the hub stamps the run itself."
         },
         "EntityMapChanged": {
           "properties": {

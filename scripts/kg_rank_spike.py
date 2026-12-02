@@ -19,7 +19,8 @@ from pathlib import Path
 import numpy as np
 import scipy.sparse as sp
 
-from evo_agents.kg import ppr, snapshot_masks
+from evo_agents.kg.rank import ppr
+from evo_agents.kg.snapshot import masks as snapshot_masks
 
 HELD: dict = {}  # per snapshot (keyed by id(snap)): the walk CSR, the deprecated bits, each reader's masks
 
@@ -255,8 +256,8 @@ def array_order(store, scored, walk, visibility) -> list[str]:
 
 
 def main(rows: str, harness: str, sink: str, questions: str) -> None:
-    from evo_agents.kg import evaluate
     from evo_agents.kg.bench import rows_file
+    from evo_agents.kg.eval import core as evaluate
     from evo_agents.kg.project import load_project_at
 
     snap = rows_file.snapshot_of(Path(rows))
