@@ -46,20 +46,20 @@ describe("app-session exchange", () => {
 });
 
 describe("session cookie", () => {
-  const session = { token: "eva_t", login: "mai_app", admin: false, expiresAt: "2030-01-01T00:00:00Z" };
+  const session = { org: "northwind", token: "eva_t", login: "mai_app", admin: false, expiresAt: "2030-01-01T00:00:00Z" };
   it("round-trips, and the token is not readable in the cookie", () => {
     const cookie = packSession("k", session);
     expect(cookie).not.toContain("eva_t");
-    expect(readSession("k", cookie, Date.parse("2029-01-01"))).toEqual(session);
+    expect(readSession("k", cookie, "northwind", Date.parse("2029-01-01"))).toEqual(session);
   });
   it("refuses a wrong key, a tampered cookie and an expired session", () => {
     const cookie = packSession("k", session);
-    expect(readSession("other", cookie)).toBeNull();
+    expect(readSession("other", cookie, "northwind")).toBeNull();
     const raw = Buffer.from(cookie, "base64url");
     raw.writeUInt8(raw.readUInt8(raw.length - 1) ^ 0x01, raw.length - 1);
-    expect(readSession("k", raw.toString("base64url"))).toBeNull();
-    expect(readSession("k", cookie, Date.parse("2031-01-01"))).toBeNull();
-    expect(readSession("k", undefined)).toBeNull();
+    expect(readSession("k", raw.toString("base64url"), "northwind")).toBeNull();
+    expect(readSession("k", cookie, "northwind", Date.parse("2031-01-01"))).toBeNull();
+    expect(readSession("k", undefined, "northwind")).toBeNull();
   });
 });
 
@@ -139,8 +139,8 @@ describe("config", () => {
     HUB_APP_SECRET: "s",
     SESSION_KEY: "k",
     HUB_WEBHOOK_SECRET: "w",
-    DATABASE_URL: "postgres://x",
-    S3_BUCKET: "b",
+    WORKSPACE_ROOT_DOMAIN: "creative.test",
+    CONTROL_DATABASE_URL: "postgres://x",
     S3_ACCESS_KEY_ID: "a",
     S3_SECRET_ACCESS_KEY: "s",
   };

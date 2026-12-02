@@ -6,6 +6,7 @@ import { config } from "@/lib/config";
 import { exchangeAppSession } from "@/lib/hub";
 import { COOKIE, cookieOptions, packSession, redirectTo } from "@/lib/session";
 import { identify } from "@/lib/sso";
+import { currentOrg } from "@/lib/tenant/request";
 
 export async function GET(req: Request) {
   const url = new URL(req.url);
@@ -16,8 +17,9 @@ export async function GET(req: Request) {
   const expected = /(?:^|; )ws_state=([^;]+)/.exec(jar)?.[1];
   if (!code || !state || state !== expected) return NextResponse.json({ error: "bad sign-in state" }, { status: 400 });
   try {
+    const org = await currentOrg();
     const { who, profile } = await identify(cfg, code);
-    const hub = await exchangeAppSession({ hubUrl: cfg.hubUrl, appName: cfg.appName, appSecret: cfg.appSecret }, who);
+    const hub = await exchangeAppSession({ hubUrl: cfg.hubUrl, appName: org.hubApp, appSecret: cfg.appSecret }, who);
     // A deactivated person gets no session cookie; the roles of everyone else follow their IdP groups.
     const d = db();
     const access = await signIn(d, { login: hub.login, name: who.name, email: profile.email, groups: profile.groups });
@@ -28,6 +30,7 @@ export async function GET(req: Request) {
     res.cookies.set(
       COOKIE,
       packSession(cfg.sessionKey, {
+        org: org.slug,
         token: hub.token,
         login: hub.login,
         name: who.name,

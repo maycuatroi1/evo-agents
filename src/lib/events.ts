@@ -28,8 +28,15 @@ export class EventBus {
   }
 }
 
-const g = globalThis as unknown as { __wsBus?: EventBus };
-export const bus: EventBus = (g.__wsBus ??= new EventBus());
+const g = globalThis as unknown as { __wsOrgBuses?: Map<string, EventBus> };
+
+/** An organization's bus: its browsers hear the hub events delivered to its own database and no other's. */
+export function orgBus(slug: string): EventBus {
+  const all = (g.__wsOrgBuses ??= new Map());
+  let b = all.get(slug);
+  if (!b) all.set(slug, (b = new EventBus()));
+  return b;
+}
 
 /** What a brand space's browsers get of a hub event: only events of the space's own hub project, and only the
  * event's kind and the ids it names. The payload stays here, since the hub's own routes decide who reads it; the

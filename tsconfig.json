@@ -33,6 +33,7 @@
   "include": [
     "**/*.mts",
     "drizzle.config.ts",
+    "drizzle.control.config.ts",
     "next-env.d.ts",
     "render",
     "scripts",

@@ -28,6 +28,10 @@ export const en: Record<MessageKey, string> = {
 
   "signin.lead": "Your creative workspace and a crew of six agents.",
   "signin.action": "Sign in with your company account",
+  "start.lead": "Enter your organization's name to go to its workspace.",
+  "start.label": "Organization",
+  "start.action": "Continue",
+  "start.invalid": "An organization's name is 2 to 36 lower-case letters, digits or hyphens, starting with a letter.",
 
   "home.greeting": "Hello, {name}.",
   "home.lead": "Every campaign is a thread. A crew of six agents works with you and waits for you where a person decides.",

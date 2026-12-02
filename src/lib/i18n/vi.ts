@@ -27,6 +27,10 @@ export const vi = {
 
   "signin.lead": "Không gian sáng tạo của bạn và crew sáu agent.",
   "signin.action": "Đăng nhập bằng tài khoản công ty",
+  "start.lead": "Nhập tên tổ chức của bạn để vào không gian làm việc của tổ chức.",
+  "start.label": "Tổ chức",
+  "start.action": "Tiếp tục",
+  "start.invalid": "Tên tổ chức gồm 2 đến 36 chữ thường, chữ số hoặc dấu gạch ngang, bắt đầu bằng một chữ cái.",
 
   "home.greeting": "Chào {name}.",
   "home.lead": "Mỗi chiến dịch là một thread. Crew sáu agent làm cùng bạn và chờ bạn ở những chỗ cần người quyết.",

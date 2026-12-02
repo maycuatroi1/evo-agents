@@ -31,7 +31,7 @@ import { profileOf } from "@/lib/sso";
 
 const h = vi.hoisted(() => ({
   pool: null as unknown as import("pg").Pool | null,
-  session: null as null | { token: string; login: string; name?: string; admin: boolean; expiresAt: string },
+  session: null as null | { org: string; token: string; login: string; name?: string; admin: boolean; expiresAt: string },
   /** When set, the store's permission answers come from here instead of the database. */
   fake: null as null | { admin: boolean; allowed: boolean },
   audits: [] as { action: string; result: string; target: string }[],
@@ -229,7 +229,7 @@ describe("every server route checks the permission", () => {
 
   describe("with the store's answers faked", () => {
     beforeEach(() => {
-      h.session = { token: "t", login: "duc.bui", admin: false, expiresAt: "" };
+      h.session = { org: "northwind", token: "t", login: "duc.bui", admin: false, expiresAt: "" };
       h.fake = { admin: false, allowed: false };
       h.audits = [];
     });
@@ -465,10 +465,10 @@ describe.skipIf(!admin)("access store on PostgreSQL", () => {
   });
 
   it("serves the admin routes to a workspace admin and refuses an author", async () => {
-    h.session = { token: "t", login: "linh.tran", admin: false, expiresAt: "" };
+    h.session = { org: "northwind", token: "t", login: "linh.tran", admin: false, expiresAt: "" };
     const users = await import("@/app/api/access/users/route");
     expect((await users.GET(req("GET"))).status).toBe(403);
-    h.session = { token: "t", login: "mai.hoang", admin: false, expiresAt: "" };
+    h.session = { org: "northwind", token: "t", login: "mai.hoang", admin: false, expiresAt: "" };
     const res = await users.GET(req("GET"));
     expect(res.status).toBe(200);
     const body = (await res.json()) as { users: { login: string }[] };
@@ -486,7 +486,7 @@ describe.skipIf(!admin)("access store on PostgreSQL", () => {
     await expect(h.pool!.query("UPDATE audit_log SET result = 'ok'")).rejects.toThrow(/cannot be edited or deleted/);
     await expect(h.pool!.query("DELETE FROM audit_log")).rejects.toThrow(/cannot be edited or deleted/);
 
-    h.session = { token: "t", login: "mai.hoang", admin: false, expiresAt: "" };
+    h.session = { org: "northwind", token: "t", login: "mai.hoang", admin: false, expiresAt: "" };
     const route = await import("@/app/api/access/audit/route");
     const shown = (await (await route.GET(new Request("https://app.test/x?category=access&q=khoa"))).json()) as { rows: AuditRow[] };
     const csv = await (await route.GET(new Request("https://app.test/x?category=access&q=khoa&format=csv"))).text();

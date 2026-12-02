@@ -8,7 +8,7 @@ import {
   UploadPartCommand,
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
-import type { Config } from "../config";
+import type { S3Access } from "../config";
 
 // Media goes between the browser and the bucket on presigned URLs: it never passes through the BFF or the hub.
 // A presigned GET answers HTTP Range natively, so a player seeks inside a multi-GB file.
@@ -18,7 +18,7 @@ export const MAX_PARTS = 10_000;
 export const DEFAULT_PART = 16 * 1024 * 1024;
 export const MAX_OBJECT = 5 * 1024 ** 4;
 
-export function makeS3(cfg: Config["s3"]): S3Client {
+export function makeS3(cfg: S3Access): S3Client {
   return new S3Client({
     region: cfg.region,
     endpoint: cfg.endpoint,
@@ -48,6 +48,9 @@ export interface Bucket {
   s3: S3Client;
   bucket: string;
 }
+
+/** Where a worker or a request gets the media bucket of the organization it runs for. */
+export type BucketOf = () => Bucket | Promise<Bucket>;
 
 export async function startUpload(b: Bucket, key: string, contentType: string): Promise<string> {
   const out = await b.s3.send(new CreateMultipartUploadCommand({ Bucket: b.bucket, Key: key, ContentType: contentType }));

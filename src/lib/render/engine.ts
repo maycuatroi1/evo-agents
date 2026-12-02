@@ -92,7 +92,7 @@ function address(v: unknown, what: string, allowHost: (host: string) => boolean)
 export function validateSpec(raw: unknown, allowHost: (host: string) => boolean = () => true): RenderSpec {
   if (!isObj(raw)) throw new SpecError("a render spec is an object");
   const id = raw.id;
-  if (typeof id !== "string" || !/^[A-Za-z0-9-]{1,64}$/.test(id)) throw new SpecError("id must be 1 to 64 letters, digits or dashes");
+  if (typeof id !== "string" || !/^[A-Za-z0-9-]{1,80}$/.test(id)) throw new SpecError("id must be 1 to 80 letters, digits or dashes");
   const width = int(raw.width, 16, 4096, "width");
   const height = int(raw.height, 16, 4096, "height");
   if (!RENDER_SIZES.some((s) => s.width === width && s.height === height)) throw new SpecError("the size is not one of 9:16, 1:1 or 16:9");

@@ -33,7 +33,7 @@ export async function POST(req: Request) {
   if (!sp || !me) return NextResponse.json({ error: "unknown space" }, { status: 404 });
   const assetId = randomUUID();
   const key = objectKey(sp.id, assetId, name);
-  const uploadId = await startUpload(bucket(), key, contentType);
+  const uploadId = await startUpload(await bucket(), key, contentType);
   await d.insert(assets).values({
     id: assetId,
     spaceId: sp.id,

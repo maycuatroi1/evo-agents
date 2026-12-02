@@ -22,7 +22,7 @@ export function brandImageAsk(db: Db, space: { spaceId: string; spaceSlug: strin
       memberId,
       imageUrl: async (assetId) => {
         const [a] = await db.select({ key: assets.objectKey }).from(assets).where(and(eq(assets.id, assetId), eq(assets.spaceId, space.spaceId)));
-        return a ? presignDownload(bucket(), a.key, 3600) : null;
+        return a ? presignDownload(await bucket(), a.key, 3600) : null;
       },
     }),
     read: hubImageReader(hub, space.hubProject),

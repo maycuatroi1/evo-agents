@@ -6,6 +6,7 @@ import { assets, renderJobs } from "@/db/schema";
 import { config } from "../config";
 import { bucket as appBucket } from "../dam/bucket";
 import { makeS3, objectKey, presignDownload, type Bucket } from "../dam/s3";
+import { currentOrgSlug } from "../tenant/request";
 import { FRAME_SIZE, captions, currentVersion, layout, placedVoice, readTimeline, type Aspect, type Media, type Timeline } from "../video/timeline";
 import type { JobStatus, JobView, RenderShot, RenderSpec, RenderVoice } from "./engine";
 
@@ -119,11 +120,29 @@ export function nextJobState(row: JobRow, view: Pick<JobView, "status" | "progre
   return { status: view.status, progress };
 }
 
-/** A bucket client that signs addresses for the render service's network (the bucket may face browsers on another). */
-export function renderBucket(): Bucket {
+/** A bucket client that signs addresses for the render service's network (the bucket may face browsers on another),
+ * on the organization's own bucket. */
+export async function renderBucket(): Promise<Bucket> {
   const cfg = config();
   const endpoint = cfg.render?.bucketEndpoint ?? cfg.s3.endpoint;
-  return { s3: makeS3({ ...cfg.s3, endpoint }), bucket: cfg.s3.bucket };
+  return { s3: makeS3({ ...cfg.s3, endpoint }), bucket: (await appBucket()).bucket };
+}
+
+// The render service is one for every organization and reports on one callback address, the app's internal one: a
+// job's id on the service carries its organization, <org>--<job id>, so the callback knows whose database to apply
+// the report to. Outside an organization (the tests) it is the job's id alone.
+const SPEC_ID = /^(?:([a-z][a-z0-9-]{1,35})--)?([0-9a-f-]{36})$/;
+
+/** The id the render service knows a job by. */
+export async function renderSpecId(jobId: string): Promise<string> {
+  const org = await currentOrgSlug();
+  return org ? `${org}--${jobId}` : jobId;
+}
+
+/** The organization and the job a render service's id names; null for an id the app did not make. */
+export function parseSpecId(id: string): { org: string | null; jobId: string } | null {
+  const m = SPEC_ID.exec(id);
+  return m ? { org: m[1] ?? null, jobId: m[2]! } : null;
 }
 
 /** Media of the space as an address the render service reads: an asset presigned for 2 hours, a live connector's
@@ -151,7 +170,7 @@ export interface Cut {
 /** Start an export: the asset row (uploading) and the job's row first, then the spec to the service. A refusal of the
  * service ends both rows at once, so no asset waits for a job that never started. */
 export async function enqueueRender(db: Db, input: { cut: Cut; aspect: Aspect; memberId: string; client: RenderClient; bucket?: Bucket }) {
-  const b = input.bucket ?? renderBucket();
+  const b = input.bucket ?? (await renderBucket());
   const timeline = readTimeline(input.cut.timeline);
   if (!timeline.shots.length) throw new RenderUnavailable(422, "the cut has no shot to export");
   const assetId = crypto.randomUUID();
@@ -164,7 +183,7 @@ export async function enqueueRender(db: Db, input: { cut: Cut; aspect: Aspect; m
     .returning();
   const outputUrl = await getSignedUrl(b.s3, new PutObjectCommand({ Bucket: b.bucket, Key: key, ContentType: "video/mp4" }), { expiresIn: 3 * 3600 });
   try {
-    const spec = await buildSpec({ id: job!.id, timeline, aspect: input.aspect, outputUrl, mediaUrl: mediaResolver(db, input.cut.spaceId, b) });
+    const spec = await buildSpec({ id: await renderSpecId(job!.id), timeline, aspect: input.aspect, outputUrl, mediaUrl: mediaResolver(db, input.cut.spaceId, b) });
     const view = await input.client.submit(spec);
     const next = nextJobState({ status: "queued", progress: 0 }, view);
     if (next) await db.update(renderJobs).set({ ...next, startedAt: new Date() }).where(eq(renderJobs.id, job!.id));
@@ -187,8 +206,11 @@ async function failJob(db: Db, jobId: string, error: string) {
 /** A report from the service, applied under the job's row lock. "done" is believed only when the object is in the
  * bucket: its size is read, and the asset becomes ready with it. The app reads it on its own address of the bucket:
  * the render network's one (S3_INTERNAL_ENDPOINT) is for the addresses the service is given and may not resolve here. */
-export async function applyReport(db: Db, report: JobView, b: Bucket = appBucket()): Promise<{ changed: boolean }> {
-  if (!/^[0-9a-f-]{36}$/.test(report.id)) return { changed: false };
+export async function applyReport(db: Db, view: JobView, given?: Bucket): Promise<{ changed: boolean }> {
+  const named = parseSpecId(view.id);
+  // A report of another organization's job is never applied here, whatever its id says.
+  if (!named || (named.org && named.org !== (await currentOrgSlug()))) return { changed: false };
+  const report = { ...view, id: named.jobId };
   let size: number | null = null;
   if (report.status === "done") {
     const [a] = await db
@@ -198,6 +220,7 @@ export async function applyReport(db: Db, report: JobView, b: Bucket = appBucket
       .where(eq(renderJobs.id, report.id));
     if (!a) return { changed: false };
     try {
+      const b = given ?? (await appBucket());
       const head = await b.s3.send(new HeadObjectCommand({ Bucket: b.bucket, Key: a.key }));
       size = head.ContentLength ?? null;
     } catch {
@@ -234,7 +257,7 @@ export async function rendersOf(db: Db, cutId: string, client: RenderClient | nu
   if (open.length && client) {
     for (const r of open) {
       try {
-        const view = await client.status(r.id);
+        const view = await client.status(await renderSpecId(r.id));
         if (view) await applyReport(db, view);
         else await failJob(db, r.id, "the render service lost the job (it restarted): export again");
       } catch {

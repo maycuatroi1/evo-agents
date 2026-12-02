@@ -1,8 +1,14 @@
-// Environment of the app, read once per process. Secrets are named here and never logged.
+// The platform's configuration: the environment of the app, read once per process. Secrets are named here and never
+// logged. What differs between organizations (database, bucket, hub app, hub project) is not here: it is the
+// organization's record in the control plane (src/lib/tenant/directory.ts), read per request.
 
 export interface Config {
   hubUrl: string;
-  appName: string;
+  /** The root domain (WORKSPACE_ROOT_DOMAIN, without a port): <org>.<root> is an organization's workspace, the root
+   * itself serves sign-up, the organization-name entry and the platform console. */
+  rootDomain: string;
+  /** The control plane's database (CONTROL_DATABASE_URL): the directory of organizations, never their data. */
+  controlDatabaseUrl: string;
   appSecret: string;
   sessionKey: string;
   webhookSecret: string;
@@ -12,14 +18,28 @@ export interface Config {
    * anyone an admin on the hub. */
   devUser: { name?: string; admin: boolean; groups: string[] };
   oidc: { issuer: string; clientId: string; clientSecret: string; redirectUri: string };
-  databaseUrl: string;
-  s3: { endpoint?: string; region: string; bucket: string; accessKeyId: string; secretAccessKey: string };
+  /** The bucket service; each organization names its own bucket in the control plane. */
+  s3: S3Access;
   /** The render service, when the deployment runs one: its address on the internal network, the token both sides
    * sign with, and the bucket's address as the render service reaches it (presigned addresses carry their host). */
   render: { url: string; token: string; bucketEndpoint?: string } | null;
   /** The workspace's ops identity on the hub (EVO_HUB_TOKEN, the token `pnpm crew:sync` and `pnpm kg:sync` use):
    * it alone creates and changes the spaces' audience chats. Unset, the app leaves them to `pnpm kg:sync`. */
   opsToken?: string;
+}
+
+export interface S3Access {
+  endpoint?: string;
+  region: string;
+  accessKeyId: string;
+  secretAccessKey: string;
+}
+
+/** WORKSPACE_ROOT_DOMAIN as a bare lower-case host name: no scheme, port, path or trailing dot. */
+export function rootDomainOf(raw: string): string {
+  const host = raw.trim().toLowerCase().replace(/^[a-z]+:\/\//, "").replace(/[/:].*$/, "").replace(/\.$/, "");
+  if (!/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$/.test(host)) throw new Error("WORKSPACE_ROOT_DOMAIN is not a host name");
+  return host;
 }
 
 function need(env: Record<string, string | undefined>, name: string): string {
@@ -36,7 +56,8 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
   const oidc = (name: string) => (sso === "oidc" ? need(env, name) : (env[name] ?? ""));
   return {
     hubUrl: need(env, "HUB_URL").replace(/\/+$/, ""),
-    appName: env.HUB_APP_NAME ?? "creative-workspace",
+    rootDomain: rootDomainOf(need(env, "WORKSPACE_ROOT_DOMAIN")),
+    controlDatabaseUrl: need(env, "CONTROL_DATABASE_URL"),
     appSecret: need(env, "HUB_APP_SECRET"),
     sessionKey: need(env, "SESSION_KEY"),
     webhookSecret: need(env, "HUB_WEBHOOK_SECRET"),
@@ -51,11 +72,9 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
       clientSecret: oidc("OIDC_CLIENT_SECRET"),
       redirectUri: oidc("OIDC_REDIRECT_URI"),
     },
-    databaseUrl: need(env, "DATABASE_URL"),
     s3: {
       endpoint: env.S3_ENDPOINT || undefined,
       region: env.S3_REGION ?? "auto",
-      bucket: need(env, "S3_BUCKET"),
       accessKeyId: need(env, "S3_ACCESS_KEY_ID"),
       secretAccessKey: need(env, "S3_SECRET_ACCESS_KEY"),
     },

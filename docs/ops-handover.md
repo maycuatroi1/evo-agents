@@ -12,7 +12,7 @@ install and upgrade it, what to watch and what to do when something fails.
 | `postgres` | `postgres:17-alpine` | The workspace's database: brand spaces, campaigns, versions, pins, the brain, the P.O.P library, sign-offs, Curator cycles. Volume `pgdata`. |
 | `minio` | `chainguard/minio` | The media bucket (the MinIO server; MinIO's own images are no longer on Docker Hub). Browsers upload and download on presigned URLs, so its port 9000 faces the users' network. Volume `media`. |
 | `bucket` | `chainguard/minio` | Creates the bucket once with `mc`, then exits. |
-| `migrate` | this repo, target `tools` | Applies the SQL under `drizzle/` (`pnpm migrate`), then seeds the preset named by `PRESET` if one is set, then exits. |
+| `migrate` | this repo, target `tools` | Applies the SQL under `drizzle/` to the organization's database (`pnpm migrate`, see Organizations), then seeds the preset named by `PRESET` if one is set, then exits. |
 | `render` | this repo, target `render` | The MP4 export of the Video screen: a static ffmpeg 8.0.1 pinned by digest (`mwader/static-ffmpeg:8.0.1@sha256:252705ff88532fa338e7065c21792756552f8fe7c212f84bc503d3c340689594`) behind a queue of `RENDER_CONCURRENCY` jobs (1 or 2). It reads the clips and writes the MP4 straight on the bucket through presigned URLs, then tells the app on `/api/render/callback`, signed with `RENDER_TOKEN`. No published port; limited to `RENDER_CPUS` (default 2), `RENDER_MEMORY` (default 2g) and 256 processes, read-only root, scratch on a tmpfs of `RENDER_SCRATCH` (default 4g). |
 | `app` | this repo, target `app` | The Next.js server on port 3000. Starts after `migrate` and `bucket` succeed. |
 
@@ -30,7 +30,10 @@ none.
 
    | Key | Value |
    | --- | --- |
-   | `HUB_URL`, `HUB_APP_NAME`, `HUB_APP_SECRET`, `HUB_WEBHOOK_SECRET` | the hub and the two secrets from step 1 |
+   | `HUB_URL`, `HUB_APP_SECRET`, `HUB_WEBHOOK_SECRET` | the hub and the two secrets from step 1. The hub app's name is the organization's, in the control plane (see Organizations below) |
+   | `WORKSPACE_ROOT_DOMAIN` | the root domain: each organization is served on `<slug>.<root domain>`, the root domain itself only serves the sign-up, the organization-name entry and the platform console. Point the root domain and the wildcard `*.<root domain>` at the app |
+   | `CONTROL_DATABASE_URL` | the control plane: the platform's own database, apart from every organization's, holding the directory of organizations |
+   | `ORG_POOL_MAX` | optional: connections each organization's database pool may hold (default 3, at most 20). A pool idle for 5 minutes is closed, so many organizations share one Postgres's connection ceiling |
    | `EVO_HUB_TOKEN` | the workspace's ops identity: a token of an admin of the enterprise's hub projects. Only it creates a brand space's graph audience chat and takes people out of it, so without it a person removed from a space keeps reading the space's graph until `pnpm kg:sync` runs with it |
    | `SESSION_KEY` | a long random string: `openssl rand -base64 48` |
    | `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `OIDC_REDIRECT_URI` | from step 2 |
@@ -42,7 +45,7 @@ none.
    | `CONNECTOR_MASTER_KEY` | the master key that seals the connectors' provider keys: `openssl rand -base64 32`. Keep it in a secret manager, never with the database backups or in the same place: a backup together with its key gives away every provider key. Without it no key can be added. A connector with no stored key runs in sandbox mode; a connector whose key was sealed under a master key that is not set (or not this one) is not run in sandbox mode: its calls fail with "the key does not open" and go to the route's fallback, and its long jobs fail |
    | `CONNECTOR_MASTER_KEY_PREVIOUS` | only during a rotation: the old master key, until every key is sealed again (rotate each key on the Connectors screen) |
 
-   A provider key can also be sealed from a secret store without a browser: `pnpm connector:key <connector> --by <login> < key`
+   A provider key can also be sealed from a secret store without a browser: `pnpm connector:key <connector> --by <login> [--org <slug>] < key`
    (stdin is the key, or a JSON object of the fields for a connector that takes several). It never prints the key; the
    approvals and the brand-space switch stay on the Connectors screen.
    | `CONNECTOR_WEBHOOK_BASE` | optional: the https origin providers call back on when a long job ends; a callback only makes the worker poll the job now, the result is always read from the provider with the key. Without it the worker polls on its own schedule |
@@ -65,6 +68,35 @@ none.
    A Curator approval writes its lines into the crew's agent instructions on the hub as the Creative Director, and
    the hub lets only an admin of the project edit an agent: make the Creative Directors admins of the brand's hub
    project, or the approval applies the brain and the templates and names the agents an admin still has to update.
+
+## Organizations
+
+The app serves many organizations from one deployment. Each has its own database and its own bucket; the control
+plane (`CONTROL_DATABASE_URL`, its migrations under `drizzle-control/`) holds only their directory: slug, name,
+status, database URL, bucket, hub app and hub project. A request's organization comes from its host alone:
+`<slug>.<root domain>`. An unknown slug, an organization still verifying its email (`pending_verification`) and a
+suspended one get a 404 read from the control plane, without reaching any organization's database; one waiting for
+the platform's approval (`pending_approval`) and an active one are served. The session cookie belongs to the host
+(no `Domain`), and a session made on one organization's host is refused on another's; every write to the app's API
+must come from a page of the organization's own subdomain (its `Origin`). Nothing falls back to a default
+database: code that reaches the database outside an organization fails.
+
+The long-job worker, the crew driver and the drive imports go over the served organizations in turn, each in its own
+database. The health check (`/api/health`) and the render service's callback answer on the app's internal address
+too; the render job's id carries its organization.
+
+Add or update an organization, pointing it at a database that already exists:
+
+```bash
+CONTROL_DATABASE_URL=... pnpm migrate --control          # once, and at each upgrade
+CONTROL_DATABASE_URL=... ORG_DATABASE_URL=... pnpm org:add acme --name "Acme" --bucket acme-media --hub-app cw-acme [--hub-project acme] [--status active]
+CONTROL_DATABASE_URL=... pnpm migrate --org acme
+```
+
+`ORG_DATABASE_URL` is read from the environment and never printed. The scripts that work on an organization's data
+(`pnpm migrate`, `pnpm seed`, `pnpm crew:sync`, `pnpm kg:sync`, `pnpm connector:key`) take `--org <slug>` for one
+organization or `--all-orgs` for every served one; without either they work on the only organization there is, and
+refuse when there are several. For local work, `WORKSPACE_ROOT_DOMAIN=localhost` serves `http://acme.localhost:3000`.
 
 ## Upgrade
 
@@ -113,7 +145,9 @@ order, after `git pull` and before `up`:
 - `GET /api/health`: readiness, `{"ok", "configuration", "database", "hub", "media bucket", "render"}` as booleans;
   503 when the database is down. `render` is false when the render service does not answer its `/health` or no
   `RENDER_TOKEN` is set. `configuration` false means a required setting is missing from `deploy/.env`; every other
-  probe then reports down. The executive dashboard shows the same probes as SLA readiness, with their latency.
+  probe then reports down. On an organization's host, `database` and `media bucket` are that organization's; on the
+  root domain and the internal address, `database` is the control plane and there is no `media bucket`. The
+  executive dashboard shows the same probes as SLA readiness, with their latency.
 
 ## Backups
 
