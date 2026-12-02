@@ -7,17 +7,20 @@ from pathlib import Path
 import pytest
 
 from evo_agents.hub.kg.client.remote import open_session
-from evo_agents.kg import explore, serve, serve_impact, serve_walk
-from evo_agents.kg.explore import Explorer
 from evo_agents.kg.extract.languages import CROSS_FILE_CALLS, TABLES, coverage_of
-from evo_agents.kg.graph_model import edge_id
+from evo_agents.kg.graph.model import edge_id
 from evo_agents.kg.impact import diff_lines
+from evo_agents.kg.rank import explore
+from evo_agents.kg.rank.explore import Explorer
 from evo_agents.kg.refs import readable, stored
 from evo_agents.kg.search import asks_history, history_last
-from evo_agents.kg.serve import handle
-from evo_agents.kg.serve_search import CHAT_LEAD, FULL_LINES, in_repo, names_step, spread_files
-from evo_agents.kg.serve_text import NodeText
-from evo_agents.kg.serve_walk import CHAIN_RELS
+from evo_agents.kg.serve import core as serve
+from evo_agents.kg.serve import impact as serve_impact
+from evo_agents.kg.serve import walk as serve_walk
+from evo_agents.kg.serve.core import handle
+from evo_agents.kg.serve.search import CHAT_LEAD, FULL_LINES, in_repo, names_step, spread_files
+from evo_agents.kg.serve.text import NodeText
+from evo_agents.kg.serve.walk import CHAIN_RELS
 from evo_agents.kg.sessions import READ_META, labels_in
 from evo_agents.kg.tools import IMPACT_LIMIT, IMPACT_MAX_LIMIT
 from tests.kg import built as kept
@@ -321,7 +324,7 @@ def test_impact_follows_no_proposed_edge(tmp_path, kg_env):
 
 def test_impact_follows_no_extracted_edge(tmp_path, kg_env):
     project = built(tmp_path, kg_env)
-    # What the entities step states (kg.entity_links): an entity a model named, linked to the code its name names.
+    # What the entities step states (kg.entities.links): an entity a model named, linked to the code its name names.
     add_edge(project, "entity:Concept:search", "refers_to", SEARCH, "extracted")
     add_edge(project, RANK, "calls", SEARCH, "extracted")
     got = impacted(hub_session(project, "agent").call("kg_impact", {"id": SEARCH, "depth": 2}))

@@ -17,7 +17,7 @@ from aiohttp import web
 from evo_agents.cli import main
 from evo_agents.hub.client import EXIT_FAILED, EXIT_TEMPFAIL, EXIT_UNAVAILABLE, HubError, Unreachable, exit_status
 from evo_agents.worker import hubapi
-from evo_agents.worker.daemon import Daemon
+from evo_agents.worker.daemon.core import Daemon
 from evo_agents.worker.home import EXIT_REVOKED, REVOKED_EXIT_VARIABLE, WorkerConfig
 from tests.hub import pg
 from tests.worker import fake_adapter

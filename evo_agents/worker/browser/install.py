@@ -40,7 +40,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from xml.sax.saxutils import escape
 
-from evo_agents.hub.runs import MAX_BROWSERS
+from evo_agents.hub.runs.core import MAX_BROWSERS
 from evo_agents.infra.files import write_atomic
 from evo_agents.worker import platform as platforms
 from evo_agents.worker import preflight

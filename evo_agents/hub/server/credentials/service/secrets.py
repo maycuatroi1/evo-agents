@@ -3,7 +3,7 @@ the runs of their projects and never hands back (``docs/credentials.md``).
 
 PUT /v1/secrets/{name} creates the caller's secret of that name or replaces it whole, value included. Kind ``env``
 names the variable of the agent's environment it sets (``env_var``, never one of
-``evo_agents.hub.credentials.DENIED_ENV`` or its prefixes); kind ``git`` names the https prefix of the origins it
+``evo_agents.hub.credentials.core.DENIED_ENV`` or its prefixes); kind ``git`` names the https prefix of the origins it
 answers for (``url_prefix``, kept in the form of ``credentials.normalize_origin``) and the user git sends with it
 (``username``, DEFAULT_GIT_USERNAME when left out); kind ``forge`` names the https prefix of the GitLab projects whose
 merge requests the hub drives with it (``url_prefix``, as for git, and no username: GitLab takes the token in a
@@ -56,7 +56,7 @@ from fastapi import HTTPException, Request
 from sqlalchemy import exc as sa_exc
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub.credentials import (
+from evo_agents.hub.credentials.core import (
     DEFAULT_GIT_USERNAME,
     FORGE_KIND,
     GITHUB_HOST,

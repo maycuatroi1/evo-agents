@@ -64,11 +64,12 @@ class DiskFull(BenchError):
 
 def extractor() -> str:
     """Digest of what a bench graph is made with; a change of it builds the graphs again (see the module)."""
-    from evo_agents.kg import graph_rows, text
+    from evo_agents.kg import text
     from evo_agents.kg.bench.rows_file import ROWS_FORMAT
     from evo_agents.kg.connectors import git, gitcli
     from evo_agents.kg.extract import graphify as gfy
-    from evo_agents.kg.graph_model import SCHEMA_VERSION
+    from evo_agents.kg.graph import rows as graph_rows
+    from evo_agents.kg.graph.model import SCHEMA_VERSION
     from evo_agents.kg.pipeline import curation
     from evo_agents.kg.pipeline.binding import BINDING_VERSION
     from evo_agents.kg.pipeline.link import LINK_VERSION

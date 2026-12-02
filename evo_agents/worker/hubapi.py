@@ -29,7 +29,7 @@ from evo_agents import __version__
 from evo_agents.hub.api import WorkerRoutes, WorkerRun
 from evo_agents.hub.client import HubError, check_url
 from evo_agents.hub.client import Unreachable as HubUnreachable
-from evo_agents.hub.runs import CLAIM_WAIT_SECONDS, PROTOCOL_HEADER, PROTOCOL_VERSION
+from evo_agents.hub.runs.core import CLAIM_WAIT_SECONDS, PROTOCOL_HEADER, PROTOCOL_VERSION
 from evo_agents.infra import retry
 
 TIMEOUT = 30.0  # seconds for one call
@@ -108,13 +108,13 @@ def hub_retry(tries: int | None, *, first: float = FIRST_DELAY, most: float = MO
 
 
 def _judge_key(key: str | None) -> dict:
-    from evo_agents.hub.judge import JUDGE_KEY_HEADER
+    from evo_agents.hub.curator.judge import JUDGE_KEY_HEADER
 
     return {JUDGE_KEY_HEADER: key} if key else {}
 
 
 def _evolve_key(key: str | None) -> dict:
-    from evo_agents.hub.evolve import EVOLVE_KEY_HEADER
+    from evo_agents.hub.curator.evolve import EVOLVE_KEY_HEADER
 
     return {EVOLVE_KEY_HEADER: key} if key else {}
 
@@ -263,7 +263,7 @@ class WorkerHub:
         return [item for item in found or [] if isinstance(item, int) and not isinstance(item, bool)]
 
     async def doctor(self, body: dict) -> dict:
-        """Send the findings of the machine's doctor (``evo_agents.worker.doctor_report``)."""
+        """Send the findings of the machine's doctor (``evo_agents.worker.doctor.report``)."""
         return await self.call("POST", self.worker("doctor"), body)
 
     async def report(self, run_id: int, body: dict) -> dict:
@@ -431,14 +431,14 @@ class WorkerHub:
 
     async def replay(self, run_id: int, body: dict, key: str | None) -> dict:
         """POST one arm of a replay run, or why it replays nothing, with the run's own key."""
-        from evo_agents.hub.replay import REPLAY_KEY_HEADER
+        from evo_agents.hub.curator.replay import REPLAY_KEY_HEADER
 
         headers = {REPLAY_KEY_HEADER: key} if key else {}
         return await self.call("POST", self.run(run_id, "replay"), body, headers=headers)
 
     async def probe(self, run_id: int, body: dict, key: str | None) -> dict:
         """POST one session of a probe run, or why its probe is stale, with the run's own key."""
-        from evo_agents.hub.probes import PROBE_KEY_HEADER
+        from evo_agents.hub.curator.probes import PROBE_KEY_HEADER
 
         headers = {PROBE_KEY_HEADER: key} if key else {}
         return await self.call("POST", self.run(run_id, "probe"), body, headers=headers)
@@ -465,7 +465,7 @@ class WorkerHub:
 
     async def history_next(self, run_id: int, body: dict, key: str | None) -> dict:
         """POST for the next batch of a history run, with the run's own key."""
-        from evo_agents.hub.history import HISTORY_KEY_HEADER
+        from evo_agents.hub.curator.history import HISTORY_KEY_HEADER
 
         headers = {HISTORY_KEY_HEADER: key} if key else {}
         path = self.run(run_id, "history", "next")
@@ -473,7 +473,7 @@ class WorkerHub:
 
     async def history_report(self, run_id: int, body: dict, key: str | None) -> dict:
         """POST the facets and the names a history run's model wrote, with the run's own key."""
-        from evo_agents.hub.history import HISTORY_KEY_HEADER
+        from evo_agents.hub.curator.history import HISTORY_KEY_HEADER
 
         headers = {HISTORY_KEY_HEADER: key} if key else {}
         path = self.run(run_id, "history", "report")

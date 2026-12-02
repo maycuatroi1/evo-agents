@@ -9,8 +9,8 @@ from typing import Annotated, Any, Literal
 from fastapi import Path
 from pydantic import BaseModel, Field
 
-from evo_agents.hub import system_spec
 from evo_agents.hub.server.errors import ErrorBody
+from evo_agents.hub.system import spec as system_spec
 
 REVISION_CONFLICT = "revision_conflict"
 Slug = Annotated[str, Path(min_length=1, max_length=63, pattern=system_spec.SLUG_PATTERN)]

@@ -39,7 +39,8 @@ from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from evo_agents.hub import chat_runs as rules
-from evo_agents.hub import chats, runs
+from evo_agents.hub import chats
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.agent_accounts.service.mask import mask_run, mask_values
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork

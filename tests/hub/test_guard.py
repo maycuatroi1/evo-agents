@@ -18,7 +18,8 @@ if not pg.DSN:
 
 from fastapi.testclient import TestClient
 
-from evo_agents.hub import guard, plugin_calls
+from evo_agents.hub.guard import core as guard
+from evo_agents.hub.plugin import calls as plugin_calls
 from evo_agents.hub.server.app import create_app
 from evo_agents.plugins import core
 from evo_agents.plugins.core import ENTRY_POINT_GROUP

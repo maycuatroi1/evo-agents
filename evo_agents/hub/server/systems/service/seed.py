@@ -13,11 +13,12 @@ import logging
 
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import profiles, system_spec
+from evo_agents.hub import profiles
 from evo_agents.hub.server import audit, profile_store
 from evo_agents.hub.server.base.auditor import Auditor
 from evo_agents.hub.server.systems.repository import seed as rows
 from evo_agents.hub.server.systems.repository import store as system_store
+from evo_agents.hub.system import spec as system_spec
 
 log = logging.getLogger(__name__)
 

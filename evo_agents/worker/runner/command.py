@@ -19,14 +19,14 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import os
-import signal
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 from evo_agents.hub import command_runs
 from evo_agents.hub.account_providers import MODEL_ENV_VARS
-from evo_agents.worker import run_kinds
+from evo_agents.infra.process import ProcessGroup
 from evo_agents.worker.runner import access
+from evo_agents.worker.runner import traits as run_kinds
 from evo_agents.worker.runner.common import RunFailed, Stopped
 from evo_agents.worker.runner.directory import RunDirectory
 from evo_agents.worker.runner.kind import RunKind
@@ -156,11 +156,14 @@ class CommandRun(RunKind):
 
     async def kill(self, process: asyncio.subprocess.Process) -> None:
         """End the command's process group: SIGTERM, then, past GRACE, SIGKILL of whatever is left of it."""
-        for sent in (signal.SIGTERM, signal.SIGKILL):
-            with contextlib.suppress(ProcessLookupError, PermissionError):
-                os.killpg(process.pid, sent)
+
+        async def ended(seconds: float) -> bool:
             with contextlib.suppress(TimeoutError):
-                await asyncio.wait_for(asyncio.shield(process.wait()), GRACE)
+                await asyncio.wait_for(asyncio.shield(process.wait()), seconds)
+            return process.returncode is not None
+
+        await ProcessGroup(process.pid).astop(GRACE, ended)
+        await ended(GRACE)
 
     async def read(self, stream: asyncio.StreamReader | None, name: str) -> None:
         """Log each line of ``stream`` (stdout or stderr, ``name``) as it comes."""

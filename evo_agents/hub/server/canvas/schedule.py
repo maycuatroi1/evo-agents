@@ -23,8 +23,8 @@ from datetime import datetime, time, timedelta
 
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import curator
-from evo_agents.hub.plugin_calls import CoreContext
+from evo_agents.hub.curator import core as curator
+from evo_agents.hub.plugin.calls import CoreContext
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.canvas import BASELINE_CRON, BASELINE_DEFAULT, BASELINE_JOB, WEEKDAYS
 from evo_agents.hub.server.canvas.models.content import CanvasError

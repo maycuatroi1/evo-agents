@@ -10,13 +10,12 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Header, Path, Query, Request
 
 from evo_agents.hub.handoff import DEFAULT_BUDGET_TOKENS, MAX_BUDGET_TOKENS, MIN_BUDGET_TOKENS
-from evo_agents.hub.plan_diff import DEFAULT_CONTEXT, MAX_CONTEXT
-from evo_agents.hub.plans import AREAS
+from evo_agents.hub.plans.core import AREAS
+from evo_agents.hub.plans.diff import DEFAULT_CONTEXT, MAX_CONTEXT
 from evo_agents.hub.server.base.models import ProjectName
 from evo_agents.hub.server.errors import ErrorBody
 from evo_agents.hub.server.paging import PAGED, WHOLE, Paging
 from evo_agents.hub.server.plans import READ_REFUSALS, REFUSALS, Written
-from evo_agents.hub.server.plans import service as plans
 from evo_agents.hub.server.plans.models import (
     REVISION_CONFLICT,
     SINK_HEADER,
@@ -34,6 +33,7 @@ from evo_agents.hub.server.plans.models import (
     Revision,
     RevisionBody,
 )
+from evo_agents.hub.server.plans.service import core as plans
 from evo_agents.hub.server.security import CurrentUser
 
 __all__ = ["REVISION_CONFLICT", "PlanComplete", "PlanPatch", "router"]

@@ -51,9 +51,9 @@ from cryptography.exceptions import UnsupportedAlgorithm
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
 
-from evo_agents.hub.config import LOGIN, ConfigError, HubConfig
-from evo_agents.hub.config_sections import CURATOR_APP_VARIABLES, GITHUB_APP_VARIABLES
-from evo_agents.hub.credentials import (
+from evo_agents.hub.config.core import LOGIN, ConfigError, HubConfig
+from evo_agents.hub.config.sections import CURATOR_APP_VARIABLES, GITHUB_APP_VARIABLES
+from evo_agents.hub.credentials.core import (
     GITHUB_CI_READ_PERMISSIONS,
     GITHUB_PERMISSIONS,
     GITHUB_PULL_REQUEST_PERMISSIONS,
@@ -99,7 +99,7 @@ class InstallationToken:
 
     @property
     def name(self) -> str:
-        """The name of a lease of this token, as ``evo_agents.hub.credentials.Lease`` gives it."""
+        """The name of a lease of this token, as ``evo_agents.hub.credentials.core.Lease`` gives it."""
         return f"github-app:{self.installation.account}"
 
 

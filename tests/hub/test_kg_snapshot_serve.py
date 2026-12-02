@@ -19,8 +19,8 @@ if not pg.DSN:
 from evo_agents.hub.kg.serve import snapshots as kg_snapshots
 from evo_agents.hub.kg.store import rows as kg_graph_rows
 from evo_agents.hub.kg.store.rows import MAIN
-from evo_agents.kg.snapshot import Snapshot
-from evo_agents.kg.snapshot_search import SnapshotSearch
+from evo_agents.kg.snapshot.core import Snapshot
+from evo_agents.kg.snapshot.search import SnapshotSearch
 from tests.hub.live import add_project
 from tests.hub.test_kg import Machine, doc, hub, push  # noqa: F401 (hub is a fixture)
 from tests.hub.test_kg_postgres_build import build, make_engine, project_id
@@ -212,7 +212,7 @@ def test_the_labelled_nodes_of_a_view_say_which_its_reader_sees(tmp_path, monkey
 
 
 def test_the_entity_map_reads_of_a_view_hold_what_its_reader_sees_under_the_ceiling(tmp_path, monkeypatch):
-    from evo_agents.kg import entity_map_reads as reads
+    from evo_agents.kg.entities import reads
     from tests.hub import test_kg_audience as aud
 
     snap, sees = aud_view_of(tmp_path, monkeypatch)

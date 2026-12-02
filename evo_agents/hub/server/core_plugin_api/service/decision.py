@@ -5,7 +5,7 @@ in return, the cause of a failed run, a decision on the graph and the dismissal 
 The plugin declares the sinks it sends text through in its manifest (key ``egress``, ``Plugin.egress``). Every text
 read names one, or the plugin's only one, and returns only the items whose label the project's policy lets that sink
 read: the sink is one the project declares in knowledge.yaml ``policy.sinks`` (and does not close), and its clearance
-covers the item's label under ``Policy.allows``, the rule ``evo_agents.hub.judges.codex_cleared`` applies to Codex. An
+covers the item's label under ``Policy.allows``, the rule ``evo_agents.hub.curator.judges.codex_cleared`` applies to Codex. An
 item without a readable label counts as the highest of the project. A project without the sink gets an empty result
 that says why, and a plugin that declares no egress is refused, for the writes too. Text is redacted
 (``evo_agents.hub.redact``) and cut before it leaves. The review queue is read through the sink's own ceiling, as the
@@ -27,9 +27,8 @@ from datetime import datetime
 
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import runs
 from evo_agents.hub.access import ProjectRules
-from evo_agents.hub.config import HubConfig
+from evo_agents.hub.config.core import HubConfig
 from evo_agents.hub.jobs import JobQueue
 from evo_agents.hub.kg.build.queue import queue_if_configured
 from evo_agents.hub.kg.serve import snapshots as kg_snapshots
@@ -37,6 +36,7 @@ from evo_agents.hub.kg.serve.graph import GraphUnavailable
 from evo_agents.hub.kg.serve.web import GraphProblem, WebSession, read
 from evo_agents.hub.kg.sources import decisions as kg_decisions
 from evo_agents.hub.redact import redact
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server import audit as audit_log
 from evo_agents.hub.server.core_plugin_api.models.decision import (
     DECISION_KINDS,

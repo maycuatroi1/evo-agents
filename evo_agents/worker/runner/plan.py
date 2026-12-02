@@ -53,13 +53,17 @@ from typing import TYPE_CHECKING
 
 import yaml
 
-from evo_agents.hub import judge, run_prompts, runs
-from evo_agents.hub.credentials import normalize_origin
-from evo_agents.worker import gitops, run_kinds
+from evo_agents.hub.credentials.core import normalize_origin
+from evo_agents.hub.curator import judge
+from evo_agents.hub.runs import core as runs
+from evo_agents.hub.runs import prompts as run_prompts
+from evo_agents.infra.text import shorten
+from evo_agents.worker import gitops
 from evo_agents.worker.checkouts import default_branch_of
 from evo_agents.worker.hubapi import HubProblem
 from evo_agents.worker.runner import access, origin, push, venv, verify
-from evo_agents.worker.runner.common import Parked, RunFailed, cut, log, push_cause
+from evo_agents.worker.runner import traits as run_kinds
+from evo_agents.worker.runner.common import Parked, RunFailed, log, push_cause
 from evo_agents.worker.runner.conversation import KEEP_GOING_PROMPT, Conversation
 from evo_agents.worker.runner.directory import RunDirectory
 from evo_agents.worker.runner.kind import RunKind
@@ -145,7 +149,7 @@ class PlanRun(RunKind):
         run.check()
         diffstat = await self.push_repos()
         if left:  # pushed first, so what the agent did is on origin for the run that goes on
-            said = f"; its summary: {cut(run.summary, SUMMARY_IN_ERROR)}" if run.summary else ""
+            said = f"; its summary: {shorten(run.summary, SUMMARY_IN_ERROR)}" if run.summary else ""
             raise RunFailed(
                 f"the agent ended its turns with step(s) {', '.join(left)} of the plan to do and no decision open, "
                 f"{self.conversation.keep_turns} times in a row after it was sent back to the plan{said}",
@@ -469,7 +473,15 @@ class PlanRun(RunKind):
     async def note_push(self, name: str, workspace: gitops.Workspace, pushed: gitops.Pushed) -> None:
         """Say in the run's log what the push of ``name`` did, and tell the owner of a push to a default branch."""
         run = self.run
-        if pushed.onto is not None:
+        if pushed.onto is not None and pushed.head == pushed.onto and not pushed.changed:
+            run.note(
+                f"{workspace.branch} of {name} on origin had moved on to {pushed.onto[:12]}, which has the run's "
+                "changes already.",
+                repo=name,
+                onto=pushed.onto,
+                replayed_from=pushed.replayed_from,
+            )
+        elif pushed.onto is not None:
             was = (pushed.replayed_from or "?")[:12]
             run.note(
                 f"{workspace.branch} of {name} on origin had moved on to {pushed.onto[:12]}: the run's commits "
@@ -477,6 +489,13 @@ class PlanRun(RunKind):
                 repo=name,
                 onto=pushed.onto,
                 replayed_from=pushed.replayed_from,
+            )
+        if pushed.merged:
+            run.note(
+                f"The replay onto {workspace.branch} of {name} kept the lines of both sides in Markdown files that "
+                f"conflicted: {', '.join(pushed.merged)}.",
+                repo=name,
+                merged=list(pushed.merged),
             )
         if pushed.changed:
             run.note(

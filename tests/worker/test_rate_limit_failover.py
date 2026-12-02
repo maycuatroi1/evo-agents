@@ -25,7 +25,7 @@ import pytest
 
 pytest.importorskip("aiohttp", reason="the daemon needs the worker extra, evo-ak[worker]")
 
-from evo_agents.hub.credentials import Lease
+from evo_agents.hub.credentials.core import Lease
 from evo_agents.worker import health
 from evo_agents.worker.adapter import AgentEvent
 from evo_agents.worker.runner.limits import AUTH_FAILOVER_PROMPT, FAILOVER_PROMPT, rate_limit_of

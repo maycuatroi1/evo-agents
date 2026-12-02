@@ -30,8 +30,10 @@ from fastapi.testclient import TestClient
 from sqlalchemy import delete, extract, func, insert, literal, select, table, update
 
 from evo_agents.harness import plan_digest
-from evo_agents.hub import autonomy_card, jobs, runs, runtime_metrics, spend_store
-from evo_agents.hub.config import ConfigError, load_config
+from evo_agents.hub import jobs, runtime_metrics, spend_store
+from evo_agents.hub.autonomy import card as autonomy_card
+from evo_agents.hub.config.core import ConfigError, load_config
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server import update_now
 from evo_agents.hub.server.app import create_app
 from evo_agents.hub.server.runs.service import claim_rules

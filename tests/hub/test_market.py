@@ -90,8 +90,8 @@ class MarketGitHub:
 
 
 def make_app(hub_db, tmp_path, s3, github: MarketGitHub, **changes):
-    from evo_agents.hub.config import HubConfig
-    from evo_agents.hub.plugin_calls import CoreRegistry
+    from evo_agents.hub.config.core import HubConfig
+    from evo_agents.hub.plugin.calls import CoreRegistry
     from evo_agents.hub.server.app import create_app
     from evo_agents.plugins.signing import parse_publishers
 

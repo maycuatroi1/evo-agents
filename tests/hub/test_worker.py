@@ -35,7 +35,7 @@ from sqlalchemy.dialects.postgresql import REGCLASS
 from sqlalchemy.types import UserDefinedType
 
 from evo_agents.hub import jobs, nightly
-from evo_agents.hub.config import HubConfig
+from evo_agents.hub.config.core import HubConfig
 from evo_agents.hub.db import make_engine, open_pool
 from evo_agents.hub.jobs import JobQueue
 from evo_agents.hub.migrate import alembic_config, migrate

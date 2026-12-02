@@ -8,8 +8,8 @@ import pytest
 
 from evo_agents.cli import main
 from evo_agents.hub.kg.eval.plans import changed_files, plan_questions
-from evo_agents.kg import evaluate as ev
 from evo_agents.kg.budget import Budget
+from evo_agents.kg.eval import core as ev
 from evo_agents.kg.sync import sync_project
 from tests.kg import built
 from tests.kg.projects import commit, git, make_project, write

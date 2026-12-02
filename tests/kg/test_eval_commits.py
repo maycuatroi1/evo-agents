@@ -3,8 +3,8 @@ files it changed that the graph holds answer, and the commit's own node never do
 
 import json
 
-from evo_agents.kg import eval_commits
-from evo_agents.kg.evaluate import HOLDOUT, TUNE, parse_questions, split_of
+from evo_agents.kg.eval import commits as eval_commits
+from evo_agents.kg.eval.core import HOLDOUT, TUNE, parse_questions, split_of
 from tests.kg import built
 from tests.kg.projects import commit, make_project, write
 

@@ -25,8 +25,8 @@ if not pg.DSN:
 from fastapi.testclient import TestClient
 from sqlalchemy import update
 
-from evo_agents.hub import model_catalog
-from evo_agents.hub.config import load_config
+from evo_agents.hub.config.core import load_config
+from evo_agents.hub.model import catalog as model_catalog
 from evo_agents.hub.server.app import create_app
 from evo_agents.hub.server.gateway.client.omniroute import (
     GATEWAY_DIGEST,

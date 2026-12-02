@@ -16,12 +16,13 @@ import pytest
 
 from evo_agents.cli import main
 from evo_agents.hub import client as hub_client
-from evo_agents.hub import hooks, plan_writes
+from evo_agents.hub import hooks
 from evo_agents.hub.client import Hub, HubError, Unreachable
 from evo_agents.hub.local import account as local_account
 from evo_agents.hub.local import store as local_store
 from evo_agents.hub.local import sync as local_sync
-from evo_agents.hub.memory import MemorySync
+from evo_agents.hub.memory.core import MemorySync
+from evo_agents.hub.plans import writes as plan_writes
 from tests.hub import live, pg
 from tests.hub.test_digest import signature
 
@@ -458,9 +459,7 @@ def test_the_sweep_leaves_alone_a_session_refused_lately_one_too_old_and_one_who
         fire("user-prompt", payload(own_home, prompt="go"), monkeypatch, capsys)
         fire("stop", payload(own_home), monkeypatch, capsys)
     assert runs.run_of(SESSION)["state"] == "idle"
-    # Without fcntl (Windows) locked() always holds, so no hook holds a file and the sweep sends what 53 left.
-    left_alone = ("51", "52", "53") if local_store.fcntl is not None else ("51", "52")
-    assert not [path for _, path in runs.calls if path.split("/")[0] in left_alone]
+    assert not [path for _, path in runs.calls if path.split("/")[0] in ("51", "52", "53")]
 
 
 # Turns that end with no Stop: the person interrupted, an API error, a session that died, a Stop that never ran

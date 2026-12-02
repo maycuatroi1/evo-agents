@@ -36,7 +36,8 @@ from evo_agents.hub.client import (
     hub_dir,
     login_dirs,
 )
-from evo_agents.hub.runs import QUIET_MINUTES
+from evo_agents.hub.runs.core import QUIET_KINDS as RUN_QUIET_KINDS
+from evo_agents.hub.runs.core import QUIET_MINUTES
 
 STALE_MINUTES = QUIET_MINUTES  # a running run with no event for this long is listed as stale
 SINCE_HOURS = 72  # failed and lost runs that finished this recently are listed, unless run again
@@ -50,7 +51,7 @@ PERSON_STATES = ("review", "waiting", "parked", "failed", "lost")
 LIVE_STATES = ("running", "leased", "verifying")
 LATER_STATES = ("queued", "done", "cancelled")  # read only to see that a failed run's plan or step ran again
 PLAN_KINDS = ("plan", "step")  # the run kinds that do a plan's steps
-CLOSED_STEPS = ("done", "descoped")  # evo_agents.hub.plans.CLOSED_STEP_STATUSES: a step that needs no run any more
+CLOSED_STEPS = ("done", "descoped")  # evo_agents.hub.plans.core.CLOSED_STEP_STATUSES: a step that needs no run any more
 # Notices that ask for an act; every other notice only reports, and is counted.
 ACTION_NOTICES = frozenset(
     {
@@ -72,10 +73,11 @@ ACTION_NOTICES = frozenset(
         "market_install_request",
         "market_license_expiring",
         "editorial_gate",
+        "run_stuck",
+        "plan_idle",
     }
 )
-# Run kinds that are a person's own session or a review of the hub's, never waiting on anyone.
-QUIET_KINDS = frozenset({"local", "history", "probe", "judge", "replay", "evolve"})
+QUIET_KINDS = frozenset(RUN_QUIET_KINDS)  # a person's own session or a review of the hub's, never waiting on anyone
 # What an item is, in the order the person should see them.
 ORDER = ("decision", "review", "credential", "failed", "lost", "waiting", "parked", "stale", "notice", "proposal")
 

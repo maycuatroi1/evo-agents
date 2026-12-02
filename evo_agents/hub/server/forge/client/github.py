@@ -20,7 +20,7 @@ from urllib.parse import quote, urlsplit
 import httpx
 
 from evo_agents import __version__
-from evo_agents.hub.config import LOGIN, HubConfig
+from evo_agents.hub.config.core import LOGIN, HubConfig
 from evo_agents.hub.server.forge.models.github import (
     API_HEADERS,
     CONFIG_ERRORS,

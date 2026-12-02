@@ -65,7 +65,7 @@ class AskHub(FakeHub):
 
 
 def ask_hub(monkeypatch) -> AskHub:
-    from evo_agents.hub.memory import MemorySync
+    from evo_agents.hub.memory.core import MemorySync
 
     hub = AskHub()
     monkeypatch.setattr(hub_client, "_send", hub.send)

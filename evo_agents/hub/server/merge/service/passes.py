@@ -19,7 +19,7 @@ from __future__ import annotations
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import merge_gate
+from evo_agents.hub.merge import gate as merge_gate
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.merge.models.passes import AUDIT_REASON_CHARS, MAX_REASON_CHARS, PERSON, Pass
 from evo_agents.hub.server.merge.repository import gate as queue

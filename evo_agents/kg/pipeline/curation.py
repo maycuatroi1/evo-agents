@@ -14,7 +14,7 @@ decisions, oldest first:
 A merge is a ``same_as`` of bindings: the smallest id stays and the others become its aliases. A link is an edge with
 status ``declared`` and the prop ``decision``. A deprecation marks the node or edge it names with the prop
 ``deprecated`` (its reason and decision) once the graph is assembled (``apply``); the tools leave such parts out
-unless asked (``evo_agents.kg.serve``). Unlike a binding file, a decision whose ids the graph no longer holds is an
+unless asked (``evo_agents.kg.serve.core``). Unlike a binding file, a decision whose ids the graph no longer holds is an
 orphan, never an error: it is skipped and the hub shows it in its queue, so no decision can break a build.
 """
 
@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import yaml
 
-from evo_agents.kg.graph_model import Graph, edge_id
+from evo_agents.kg.graph.model import Graph, edge_id
 from evo_agents.kg.memo import Stage
 from evo_agents.kg.pipeline.binding import BINDING_VERSION, binding_item, resolve
 from evo_agents.kg.pipeline.stages import edge, item_unit

@@ -77,8 +77,7 @@ from evo_agents.hub.chats import DIRECT as DIRECT_KIND
 from evo_agents.hub.chats import MAX_ANSWER_PROMPT_CHARS
 from evo_agents.hub.chats import SETTLE as SETTLE_KIND
 from evo_agents.hub.outputs import CDN_HOSTS, MAX_INTERACTIVE_BYTES
-from evo_agents.hub.run_prompts import OUTPUTS_RULE
-from evo_agents.hub.runs import (
+from evo_agents.hub.runs.core import (
     LONGEST_TIMEOUT_MIN,
     MAX_INBOX_BYTES,
     MAX_MESSAGE_BYTES,
@@ -89,6 +88,7 @@ from evo_agents.hub.runs import (
     clip,
     step_title,
 )
+from evo_agents.hub.runs.prompts import OUTPUTS_RULE
 
 MAX_RUNS_PER_MESSAGE = 3  # agents one message hands work to; the ones after are refused in the thread
 TIMEOUT_MIN = LONGEST_TIMEOUT_MIN  # the agent time of one turn, where a hung agent fails; no time cap stops it before

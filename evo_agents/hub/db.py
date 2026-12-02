@@ -49,7 +49,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, create_async_en
 from sqlalchemy.pool import NullPool
 
 from evo_agents.hub.api import route
-from evo_agents.hub.config import HubConfig
+from evo_agents.hub.config.core import HubConfig
 
 log = logging.getLogger(__name__)
 

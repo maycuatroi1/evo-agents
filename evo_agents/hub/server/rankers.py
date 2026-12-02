@@ -31,9 +31,9 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import plugin_calls
 from evo_agents.hub.access import ProjectRules
-from evo_agents.hub.plugin_calls import CoreContext
+from evo_agents.hub.plugin import calls as plugin_calls
+from evo_agents.hub.plugin.calls import CoreContext
 from evo_agents.hub.redact import redact
 
 log = logging.getLogger(__name__)

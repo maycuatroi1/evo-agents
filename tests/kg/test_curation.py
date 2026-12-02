@@ -13,7 +13,7 @@ pytest.importorskip("sqlalchemy", reason="the hub's source of decisions needs th
 from evo_agents.hub.kg.sources import decisions as kg_decisions
 from evo_agents.hub.kg.sources.plugins import HUB, checked, keep_sources, knowledge_with
 from evo_agents.kg import clusters
-from evo_agents.kg.graph_model import edge_id
+from evo_agents.kg.graph.model import edge_id
 from evo_agents.kg.pipeline.curation import curation_item
 from evo_agents.kg.project import load_project_at
 from evo_agents.kg.sync import sync_project

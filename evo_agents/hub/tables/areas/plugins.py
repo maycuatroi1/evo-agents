@@ -30,12 +30,12 @@ workers.plugins (0039) lists the plugins whose runtimes and environments a worke
 runs.environment (0040) is the environment of a plugin, <plugin>/<name>, that a run's claim picked from the
 environment axis of its agent profile; NULL for a run on the worker's host.
 
-plugin_deliveries (0038) is the outbox of the extension points (``evo_agents.hub.plugin_events``): one event or
+plugin_deliveries (0038) is the outbox of the extension points (``evo_agents.hub.plugin.events``): one event or
 notification for one plugin in one project, its kind, the contribution it goes to, its payload, its state, tries, when
 it is due, the last error, when it was made and delivered, and when the event bus last carried it (0231). 0038 also records the core plugins of the hub's image in
 plugins and plugin_versions: signature kind ``image``, published and installed by nobody.
 
-project_agent_types (0042) holds each agent type of a plugin a project enabled (``evo_agents.hub.task_runs``): the
+project_agent_types (0042) holds each agent type of a plugin a project enabled (``evo_agents.hub.tasks.runs``): the
 plugin, the type's name, the agent profile the hub made for it, the member its runs go under (``run_as``), the cap of
 their cost per day, the least cap of one of its runs (``min_run_usd``, 0260, NULL for the hub's default), who enabled it
 and when, and when it was turned off. runs.agent_type_id names the agent type of a task run, and runs.pulls the draft
@@ -52,7 +52,7 @@ store. A project has them on through its features (``evo_agents.hub.feature_rule
 retired_project_plugins keeps the rows project_plugins held of them, for going back below 0147.
 
 plugin_cron (0204) holds at most one row (id 1): the last minute whose plugin jobs hub.plugin_jobs queued
-(``evo_agents.hub.plugin_jobs.fire``), so a pass that comes late catches up the minutes since, each once.
+(``evo_agents.hub.plugin.jobs.fire``), so a pass that comes late catches up the minutes since, each once.
 
 ``core_plugin_tables`` adds the tables of the core plugins evo-ak ships that own any: srs (0046, ``tables.areas.srs``),
 tasks (0047, ``tables.areas.tasks``) and canvas (0073, ``tables.areas.canvas``), each as one attribute of ``evo_agents.hub.tables.core``

@@ -28,7 +28,7 @@ from typing import Any
 from evo_agents.clikit import Arg, Group, Result, Text, returns_object
 from evo_agents.hub.cli.base import PROJECT, HubCommand, HubContext, ProjectResource, when
 from evo_agents.hub.client import HubError
-from evo_agents.hub.srs_baseline import FIX_STATES, SET_STATES
+from evo_agents.hub.srs.baseline import FIX_STATES, SET_STATES
 
 # The keys of the hub's answer these commands print with --json (the contract, `evo-agents hub contract print`).
 LOOP_KEYS = (

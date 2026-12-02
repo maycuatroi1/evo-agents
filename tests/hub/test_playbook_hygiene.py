@@ -4,7 +4,7 @@ import asyncio
 
 import pytest
 
-from evo_agents.hub import playbook
+from evo_agents.hub.curator import playbook
 from tests.hub import pg
 
 

@@ -3,7 +3,7 @@ the Claude Code hook entry points of the evo-hub plugin, as classes of ``evo_age
 
 The work of each hook lives in its own module, which holds no command: ``evo_agents.hub.hooks`` (SessionStart, Stop,
 SessionEnd), ``evo_agents.hub.spool`` (PostToolUse), ``evo_agents.hub.local.sync`` (the local run's hooks) and
-``evo_agents.hub.guard_hook`` (PreToolUse of Bash). A :class:`Hook` runs that work within its budget, writes its own
+``evo_agents.hub.guard.hook`` (PreToolUse of Bash). A :class:`Hook` runs that work within its budget, writes its own
 answer to Claude Code as it goes (JSON on stdout, one line on stderr) and always exits 0: a hook never fails the
 session. The modules other than ``hooks`` are imported when their hook runs, so the others load none of them.
 """
@@ -204,7 +204,7 @@ class PreToolUse(Hook):
 
     def answer(self, out: TextIO) -> None:
         """PreToolUse of Bash: deny a command that would put a private name in a guarded repo."""
-        from evo_agents.hub import guard_hook
+        from evo_agents.hub.guard import hook as guard_hook
 
         try:
             reason = guard_hook.reason_to_deny(json.loads(sys.stdin.read() or "{}"))

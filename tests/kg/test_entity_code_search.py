@@ -9,8 +9,9 @@ from dataclasses import replace
 import pytest
 
 from evo_agents.cli import main
-from evo_agents.kg import ppr, search
+from evo_agents.kg import search
 from evo_agents.kg import settings as kg_settings
+from evo_agents.kg.rank import ppr
 from evo_agents.kg.visibility import Visibility
 from tests.kg import built
 from tests.kg.test_walk import ALPHA, BETA, QUASAR, ask, entity_project, walk_on

@@ -43,8 +43,8 @@ from dataclasses import dataclass
 
 from evo_agents.clikit import Arg, UsageError
 from evo_agents.hub.author import AUTHOR_RUNTIMES, AUTHOR_TIMEOUT_CHOICES, DEFAULT_TIMEOUT_H, MAX_REQUEST_BYTES
-from evo_agents.hub.plan_writes import checked_plan_id
-from evo_agents.hub.runs import (
+from evo_agents.hub.plans.writes import checked_plan_id
+from evo_agents.hub.runs.core import (
     APPROVALS,
     MAX_MODEL_CHARS,
     MODES,

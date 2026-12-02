@@ -1,5 +1,5 @@
 /**
- * The live view of a run's browser, as `evo_agents/hub/browser_view.py` frames it: one binary websocket message per
+ * The live view of a run's browser, as `evo_agents/hub/browser/view.py` frames it: one binary websocket message per
  * frame, its first byte the frame's type. The viewer sends INPUT (an event of the person) and ACK (a screen frame
  * drawn); it reads SCREEN (a JPEG of the tab watched, after a JSON header), STATE (the mode and the tabs) and LINK
  * (whether the worker's end is there). Its first message is the hello, a text message with the session's CSRF value.

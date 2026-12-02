@@ -4,7 +4,7 @@ feedback and evidence that is no number put before @strategist to judge. It neve
 
 When it runs. Hourly at minute 11, for every project that enables canvas (``hub.plugin_jobs``), and at once for one
 project when a batch of its signals comes: ``evo_agents.hub.signals.push`` queues ``hub.value_check``, which runs the
-plugins' jobs named value_check of that project (``evo_agents.hub.plugin_jobs.run_on_signals``). The hourly pass also
+plugins' jobs named value_check of that project (``evo_agents.hub.plugin.jobs.run_on_signals``). The hourly pass also
 catches what no batch brings: a deadline that passed, items that waited for the type's cap.
 
 Each canvas not archived goes in a transaction of its own, under the row lock every write of the canvas takes, so two
@@ -24,7 +24,7 @@ from collections import Counter
 
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from evo_agents.hub.plugin_calls import CoreContext
+from evo_agents.hub.plugin.calls import CoreContext
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.canvas import VALUE_CHECK_CRON, VALUE_CHECK_JOB
 from evo_agents.hub.server.canvas.models.content import CanvasError

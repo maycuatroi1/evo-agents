@@ -10,8 +10,9 @@ import hashlib
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import blob_gc, branding
-from evo_agents.hub.blobs import BlobStore, BlobStoreUnavailable
+from evo_agents.hub import branding
+from evo_agents.hub.blobs import gc as blob_gc
+from evo_agents.hub.blobs.core import BlobStore, BlobStoreUnavailable
 from evo_agents.hub.server.agents.service.profiles import media_type
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.blob_store.service.store import fetch_bytes, put_bytes

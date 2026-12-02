@@ -58,7 +58,7 @@ async def leaked_commit(cwd: Path, source: str, remote: str, values: Collection[
 
 async def check(cwd: Path, source: str, remote: str) -> None:
     """PushRefused when a commit ``source`` would send to ``remote`` holds the value of one of the run's leases."""
-    from evo_agents.worker import credentials
+    from evo_agents.worker.credentials import core as credentials
     from evo_agents.worker.gitops import PushRefused
 
     values = credentials.held_values()

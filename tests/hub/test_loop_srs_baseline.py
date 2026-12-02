@@ -15,8 +15,8 @@ from evo_agents.hub.cli import loop as loop_cli
 from evo_agents.hub.client import HubError
 from evo_agents.hub.contract import commands
 from evo_agents.hub.kg.serve import graph as kg_graph
-from evo_agents.hub.srs_backlog import DELIVERED, UNDELIVERED, UNKNOWN, UseCase
-from evo_agents.hub.srs_baseline import CODE_COMMENT, COMMIT, PLAN_COMPLETED, STEP_DONE, Evidence, fixes, propose
+from evo_agents.hub.srs.backlog import DELIVERED, UNDELIVERED, UNKNOWN, UseCase
+from evo_agents.hub.srs.baseline import CODE_COMMENT, COMMIT, PLAN_COMPLETED, STEP_DONE, Evidence, fixes, propose
 from tests.hub import pg
 
 PLAN = Evidence(PLAN_COMPLETED, "plan:coding-activity", "Coding activity")

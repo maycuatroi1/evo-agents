@@ -26,8 +26,8 @@ WORKER_ON_WINDOWS = (
 
 def _verify_issues(plan: dict) -> list:
     """A warning for each step not done whose verify cannot be one shell command line, as the hub refuses a new one
-    (``evo_agents.hub.plans.unrunnable_verify``); a warning, since a plan the hub holds keeps an older one."""
-    from evo_agents.hub.plans import VERIFY_RULE, unrunnable_verify
+    (``evo_agents.hub.plans.core.unrunnable_verify``); a warning, since a plan the hub holds keeps an older one."""
+    from evo_agents.hub.plans.core import VERIFY_RULE, unrunnable_verify
     from evo_agents.schema import Issue
 
     return [
@@ -285,7 +285,7 @@ def _utf8_streams() -> None:
 def _run_lease_env(run_id: int, environ: Mapping[str, str]) -> Mapping[str, str] | None:
     """What run N's socket adds to its agent's environment (``evo-agents worker env --run N``), for the Claude Code
     calls of the knowledge graph, which imports no worker (``evo_agents.kg.claude_code.use_lease_env``)."""
-    from evo_agents.worker import credential_commands
+    from evo_agents.worker.credentials import commands as credential_commands
 
     return credential_commands.lease_env(run_id, environ=environ)
 

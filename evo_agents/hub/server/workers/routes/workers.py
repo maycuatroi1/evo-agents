@@ -34,7 +34,7 @@ them, and their GitHub tokens are revoked once the revocation commits (``credent
 (``lock_worker_of_token``, then ``end_worker``).
 
 POST /v1/workers/{id}/dispatch-from {"value": "any" | "web"} sets who may hand the worker its runs (``dispatch_from``,
-``evo_agents.hub.credentials.DISPATCH_FROM``): with ``web`` it claims only runs dispatched from a web session, and a
+``evo_agents.hub.credentials.core.DISPATCH_FROM``): with ``web`` it claims only runs dispatched from a web session, and a
 dispatch pinned to it with a token gets 403 (``runs``). Only its owner sets it, signed in on the web: a machine token
 gets 403 whoever holds it, so a token that leaked cannot open the worker again, a hub admin who does not own the
 worker gets 403, and anyone else 404. Setting the value it has changes nothing and is not audited.

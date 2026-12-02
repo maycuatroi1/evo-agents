@@ -25,7 +25,7 @@ if not pg.DSN:
 
 from sqlalchemy import insert, select
 
-from evo_agents.hub import plugin_jobs
+from evo_agents.hub.plugin import jobs as plugin_jobs
 from evo_agents.hub.server import app  # noqa: F401 (the server's modules import in its order)
 from evo_agents.hub.server.canvas import WEEKDAYS, routes, schedule
 from evo_agents.hub.server.canvas.models.content import CanvasError

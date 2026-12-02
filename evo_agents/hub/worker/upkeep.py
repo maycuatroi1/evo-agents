@@ -12,7 +12,7 @@ from procrastinate import JobContext
 from sqlalchemy import delete, func
 
 from evo_agents.hub import jobs
-from evo_agents.hub.blobs import STALE_AFTER, BlobStore
+from evo_agents.hub.blobs.core import STALE_AFTER, BlobStore
 from evo_agents.hub.tables import core as tables
 from evo_agents.hub.worker.job import Job, hub, hub_engine
 
@@ -129,7 +129,7 @@ class PruneTranscripts(Job):
     cron = "53 4 * * *"
 
     async def run(self, context: JobContext, timestamp: int | None = None) -> dict:
-        from evo_agents.hub.transcript_prune import prune_transcripts as prune
+        from evo_agents.hub.sessions.prune import prune_transcripts as prune
 
         found = hub(context)
         return await prune(hub_engine(context), found.blobs, found.config.transcript_days)

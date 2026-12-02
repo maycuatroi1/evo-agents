@@ -31,7 +31,7 @@ from pathlib import Path, PurePosixPath
 from typing import Protocol
 
 from evo_agents.hub import attachments
-from evo_agents.hub.runs import RESULT_DIR
+from evo_agents.hub.runs.core import RESULT_DIR
 
 INBOX_DIR = f"{RESULT_DIR}/inbox"  # under the agent's directory; .evo-run/ is never committed
 MAX_NAME_BYTES = 120  # of UTF-8, the suffix of a duplicate and the extension included

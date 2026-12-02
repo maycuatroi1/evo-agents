@@ -29,7 +29,7 @@ from evo_agents.hub.kg.protocol import (
     without_names,
 )
 from evo_agents.kg.project import load_project_at
-from evo_agents.kg.serve import Session
+from evo_agents.kg.serve.core import Session
 from evo_agents.kg.sync import sync_project
 from evo_agents.schema.policy import Label, Policy
 from tests.hub import pg

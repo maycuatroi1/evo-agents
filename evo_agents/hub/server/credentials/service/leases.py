@@ -31,7 +31,7 @@ repo's last check): a repo whose check does not pass, or cannot be made now, get
 
 A release run gets its runtime's login alone of its owner's secrets (``credentials.RELEASE_ENV_VARS``), no git secret,
 and for its repo on GitHub a token of the workers' App without workflows (``credentials.github_workflows``), which its
-worker hands the daemon's git alone (``evo_agents.worker.credentials.RunCredentials.guarded``).
+worker hands the daemon's git alone (``evo_agents.worker.credentials.core.RunCredentials.guarded``).
 
 A command run (``evo_agents.hub.command_runs``) gets what any run of its owner over its repo gets, K7 of its principal
 narrowing it as any run's, less every model account: no env secret of MODEL_ENV_VARS, no account of a pool and no KG
@@ -50,7 +50,7 @@ cooling or past its end, the run waits in the queue (``account_choice`` says why
 the dispatcher's as above. An account's lease is named ``@<handle>:<name>`` (``credentials.agent_lease_name``), and it
 is opened with the agent's own associated data (``sealing.agent_secret_aad``).
 
-The answer is {leases, missing, repos}: each lease as ``evo_agents.hub.credentials.Lease.to_json`` writes it, value
+The answer is {leases, missing, repos}: each lease as ``evo_agents.hub.credentials.core.Lease.to_json`` writes it, value
 included; each repo of the run with its origin, its path and the project that registered them, which a worker without a
 checkout of it clones from; and for each of the run's repos whose origin nothing covers, the repo, its origin and why:
 no origin registered, no
@@ -97,7 +97,7 @@ from datetime import datetime
 
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub.credentials import (
+from evo_agents.hub.credentials.core import (
     GITHUB_HOST,
     Lease,
     github_permissions,

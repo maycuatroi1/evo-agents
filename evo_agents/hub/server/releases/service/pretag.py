@@ -35,7 +35,8 @@ from datetime import UTC, datetime, timedelta
 
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from evo_agents.hub import release_ci, releases
+from evo_agents.hub.releases import ci as release_ci
+from evo_agents.hub.releases import core as releases
 from evo_agents.hub.server.forge.client.github_app import GitHubApp
 from evo_agents.hub.server.forge.models.github import GitHubRefused, GitHubUnavailable
 from evo_agents.hub.server.releases.models.actions import NoActions

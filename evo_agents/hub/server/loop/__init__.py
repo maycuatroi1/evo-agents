@@ -23,7 +23,7 @@ into work items with ancestors and a key, and moves them on.
   part of the morning brief, and its brief of its own for a project whose Curator sends none.
 
 The Loop's rows are tables loop_states, loop_items and loop_item_events (``evo_agents.hub.tables.areas.loop``); its keys are
-the section ``loop`` of the autonomy policy (``evo_agents.hub.autonomy``). This package imports no core plugin: it
+the section ``loop`` of the autonomy policy (``evo_agents.hub.autonomy.core``). This package imports no core plugin: it
 reads claims, use cases and tasks through the hub's tables. Nothing is imported here, so the policy's writes may
 import ``state`` alone.
 """

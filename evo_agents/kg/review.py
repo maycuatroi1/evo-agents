@@ -13,7 +13,7 @@ over a build that has clusters (``evo_agents.kg.clusters``), with no model.
   several files with that path;
 - ``bulk_noise``: images, generated files and plan steps whose name repeats across plans, BULK or more of a kind in
   one place;
-- ``conflicting_claim``: two ``extracted`` edges (``evo_agents.kg.entities``) with one subject and one relation and
+- ``conflicting_claim``: two ``extracted`` edges (``evo_agents.kg.entities.core``) with one subject and one relation and
   two objects, stated by two different documents, each with conf CLAIM_CONF or more. The item is about the pair: its
   evidence is the subject, both objects and one source document of each edge, all required, and ``detail.claims``
   holds both edges. The relations the entity step adds itself (CLAIM_SKIP: ``mentions``, ``refers_to``,
@@ -64,7 +64,7 @@ from collections import Counter, defaultdict
 from collections.abc import Callable
 
 from evo_agents.kg.clusters import IMAGE_SUFFIXES, STRUCTURAL
-from evo_agents.kg.graph_model import Clusters, Graph
+from evo_agents.kg.graph.model import Clusters, Graph
 from evo_agents.kg.pipeline.link import DATED_DIR
 from evo_agents.kg.protocol import sha256
 
@@ -114,7 +114,7 @@ ARCHIVE = re.compile(r"(^|/)(archive|archived|attic|deprecated|legacy|old|obsole
 PARENT_DOCS = ("readme", "index", "instructions", "skill", "agents")  # a directory's document names, as stems
 DOC_LEVELS = 2  # an unmentioned document looks this many directories up for its parent document
 FIX_REL = "mentions"  # what a fix links an item to its target by
-CLAIM_STATUS = "extracted"  # the status of what a model stated (``evo_agents.kg.entities.STATUS``)
+CLAIM_STATUS = "extracted"  # the status of what a model stated (``evo_agents.kg.entities.core.STATUS``)
 CLAIM_CONF = 0.6  # the least conf of an edge of a conflicting claim: the conf the entity step gives a relation
 # relations of the entity step that state no claim; relates_to, a lightrag relation, has no predicate, so two objects
 # of one subject are two links, not two answers

@@ -14,7 +14,8 @@ from typing import cast
 from fastapi import HTTPException, Request
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import features, plugin_calls
+from evo_agents.hub import features
+from evo_agents.hub.plugin import calls as plugin_calls
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.chats.models.access import ChatAccess
 from evo_agents.hub.server.chats.models.messages import ChatMessageIn

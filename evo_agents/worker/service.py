@@ -615,7 +615,7 @@ def manager(platform: str | None = None, run=None, sleep=None, agent: str | None
 
 def doctor_warnings(spec: Spec) -> list[str]:
     """The warning lines of ``evo-agents worker doctor`` on this machine, with the PATH of ``spec``."""
-    from evo_agents.worker import doctor
+    from evo_agents.worker.doctor import core as doctor
 
     return doctor.warnings(doctor.examine(doctor.Machine.here(path=spec.path)))
 

@@ -1,11 +1,11 @@
 """``evo-agents kg eval``: hit@5, Recall@k, MRR and tokens per hit of kg_search, kg_context and grep on a question
-set, the graph read on the hub (``evo_agents.kg.evaluate``, docs/kg-eval.md)."""
+set, the graph read on the hub (``evo_agents.kg.eval.core``, docs/kg-eval.md)."""
 
 from __future__ import annotations
 
 from evo_agents.clikit import Arg, Result, Text
-from evo_agents.kg import evaluate as ev
 from evo_agents.kg.cli.base import WITH_PROJECT, Failed, KgCommand, KgContext, bounded, repo_overrides, shown
+from evo_agents.kg.eval import core as ev
 
 
 class KgEval(KgCommand):

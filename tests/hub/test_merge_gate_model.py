@@ -1,5 +1,5 @@
-"""The rules of the merge queue's gate before merge (``evo_agents.hub.merge_gate``, plan gitlab-merge-queue, criterion
-a4), and who judges (``evo_agents.hub.judges``): pure functions, no database. The repos and projects are fictional."""
+"""The rules of the merge queue's gate before merge (``evo_agents.hub.merge.gate``, plan gitlab-merge-queue, criterion
+a4), and who judges (``evo_agents.hub.curator.judges``): pure functions, no database. The repos and projects are fictional."""
 
 import json
 from datetime import UTC, datetime, timedelta
@@ -7,7 +7,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from evo_agents.hub import diff_signs, findings, judge, judges, merge_gate
+from evo_agents.hub import diff_signs, findings
+from evo_agents.hub.curator import judge, judges
+from evo_agents.hub.merge import gate as merge_gate
 from evo_agents.hub.server.forge.models.gitlab import FileDiff, LabelEvent
 
 HEAD = "a" * 40

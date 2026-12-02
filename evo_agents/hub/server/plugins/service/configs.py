@@ -34,7 +34,7 @@ from dataclasses import replace
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub.plugin_calls import enabled_plugins
+from evo_agents.hub.plugin.calls import enabled_plugins
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.credentials.models.sealing import Sealed, Sealer
 from evo_agents.hub.server.plugins.models.configs import (

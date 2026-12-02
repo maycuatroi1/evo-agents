@@ -35,7 +35,7 @@ import pytest
 
 pytest.importorskip("aiohttp", reason="the daemon needs the worker extra, evo-ak[worker]")
 
-from evo_agents.hub import browser_archive
+from evo_agents.hub.browser import archive as browser_archive
 from evo_agents.worker.browser import install, profiles
 from evo_agents.worker.browser import session as browser_session
 from evo_agents.worker.home import WorkerHome

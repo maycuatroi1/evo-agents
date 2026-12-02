@@ -10,8 +10,9 @@ from functools import cache
 
 from sqlalchemy import and_, exists, func, literal, or_, select
 
-from evo_agents.hub import org, profiles, runs
+from evo_agents.hub import org, profiles
 from evo_agents.hub.access import ROLES
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.runs.models import available
 from evo_agents.hub.server.security import holds
 from evo_agents.hub.server.workers.repository import placement as worker_placement

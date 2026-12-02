@@ -14,8 +14,8 @@ from __future__ import annotations
 import json
 
 from evo_agents.hub import intakes, problems
-from evo_agents.hub.memory_files import FRONTMATTER, frontmatter
-from evo_agents.kg.serve import CAP_CHARS
+from evo_agents.hub.memory.files import FRONTMATTER, frontmatter
+from evo_agents.kg.serve.core import CAP_CHARS
 
 # Characters of the text of digest_show and run_events, under the envelope's cut: the Curator's review reads them
 # whole, without kg_more, and the spool hook leaves the tools of evo-hub whole.
@@ -62,7 +62,7 @@ def fit_digest(body: dict, budget: int) -> tuple[dict, dict[str, int]]:
     """``body`` with the last items of its longest lists left out until ``digest_json`` of it fits in ``budget``
     characters, and how many items each list lost. A kept item keeps its index, which session:ID:FIELD:INDEX
     evidence names; the lists put the most called tools, the most repeated commands and errors and the earliest
-    user_turns first (``evo_agents.hub.digest``), so their last items go."""
+    user_turns first (``evo_agents.hub.sessions.digest``), so their last items go."""
     kept = dict(body)
     while (excess := len(digest_json(kept)) - budget) > 0:
         sizes = sorted(

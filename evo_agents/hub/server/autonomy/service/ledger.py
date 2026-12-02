@@ -3,7 +3,7 @@ writes the audit row ``autonomy.decided`` naming the run, its principal, its age
 whatever the result: the gates of K5, K6, K9 to K11 (``gates``), K7 at a lease (``lease``), K8 and K12 at the
 routes (``guards``) and the acts the worker's hook reports (``autonomy.routes.worker``). A decision the
 gate makes again unchanged, as it does while it waits for an answer, is written once. The worker writes the hook's own
-decisions as run events, with the same fields (``evo_agents.worker.autonomy_hook``).
+decisions as run events, with the same fields (``evo_agents.worker.guards.autonomy``).
 """
 
 from __future__ import annotations

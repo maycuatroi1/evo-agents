@@ -460,6 +460,8 @@ runs = Table(
     Column("event_seq", Integer, nullable=False, server_default="0"),
     Column("events_acked", Integer, nullable=False, server_default="0"),
     when("cancel_requested_at"),
+    Column("cancel_reason", Text),  # why the run was cancelled (0280)
+    Column("cancelled_by", Text),  # who: a login, or reaper (0280)
     when("takeover_requested_at"),
     when("handback_requested_at"),
     stamp("queued_at"),
@@ -625,7 +627,7 @@ run_tool_stats = Table(
     PrimaryKeyConstraint("run_id", "tool_name", name="run_tool_stats_pkey"),
 )
 
-# What each run spent, by agent session and model, from its usage reports (evo_agents.hub.run_spend, 0210)
+# What each run spent, by agent session and model, from its usage reports (evo_agents.hub.runs.spend, 0210)
 
 run_spend = Table(
     "run_spend",

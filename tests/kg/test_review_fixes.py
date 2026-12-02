@@ -10,13 +10,15 @@ import sys
 import pytest
 import yaml
 
-from evo_agents.kg import entities, memo, serve, strategy
+from evo_agents.kg import memo, strategy
 from evo_agents.kg.build import verify_rows
 from evo_agents.kg.corpus import Corpus
-from evo_agents.kg.graph_model import Graph, edge_id, label_columns
+from evo_agents.kg.entities import core as entities
+from evo_agents.kg.graph.model import Graph, edge_id, label_columns
 from evo_agents.kg.memo import Memo
 from evo_agents.kg.project import load_project_at
-from evo_agents.kg.snapshot import Snapshot
+from evo_agents.kg.serve import core as serve
+from evo_agents.kg.snapshot.core import Snapshot
 from evo_agents.kg.sync import sync_project
 from evo_agents.schema.policy import Label
 from tests.kg.built import build, rows_of, view_of

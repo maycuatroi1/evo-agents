@@ -47,11 +47,11 @@ from pathlib import Path
 
 import yaml
 
-from evo_agents.hub import runs
 from evo_agents.hub.client import Hub, HubError
 from evo_agents.hub.kg.client.push import worker_routes
 from evo_agents.hub.kg.client.sync import HubSync, UnreadRuns
 from evo_agents.hub.redact import redact
+from evo_agents.hub.runs import core as runs
 from evo_agents.infra.files import JsonFile
 from evo_agents.infra.git import NO_PROMPT, Git, GitError, GitFailed, GitTimeout, GitUnavailable
 from evo_agents.kg.project import Project, ProjectError, load_project_at

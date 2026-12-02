@@ -15,7 +15,7 @@ pytest.importorskip("sqlalchemy", reason="the api's snapshots need the hub-serve
 from evo_agents.hub.kg.serve import snapshots as kg_snapshots  # noqa: E402
 from evo_agents.hub.kg.serve.snapshots import Held, SnapshotCoordinator  # noqa: E402
 from evo_agents.kg import pacing  # noqa: E402
-from evo_agents.kg.snapshot import Snapshot  # noqa: E402
+from evo_agents.kg.snapshot.core import Snapshot  # noqa: E402
 
 GB = 1 << 30
 

@@ -17,7 +17,6 @@ from datetime import UTC, datetime, time
 
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import task_status
 from evo_agents.hub.server.tasks import PRIORITIES
 from evo_agents.hub.server.tasks.models.files import ERROR, WARNING, Plan, Planned, Problem, TasksFile, TasksFileTask
 from evo_agents.hub.server.tasks.models.values import SLOTS, SprintInput, TaskInput, TasksError, Writer
@@ -25,6 +24,7 @@ from evo_agents.hub.server.tasks.repository import history, sprints
 from evo_agents.hub.server.tasks.repository import tasks as task_rows
 from evo_agents.hub.server.tasks.service import links, writes
 from evo_agents.hub.tables.areas.tasks import MAX_EXTERNAL_KEY_CHARS
+from evo_agents.hub.tasks import status as task_status
 
 
 def _repeated(names: list[str]) -> list[str]:

@@ -15,7 +15,7 @@ from evo_agents.hub.server.kg.service import settings
 from evo_agents.hub.server.kg.service.web import require_reader
 from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.security import holds
-from evo_agents.kg.graph_scope import DEFAULT_GRAPH
+from evo_agents.kg.graph.scope import DEFAULT_GRAPH
 
 
 async def may_change(conn: AsyncConnection, user, access) -> None:

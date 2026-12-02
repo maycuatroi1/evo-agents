@@ -42,7 +42,7 @@ from __future__ import annotations
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub import signals
-from evo_agents.hub.runs import ACTIVE_STATES
+from evo_agents.hub.runs.core import ACTIVE_STATES
 from evo_agents.hub.server.notifications.service.notifier import NOTIFIER
 from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.security import holds
@@ -51,8 +51,8 @@ from evo_agents.hub.server.srs.repository.store import DocumentRow, Settings, Ve
 from evo_agents.hub.server.srs.service import findings, use_case_reviews
 from evo_agents.hub.server.srs.service.use_case_reviews import CaseState, case_name
 
-REVIEW = "srs_review"  # evo_agents.hub.runs.NOTICE_KINDS: a version waits for its reviewers
-REVIEWED = "srs_reviewed"  # evo_agents.hub.runs.NOTICE_KINDS: a review reached the version's author
+REVIEW = "srs_review"  # evo_agents.hub.runs.core.NOTICE_KINDS: a version waits for its reviewers
+REVIEWED = "srs_reviewed"  # evo_agents.hub.runs.core.NOTICE_KINDS: a review reached the version's author
 READY, CHANGES, APPROVED = "ready", "changes_requested", "approved"  # the ``event`` of a notice's details
 IN_REVIEW = "in_review"
 LISTED_CASES = 10  # the use cases a notice's body names; the review page lists them all

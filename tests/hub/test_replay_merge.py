@@ -24,8 +24,9 @@ import psycopg
 from fastapi.testclient import TestClient
 from sqlalchemy import func, insert, select
 
-from evo_agents.hub import replay, skills
-from evo_agents.hub.blobs import blob_key
+from evo_agents.hub import skills
+from evo_agents.hub.blobs.core import blob_key
+from evo_agents.hub.curator import replay
 from evo_agents.hub.server.app import create_app
 from evo_agents.hub.server.changes.service.job import advance
 from evo_agents.hub.tables import core as tables

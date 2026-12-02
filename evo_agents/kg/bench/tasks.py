@@ -32,7 +32,7 @@ from evo_agents.kg.bench.datasets import (
     data_dir,
 )
 from evo_agents.kg.bench.locbench_repos import LOCBENCH_REPOS
-from evo_agents.kg.evaluate import Question
+from evo_agents.kg.eval.core import Question
 
 TUNE, HOLDOUT, TEST = "tune", "holdout", "test"
 PARTS = (TUNE, HOLDOUT, TEST)

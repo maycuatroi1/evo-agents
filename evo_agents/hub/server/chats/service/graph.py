@@ -37,7 +37,7 @@ from datetime import UTC
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub import chat_runs as rules
-from evo_agents.hub.plugin_calls import effective_grant, enabled_in
+from evo_agents.hub.plugin.calls import effective_grant, enabled_in
 from evo_agents.hub.server.chats.models.access import LabelProject
 from evo_agents.hub.server.chats.repository.access import projects_named
 from evo_agents.hub.server.chats.repository.graph import messages_of

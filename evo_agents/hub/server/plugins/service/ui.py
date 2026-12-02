@@ -10,8 +10,8 @@ from importlib import resources
 
 from fastapi import HTTPException
 
-from evo_agents.hub.blobs import BlobStore
-from evo_agents.hub.plugin_calls import core_registry
+from evo_agents.hub.blobs.core import BlobStore
+from evo_agents.hub.plugin.calls import core_registry
 from evo_agents.hub.server.plugins.models.pages import PAGES_DIR
 from evo_agents.hub.server.plugins.models.store import IMAGE
 from evo_agents.hub.server.plugins.models.ui import (

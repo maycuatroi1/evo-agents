@@ -1,4 +1,4 @@
-"""Alembic environment of every core plugin's chain of migrations (``evo_agents.hub.plugin_schema``).
+"""Alembic environment of every core plugin's chain of migrations (``evo_agents.hub.plugin.schema``).
 
 Run only through ``evo_agents.hub.migrate``, which passes a connection inside a transaction and holding the
 migration lock, the plugin's chain (``chain``) and its metadata (``metadata``): the revisions are the plugin's, in
@@ -10,7 +10,7 @@ plugin's metadata holds as stubs, are not the plugin's to migrate.
 from alembic import context
 
 from evo_agents.hub.migrate import limit_revision
-from evo_agents.hub.plugin_schema import own_names
+from evo_agents.hub.plugin.schema import own_names
 
 config = context.config
 connection = config.attributes.get("connection")

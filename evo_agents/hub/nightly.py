@@ -23,7 +23,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from evo_agents import __version__
-from evo_agents.hub.runs import NIGHTLY_REPO_URL, NIGHTLY_TAG
+from evo_agents.hub.runs.core import NIGHTLY_REPO_URL, NIGHTLY_TAG
 from evo_agents.hub.tables import core as tables
 
 log = logging.getLogger(__name__)

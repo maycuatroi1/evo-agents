@@ -13,7 +13,7 @@ and the project's hidden checks (``evo_agents.worker.run.JudgeRun``).
   that left the session keeps. On Linux /proc gives a process's session and environment; elsewhere ``ps -E`` shows
   the environment of a process this user may read. [Inference] A process that both leaves the session and clears its
   environment, or on macOS one of a binary the system protects, escapes the marker; the judge's verdict does not
-  depend on it (``evo_agents.hub.judge.verdict_from_message``).
+  depend on it (``evo_agents.hub.curator.judge.verdict_from_message``).
 
 Standard library only.
 """
@@ -29,6 +29,8 @@ import signal
 import subprocess
 from collections.abc import Iterable, Mapping
 from pathlib import Path
+
+from evo_agents.infra.process import ProcessGroup
 
 SHELL = "/bin/sh"
 MARKER_VARIABLE = "EVO_UNTRUSTED_MARK"  # a random value per command: each process of it inherits it
@@ -142,8 +144,7 @@ def leftovers(session: int, marker: str) -> set[int]:
 
 def _kill_leftovers(session: int, marker: str) -> int:
     killed = 0
-    with contextlib.suppress(ProcessLookupError, PermissionError):
-        os.killpg(session, signal.SIGKILL)
+    ProcessGroup(session).signal(signal.SIGKILL)
     for _ in range(SWEEP_ROUNDS):
         found = leftovers(session, marker)
         if not found:

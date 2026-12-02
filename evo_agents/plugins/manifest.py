@@ -42,7 +42,7 @@ an agent profile attaches; ``evo_agents.plugins.agent_packs`` reads it and ``bun
 
 An agent type (``agent_types``) is the template of an agent profile with the packs, the environment, the jobs, the
 events and the pages it uses, each of them a contribution of the plugin itself, named once; no two types of a plugin
-share a handle (``evo_agents.hub.task_runs``).
+share a handle (``evo_agents.hub.tasks.runs``).
 
 The schema file is read where the package installs it, next to the harness schemas, without importing
 ``evo_agents.harness``. Standard library only, besides ``evo_agents.schema``.

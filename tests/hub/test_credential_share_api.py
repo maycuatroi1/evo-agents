@@ -12,7 +12,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from evo_agents.hub.credential_shares import TERMS_WARNING, credential_class, needs_terms_ack, terms_refusal
+from evo_agents.hub.credentials.shares import TERMS_WARNING, credential_class, needs_terms_ack, terms_refusal
 from tests.hub import pg
 
 needs_pg = pytest.mark.skipif(not pg.DSN, reason=pg.SKIP_REASON)

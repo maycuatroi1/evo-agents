@@ -4,20 +4,20 @@ A reader is a clearance (level, location) and an audience, the principals it is 
 element shows when its label (level, location, integrity and, from the build's rows, audience) is at most the
 clearance and its audience within the reader's (``Visibility.label``). A node a decision deprecated
 (``evo_agents.kg.pipeline.curation``) shows only when a call asks for it, and a call that names a graph sees only the
-nodes and edges of its sources (``evo_agents.kg.graph_scope``). When the highest label of the build is within the
+nodes and edges of its sources (``evo_agents.kg.graph.scope``). When the highest label of the build is within the
 clearance and its audiences within the reader's, every element is visible (``sees_all``) and no label is compared.
 
-The kg_* tools of a session (``evo_agents.kg.serve``), the hub's web reads of a graph (``evo_agents.hub.kg.serve.web``) and
-the searches of a snapshot (``evo_agents.kg.snapshot_search``) all read through one: the session makes the one of a
+The kg_* tools of a session (``evo_agents.kg.serve.core``), the hub's web reads of a graph (``evo_agents.hub.kg.serve.web``) and
+the searches of a snapshot (``evo_agents.kg.snapshot.search``) all read through one: the session makes the one of a
 call (``Visibility.asking``) and the one it reads a store with (``Visibility.reading``).
 
 The rule itself is written here once, on an element's policy (``Visibility.policy``): its label, or for an element with
 guards (``evo_agents.kg.assembly``) the labels of its guards, any of which lets a reader in. ``sees`` says whether a
 reader's audience is within the policy's, ``under`` whether, besides, it is at most a ceiling (level, location), and
 ``pick`` which guard a reader reads an element with: the first it sees within the ceiling, else the first it sees.
-``reads`` is both for a grant, which None reads nothing with. The snapshot's masks (``evo_agents.kg.snapshot_masks``),
-its views (``evo_agents.kg.snapshot``), ``graph_model.read_as``, a branch's operations (``evo_agents.kg.branch_ops``)
-and the reads of a hub run (``evo_agents.kg.labelled``, ``evo_agents.kg.entity_map_reads``) call them. A label whose
+``reads`` is both for a grant, which None reads nothing with. The snapshot's masks (``evo_agents.kg.snapshot.masks``),
+its views (``evo_agents.kg.snapshot.core``), ``graph_model.read_as``, a branch's operations (``evo_agents.kg.branch_ops``)
+and the reads of a hub run (``evo_agents.kg.labelled``, ``evo_agents.kg.entities.reads``) call them. A label whose
 level or location is unknown (a NULL column) is above every ceiling: it fails closed, as an unreadable guard does
 (``graph_model.stored_guards``).
 """
@@ -26,7 +26,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace
 
-from evo_agents.kg.graph_scope import GraphScope
+from evo_agents.kg.graph.scope import GraphScope
 from evo_agents.schema.policy import audience_below
 
 NO_AUDIENCE: frozenset[str] = frozenset()

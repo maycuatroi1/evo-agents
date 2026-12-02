@@ -1,6 +1,6 @@
 """The retrieval question sets of a project's knowledge graph, versioned on the hub (kg_eval_sets, migration 0179).
 
-A set is what ``evo-agents kg eval`` reads (``evo_agents.kg.evaluate``, docs/kg-eval.md): a question a JSON object,
+A set is what ``evo-agents kg eval`` reads (``evo_agents.kg.eval.core``, docs/kg-eval.md): a question a JSON object,
 each in the ``tune`` or the ``holdout`` part by the hash of its id. The hub keeps it so that every machine and the
 hub's own evaluation of its graph (``evo_agents.hub.server.kg.routes.health``) ask the same questions.
 
@@ -29,7 +29,7 @@ from evo_agents.hub.server.kg.service.eval_sets import holdout_questions as hold
 from evo_agents.hub.server.kg.service.eval_sets import latest_set as latest_set
 from evo_agents.hub.server.plans import models as plan_models
 from evo_agents.hub.server.security import CurrentUser
-from evo_agents.kg.evaluate import ALL_TYPES
+from evo_agents.kg.eval.core import ALL_TYPES
 
 router = APIRouter(
     prefix="/v1/kg",

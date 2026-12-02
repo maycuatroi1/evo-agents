@@ -13,7 +13,7 @@ from evo_agents.hub import goals
 from evo_agents.hub import opportunities as opportunity_model
 from evo_agents.hub import problems as problem_model
 from evo_agents.hub.server.base.models import LOGIN_NAME, StrictModel
-from evo_agents.hub.srs_backlog import BACKLOG_METRIC
+from evo_agents.hub.srs.backlog import BACKLOG_METRIC
 from evo_agents.hub.tables.areas.canvas import SLUG
 from evo_agents.hub.tables.areas.signals import KEY_NAME, MAX_KEY_NAME_CHARS
 from evo_agents.hub.tables.areas.srs import MAX_ITEM_TITLE_CHARS

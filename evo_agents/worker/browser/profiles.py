@@ -40,7 +40,7 @@ from typing import TYPE_CHECKING
 
 import aiohttp
 
-from evo_agents.hub import browser_archive
+from evo_agents.hub.browser import archive as browser_archive
 from evo_agents.worker.browser import chromium
 from evo_agents.worker.hubapi import HubProblem
 from evo_agents.worker.runner.common import RunFailed, log

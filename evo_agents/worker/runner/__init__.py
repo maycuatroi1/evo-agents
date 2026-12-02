@@ -16,6 +16,9 @@
 - ``common``: the exceptions that end a run or one of its steps, and the small helpers every part uses.
 - ``transitions``: the decisions of a run that need no I/O (how it ends, what it reports, which branch it works on,
   when the watchdog stops it), each a pure function a test calls without a daemon or a hub.
+- ``traits``: what each kind of run may do (``Kind``), read by name by the daemon and by the commands of a run's
+  agent; ``host``: what a run sees of the daemon that holds it (``RunHost``); ``decisions``: the decisions a run's
+  agent asks its owner, and their note in the run's file of decisions.
 
 This package imports nothing on its own, so a part that needs only the core package (``transitions``) loads
 without the worker extra.

@@ -21,8 +21,9 @@ from sqlalchemy import func, insert, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import access, runs, task_status
-from evo_agents.hub.plugin_calls import enabled_in
+from evo_agents.hub import access
+from evo_agents.hub.plugin.calls import enabled_in
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.loop import texts
 from evo_agents.hub.server.loop.admit import TYPE_REFUSED, Handed
 from evo_agents.hub.server.loop.model import CLOSED_GROUPS, ItemView
@@ -31,6 +32,7 @@ from evo_agents.hub.server.loop.view import status_groups
 from evo_agents.hub.server.plugins.service.configs import stored_stacks
 from evo_agents.hub.tables import core as tables
 from evo_agents.hub.tables.areas.tasks import MAX_TITLE_CHARS
+from evo_agents.hub.tasks import status as task_status
 from evo_agents.plugins import config as plugin_config
 
 TASKS = "tasks"  # the core plugin whose tasks an act becomes

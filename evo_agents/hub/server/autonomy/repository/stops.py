@@ -5,7 +5,7 @@ from __future__ import annotations
 from sqlalchemy import func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import runs
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.tables import core as tables
 
 
@@ -54,10 +54,12 @@ async def count_open_leases(conn: AsyncConnection, run_ids: list[int]) -> int:
     return (await conn.execute(query)).scalar_one()
 
 
-async def ask_cancel(conn: AsyncConnection, run_id: int) -> None:
-    """Ask the run to stop: its worker stops it at its next heartbeat."""
+async def ask_cancel(conn: AsyncConnection, run_id: int, *, reason: str, by: str) -> None:
+    """Ask the run to stop: its worker stops it at its next heartbeat. The run keeps ``reason`` and ``by``."""
     r = tables.runs
-    await conn.execute(update(r).values(cancel_requested_at=func.now()).where(r.c.id == run_id))
+    await conn.execute(
+        update(r).values(cancel_requested_at=func.now(), cancel_reason=reason, cancelled_by=by).where(r.c.id == run_id)
+    )
 
 
 async def logins(conn: AsyncConnection, people: set[int]) -> list[str]:

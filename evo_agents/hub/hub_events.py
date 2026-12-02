@@ -1,7 +1,7 @@
 """The hub's own events of a project, which the Loop reads by cursor (plan living-lean-canvas, criterion a6; plan
 loop-engine, criterion a3, adds an approved version of an SRS document and a change of a task's status to the same
 table), and on which the wait of a plan run wakes (``evo_agents.hub.server.runs.routes.run_waits``); a step's status of a plan,
-set or changed, joined them so a run can wait on another plan's step (``evo_agents.hub.plan_step_status``), and a
+set or changed, joined them so a run can wait on another plan's step (``evo_agents.hub.server.plans.service.step_status``), and a
 run of a GitHub Actions workflow that completed or had a job fail, which the hub reads for the waits that name it
 (``evo_agents.hub.server.workflow_waits``), so a run can wait on the CI of a tag or a deploy; and a moment of a
 GitHub pull request a wait names (its checks finished, it conflicts, it was merged or closed), which the same module
@@ -46,11 +46,13 @@ BASELINE = "canvas.baseline"  # a baseline of a canvas, approved
 SIGNALS = "signal.posted"  # a batch of a project's signals the hub took (``evo_agents.hub.signals``)
 SRS_APPROVED = "srs.version.approved"  # a version of an SRS document, approved (core plugin srs)
 SRS_USE_CASE_APPROVED = "srs.use_case.approved"  # one use case of a version in review, approved (core plugin srs)
-TASK_STATUS = "tasks.status"  # a task's status, set or changed (``evo_agents.hub.task_status``)
-PLAN_STEP = "plan.step"  # a step's status of a plan, set or changed (``evo_agents.hub.plan_step_status``)
+TASK_STATUS = "tasks.status"  # a task's status, set or changed (``evo_agents.hub.tasks.status``)
+PLAN_STEP = (
+    "plan.step"  # a step's status of a plan, set or changed (``evo_agents.hub.server.plans.service.step_status``)
+)
 WORKFLOW_RUN = "github.workflow_run"  # a run of a GitHub Actions workflow a wait names, completed or with a job failed
 PULL_REQUEST = "github.pull_request"  # a pull request a wait names: ci_finished, conflicted, merged or closed
-# The operations events (plan hub-steward, criterion a1; ``evo_agents.hub.ops_events``): no plugin takes them, and
+# The operations events (plan hub-steward, criterion a1; ``evo_agents.hub.server.ops.repository.events``): no plugin takes them, and
 # they queue no tick of the Loop, which has no rule for them.
 RUN_ENDED = "run.ended"  # a run of the project failed or was lost
 RUN_PARKED = "run.parked"  # a run of the project was parked for want of an answer
@@ -60,6 +62,7 @@ WORKER_HEALTH = "worker.health"  # the health of a worker that serves the projec
 PLAN_STALLED = "plan.stalled"  # a plan a system ran has a ready step and nothing that works on it (``ops_stalls``)
 RUN_QUEUED_LONG = "run.queued_long"  # a chat run waited for a slot longer than ops.plan_stall_minutes
 MENTION_REFUSED = "mention.refused"  # a mention or an ask was refused for want of a node that can take its run
+RUN_STUCK = "run.stuck"  # a run no worker can take, or one waiting with no open decision (``runs.service.stuck``)
 OPS = (
     RUN_ENDED,
     RUN_PARKED,
@@ -69,6 +72,7 @@ OPS = (
     PLAN_STALLED,
     RUN_QUEUED_LONG,
     MENTION_REFUSED,
+    RUN_STUCK,
 )
 KINDS = (
     CLAIM,
@@ -145,6 +149,7 @@ __all__ = [
     "RUN_ENDED",
     "RUN_PARKED",
     "RUN_QUEUED_LONG",
+    "RUN_STUCK",
     "WORKER_HEALTH",
     "PLAN_STEP",
     "PULL_REQUEST",

@@ -1,4 +1,4 @@
-"""What the hub finds for a credential request (``evo_agents.hub.credential_requests``) before it asks anyone: the run's
+"""What the hub finds for a credential request (``evo_agents.hub.credentials.requests``) before it asks anyone: the run's
 owner may hold the credential already (plan hub-attention-runtime, criterion a2; ``docs/credentials.md``, "A run that
 asks for a credential").
 
@@ -27,8 +27,9 @@ import logging
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import credential_requests, runs
-from evo_agents.hub.autonomy_levels import Choice
+from evo_agents.hub.autonomy.levels import Choice
+from evo_agents.hub.credentials import requests as credential_requests
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.autonomy.service import lease as lease_autonomy
 from evo_agents.hub.server.autonomy.service import ledger as autonomy_ledger

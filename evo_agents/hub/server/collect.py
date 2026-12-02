@@ -1,5 +1,5 @@
 """The night's figures of a project and its review run: the job ``curator.collect`` and what ``fire_schedules`` asks
-of it. ``evo_agents.hub.review`` holds the model (lenses, causes, the prompt), ``evo_agents.hub.server.curator`` the
+of it. ``evo_agents.hub.curator.review`` holds the model (lenses, causes, the prompt), ``evo_agents.hub.server.curator`` the
 night shift whose schedule queues the run, and ``evo_agents.hub.server.proposals`` what the run writes.
 
 ``collect`` is the job ``curator.collect``, every minute: it first measures the knowledge graph of each project with a
@@ -15,7 +15,7 @@ The figures are counted without any model, over the REVIEW_DAYS (the charter's `
 are counted, from what the hub holds and the schedule's owner may read: per tool, the calls and failures of the runs
 that ended (run_tool_stats) and of the sessions; per Bash program, those of the sessions, with their failures of a
 wrong call (usage_errors) and of the environment (env_errors) as the sessions' digests tell them
-(``evo_agents.hub.friction``); per skill (``skills``), its loads in the sessions' digests (typed with /name among them)
+(``evo_agents.hub.sessions.friction``); per skill (``skills``), its loads in the sessions' digests (typed with /name among them)
 and in runs, the friction in those sessions from each load to the person's next turn (Bash commands, failures by kind,
 interrupts, corrections) next to the baseline of every digest that counts skills, and what came of the runs that loaded
 it (done, the steps they reported done after the worker ran their verify again, failed and lost by cause); the failures
@@ -38,7 +38,7 @@ canvases of a project that enables the plugin canvas. The sessions are their fac
 each session's whose transcripts or digest the owner may read, a digest the job hub.analyze_facets has not read yet as
 its facet would be, and a local run's only when its member is the schedule's owner. The night's figures add ``weekly``,
 the weekly series of every facet the owner may read, over the whole history, ``facets``, how far the facets of the
-project are (``evo_agents.hub.facet_job.coverage``, and under ``llm`` those of the model), and ``clusters``, the groups
+project are (``evo_agents.hub.sessions.facets.job.coverage``, and under ``llm`` those of the model), and ``clusters``, the groups
 of the facets of the model of 3 sessions or more, counted again (``evo_agents.hub.server.history``). Each entry names
 evidence a finding can cite as it is
 (``session:ID:FIELD:INDEX``, ``run:ID:SEQ``). Learned skills waiting for review and the open items of reports live in
@@ -72,15 +72,16 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import curator, facet_job, review, runs
-from evo_agents.hub.friction import SKILL_FIELDS
+from evo_agents.hub.curator import core as curator
+from evo_agents.hub.curator import review
 from evo_agents.hub.kg.build import entity_relay as kg_entity_relay
 from evo_agents.hub.kg.runs import entity_map as kg_entity_map_run
 from evo_agents.hub.kg.runs import entity_map_db as kg_entity_map_db
 from evo_agents.hub.kg.runs import init_db as kg_init_db
 from evo_agents.hub.kg.runs import optimize as optimize_model
 from evo_agents.hub.kg.store import labels as kg_labels
-from evo_agents.hub.plugin_calls import enabled_in
+from evo_agents.hub.plugin.calls import enabled_in
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server import audit, facet_figures, product_figures, runtime_figures
 from evo_agents.hub.server.curator.service import review_trigger
 from evo_agents.hub.server.curator.service import threads as curator_threads
@@ -101,6 +102,8 @@ from evo_agents.hub.server.runs.service.kg_duties import keeper_of
 from evo_agents.hub.server.runs.service.state import notify_queued, write_event
 from evo_agents.hub.server.runs.service.views import visible_plans
 from evo_agents.hub.server.systems.service import curation as system_curation
+from evo_agents.hub.sessions.facets import job as facet_job
+from evo_agents.hub.sessions.friction import SKILL_FIELDS
 from evo_agents.hub.tables import core as tables
 from evo_agents.hub.tables.areas.kg import OPTIMIZE_ACTIVE
 

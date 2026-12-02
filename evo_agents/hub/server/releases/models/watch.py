@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from evo_agents.hub import release_ci
+from evo_agents.hub.releases import ci as release_ci
 from evo_agents.hub.server.releases.models.actions import WorkflowRun
 
 

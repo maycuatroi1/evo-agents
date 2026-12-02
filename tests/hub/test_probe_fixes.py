@@ -11,7 +11,8 @@ from datetime import date, timedelta
 
 import pytest
 
-from evo_agents.hub import probes, review, tiers
+from evo_agents.hub import tiers
+from evo_agents.hub.curator import probes, review
 from tests.hub import pg
 
 if not pg.DSN:

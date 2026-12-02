@@ -23,7 +23,7 @@ from datetime import UTC, datetime, timedelta
 from pydantic import SecretStr
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from evo_agents.hub import claude_oauth
+from evo_agents.hub.claude import oauth as claude_oauth
 from evo_agents.hub.server.accounts.models.oauth import OAUTH_ENV_VAR, OAuthTokens
 from evo_agents.hub.server.accounts.repository import refresh as repository
 from evo_agents.hub.server.accounts.repository.oauth import open_tokens, seal_tokens, store_tokens

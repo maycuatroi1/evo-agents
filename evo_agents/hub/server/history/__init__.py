@@ -1,8 +1,8 @@
 """The history of a project for the Curator. The night's history run on the hub (``service.runs``): queueing it,
 its claim, the batches its worker reads and what it reports, the clusters of the facets, and reading them.
-``evo_agents.hub.history`` holds the model and ``evo_agents.hub.excerpts`` what the model reads of a transcript.
+``evo_agents.hub.curator.history`` holds the model and ``evo_agents.hub.sessions.excerpts`` what the model reads of a transcript.
 
-The items are the facets of session_facets (``evo_agents.hub.facet_job``) of a session whose own transcript the hub
+The items are the facets of session_facets (``evo_agents.hub.sessions.facets.job``) of a session whose own transcript the hub
 holds, and of a run that ended (not a local run, whose session's transcript is the item, and not a history run), that
 the schedule's owner may read: a session by its label through the project's hub sink, a run when it is of a plan the
 owner may read or a review run. An item waits while it has no facet of the model of LLM_VERSION written from its
@@ -42,13 +42,13 @@ Reviewer reads in two tiers, the numbers first and the words where they point, t
 and what a member reads with ``evo-agents hub curator history``.
 
 GET /v1/projects/{p}/curator/history/sessions lists the sessions and runs of the project's facets
-(``evo_agents.hub.facet_job``), the latest first, filtered by time (``since``, ``until``: UTC days), member, runtime,
+(``evo_agents.hub.sessions.facets.job``), the latest first, filtered by time (``since``, ``until``: UTC days), member, runtime,
 kind, outcome (what the cheap model wrote of a session or a run, ``history.OUTCOMES``, or a run's state) and cluster
 (the key of a cluster of the history run, the groups the model joined to it counted in it), each with
 the numbers of its facet (``facets.summary``) and what the model wrote of it. It examines at most SCAN_ROWS facets.
 
 GET .../curator/history/search finds the words of a query (``websearch_to_tsquery`` of the configuration ``simple``:
-words, "a phrase", -excluded) in the rows of history_lines (``evo_agents.hub.history_index``) and in the messages of the
+words, "a phrase", -excluded) in the rows of history_lines (``evo_agents.hub.sessions.index``) and in the messages of the
 group chats the caller is in, best first (``ts_rank``), each with a few words around the match (``ts_headline``) and the
 evidence that names it: ``transcript:ID[:FILE]:LINE`` or ``run:ID:SEQ``. Each source answers at most SCAN_HITS hits
 before they are merged.

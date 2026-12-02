@@ -36,7 +36,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub.db import one_of
-from evo_agents.hub.memory_files import SHARED_TYPES
+from evo_agents.hub.memory.files import SHARED_TYPES
 from evo_agents.hub.server.memories.models import (
     BATCH,
     BOTH,

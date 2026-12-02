@@ -1,4 +1,4 @@
-"""Training the learned order of kg_search's first results (``evo_agents.kg.rank``, model M1) from labels:
+"""Training the learned order of kg_search's first results (``evo_agents.kg.rank.core``, model M1) from labels:
 `kg rank train`.
 
 A label is a question, the graph it is asked of, the files that answer it and, when known, their lines. Four kinds,
@@ -37,7 +37,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from evo_agents.infra.git import Git
-from evo_agents.kg import asked, locate, rank
+from evo_agents.kg import asked
 from evo_agents.kg.bench import graphs
 from evo_agents.kg.bench.tasks import TUNE, Task, load_tasks, repo_split
 from evo_agents.kg.commit_labels import (  # noqa: F401 (the filters are shared with kg eval-questions)
@@ -48,8 +48,10 @@ from evo_agents.kg.commit_labels import (  # noqa: F401 (the filters are shared 
     PR_REF,
     commit_label,
 )
-from evo_agents.kg.evaluate import TUNE as EVAL_TUNE
-from evo_agents.kg.evaluate import load_questions, split_of
+from evo_agents.kg.eval.core import TUNE as EVAL_TUNE
+from evo_agents.kg.eval.core import load_questions, split_of
+from evo_agents.kg.rank import core as rank
+from evo_agents.kg.rank import locate
 
 TUNED_SETS = ("swe-explore", "contextbench", "mulocbench")  # the sets with a tune part (LocBench has none)
 SEARCH_LIMITS = {"swe-explore": 5}  # kg_search's limit in the bench, which sets how many text matches it reads
@@ -314,7 +316,7 @@ def grade(path: str | None, first: int | None, last: int | None, label: Label, a
 def group_of(store, label: Label, params=locate.DEFAULT, length=None) -> Group | None:
     """The rows of ``label`` asked of ``store`` the way kg_search asks it with the model on; None when the search
     finds nothing. ``length`` (path -> lines) gives a whole file's lines."""
-    from evo_agents.kg.evaluate import node_file, node_span
+    from evo_agents.kg.eval.core import node_file, node_span
 
     limit = label.limit
     scored = store.search_scored(label.query, limit=max(limit * 4, 30), deprecated=False)
@@ -373,7 +375,7 @@ def collect(cache: Path, labels: list[Label], out: Path, *, progress=None) -> Co
                 continue
             length = None
             if kind == "bench":
-                from evo_agents.kg.evaluate import length_reader
+                from evo_agents.kg.eval.core import length_reader
 
                 bench_task = group[0].task
                 assert bench_task is not None  # a bench graph's labels carry their task

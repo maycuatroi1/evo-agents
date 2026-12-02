@@ -1,4 +1,4 @@
-"""Whether the hub's graph of a project is searched by meaning too (``evo_agents.kg.semantic``): the project's row of
+"""Whether the hub's graph of a project is searched by meaning too (``evo_agents.kg.rank.semantic``): the project's row of
 kg_semantic, off without one. ``read`` gives the build its settings; ``write`` is how the KG optimize loop turns the
 search by meaning on, to ``on`` only when the holdout of its eval set says it helps (plan kg-retrieval-quality, a12):
 hit@5 at least five points above the search by words, tokens per answer file not up, p95 under a second.
@@ -18,9 +18,10 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents import sqlite_legacy
 from evo_agents.hub.tables import core as tables
-from evo_agents.kg import graph_rows, semantic
+from evo_agents.kg.graph import rows as graph_rows
 from evo_agents.kg.packed import Packed
-from evo_agents.kg.snapshot import StoreRows
+from evo_agents.kg.rank import semantic
+from evo_agents.kg.snapshot.core import StoreRows
 
 DEFAULT_NEW_MODE = "index"  # a project registered now: vectors written, search by words until the holdout says on
 
@@ -56,7 +57,7 @@ EMBED_BUDGET_SECONDS = 300.0  # a build embeds for 5 minutes at most, so it free
 def index(
     rows: StoreRows, settings: semantic.Settings, cache: semantic.Cache | None
 ) -> tuple[StoreRows, semantic.Indexed]:
-    """``rows`` with the vectors ``settings`` asks for (``evo_agents.kg.graph_rows.RowsVectors``), and what was indexed;
+    """``rows`` with the vectors ``settings`` asks for (``evo_agents.kg.graph.rows.RowsVectors``), and what was indexed;
     embedded only when ``cache`` (a HubCache; None: every one) lacks them, for at most
     EMBED_BUDGET_SECONDS (the model is downloaded first, here, never by a search). A model this call loaded is dropped
     after: kept in a worker's process, it stayed on top of the next build's peak (some 1.2 GB for bge-m3), which a kg

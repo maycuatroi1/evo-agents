@@ -19,7 +19,8 @@ if not pg.DSN:
 
 from sqlalchemy import func, update
 
-from evo_agents.hub import hub_events, plugin_calls
+from evo_agents.hub import hub_events
+from evo_agents.hub.plugin import calls as plugin_calls
 from evo_agents.hub.server.loop.dispatch import hand_out
 from evo_agents.hub.server.loop.model import PLUGIN_KINDS
 from evo_agents.hub.server.loop.tick import tick

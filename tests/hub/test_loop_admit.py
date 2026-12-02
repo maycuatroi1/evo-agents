@@ -14,7 +14,7 @@ import pytest
 
 pytest.importorskip("sqlalchemy")
 
-from evo_agents.hub.autonomy import effective, problems
+from evo_agents.hub.autonomy.core import effective, problems
 from evo_agents.hub.server.loop.admit import Capacity, LoopWorker, open_repos, refusal
 from evo_agents.hub.server.loop.caps import run_budget, timeout_s
 from evo_agents.hub.server.loop.model import ItemView

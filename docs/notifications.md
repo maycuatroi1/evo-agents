@@ -8,7 +8,7 @@ added to the channel registry, with routes of its own and no change to the outbo
 phones (Push to devices, below) came with plan hub-mobile-phase-0, in the hub's own code rather than a plugin: each
 notification has a tier for its member, and only the interrupt tier is pushed, outside the member's quiet hours.
 
-`evo_agents/hub/runs.py` holds the lists below (decision categories, states and limits, notice kinds, delivery
+`evo_agents/hub/runs/core.py` holds the lists below (decision categories, states and limits, notice kinds, delivery
 states), with the standard library only, so the api and the worker daemon share them. Plan runs, decisions and
 notifications are new in 0.4.0: schema 0010 holds their tables, and the routes, the daemon's commands and the web's
 Inbox come in the same release.
@@ -291,7 +291,7 @@ contains each `--contains` pair (JSONB containment), written after the wait was 
 
 `plan.step` is a step's status of a plan set or changed on the hub, whatever wrote it: `evo-agents hub plan step`, the
 MCP tool `plan_step`, `evo-agents worker step`, a PUT that imports or edits the plan, or a complete that marks the steps
-left done (`mark_steps_done`; `evo_agents.hub.plan_step_status`). Its payload names the plan (`plan`, and `plan_id` as
+left done (`mark_steps_done`; `evo_agents.hub.server.plans.service.step_status`). Its payload names the plan (`plan`, and `plan_id` as
 plugins read it), the step as `--step` names it (`step`: its id, else its order, else its position), the new status
 (`status`, and `to`), the one before (`from`, null for a step new in the revision) and the plan's `revision`. A run that
 needs another plan's step done waits on it, and wakes as soon as the step is done rather than when a timer runs out:
@@ -369,11 +369,13 @@ A notice needs no answer (`NOTICE_KINDS`):
 | `autonomy` | a class in notify acted for a run (the hub's gate, or the worker's hook through `POST /v1/worker/runs/{id}/autonomy-acts`), to the run's principal and to the person they report to when they are an intern; and a stop of autonomy S4 cancelled the member's runs, or was lifted (`docs/autonomy.md`) | the class, the act, the run and its agent; a stop's scope, reason and the runs it cancelled; never a credential |
 | `worker_doctor` | the doctor report of a worker shared with units of the org chart has a high finding and the one before had none (`docs/workers.md`, Shared workers), to the worker's owner; the worker takes no run of those units' members until a report has none | the worker, the codes of the high findings, and a link to the worker's page; never a credential |
 | `machine_stopped` | a machine of the member's workers stopped taking runs: `no_runs_disk`, offline for more than 15 minutes, or held back for want of memory for 10 minutes, once a stop of the machine, sent by `hub.machine_notices` (`docs/workers.md`, When a machine stops taking runs) | the machine's key and hostname, the state, the workers on it, its last heartbeat, and the free disk and reserve or the memory free for a run; a link to the machine's page; the web writes the words from `details` |
+| `run_stuck` | a run of the member's that is stuck: queued for 2 hours while no worker can take it (`no_worker`), or waiting or parked for 24 hours with no open decision (`no_decision`), once a run, sent by the reaper's pass (`runs.service.stuck`); a run of `local`, `history`, `probe`, `judge`, `replay` or `evolve` sends none, and one queued 7 days that no worker can take is cancelled with the reason `no_worker`. With ops on it writes `run.stuck` too | the reason, the run's state and kind; a link to the run |
+| `plan_idle` | an active plan the member wrote last that has a ready step, no plan run, step run or trace ever, and no revision for `ops.plan_idle_hours` (24), in a project with ops off, once a revision; with ops on the plan writes `plan.stalled` instead | the plan id, its revision and its ready steps; a link to the plan |
 | `today` | the summary push of Today (Today and its summary push, below): a member with a push device, away from the hub for 8 hours, at their `digest_at` in their time zone, once a local day, when something changed since they last looked | the sentence of Today, which counts things and names none; no project; read when it is stored and delivered to the member's push devices alone, so the Inbox keeps a record and no channel repeats it |
 
 A worker sends only the first four (`runs.WORKER_NOTICE_KINDS`); the hub alone sends `curator_brief`,
 `curator_paused`, `release`, `merge_paused`, `loop_paused`, `goal_review`, `loop_brief`, `plugin_notice`, `author_waiting`, `pm_daily`,
-`pm_escalation`, `chat_mention`, `chat_added`, `run_outputs`, `worker_doctor`, `machine_stopped` and `today`, and the `merge_default_branch` of its merge queue. A
+`pm_escalation`, `chat_mention`, `chat_added`, `run_outputs`, `worker_doctor`, `machine_stopped`, `run_stuck`, `plan_idle` and `today`, and the `merge_default_branch` of its merge queue. A
 release run that fails sends no
 `run_failed` and opens no triage thread of its own: its cycle stops and asks the owner instead. A chat's notice is
 kept in the project of one of its agents, a restricted one first, so a member who loses the grant on it stops getting

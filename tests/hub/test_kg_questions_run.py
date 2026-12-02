@@ -10,7 +10,7 @@ import pytest
 
 pytest.importorskip("sqlalchemy")
 
-from evo_agents.hub import review as review_model
+from evo_agents.hub.curator import review as review_model
 from evo_agents.hub.kg.runs import questions as model
 from tests.hub import pg
 from tests.hub.test_kg_eval_bootstrap import kg_env, project_of  # noqa: F401 (kg_env is a fixture)

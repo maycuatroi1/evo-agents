@@ -1,4 +1,4 @@
-"""The playbook of the Curator on the hub (``evo_agents.hub.playbook`` holds the model): its entries in
+"""The playbook of the Curator on the hub (``evo_agents.hub.curator.playbook`` holds the model): its entries in
 curator_playbook, and every delta in curator_playbook_deltas, never changed or deleted. ``service`` says what the
 routes do and how the playbook is kept.
 

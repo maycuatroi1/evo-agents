@@ -12,7 +12,7 @@ from evo_agents.hub.cli.run.events import RAW_CHARS, clip, clock
 from evo_agents.hub.cli.run.options import kind_text
 from evo_agents.hub.cli.run.spend import spend_lines
 from evo_agents.hub.client import origin
-from evo_agents.hub.runs import STEADY_GAP_SECONDS, STEADY_SECONDS, TERMINAL_STATES
+from evo_agents.hub.runs.core import STEADY_GAP_SECONDS, STEADY_SECONDS, TERMINAL_STATES
 
 
 def step_text(run: dict) -> str:
@@ -146,6 +146,10 @@ def _moves(run: dict) -> list[tuple[str, str]]:
     asked = [f"{name} at {when(value)} UTC" for name, value in asks if value]
     if asked:
         lines.append(("asked", ", ".join(asked)))
+    if run.get("cancel_reason") or run.get("cancelled_by"):
+        lines.append(
+            ("cancelled", f"by {run.get('cancelled_by') or 'unknown'}: {run.get('cancel_reason') or 'no reason'}")
+        )
     if run["parent_run_id"]:
         lines.append(("retries", f"run #{run['parent_run_id']}"))
     if run.get("steady_wait") and run["state"] == "queued":

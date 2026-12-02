@@ -8,7 +8,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, model_validator
 
-from evo_agents.hub import author, runs
+from evo_agents.hub import author
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.runs.models.attachment_parts import SentFile
 
 WAITING_TITLE = "Author run #{id} waits for your reply"

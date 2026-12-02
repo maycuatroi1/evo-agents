@@ -10,7 +10,9 @@ from typing import Annotated, Literal
 
 from pydantic import Field, field_validator, model_validator
 
-from evo_agents.hub import curator, evolve, history, playbook, probes, replay, review, runs
+from evo_agents.hub.curator import core as curator
+from evo_agents.hub.curator import evolve, history, playbook, probes, replay, review
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.base.models import StrictModel
 from evo_agents.hub.server.runs.models import ModelName
 
@@ -47,7 +49,7 @@ class ReviewTrigger(StrictModel):
 
 
 class ReviewSettings(StrictModel):
-    """How the night's review run of the Curator looks (``evo_agents.hub.review``)."""
+    """How the night's review run of the Curator looks (``evo_agents.hub.curator.review``)."""
 
     lenses: int = Field(
         review.LENSES_PER_NIGHT, ge=1, le=len(review.LENSES), description="lenses a night looks through, in turn"
@@ -67,7 +69,7 @@ class ReviewSettings(StrictModel):
 
 class ReplaySettings(StrictModel):
     """How the night shift replays the Curator's changes of a skill, an AGENTS.md or a CLAUDE.md on tasks of the
-    project's own history (``evo_agents.hub.replay``)."""
+    project's own history (``evo_agents.hub.curator.replay``)."""
 
     tasks: int = Field(
         replay.DEFAULT_TASKS,
@@ -82,7 +84,7 @@ class ReplaySettings(StrictModel):
 
 class HistorySettings(StrictModel):
     """How the night's history run reads the project's sessions and runs with a cheap model
-    (``evo_agents.hub.history``)."""
+    (``evo_agents.hub.curator.history``)."""
 
     budget_usd: float | None = Field(
         None,
@@ -106,7 +108,7 @@ class ProbeModel(StrictModel):
 
 
 class ProbeSettings(StrictModel):
-    """How the probes of the Curator's changes run (``evo_agents.hub.probes``): how many arms of each probe, on which
+    """How the probes of the Curator's changes run (``evo_agents.hub.curator.probes``): how many arms of each probe, on which
     models, and the most they cost in an ISO week of the charter's time zone."""
 
     k: int = Field(probes.DEFAULT_K, ge=1, le=probes.MAX_K, description="arms of each probe, on each model")
@@ -155,7 +157,7 @@ class EvolveBudget(StrictModel):
 
 
 class EvolveSettings(StrictModel):
-    """Whether and how the Curator evolves a harness or an agent's configuration (``evo_agents.hub.evolve``): the
+    """Whether and how the Curator evolves a harness or an agent's configuration (``evo_agents.hub.curator.evolve``): the
     paths it may rewrite, what one evolution spends, how many light tasks of the select split and probes it measures
     on, and how many review runs show an entry of the playbook never found helpful before it is retired."""
 

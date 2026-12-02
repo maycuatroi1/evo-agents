@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from fastapi import Request
 
-from evo_agents.hub import curator
+from evo_agents.hub.curator import core as curator
 from evo_agents.hub.server.evolve.models import CandidateView, EvolveView
 from evo_agents.hub.server.evolve.service.views import candidates_of, evolution_of, evolutions_of, view_of
 from evo_agents.hub.server.forge.service.protection import need_reader

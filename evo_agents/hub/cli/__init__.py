@@ -89,7 +89,7 @@ class ServerCommand(Command[Context]):
         return Context(args)
 
     def __call__(self, args: argparse.Namespace) -> int:
-        from evo_agents.hub.config import ConfigError, load_log_level
+        from evo_agents.hub.config.core import ConfigError, load_log_level
         from evo_agents.hub.log import configure_logging
 
         configure_logging("INFO")
@@ -122,7 +122,7 @@ def server_command(func):
 
 def config(args: argparse.Namespace, **options):
     """The hub's configuration from ``--dsn`` and ``--data-dir`` and the environment."""
-    from evo_agents.hub.config import load_config
+    from evo_agents.hub.config.core import load_config
 
     return load_config(dsn=args.dsn, data_dir=args.data_dir, **options)
 
@@ -179,7 +179,7 @@ class Worker(ServerCommand):
     )
 
     def run(self, ctx: Context) -> Result:
-        from evo_agents.hub.config import ConfigError
+        from evo_agents.hub.config.core import ConfigError
 
         settings = config(ctx.args)
         missing = settings.blob_store_missing()
@@ -224,7 +224,7 @@ class Deliver(ServerCommand):
     arguments = (DSN, DATA_DIR)
 
     def run(self, ctx: Context) -> Result:
-        from evo_agents.hub.config import ConfigError
+        from evo_agents.hub.config.core import ConfigError
 
         settings = config(ctx.args)
         if settings.broker_url is None:
@@ -262,7 +262,7 @@ class Migrate(ServerCommand):
         )
 
     def run(self, ctx: Context) -> Result:
-        from evo_agents.hub.config import load_dsn
+        from evo_agents.hub.config.core import load_dsn
         from evo_agents.hub.log import redact_dsn
 
         dsn = load_dsn(dsn=ctx.args.dsn)
@@ -326,7 +326,7 @@ class PluginHost(ServerCommand):
 
     def run(self, ctx: Context) -> Result:
         try:
-            from evo_agents.hub.plugin_host_service import load_host_config, run_service
+            from evo_agents.hub.plugin.host_service import load_host_config, run_service
         except ImportError as exc:
             raise MissingExtra(exc) from exc
         try:
@@ -347,14 +347,14 @@ class StorageCommand(ServerCommand):
     @staticmethod
     def env(path: str | None) -> dict[str, str]:
         """The variables a store is read from: those of the environment file at ``path``, else the process's."""
-        from evo_agents.hub.blob_migrate import read_env_file
+        from evo_agents.hub.blobs.migrate import read_env_file
 
         return dict(os.environ) if path is None else read_env_file(Path(path).expanduser())
 
     def stores(self, args: argparse.Namespace, *paths: str | None) -> list:
         """The stores the environment files at ``paths`` describe (None: the process environment)."""
         try:
-            from evo_agents.hub.blob_migrate import store_from_env
+            from evo_agents.hub.blobs.migrate import store_from_env
         except ImportError as exc:
             raise MissingExtra(exc) from exc
         stores = []
@@ -380,7 +380,7 @@ class StorageCheck(StorageCommand):
 
     def run(self, ctx: Context) -> Result:
         (store,) = self.stores(ctx.args, ctx.args.env)
-        from evo_agents.hub.blob_migrate import check, describe
+        from evo_agents.hub.blobs.migrate import check, describe
 
         try:
             print(f"store\t{describe(store)}", file=ctx.out, flush=True)
@@ -414,8 +414,8 @@ class StorageMigrate(StorageCommand):
     def run(self, ctx: Context) -> Result:
         args = ctx.args
         source, target = self.stores(args, args.source, args.target)
-        from evo_agents.hub.blob_migrate import describe, migrate
-        from evo_agents.hub.blobs import BlobStoreUnavailable
+        from evo_agents.hub.blobs.core import BlobStoreUnavailable
+        from evo_agents.hub.blobs.migrate import describe, migrate
 
         try:
             print(f"from\t{describe(source)}\nto\t{describe(target)}", file=ctx.out, flush=True)

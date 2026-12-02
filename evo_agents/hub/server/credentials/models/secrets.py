@@ -10,7 +10,7 @@ from typing import Annotated, Literal
 from fastapi import Path
 from pydantic import AwareDatetime, BaseModel, Field, SecretStr
 
-from evo_agents.hub.credentials import (
+from evo_agents.hub.credentials.core import (
     DEFAULT_GIT_USERNAME,
     MAX_SECRET_BYTES,
     SECRET_ENVIRONMENTS,

@@ -23,7 +23,9 @@ from datetime import timedelta
 from sqlalchemy import and_, exists, func, select
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import autonomy_card, org, runs
+from evo_agents.hub import org
+from evo_agents.hub.autonomy import card as autonomy_card
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.autonomy.service import runs as run_autonomy
 from evo_agents.hub.tables import core as tables
 

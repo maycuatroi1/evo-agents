@@ -22,7 +22,7 @@ import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 
-from evo_agents.hub import runs
+from evo_agents.hub.runs import core as runs
 
 PACKAGE = "evo-ak"
 REPO_URL = runs.NIGHTLY_REPO_URL  # the hub reads where its tag points from the same place

@@ -13,7 +13,7 @@ from __future__ import annotations
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from evo_agents.hub.credentials import dispatch_credential
+from evo_agents.hub.credentials.core import dispatch_credential
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.chats.models.runs import Hand
 from evo_agents.hub.server.chats.models.views import TurnRetry

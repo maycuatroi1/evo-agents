@@ -17,8 +17,8 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from evo_agents.kg import review
-from evo_agents.kg.graph_model import edge_id
-from evo_agents.kg.snapshot import SnapshotView
+from evo_agents.kg.graph.model import edge_id
+from evo_agents.kg.snapshot.core import SnapshotView
 from evo_agents.kg.views import map as kg_map
 from evo_agents.kg.visibility import Visibility
 

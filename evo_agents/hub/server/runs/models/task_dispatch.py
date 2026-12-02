@@ -8,9 +8,9 @@ from typing import Annotated
 
 from pydantic import BaseModel, Field, model_validator
 
-from evo_agents.hub import task_runs
 from evo_agents.hub.server.base.models import StrictModel
 from evo_agents.hub.server.runs.models import OBJECT_NAME
+from evo_agents.hub.tasks import runs as task_runs
 
 RepoName = Annotated[str, Field(min_length=1, max_length=200, pattern=r"^[^\x00-\x1f\x7f]+$")]
 PULL_FIELDS = ("repo", "url", "number")  # what a task's plugin reads of each of its run's pull requests

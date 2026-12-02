@@ -17,17 +17,17 @@ import pytest
 
 pytest.importorskip("sqlalchemy", reason="the hub's graph health needs the hub-server extra, evo-ak[hub-server]")
 
-from evo_agents.hub import ledger, review
+from evo_agents.hub.curator import ledger, review
 from evo_agents.hub.kg.eval import coverage as kg_coverage
 from evo_agents.hub.kg.eval import health as kg_health_eval
 from evo_agents.hub.kg.serve.graph import BuiltGraph
 from evo_agents.hub.kg.serve.snapshots import Held
 from evo_agents.hub.server.kg.routes import health as kg_health
-from evo_agents.kg import graph_rows
 from evo_agents.kg import health as graph_health
+from evo_agents.kg.graph import rows as graph_rows
 from evo_agents.kg.health import is_test_path
 from evo_agents.kg.review import ONTOLOGY_RULES, RULES
-from evo_agents.kg.snapshot import Snapshot
+from evo_agents.kg.snapshot.core import Snapshot
 from evo_agents.schema.policy import Label
 from tests.kg import built
 from tests.kg.hub_graph import hub_session
@@ -563,7 +563,7 @@ def test_a_squashed_steps_answers_come_from_its_pull_request_or_the_paths_of_its
 
 
 def test_the_eval_asks_the_holdout_part_of_the_set_of_its_project_and_scores_each_type():
-    from evo_agents.kg.evaluate import HOLDOUT, Question, QuestionSet, split_of
+    from evo_agents.kg.eval.core import HOLDOUT, Question, QuestionSet, split_of
 
     ids = [f"q{n}" for n in range(40)]
     holdout_ids = [i for i in ids if split_of(i) == HOLDOUT]

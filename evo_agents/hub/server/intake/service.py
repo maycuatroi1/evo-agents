@@ -14,8 +14,8 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents import schema as json_schema
 from evo_agents.harness import load_schema
-from evo_agents.hub import intakes, problems, task_status
-from evo_agents.hub.plugin_calls import enabled_in
+from evo_agents.hub import intakes, problems
+from evo_agents.hub.plugin.calls import enabled_in
 from evo_agents.hub.server import audit
 from evo_agents.hub.server import problem_evidence as evidence
 from evo_agents.hub.server.base.errors import Conflict, NotFound, Unprocessable
@@ -38,6 +38,7 @@ from evo_agents.hub.server.problems import service as project_problems
 from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.security import Principal
 from evo_agents.hub.tables.areas.tasks import MAX_CAUSE_CHARS, MAX_TITLE_CHARS
+from evo_agents.hub.tasks import status as task_status
 from evo_agents.plugins import config as plugin_config
 
 log = logging.getLogger(__name__)

@@ -8,7 +8,7 @@ from fastapi import APIRouter, Request
 
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.base.models import ProjectName
-from evo_agents.hub.server.runs.models import REFUSALS, AccessChange, PriorityChange, Rerun, Run, RunId
+from evo_agents.hub.server.runs.models import REFUSALS, AccessChange, CancelRequest, PriorityChange, Rerun, Run, RunId
 from evo_agents.hub.server.runs.service.controls import approve_run, ask_control, cancel_run, change_access, rerun_run
 from evo_agents.hub.server.runs.service.priority import change_priority
 from evo_agents.hub.server.security import CurrentUser
@@ -17,9 +17,12 @@ router = APIRouter()
 
 
 @router.post("/{project}/runs/{run_id}/cancel", response_model=Run, responses=REFUSALS)
-async def cancel(request: Request, project: ProjectName, run_id: RunId, user: CurrentUser) -> Run:
-    """Cancel a queued run or one in review at once; ask the worker holding a held run to stop it."""
-    return await cancel_run(request.app.state.engine, user, project, run_id)
+async def cancel(
+    request: Request, project: ProjectName, run_id: RunId, user: CurrentUser, body: CancelRequest | None = None
+) -> Run:
+    """Cancel a queued run or one in review at once; ask the worker holding a held run to stop it. ``reason`` and
+    ``superseded_by`` are optional; the run keeps them as cancel_reason, and the login as cancelled_by."""
+    return await cancel_run(request.app.state.engine, user, project, run_id, body)
 
 
 @router.post("/{project}/runs/{run_id}/takeover", response_model=Run, responses=REFUSALS)

@@ -1,4 +1,4 @@
-"""The Curator's probes (``evo_agents.hub.probes`` holds their shape): a probe measures whether a merged change's rule
+"""The Curator's probes (``evo_agents.hub.curator.probes`` holds their shape): a probe measures whether a merged change's rule
 still keeps an agent from the mistake it was born of, by running a task with the rule in place (arm on) and with the
 change's diff taken off (arm off). ``docs/hub.md`` (Probes) is the design.
 

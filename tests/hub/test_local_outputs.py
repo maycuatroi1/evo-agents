@@ -30,7 +30,7 @@ from evo_agents.hub.client import Hub, Unreachable
 from evo_agents.hub.local import outputs as local_outputs
 from evo_agents.hub.local import send as local_send
 from evo_agents.hub.local import sync as local_sync
-from evo_agents.hub.memory import MemorySync
+from evo_agents.hub.memory.core import MemorySync
 from tests.hub import live, pg
 from tests.hub import test_local_sync as base_tests
 from tests.hub.test_local_sync import SECRET, SESSION, TOKEN, URL, FakeHub, fire, payload, session_file

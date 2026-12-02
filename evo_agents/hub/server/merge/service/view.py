@@ -7,7 +7,8 @@ from __future__ import annotations
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import merge_gate, post_merge
+from evo_agents.hub import post_merge
+from evo_agents.hub.merge import gate as merge_gate
 from evo_agents.hub.server.autonomy.service.policies import effective_policy
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.merge.models.view import (

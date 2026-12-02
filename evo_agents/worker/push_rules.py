@@ -1,4 +1,4 @@
-"""What a kind of run may push (``gitops.check_push``), each kind's rule a class of its own (``run_kinds.Kind.pushes``).
+"""What a kind of run may push (``gitops.check_push``), each kind's rule a class of its own (``runner.traits.Kind.pushes``).
 
 - ``PushesNothing``: a review run, a judge run, an author run, a replay run, a history run, a probe run, a question run
   read and push nothing at all.
@@ -86,19 +86,19 @@ def _chat_test():
 
 
 def _task_test():
-    from evo_agents.hub.task_runs import is_task_branch
+    from evo_agents.hub.tasks.runs import is_task_branch
 
     return is_task_branch
 
 
 def _curator_test():
-    from evo_agents.hub.judge import is_curator_branch
+    from evo_agents.hub.curator.judge import is_curator_branch
 
     return is_curator_branch
 
 
 def _release_test():
-    from evo_agents.hub.release_runs import is_release_branch
+    from evo_agents.hub.releases.runs import is_release_branch
 
     return is_release_branch
 

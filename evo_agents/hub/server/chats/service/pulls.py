@@ -24,8 +24,9 @@ from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from evo_agents.hub import chat_runs as rules
-from evo_agents.hub import guard, runs
-from evo_agents.hub.credentials import github_repo
+from evo_agents.hub.credentials.core import github_repo
+from evo_agents.hub.guard import core as guard
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.chats.models.agents import ChatPull, ChatPushed, ChatRepo, ChatRepoIn

@@ -21,9 +21,9 @@ import logging
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
-from evo_agents.hub import runs
 from evo_agents.hub.api import paths, skills
 from evo_agents.hub.client import Hub, HubError
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.skill_sync import Report, SkillSync
 
 log = logging.getLogger(__name__)

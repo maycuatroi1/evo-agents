@@ -21,8 +21,8 @@ import httpx
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec, padding, rsa
 
-from evo_agents.hub.config import ConfigError, HubConfig
-from evo_agents.hub.credentials import GITHUB_CI_READ_PERMISSIONS, GITHUB_PERMISSIONS, GITHUB_READ_PERMISSIONS
+from evo_agents.hub.config.core import ConfigError, HubConfig
+from evo_agents.hub.credentials.core import GITHUB_CI_READ_PERMISSIONS, GITHUB_PERMISSIONS, GITHUB_READ_PERMISSIONS
 from evo_agents.hub.log import JsonFormatter
 from evo_agents.hub.server.forge.client import github_app
 from evo_agents.hub.server.forge.client.github_app import AppTokens, GitHubApp, Installation, Pusher

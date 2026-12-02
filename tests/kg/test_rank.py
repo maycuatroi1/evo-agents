@@ -6,10 +6,11 @@ from pathlib import Path
 
 import pytest
 
-from evo_agents.kg import locate, rank
 from evo_agents.kg.bench import rank_train, rows_file
 from evo_agents.kg.bench.rank_train import Group, Label
-from evo_agents.kg.locate import Cand, Pool
+from evo_agents.kg.rank import core as rank
+from evo_agents.kg.rank import locate
+from evo_agents.kg.rank.locate import Cand, Pool
 from evo_agents.kg.sync import sync_project
 from tests.kg.built import build, rows_of
 from tests.kg.hub_graph import hub_session
@@ -246,7 +247,7 @@ def test_click_labels_weigh_a_click_by_the_inverse_propensity_of_its_rank(tmp_pa
 
 
 def test_plan_labels_keep_the_tune_split_only(tmp_path):
-    from evo_agents.kg.evaluate import split_of
+    from evo_agents.kg.eval.core import split_of
 
     lines = [
         {"id": f"plan#{i}", "question": f"step {i}", "type": "plan-step", "files": ["app:app/a.py"]} for i in range(30)

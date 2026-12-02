@@ -1,6 +1,6 @@
 """The tables of a project's queue of operations events (0240, plan hub-steward), which ``evo_agents.hub.tables.core`` adds
 to its metadata and exposes as its own attributes (``tables.ops_cursors``, ``tables.ops_batches``,
-``tables.ops_items``): queries name them there. ``evo_agents.hub.ops_queue`` describes the model.
+``tables.ops_items``): queries name them there. ``evo_agents.hub.server.ops.repository.batches`` describes the model.
 
 - ops_cursors: one row per project whose queue ever read: the id of the last row of hub_events it read, as loop_states
   holds the Loop's.

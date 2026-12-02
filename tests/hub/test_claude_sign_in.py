@@ -18,7 +18,7 @@ pytest.importorskip("sqlalchemy", reason="the hub tables need the hub-server ext
 
 from fastapi import HTTPException
 
-from evo_agents.hub import claude_oauth
+from evo_agents.hub.claude import oauth as claude_oauth
 from evo_agents.hub.server.credentials.models.sealing import Sealer, new_key
 from evo_agents.hub.server.credentials.routes.claude_sign_in import FLOW_TTL, open_flow, seal_flow
 from tests.hub import pg

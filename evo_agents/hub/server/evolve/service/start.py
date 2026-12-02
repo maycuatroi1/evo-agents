@@ -8,7 +8,8 @@ import logging
 
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import curator, evolve
+from evo_agents.hub.curator import core as curator
+from evo_agents.hub.curator import evolve
 from evo_agents.hub.server.base.auditor import Auditor
 from evo_agents.hub.server.base.errors import Conflict, NotFound, Unprocessable
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork

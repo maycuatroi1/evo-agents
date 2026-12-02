@@ -2,7 +2,7 @@
 its title, what it does, its input schema and the function of the feature's agent module that answers it;
 ``Tools`` holds them by name and gives the manifest's ``mcp_tools`` (``contributions``), each pointing at
 ``<module>:<handler>``. The hub lists a tool on /mcp as ``<feature>__<name>`` and checks its arguments against the
-schema first (``evo_agents.hub.plugin_calls``)."""
+schema first (``evo_agents.hub.plugin.calls``)."""
 
 from __future__ import annotations
 

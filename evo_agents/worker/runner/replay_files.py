@@ -19,7 +19,7 @@ import re
 from collections.abc import Iterable, Mapping
 from pathlib import Path
 
-from evo_agents.hub import replay
+from evo_agents.hub.curator import replay
 from evo_agents.infra.git import NO_PROMPT, Git, GitError, GitFailed, GitUnavailable
 from evo_agents.worker import gitops
 

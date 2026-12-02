@@ -1,5 +1,5 @@
 """MCP on the hub: POST /mcp answers MCP's Streamable HTTP transport with the official SDK (``mcp``), for the stdio
-proxy every runtime starts, ``evo-agents hub mcp`` (``evo_agents.hub.mcp_proxy``).
+proxy every runtime starts, ``evo-agents hub mcp`` (``evo_agents.hub.mcp.proxy``).
 
 The SDK's app (``MCPServer.streamable_http_app``) is mounted at /mcp, stateless and with JSON responses: each POST
 carries one JSON-RPC message and gets its answer as application/json, never an SSE stream, so no session lives in the
@@ -7,7 +7,7 @@ process. The lifespan of a mounted app does not run, so the hub's lifespan enter
 ``McpGate`` (``evo_agents.hub.server.mcp.gate``) takes every request for /mcp before the router does and refuses what
 must not reach the SDK; the SDK then sees the request with the caller in ``request.state``.
 
-The 39 tools are ``evo_agents.hub.mcp_tools.TOOLS``; the tools of the plugins a session's project enabled follow them,
+The 39 tools are ``evo_agents.hub.mcp.tools.TOOLS``; the tools of the plugins a session's project enabled follow them,
 named ``<plugin>__<tool>`` (``evo_agents.hub.server.plugins.service.tools``). The kg_* tools are those of ``kg serve``, names,
 schemas, arguments and results, answered by ``evo_agents.hub.server.kg.tool_result`` as the REST route answers them;
 kg_more continues any cut result of the same user and session project whose audience the caller still holds
@@ -20,7 +20,7 @@ same rules: the read rule of ``evo_agents.hub.access`` through the session's sin
 conflicts and audit rows. Their
 arguments are checked against their schema first, and their text goes through the envelope of ``kg serve``: over
 CAP_CHARS it is cut and kg_more gives the rest. As from ``kg serve``, a tool's answer is its text alone
-(``evo_agents.kg.serve.for_model``), which is what the model reads; its structuredContent comes only when the call's
+(``evo_agents.kg.serve.core.for_model``), which is what the model reads; its structuredContent comes only when the call's
 ``_meta`` asks for it (``DATA_META``), as ``kg query --json --backend hub`` does. A refusal of the hub becomes a tool
 error carrying its message, an unexpected failure one carrying the request id only; so does a tool of a feature a hub
 admin turned off (``hub_admin.service.settings.require_tool``: kg_*, the Curator's, chat_*). The log has one line per tool call with
@@ -49,11 +49,10 @@ from starlette.requests import Request
 
 from evo_agents import __version__
 from evo_agents.hub import problems as problem_model
-from evo_agents.hub import runs
 from evo_agents.hub.client import HubError
-from evo_agents.hub.config import HubConfig
+from evo_agents.hub.config.core import HubConfig
 from evo_agents.hub.handoff import DEFAULT_BUDGET_TOKENS, routing_line
-from evo_agents.hub.mcp_tools import (
+from evo_agents.hub.mcp.tools import (
     CHAT_TOOL_NAMES,
     INSTRUCTIONS,
     KG_TOOL_NAMES,
@@ -63,11 +62,12 @@ from evo_agents.hub.mcp_tools import (
     TOOLS,
     offered,
 )
-from evo_agents.hub.memory_files import memory_type
-from evo_agents.hub.memory_places import HARNESS
+from evo_agents.hub.memory.files import memory_type
+from evo_agents.hub.memory.places import HARNESS
 from evo_agents.hub.mirror import ordered_plan, render
-from evo_agents.hub.plan_writes import ATTEMPTS, check_retry
-from evo_agents.hub.plans import PlanProblem, step_index
+from evo_agents.hub.plans.core import PlanProblem, step_index
+from evo_agents.hub.plans.writes import ATTEMPTS, check_retry
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server import kg, problem_evidence
 from evo_agents.hub.server.chats import mcp as chat_read
 from evo_agents.hub.server.decisions.service import reads as decision_reads
@@ -121,8 +121,8 @@ from evo_agents.hub.server.security import (
 from evo_agents.hub.server.skill_bundles.models.skills import ADMINS
 from evo_agents.hub.server.skill_bundles.service import skills as skill_service
 from evo_agents.kg import call_timing
-from evo_agents.kg.serve import Session, error_result, for_model, wants_data
-from evo_agents.kg.serve_tool import Answered
+from evo_agents.kg.serve.core import Session, error_result, for_model, wants_data
+from evo_agents.kg.serve.tool import Answered
 from evo_agents.schema import errors, validate
 
 log = logging.getLogger(__name__)
@@ -319,7 +319,7 @@ class HubMcp(MCPServer):
         if caller.project is None:
             return error_result(NO_PROJECT)
         scope = caller.user.scope
-        # an agent's search may explore the ranking (evo_agents.kg.explore); the loop's lookups never do
+        # an agent's search may explore the ranking (evo_agents.kg.rank.explore); the loop's lookups never do
         explore = name == "kg_search" and (scope is None or scope.kind not in runs.CURATOR_KINDS)
         with call_timing.timing() as timed:  # the phases reach a client that asks for the data (DATA_META)
             result = await kg.tool_result(

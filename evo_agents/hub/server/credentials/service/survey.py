@@ -9,9 +9,11 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import TYPE_CHECKING
 
-from evo_agents.hub import command_runs, profiles, releases, runs
+from evo_agents.hub import command_runs, profiles
 from evo_agents.hub.account_providers import MODEL_ENV_VARS
-from evo_agents.hub.credentials import RELEASE_ENV_VARS, agent_lease_name, github_repo, matches, normalize_origin
+from evo_agents.hub.credentials.core import RELEASE_ENV_VARS, agent_lease_name, github_repo, matches, normalize_origin
+from evo_agents.hub.releases import core as releases
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.accounts.repository.pool_runs import pool_env_accounts
 from evo_agents.hub.server.autonomy.service import lease as lease_autonomy
 from evo_agents.hub.server.base.errors import Forbidden, NotFound
@@ -29,7 +31,7 @@ from evo_agents.hub.server.security import Principal, holds
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncConnection
 
-    from evo_agents.hub.autonomy_levels import Choice
+    from evo_agents.hub.autonomy.levels import Choice
     from evo_agents.hub.server.changes.models.views import CuratorPolicy
 
 CONTEXT_READS = "{repo} is one of the plan's context_repos, which the plan run only reads: a token that reads"

@@ -1,6 +1,6 @@
 """The records of an isolated plugin over HTTP (``docs/plugins.md``, section Records).
 
-Two doors onto the one store (``evo_agents.hub.plugin_records``), which run the same operations (``service.records``),
+Two doors onto the one store (``evo_agents.hub.server.plugin_api.repository.records``), which run the same operations (``service.records``),
 in one transaction each:
 
 - ``/v1/plugin-api/projects/{project}/records/{collection}[/{key}]`` for the plugin's backend, with its plugin token
@@ -23,10 +23,9 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Path, Query, Request, Response
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub.plugin_records import COLLECTION, KEY, MAX_PAGE
 from evo_agents.hub.server.base.models import ProjectName
 from evo_agents.hub.server.errors import ErrorBody
-from evo_agents.hub.server.plugin_api.models.records import RecordIn, RecordOut, RecordPage
+from evo_agents.hub.server.plugin_api.models.records import COLLECTION, KEY, MAX_PAGE, RecordIn, RecordOut, RecordPage
 from evo_agents.hub.server.plugin_api.service import records
 from evo_agents.hub.server.plugin_api.service.records import Door
 from evo_agents.hub.server.plugins.models.delegation import Resolved

@@ -15,7 +15,7 @@ from collections import defaultdict
 
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import runs
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.outputs.models import RunOutput, chat_url, decision_url, run_url, view
 from evo_agents.hub.server.outputs.repository import views as repository
 

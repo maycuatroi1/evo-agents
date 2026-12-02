@@ -5,7 +5,7 @@ job hub.prune_run_events, through ``evo_agents.hub.server.runs.service.reaper.pr
 stay with the chat.
 
 ``drop`` deletes the rows a condition selects, holding the blob lock exclusively, and ``blob_gc.forget`` records each
-blob that nothing refers to any longer for deletion in the same transaction (``evo_agents.hub.blob_gc``); its object
+blob that nothing refers to any longer for deletion in the same transaction (``evo_agents.hub.blobs.gc``); its object
 goes now when the store answers (``output_prune.delete_objects``), else at the next pass of hub.prune_kg_artifacts.
 """
 
@@ -17,8 +17,9 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import and_, delete, func, select
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import attachments, blob_gc
-from evo_agents.hub.blobs import BlobStore
+from evo_agents.hub import attachments
+from evo_agents.hub.blobs import gc as blob_gc
+from evo_agents.hub.blobs.core import BlobStore
 from evo_agents.hub.output_prune import delete_objects
 from evo_agents.hub.tables import core as tables
 

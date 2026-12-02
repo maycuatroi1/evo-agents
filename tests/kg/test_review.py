@@ -2,7 +2,7 @@
 reader sees."""
 
 from evo_agents.kg import review
-from evo_agents.kg.graph_model import Clusters, Graph, edge_id
+from evo_agents.kg.graph.model import Clusters, Graph, edge_id
 from evo_agents.kg.search import PASSAGE_MARK
 from tests.kg import built
 from tests.kg.projects import commit, make_project, write

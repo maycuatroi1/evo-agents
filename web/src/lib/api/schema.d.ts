@@ -18429,6 +18429,23 @@ export interface components {
              */
             trust_publisher: boolean;
         };
+        /**
+         * CancelRequest
+         * @description What POST /v1/projects/{p}/runs/{id}/cancel may carry; both fields are optional so an older worker or command
+         *     line, which sends no body, still cancels.
+         */
+        CancelRequest: {
+            /**
+             * Reason
+             * @description why the run is cancelled, kept as the run's cancel_reason
+             */
+            reason?: string | null;
+            /**
+             * Superseded By
+             * @description the id of the run that takes this one's place, when that is why it is cancelled
+             */
+            superseded_by?: number | null;
+        };
         /** CandidateIn */
         CandidateIn: {
             /** Parents */
@@ -22124,7 +22141,7 @@ export interface components {
         };
         /**
          * CredentialLease
-         * @description One credential a run holds, as ``evo_agents.hub.credentials.Lease`` reads it.
+         * @description One credential a run holds, as ``evo_agents.hub.credentials.core.Lease`` reads it.
          */
         CredentialLease: {
             /**
@@ -26009,7 +26026,7 @@ export interface components {
         };
         /**
          * EvolveSettings
-         * @description Whether and how the Curator evolves a harness or an agent's configuration (``evo_agents.hub.evolve``): the
+         * @description Whether and how the Curator evolves a harness or an agent's configuration (``evo_agents.hub.curator.evolve``): the
          *     paths it may rewrite, what one evolution spends, how many light tasks of the select split and probes it measures
          *     on, and how many review runs show an entry of the playbook never found helpful before it is retired.
          */
@@ -27733,7 +27750,7 @@ export interface components {
         /**
          * HistorySettings
          * @description How the night's history run reads the project's sessions and runs with a cheap model
-         *     (``evo_agents.hub.history``).
+         *     (``evo_agents.hub.curator.history``).
          */
         HistorySettings: {
             /**
@@ -30879,7 +30896,7 @@ export interface components {
             engine_unused_gb?: number | null;
             /**
              * Band
-             * @description ok or low (ops_events.disk_band); low: the hub gives its worker no run
+             * @description ok or low (machines.disk_band); low: the hub gives its worker no run
              */
             band?: string | null;
         };
@@ -34563,6 +34580,12 @@ export interface components {
              */
             plan_stall_minutes: number;
             /**
+             * Plan Idle Hours
+             * @description an active plan with a ready step that nothing ever ran is idle after this many hours
+             * @default 24
+             */
+            plan_idle_hours: number;
+            /**
              * Quiet Workers
              * @description ids of workers whose queued runs write no run.queued_long
              */
@@ -35693,7 +35716,7 @@ export interface components {
         };
         /**
          * PartIn
-         * @description One part of a transcript, as ``evo_agents.hub.transcripts.Part.wire`` sends it.
+         * @description One part of a transcript, as ``evo_agents.hub.sessions.transcripts.Part.wire`` sends it.
          */
         PartIn: {
             /** Session Id */
@@ -36496,7 +36519,7 @@ export interface components {
         };
         /**
          * PlaybookDelta
-         * @description One delta of the playbook (``evo_agents.hub.playbook.OPS``).
+         * @description One delta of the playbook (``evo_agents.hub.curator.playbook.OPS``).
          */
         PlaybookDelta: {
             /**
@@ -38612,7 +38635,7 @@ export interface components {
         };
         /**
          * ProbeSettings
-         * @description How the probes of the Curator's changes run (``evo_agents.hub.probes``): how many arms of each probe, on which
+         * @description How the probes of the Curator's changes run (``evo_agents.hub.curator.probes``): how many arms of each probe, on which
          *     models, and the most they cost in an ISO week of the charter's time zone.
          */
         ProbeSettings: {
@@ -42691,7 +42714,7 @@ export interface components {
         /**
          * ReplaySettings
          * @description How the night shift replays the Curator's changes of a skill, an AGENTS.md or a CLAUDE.md on tasks of the
-         *     project's own history (``evo_agents.hub.replay``).
+         *     project's own history (``evo_agents.hub.curator.replay``).
          */
         ReplaySettings: {
             /**
@@ -43103,7 +43126,7 @@ export interface components {
         };
         /**
          * ReviewSettings
-         * @description How the night's review run of the Curator looks (``evo_agents.hub.review``).
+         * @description How the night's review run of the Curator looks (``evo_agents.hub.curator.review``).
          */
         ReviewSettings: {
             /**
@@ -43581,6 +43604,16 @@ export interface components {
             /** Cancel Requested At */
             cancel_requested_at: string | null;
             /**
+             * Cancel Reason
+             * @description why the run was cancelled or its cancel asked for: the reason of the owner's request, or the hub's own (no_worker, parked_too_long, timeout, or a sentence); null for a run not cancelled, or one cancelled before 0280
+             */
+            cancel_reason?: string | null;
+            /**
+             * Cancelled By
+             * @description who cancelled it: the login of the member, or reaper or hub for the hub's own; null as above
+             */
+            cancelled_by?: string | null;
+            /**
              * Takeover Requested At
              * @description the owner asked to drive the agent in a terminal
              */
@@ -43931,7 +43964,7 @@ export interface components {
         };
         /**
          * RunBudget
-         * @description The caps of a run the night shift queued (``evo_agents.hub.curator``).
+         * @description The caps of a run the night shift queued (``evo_agents.hub.curator.core``).
          */
         RunBudget: {
             /**
@@ -46004,7 +46037,7 @@ export interface components {
         };
         /**
          * SessionDigest
-         * @description The digest of one session, as ``evo_agents.hub.digest.build`` makes it.
+         * @description The digest of one session, as ``evo_agents.hub.sessions.digest.build`` makes it.
          */
         SessionDigest: {
             /**
@@ -50811,7 +50844,7 @@ export interface components {
              * @description a kind of notification: decision, proposal or a notice's
              * @enum {string}
              */
-            kind: "decision" | "proposal" | "push_default_branch" | "merge_default_branch" | "plan_finished" | "run_failed" | "curator_brief" | "curator_paused" | "author_waiting" | "chat_mention" | "chat_added" | "plugin_disabled" | "builder_proposal" | "canvas_baseline" | "merge_paused" | "release" | "pm_daily" | "pm_escalation" | "run_outputs" | "loop_paused" | "goal_review" | "loop_brief" | "plugin_notice" | "autonomy" | "worker_doctor" | "browser_needs_login" | "curator_probe_report" | "opportunity_window" | "market_install_request" | "market_license_expiring" | "today" | "kg_optimize" | "agent_pool_empty" | "srs_adopt" | "kg_pipeline" | "system_daily_cap" | "srs_review" | "srs_reviewed" | "srs_comment" | "ops_cap" | "ops_paused" | "ops_digest" | "cron_paused" | "run_admin_action" | "kg_build_halted" | "machine_stopped";
+            kind: "decision" | "proposal" | "push_default_branch" | "merge_default_branch" | "plan_finished" | "run_failed" | "curator_brief" | "curator_paused" | "author_waiting" | "chat_mention" | "chat_added" | "plugin_disabled" | "builder_proposal" | "canvas_baseline" | "merge_paused" | "release" | "pm_daily" | "pm_escalation" | "run_outputs" | "loop_paused" | "goal_review" | "loop_brief" | "plugin_notice" | "autonomy" | "worker_doctor" | "browser_needs_login" | "curator_probe_report" | "opportunity_window" | "market_install_request" | "market_license_expiring" | "today" | "kg_optimize" | "agent_pool_empty" | "srs_adopt" | "kg_pipeline" | "system_daily_cap" | "srs_review" | "srs_reviewed" | "srs_comment" | "ops_cap" | "ops_paused" | "ops_digest" | "cron_paused" | "run_admin_action" | "kg_build_halted" | "machine_stopped" | "run_stuck" | "plan_idle";
             /**
              * Tier
              * @description interrupt: pushed to the member's devices; brief: only in Today and the Inbox; off: in the Inbox alone. The Inbox, the bell and the channels get every notification whatever its tier; null: back to the hub's default
@@ -50825,7 +50858,7 @@ export interface components {
              * @description a kind of notification: decision, proposal or a notice's
              * @enum {string}
              */
-            kind: "decision" | "proposal" | "push_default_branch" | "merge_default_branch" | "plan_finished" | "run_failed" | "curator_brief" | "curator_paused" | "author_waiting" | "chat_mention" | "chat_added" | "plugin_disabled" | "builder_proposal" | "canvas_baseline" | "merge_paused" | "release" | "pm_daily" | "pm_escalation" | "run_outputs" | "loop_paused" | "goal_review" | "loop_brief" | "plugin_notice" | "autonomy" | "worker_doctor" | "browser_needs_login" | "curator_probe_report" | "opportunity_window" | "market_install_request" | "market_license_expiring" | "today" | "kg_optimize" | "agent_pool_empty" | "srs_adopt" | "kg_pipeline" | "system_daily_cap" | "srs_review" | "srs_reviewed" | "srs_comment" | "ops_cap" | "ops_paused" | "ops_digest" | "cron_paused" | "run_admin_action" | "kg_build_halted" | "machine_stopped";
+            kind: "decision" | "proposal" | "push_default_branch" | "merge_default_branch" | "plan_finished" | "run_failed" | "curator_brief" | "curator_paused" | "author_waiting" | "chat_mention" | "chat_added" | "plugin_disabled" | "builder_proposal" | "canvas_baseline" | "merge_paused" | "release" | "pm_daily" | "pm_escalation" | "run_outputs" | "loop_paused" | "goal_review" | "loop_brief" | "plugin_notice" | "autonomy" | "worker_doctor" | "browser_needs_login" | "curator_probe_report" | "opportunity_window" | "market_install_request" | "market_license_expiring" | "today" | "kg_optimize" | "agent_pool_empty" | "srs_adopt" | "kg_pipeline" | "system_daily_cap" | "srs_review" | "srs_reviewed" | "srs_comment" | "ops_cap" | "ops_paused" | "ops_digest" | "cron_paused" | "run_admin_action" | "kg_build_halted" | "machine_stopped" | "run_stuck" | "plan_idle";
             /**
              * Tier
              * @description interrupt: pushed to the member's devices; brief: only in Today and the Inbox; off: in the Inbox alone. The Inbox, the bell and the channels get every notification whatever its tier
@@ -51584,7 +51617,7 @@ export interface components {
             raw_size: number;
             /**
              * Sha256
-             * @description the chain of its parts' hashes (evo_agents.hub.transcripts.chain)
+             * @description the chain of its parts' hashes (evo_agents.hub.sessions.transcripts.chain)
              */
             sha256: string | null;
             /** Started At */
@@ -51749,7 +51782,7 @@ export interface components {
             raw_size: number;
             /**
              * Sha256
-             * @description the chain of its parts' hashes (evo_agents.hub.transcripts.chain)
+             * @description the chain of its parts' hashes (evo_agents.hub.sessions.transcripts.chain)
              */
             sha256: string | null;
             /** Started At */
@@ -53882,7 +53915,7 @@ export interface components {
         };
         /**
          * ReplayTask
-         * @description The task a replay run does again (``evo_agents.hub.replay``): a step of a plan done before, in its repo, from its
+         * @description The task a replay run does again (``evo_agents.hub.curator.replay``): a step of a plan done before, in its repo, from its
          *     base commit (null until a replay of it read it from its commits).
          */
         evo_agents__hub__server__runs__models__ReplayTask: {
@@ -65978,7 +66011,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CancelRequest"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -95853,7 +95890,7 @@ export interface operations {
             };
             cookie?: never;
         };
-        /** @description the archive of the profile, as `evo_agents.hub.browser_archive.pack` makes it */
+        /** @description the archive of the profile, as `evo_agents.hub.browser.archive.pack` makes it */
         requestBody: {
             content: {
                 "application/octet-stream": string;
@@ -96009,7 +96046,7 @@ export interface operations {
             };
             cookie?: never;
         };
-        /** @description the archive of the profile, as `evo_agents.hub.browser_archive.pack` makes it */
+        /** @description the archive of the profile, as `evo_agents.hub.browser.archive.pack` makes it */
         requestBody: {
             content: {
                 "application/octet-stream": string;

@@ -213,7 +213,7 @@ def test_a_push_to_the_guarded_remote_reads_a_commit_another_remote_has_other_re
 
 def test_the_guard_refuses_a_push_when_git_fails_or_runs_out_of_time_git_fails(repo, policy_file, monkeypatch):
     from evo_agents.worker.gitops import PushRefused
-    from evo_agents.worker.guard import check_push
+    from evo_agents.worker.guards.policy import check_push
 
     with pytest.raises(guard_check.Unread, match="failed"):
         guard_check.outgoing(repo, "no-such-ref", remote="origin")

@@ -59,12 +59,13 @@ pytest.importorskip("aiohttp", reason="the daemon needs the worker extra, evo-ak
 import httpx
 from sqlalchemy import func, update
 
-from evo_agents.hub import jobs, runs
-from evo_agents.hub.config import HubConfig
+from evo_agents.hub import jobs
+from evo_agents.hub.config.core import HubConfig
 from evo_agents.hub.db import open_pool
 from evo_agents.hub.jobs import JobQueue
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.tables import core as tables
-from evo_agents.worker import interactive
+from evo_agents.worker.interactive import core as interactive
 from tests.hub import live
 from tests.hub.live import ADMIN, bearer
 from tests.hub.test_plans import registration
@@ -749,7 +750,7 @@ def test_the_owners_message_goes_from_the_inbox_to_the_runtime_and_a_cancel_stop
         world.explain,
     )
 
-    cancelled = mac.run_cli("cancel", str(run_id))
+    cancelled = mac.run_cli("cancel", str(run_id), "--reason", "end of test")
     assert f"Asked the worker of run #{run_id} (running) to stop it" in cancelled.stdout
     run = world.wait_state(run_id, "cancelled")
     assert run["cancel_requested_at"] is not None and run["finished_at"] is not None

@@ -57,9 +57,9 @@ REVOKED_EXIT_VARIABLE = "EVO_WORKER_REVOKED_EXIT"
 # A daemon that updated its install to the tag nightly, or found it updated by another daemon of the same install, exits
 # with this status (EX_TEMPFAIL of sysexits.h): neither 0 nor EXIT_REVOKED, so launchd and systemd start the new one.
 EXIT_UPDATED = 75
-DISK_RESERVE_GB = 20.0  # WorkerConfig.disk_reserve_gb by default, the hub's own reserve (ops_events.DISK_LOW_GB)
+DISK_RESERVE_GB = 20.0  # WorkerConfig.disk_reserve_gb by default, the hub's own reserve (machines.DISK_LOW_GB)
 # the headroom over the reserve the cleanup makes room up to when WorkerConfig.disk_headroom_gb says none: the larger
-# of these gigabytes and this share of the reserve (``disk_headroom``), as the hub's band (ops_events.disk_headroom)
+# of these gigabytes and this share of the reserve (``disk_headroom``), as the hub's band (machines.disk_headroom)
 DISK_HEADROOM_GB = 5.0
 DISK_HEADROOM_SHARE = 0.25
 
@@ -94,7 +94,7 @@ class WorkerConfig:
     # "<project>/<repo>" -> a path, set by hand; wins over what the registry and the hub say
     checkouts: dict[str, str] = field(default_factory=dict)
     # the gigabytes the drive of worktrees/ keeps free: below it the daemon removes the worktrees of ended runs no
-    # parked or running run needs, and claims no run while it stays below (``daemon_cleanup.Cleanup.make_room``)
+    # parked or running run needs, and claims no run while it stays below (``daemon.cleanup.Cleanup.make_room``)
     disk_reserve_gb: float = DISK_RESERVE_GB
     # the gigabytes over the reserve the cleanup frees once the drive fell below it, so free disk does not hover at the
     # reserve; None: ``disk_headroom`` of the reserve
@@ -224,7 +224,7 @@ class WorkerHome:
 
     def run_tmp(self, run_id: int) -> Path:
         """The run's own temporary directory, its agent's TMPDIR: the cleanup deletes it once the run ended
-        (``daemon_cleanup.Cleanup.sweep_tmp``), as nothing cleaned what runs left straight in /tmp (137 GB on one
+        (``daemon.cleanup.Cleanup.sweep_tmp``), as nothing cleaned what runs left straight in /tmp (137 GB on one
         worker on 2026-11-16, which then ran out of memory and hung)."""
         return self.run_dir(run_id) / "tmp"
 

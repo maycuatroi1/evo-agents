@@ -43,9 +43,9 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub.autonomy import AUTO
-from evo_agents.hub.plans import PlanProblem
-from evo_agents.hub.runs import work_repos
+from evo_agents.hub.autonomy.core import AUTO
+from evo_agents.hub.plans.core import PlanProblem
+from evo_agents.hub.runs.core import work_repos
 from evo_agents.hub.server.autonomy.service.policies import effective_policy
 from evo_agents.hub.server.credentials.models.sealing import Sealer
 from evo_agents.hub.server.forge.client.github_app import GitHubApp
@@ -59,6 +59,7 @@ from evo_agents.hub.server.merge.service import pulls
 from evo_agents.hub.server.repo_origins import repo_origins
 from evo_agents.hub.server.security import holds
 from evo_agents.hub.tables import core as tables
+from evo_agents.infra.times import instant
 
 log = logging.getLogger(__name__)
 
@@ -108,10 +109,7 @@ class Merged:
 
 
 def _when(text) -> datetime | None:
-    try:
-        return datetime.fromisoformat(str(text).replace("Z", "+00:00")) if text else None
-    except ValueError:
-        return None
+    return instant(str(text)) if text else None
 
 
 def _released(body) -> set[str]:
@@ -336,8 +334,8 @@ def note(want: Wanted, pull: Merged) -> str:
 async def mark(conn: AsyncConnection, want: Wanted, pull: Merged) -> bool:
     """Mark ``want``'s repo merged in its plan as the run's dispatcher, in a savepoint of the caller's transaction;
     whether the plan changed. A write the plan refuses is logged and skipped."""
-    from evo_agents.hub.server.plans import service as plan_service
     from evo_agents.hub.server.plans.models import PlanError
+    from evo_agents.hub.server.plans.service import core as plan_service
     from evo_agents.hub.server.project_registry.service.access import project_access
     from evo_agents.hub.server.security import MACHINE, Principal
 

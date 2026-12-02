@@ -18,7 +18,7 @@ import pytest
 
 pytest.importorskip("sqlalchemy")
 
-from evo_agents.hub.autonomy import effective
+from evo_agents.hub.autonomy.core import effective
 from evo_agents.hub.server.loop import model, rules, rules2
 from evo_agents.hub.server.loop.model import (
     ApprovalView,

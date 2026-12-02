@@ -269,7 +269,7 @@ def test_a_corpus_left_on_this_machine_answers_no_read(tmp_path, kg_env, monkeyp
     left = make_project(tmp_path, kg_env)  # a corpus synced here from before graphs were built on the hub only
     assert all(r.ok for r in sync_project(left))
     root = str(left.harness.root)
-    monkeypatch.setattr("evo_agents.hub.mcp_proxy.session_credentials", lambda: (_ for _ in ()).throw(not_signed_in()))
+    monkeypatch.setattr("evo_agents.hub.mcp.proxy.session_credentials", lambda: (_ for _ in ()).throw(not_signed_in()))
     monkeypatch.setattr("evo_agents.hub.client.load_credentials", lambda: (_ for _ in ()).throw(not_signed_in()))
     for backend in ("auto", "hub"):
         assert main(["kg", "query", "kg_search", "rank_results", "--project", root, "--backend", backend]) == 1

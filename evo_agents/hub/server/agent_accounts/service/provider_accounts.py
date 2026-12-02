@@ -21,7 +21,7 @@ from __future__ import annotations
 from fastapi import Request
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub.credentials import PROVIDER_KIND
+from evo_agents.hub.credentials.core import PROVIDER_KIND
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.accounts.models.provider_accounts import ProviderAccount, ProviderAccountWritten
 from evo_agents.hub.server.accounts.models.quota import ProviderQuota

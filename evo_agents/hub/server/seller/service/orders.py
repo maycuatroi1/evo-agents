@@ -10,7 +10,7 @@ from datetime import UTC, date, datetime, timedelta
 from fastapi import Request
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub.config import HubConfig
+from evo_agents.hub.config.core import HubConfig
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.base.errors import Conflict, NotFound
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork

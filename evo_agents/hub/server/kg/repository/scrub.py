@@ -32,7 +32,7 @@ without it no blob can be called old, nor read as its file.
 
 POST /v1/admin/kg/scrub/purge takes the hashes a scan found. It reads each one again and keeps those that hold no
 secret, are live, or are not the project's, then, in one transaction holding the blob lock exclusively
-(``evo_agents.hub.blob_gc``): the builds pointing at a graph it deletes lose ``artifact_sha256`` and get
+(``evo_agents.hub.blobs.gc``): the builds pointing at a graph it deletes lose ``artifact_sha256`` and get
 ``artifact_pruned_at``, as the retention does; the project's ``blobs`` rows of the deleted objects go; ``forget``
 records the objects no other row refers to; and an audit row ``kg.scrub`` counts what went. Then the objects are
 deleted from the bucket. Another project holding the same bytes keeps
@@ -60,8 +60,8 @@ from pydantic import BaseModel, Field
 from sqlalchemy import Text, cast, delete, func, literal, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import blob_gc
-from evo_agents.hub.blobs import KIND_LIMITS, PARALLEL, BlobStore, BlobStoreUnavailable, blob_key
+from evo_agents.hub.blobs import gc as blob_gc
+from evo_agents.hub.blobs.core import KIND_LIMITS, PARALLEL, BlobStore, BlobStoreUnavailable, blob_key
 from evo_agents.hub.kg.build.build import ARTIFACT_KIND
 from evo_agents.hub.kg.store.rows import MAIN
 from evo_agents.hub.server import audit

@@ -365,7 +365,7 @@ def paused_notices(client) -> list[tuple]:
 
 def command_worker(client, hub) -> dict:
     """A worker of the owner's that serves the project and runs command runs."""
-    from evo_agents.hub import runs
+    from evo_agents.hub.runs import core as runs
     from tests.hub.test_runs import add_worker, beat
 
     worker = add_worker(client, hub["owner"], "mac-mini")
@@ -463,7 +463,7 @@ def test_dst_a_job_in_a_zone_with_daylight_saving_fires_once_at_the_fall_back(cl
 def agent_worker(client, hub) -> dict:
     """A worker of the owner's in the pool of agent AGENT, with an account pool of the owner's for it, so a mention of
     AGENT by the owner starts a chat run."""
-    from evo_agents.hub import runs
+    from evo_agents.hub.runs import core as runs
     from tests.hub import live
     from tests.hub.account_pool_setup import give_account_pool
     from tests.hub.test_runs import OWNER, PROJECT, add_worker, beat

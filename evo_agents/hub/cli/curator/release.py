@@ -1,4 +1,4 @@
-"""``evo-agents hub release``: the daily release of a project (``evo_agents.hub.releases``).
+"""``evo-agents hub release``: the daily release of a project (``evo_agents.hub.releases.core``).
 
 ``release status`` shows the schedule, whether it is paused, its next check, the latest checks and the cycle open now,
 with its runs, the tags it follows and their CI, and for a stopped cycle why and the decision it waits for, then the
@@ -25,8 +25,8 @@ import argparse
 
 from evo_agents.clikit import Arg, Group, Result, Text, returns_object
 from evo_agents.hub.cli.base import PROJECT, HubCommand, HubContext, ProjectResource, when
-from evo_agents.hub.curator import money
-from evo_agents.hub.releases import BASE_TAG_VARIABLE, DEFAULT_AT, DEFAULT_TIMEZONE, MAX_PATHS, short
+from evo_agents.hub.curator.core import money
+from evo_agents.hub.releases.core import BASE_TAG_VARIABLE, DEFAULT_AT, DEFAULT_TIMEZONE, MAX_PATHS, short
 
 # The keys of the hub's answers these commands print with --json (the contract, `evo-agents hub contract print`).
 STATUS_KEYS = ("project", "schedule", "paused", "next_check_at", "last_check", "checks", "cycle", "stats")

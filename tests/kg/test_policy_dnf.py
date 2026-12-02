@@ -14,8 +14,8 @@ import random
 from types import SimpleNamespace
 
 from evo_agents.kg.assembly import STATUS_RANK, Facts, _strongest, assemble, strength
-from evo_agents.kg.graph_model import Graph, graph_tables, read_as, search_rows, within
-from evo_agents.kg.snapshot import Snapshot, edge_dict, edge_row, node_dict, node_row
+from evo_agents.kg.graph.model import Graph, graph_tables, read_as, search_rows, within
+from evo_agents.kg.snapshot.core import Snapshot, edge_dict, edge_row, node_dict, node_row
 from evo_agents.schema.policy import TOP_AUDIENCE, Label, PolicyDNF, covers
 
 C5, C6 = "chat:5", "chat:6"

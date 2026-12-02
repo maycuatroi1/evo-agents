@@ -35,7 +35,8 @@ from datetime import datetime, timedelta
 from sqlalchemy import exists, func, literal, select
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import curator, goals
+from evo_agents.hub import goals
+from evo_agents.hub.curator import core as curator
 from evo_agents.hub.server.autonomy.service.policies import effective_policy
 from evo_agents.hub.server.hub_admin.service import settings as hub_settings
 from evo_agents.hub.server.loop import adopt

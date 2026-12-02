@@ -12,7 +12,7 @@ from pydantic import BaseModel, Field
 
 
 class RunBudget(BaseModel):
-    """The caps of a run the night shift queued (``evo_agents.hub.curator``)."""
+    """The caps of a run the night shift queued (``evo_agents.hub.curator.core``)."""
 
     max_usd: float | None = Field(None, description="the most it may cost; Claude Code stops there")
     max_turns: int | None = Field(None, description="the most turns its agent may take")

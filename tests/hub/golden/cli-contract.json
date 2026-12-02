@@ -3735,6 +3735,8 @@
           "diff_sha256",
           "last_seq",
           "cancel_requested_at",
+          "cancel_reason",
+          "cancelled_by",
           "takeover_requested_at",
           "handback_requested_at",
           "queued_at",
@@ -22186,6 +22188,8 @@
           "diff_sha256",
           "last_seq",
           "cancel_requested_at",
+          "cancel_reason",
+          "cancelled_by",
           "takeover_requested_at",
           "handback_requested_at",
           "queued_at",
@@ -22309,6 +22313,8 @@
           "diff_sha256",
           "last_seq",
           "cancel_requested_at",
+          "cancel_reason",
+          "cancelled_by",
           "takeover_requested_at",
           "handback_requested_at",
           "queued_at",
@@ -22491,6 +22497,8 @@
           "diff_sha256",
           "last_seq",
           "cancel_requested_at",
+          "cancel_reason",
+          "cancelled_by",
           "takeover_requested_at",
           "handback_requested_at",
           "queued_at",
@@ -22562,6 +22570,22 @@
         },
         {
           "flags": [
+            "--reason"
+          ],
+          "value": "string",
+          "required": true,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--superseded-by"
+          ],
+          "value": "integer",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
             "--json"
           ],
           "value": null,
@@ -22614,6 +22638,8 @@
           "diff_sha256",
           "last_seq",
           "cancel_requested_at",
+          "cancel_reason",
+          "cancelled_by",
           "takeover_requested_at",
           "handback_requested_at",
           "queued_at",
@@ -22972,6 +22998,8 @@
           "diff_sha256",
           "last_seq",
           "cancel_requested_at",
+          "cancel_reason",
+          "cancelled_by",
           "takeover_requested_at",
           "handback_requested_at",
           "queued_at",
@@ -23095,6 +23123,8 @@
           "diff_sha256",
           "last_seq",
           "cancel_requested_at",
+          "cancel_reason",
+          "cancelled_by",
           "takeover_requested_at",
           "handback_requested_at",
           "queued_at",
@@ -23218,6 +23248,8 @@
           "diff_sha256",
           "last_seq",
           "cancel_requested_at",
+          "cancel_reason",
+          "cancelled_by",
           "takeover_requested_at",
           "handback_requested_at",
           "queued_at",
@@ -23725,6 +23757,8 @@
           "diff_sha256",
           "last_seq",
           "cancel_requested_at",
+          "cancel_reason",
+          "cancelled_by",
           "takeover_requested_at",
           "handback_requested_at",
           "queued_at",
@@ -23877,6 +23911,8 @@
           "diff_sha256",
           "last_seq",
           "cancel_requested_at",
+          "cancel_reason",
+          "cancelled_by",
           "takeover_requested_at",
           "handback_requested_at",
           "queued_at",
@@ -24024,6 +24060,8 @@
           "diff_sha256",
           "last_seq",
           "cancel_requested_at",
+          "cancel_reason",
+          "cancelled_by",
           "takeover_requested_at",
           "handback_requested_at",
           "queued_at",
@@ -24206,6 +24244,8 @@
           "diff_sha256",
           "last_seq",
           "cancel_requested_at",
+          "cancel_reason",
+          "cancelled_by",
           "takeover_requested_at",
           "handback_requested_at",
           "queued_at",
@@ -24329,6 +24369,8 @@
           "diff_sha256",
           "last_seq",
           "cancel_requested_at",
+          "cancel_reason",
+          "cancelled_by",
           "takeover_requested_at",
           "handback_requested_at",
           "queued_at",
@@ -48482,7 +48524,7 @@
             "runs"
           ],
           "summary": "Cancel",
-          "description": "Cancel a queued run or one in review at once; ask the worker holding a held run to stop it.",
+          "description": "Cancel a queued run or one in review at once; ask the worker holding a held run to stop it. ``reason`` and\n``superseded_by`` are optional; the run keeps them as cancel_reason, and the login as cancelled_by.",
           "operationId": "cancel_v1_projects__project__runs__run_id__cancel_post",
           "parameters": [
             {
@@ -48507,6 +48549,23 @@
               }
             }
           ],
+          "requestBody": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/CancelRequest"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Body"
+                }
+              }
+            }
+          },
           "responses": {
             "200": {
               "description": "Successful Response",
@@ -94334,7 +94393,7 @@
           },
           "requestBody": {
             "required": true,
-            "description": "the archive of the profile, as `evo_agents.hub.browser_archive.pack` makes it",
+            "description": "the archive of the profile, as `evo_agents.hub.browser.archive.pack` makes it",
             "content": {
               "application/octet-stream": {
                 "schema": {
@@ -94557,7 +94616,7 @@
           },
           "requestBody": {
             "required": true,
-            "description": "the archive of the profile, as `evo_agents.hub.browser_archive.pack` makes it",
+            "description": "the archive of the profile, as `evo_agents.hub.browser.archive.pack` makes it",
             "content": {
               "application/octet-stream": {
                 "schema": {
@@ -124560,6 +124619,40 @@
           ],
           "title": "BuyIn"
         },
+        "CancelRequest": {
+          "properties": {
+            "reason": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 1000
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Reason",
+              "description": "why the run is cancelled, kept as the run's cancel_reason"
+            },
+            "superseded_by": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1.0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Superseded By",
+              "description": "the id of the run that takes this one's place, when that is why it is cancelled"
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "title": "CancelRequest",
+          "description": "What POST /v1/projects/{p}/runs/{id}/cancel may carry; both fields are optional so an older worker or command\nline, which sends no body, still cancels."
+        },
         "CandidateIn": {
           "properties": {
             "parents": {
@@ -133227,7 +133320,7 @@
             "expires_at"
           ],
           "title": "CredentialLease",
-          "description": "One credential a run holds, as ``evo_agents.hub.credentials.Lease`` reads it."
+          "description": "One credential a run holds, as ``evo_agents.hub.credentials.core.Lease`` reads it."
         },
         "CredentialRequest": {
           "properties": {
@@ -140401,7 +140494,7 @@
             "format"
           ],
           "title": "EntityMap",
-          "description": "A map of format evo-entity-map/1 (``evo_agents.kg.entity_map``); the hub stamps the run itself."
+          "description": "A map of format evo-entity-map/1 (``evo_agents.kg.entities.map``); the hub stamps the run itself."
         },
         "EntityMapChanged": {
           "properties": {
@@ -142003,7 +142096,7 @@
           "additionalProperties": false,
           "type": "object",
           "title": "EvolveSettings",
-          "description": "Whether and how the Curator evolves a harness or an agent's configuration (``evo_agents.hub.evolve``): the\npaths it may rewrite, what one evolution spends, how many light tasks of the select split and probes it measures\non, and how many review runs show an entry of the playbook never found helpful before it is retired."
+          "description": "Whether and how the Curator evolves a harness or an agent's configuration (``evo_agents.hub.curator.evolve``): the\npaths it may rewrite, what one evolution spends, how many light tasks of the select split and probes it measures\non, and how many review runs show an entry of the playbook never found helpful before it is retired."
         },
         "EvolveSpec": {
           "properties": {
@@ -145951,7 +146044,7 @@
           "additionalProperties": false,
           "type": "object",
           "title": "HistorySettings",
-          "description": "How the night's history run reads the project's sessions and runs with a cheap model\n(``evo_agents.hub.history``)."
+          "description": "How the night's history run reads the project's sessions and runs with a cheap model\n(``evo_agents.hub.curator.history``)."
         },
         "HistorySpec": {
           "properties": {
@@ -153445,7 +153538,7 @@
                 }
               ],
               "title": "Band",
-              "description": "ok or low (ops_events.disk_band); low: the hub gives its worker no run"
+              "description": "ok or low (machines.disk_band); low: the hub gives its worker no run"
             }
           },
           "type": "object",
@@ -159856,7 +159949,7 @@
                 "$ref": "#/components/schemas/TierChoice"
               },
               "type": "array",
-              "maxItems": 46,
+              "maxItems": 48,
               "title": "Tiers",
               "description": "the kinds to set; the others stay"
             },
@@ -162128,6 +162221,12 @@
               "title": "Plan Stall Minutes",
               "description": "a plan a system ran stalls, and a chat run has queued too long, after this many quiet minutes",
               "default": 30
+            },
+            "plan_idle_hours": {
+              "type": "integer",
+              "title": "Plan Idle Hours",
+              "description": "an active plan with a ready step that nothing ever ran is idle after this many hours",
+              "default": 24
             },
             "quiet_workers": {
               "items": {
@@ -164881,7 +164980,7 @@
             "raw_size"
           ],
           "title": "PartIn",
-          "description": "One part of a transcript, as ``evo_agents.hub.transcripts.Part.wire`` sends it."
+          "description": "One part of a transcript, as ``evo_agents.hub.sessions.transcripts.Part.wire`` sends it."
         },
         "PartOutcome": {
           "properties": {
@@ -166542,7 +166641,7 @@
             "op"
           ],
           "title": "PlaybookDelta",
-          "description": "One delta of the playbook (``evo_agents.hub.playbook.OPS``)."
+          "description": "One delta of the playbook (``evo_agents.hub.curator.playbook.OPS``)."
         },
         "PlaybookEntry": {
           "properties": {
@@ -171148,7 +171247,7 @@
           "additionalProperties": false,
           "type": "object",
           "title": "ProbeSettings",
-          "description": "How the probes of the Curator's changes run (``evo_agents.hub.probes``): how many arms of each probe, on which\nmodels, and the most they cost in an ISO week of the charter's time zone."
+          "description": "How the probes of the Curator's changes run (``evo_agents.hub.curator.probes``): how many arms of each probe, on which\nmodels, and the most they cost in an ISO week of the charter's time zone."
         },
         "ProbeSpec": {
           "properties": {
@@ -180446,7 +180545,7 @@
           "additionalProperties": false,
           "type": "object",
           "title": "ReplaySettings",
-          "description": "How the night shift replays the Curator's changes of a skill, an AGENTS.md or a CLAUDE.md on tasks of the\nproject's own history (``evo_agents.hub.replay``)."
+          "description": "How the night shift replays the Curator's changes of a skill, an AGENTS.md or a CLAUDE.md on tasks of the\nproject's own history (``evo_agents.hub.curator.replay``)."
         },
         "ReplaySpec": {
           "properties": {
@@ -181518,7 +181617,7 @@
           "additionalProperties": false,
           "type": "object",
           "title": "ReviewSettings",
-          "description": "How the night's review run of the Curator looks (``evo_agents.hub.review``)."
+          "description": "How the night's review run of the Curator looks (``evo_agents.hub.curator.review``)."
         },
         "ReviewTrigger": {
           "properties": {
@@ -182604,6 +182703,30 @@
               ],
               "title": "Cancel Requested At"
             },
+            "cancel_reason": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cancel Reason",
+              "description": "why the run was cancelled or its cancel asked for: the reason of the owner's request, or the hub's own (no_worker, parked_too_long, timeout, or a sentence); null for a run not cancelled, or one cancelled before 0280"
+            },
+            "cancelled_by": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cancelled By",
+              "description": "who cancelled it: the login of the member, or reaper or hub for the hub's own; null as above"
+            },
             "takeover_requested_at": {
               "anyOf": [
                 {
@@ -183476,7 +183599,7 @@
           },
           "type": "object",
           "title": "RunBudget",
-          "description": "The caps of a run the night shift queued (``evo_agents.hub.curator``)."
+          "description": "The caps of a run the night shift queued (``evo_agents.hub.curator.core``)."
         },
         "RunCard": {
           "properties": {
@@ -188051,7 +188174,7 @@
             "messages"
           ],
           "title": "SessionDigest",
-          "description": "The digest of one session, as ``evo_agents.hub.digest.build`` makes it."
+          "description": "The digest of one session, as ``evo_agents.hub.sessions.digest.build`` makes it."
         },
         "SessionFindingIn": {
           "properties": {
@@ -199307,7 +199430,9 @@
                 "cron_paused",
                 "run_admin_action",
                 "kg_build_halted",
-                "machine_stopped"
+                "machine_stopped",
+                "run_stuck",
+                "plan_idle"
               ],
               "title": "Kind",
               "description": "a kind of notification: decision, proposal or a notice's"
@@ -199387,7 +199512,9 @@
                 "cron_paused",
                 "run_admin_action",
                 "kg_build_halted",
-                "machine_stopped"
+                "machine_stopped",
+                "run_stuck",
+                "plan_idle"
               ],
               "title": "Kind",
               "description": "a kind of notification: decision, proposal or a notice's"
@@ -200995,7 +201122,7 @@
                 }
               ],
               "title": "Sha256",
-              "description": "the chain of its parts' hashes (evo_agents.hub.transcripts.chain)"
+              "description": "the chain of its parts' hashes (evo_agents.hub.sessions.transcripts.chain)"
             },
             "started_at": {
               "anyOf": [
@@ -201333,7 +201460,7 @@
                 }
               ],
               "title": "Sha256",
-              "description": "the chain of its parts' hashes (evo_agents.hub.transcripts.chain)"
+              "description": "the chain of its parts' hashes (evo_agents.hub.sessions.transcripts.chain)"
             },
             "started_at": {
               "anyOf": [
@@ -206534,7 +206661,7 @@
             "base_sha"
           ],
           "title": "ReplayTask",
-          "description": "The task a replay run does again (``evo_agents.hub.replay``): a step of a plan done before, in its repo, from its\nbase commit (null until a replay of it read it from its commits)."
+          "description": "The task a replay run does again (``evo_agents.hub.curator.replay``): a step of a plan done before, in its repo, from its\nbase commit (null until a replay of it read it from its commits)."
         }
       }
     }

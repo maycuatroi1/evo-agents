@@ -1,7 +1,7 @@
 """The tables of agent systems (0217), which ``evo_agents.hub.tables.core`` adds to its metadata and exposes as its own
 attributes (``tables.agent_systems``, ``tables.agent_system_revisions``): queries name them there.
 
-agent_systems holds each agent system of a project as it is now (``evo_agents.hub.system_spec``): its slug (unique in
+agent_systems holds each agent system of a project as it is now (``evo_agents.hub.system.spec``): its slug (unique in
 the project), name, spec, revision, the profile that is its entry agent (NULL for none; a profile is the entry agent of
 at most one system, which ``agent_systems_entry_profile_key`` holds), who made it and changed it last, and when, and
 its ops chat (``ops_chat_id``, 0221), where the hub opens the threads to its Orchestrator, whether it is the

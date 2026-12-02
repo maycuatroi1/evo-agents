@@ -1,4 +1,4 @@
-"""The rules of the breaker of each repo of the hub's merge queue (``evo_agents.hub.merge_breaker``; plan
+"""The rules of the breaker of each repo of the hub's merge queue (``evo_agents.hub.merge.breaker``; plan
 gitlab-merge-queue, criterion a7): what trips it, against the policy's thresholds, and what a trip names. Pure
 functions, no database.
 """
@@ -7,9 +7,9 @@ from __future__ import annotations
 
 import pytest
 
-from evo_agents.hub import autonomy
-from evo_agents.hub import merge_breaker as rules
-from evo_agents.hub.merge_breaker import Facts
+from evo_agents.hub.autonomy import core as autonomy
+from evo_agents.hub.merge import breaker as rules
+from evo_agents.hub.merge.breaker import Facts
 
 BREAKER = autonomy.effective(None, {})["breaker"]  # the defaults: 30 minutes, 2 in a row, 2 x baseline, 10%, 10, 2
 

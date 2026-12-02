@@ -1,4 +1,4 @@
-"""The pass of the queue of operations events (``evo_agents.hub.ops_queue`` describes the model), in the reaper's pass
+"""The pass of the queue of operations events (``evo_agents.hub.server.ops.repository.batches`` describes the model), in the reaper's pass
 every minute: it queues the operations events of each project whose default system turns ops on
 (``ops_queue.take``, one transaction a project, a project another pass holds skipped), runs the rules of tier 0 on
 what it queued (``ops.service.rules.tier0``: a run that failed because of its machine handed again, notices whose work is
@@ -15,9 +15,10 @@ from collections import Counter
 
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from evo_agents.hub import ops_queue, ops_stalls
+from evo_agents.hub.server.ops.repository import batches as ops_queue
 from evo_agents.hub.server.ops.repository import queue as store
 from evo_agents.hub.server.ops.service import rules as ops_rules
+from evo_agents.hub.server.ops.service import stalls as ops_stalls
 from evo_agents.hub.server.ops.service import threads as ops_threads
 
 log = logging.getLogger(__name__)

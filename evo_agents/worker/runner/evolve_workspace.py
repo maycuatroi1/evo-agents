@@ -23,7 +23,7 @@ import re
 from collections.abc import Iterable, Mapping
 from pathlib import Path, PurePosixPath
 
-from evo_agents.hub import evolve, replay
+from evo_agents.hub.curator import evolve, replay
 from evo_agents.infra.files import JsonFile
 
 ITERATIONS = "iterations"

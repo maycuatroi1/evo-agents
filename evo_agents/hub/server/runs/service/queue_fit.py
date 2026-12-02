@@ -23,7 +23,8 @@ from datetime import UTC, datetime
 from sqlalchemy import and_, exists, func, literal, or_, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import ops_events, runs
+from evo_agents.hub import machines
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.agents.models.placement import Home
 from evo_agents.hub.server.agents.service import placement as agent_placement
 from evo_agents.hub.server.browser.models.install import UNFINISHED_AFTER
@@ -158,8 +159,8 @@ def _stop_reasons(key: str, row, run, claimer: claim_rules.Claimer) -> tuple[str
         return "reports no runtime available: install one on its machine (claude-code, codex, ...)", False
     if key == "disk":
         found = (row.health or {}).get("disk") or {}
-        reserve = ops_events.disk_reserve(row.health)
-        again = reserve + ops_events.disk_headroom(row.health)
+        reserve = machines.disk_reserve(row.health)
+        again = reserve + machines.disk_headroom(row.health)
         engine = ""
         if isinstance(found.get("engine_gb"), int | float):
             unused = found.get("engine_unused_gb")

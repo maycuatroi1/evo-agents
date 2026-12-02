@@ -31,9 +31,9 @@ from pathlib import Path
 
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub.memory import AGENT_SINK
-from evo_agents.hub.review import EvidenceProblem, parse_evidence
-from evo_agents.hub.runs import MAX_PROMPT_BYTES
+from evo_agents.hub.curator.review import EvidenceProblem, parse_evidence
+from evo_agents.hub.memory.core import AGENT_SINK
+from evo_agents.hub.runs.core import MAX_PROMPT_BYTES
 from evo_agents.hub.server.base.auditor import Auditor
 from evo_agents.hub.server.base.errors import Forbidden, Unprocessable
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork

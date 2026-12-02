@@ -6,7 +6,7 @@ from __future__ import annotations
 from sqlalchemy import func, insert, null, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import replay
+from evo_agents.hub.curator import replay
 from evo_agents.hub.tables import core as tables
 
 

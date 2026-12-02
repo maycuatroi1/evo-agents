@@ -19,7 +19,7 @@ user_emails holds each email a member listed, or a hub admin listed for them, as
 address, whatever its case (user_emails_email_key, on lower(email)). ``evo_agents.hub.user_emails`` names the login of
 an address from these rows, or from GitHub's noreply address, which needs none.
 
-credential_shares holds each share an owner gave of a secret or an account (``evo_agents.hub.credential_shares``): to
+credential_shares holds each share an owner gave of a secret or an account (``evo_agents.hub.credentials.shares``): to
 one member, a unit of the org chart or everyone, with its level, budget, usage ceiling, most runs at once, end, the
 moment its owner acknowledged the terms warning, when it was revoked, and the one run it lends to when an admin gave a
 value for another member's run (0247, ``evo_agents.hub.server.credentials.service.answers``); never deleted. credential_share_projects
@@ -132,7 +132,7 @@ def account_tables(metadata: MetaData) -> tuple[Table, Table, Table, Table, Tabl
         "provider_accounts",
         metadata,
         Column("secret_id", BigInteger, nullable=False),
-        Column("provider", Text, nullable=False),  # the id of its entry in the catalog (evo_agents.hub.model_catalog)
+        Column("provider", Text, nullable=False),  # the id of its entry in the catalog (evo_agents.hub.model.catalog)
         Column("base_url", Text, nullable=False),  # https://host[:port][/path], whose every address is public
         Column("api_format", Text, nullable=False),
         Column("models", JSONB, nullable=False, server_default="[]"),  # names, an array of strings

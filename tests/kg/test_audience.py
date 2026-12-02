@@ -12,7 +12,7 @@ import pytest
 
 from evo_agents.kg.project import load_project_at
 from evo_agents.kg.protocol import SCHEMAS, finalize_item, hello, item_hash, validate_message
-from evo_agents.kg.serve import READ_META, Session
+from evo_agents.kg.serve.core import READ_META, Session
 from evo_agents.kg.sessions import describe, read_session, record_read
 from evo_agents.kg.sync import sync_project
 from evo_agents.schema import Validator

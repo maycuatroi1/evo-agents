@@ -92,7 +92,7 @@ def session_secret() -> str:
 def hub_config(db: pg.Database, tmp_path: Path, github, **changes):
     """The configuration of an in-process hub on ``db`` that signs in through the fake ``github``: device flow
     only, unless ``changes`` add the client secret, the session secret and the public URL."""
-    from evo_agents.hub.config import HubConfig
+    from evo_agents.hub.config.core import HubConfig
 
     values = {
         "dsn": db.dsn,
@@ -194,7 +194,7 @@ def image_plugins() -> list[str]:
 def builtin_plugins() -> list[str]:
     """The features of the hub that keep the names of plugins (canvas, srs, tasks): each is in every project's list of
     plugins with ``builtin`` true, and the hub audits no install of them."""
-    from evo_agents.hub.plugin_calls import BUILTIN
+    from evo_agents.hub.plugin.calls import BUILTIN
 
     return sorted(BUILTIN)
 

@@ -9,7 +9,8 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, model_validator
 
-from evo_agents.hub import probes, runs
+from evo_agents.hub.curator import probes
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.base.models import StrictModel
 from evo_agents.hub.server.runs.models import OBJECT_NAME
 

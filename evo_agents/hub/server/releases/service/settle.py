@@ -1,4 +1,4 @@
-"""What the hub does with a release branch a refused landing left behind (``evo_agents.hub.release_runs``), so that a
+"""What the hub does with a release branch a refused landing left behind (``evo_agents.hub.releases.runs``), so that a
 fix run of the same red tag, which picks the same version, never finds release/<version> taken on origin: it would
 push onto it, GitHub would refuse a push that is no fast-forward, and the run would fail ``push_conflict``.
 
@@ -41,8 +41,9 @@ from collections import Counter
 
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from evo_agents.hub import release_runs, releases
-from evo_agents.hub.credentials import github_repo
+from evo_agents.hub.credentials.core import github_repo
+from evo_agents.hub.releases import core as releases
+from evo_agents.hub.releases import runs as release_runs
 from evo_agents.hub.server.autonomy.service import gates as autonomy_gates
 from evo_agents.hub.server.forge.client.github_app import GitHubApp
 from evo_agents.hub.server.forge.models.github import GitHubRefused, GitHubUnavailable

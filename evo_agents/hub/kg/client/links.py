@@ -14,8 +14,8 @@ from urllib.parse import urlencode
 
 from evo_agents.hub.api import route
 from evo_agents.hub.client import Hub, HubError
-from evo_agents.hub.memory import AGENT_SINK
-from evo_agents.kg.serve import DATA_META
+from evo_agents.hub.memory.core import AGENT_SINK
+from evo_agents.kg.serve.core import DATA_META
 
 TOOL = "kg_propose"
 REVIEW_RULES = ("dangling_mention", "ambiguous_match")
@@ -45,7 +45,7 @@ def read_review(project: str, hub: Hub | None = None) -> list[dict]:
 
 
 def _client(hub: Hub, project: str):
-    from evo_agents.hub.mcp_proxy import McpClient, run_credentials
+    from evo_agents.hub.mcp.proxy import McpClient, run_credentials
 
     run = run_credentials()
     if run is not None:

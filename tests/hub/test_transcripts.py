@@ -1,4 +1,4 @@
-"""The transcripts of sessions on this machine (``evo_agents.hub.transcripts``): where they are found, how a part is
+"""The transcripts of sessions on this machine (``evo_agents.hub.sessions.transcripts``): where they are found, how a part is
 read and redacted, and what the hooks queue and start.
 
 Step 2 of plan history-driven-curator, criterion a1 on the machine's side: every transcript of a Claude Code or Codex
@@ -16,9 +16,9 @@ from pathlib import Path
 
 import pytest
 
-from evo_agents.hub import transcripts
-from evo_agents.hub.memory_places import slug
-from evo_agents.hub.transcripts import CLAUDE, CODEX, MAIN, OMITTED, Found, Queue, State, chain, read_part
+from evo_agents.hub.memory.places import slug
+from evo_agents.hub.sessions import transcripts
+from evo_agents.hub.sessions.transcripts import CLAUDE, CODEX, MAIN, OMITTED, Found, Queue, State, chain, read_part
 from tests.hub.test_digest import SESSION, answered, at, said, session_lines, tool_use
 from tests.hub.test_redact import ANTHROPIC_KEY, HUB_TOKEN
 

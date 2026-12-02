@@ -21,7 +21,8 @@ from urllib.parse import quote
 
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from evo_agents.hub import machines, runs
+from evo_agents.hub import machines
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.notifications.service.notifier import NOTIFIER
 from evo_agents.hub.server.workers.models.workers import Worker

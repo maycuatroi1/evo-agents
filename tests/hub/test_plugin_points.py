@@ -36,8 +36,11 @@ from fastapi.testclient import TestClient
 from sqlalchemy import column, delete, func, insert, select, table, update
 
 from evo_agents.hub import migrate as hub_migrate
-from evo_agents.hub import plugin_calls, plugin_events, plugin_jobs, runs
-from evo_agents.hub.plugin_calls import PluginCallError, PluginHostClient, PluginHostUnavailable
+from evo_agents.hub.plugin import calls as plugin_calls
+from evo_agents.hub.plugin import events as plugin_events
+from evo_agents.hub.plugin import jobs as plugin_jobs
+from evo_agents.hub.plugin.calls import PluginCallError, PluginHostClient, PluginHostUnavailable
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.app import create_app
 from evo_agents.hub.server.notifications.service.channels import channel_class
 from evo_agents.hub.server.notifications.service.notifier import NOTIFIER
@@ -145,7 +148,7 @@ def fake(client) -> FakeHost:
 @pytest.fixture
 def host(client, tmp_path):
     """The sample plugin's backend in a real plugin host, which the api reaches over the host's HTTP app."""
-    from evo_agents.hub.plugin_host_service import create_host_app
+    from evo_agents.hub.plugin.host_service import create_host_app
     from evo_agents.plugins.host import Host
 
     runner = Host(tmp_path / "plugins", allow_shared_user=True)

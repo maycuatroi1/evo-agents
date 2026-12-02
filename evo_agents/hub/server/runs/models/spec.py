@@ -7,7 +7,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from evo_agents.hub import author, runs
+from evo_agents.hub import author
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.runs.models import browser as browser_help
 from evo_agents.hub.server.runs.models.attachment_parts import Attachment
 from evo_agents.hub.server.runs.models.routing import RunRouting
@@ -34,7 +35,7 @@ class ClaimRequest(BaseModel):
 
 
 class ReplayTask(BaseModel):
-    """The task a replay run does again (``evo_agents.hub.replay``): a step of a plan done before, in its repo, from its
+    """The task a replay run does again (``evo_agents.hub.curator.replay``): a step of a plan done before, in its repo, from its
     base commit (null until a replay of it read it from its commits)."""
 
     __module__ = "evo_agents.hub.server.runs.models"  # its OpenAPI name, shared with replays.ReplayTask, is by module

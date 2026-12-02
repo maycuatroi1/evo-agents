@@ -3,7 +3,7 @@
 lists, and the text of an audit row (the writes of its ``provider_accounts`` and ``accounts`` rows are in
 ``repository.provider_accounts``).
 
-``endpoint`` takes the provider's entry in the catalog (``evo_agents.hub.model_catalog``): an entry the gateway serves
+``endpoint`` takes the provider's entry in the catalog (``evo_agents.hub.model.catalog``): an entry the gateway serves
 (``via`` gateway; the Claude subscription signs in instead), whose base URL and API format are the defaults a write may
 change. A custom entry (custom-openai, custom-anthropic) has no base URL, so a write gives one. ``checked_url`` checks
 it as ``public_endpoint`` says, its addresses included. ``listed_models`` takes the models a write typed, adds the
@@ -22,9 +22,9 @@ from urllib.parse import urlsplit
 from fastapi import Request
 from pydantic import AwareDatetime, SecretStr
 
-from evo_agents.hub import model_catalog
 from evo_agents.hub.accounts import account_state
-from evo_agents.hub.credentials import MAX_SECRET_BYTES
+from evo_agents.hub.credentials.core import MAX_SECRET_BYTES
+from evo_agents.hub.model import catalog as model_catalog
 from evo_agents.hub.provider_accounts import MAX_MODELS, model_refusal, unique_models
 from evo_agents.hub.server.accounts.models.probe import Probe
 from evo_agents.hub.server.accounts.models.provider_accounts import ModelsFrom, ProviderProbe

@@ -11,10 +11,10 @@ from urllib.parse import urlsplit
 from fastapi import Path
 from pydantic import BaseModel, Field, field_validator
 
-from evo_agents.hub import task_runs
 from evo_agents.hub.server.base.models import StrictModel
 from evo_agents.hub.server.errors import ErrorBody
 from evo_agents.hub.server.runs.models import MAX_ID
+from evo_agents.hub.tasks import runs as task_runs
 
 MAX_ASSETS = 20  # member_tasks.assets (0263)
 MAX_ASSET_CHARS = 2048

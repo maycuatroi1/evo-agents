@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from fastapi import APIRouter, HTTPException, Response
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from evo_agents.hub.plugin_calls import (
+from evo_agents.hub.plugin.calls import (
     CoreContext,
     PluginCallError,
     PluginHostUnavailable,

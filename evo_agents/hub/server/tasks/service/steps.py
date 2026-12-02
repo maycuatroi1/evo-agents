@@ -5,7 +5,7 @@ When a step turns done, every task of the project linked to it gets a row in its
 X step N go from its old status to done. When the config sets ``on_steps_done`` and every plan step a task links is
 done now, the task moves to that status, unless it is finished already (a status of group done or cancelled); the
 row of that move names the step that was the last, and the move emits ``tasks.status`` (cause ``steps_done``, the hub
-its actor; ``evo_agents.hub.task_status``). The plan is never changed.
+its actor; ``evo_agents.hub.tasks.status``). The plan is never changed.
 
 The hub delivers an event at least once, with the same delivery id on every try: a row written for a delivery names
 it, and a task that has its row already is passed over, so a second try writes nothing.
@@ -15,7 +15,6 @@ from __future__ import annotations
 
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import task_status
 from evo_agents.hub.server.tasks.models.rows import DONE
 from evo_agents.hub.server.tasks.models.values import Settings, TasksError
 from evo_agents.hub.server.tasks.repository import history
@@ -23,6 +22,7 @@ from evo_agents.hub.server.tasks.repository import links as link_rows
 from evo_agents.hub.server.tasks.repository import tasks as task_rows
 from evo_agents.hub.server.tasks.service.links import step_states
 from evo_agents.hub.server.tasks.service.project import settings
+from evo_agents.hub.tasks import status as task_status
 
 STEP = "plan_step"  # the field of a step's row in a task's history
 

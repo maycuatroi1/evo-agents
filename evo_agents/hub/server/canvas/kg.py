@@ -34,7 +34,7 @@ from urllib.parse import quote
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub.kg.sources.problems import ADDRESSES, problem_node_id
-from evo_agents.hub.plugin_calls import CoreContext
+from evo_agents.hub.plugin.calls import CoreContext
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.canvas.models.content import FEEDBACK
 from evo_agents.hub.server.canvas.models.rows import CanvasRow, ClaimRow

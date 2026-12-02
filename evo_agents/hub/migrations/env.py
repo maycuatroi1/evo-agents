@@ -6,14 +6,14 @@ Revisions live in ``versions/``, named ``NNNN_name.py`` with ``revision = "NNNN"
 SQL. Autogenerate compares the database with ``evo_agents.hub.tables.core`` (types and server defaults included) and
 leaves procrastinate's tables to procrastinate, and the tables of core plugins to their own chains: those the hub's
 older revisions made (``owned.PLUGIN_OWNED_TABLES``) and those of the installed core plugins' own metadata
-(``evo_agents.hub.plugin_schema``), with their version tables, ``alembic_version_<id>``.
+(``evo_agents.hub.plugin.schema``), with their version tables, ``alembic_version_<id>``.
 """
 
 from alembic import context
 
 from evo_agents.hub.migrate import limit_revision
 from evo_agents.hub.migrations.owned import PLUGIN_OWNED_TABLES
-from evo_agents.hub.plugin_schema import installed_tables
+from evo_agents.hub.plugin.schema import installed_tables
 from evo_agents.hub.tables.core import metadata
 
 config = context.config

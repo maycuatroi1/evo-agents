@@ -11,7 +11,7 @@ pytest.importorskip("sqlalchemy")
 
 from evo_agents.hub.server.kg.models.eval_sets import EvalSetBody
 from evo_agents.hub.server.kg.service import eval_sets as service
-from evo_agents.kg.evaluate import HOLDOUT, TUNE, split_of
+from evo_agents.kg.eval.core import HOLDOUT, TUNE, split_of
 
 
 def ids_of(split: str, n: int) -> list[str]:

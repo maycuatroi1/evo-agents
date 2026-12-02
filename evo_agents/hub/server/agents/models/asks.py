@@ -7,9 +7,11 @@ from dataclasses import dataclass
 
 from pydantic import BaseModel, Field, field_validator
 
-from evo_agents.hub import chats, runs, system_context
+from evo_agents.hub import chats
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.chats.models.agents import Handle
 from evo_agents.hub.server.systems.models.work_status import Outcome
+from evo_agents.hub.system import context as system_context
 
 ANSWER_IN_THREAD = 2048  # bytes of the answer the asking run's thread shows; the agent gets it whole
 THREAD_CUT_MARK = "\n[cut by the hub: {omitted} of {total} bytes left out; message #{message} has the whole answer]"

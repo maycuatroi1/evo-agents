@@ -20,7 +20,7 @@ import argparse
 from evo_agents.clikit import Arg, Result, Stderr, Text
 from evo_agents.worker.cli.agent import chat_failed, chat_only
 from evo_agents.worker.cli.base import EXIT_FAILED, AgentCommand, AgentRunContext, text_of
-from evo_agents.worker.run_decisions import note_decision
+from evo_agents.worker.runner.decisions import note_decision
 
 ROUTE = "escalate"
 BRIEF = ("goal", "output", "bounds", "done_when", "refs")  # the optional fields of an escalation, as the hub names them

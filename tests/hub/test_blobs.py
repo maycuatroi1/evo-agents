@@ -35,7 +35,7 @@ from psycopg import errors
 from sqlalchemy import Text, cast, delete, func, insert, literal, select, true, update
 
 from evo_agents import __version__
-from evo_agents.hub.blobs import (
+from evo_agents.hub.blobs.core import (
     HUB_ONLY_KINDS,
     KIND_LIMITS,
     UPLOAD_KINDS,
@@ -46,8 +46,8 @@ from evo_agents.hub.blobs import (
     new_upload_id,
     upload_key,
 )
-from evo_agents.hub.config import S3_INTERNAL_ENDPOINT, ConfigError, HubConfig, load_config
-from evo_agents.hub.config_sections import S3_VARIABLES
+from evo_agents.hub.config.core import S3_INTERNAL_ENDPOINT, ConfigError, HubConfig, load_config
+from evo_agents.hub.config.sections import S3_VARIABLES
 from evo_agents.hub.db import make_engine, open_pool
 from evo_agents.hub.log import JsonFormatter, scrub
 from evo_agents.hub.migrate import head_revision, migrate

@@ -41,9 +41,11 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from evo_agents import __version__
-from evo_agents.hub import bus, jobs, plugin_events
+from evo_agents.hub import bus, jobs
 from evo_agents.hub.db import CONNECT_TIMEOUT
+from evo_agents.hub.plugin import events as plugin_events
 from evo_agents.hub.tables import core as tables
+from evo_agents.infra.retry import Backoff, Exponential, RetryPolicy
 
 log = logging.getLogger(__name__)
 
@@ -59,6 +61,12 @@ def _stopping() -> bool:
     fails, a close that fails) replaces it, and a loop that tries again on that error would never end."""
     task = asyncio.current_task()
     return task is not None and task.cancelling() > 0
+
+
+# reaching the broker, or LISTEN again: CONNECT_BACKOFF doubling, until it works or the task is cancelled
+CONNECT_RETRY = RetryPolicy(
+    Exponential(*CONNECT_BACKOFF), tries=None, retry_on=lambda exc: isinstance(exc, Exception) and not _stopping()
+)
 
 
 class Broker:
@@ -135,7 +143,7 @@ class Deliverer:
 
     async def listen(self) -> None:
         """Wake the relay on each notification of ``bus.CHANNEL``, and once each time the LISTEN is (re)made."""
-        backoff = CONNECT_BACKOFF[0]
+        backoff = Backoff(CONNECT_RETRY.delays)
         while True:
             try:
                 conn = await psycopg.AsyncConnection.connect(
@@ -143,17 +151,17 @@ class Deliverer:
                 )
                 async with conn:
                     await conn.execute(sql.SQL("LISTEN {}").format(sql.Identifier(bus.CHANNEL)))
-                    backoff = CONNECT_BACKOFF[0]
+                    backoff.reset()
                     self.on_notify(None)
                     async for notify in conn.notifies():
                         self.on_notify(notify.payload)
             except (psycopg.Error, OSError) as exc:
+                wait = backoff.next()
                 log.warning(
                     "deliver cannot listen; the relay looks every few seconds instead",
-                    extra={"error": type(exc).__name__, "retry_s": backoff},
+                    extra={"error": type(exc).__name__, "retry_s": wait},
                 )
-                await asyncio.sleep(backoff)
-                backoff = min(backoff * 2, CONNECT_BACKOFF[1])
+                await asyncio.sleep(wait)
 
     async def relay_once(self) -> dict:
         """Publish what is due and the notifications' news; what could not be published goes to the jobs."""
@@ -256,19 +264,15 @@ class Deliverer:
     async def keep_connected(self) -> None:
         """Reach the broker, trying again with a backoff until it answers, then consume; look for plugins installed
         since every PLUGINS_SECONDS."""
-        backoff = CONNECT_BACKOFF[0]
+
+        def unreached(exc: BaseException, wait: float) -> None:
+            log.warning(
+                "deliver cannot reach the broker; the jobs deliver meanwhile",
+                extra={"error": type(exc).__name__, "retry_s": wait},
+            )
+
         while not self.broker.ready:
-            try:
-                await self.broker.connect()
-            except Exception as exc:
-                if _stopping():
-                    raise
-                log.warning(
-                    "deliver cannot reach the broker; the jobs deliver meanwhile",
-                    extra={"error": type(exc).__name__, "retry_s": backoff},
-                )
-                await asyncio.sleep(backoff)
-                backoff = min(backoff * 2, CONNECT_BACKOFF[1])
+            await CONNECT_RETRY.acall(self.broker.connect, retrying=unreached)
         log.info("deliver connected to the broker")
         self.wake.set()
         while True:
@@ -295,10 +299,10 @@ class Deliverer:
 
 
 async def run(config) -> int:
-    from evo_agents.hub.blobs import BlobStore
+    from evo_agents.hub.blobs.core import BlobStore
     from evo_agents.hub.db import make_engine, open_pool
     from evo_agents.hub.log import redact_dsn
-    from evo_agents.hub.plugin_calls import PluginHostClient
+    from evo_agents.hub.plugin.calls import PluginHostClient
 
     target = redact_dsn(config.dsn)
     log.info("deliver starting", extra={"version": __version__, "db": target})

@@ -8,7 +8,7 @@ from typing import Annotated, Literal
 
 from pydantic import UUID4, BaseModel, Field
 
-from evo_agents.hub.blobs import UPLOAD_KINDS
+from evo_agents.hub.blobs.core import UPLOAD_KINDS
 from evo_agents.hub.server.base.models import PROJECT_NAME, Sha256
 
 MAX_ITEMS = 1000

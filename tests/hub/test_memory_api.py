@@ -14,7 +14,7 @@ import re
 import pytest
 
 from evo_agents.hub.access import ProjectRules
-from evo_agents.hub.memory import AGENT_SINK
+from evo_agents.hub.memory.core import AGENT_SINK
 from tests.hub import live, pg
 
 LEVELS = ["public", "internal", "customer", "secret"]

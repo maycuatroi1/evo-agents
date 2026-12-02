@@ -1,5 +1,5 @@
 """The hub's events (``evo_agents.hub.hub_events``) and the three plugin events of plan living-lean-canvas
-(``evo_agents.hub.plugin_events``), as criterion a6 names them.
+(``evo_agents.hub.plugin.events``), as criterion a6 names them.
 
 A rev of a claim emits canvas.claim, an approved baseline canvas.baseline, a batch of signals signal.posted, each in
 the transaction that made it: to the plugins granted canvas:read or signals:read that take them, at least once, as the
@@ -25,7 +25,8 @@ if not pg.DSN:
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
-from evo_agents.hub import hub_events, plugin_events
+from evo_agents.hub import hub_events
+from evo_agents.hub.plugin import events as plugin_events
 from evo_agents.hub.server.app import create_app
 from evo_agents.hub.tables import core as tables
 from evo_agents.plugins import protocol

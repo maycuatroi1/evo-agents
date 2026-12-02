@@ -1,5 +1,5 @@
 """The check of a project's release schedule, and the job ``hub.release_schedules`` that makes it once a local day
-(``evo_agents.hub.releases`` describes both).
+(``evo_agents.hub.releases.core`` describes both).
 
 ``check`` is one check of one schedule, for the job (trigger ``schedule``, the local day ``releases.due_day`` names) or
 for an admin's ``evo-agents hub release run`` (trigger ``manual``, the local day of now). It reads nothing of GitHub
@@ -40,8 +40,8 @@ from sqlalchemy import null
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import releases
-from evo_agents.hub.credentials import github_repo
+from evo_agents.hub.credentials.core import github_repo
+from evo_agents.hub.releases import core as releases
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.chats.service.runs import hub_reply
 from evo_agents.hub.server.forge.client.github_app import GitHubApp

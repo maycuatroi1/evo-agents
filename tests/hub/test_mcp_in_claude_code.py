@@ -25,7 +25,7 @@ import urllib.request
 
 import pytest
 
-from evo_agents.kg.serve import CAP_CHARS
+from evo_agents.kg.serve.core import CAP_CHARS
 from evo_agents.kg.sessions import READ_META
 from evo_agents.kg.sync import sync_project
 from tests.hub import live, pg

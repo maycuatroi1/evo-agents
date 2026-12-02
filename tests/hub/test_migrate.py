@@ -6886,10 +6886,21 @@ def test_0279_keeps_machine_stops_and_lets_members_mute_machine_stopped_and_goin
     assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0279") :]
 
 
-def test_0280_keeps_the_release_check_of_a_schedule_and_going_back_drops_it(hub_db):
-    """0280 adds release_schedules.check_command, null on the rows it finds, a non-empty line without a control
-    character; going back drops it."""
+def test_0280_gives_runs_a_cancel_reason_and_who_cancelled_and_going_back_drops_them(hub_db):
+    """0280 adds the nullable columns cancel_reason and cancelled_by to runs; going back drops them."""
     move_to(hub_db, "0279")
+    assert {"cancel_reason", "cancelled_by"}.isdisjoint(columns(hub_db, "runs"))
+    move_to(hub_db, "0280")
+    assert {"cancel_reason", "cancelled_by"} <= columns(hub_db, "runs")
+    move_to(hub_db, "0279", down=True)
+    assert {"cancel_reason", "cancelled_by"}.isdisjoint(columns(hub_db, "runs"))
+    assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0280") :]
+
+
+def test_0280_keeps_the_release_check_of_a_schedule_and_going_back_drops_it(hub_db):
+    """0281 adds release_schedules.check_command, null on the rows it finds, a non-empty line without a control
+    character; going back drops it."""
+    move_to(hub_db, "0280")
     s = SCHEDULES_0067
     with live.connect(hub_db) as conn:
         ids = seed(conn)
@@ -6897,7 +6908,7 @@ def test_0280_keeps_the_release_check_of_a_schedule_and_going_back_drops_it(hub_
         schedule |= {"target_ref": "nightly", "tag_pattern": "v*", "workflow": "release.yml", "paths": ["uv.lock"]}
         conn.execute(insert(s).values(schedule | {"owner_id": ids["user"], "updated_by": ids["user"]}))
     assert "check_command" not in columns(hub_db, "release_schedules")
-    move_to(hub_db, "0280")
+    move_to(hub_db, "0281")
     t = hub_tables.release_schedules
     assert query(hub_db, select(t.c.check_command)) == [(None,)]
     with live.connect(hub_db) as conn:
@@ -6905,16 +6916,16 @@ def test_0280_keeps_the_release_check_of_a_schedule_and_going_back_drops_it(hub_
     for refused in ("", "a\nb", "x" * 501):
         with live.connect(hub_db) as conn, pytest.raises(errors.CheckViolation):
             conn.execute(update(t).values(check_command=refused))
-    move_to(hub_db, "0279", down=True)
+    move_to(hub_db, "0280", down=True)
     assert "check_command" not in columns(hub_db, "release_schedules")
-    assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0280") :]
+    assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0281") :]
 
 
 def test_0281_keeps_the_pretag_workflow_and_the_ci_of_a_release_branch_and_going_back_drops_them(hub_db):
-    """0281 adds release_schedules.pretag_workflow, null on the rows it finds, a workflow file name; release_runs
+    """0282 adds release_schedules.pretag_workflow, null on the rows it finds, a workflow file name; release_runs
     gains fixes_run and the CI of its branch before the tag (ci_*), under release_runs_ci_check; going back drops
     them."""
-    move_to(hub_db, "0280")
+    move_to(hub_db, "0281")
     s = SCHEDULES_0067
     with live.connect(hub_db) as conn:
         ids = seed(conn)
@@ -6925,7 +6936,7 @@ def test_0281_keeps_the_pretag_workflow_and_the_ci_of_a_release_branch_and_going
     added |= {"ci_rerun_of_attempt", "ci_started_at", "ci_failures", "ci_problem"}
     assert "pretag_workflow" not in columns(hub_db, "release_schedules")
     assert not added & columns(hub_db, "release_runs")
-    move_to(hub_db, "0281")
+    move_to(hub_db, "0282")
     t = hub_tables.release_schedules
     assert query(hub_db, select(t.c.pretag_workflow)) == [(None,)]
     assert added <= columns(hub_db, "release_runs")
@@ -6935,24 +6946,24 @@ def test_0281_keeps_the_pretag_workflow_and_the_ci_of_a_release_branch_and_going
     for refused in ("", "ci", "../ci.yml", "a b.yml"):
         with live.connect(hub_db) as conn, pytest.raises(errors.CheckViolation):
             conn.execute(update(t).values(pretag_workflow=refused))
-    move_to(hub_db, "0280", down=True)
+    move_to(hub_db, "0281", down=True)
     assert "pretag_workflow" not in columns(hub_db, "release_schedules")
     assert not added & columns(hub_db, "release_runs")
-    assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0281") :]
+    assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0282") :]
 
 
 def test_0282_counts_the_retries_of_a_release_cycle_and_going_back_drops_them(hub_db):
-    """0282 adds release_cycles.retries, a JSON object of the hub's retries per cause, empty by default, under
+    """0283 adds release_cycles.retries, a JSON object of the hub's retries per cause, empty by default, under
     release_cycles_retries_check; going back drops it."""
-    move_to(hub_db, "0281")
-    assert "retries" not in columns(hub_db, "release_cycles")
     move_to(hub_db, "0282")
+    assert "retries" not in columns(hub_db, "release_cycles")
+    move_to(hub_db, "0283")
     assert "retries" in columns(hub_db, "release_cycles")
     assert "jsonb_typeof" in _constraint(hub_db, "release_cycles_retries_check")
     c = table("columns", column("table_name"), column("column_name"), column("column_default"))
     c.schema = "information_schema"
     found = select(c.c.column_default).where(c.c.table_name == "release_cycles", c.c.column_name == "retries")
     assert query(hub_db, found) == [("'{}'::jsonb",)]
-    move_to(hub_db, "0281", down=True)
+    move_to(hub_db, "0282", down=True)
     assert "retries" not in columns(hub_db, "release_cycles")
-    assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0282") :]
+    assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0283") :]

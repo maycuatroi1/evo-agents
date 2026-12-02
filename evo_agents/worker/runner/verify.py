@@ -16,9 +16,12 @@ from collections.abc import Collection
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from evo_agents.hub import proofs, runs
-from evo_agents.worker import credentials, untrusted
-from evo_agents.worker.runner.common import RunFailed, Stopped, cut, log
+from evo_agents.hub import proofs
+from evo_agents.hub.runs import core as runs
+from evo_agents.infra.text import shorten
+from evo_agents.worker import untrusted
+from evo_agents.worker.credentials import core as credentials
+from evo_agents.worker.runner.common import RunFailed, Stopped, log
 from evo_agents.worker.runner.transitions import result_commands, summary_of
 
 if TYPE_CHECKING:
@@ -86,7 +89,7 @@ def read_summary(run: Run, directory: Path) -> str | None:
 def verify_event(command: str, code: int, duration_ms: int, output: str) -> dict:
     """The ``system`` event of a verify command that ran."""
     return {
-        "text": f"verify: `{cut(command, 200)}` exited {code} after {duration_ms} ms",
+        "text": f"verify: `{shorten(command, 200)}` exited {code} after {duration_ms} ms",
         "command": command,
         "exit_code": code,
         "duration_ms": duration_ms,

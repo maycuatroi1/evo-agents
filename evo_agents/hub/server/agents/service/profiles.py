@@ -35,8 +35,9 @@ import hashlib
 from fastapi import HTTPException, Request
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import blob_gc, profiles
-from evo_agents.hub.blobs import BlobStoreUnavailable
+from evo_agents.hub import profiles
+from evo_agents.hub.blobs import gc as blob_gc
+from evo_agents.hub.blobs.core import BlobStoreUnavailable
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.accounts.service import pools as account_pools
 from evo_agents.hub.server.agent_accounts.service.accounts import retire_profile_accounts

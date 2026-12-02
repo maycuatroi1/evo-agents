@@ -419,7 +419,7 @@ def hub(hub_db, tmp_path, s3):
     alice writes in both, carol reads demo, the stranger has no grant, the admin is a hub admin without one."""
     from fastapi.testclient import TestClient
 
-    from evo_agents.hub.config import HubConfig
+    from evo_agents.hub.config.core import HubConfig
     from evo_agents.hub.server.app import create_app
 
     config = HubConfig(
@@ -489,7 +489,7 @@ def published(db) -> list[tuple]:
 
 @needs_pg
 def test_a_bundle_of_10_mib_and_one_byte_is_refused_before_any_url_is_issued(hub, tmp_path):
-    from evo_agents.hub.blobs import KIND_LIMITS
+    from evo_agents.hub.blobs.core import KIND_LIMITS
 
     assert KIND_LIMITS["skill-bundle"] == MAX_BUNDLE == 10 * MiB
     for login, project in ((live.ADMIN, None), ("alice", "demo")):
@@ -938,7 +938,7 @@ def test_check_changes_no_hash_of_the_tree_and_downloads_nothing(hub, tmp_path, 
 
 @needs_pg
 def test_a_downloaded_bundle_with_another_sha256_stops_the_sync_before_any_write(hub, tmp_path, own_home):
-    from evo_agents.hub.blobs import blob_key
+    from evo_agents.hub.blobs.core import blob_key
 
     home = own_home
     admin, carol = hub.as_(live.ADMIN), hub.as_("carol")

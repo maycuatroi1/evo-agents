@@ -3,6 +3,7 @@ queries and the attributes a reader without a grant on a span's project still se
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from datetime import datetime
 from typing import Annotated, Any
 
@@ -22,6 +23,17 @@ SHOWN_ATTRIBUTES = ("gen_ai.",)  # the attributes a reader without a grant on a 
 
 TraceId = Annotated[int, Path(ge=1, le=MAX_ID)]
 READ_REFUSALS: dict[int | str, dict[str, Any]] = {403: {"model": ErrorBody}, 404: {"model": ErrorBody}}
+
+
+@dataclass(frozen=True)
+class SystemRef:
+    """A system as a run sees it: its id (None once deleted), slug, project, the revision and spec it runs under."""
+
+    id: int | None
+    slug: str
+    project_id: int
+    revision: int
+    spec: dict
 
 
 class SpanOut(BaseModel):

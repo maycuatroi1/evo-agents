@@ -1,5 +1,5 @@
 """The ops of a project's default system (plan hub-steward): the pass of the queue of operations events
-(``evo_agents.hub.ops_queue`` describes the queue), tier 0 of the queue, what the hub does by itself with no model,
+(``evo_agents.hub.server.ops.repository.batches`` describes the queue), tier 0 of the queue, what the hub does by itself with no model,
 the ops threads it opens to the system's Orchestrator for a batch that closed with items left, the ops actions of
 that Orchestrator in its thread, and what the Inbox shows of the batches that hold a notification.
 

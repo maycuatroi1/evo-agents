@@ -8,7 +8,7 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Header, Request
 
-from evo_agents.hub import probes
+from evo_agents.hub.curator import probes
 from evo_agents.hub.server.errors import ErrorBody
 from evo_agents.hub.server.probes.models.runs import ProbeReport, ProbeRun
 from evo_agents.hub.server.probes.service import runs as service

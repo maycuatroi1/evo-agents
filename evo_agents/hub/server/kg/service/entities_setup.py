@@ -25,7 +25,7 @@ from evo_agents.hub.server.project_registry.service import project_archive
 from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.security import holds
 from evo_agents.kg import strategy as kg_strategy
-from evo_agents.kg.entities import sink_problem
+from evo_agents.kg.entities.core import sink_problem
 from evo_agents.schema.policy import Policy
 
 

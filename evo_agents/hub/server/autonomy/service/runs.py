@@ -35,8 +35,11 @@ from sqlalchemy import Text, and_, false, func, literal, or_, true
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import autonomy, autonomy_levels, org, profiles, runs
-from evo_agents.hub.autonomy_levels import Reached
+from evo_agents.hub import org, profiles
+from evo_agents.hub.autonomy import core as autonomy
+from evo_agents.hub.autonomy import levels as autonomy_levels
+from evo_agents.hub.autonomy.levels import Reached
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.autonomy.repository import runs as store
 from evo_agents.hub.server.autonomy.repository.levels import newest_pref
 from evo_agents.hub.tables import core as tables

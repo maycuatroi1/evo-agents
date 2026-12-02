@@ -13,10 +13,10 @@ from pathlib import Path
 
 import pytest
 
-from evo_agents.hub.autonomy_levels import CLASSES
+from evo_agents.hub.autonomy.levels import CLASSES
 from evo_agents.worker import pull_heads
-from evo_agents.worker.autonomy_hook import Gate
-from evo_agents.worker.command_classes import classify
+from evo_agents.worker.guards.autonomy import Gate
+from evo_agents.worker.guards.command_classes import classify
 
 HEAD = "a1" * 20
 OTHER = "b2" * 20

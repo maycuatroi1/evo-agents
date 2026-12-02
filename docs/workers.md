@@ -8,9 +8,9 @@ works. The hub then records the step's progress in the plan. From 0.4.0 a member
 their workers, as a plan run that does every step not done yet and asks the member only the decisions that matter
 (see [Plan runs](#plan-runs)). The worker always calls the hub over HTTPS and never opens a port on the machine.
 
-This page describes version 1 of the worker protocol. `evo_agents/hub/runs.py` holds the model it rests on: the run
+This page describes version 1 of the worker protocol. `evo_agents/hub/runs/core.py` holds the model it rests on: the run
 kinds and states and who may change them, a worker's status, the event kinds, which steps are ready, and the
-decisions and notices of a plan run; `evo_agents/hub/run_prompts.py` builds the prompts a run gives its agent. It needs
+decisions and notices of a plan run; `evo_agents/hub/runs/prompts.py` builds the prompts a run gives its agent. It needs
 only the standard library, so the api and the daemon share it. Schema 0009 holds the tables, and 0010 adds plan runs, decisions and notifications, and `evo_agents/hub/server/workers/` the routes that register and stop workers (pairings, join,
 direct registration, list, drain, undrain, revoke). The package `evo_agents/hub/server/runs` holds the queue: ready
 steps, dispatch, claim, heartbeat, state reports, the list of runs, and the owner's cancel, approve, rerun, takeover
@@ -1236,7 +1236,7 @@ row `curator.close` with the run, and the ledger line `closed` names the Builder
 
 ## Task runs
 
-A task run (kind `task`, `evo_agents.hub.task_runs`) is one turn of an agent type of a plugin on a task the plugin
+A task run (kind `task`, `evo_agents.hub.tasks.runs`) is one turn of an agent type of a plugin on a task the plugin
 handed it through the hub's API (`docs/plugins.md`, Agent types). The hub queues it with no plan (`plan_id` empty), the
 task in `request`, the agent type (`agent_type_id`), the type's profile, dispatched by the member the project named
 for the type (`run_as`), the branch `task/<id>` (the id of the run the dispatch made) and the repos of its project
@@ -1400,7 +1400,7 @@ looked at once each time the wait wakes. A wait inside the session parks nothing
 while a command the agent started in the background runs, up to the run's time cap, and run #1537 of evo-agents held a
 worker slot for more than seven hours that way, with Monitor watches of a tag's CI, PyPI and builds of the knowledge
 graph, loops that slept and a `sleep 590`. So a claude-code plan or chat run gets a PreToolUse hook of waits
-(`evo_agents.worker.wait_guard`) that refuses Monitor, a Bash command that sleeps 2 minutes or more at once, a loop that
+(`evo_agents.worker.guards.waits`) that refuses Monitor, a Bash command that sleeps 2 minutes or more at once, a loop that
 sleeps 5 seconds or more, and `gh run watch`, `gh pr checks --watch`, `watch`, `evo-agents hub run logs --follow` and
 `evo-agents hub run watch`,
 in the foreground or the background, with words that name `evo-agents worker wait`; each refusal is a `system` event of
@@ -1409,7 +1409,7 @@ poll kept in a script gets past it; the run's prompt and its system note say the
 every Monitor watch, the session is not offered Monitor at all (`--disallowedTools Monitor`), and the system note says
 that a command started in the background on the machine wakes the session in a new turn when it ends.
 
-The same hook refuses a broad test run (`evo_agents.worker.broad_tests`): a pytest command that names no test file or
+The same hook refuses a broad test run (`evo_agents.worker.guards.test_runs`): a pytest command that names no test file or
 node (the whole suite, or the suite less what `--ignore` leaves out), a directory or a glob, more than 10 files, or a
 `timeout` over 600 seconds; `--collect-only` and `--last-failed` pass. The step's verify runs once through the worker,
 the Judge of the merge check runs the verify of every done step again, and the full CI runs on the release tag: run
@@ -1424,7 +1424,7 @@ only the pull requests an open wait names, at each pass of the reaper (`workflow
 moment once per head commit as an event `github.pull_request` (`repo`, `number`, `moment`, `state`, `merged`,
 `head_sha`, `ci`, `url`), and a wait whose `--contains` match it wakes. Leave `moment` out to wake on the first of them.
 
-It refuses the checks of every package of a JavaScript workspace too (`evo_agents.worker.broad_checks`), in the
+It refuses the checks of every package of a JavaScript workspace too (`evo_agents.worker.guards.workspace_checks`), in the
 foreground or the background: `turbo run TASK` without `--filter` or `--affected`, `pnpm -r` of a script or of a
 typecheck or test tool without `--filter`, `npm` with `--workspaces`, `yarn workspaces foreach`, `nx run-many`,
 `lerna run`, and a script of a package.json that runs one of those, such as `pnpm check` at the root of a workspace
@@ -2592,7 +2592,7 @@ agent sent no `usage_update` before it stopped still counts as free. Migration 0
 ended so before it.
 
 What a run spent itself is the hub's ledger of its `usage_update` events, kept as they come whatever the run's state
-(`run_spend`, `evo_agents.hub.run_spend`; Run's `spend`): its tokens and cost by agent session and model, so a run
+(`run_spend`, `evo_agents.hub.runs.spend`; Run's `spend`): its tokens and cost by agent session and model, so a run
 that runs, waits or is parked, or ends done because a new run resumes it, shows what it spent so far. A running total
 (Claude Code's cost and `models`, Codex's thread tokens, an ACP agent's cost) counts what earlier runs of the session
 spent too, so the ledger takes the run's share: from where the latest earlier run of the session left it (its `ends`),
@@ -2650,7 +2650,7 @@ neither way has its model chosen by the project's Token strategy:
 Every run, routed or not, reports `model_used`: the model the runtime said it used (the model of Claude Code's init
 message, opencode's `provider/model`), else the one the daemon asked for, else none. The hub keeps it as the run's
 `model_used`, so what runs cost can be read by model. The rules both sides share are in
-`evo_agents/hub/model_router.py`, the daemon's part in `evo_agents/worker/model_router.py`.
+`evo_agents/hub/model/router.py`, the daemon's part in `evo_agents/worker/model_router.py`.
 
 ### Runtimes of plugins
 
@@ -2847,8 +2847,8 @@ A run with a snapshot of autonomy also commits through hooks that add the traile
 
 The claim of a run with a snapshot of autonomy carries its card (`autonomy`: each class with its mode and
 source). For every claude-code run that has one, under any profile and still under bypassPermissions, the daemon adds a
-second PreToolUse hook (`evo_agents/worker/autonomy_hook.py`) beside the refusal of `claude` calls. It sorts each Bash
-command into a class by the patterns of `evo_agents/worker/command_classes.py` (a forced push, `DROP TABLE` through an
+second PreToolUse hook (`evo_agents/worker/guards/autonomy.py`) beside the refusal of `claude` calls. It sorts each Bash
+command into a class by the patterns of `evo_agents/worker/guards/command_classes.py` (a forced push, `DROP TABLE` through an
 SQL client, `rm -rf` outside the worktree, `terraform destroy` are K9; `gh pr merge` and a push to a default branch K5;
 a tag `v*` and `gh release create` K6; ...) and acts on the class's mode: deny refuses with the class, the mode and the
 source; ask refuses and tells the agent to run `evo-agents worker ask --category <category>` and then the command again
@@ -3001,7 +3001,7 @@ Claude Code only:
   how much the run may still take (`GET /v1/worker/runs/{id}/output-settings`): a file past a limit (200 MiB a file,
   500 outputs or 1 GiB a run) is an `error:` line naming it and exit status 1, and nothing is sent; a hub that does not
   answer then is no refusal. It then puts a copy of each file in the run's queue (`runs/<run>/outputs/` of the
-  worker's state, `evo_agents.worker.output_queue`) and returns: the daemon uploads them in the background.
+  worker's state, `evo_agents.worker.outputs.queue`) and returns: the daemon uploads them in the background.
   `--attach FILE` of `worker ask` and `worker chat post` sends files the same way, waits (at most 110 seconds) until
   the hub recorded them, and names them in the question or the message (`output_ids`, at most 20).
   `--interactive` of `worker output` and of `worker chat post --attach` marks each file an interactive answer: an
@@ -3205,6 +3205,15 @@ that branch while the run worked. What the worker does depends on what the run's
   the step it reports), and the result is pushed as a fast-forward. A remote that moved on again before the push lands
   gets the same, three times in all (`REPLAY_TRIES`). The step's report names the rebased commit, which the default
   branch has, and the notice `push_default_branch` says the remote had moved the branch on.
+- **Markdown conflicts.** On a default branch, a rebase that stops on a conflict whose every path is a Markdown file
+  (`.md`, `.markdown`) keeps the lines of both sides there, the remote's first (`git merge-file --union`, as the
+  attribute `merge=union` does), and goes on; the verify still runs again at the result. The run's notes, the notice
+  `push_default_branch` and the evidence of the step `evo-agents worker step` reports name those files. A conflict
+  in any other file, even beside a Markdown one, is not rebased, as below; a branch that is not a default branch
+  merges nothing this way.
+- **Already there.** When the remote's tip holds every file the run's commits change with the content they give it
+  (the same work, pushed as other commits), the worktree moves to that tip and nothing is pushed: the run goes on, or
+  ends done, as one whose branch had HEAD already.
 - **Not rebased.** When a commit does not apply (the error names the paths in conflict), the commits hold a merge,
   the worktree has changes the remote's commits touch, the verify run again exits other than 0, or the remote keeps
   moving, the worktree goes back to its HEAD as it was, and the worker pushes that HEAD to the side branch
@@ -3233,7 +3242,7 @@ that is no fast-forward is refused, and the run fails with `push_conflict`.
 ### Step runs that edit the same files
 
 Before a worker takes a queued step run, the hub compares the files that the other step runs of the same plan and repo
-(held by a worker) edited, read from their `tool_call` events as `hub/facets.py` reads them, with the paths the new
+(held by a worker) edited, read from their `tool_call` events as `hub/sessions/facets/core.py` reads them, with the paths the new
 step names in its `what` and `note` (a word with a file extension, or a directory written with a trailing slash). When
 one of them matches, no worker takes the run: it stays `queued` until those runs end, and its `overlap_wait`
 (`{run_ids, paths}`) says who it waits for. The run page and `evo-agents hub run show` show it as `waits for`. A step
@@ -3245,7 +3254,7 @@ The night shift of a project's charter (`docs/curator.md`) queues its runs on th
 worker's owner, headless and with approval `auto`, inside the charter's window or, under its `pacing`, at any hour
 outside its quiet hours while a node of the pool holds no run a member dispatched: the night's review run and history run, judge runs, replay runs, probe runs and
 Builders of the Curator, and plan runs of the plans the charter's `night_plans` lists. Each carries caps the daemon
-enforces (`budget` in the claim, `evo_agents.hub.curator`):
+enforces (`budget` in the claim, `evo_agents.hub.curator.core`):
 
 - `max_usd`, the most the run may cost. Claude Code gets what is left of it once the session the run goes on in has
   cost what the claim's `spent_usd` says, as `max_budget_usd`, so the CLI stops the session there. opencode and Codex
@@ -3788,7 +3797,7 @@ The causes a failed run's report gives (`failure_cause`, `runs.FAILURE_CAUSES`):
 
 Every run of kind step, plan, author or chat that ends `failed` carries a `failure_cause`: the worker's when it sent
 one; otherwise (the agent's own error, an older daemon, a failure the hub ended: a revoked worker, a lost lease on the
-last attempt) the hub reads it from the error the way the Curator's figures do (`evo_agents.hub.review.run_cause`) and
+last attempt) the hub reads it from the error the way the Curator's figures do (`evo_agents.hub.curator.review.run_cause`) and
 writes a `system` event in the run's log saying the cause is a guess (`failure_cause_inferred: true`). A review or judge
 run keeps the cause its worker sent, and the Curator's figures read the rest from the error as before.
 
@@ -4060,7 +4069,7 @@ The update, once decided:
    uv's receipt lists and always `worker`, into `~/.evo/installs/<install>/staging`. A receipt can lack `worker` when
    evo-ak was installed again without it under a running daemon (seen 2026-10-22); nightly without it has no aiohttp,
    and `worker run` would not start. The staged install must start (`python -c 'import evo_agents.cli,
-   evo_agents.worker.daemon'` and `evo-agents --version`) and the daemon reads its commit. A failure here leaves the
+   evo_agents.worker.daemon.core'` and `evo-agents --version`) and the daemon reads its commit. A failure here leaves the
    install as it was.
 2. A copy of the install's environment and of its commands (the `evo-agents` symlink or file in `~/.local/bin`) into
    `~/.evo/installs/<install>/backup`, symlinks kept as symlinks. When the copy cannot be made (a full disk), the update

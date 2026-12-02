@@ -11,7 +11,7 @@ it again on every such install, with the same interpreter and the same commit. H
 neither:
 
 1. ``uv tool install`` of ``evo-ak[<extras>] @ git+<repo>@nightly`` (the receipt's extras and ``worker``) into a
-   staging directory, then the staged install started (``python -c 'import evo_agents.worker.daemon'`` and
+   staging directory, then the staged install started (``python -c 'import evo_agents.worker.daemon.core'`` and
    ``evo-agents --version``) and its commit read. A failure there leaves the install untouched.
 2. A copy of the install and its commands (``backup``). When it cannot be made, the update stops there.
 3. The same install over the install, with ``--python`` its own interpreter and ``--reinstall-package``/
@@ -62,7 +62,7 @@ INSTALL_TIMEOUT = 1200.0  # one uv tool install, from git, with its dependencies
 PROBE_TIMEOUT = 120.0
 CLEAN_TIMEOUT = 300.0  # uv cache clean of the updates' cache
 API_URL = "https://api.github.com/repos/maycuatroi1/evo-agents/git/ref/tags/" + TAG
-PROBE = "import evo_agents.cli, evo_agents.worker.daemon"
+PROBE = "import evo_agents.cli, evo_agents.worker.daemon.core"
 TAIL = 600  # characters of a command's output an error keeps
 DROPPED = ("PYTHONPATH", "PYTHONHOME", "VIRTUAL_ENV")  # of the daemon's environment, for uv and the probes
 

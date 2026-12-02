@@ -24,7 +24,7 @@ from evo_agents.hub.server.notifications.service.notifier import NOTIFIER
 from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.security import holds
 
-NOTICE = "canvas_baseline"  # evo_agents.hub.runs.NOTICE_KINDS
+NOTICE = "canvas_baseline"  # evo_agents.hub.runs.core.NOTICE_KINDS
 
 
 def link(project: str, slug: str, number: int) -> str:

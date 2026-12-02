@@ -11,7 +11,11 @@ from fastapi import HTTPException
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import findings, judge, judges, merge_gate, merge_infra, runs
+from evo_agents.hub import findings
+from evo_agents.hub.curator import judge, judges
+from evo_agents.hub.merge import gate as merge_gate
+from evo_agents.hub.merge import infra as merge_infra
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.changes.models.views import security_dimension, security_findings
 from evo_agents.hub.server.merge.models.judge import MergeVerdictIn
 from evo_agents.hub.server.merge.repository import judge as repository

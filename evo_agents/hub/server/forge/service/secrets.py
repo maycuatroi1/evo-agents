@@ -29,7 +29,7 @@ from datetime import datetime
 import httpx
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub.credentials import FORGE_KIND, matches, normalize_origin
+from evo_agents.hub.credentials.core import FORGE_KIND, matches, normalize_origin
 from evo_agents.hub.server.credentials.models.sealing import Sealed, Sealer, Unsealable, secret_aad
 from evo_agents.hub.server.forge.client.gitlab import GitLab
 from evo_agents.hub.server.forge.models.forges import GITLAB

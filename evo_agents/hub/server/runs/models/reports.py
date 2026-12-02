@@ -7,7 +7,8 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from evo_agents.hub import proofs, question_runs, runs
+from evo_agents.hub import proofs, question_runs
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.runs.models.limits import (
     LINE,
     MAX_REPORT_BYTES,

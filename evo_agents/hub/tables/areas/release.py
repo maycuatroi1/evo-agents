@@ -5,13 +5,13 @@ attributes (``tables.release_schedules``, ``tables.release_cycles``, ``tables.re
 release_schedules (0067) holds the release schedule of each project, at most one; release_cycles (0067) each cycle a
 check opened, at most one unfinished per schedule (``release_cycles_unfinished_key``), with why it stopped and the
 decision and triage thread its stop opened; release_runs (0067) the runs of each cycle with their mode, what each pushed
-and how the hub landed it (``evo_agents.hub.release_runs``); release_tags (0067) each tag a cycle follows and the CI of
-its workflow there (``evo_agents.hub.release_ci``), one row a tag; release_checks (0067) every check, the scheduled one
+and how the hub landed it (``evo_agents.hub.releases.runs``); release_tags (0067) each tag a cycle follows and the CI of
+its workflow there (``evo_agents.hub.releases.ci``), one row a tag; release_checks (0067) every check, the scheduled one
 of a local day once (``release_checks_day_key``, a check that failed aside). runs gains ``runs_active_release_key``: a
 project has one release run active at a time. 0176 dropped the cost cap of a schedule (cycle_budget_usd) and of a cycle
-(budget_usd); 0280 added the release check of a schedule (check_command); 0281 the workflow a schedule runs on a
+(budget_usd); 0281 added the release check of a schedule (check_command); 0282 the workflow a schedule runs on a
 release branch before the hub tags it (pretag_workflow), that CI on each run's row (ci_*) and the run a fix run
-continues the branch of (fixes_run). ``evo_agents.hub.releases`` describes the model.
+continues the branch of (fixes_run). ``evo_agents.hub.releases.core`` describes the model.
 """
 
 from __future__ import annotations
@@ -31,7 +31,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.dialects.postgresql import JSONB
 
-from evo_agents.hub.releases import UNFINISHED
+from evo_agents.hub.releases.core import UNFINISHED
 from evo_agents.hub.tables.columns import id_column, stamp, when
 
 
@@ -54,8 +54,8 @@ def _schedules(metadata: MetaData) -> Table:
         stamp("updated_at"),
         when("paused_at"),
         Column("paused_by", BigInteger),
-        Column("check_command", Text),  # 0280: the release check its cut and fix runs run, null for none
-        Column("pretag_workflow", Text),  # 0281: the workflow run on release/<version> before the tag, null for none
+        Column("check_command", Text),  # 0281: the release check its cut and fix runs run, null for none
+        Column("pretag_workflow", Text),  # 0282: the workflow run on release/<version> before the tag, null for none
         ForeignKeyConstraint(["owner_id"], ["users.id"], ondelete="RESTRICT", name="release_schedules_owner_id_fkey"),
         ForeignKeyConstraint(["paused_by"], ["users.id"], ondelete="RESTRICT", name="release_schedules_paused_by_fkey"),
         ForeignKeyConstraint(
@@ -94,7 +94,7 @@ def _cycles(metadata: MetaData) -> Table:
         Column("decision_id", BigInteger),  # what its last stop asked the owner, on its last run
         Column("triage_chat_id", BigInteger),  # the thread its last stop opened in the project's triage chat
         Column("triage_root_id", BigInteger),
-        Column("retries", JSONB, nullable=False, server_default="{}"),  # release_ci.RETRY_KINDS: retries made (0282)
+        Column("retries", JSONB, nullable=False, server_default="{}"),  # release_ci.RETRY_KINDS: retries made (0283)
         ForeignKeyConstraint(
             ["decision_id"], ["decisions.id"], ondelete="SET NULL", name="release_cycles_decision_id_fkey"
         ),
@@ -144,7 +144,7 @@ def _runs(metadata: MetaData) -> Table:
         Column("land_state", Text),  # tagged, refused or failed; null while it waits to land
         Column("land_reason", Text),
         Column("land_tries", Integer, nullable=False, server_default="0"),
-        # 0281: the run whose red branch this fix run continues, and the CI of the schedule's pretag_workflow on the
+        # 0282: the run whose red branch this fix run continues, and the CI of the schedule's pretag_workflow on the
         # branch at head_commit (release_ci.CI_STATES; null before the hub dispatched it)
         Column("fixes_run", BigInteger),
         Column("ci_state", Text),

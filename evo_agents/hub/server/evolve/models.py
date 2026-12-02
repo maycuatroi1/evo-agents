@@ -10,7 +10,8 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, model_validator
 
-from evo_agents.hub import curator, evolve
+from evo_agents.hub.curator import core as curator
+from evo_agents.hub.curator import evolve
 from evo_agents.hub.server.base.models import StrictModel
 from evo_agents.hub.server.runs.models import MAX_ID
 

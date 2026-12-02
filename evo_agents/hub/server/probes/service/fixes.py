@@ -29,9 +29,10 @@ from datetime import date
 
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import probes, runs
+from evo_agents.hub.curator import probes
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.memories.service.audience import Reader, label_reaches
-from evo_agents.hub.server.plans import service as plan_service
+from evo_agents.hub.server.plans.service import core as plan_service
 from evo_agents.hub.server.probes.models.fixes import RESOLVED, WEEK, Assignment
 from evo_agents.hub.server.probes.repository import fixes as repository
 from evo_agents.hub.server.project_registry.models.projects import ProjectAccess

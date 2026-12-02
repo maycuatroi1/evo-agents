@@ -38,8 +38,9 @@ from typing import Any
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import runs, triage_rules
-from evo_agents.hub.plans import PlanProblem, step_index
+from evo_agents.hub import triage_rules
+from evo_agents.hub.plans.core import PlanProblem, step_index
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.base.auditor import Auditor
 from evo_agents.hub.server.base.errors import Conflict, Forbidden, NotFound, Unprocessable
@@ -51,7 +52,7 @@ from evo_agents.hub.server.chats.service.members import put_agent
 from evo_agents.hub.server.chats.service.runs import agent_access, chat_run, post_agent
 from evo_agents.hub.server.orchestrator.service import threads as orchestrator
 from evo_agents.hub.server.plans import models as plan_models
-from evo_agents.hub.server.plans import service as plan_service
+from evo_agents.hub.server.plans.service import core as plan_service
 from evo_agents.hub.server.profile_store import by_handle
 from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.project_registry.service.access import project_access
@@ -228,7 +229,7 @@ async def cancel(engine: AsyncEngine, user: Principal, run_id: int, body: Triage
             raise Conflict(f"run {failed.id} failed, which is final: only a stale run's thread stops a run")
         if failed.state not in runs.HELD_STATES:
             raise Conflict(f"run {failed.id} is {failed.state} now: its worker holds it no more")
-        if not await store.ask_cancel(conn, failed.id):
+        if not await store.ask_cancel(conn, failed.id, reason="stale run stopped by its triage thread", by=user.login):
             raise Conflict(f"the worker of run {failed.id} was asked to stop it already")
         text = (
             f"Decision: asked the worker of run #{failed.id} to stop it (cause {STALE_CAUSE}): {body.reason} "

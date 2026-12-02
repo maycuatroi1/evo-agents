@@ -10,7 +10,6 @@ from collections.abc import Sequence
 from fastapi import HTTPException, Request
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import task_runs
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.outputs.models import view
 from evo_agents.hub.server.outputs.service.store import usage
@@ -18,6 +17,7 @@ from evo_agents.hub.server.plugin_api.models.runs import TaskRunOutputs, TaskRun
 from evo_agents.hub.server.plugin_api.repository import runs as store
 from evo_agents.hub.server.plugin_api.service.access import granted
 from evo_agents.hub.server.runs.service.task_dispatch import plugin_of_request, task_view
+from evo_agents.hub.tasks import runs as task_runs
 
 
 async def own_run(conn: AsyncConnection, plugin_id: int, project: str, run_id: int):

@@ -8,9 +8,10 @@ import sys
 
 import yaml
 
-from evo_agents.kg import entity_map, strategy
-from evo_agents.kg.entities import config_digest
-from evo_agents.kg.entity_mapping import CEILING, goes_on
+from evo_agents.kg import strategy
+from evo_agents.kg.entities import map as entity_map
+from evo_agents.kg.entities.core import config_digest
+from evo_agents.kg.entities.mapping import CEILING, goes_on
 from evo_agents.kg.profile import class_of
 from evo_agents.kg.project import load_project_at
 from evo_agents.kg.sync import sync_project

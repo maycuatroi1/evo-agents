@@ -28,12 +28,12 @@ from fastapi.testclient import TestClient
 from sqlalchemy import func, insert, select, update
 
 from evo_agents.hub import jobs
-from evo_agents.hub import review as review_model
+from evo_agents.hub.curator import review as review_model
 from evo_agents.hub.server.app import create_app
 from evo_agents.hub.server.collect import collect
 from evo_agents.hub.tables import core as tables
 from evo_agents.hub.worker import queue
-from evo_agents.kg.serve import DATA_META
+from evo_agents.kg.serve.core import DATA_META
 from tests.hub.contract_keys import assert_json_keys
 from tests.hub.live import sql
 from tests.hub.test_credentials_api import MINE, app_key, install, leased  # noqa: F401 (app_key is a fixture)
@@ -307,7 +307,7 @@ def step_done(db, run_id: int, seq: int, step: str) -> None:
 def test_collect_counts_skills_with_the_friction_after_them_and_the_outcome_of_the_runs_that_loaded_them(
     review, tmp_path
 ):
-    from evo_agents.hub.digest import build
+    from evo_agents.hub.sessions.digest import build
     from tests.hub.test_digest import skill_session, write_transcript
 
     client, db = review.client, review.db
@@ -576,9 +576,9 @@ def test_the_mcp_tools_of_the_review_read_the_project_of_the_run(review):
     "kind, paths, tier, words",
     [
         ("docs", [("evo-agents", "docs/hub.md")], 0, "kind docs"),
-        ("docs", [("evo-agents", "evo_agents/hub/runs.py")], 1, "is code"),
+        ("docs", [("evo-agents", "evo_agents/hub/runs/core.py")], 1, "is code"),
         ("fix", [("evo-agents", "evo_agents/hub/migrations/versions/0015_x.py")], 2, "a schema or a migration"),
-        ("feature", [("evo-agents", "evo_agents/hub/runs.py")], 2, "kind feature"),
+        ("feature", [("evo-agents", "evo_agents/hub/runs/core.py")], 2, "kind feature"),
         ("docs", [("evo-agents", "curator.yaml")], 3, "protected by the charter (curator.yaml)"),
         ("fix", [("agent-skills", ".github/workflows/ci.yml")], 3, "protected by the charter"),
         ("refactor", [("evo-agents", "tests/hub/conftest.py")], 3, "CI, lint or test configuration"),
@@ -1145,7 +1145,7 @@ def test_with_a_knowledge_graph_a_code_path_it_lacks_is_kept_unmatched_and_what_
 
     async def graph(request, owner, access, targets):
         asked.append((owner.login, sorted(targets)))
-        reached = {("evo-agents", "curator.yaml"), ("evo-agents", "evo_agents/hub/runs.py")}
+        reached = {("evo-agents", "curator.yaml"), ("evo-agents", "evo_agents/hub/runs/core.py")}
         return GraphView(frozenset({"evo-agents:gone.py"}), frozenset(reached))
 
     monkeypatch.setattr(proposal_routes, "graph_view", graph)
@@ -1166,7 +1166,7 @@ def test_with_a_knowledge_graph_a_code_path_it_lacks_is_kept_unmatched_and_what_
     )
     assert made["impacted"] == [
         {"repo": "evo-agents", "path": "curator.yaml"},
-        {"repo": "evo-agents", "path": "evo_agents/hub/runs.py"},
+        {"repo": "evo-agents", "path": "evo_agents/hub/runs/core.py"},
     ]
     assert asked[-1] == (OWNER, ["evo-agents:evo_agents/hub/x.py"])  # read as the run's owner
 

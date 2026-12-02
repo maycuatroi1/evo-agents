@@ -16,7 +16,7 @@ from __future__ import annotations
 
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import replay
+from evo_agents.hub.curator import replay
 from evo_agents.hub.server.base.errors import Unprocessable
 from evo_agents.hub.server.changes.service.moves import set_change
 from evo_agents.hub.server.evolve.models import ReportIn, reason_text

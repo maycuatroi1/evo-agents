@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from evo_agents.hub.server.base.errors import NotFound
 from evo_agents.hub.server.base.scope import Noun, ProjectScope
 from evo_agents.hub.server.history import repository
-from evo_agents.hub.server.plans.service import read_sink as through
+from evo_agents.hub.server.plans.service.core import read_sink as through
 from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.runs.service.views import agent_reads, sees_unplanned, visible_plans

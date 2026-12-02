@@ -10,8 +10,8 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, model_validator
 
-from evo_agents.hub import runs
-from evo_agents.hub.credentials import DISPATCH_FROM
+from evo_agents.hub.credentials.core import DISPATCH_FROM
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.runs.models import KgSyncReport, NightlyRead, SelfUpdateReport
 from evo_agents.hub.server.runs.models.browser import WORKER_HELP, BrowserReport
 from evo_agents.hub.server.runs.models.placement import PLACEMENT_LABEL, normalized

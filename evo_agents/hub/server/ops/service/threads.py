@@ -1,5 +1,5 @@
 """The ops threads of a project's default system (plan hub-steward, criteria a8 to a10): what the hub does, with no
-model call, with a batch of the ops queue (``evo_agents.hub.ops_queue``) that closed with items left, in the pass of
+model call, with a batch of the ops queue (``evo_agents.hub.server.ops.repository.batches``) that closed with items left, in the pass of
 the queue (``ops.service.queue.ops_pass``) after it closed the batches whose time came.
 
 Threads. For each ``ready`` batch the hub opens a thread (``orchestrator.open_ops``, rule ops, key ``ops:batch:<id>``)
@@ -33,7 +33,8 @@ from collections import Counter
 
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import hub_events, ops_queue, runs, system_spec, triage_rules
+from evo_agents.hub import hub_events, triage_rules
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.notifications.service.notifier import NOTIFIER
 from evo_agents.hub.server.ops.models.rules import ORCHESTRATOR, REDELIVER
 from evo_agents.hub.server.ops.models.threads import (
@@ -55,11 +56,13 @@ from evo_agents.hub.server.ops.models.threads import (
     queued_line,
     stalled_line,
 )
+from evo_agents.hub.server.ops.repository import batches as ops_queue
 from evo_agents.hub.server.ops.repository import threads as store
 from evo_agents.hub.server.orchestrator.service import threads as orchestrator
 from evo_agents.hub.server.profile_store import by_handle
 from evo_agents.hub.server.runs.service import priority
 from evo_agents.hub.server.systems.repository import store as system_store
+from evo_agents.hub.system import spec as system_spec
 
 log = logging.getLogger(__name__)
 

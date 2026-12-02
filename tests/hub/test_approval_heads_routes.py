@@ -16,7 +16,8 @@ if not pg.DSN:
 
 from sqlalchemy import select, update
 
-from evo_agents.hub import approval_heads, runs
+from evo_agents.hub import approval_heads
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.autonomy.service import gates as autonomy_gates
 from evo_agents.hub.tables import core as tables
 from tests.hub.live import sql

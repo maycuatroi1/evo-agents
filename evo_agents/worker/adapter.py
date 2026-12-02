@@ -11,7 +11,7 @@ adapter in this order:
 2. ``adapter = Cls(context)`` for one run, then ``await adapter.start()``, which starts the agent on
    ``context.prompt`` in ``context.worktree`` and returns once it runs.
 3. ``async for event in adapter.events()``: the agent's events as ``AgentEvent``, in order, until the agent process
-   has ended. The kinds are those of ``evo_agents.hub.runs.WORKER_EVENT_KINDS``: ``agent_message_chunk``,
+   has ended. The kinds are those of ``evo_agents.hub.runs.core.WORKER_EVENT_KINDS``: ``agent_message_chunk``,
    ``agent_thought_chunk``, ``tool_call``, ``tool_call_update``, ``plan``, ``usage_update``, and ``output`` for a
    runtime event the adapter does not map, kept raw. ``system`` is the daemon's own; an adapter does not emit it.
    An event may carry files the adapter took out of it (``AgentEvent.files``, the images of a tool's result as
@@ -24,7 +24,7 @@ adapter in this order:
 5. ``outcome = await adapter.wait()`` once the events have ended: whether the last turn completed, the error when it
    did not, usage, the agent's last message, and the cap of the run's budget that stopped it, if one did.
 
-A run the night shift queued has a budget (``context.run["budget"]``, ``evo_agents.hub.curator``): Claude Code stops at
+A run the night shift queued has a budget (``context.run["budget"]``, ``evo_agents.hub.curator.core``): Claude Code stops at
 its cost cap and its turns, and every adapter stops its agent at the time cap (``QueueAdapter``), counting what the run
 spent before this agent started (``context.spent_usd``, ``context.spent_seconds``); the outcome then names the cap.
 
@@ -44,7 +44,7 @@ on this worker does the same with the lost attempt's session (``lost_attempt`` o
 
 An adapter whose ``interactive`` is true can also hand the session to a person: ``tui(context, session_id)`` gives the
 runtime's own terminal UI on that session (a new one on ``context.prompt`` when ``session_id`` is None), which the
-daemon runs in tmux (``evo_agents.worker.interactive``). Once the person hands the run back, a new adapter goes on
+daemon runs in tmux (``evo_agents.worker.interactive.core``). Once the person hands the run back, a new adapter goes on
 headless with ``context.resume_session`` set to the same session.
 
 Rules every adapter keeps, from what the runtimes do (research_notes/worker-runtimes.md of the harness):
@@ -104,13 +104,14 @@ from pathlib import Path
 from typing import TYPE_CHECKING, ClassVar
 
 from evo_agents import __version__
-from evo_agents.hub import outputs, profiles, runs
+from evo_agents.hub import outputs, profiles
+from evo_agents.hub.runs import core as runs
 from evo_agents.plugins.core import python_contributions
 from evo_agents.worker import packs
 from evo_agents.worker.environments import HOST_ENVIRONMENT, Environment
 
 if TYPE_CHECKING:
-    from evo_agents.worker.interactive import Tui
+    from evo_agents.worker.interactive.core import Tui
 
 log = logging.getLogger(__name__)
 
@@ -251,9 +252,11 @@ class RunContext:
     spent_seconds: float = 0.0
     environment: Environment = HOST_ENVIRONMENT  # where the agent runs: the host, or a container of a plugin's
     packs: tuple = ()  # the agent packs of the run's profile, built for it (``evo_agents.worker.packs.Pack``)
-    autonomy: object = None  # the hook of autonomy of a run with a snapshot (``evo_agents.worker.autonomy_hook.Gate``)
-    floor: object = None  # the file floor of every run of the daemon (``evo_agents.worker.autonomy_hook.Floor``)
-    waits: object = None  # the hook of waits of a plan run (``evo_agents.worker.wait_guard.WaitGuard``)
+    autonomy: object = (
+        None  # the hook of autonomy of a run with a snapshot (``evo_agents.worker.guards.autonomy.Gate``)
+    )
+    floor: object = None  # the file floor of every run of the daemon (``evo_agents.worker.guards.autonomy.Floor``)
+    waits: object = None  # the hook of waits of a plan run (``evo_agents.worker.guards.waits.WaitGuard``)
 
     @property
     def run_id(self) -> int:

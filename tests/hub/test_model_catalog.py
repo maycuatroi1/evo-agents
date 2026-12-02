@@ -1,4 +1,4 @@
-"""The catalog of model providers (``evo_agents.hub.model_catalog``, ``scripts/generate_model_catalog.py``): the file
+"""The catalog of model providers (``evo_agents.hub.model.catalog``, ``scripts/generate_model_catalog.py``): the file
 is OmniRoute's v3.8.52, the version of the gateway image, and holds every chat LLM reached by a base URL and a key
 and none of the OAuth, cookie, no-auth, search, audio, image, video, cloud-agent or system providers; the generator's
 filter is checked on rows without Node; a member reads the catalog by GET /v1/model-catalog and by
@@ -13,8 +13,8 @@ from pathlib import Path
 
 import pytest
 
-from evo_agents.hub import model_catalog
 from evo_agents.hub.contract import commands
+from evo_agents.hub.model import catalog as model_catalog
 from tests.hub import pg
 from tests.hub import test_secrets_cli as secrets_cli
 from tests.hub.contract_keys import assert_json_keys

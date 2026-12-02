@@ -1,5 +1,5 @@
 """The moves of a release cycle that the check, the landing, the watch of its CI and its owner's answer share
-(``evo_agents.hub.releases`` describes the cycle, ``evo_agents.hub.release_ci`` why it stops).
+(``evo_agents.hub.releases.core`` describes the cycle, ``evo_agents.hub.releases.ci`` why it stops).
 
 ``queue_run`` queues the next run of an open cycle, a cut, the fix of a red tag or the fix of a release branch whose
 CI failed before its tag (``service.pretag``), dispatched as the cycle's owner,
@@ -33,7 +33,10 @@ import logging
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import curator, release_ci, releases, runs
+from evo_agents.hub.curator import core as curator
+from evo_agents.hub.releases import ci as release_ci
+from evo_agents.hub.releases import core as releases
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.chats.service.runs import hub_reply
 from evo_agents.hub.server.notifications.service.notifier import NOTIFIER

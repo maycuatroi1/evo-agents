@@ -8,8 +8,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from evo_agents.hub import system_spec
 from evo_agents.hub.server.errors import ErrorBody
+from evo_agents.hub.system import spec as system_spec
 
 REFUSALS: dict = {403: {"model": ErrorBody}, 404: {"model": ErrorBody}}
 BatchState = Literal["open", "ready", "empty", "running", "done"]
@@ -24,7 +24,10 @@ class OpsSettings(BaseModel):
         system_spec.OPS["plan_stall_minutes"][0],
         description="a plan a system ran stalls, and a chat run has queued too long, after this many quiet minutes",
     )
-
+    plan_idle_hours: int = Field(
+        system_spec.OPS["plan_idle_hours"][0],
+        description="an active plan with a ready step that nothing ever ran is idle after this many hours",
+    )
     quiet_workers: list[int] = Field(
         default_factory=list, description="ids of workers whose queued runs write no run.queued_long"
     )

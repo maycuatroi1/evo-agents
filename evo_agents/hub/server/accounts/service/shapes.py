@@ -8,7 +8,7 @@ from typing import Annotated, Literal
 from pydantic import AwareDatetime, Field, SecretStr
 
 from evo_agents.hub.accounts import MAX_PRIORITY, MAX_WEIGHT
-from evo_agents.hub.credentials import MAX_SECRET_BYTES, SECRET_NAME
+from evo_agents.hub.credentials.core import MAX_SECRET_BYTES, SECRET_NAME
 from evo_agents.hub.provider_accounts import API_FORMATS, MAX_MODELS, PROVIDER_ID
 from evo_agents.hub.server.accounts.models.provider_accounts import MAX_BINDINGS, Models, ModelsFrom
 from evo_agents.hub.server.base.models import PROJECT_NAME, StrictModel

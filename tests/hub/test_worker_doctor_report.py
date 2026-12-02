@@ -10,7 +10,7 @@ Everything here needs the hub and skips without EVO_HUB_TEST_DSN."""
 
 import pytest
 
-from evo_agents.hub import runs
+from evo_agents.hub.runs import core as runs
 from tests.hub import pg
 
 needs_pg = pytest.mark.skipif(not pg.DSN, reason=pg.SKIP_REASON)

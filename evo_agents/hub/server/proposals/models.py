@@ -1,6 +1,6 @@
 """The models of what a review run writes and the owner's answers (``evo_agents.hub.server.proposals.service.record``):
 findings, proposals, their evidence, the answer, and the night's figures as members read them.
-``evo_agents.hub.review`` and ``evo_agents.hub.tiers`` hold the rules they check."""
+``evo_agents.hub.curator.review`` and ``evo_agents.hub.tiers`` hold the rules they check."""
 
 from __future__ import annotations
 
@@ -10,7 +10,8 @@ from typing import Annotated
 from fastapi import Path
 from pydantic import BaseModel, Field, model_validator
 
-from evo_agents.hub import review, tiers
+from evo_agents.hub import tiers
+from evo_agents.hub.curator import review
 from evo_agents.hub.server.runs.models import LINE, MAX_ID, OBJECT_NAME
 
 Title = Annotated[str, Field(min_length=1, max_length=review.MAX_TITLE_CHARS, pattern=LINE)]

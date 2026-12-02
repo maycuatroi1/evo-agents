@@ -1,4 +1,4 @@
-"""The hub's ledger of what each run spent (``run_spend``), as ``evo_agents.hub.run_spend`` reads its usage reports.
+"""The hub's ledger of what each run spent (``run_spend``), as ``evo_agents.hub.runs.spend`` reads its usage reports.
 
 ``record`` takes a run's ``usage_update`` events in (with the init messages that name Claude Code's model), or its
 ``usage`` when it has none kept, from where the latest earlier run of each of its sessions left that session
@@ -24,7 +24,7 @@ from collections.abc import Iterable
 from sqlalchemy import and_, delete, func, insert, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import run_spend
+from evo_agents.hub.runs import spend as run_spend
 from evo_agents.hub.tables import core as tables
 
 log = logging.getLogger(__name__)

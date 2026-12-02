@@ -1,7 +1,7 @@
 """What a run checks once it holds its leases, before it fetches anything or starts its agent (``docs/workers.md``,
 Preflight and failure causes).
 
-Each check that does not pass is a ``Problem`` with its cause, one of ``evo_agents.hub.runs.PREFLIGHT_CAUSES``, and a
+Each check that does not pass is a ``Problem`` with its cause, one of ``evo_agents.hub.runs.core.PREFLIGHT_CAUSES``, and a
 message that names the repo or the program; the run (``evo_agents.worker.run``) fails with all of them, the cause of the
 first, before its agent starts, and the hub queues no next attempt of a failed run.
 
@@ -22,7 +22,7 @@ first, before its agent starts, and the hub queues no next attempt of a failed r
   request with an empty body: GitHub answers 403 when the token lacks pull_requests: write and 422 when it has it, and
   opens nothing. Only a clear refusal counts (401, 403, 404, no push, a scope or a permission missing); GitHub not
   answering, or answering anything else, is ``Unclear`` and fails nothing.
-- ``missing_tool``: a program a verify command calls (``evo_agents.hub.judge.programs``) is not on the run's PATH, or
+- ``missing_tool``: a program a verify command calls (``evo_agents.hub.curator.judge.programs``) is not on the run's PATH, or
   the verify is not runnable as a shell command at all (``evo_agents.hub.verify_words.shell_problem``: a quote left
   open, or prose whose words are no command names), which says so and lists those words instead of blaming the PATH.
   Each message names the step the verify belongs to when the run knows it. A judge run checks the project's hidden
@@ -47,8 +47,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from evo_agents import __version__
-from evo_agents.hub.credentials import normalize_origin
-from evo_agents.hub.judge import programs
+from evo_agents.hub.credentials.core import normalize_origin
+from evo_agents.hub.curator.judge import programs
 from evo_agents.hub.verify_words import command_name, shell_problem
 from evo_agents.worker import gitops
 

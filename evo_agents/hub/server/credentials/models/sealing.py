@@ -9,7 +9,7 @@ secret field of a plugin's config, and ``browser-identity:{id}:{version}`` for t
 identity's profile (``evo_agents.hub.server.browser.service.profiles``), and ``market-source:{id}`` for the GitHub token of a
 market source (``evo_agents.hub.market_refresh``), and ``auth-app:{name}`` for the secret of a first-party app that
 signs members in (``evo_agents.hub.server.identity.routes.app_sessions``), so a sealed value copied into another row, or to
-another version, does not open there. The key is 32 bytes in base64url, read by ``evo_agents.hub.config``; it never
+another version, does not open there. The key is 32 bytes in base64url, read by ``evo_agents.hub.config.core``; it never
 reaches the database, a log line or an error. ``Sealer.seal`` and ``Sealer.open`` take text; ``seal_bytes`` and
 ``open_bytes`` take bytes, such as a data key, in the same form.
 
@@ -29,7 +29,7 @@ from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 if TYPE_CHECKING:
-    from evo_agents.hub.config import HubConfig
+    from evo_agents.hub.config.core import HubConfig
 
 KEY_BYTES = 32  # AES-256
 NONCE_BYTES = 12  # drawn anew for every value sealed

@@ -18,7 +18,7 @@ if not pg.DSN:
 
 from sqlalchemy import select, update
 
-from evo_agents.hub import browser_archive
+from evo_agents.hub.browser import archive as browser_archive
 from evo_agents.hub.server.browser.models import leases as browser_leases
 from evo_agents.hub.tables import core as tables
 from tests.hub import test_run_cli
@@ -315,7 +315,9 @@ def test_browser_profile_cli_identity_dispatches_with_identities_and_a_browser(c
         runs_of(cli_hub, monkeypatch, capsys, "owner", "dispatch", PLAN, "4", "--identity", "northwind-admin", "--json")
     )
     assert [(run["browser"], run["browser_identities"]) for run in asked] == [(True, [made.json()["id"]])]
-    as_json(runs_of(cli_hub, monkeypatch, capsys, "owner", "cancel", str(asked[0]["id"]), "--json"))
+    as_json(
+        runs_of(cli_hub, monkeypatch, capsys, "owner", "cancel", str(asked[0]["id"]), "--reason", "plan next", "--json")
+    )
     planned = as_json(
         runs_of(cli_hub, monkeypatch, capsys, "owner", "plan", PLAN, "--identity", "northwind-admin", "--json")
     )

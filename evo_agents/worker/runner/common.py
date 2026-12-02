@@ -55,10 +55,6 @@ def now() -> datetime:
     return datetime.now(UTC)
 
 
-def cut(text: str, limit: int) -> str:
-    return text if len(text) <= limit else text[: limit - 3] + "..."
-
-
 def push_cause(exc: Exception) -> str | None:
     """The failure_cause of a push git failed: credentials when the remote refused its credential, push_conflict when
     it refused a push that is no fast-forward (the branch moved on), push_declined when it declined it by a rule of its
