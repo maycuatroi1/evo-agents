@@ -123,7 +123,7 @@ async def _write(
         )
         rows = []
         for seq, (kind, body) in enumerate(events, start=last + 1):
-            stored, cut = runs.fit_event_body(runs.without_nul(masked(body, values)))
+            stored, cut = runs.fit_event_body(runs.without_nul(masked(body, values)))  # pyright: ignore[reportArgumentType]
             rows.append({"run_id": run_id, "seq": seq, "kind": kind, "body": stored, "truncated": cut})
         await conn.execute(insert(e), rows)
         await conn.execute(update(r).values(event_seq=r.c.event_seq + len(rows)).where(r.c.id == run_id))

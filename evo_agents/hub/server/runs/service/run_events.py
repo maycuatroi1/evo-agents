@@ -100,7 +100,7 @@ async def _event_rows(conn: AsyncConnection, sealer, run_id: int, first: int, fr
     leased = await run_values(conn, sealer, run_id)  # the floor S3, whatever the daemon did
     rows = []
     for number, event in enumerate(fresh, start=first):
-        stored, cut = runs.fit_event_body(runs.without_nul(masked(event.body, leased)))
+        stored, cut = runs.fit_event_body(runs.without_nul(masked(event.body, leased)))  # pyright: ignore[reportArgumentType]
         rows.append(
             {"run_id": run_id, "seq": number, "seen_at": event.at, "kind": event.kind, "body": stored, "truncated": cut}
         )
