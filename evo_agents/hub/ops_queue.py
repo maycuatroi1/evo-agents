@@ -3,7 +3,7 @@ the project by cause, so that one short run of the Orchestrator of the project's
 instead of a person reading each in the Inbox.
 
 Config. The queue reads its config from the key ``ops`` of the spec of the project's default system (``ops_config``:
-enabled, debounce_minutes, max_items, plan_stall_minutes, quiet_workers; ``system_spec.ops_of``); a project without one, or whose spec has no ``ops``,
+enabled, debounce_minutes, max_items, plan_stall_minutes, plan_idle_hours, quiet_workers; ``system_spec.ops_of``); a project without one, or whose spec has no ``ops``,
 has its queue off. The first pass after the queue is turned on puts its cursor (ops_cursors) at the newest event of the
 project, so the queue never reads what happened before; a pass while it is off drops the cursor.
 
@@ -53,7 +53,13 @@ LEASE_VARS: dict[str, tuple[str, ...]] = {
 LEASE_ENV_VARS = tuple(sorted({name for names in LEASE_VARS.values() for name in names}))
 LEASE_DAYS = 7  # the days a run that took such an account speaks for its worker
 # The kinds whose event names a run, which ``cause_of`` skips when the run is one of an ops thread.
-RUN_KINDS = (hub_events.RUN_ENDED, hub_events.RUN_PARKED, hub_events.DECISION_OPENED, hub_events.RUN_QUEUED_LONG)
+RUN_KINDS = (
+    hub_events.RUN_ENDED,
+    hub_events.RUN_PARKED,
+    hub_events.DECISION_OPENED,
+    hub_events.RUN_QUEUED_LONG,
+    hub_events.RUN_STUCK,
+)
 # The failure causes of the worker's machine, not of the work: their runs gather by worker, not by plan.
 WORKER_CAUSES = (
     "checkout",
@@ -149,6 +155,11 @@ async def cause_of(conn: AsyncConnection, event: hub_events.HubEvent, project_id
         worker_id = payload.get("worker_id")
         subject = f"worker:{worker_id}" if worker_id is not None else "-"
         return Cause(kind, "queued", subject, run_id=payload.get("run_id"), worker_id=worker_id)
+    if kind == hub_events.RUN_STUCK:
+        worker_id = payload.get("worker_id")
+        subject = f"worker:{worker_id}" if worker_id is not None else "-"
+        cause = str(payload.get("reason") or "stuck")
+        return Cause(kind, cause, subject, run_id=payload.get("run_id"), worker_id=worker_id)
     if kind == hub_events.MENTION_REFUSED:
         return Cause(kind, str(payload.get("reason") or "refused"), f"agent:{payload.get('profile_id')}")
     if kind == hub_events.WORKER_HEALTH:
@@ -354,6 +365,7 @@ class OpsConfig:
     max_items: int = system_spec.OPS["max_items"][0]
     plan_stall_minutes: int = system_spec.OPS["plan_stall_minutes"][0]
     quiet_workers: tuple[int, ...] = ()  # workers whose queued runs write no run.queued_long
+    plan_idle_hours: int = system_spec.OPS["plan_idle_hours"][0]
 
 
 def read_ops(spec: dict | None) -> OpsConfig:
@@ -365,6 +377,7 @@ def read_ops(spec: dict | None) -> OpsConfig:
         found["max_items"],
         found["plan_stall_minutes"],
         tuple(found["quiet_workers"]),
+        found["plan_idle_hours"],
     )
 
 

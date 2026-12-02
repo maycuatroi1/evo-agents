@@ -59,6 +59,7 @@ WORKER_HEALTH = "worker.health"  # the health of a worker that serves the projec
 PLAN_STALLED = "plan.stalled"  # a plan a system ran has a ready step and nothing that works on it (``ops_stalls``)
 RUN_QUEUED_LONG = "run.queued_long"  # a chat run waited for a slot longer than ops.plan_stall_minutes
 MENTION_REFUSED = "mention.refused"  # a mention or an ask was refused for want of a node that can take its run
+RUN_STUCK = "run.stuck"  # a run no worker can take, or one waiting with no open decision (``runs.service.stuck``)
 OPS = (
     RUN_ENDED,
     RUN_PARKED,
@@ -68,6 +69,7 @@ OPS = (
     PLAN_STALLED,
     RUN_QUEUED_LONG,
     MENTION_REFUSED,
+    RUN_STUCK,
 )
 KINDS = (
     CLAIM,
@@ -144,6 +146,7 @@ __all__ = [
     "RUN_ENDED",
     "RUN_PARKED",
     "RUN_QUEUED_LONG",
+    "RUN_STUCK",
     "WORKER_HEALTH",
     "PLAN_STEP",
     "PULL_REQUEST",

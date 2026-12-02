@@ -364,7 +364,9 @@ async def recover_runs(
     dispatched with browser that no worker can take has the hub ask its owner's nearest worker that lacks only Chromium
     to install it (``browser_install.ask_for_queued``), a project never seeded gets its ``orchestrator`` system when it
     has none (``system_seed.seed_pass``), the operations events of each project with ops on are gathered by cause
-    (``ops_queue.ops_pass``), and a queued run pinned to a revoked worker fails. Last, the GitHub tokens of the leases given back, by these runs or earlier, are revoked at GitHub with
+    (``ops_queue.ops_pass``), a stuck run tells its dispatcher, one queued a week that no worker can take is
+    cancelled, and an idle plan of a project with ops off tells its writer (``runs.service.stuck.sweep``), and a queued
+    run pinned to a revoked worker fails. Last, the GitHub tokens of the leases given back, by these runs or earlier, are revoked at GitHub with
     ``github_app`` (``credentials.revoke_tokens``; nothing without the App or ``sealer``). Returns how many runs
     ended in each state, and how many were parked."""
     r, w = tables.runs, tables.workers
@@ -400,6 +402,9 @@ async def recover_runs(
 
     await system_seed.seed_pass(engine)  # a project with no system gets its default orchestrator system, once
     await ops_queue.ops_pass(engine)  # the operations events of each project with ops on, gathered by cause
+    from evo_agents.hub.server.runs.service import stuck  # it moves runs through this module
+
+    await stuck.sweep(engine)  # runs no worker can take or no decision resumes, and plans nothing ever ran: told
     from evo_agents.hub.server.runs.service import follow_ups  # it moves runs through this package
 
     async with engine.begin() as conn:  # before the pass below: a follow-up pinned to a revoked worker goes fresh

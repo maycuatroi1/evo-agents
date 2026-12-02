@@ -9,6 +9,11 @@ in ``ops.plan_stall_minutes`` of the default system. A plan the Curator made (it
 here. Each stall writes once: the event names the plan's revision and its newest run (of its own or of its traces),
 and a plan with the same two already written is that stall again; a new revision or a new run makes the next one.
 
+An active plan nothing ever ran (``idle_candidates``: no plan run, step run or trace of it, ever) with a ready step and
+no new revision in ``ops.plan_idle_hours`` writes ``plan.stalled`` too, with no run, once a revision; in a project
+with ops off the reaper's pass tells the plan's writer ``plan_idle`` instead (``server.runs.service.stuck``). Neither
+dispatches anything. One pass writes at most MAX_PLANS of these stalls.
+
 ``run.queued_long``: a chat run still queued ``ops.plan_stall_minutes`` after it was queued, once a run, unless it is pinned to a worker of ``ops.quiet_workers`` (a run with no pin is not skipped).
 
 The pass of a project takes a lock of its own (``LOCK``, tried, not waited on), so two hubs never write one stall
@@ -27,6 +32,7 @@ from evo_agents.hub import hub_events, ops_events, ops_queue, runs, system_conte
 LOCK = "evo-ops-stalls:{project_id}"  # the text whose hash names the lock of a project's pass
 OWN_KINDS = ("plan", "step")  # the runs of a plan of its own; a trace's chat runs are the others
 MAX_QUEUED = 100  # chat runs one pass writes run.queued_long for
+MAX_PLANS = 100  # plans one pass writes plan.stalled for, or tells plan_idle of
 
 
 async def check(conn: AsyncConnection, project_id: int) -> dict[str, int]:
@@ -40,7 +46,9 @@ async def check(conn: AsyncConnection, project_id: int) -> dict[str, int]:
     if not await conn.scalar(select(func.pg_try_advisory_xact_lock(key))):
         return found
     cutoff = func.now() - timedelta(minutes=int(config.plan_stall_minutes))
-    found["stalled"] = await _stalled(conn, project_id, cutoff)
+    found["stalled"] = await _stalled(conn, project_id, _candidates(project_id, cutoff))
+    idle_cutoff = func.now() - timedelta(hours=int(config.plan_idle_hours))
+    found["stalled"] += await _stalled(conn, project_id, idle_candidates(project_id, idle_cutoff))
     found["queued_long"] = await _queued_long(conn, project_id, cutoff, config.quiet_workers)
     return found
 
@@ -79,6 +87,26 @@ def _candidates(project_id: int, cutoff):
     )
 
 
+def idle_candidates(project_id: int, cutoff):
+    """The query of the project's active plans that no plan run, step run or trace ever took, that the Curator did not
+    make, and with no revision since ``cutoff``: plan_id, revision, body, updated_by. Whether one has a ready step is
+    the caller's to read (``ready_steps``)."""
+    p, t, r, c = tables.plans, tables.system_traces, tables.runs, tables.curator_changes
+    return select(p.c.plan_id, p.c.revision, p.c.body, p.c.updated_by).where(
+        p.c.project_id == project_id,
+        p.c.area == "active",
+        p.c.updated_at < cutoff,
+        ~exists().where(t.c.project_id == project_id, t.c.plan_id == p.c.plan_id),
+        ~exists().where(r.c.project_id == project_id, r.c.plan_id == p.c.plan_id, r.c.kind.in_(OWN_KINDS)),
+        ~exists().where(c.c.project_id == project_id, c.c.plan_id == p.c.plan_id),
+    )
+
+
+def ready_steps(body) -> list[str]:
+    """The keys of the ready steps of a plan's ``body`` (``runs.steps_to_go``)."""
+    return runs.steps_to_go(body if isinstance(body, dict) else {})
+
+
 async def _newest_run(conn: AsyncConnection, project_id: int, plan_id: str) -> int | None:
     """The newest run of plan ``plan_id``: a plan run or step run of it, or a run of one of its traces."""
     r = tables.runs
@@ -87,11 +115,15 @@ async def _newest_run(conn: AsyncConnection, project_id: int, plan_id: str) -> i
     return await conn.scalar(query)
 
 
-async def _stalled(conn: AsyncConnection, project_id: int, cutoff) -> int:
+async def _stalled(conn: AsyncConnection, project_id: int, candidates) -> int:
+    """Write ``plan.stalled`` for each plan of query ``candidates`` with a ready step, once a revision and newest run,
+    at most MAX_PLANS of them; how many."""
     e = tables.hub_events
     written = 0
-    for row in (await conn.execute(_candidates(project_id, cutoff).order_by(tables.plans.c.plan_id))).all():
-        steps = runs.steps_to_go(row.body if isinstance(row.body, dict) else {})
+    for row in (await conn.execute(candidates.order_by(tables.plans.c.plan_id))).all():
+        if written >= MAX_PLANS:
+            break
+        steps = ready_steps(row.body)
         if not steps:
             continue
         run_id = await _newest_run(conn, project_id, row.plan_id)
@@ -129,4 +161,4 @@ async def _queued_long(conn: AsyncConnection, project_id: int, cutoff, quiet_wor
     return len(rows)
 
 
-__all__ = ["LOCK", "MAX_QUEUED", "OWN_KINDS", "check"]
+__all__ = ["LOCK", "MAX_PLANS", "MAX_QUEUED", "OWN_KINDS", "check", "idle_candidates", "ready_steps"]

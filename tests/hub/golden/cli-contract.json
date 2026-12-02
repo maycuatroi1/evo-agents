@@ -159929,7 +159929,7 @@
                 "$ref": "#/components/schemas/TierChoice"
               },
               "type": "array",
-              "maxItems": 46,
+              "maxItems": 48,
               "title": "Tiers",
               "description": "the kinds to set; the others stay"
             },
@@ -162201,6 +162201,12 @@
               "title": "Plan Stall Minutes",
               "description": "a plan a system ran stalls, and a chat run has queued too long, after this many quiet minutes",
               "default": 30
+            },
+            "plan_idle_hours": {
+              "type": "integer",
+              "title": "Plan Idle Hours",
+              "description": "an active plan with a ready step that nothing ever ran is idle after this many hours",
+              "default": 24
             },
             "quiet_workers": {
               "items": {
@@ -199227,7 +199233,9 @@
                 "cron_paused",
                 "run_admin_action",
                 "kg_build_halted",
-                "machine_stopped"
+                "machine_stopped",
+                "run_stuck",
+                "plan_idle"
               ],
               "title": "Kind",
               "description": "a kind of notification: decision, proposal or a notice's"
@@ -199307,7 +199315,9 @@
                 "cron_paused",
                 "run_admin_action",
                 "kg_build_halted",
-                "machine_stopped"
+                "machine_stopped",
+                "run_stuck",
+                "plan_idle"
               ],
               "title": "Kind",
               "description": "a kind of notification: decision, proposal or a notice's"
