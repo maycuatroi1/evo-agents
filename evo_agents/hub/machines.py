@@ -61,6 +61,10 @@ DISK_LOW_GB = 20.0  # below this much free disk on its worktrees' drive a worker
 DISK_HEADROOM_GB = 5.0
 DISK_HEADROOM_SHARE = 0.25
 DISK_BANDS = ("low", "ok")
+LOGIN_STATES = ("ok", "leased", "unauthorized", "missing", "unknown")  # a runtime's login, as its daemon checked it
+# The logins a runtime works with: its own, or none on the machine while its last run there authenticated with a lease
+# of the hub (``evo_agents.worker.health.LEASED``).
+LOGGED_IN = ("ok", "leased")
 UNSUPPORTED = "unsupported"  # a self_update state: the daemon cannot update itself
 SELF_UPDATE_REASONS = ("self_update_unsupported", "self_update_failed")  # why a worker needs a person
 HEARTBEAT_MINUTES = 24 * 60  # the minutes up to the current one the heartbeat of a machine page covers
@@ -307,6 +311,8 @@ __all__ = [
     "DISK_LOW_GB",
     "HELD_MEMORY_AFTER",
     "KEY_PATTERN",
+    "LOGGED_IN",
+    "LOGIN_STATES",
     "LOW_SOON_FACTOR",
     "NEEDS_YOU",
     "OFFLINE_LONG",

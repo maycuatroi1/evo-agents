@@ -30,10 +30,6 @@ from evo_agents.hub import hub_events, machines
 from evo_agents.hub.tables import core as tables
 
 ENDED_STATES = ("failed", "lost")  # the moves of a run that write run.ended
-LOGIN_STATES = ("ok", "leased", "unauthorized", "missing", "unknown")  # a runtime's login, as its daemon checked it
-# The logins a runtime works with: its own, or none on the machine while its last run there authenticated with a lease
-# of the hub (``evo_agents.worker.health.LEASED``).
-LOGGED_IN = ("ok", "leased")
 VERSION = hub_events.VERSION
 
 
@@ -224,8 +220,6 @@ async def worker_health(conn: AsyncConnection, worker_id: int, before: dict | No
 
 __all__ = [
     "ENDED_STATES",
-    "LOGGED_IN",
-    "LOGIN_STATES",
     "curator_paused",
     "decision_opened",
     "health_state",

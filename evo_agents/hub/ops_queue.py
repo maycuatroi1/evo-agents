@@ -37,7 +37,7 @@ from evo_agents.hub import hub_events, machines, system_spec, triage_rules
 from evo_agents.hub.account_providers import MODEL_ENV_VARS
 from evo_agents.hub.credentials import PROVIDER_KIND
 from evo_agents.hub.gateway_runs import GATEWAY_RUNTIMES, PICK_PREFIX
-from evo_agents.hub.ops_events import LOGGED_IN
+from evo_agents.hub.machines import LOGGED_IN
 from evo_agents.hub.tables import core as tables
 
 BATCH_STATES = ("open", "ready", "empty", "running", "done")  # 0240; running and done are the run's (a later step)
@@ -107,7 +107,7 @@ def _subject(worker_id, plan_id: str | None, cause: str) -> str:
 
 def health_causes(payload: dict) -> list[str]:
     """What a ``worker.health`` event says is wrong: ``disk_low``, and ``login:<runtime>:<state>`` for each runtime
-    whose login is neither ok nor leased (``ops_events.LOGGED_IN``); empty when the worker is healthy. ``unknown`` is no
+    whose login is neither ok nor leased (``machines.LOGGED_IN``); empty when the worker is healthy. ``unknown`` is no
     cause: a status command that timed out on a loaded machine says nothing of the login, and a daemon just started has
     no earlier state for ``worker.health.steady`` to keep; a login really gone shows as ``unauthorized`` or in the runs."""
     found = ["disk_low"] if payload.get("disk") == "low" else []
