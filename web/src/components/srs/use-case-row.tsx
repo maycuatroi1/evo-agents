@@ -21,7 +21,7 @@ import { signInAgainOn401, useDocumentRefresh } from "./hooks";
 import { caseAnchor, caseHref, itemHref } from "./links";
 import { carriedFrom, caseName, caseRef, caseVersion, ownReview } from "./use-case-model";
 
-const MAX_REVIEW_CHARS = 10_000; // evo_agents.hub.tables_srs.MAX_REVIEW_CHARS
+const MAX_REVIEW_CHARS = 10_000; // evo_agents.hub.tables.areas.srs.MAX_REVIEW_CHARS
 
 /** What the viewer may do on a use case now: nothing, or review it, with Approve locked while the hub would refuse it. */
 export type CaseActions = { login: string; role: ReviewRole | ""; locked: boolean; lockId: string };

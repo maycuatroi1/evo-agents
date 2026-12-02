@@ -2,7 +2,7 @@ import type { ItemKind, ReviewRole, SrsComment, SrsDocument, SrsItem, SrsReview,
 
 /**
  * The pure model of the SRS pages: how a version's items form the document's outline, how an item is found by its
- * code, key or alias (as the hub compares codes, evo_agents.hub.tables_srs.code_key), which version a page shows, who
+ * code, key or alias (as the hub compares codes, evo_agents.hub.tables.areas.srs.code_key), which version a page shows, who
  * may review a version (evo_agents.hub.server.srs.reviews) and what a use case holds. Nothing here reads the API.
  */
 
@@ -11,7 +11,7 @@ export const ROLES: readonly ReviewRole[] = ["ba", "qa", "dev"];
 /** The kinds whose items carry a code that never changes, and so have a page of their own. */
 export const CODED_KINDS: ReadonlySet<ItemKind> = new Set(["use_case", "business_rule", "screen", "nfr", "cbr"]);
 
-/** The node of the knowledge graph each kind of coded item is (evo_agents.hub.tables_srs.KG_NODE_KINDS). */
+/** The node of the knowledge graph each kind of coded item is (evo_agents.hub.tables.areas.srs.KG_NODE_KINDS). */
 const KG_NODE: Partial<Record<ItemKind, string>> = {
   use_case: "usecase",
   business_rule: "requirement",

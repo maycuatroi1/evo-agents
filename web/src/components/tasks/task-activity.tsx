@@ -20,7 +20,7 @@ import { PersonAvatar } from "./badges";
 import { signInAgainOn401, useTasksRefresh } from "./hooks";
 import { eventWords, type NamedField, pullName, statusOf } from "./model";
 
-const MAX_COMMENT = 20_000; // evo_agents.hub.tables_tasks.MAX_COMMENT_CHARS
+const MAX_COMMENT = 20_000; // evo_agents.hub.tables.areas.tasks.MAX_COMMENT_CHARS
 
 /** A row of the history as a sentence, the project's names for statuses and the visitor's words for the rest. */
 function useEventSentence(settings: TasksSettings) {

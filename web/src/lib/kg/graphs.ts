@@ -9,7 +9,7 @@ import type { NamedGraphUpdate } from "./types";
  * and is never in the URL. A writer creates, renames, gives or strips sources and deletes them here.
  */
 export const DEFAULT_GRAPH = "default";
-/** What a graph's name may be (`GRAPH_NAME_PATTERN` of `evo_agents.hub.tables_kg`). */
+/** What a graph's name may be (`GRAPH_NAME_PATTERN` of `evo_agents.hub.tables.areas.kg`). */
 export const GRAPH_NAME = /^[a-z0-9][a-z0-9._-]{0,62}$/;
 /** The longest description the hub keeps (`MAX_DESCRIPTION_CHARS` of `evo_agents.hub.kg.store.named_graphs`). */
 export const MAX_GRAPH_DESCRIPTION = 500;
