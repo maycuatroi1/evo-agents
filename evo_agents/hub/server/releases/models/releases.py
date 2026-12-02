@@ -190,6 +190,15 @@ class ReleaseCycleList(BaseModel):
     offset: int
 
 
+class ReleaseStats(BaseModel):
+    days: int = Field(description="the days counted, up to now")
+    tags: int = Field(description="the tags the hub made in them")
+    settled: int = Field(description="of those, the tags whose CI ended: passed, failed or timeout")
+    green_first: int = Field(description="of those, the tags whose CI passed at its first attempt, no job run again")
+    green_first_rate: float | None = Field(description="green_first over settled; null when none settled")
+    decisions: int = Field(description="the release decisions a stop of a cycle asked the owner in them")
+
+
 class ReleaseStatus(BaseModel):
     project: str
     schedule: ReleaseSchedule | None = Field(description="null before an admin sets one")
@@ -198,3 +207,4 @@ class ReleaseStatus(BaseModel):
     last_check: ReleaseCheck | None
     checks: list[ReleaseCheck] = Field(description=f"the latest {releases.SHOWN_CHECKS} checks, newest first")
     cycle: ReleaseCycle | None = Field(description="the cycle that is open or stopped, if any")
+    stats: ReleaseStats = Field(description=f"the release of the last {release_ci.STATS_DAYS} days in figures")

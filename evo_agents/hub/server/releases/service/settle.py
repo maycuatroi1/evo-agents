@@ -23,17 +23,25 @@ merge the refused pull request as they answer, and a fix run queued then pushes 
 push_conflict (run #12580). Once the branch is free (cleared, or found gone), this pass makes the cycle's next move
 (``service.cycles.go_on``); a branch that a person moved stops the cycle again with what to do (``_after``).
 
+The same pass frees the branch a release run's push found taken (``conflicts``): a run whose push of
+release/<version> origin refused (push_conflict) and whose cycle retries it (``service.cycles.retry``). The branch
+gone, or holding the commit a release run of the project pushed and left there (no tag made of it, its landing refused
+or failed, or the run failed or cancelled: ``runs_repo.pushed_by``), its open pull requests closed and the branch
+deleted: the run is queued again (``service.cycles.queue_again``). A branch at any other commit is a person's: the
+cycle stops (refused) and the branch stays as it is.
+
 A pass that GitHub failed leaves the run for the next one; one run failing leaves the others their turn.
 """
 
 from __future__ import annotations
 
 import logging
+import re
 from collections import Counter
 
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from evo_agents.hub import releases
+from evo_agents.hub import release_runs, releases
 from evo_agents.hub.credentials import github_repo
 from evo_agents.hub.server.autonomy.service import gates as autonomy_gates
 from evo_agents.hub.server.forge.client.github_app import GitHubApp
@@ -43,7 +51,7 @@ from evo_agents.hub.server.releases.models.land import Landing, Refusal
 from evo_agents.hub.server.releases.repository import cycles as cycles_repo
 from evo_agents.hub.server.releases.repository import runs as runs_repo
 from evo_agents.hub.server.releases.repository.cycles import cycle_of
-from evo_agents.hub.server.releases.service.cycles import go_on, held_by, stop_cycle
+from evo_agents.hub.server.releases.service.cycles import go_on, held_by, queue_again, stop_cycle
 from evo_agents.hub.server.releases.service.land import (
     default_branch,
     ensure_tag,
@@ -55,6 +63,8 @@ from evo_agents.hub.server.releases.service.land import (
 )
 
 log = logging.getLogger(__name__)
+
+PUSHED_TO = re.compile(r"\bto (" + re.escape(release_runs.BRANCH_PREFIX) + r"\d+\.\d+\.\d+) failed\b")  # worker's words
 
 
 async def _adopt(engine: AsyncEngine, app: GitHubApp, token: str, where: tuple[str, str], row: Landing, merged: dict):
@@ -158,16 +168,96 @@ async def _after(engine: AsyncEngine, row: Landing, found: str) -> None:
     log.info("release cycle goes on after settling", extra={"run_id": row.run_id, "said": said})
 
 
+async def _free(app: GitHubApp, token: str, where: tuple[str, str], engine: AsyncEngine, row, branch: str) -> str:
+    """Free ``branch`` for conflicted run ``row``: ``free`` once it is gone or the hub deleted it, ``moved`` when it
+    holds a commit no release run of the project left there."""
+    try:
+        head = (await pulls.branch_head(app, token, *where, branch))["sha"]
+    except pulls.Refused as exc:
+        if exc.status == 404:
+            return "free"
+        raise
+    async with engine.connect() as conn:
+        left = await runs_repo.pushed_by(conn, row.project_id, branch, head)
+    if left is None:
+        return "moved"
+    closed = []
+    for item in await pulls.branch_pulls(app, token, *where, branch):
+        ours = isinstance(item.get("head"), dict) and item["head"].get("sha") == head
+        if item.get("state") == "open" and ours:
+            await pulls.update_pull(app, token, *where, item["number"], state="closed")
+            closed.append(item["number"])
+    await pulls.delete_branch(app, token, *where, branch)
+    text = (
+        f"The hub cleared {branch} of {row.repo} (the commit {releases.short(head)} release run #{left} left there)"
+        + (f": pull request {', '.join(f'#{n}' for n in closed)} closed" if closed else "")
+        + f", so release run #{row.run_id}, whose push it refused, runs again."
+    )
+    async with engine.begin() as conn:
+        await run_event(conn, row.run_id, {"text": text, "release_branch": "cleared"})
+    return "free"
+
+
+async def unconflict(engine: AsyncEngine, app: GitHubApp | None, row) -> str:
+    """Free the branch conflicted run ``row`` (``runs_repo.conflicted``) found taken, and queue it again (see the
+    module): requeued, stopped, or skipped when the hub cannot reach GitHub for it or another release run is active."""
+    branch = PUSHED_TO.search(row.error or "")
+    where = github_repo(row.origin) if row.origin else None
+    if app is None or where is None:
+        return "skipped"
+    async with engine.connect() as conn:
+        if not await owner_is_admin(conn, row.owner_id, row.owner, row.project):
+            return "skipped"
+    if branch is None:
+        found = "unnamed"
+    else:
+        try:
+            found = await pulls.with_token(
+                app, *where, "merge", lambda token: _free(app, token, where, engine, row, branch[1])
+            )
+        except (Refusal, GitHubUnavailable, GitHubRefused) as exc:
+            log.warning("release branch not freed", extra={"run_id": row.run_id, "why": str(exc)})
+            return "skipped"
+    async with engine.begin() as conn:
+        if await cycles_repo.lock_state(conn, row.cycle_id) != "open":
+            return "skipped"
+        newest = await runs_repo.newest_run(conn, row.cycle_id)
+        if newest is None or newest.run_id != row.run_id:
+            return "skipped"
+        if found != "free":
+            what = branch[1] if branch else "its branch"
+            reason = (
+                f"origin refused the push of {what} of {row.repo} by release run #{row.run_id}, and the branch holds "
+                "a commit no release run of the hub left there: a person moved it; merge its pull request (the hub "
+                "tags the merge) or delete the branch, then continue"
+            )
+            await stop_cycle(conn, row.cycle_id, reason, "refused")
+            return "stopped"
+        queued = await queue_again(conn, await runs_repo.release_run(conn, row.run_id))
+        if queued is None:
+            return "skipped"
+        await run_event(conn, row.run_id, {"text": f"The hub queued run #{queued} in its place."})
+    log.info("release run queued again after a push conflict", extra={"run_id": row.run_id, "queued": queued})
+    return "requeued"
+
+
 async def settle_releases(engine: AsyncEngine, app: GitHubApp | None) -> dict:
-    """One pass of settling: each release run a landing left behind gets ``settle``, one failing leaving the others
-    their turn; how many ended each way."""
+    """One pass of settling: each release run a landing left behind gets ``settle``, and each whose push found its
+    branch taken ``unconflict``, one failing leaving the others their turn; how many ended each way."""
     async with engine.connect() as conn:
         rows = [Landing(**row._mapping) for row in await runs_repo.left_behind(conn)]
+        conflicts = await runs_repo.conflicted(conn)
     outcomes: Counter = Counter()
     for row in rows:
         try:
             outcomes[await settle(engine, app, row)] += 1
         except Exception:
             log.exception("a release settling failed", extra={"run_id": row.run_id})
+            outcomes["failed"] += 1
+    for item in conflicts:
+        try:
+            outcomes[await unconflict(engine, app, item)] += 1
+        except Exception:
+            log.exception("a release branch freeing failed", extra={"run_id": item.run_id})
             outcomes["failed"] += 1
     return dict(sorted(outcomes.items()))

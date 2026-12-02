@@ -21874,7 +21874,8 @@
           "next_check_at",
           "last_check",
           "checks",
-          "cycle"
+          "cycle",
+          "stats"
         ],
         "schema": "ReleaseStatus"
       }
@@ -21908,7 +21909,8 @@
           "next_check_at",
           "last_check",
           "checks",
-          "cycle"
+          "cycle",
+          "stats"
         ],
         "schema": "ReleaseStatus"
       }
@@ -22054,7 +22056,8 @@
           "next_check_at",
           "last_check",
           "checks",
-          "cycle"
+          "cycle",
+          "stats"
         ],
         "schema": "ReleaseStatus"
       }
@@ -22088,7 +22091,8 @@
           "next_check_at",
           "last_check",
           "checks",
-          "cycle"
+          "cycle",
+          "stats"
         ],
         "schema": "ReleaseStatus"
       }
@@ -179904,6 +179908,57 @@
           "title": "ReleaseSpec",
           "description": "What the worker of a release run is told (``evo_agents.hub.server.release_claims``): its cycle and mode, the\nrepo and the commit its worktree starts at, and the release tags' prefix; it pushes release/<version> alone."
         },
+        "ReleaseStats": {
+          "properties": {
+            "days": {
+              "type": "integer",
+              "title": "Days",
+              "description": "the days counted, up to now"
+            },
+            "tags": {
+              "type": "integer",
+              "title": "Tags",
+              "description": "the tags the hub made in them"
+            },
+            "settled": {
+              "type": "integer",
+              "title": "Settled",
+              "description": "of those, the tags whose CI ended: passed, failed or timeout"
+            },
+            "green_first": {
+              "type": "integer",
+              "title": "Green First",
+              "description": "of those, the tags whose CI passed at its first attempt, no job run again"
+            },
+            "green_first_rate": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Green First Rate",
+              "description": "green_first over settled; null when none settled"
+            },
+            "decisions": {
+              "type": "integer",
+              "title": "Decisions",
+              "description": "the release decisions a stop of a cycle asked the owner in them"
+            }
+          },
+          "type": "object",
+          "required": [
+            "days",
+            "tags",
+            "settled",
+            "green_first",
+            "green_first_rate",
+            "decisions"
+          ],
+          "title": "ReleaseStats"
+        },
         "ReleaseStatus": {
           "properties": {
             "project": {
@@ -179966,6 +180021,10 @@
                 }
               ],
               "description": "the cycle that is open or stopped, if any"
+            },
+            "stats": {
+              "$ref": "#/components/schemas/ReleaseStats",
+              "description": "the release of the last 14 days in figures"
             }
           },
           "type": "object",
@@ -179976,7 +180035,8 @@
             "next_check_at",
             "last_check",
             "checks",
-            "cycle"
+            "cycle",
+            "stats"
           ],
           "title": "ReleaseStatus"
         },

@@ -6939,3 +6939,20 @@ def test_0281_keeps_the_pretag_workflow_and_the_ci_of_a_release_branch_and_going
     assert "pretag_workflow" not in columns(hub_db, "release_schedules")
     assert not added & columns(hub_db, "release_runs")
     assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0281") :]
+
+
+def test_0282_counts_the_retries_of_a_release_cycle_and_going_back_drops_them(hub_db):
+    """0282 adds release_cycles.retries, a JSON object of the hub's retries per cause, empty by default, under
+    release_cycles_retries_check; going back drops it."""
+    move_to(hub_db, "0281")
+    assert "retries" not in columns(hub_db, "release_cycles")
+    move_to(hub_db, "0282")
+    assert "retries" in columns(hub_db, "release_cycles")
+    assert "jsonb_typeof" in _constraint(hub_db, "release_cycles_retries_check")
+    c = table("columns", column("table_name"), column("column_name"), column("column_default"))
+    c.schema = "information_schema"
+    found = select(c.c.column_default).where(c.c.table_name == "release_cycles", c.c.column_name == "retries")
+    assert query(hub_db, found) == [("'{}'::jsonb",)]
+    move_to(hub_db, "0281", down=True)
+    assert "retries" not in columns(hub_db, "release_cycles")
+    assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0282") :]

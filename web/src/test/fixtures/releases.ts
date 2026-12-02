@@ -104,4 +104,5 @@ export const STATUS: ReleaseStatus = {
   last_check: null,
   checks: [],
   cycle: CYCLE,
+  stats: { days: 14, tags: 1, settled: 1, green_first: 1, green_first_rate: 1, decisions: 0 },
 };

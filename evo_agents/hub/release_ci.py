@@ -33,7 +33,10 @@ the nine fixes this sign refused from 2026-11-15 to 2026-11-25 were each such a 
 read it.
 
 STOP_CAUSES are why a cycle stops; a stopped cycle waits for its owner's decision (STOP_OPTIONS) and goes on with
-nothing until then.
+nothing until then. A cause with a machine answer (RETRY_KINDS: a run that lost its worker, a push of release/<version>
+refused because the branch moved on, GitHub failing while the hub lands a run, no run of the workflow NO_RUN_MINUTES
+on) does not stop the cycle at once: the hub queues the run, or follows or dispatches the workflow, again, AUTO_RETRIES
+times per kind and cycle, and stops only once they are used up.
 """
 
 from __future__ import annotations
@@ -72,6 +75,14 @@ STOP_CAUSES = (
     "ci",  # the workflow ended in a way no fix forward answers: cancelled, or red with no failed job
 )
 STOP_OPTIONS = ("continue", "close", "pause")  # go on, close the cycle, pause the schedule
+AUTO_RETRIES = 2  # times per kind and cycle the hub answers a cause of RETRY_KINDS itself before it stops
+RETRY_KINDS = {  # a cause with a machine answer: the stop cause once its retries are used up
+    "lost": "run_failed",  # a run of the cycle lost its worker or its lease: queued again
+    "push_conflict": "run_failed",  # a push of release/<version> refused, the branch on origin moved on: queued again
+    "github": "github",  # GitHub failed LAND_TRIES passes in a row while the hub landed a run: landed again
+    "no_run": "timeout",  # no run of the workflow in NO_RUN_MINUTES: read, or dispatched, again
+}
+STATS_DAYS = 14  # the days ``hub release status`` counts the tags, the first-time greens and the decisions of
 
 STAMP = re.compile(r"^\ufeff?\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z ?")  # GitHub's time before each line of a log
 ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")

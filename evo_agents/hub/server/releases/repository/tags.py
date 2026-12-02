@@ -1,9 +1,10 @@
 """The SQL of the tags a release cycle follows (release_tags): reading them, following a tag a person pushed or the
-hub made, and keeping what the hub read of a tag's CI."""
+hub made, and keeping what the hub read of a tag's CI; and what the tags and the stops of a project's cycles came to
+over the last days (``stats``)."""
 
 from __future__ import annotations
 
-from sqlalchemy import func, insert, select, update
+from sqlalchemy import and_, func, insert, select, update
 from sqlalchemy.dialects.postgresql import insert as upsert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
@@ -74,3 +75,30 @@ async def watch_again(conn: AsyncConnection, tag_id: int, ci_state: str) -> None
     await conn.execute(
         update(t).where(t.c.id == tag_id).values(ci_state=ci_state, watched_since=func.now(), problem=None)
     )
+
+
+async def stats(conn: AsyncConnection, project_id: int, days: int):
+    """Over the last ``days`` of project ``project_id``'s release cycles: the tags the hub made (tags), those whose CI
+    ended (settled: passed, failed or timeout), those that passed at the first attempt with no job run again
+    (green_first), and the decisions of category release a stop asked (decisions)."""
+    t, c, d = tables.release_tags, tables.release_cycles, tables.decisions
+    since = func.now() - func.make_interval(0, 0, 0, days)
+    first = and_(t.c.ci_state == "passed", t.c.reruns == 0, func.coalesce(t.c.run_attempt, 1) == 1)
+    asked = (
+        select(func.count())
+        .select_from(d)
+        .where(d.c.project_id == project_id, d.c.category == "release", d.c.asked_at >= since)
+        .scalar_subquery()
+    )
+    query = (
+        select(
+            func.count().label("tags"),
+            func.count().filter(t.c.ci_state.in_(("passed", "failed", "timeout"))).label("settled"),
+            func.count().filter(first).label("green_first"),
+            asked.label("decisions"),
+        )
+        .select_from(t)
+        .join(c, c.c.id == t.c.cycle_id)
+        .where(c.c.project_id == project_id, t.c.run_id.is_not(None), t.c.created_at >= since)
+    )
+    return (await conn.execute(query)).one()

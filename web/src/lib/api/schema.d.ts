@@ -42484,6 +42484,39 @@ export interface components {
              */
             red_tag?: string | null;
         };
+        /** ReleaseStats */
+        ReleaseStats: {
+            /**
+             * Days
+             * @description the days counted, up to now
+             */
+            days: number;
+            /**
+             * Tags
+             * @description the tags the hub made in them
+             */
+            tags: number;
+            /**
+             * Settled
+             * @description of those, the tags whose CI ended: passed, failed or timeout
+             */
+            settled: number;
+            /**
+             * Green First
+             * @description of those, the tags whose CI passed at its first attempt, no job run again
+             */
+            green_first: number;
+            /**
+             * Green First Rate
+             * @description green_first over settled; null when none settled
+             */
+            green_first_rate: number | null;
+            /**
+             * Decisions
+             * @description the release decisions a stop of a cycle asked the owner in them
+             */
+            decisions: number;
+        };
         /** ReleaseStatus */
         ReleaseStatus: {
             /** Project */
@@ -42505,6 +42538,8 @@ export interface components {
             checks: components["schemas"]["ReleaseCheck"][];
             /** @description the cycle that is open or stopped, if any */
             cycle: components["schemas"]["ReleaseCycle"] | null;
+            /** @description the release of the last 14 days in figures */
+            stats: components["schemas"]["ReleaseStats"];
         };
         /** ReleaseTag */
         ReleaseTag: {

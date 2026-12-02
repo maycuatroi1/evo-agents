@@ -314,3 +314,77 @@ async def left_behind(conn: AsyncConnection) -> list:
         rr.c.land_state.in_(("refused", "failed")), rr.c.tagged.is_(None), c.c.state.in_(("open", "stopped")), ~taken
     )
     return list((await conn.execute(query)).all())
+
+
+async def failure_of(conn: AsyncConnection, run_id: int):
+    """Run ``run_id``'s failure_cause and error."""
+    r = tables.runs
+    return (await conn.execute(select(r.c.failure_cause, r.c.error).where(r.c.id == run_id))).one()
+
+
+async def conflicted(conn: AsyncConnection) -> list:
+    """The release runs whose push of release/<version> origin refused (push_conflict) and whose cycle the hub
+    retries (``service.cycles.retry``, kind push_conflict): failed so, no branch of theirs kept, not of a fix of a
+    release branch, the newest run of their cycle, which is open; with the cycle's project, owner, repo and origin."""
+    rr, r, c, s, p, pr, u = (
+        tables.release_runs,
+        tables.runs,
+        tables.release_cycles,
+        tables.release_schedules,
+        tables.projects,
+        tables.project_repos,
+        tables.users,
+    )
+    later = tables.release_runs.alias("later")
+    newer = exists().where(later.c.cycle_id == rr.c.cycle_id, later.c.run_id > rr.c.run_id)
+    query = (
+        select(
+            rr.c.run_id,
+            rr.c.cycle_id,
+            c.c.project_id,
+            p.c.name.label("project"),
+            c.c.owner_id,
+            u.c.login.label("owner"),
+            s.c.repo,
+            pr.c.origin,
+            r.c.error,
+        )
+        .join_from(rr, r, r.c.id == rr.c.run_id)
+        .join(c, c.c.id == rr.c.cycle_id)
+        .join(s, s.c.id == c.c.schedule_id)
+        .join(p, p.c.id == c.c.project_id)
+        .join(u, u.c.id == c.c.owner_id)
+        .outerjoin(pr, (pr.c.project_id == c.c.project_id) & (pr.c.name == s.c.repo))
+        .where(
+            r.c.state == "failed",
+            r.c.failure_cause == "push_conflict",
+            rr.c.branch.is_(None),
+            rr.c.fixes_run.is_(None),
+            c.c.state == "open",
+            c.c.retries.has_key("push_conflict"),
+            ~newer,
+        )
+        .order_by(rr.c.run_id)
+    )
+    return list((await conn.execute(query)).all())
+
+
+async def pushed_by(conn: AsyncConnection, project_id: int, branch: str, commit: str) -> int | None:
+    """The release run of project ``project_id`` that pushed ``branch`` at ``commit`` and left it there: no tag made
+    of it, its landing refused or failed, or the run itself failed or cancelled; its id, or None."""
+    rr, r, c = tables.release_runs, tables.runs, tables.release_cycles
+    query = (
+        select(rr.c.run_id)
+        .join_from(rr, r, r.c.id == rr.c.run_id)
+        .join(c, c.c.id == rr.c.cycle_id)
+        .where(
+            c.c.project_id == project_id,
+            rr.c.branch == branch,
+            rr.c.head_commit == commit,
+            rr.c.tagged.is_(None),
+            rr.c.land_state.in_(("refused", "failed")) | r.c.state.in_(("failed", "cancelled")),
+        )
+        .order_by(rr.c.run_id.desc())
+        .limit(1)
+    )
+    return (await conn.execute(query)).scalar_one_or_none()

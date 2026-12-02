@@ -14,8 +14,9 @@ outside any transaction; then, under the cycle's row lock, with the cycle still 
 - failed otherwise: the failures are kept on the tag; the cycle stops when a test id failed at the tag it followed
   before too (same_test), else a fix run of the tag is queued with what is left of the cap (``releases.service.cycles.queue_run``,
   which stops the cycle on its budget instead);
-- no run of the workflow NO_RUN_MINUTES after the hub began to follow the tag, or a run going MAX_RUN_HOURS: the cycle
-  stops (timeout); a run that ended cancelled, or red with no job failed, stops it too (ci).
+- no run of the workflow NO_RUN_MINUTES after the hub began to follow the tag: the hub follows it again from now, as
+  a retry of the cycle (``service.cycles.retry``, kind no_run), and once those are used up, for a CI it could not
+  read, or for a run going MAX_RUN_HOURS, the cycle stops (timeout); a run that ended cancelled, or red with no job failed, stops it too (ci).
 
 An installation that does not grant actions keeps the CI unread: the tag says why (``actions_permission``), the owner
 is told once, and the deadlines still count. A red tag a fix run was not queued for (another release run was active)
@@ -44,7 +45,7 @@ from evo_agents.hub.server.releases.repository import runs as runs_repo
 from evo_agents.hub.server.releases.repository import tags as tags_repo
 from evo_agents.hub.server.releases.repository.cycles import cycle_of
 from evo_agents.hub.server.releases.service.actions import failures, rerun_failed, run_jobs, tag_run, with_actions
-from evo_agents.hub.server.releases.service.cycles import notify_release, queue_run, stop_cycle
+from evo_agents.hub.server.releases.service.cycles import notify_release, queue_run, retry, stop_cycle
 from evo_agents.hub.server.releases.service.github import read_refs
 
 log = logging.getLogger(__name__)
@@ -279,6 +280,13 @@ async def _decide(conn: AsyncConnection, row, tag, read: Read, now: datetime) ->
         overdue = _overdue(row, tag, read, now)
         if overdue is None:
             return "waiting"
+        if (
+            read.run is None
+            and not read.problem
+            and await retry(conn, row.id, "no_run", f"{overdue}: the hub follows its CI again from now")
+        ):
+            await tags_repo.watch_again(conn, tag.id, "pending")
+            return "retried"
         await tags_repo.save_tag(conn, tag.id, ci_state="timeout")
         await stop_cycle(conn, row.id, overdue, "timeout")
         return "stopped"

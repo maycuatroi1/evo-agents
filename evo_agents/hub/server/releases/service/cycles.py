@@ -18,6 +18,11 @@ another cycle while it is there, unless a newer tag made outside it supersedes i
 waits on no open decision any more (``releases.service.check.close_unanswerable``). Asking happens in a savepoint: a thread or a decision that cannot be made leaves the cycle stopped, saying so in
 the log.
 
+``retry`` is the hub's own answer to a cause with a machine answer (``release_ci.RETRY_KINDS``): counted on the cycle,
+AUTO_RETRIES times per kind at most, and said in the cycle's thread of the triage chat (the one its last stop or retry
+opened, else a new one); once a kind has none left, the caller stops the cycle. ``queue_again`` queues a release run
+that lost its worker, or whose push was refused, once more, as it was.
+
 ``notify_release`` sends the owner a notice of kind release: a version published, or a CI the hub cannot read.
 """
 
@@ -30,6 +35,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub import curator, release_ci, releases, runs
 from evo_agents.hub.server import audit
+from evo_agents.hub.server.chats.service.runs import hub_reply
 from evo_agents.hub.server.notifications.service.notifier import NOTIFIER
 from evo_agents.hub.server.releases.models.cycles import (
     CLOSE_REASON,
@@ -166,6 +172,45 @@ async def go_on(conn: AsyncConnection, found) -> str:
     return f"run #{run_id} " + (f"fixes {red} forward" if red else f"cuts {found.target_ref} again")
 
 
+# Retrying
+
+
+async def retry(conn: AsyncConnection, cycle_id: int, kind: str, text: str) -> bool:
+    """Count a retry of ``kind`` (``release_ci.RETRY_KINDS``) on open cycle ``cycle_id`` and say ``text``, what the
+    hub does again, in the cycle's thread; whether one was left. The thread is written in a savepoint: one that
+    cannot be written leaves the retry counted, saying so in the log."""
+    made = await cycles_repo.count_retry(conn, cycle_id, kind, release_ci.AUTO_RETRIES)
+    if made is None:
+        return False
+    said = f"{text} (retry {made} of {release_ci.AUTO_RETRIES} for {kind}; the cycle stops for its owner after that)"
+    log.info("release cycle retried", extra={"cycle_id": cycle_id, "kind": kind, "retry": made})
+    try:
+        async with conn.begin_nested():
+            await _say(conn, cycle_id, said)
+    except Exception as exc:  # the retry holds even when the hub cannot write the thread
+        log.warning("release retry not said", extra={"cycle_id": cycle_id, "error": f"{type(exc).__name__}: {exc}"})
+    return True
+
+
+async def _say(conn: AsyncConnection, cycle_id: int, text: str) -> None:
+    found = await cycle_of(conn, cycle_id)
+    if found.triage_chat_id and found.triage_root_id:
+        await hub_reply(conn, found.triage_chat_id, found.triage_root_id, text)
+        return
+    first = f"Release cycle #{cycle_id} of {found.project} goes on by itself: {text}"
+    thread = await triage.project_thread(conn, found.project_id, found.project, found.owner_id, first)
+    if thread is not None:
+        await cycles_repo.set_thread(conn, cycle_id, thread.chat_id, thread.root_id)
+
+
+async def queue_again(conn: AsyncConnection, row) -> int | None:
+    """Queue release run ``row`` (``runs_repo.release_run``) of an open cycle once more, in its mode, of its red tag
+    or of the branch it fixes; the new run's id, or None when another release run of the project is active."""
+    if row.fixes_run is not None:
+        return await queue_run(conn, row.cycle_id, "fix", fixes=row.fixes_run, branch=row.fixed_branch)
+    return await queue_run(conn, row.cycle_id, row.mode, red_tag=row.red_tag)
+
+
 # Stopping
 
 
@@ -201,6 +246,13 @@ async def _facts(conn: AsyncConnection, found) -> tuple[list[str], int]:
         f"Cost so far: {curator.money(float(found.cost))}.",
         "Tags it follows:" if tags else f"It made no tag since {found.base_tag or 'the first commit'}.",
         *(_tag_line(row) for row in tags),
+        *(
+            [
+                f"Retries the hub made on its own: {', '.join(f'{kind} {n}' for kind, n in sorted(found.retries.items()))}."
+            ]
+            if found.retries
+            else []
+        ),
         "Runs:",
         *(
             f"- #{item.run_id} {item.mode}{' of ' + item.tag if item.tag else ''}: {item.state}"

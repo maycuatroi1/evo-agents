@@ -241,6 +241,7 @@ def test_an_admin_sets_the_schedule_with_its_defaults_and_becomes_its_owner(worl
         "last_check": None,
         "checks": [],
         "cycle": None,
+        "stats": {"days": 14, "tags": 0, "settled": 0, "green_first": 0, "green_first_rate": None, "decisions": 0},
     }
     refused = world.client.put(path("schedule"), json={"repo": REPO}, headers=world.headers["other"])
     assert refused.status_code == 403 and "needs the admin role" in refused.text
@@ -341,6 +342,9 @@ def test_the_check_at_six_opens_one_cycle_and_queues_its_cut_run_as_the_owner(wo
             "state": "queued",
             "cost_usd": 0.0,
             **dict.fromkeys((*landed, "land_reason")),  # nothing pushed or landed yet
+            **dict.fromkeys(("fixes_run", "ci_state", "ci_url", "ci_problem")),  # no CI before the tag either
+            "ci_reruns": 0,
+            "ci_failed_tests": [],
         }
     ]
     assert found["cycle"]["cost_usd"] == 0.0 and "budget_usd" not in found["cycle"]

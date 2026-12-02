@@ -94,6 +94,7 @@ def _cycles(metadata: MetaData) -> Table:
         Column("decision_id", BigInteger),  # what its last stop asked the owner, on its last run
         Column("triage_chat_id", BigInteger),  # the thread its last stop opened in the project's triage chat
         Column("triage_root_id", BigInteger),
+        Column("retries", JSONB, nullable=False, server_default="{}"),  # release_ci.RETRY_KINDS: retries made (0282)
         ForeignKeyConstraint(
             ["decision_id"], ["decisions.id"], ondelete="SET NULL", name="release_cycles_decision_id_fkey"
         ),

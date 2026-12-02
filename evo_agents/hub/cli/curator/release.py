@@ -1,8 +1,9 @@
 """``evo-agents hub release``: the daily release of a project (``evo_agents.hub.releases``).
 
 ``release status`` shows the schedule, whether it is paused, its next check, the latest checks and the cycle open now,
-with its runs, the tags it follows and their CI, and for a stopped cycle why and the decision it waits for (GET
-/v1/projects/{p}/releases). ``release set`` sets the schedule, which only an admin of the project may, and makes
+with its runs, the tags it follows and their CI, and for a stopped cycle why and the decision it waits for, then the
+figures of the last days: the tags the hub made, the share of them green at the first try and the release decisions
+asked (GET /v1/projects/{p}/releases). ``release set`` sets the schedule, which only an admin of the project may, and makes
 that admin its owner (PUT .../releases/schedule): each option left out keeps what the schedule holds, or its default
 the first time; ``--path`` repeats and replaces the packaging paths whole; ``--check`` sets the release check the cut and fix runs run
 before they commit, and an empty one drops it; ``--pretag-workflow`` sets the workflow the hub dispatches on
@@ -28,7 +29,7 @@ from evo_agents.hub.curator import money
 from evo_agents.hub.releases import BASE_TAG_VARIABLE, DEFAULT_AT, DEFAULT_TIMEZONE, MAX_PATHS, short
 
 # The keys of the hub's answers these commands print with --json (the contract, `evo-agents hub contract print`).
-STATUS_KEYS = ("project", "schedule", "paused", "next_check_at", "last_check", "checks", "cycle")
+STATUS_KEYS = ("project", "schedule", "paused", "next_check_at", "last_check", "checks", "cycle", "stats")
 CHECK_KEYS = (
     "id",
     "trigger",
@@ -146,12 +147,28 @@ def cycle_lines(cycle: dict) -> list[str]:
     return lines
 
 
+def stats_line(stats: dict | None) -> str | None:
+    """The tags, the first-time greens and the release decisions of the last days, on one line."""
+    if not stats:
+        return None
+    rate = stats["green_first_rate"]
+    green = "none settled"
+    if rate is not None:
+        green = f"{rate:.0%} green at the first try ({stats['green_first']} of {stats['settled']} settled)"
+    return (
+        f"  last {stats['days']} days: {stats['tags']} tag(s) made, {green}, "
+        f"{stats['decisions']} release decision(s) asked"
+    )
+
+
 def status_lines(status: dict) -> list[str]:
-    """The release schedule of a project, its cycle open now and its last check."""
+    """The release schedule of a project, its cycle open now, its last check and its figures of the last days."""
     schedule = status["schedule"]
+    figures = stats_line(status.get("stats"))
     if schedule is None:
         return [
-            f"Project {status['project']} has no release schedule: an admin sets one with `evo-agents hub release set`"
+            f"Project {status['project']} has no release schedule: an admin sets one with `evo-agents hub release set`",
+            *([figures] if figures else []),
         ]
     state = f"paused by {schedule['paused_by']} at {when(schedule['paused_at'])} UTC" if status["paused"] else "on"
     lines = [
@@ -170,12 +187,14 @@ def status_lines(status: dict) -> list[str]:
         lines.append(f"  last check {check_line(status['last_check'])}")
     else:
         lines.append("  no check yet")
+    if figures:
+        lines.append(figures)
     return lines
 
 
 class ReleaseStatus(HubCommand):
     name = "status"
-    help = "the schedule, its latest checks and the cycle open now"
+    help = "the schedule, its latest checks, the cycle open now and the figures of the last days"
     arguments = (PROJECT,)
     output = STATUS
 

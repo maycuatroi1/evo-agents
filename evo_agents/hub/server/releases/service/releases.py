@@ -9,7 +9,7 @@ import logging
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import chats, releases
+from evo_agents.hub import chats, release_ci, releases
 from evo_agents.hub.credentials import github_repo
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
@@ -25,6 +25,7 @@ from evo_agents.hub.server.releases.models.releases import (
     ReleaseCycleRun,
     ReleaseSchedule,
     ReleaseScheduleWrite,
+    ReleaseStats,
     ReleaseStatus,
     ReleaseTag,
 )
@@ -166,11 +167,35 @@ def _tag_view(row) -> ReleaseTag:
     )
 
 
+async def release_stats(conn: AsyncConnection, project_id: int) -> ReleaseStats:
+    """The tags the hub made, how many of them were green at the first attempt and the release decisions asked, over
+    the last STATS_DAYS days of the project's cycles."""
+    days = release_ci.STATS_DAYS
+    found = await tags_repo.stats(conn, project_id, days)
+    rate = round(found.green_first / found.settled, 3) if found.settled else None
+    return ReleaseStats(
+        days=days,
+        tags=found.tags,
+        settled=found.settled,
+        green_first=found.green_first,
+        green_first_rate=rate,
+        decisions=found.decisions,
+    )
+
+
 async def release_status(conn: AsyncConnection, access: ProjectAccess) -> ReleaseStatus:
     row = await schedules_repo.project_schedule(conn, access.project_id)
+    stats = await release_stats(conn, access.project_id)
     if row is None:
         return ReleaseStatus(
-            project=access.name, schedule=None, paused=False, next_check_at=None, last_check=None, checks=[], cycle=None
+            project=access.name,
+            schedule=None,
+            paused=False,
+            next_check_at=None,
+            last_check=None,
+            checks=[],
+            cycle=None,
+            stats=stats,
         )
     shown = [check_view(item) for item in await checks_repo.latest_checks(conn, row.id, releases.SHOWN_CHECKS)]
     cycle = await unfinished(conn, row.id)
@@ -182,6 +207,7 @@ async def release_status(conn: AsyncConnection, access: ProjectAccess) -> Releas
         last_check=shown[0] if shown else None,
         checks=shown,
         cycle=None if cycle is None else await _cycle_view(conn, cycle.id),
+        stats=stats,
     )
 
 

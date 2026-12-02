@@ -17,7 +17,11 @@ release branch before its tag, another version than that branch's, 409 once the 
 
 ``release_run_moved`` is what a release run's move means for its cycle (``runs.service.state.record_move``): one that fails, or
 is cancelled while its schedule is not paused, stops the open cycle with the reason (a pause closes it instead); one
-that ends done without a branch stops it too, its row refused; one done with its branch waits for the landing.
+that ends done without a branch stops it too, its row refused; one done with its branch waits for the landing. A run
+that failed of a cause with a machine answer is a retry of its cycle instead (``service.cycles.retry``) while the
+cycle has one left: one that lost its worker or its lease is queued again at once (kind lost), and one whose push of
+release/<version> origin refused (push_conflict, but for a fix of a release branch, which pushes onto the branch
+of another run) waits for ``service.settle`` to free that branch and queue it again (kind push_conflict).
 ``service.cycles.stop_cycle`` is the one way a cycle stops, and asks the owner what next.
 """
 
@@ -28,16 +32,18 @@ import logging
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import release_ci, release_runs, releases, runs
+from evo_agents.hub import release_ci, release_runs, releases, review, runs
 from evo_agents.hub.server.releases.models.claims import ReleaseBranch, ReleasePushed
 from evo_agents.hub.server.releases.repository import runs as runs_repo
 from evo_agents.hub.server.releases.repository import tags as tags_repo
-from evo_agents.hub.server.releases.service.cycles import stop_cycle
+from evo_agents.hub.server.releases.service.cycles import queue_again, retry, stop_cycle
 from evo_agents.hub.server.runs.models import NOT_HELD, ReleaseSpec, Run
 from evo_agents.hub.server.runs.service.claims import worker_of
 from evo_agents.hub.server.runs.service.state import write_event
 
 log = logging.getLogger(__name__)
+
+LOST = ("lease_lost", "worker_stopped")  # review.RUN_FAILURE_CAUSES of a run that lost its worker: queued again
 
 
 async def _fix_start(conn: AsyncConnection, found) -> str | None:
@@ -178,6 +184,34 @@ async def push(engine: AsyncEngine, user, run_id: int, body: ReleasePushed) -> R
 # What a run's end does to its cycle
 
 
+async def _failed(conn: AsyncConnection, found, run_id: int, reason: str) -> None:
+    """Release run ``found`` (``runs_repo.release_run``) failed: retried when it lost its worker or its lease (queued
+    again) or when origin refused its push of release/<version> (``service.settle`` frees the branch and queues it
+    again), while its open cycle has a retry of that kind left; else its cycle stopped (run_failed)."""
+    why = f"release run #{run_id} failed: {reason}"
+    stored, error = await runs_repo.failure_of(conn, run_id)
+    cause = review.run_cause(stored, error or reason, "failed")
+    if found.cycle_state == "open" and found.paused_at is None:
+        if cause in LOST and await retry(conn, found.cycle_id, "lost", f"{why}; the hub queues it again"):
+            queued = await queue_again(conn, found)
+            if queued is not None:
+                await write_event(conn, run_id, {"text": f"The hub queued run #{queued} in its place."})
+                return
+        elif (
+            cause == "push_conflict"
+            and found.fixes_run is None
+            and await retry(
+                conn,
+                found.cycle_id,
+                "push_conflict",
+                f"{why}; the hub frees the branch when a release run of its own left it there, and queues the run "
+                "again",
+            )
+        ):
+            return
+    await stop_cycle(conn, found.cycle_id, why, "run_failed")
+
+
 async def release_run_moved(conn: AsyncConnection, run_id: int, new: str, *, reason: str) -> None:
     """What release run ``run_id``'s move to ``new`` means for its cycle (see the module)."""
     if new not in ("done", "failed", "cancelled"):
@@ -190,7 +224,7 @@ async def release_run_moved(conn: AsyncConnection, run_id: int, new: str, *, rea
             await stop_cycle(conn, found.cycle_id, f"release run #{run_id} was cancelled: {reason}", "run_cancelled")
         return
     if new == "failed":
-        await stop_cycle(conn, found.cycle_id, f"release run #{run_id} failed: {reason}", "run_failed")
+        await _failed(conn, found, run_id, reason)
         return
     branch = await runs_repo.branch_of(conn, run_id)
     if branch is None:

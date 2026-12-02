@@ -38,7 +38,7 @@ if not pg.DSN:
 from fastapi.testclient import TestClient
 from sqlalchemy import select, update
 
-from evo_agents.hub import jobs, release_runs, releases, runs
+from evo_agents.hub import jobs, release_ci, release_runs, releases, runs
 from evo_agents.hub.server.app import create_app
 from evo_agents.hub.server.releases.service.check import release_pass
 from evo_agents.hub.server.releases.service.land import land_releases
@@ -492,11 +492,14 @@ def test_github_failing_is_tried_again_from_the_pull_request_already_opened(worl
     assert landed_row(world.db, run_id)["land_state"] == "tagged"
 
 
-def test_github_failing_pass_after_pass_marks_the_run_failed_and_stops_the_cycle(world):
+def test_github_failing_pass_after_pass_is_retried_twice_then_marks_the_run_failed_and_stops_the_cycle(world):
     run_id = cut(world)
-    world.github.merge_refusals.extend([(503, {"message": "Unavailable"})] * release_runs.LAND_TRIES)
-    outcomes = [land(world) for _ in range(release_runs.LAND_TRIES)]
-    assert outcomes == [{"waiting": 1}] * (release_runs.LAND_TRIES - 1) + [{"failed": 1}]
+    passes = release_runs.LAND_TRIES * (release_ci.AUTO_RETRIES + 1)
+    world.github.merge_refusals.extend([(503, {"message": "Unavailable"})] * passes)
+    outcomes = [land(world) for _ in range(passes)]
+    assert outcomes == [{"waiting": 1}] * (passes - 1) + [{"failed": 1}], "each LAND_TRIES in a row is a retry first"
+    c = tables.release_cycles
+    assert sql(world.db, select(c.c.retries)) == [({"github": release_ci.AUTO_RETRIES},)]
     row = landed_row(world.db, run_id)
     assert row["land_state"] == "failed" and row["land_tries"] == release_runs.LAND_TRIES
     state, reason, _ = cycle_of(world.db)
