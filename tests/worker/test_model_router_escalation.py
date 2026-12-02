@@ -12,8 +12,8 @@ import pytest
 
 pytest.importorskip("aiohttp", reason="needs the worker extra, evo-ak[worker]")
 
-from evo_agents.hub import model_router
-from evo_agents.hub.model_router import Quota
+from evo_agents.hub.model import router as model_router
+from evo_agents.hub.model.router import Quota
 from evo_agents.worker import model_router as worker_router
 from evo_agents.worker.runner.agent import Agent
 from tests.worker.test_model_router import scorer_env  # noqa: F401  the fake claude on PATH
@@ -45,7 +45,7 @@ def step(**fields) -> dict:
         ({"what": "add the column and its migration"}, "hard", "rule"),
         ({"what": "close the security hole of the login"}, "hard", "rule"),
         ({"what": "update docs/hub.md and README.md"}, "easy", "rule"),
-        ({"what": "update docs/hub.md and evo_agents/hub/plans.py"}, "medium", "rule"),
+        ({"what": "update docs/hub.md and evo_agents/hub/plans/core.py"}, "medium", "rule"),
         ({"what": "the queue", "verify": "test -f feature.txt"}, "medium", "rule"),
         ({"acceptance": None}, "hard", "rule"),
         ({}, "medium", "rule"),

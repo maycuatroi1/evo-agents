@@ -14,7 +14,7 @@ from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub import webhook_events
-from evo_agents.hub.config import HubConfig
+from evo_agents.hub.config.core import HubConfig
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.credentials.models.sealing import Sealer
 from evo_agents.hub.server.project_registry.models.projects import ProjectAccess

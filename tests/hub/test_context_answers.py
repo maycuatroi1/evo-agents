@@ -32,11 +32,12 @@ if not pg.DSN:
 
 from sqlalchemy import insert, null, select, update
 
-from evo_agents.hub import jobs, tables
+from evo_agents.hub import jobs
 from evo_agents.hub.contract import commands
 from evo_agents.hub.server import context_answers
 from evo_agents.hub.server.kg.routes import context_answer_reuse
 from evo_agents.hub.server.runs.service import run_specs
+from evo_agents.hub.tables import core as tables
 from evo_agents.hub.worker import queue
 from tests.hub import live
 from tests.hub.contract_keys import assert_json_keys

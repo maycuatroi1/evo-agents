@@ -29,9 +29,9 @@ from __future__ import annotations
 import sys
 
 from evo_agents.clikit import Arg, Group, Result, Text
-from evo_agents.worker import run_kinds
 from evo_agents.worker.cli.base import EXIT_FAILED, AgentCommand, AgentRunContext, ChatCommand, failure
 from evo_agents.worker.home import WorkerStateError
+from evo_agents.worker.runner import traits as run_kinds
 
 ACTIONS = ("accept", "reject", "defer")  # review.ANSWERS, which the hub checks
 

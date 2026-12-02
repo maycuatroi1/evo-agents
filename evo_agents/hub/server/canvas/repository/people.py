@@ -9,7 +9,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
+from evo_agents.hub.tables import core as tables
 
 
 async def project_id_of(conn: AsyncConnection, name: str) -> int | None:

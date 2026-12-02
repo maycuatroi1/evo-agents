@@ -17,10 +17,11 @@ from typing import Any
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import cache, plugin_calls, tables
+from evo_agents.hub import cache
 from evo_agents.hub.kg.serve.graph import BuiltGraph
 from evo_agents.hub.kg.store import rows as kg_graph_rows
 from evo_agents.hub.kg.store import settings as kg_settings
+from evo_agents.hub.plugin import calls as plugin_calls
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.kg.repository.graph import built_graphs
 from evo_agents.hub.server.kg.service.audience import reader_audience
@@ -28,6 +29,7 @@ from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.project_registry.repository import projects as project_rows
 from evo_agents.hub.server.project_registry.service.access import access_from
 from evo_agents.hub.server.security import Principal
+from evo_agents.hub.tables import core as tables
 
 TTL = 10.0  # seconds a value is kept at most: the bound on a write the drops miss
 AREA_ACCESS, AREA_AUDIENCE, AREA_TUNING, AREA_PLUGINS = "kg_access", "kg_audience", "kg_tuning", "kg_plugins"

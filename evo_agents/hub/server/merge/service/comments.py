@@ -24,7 +24,8 @@ from datetime import UTC, datetime, timedelta
 
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from evo_agents.hub import findings, merge_gate
+from evo_agents.hub import findings
+from evo_agents.hub.merge import gate as merge_gate
 from evo_agents.hub.server.forge.client.github_app import GitHubApp
 from evo_agents.hub.server.forge.models.forges import github_target
 from evo_agents.hub.server.forge.models.github import GitHubRefused, GitHubUnavailable

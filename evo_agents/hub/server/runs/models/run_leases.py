@@ -7,7 +7,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from evo_agents.hub.credentials import HUB_KIND, LEASED_KINDS, PROVIDERS, RUN_ACCESS
+from evo_agents.hub.credentials.core import HUB_KIND, LEASED_KINDS, PROVIDERS, RUN_ACCESS
 from evo_agents.hub.gateway_runs import GATEWAY
 
 
@@ -22,7 +22,7 @@ class RunLease(BaseModel):
 
     provider: Literal[(*PROVIDERS, GATEWAY, RUN_ACCESS)] = Field(  # pyright: ignore[reportInvalidTypeForm]
         description="secret: the owner's; github-app: a token the hub's App made; gateway: the model gateway's; "
-        "run-access: the run's own token of the hub, as its owner (evo_agents.hub.server.run_access)"
+        "run-access: the run's own token of the hub, as its owner (evo_agents.hub.server.runs.service.access)"
     )
     kind: Literal[(*LEASED_KINDS, GATEWAY, HUB_KIND)] = Field(  # pyright: ignore[reportInvalidTypeForm]
         description="env: a variable of the agent; git: what git's helper answered; gateway: a run's key of the "

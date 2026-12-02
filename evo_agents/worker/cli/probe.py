@@ -1,5 +1,5 @@
 """``evo-agents worker probe add``: the probe of a merged change of the Curator that has none, or the one in place of
-its probe the weekly report found not reproduced (``evo_agents.hub.probes``), which the agent of a review run writes.
+its probe the weekly report found not reproduced (``evo_agents.hub.curator.probes``), which the agent of a review run writes.
 
 ``probe add --change N --repo REPO [--commit SHA] (--task TEXT | --task-file PATH) --verify LINE [--replaces PROBE]``:
 the task an agent is given in REPO, from the base commit (none: the tip of the default branch), and the one-line verify
@@ -18,8 +18,8 @@ from __future__ import annotations
 import sys
 
 from evo_agents.clikit import Arg, Group, Result, Text
-from evo_agents.hub import probes
 from evo_agents.hub.api import WorkerRun
+from evo_agents.hub.curator import probes
 from evo_agents.hub.redact import redact
 from evo_agents.worker.agent_input import read_text
 from evo_agents.worker.cli.base import EXIT_FAILED, AgentCommand, AgentRunContext

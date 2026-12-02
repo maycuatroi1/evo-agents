@@ -1,4 +1,4 @@
-"""The walk of kg_search and kg_context (``evo_agents.kg.ppr``): off unless the KG settings set ``walk``, HippoRAG 2's
+"""The walk of kg_search and kg_context (``evo_agents.kg.rank.ppr``): off unless the KG settings set ``walk``, HippoRAG 2's
 seeds and damping, edges weighed by relation, status and confidence, never through a node or an edge the reader does
 not see, and a key every settings surface takes and every bench shard tells apart."""
 
@@ -10,10 +10,11 @@ import pytest
 import yaml
 
 from evo_agents.cli import main
-from evo_agents.kg import ppr, strategy
 from evo_agents.kg import settings as kg_settings
+from evo_agents.kg import strategy
 from evo_agents.kg.bench import run as bench_run
 from evo_agents.kg.project import load_project_at
+from evo_agents.kg.rank import ppr
 from evo_agents.kg.visibility import Visibility
 from tests.kg import built
 from tests.kg.hub_graph import hub_session
@@ -471,8 +472,8 @@ def walk_readers(snap):
 
 def test_the_array_walk_orders_as_the_loop_and_hides_what_it_hides(monkeypatch):
     np = pytest.importorskip("numpy")
-    from evo_agents.kg import snapshot_walk
-    from evo_agents.kg.snapshot import Snapshot, StoreRows
+    from evo_agents.kg.snapshot import walk as snapshot_walk
+    from evo_agents.kg.snapshot.core import Snapshot, StoreRows
 
     nodes, edges = walk_rows()
     snap = Snapshot.from_stored(StoreRows("sha256:w", nodes, edges, (), {}, ((1, 0), frozenset({"chat:41"}))))
@@ -508,8 +509,8 @@ def test_the_array_walk_orders_as_the_loop_and_hides_what_it_hides(monkeypatch):
 
 def test_a_reader_the_arrays_cannot_stand_for_walks_with_the_loop():
     pytest.importorskip("numpy")
-    from evo_agents.kg import snapshot_walk
-    from evo_agents.kg.snapshot import Snapshot, StoreRows
+    from evo_agents.kg.snapshot import walk as snapshot_walk
+    from evo_agents.kg.snapshot.core import Snapshot, StoreRows
 
     nodes, edges = walk_rows()
     snap = Snapshot.from_stored(StoreRows("sha256:w", nodes, edges, (), {}, ((1, 0), frozenset({"chat:41"}))))
@@ -523,8 +524,8 @@ def test_a_delta_carries_the_walk_a_full_read_builds():
     """What a delta changes that the walk reads: a deprecation set and lifted, the confidence of an extracted edge, an
     implemented_by added, an entity dropped with its edges, a node added; the carried CSR is the one built whole."""
     np = pytest.importorskip("numpy")
-    from evo_agents.kg.snapshot import Snapshot, StoreRows
-    from evo_agents.kg.snapshot_delta import Delta
+    from evo_agents.kg.snapshot.core import Snapshot, StoreRows
+    from evo_agents.kg.snapshot.delta.core import Delta
 
     nodes, edges = walk_rows()
     top = ((1, 0), frozenset({"chat:41"}))

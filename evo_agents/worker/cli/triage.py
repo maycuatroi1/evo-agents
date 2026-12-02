@@ -265,8 +265,8 @@ class TriageAskOwner(ChatCommand):
     )
 
     def run(self, ctx: AgentRunContext) -> Result:
-        from evo_agents.worker import run_decisions
         from evo_agents.worker.agent_input import decision_option
+        from evo_agents.worker.runner import decisions as run_decisions
 
         args = ctx.args
         ctx.check()

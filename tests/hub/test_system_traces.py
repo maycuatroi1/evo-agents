@@ -20,9 +20,10 @@ if not pg.DSN:
 
 from sqlalchemy import func, insert, select, update
 
-from evo_agents.hub import system_spec, tables
 from evo_agents.hub.server.systems.routes import traces as system_trace_views
 from evo_agents.hub.server.systems.service import traces as system_traces
+from evo_agents.hub.system import spec as system_spec
+from evo_agents.hub.tables import core as tables
 from tests.hub import test_credentials_api as credentials_api
 from tests.hub.live import sql
 from tests.hub.test_chat_runs import (  # noqa: F401

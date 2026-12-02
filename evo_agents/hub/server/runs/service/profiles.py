@@ -38,7 +38,8 @@ from sqlalchemy import Text, and_, cast, exists, func, literal, or_, select
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB, JSONPATH
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import author, profiles, runs, tables
+from evo_agents.hub import author, profiles
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.accounts.repository import pool_runs as pooled_runs
 from evo_agents.hub.server.accounts.service import pool_runs as pool_accounts
 from evo_agents.hub.server.autonomy.service import runs as run_autonomy
@@ -50,6 +51,7 @@ from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.runs.models import RunOrigin, RunProfile, available
 from evo_agents.hub.server.runs.service import plugin_environments, plugin_runtimes
 from evo_agents.hub.server.security import Principal, holds
+from evo_agents.hub.tables import core as tables
 from evo_agents.plugins.run_environments import HOST
 
 NOTHING = "nothing was dispatched"
@@ -292,13 +294,13 @@ async def rerun_choice(
 # Claiming
 
 
-def _rules():
+def profile_rules():
     """The permissions of the profile version of the run being claimed, and the version's row (correlated)."""
     v = tables.agent_profile_versions
     return v, v.c.body["permissions"]
 
 
-def _all(permissions, axis: str):
+def allows_all(permissions, axis: str):
     """Whether ``axis`` of the version's permissions allows all; an axis the version does not name does."""
     return func.coalesce(permissions[axis]["mode"].astext, profiles.ALL) == profiles.ALL
 
@@ -328,24 +330,24 @@ def claim_clause(
     attaches some, each of a plugin of ``plugins``, those its owner accepted. Always for a run without a profile. And,
     for a run with an autonomy snapshot, the workers, environments and daemon it allows (``run_autonomy.claim_clause``)."""
     r = tables.runs
-    v, permissions = _rules()
+    v, permissions = profile_rules()
     allow = permissions["runtime"]["allow"]
     conditions = [
         v.c.profile_id == r.c.profile_id,
         v.c.version == r.c.profile_version,
         or_(
-            _all(permissions, "runtime"),
+            allows_all(permissions, "runtime"),
             allow.has_any(literal(runtimes, ARRAY(Text))),
             and_(r.c.runtime != "any", allow.has_any(literal(list(plugin_runtimes), ARRAY(Text)))),
         ),
         or_(
-            _all(permissions, "environment"),
+            allows_all(permissions, "environment"),
             permissions["environment"]["allow"].has_any(literal([HOST, *environments], ARRAY(Text))),
         ),
         _packs_fit(v, features, plugins),
     ]
     if runs.AGENT_PROFILES not in (features or ()):
-        conditions += [_all(permissions, axis) for axis in ("tool", "skill", "model")]
+        conditions += [allows_all(permissions, axis) for axis in ("tool", "skill", "model")]
         conditions.append(func.coalesce(v.c.body["instructions"].astext, "") == "")
     if runs.AGENT_HOME not in (features or ()):
         conditions.append(_default_or_not_claude(permissions, runtimes))
@@ -367,12 +369,12 @@ def _default_or_not_claude(permissions, runtimes: list[str]):
         picks_claude = literal(False)
     else:
         before = runtimes[: runtimes.index(CLAUDE)]
-        allows_claude = or_(_all(permissions, "runtime"), allow.has_any(literal([CLAUDE], ARRAY(Text))))
+        allows_claude = or_(allows_all(permissions, "runtime"), allow.has_any(literal([CLAUDE], ARRAY(Text))))
         picks_claude = (
             allows_claude
             if not before
             else and_(
-                ~_all(permissions, "runtime"),
+                ~allows_all(permissions, "runtime"),
                 allow.has_any(literal([CLAUDE], ARRAY(Text))),
                 ~allow.has_any(literal(before, ARRAY(Text))),
             )
@@ -387,7 +389,7 @@ def runtime_rule(axis: str = "runtime"):
     """``axis`` (the runtime axis unless named) of the profile version of the run being claimed (correlated); NULL
     without a profile, or for an axis the version does not name."""
     r = tables.runs
-    v, permissions = _rules()
+    v, permissions = profile_rules()
     return (
         select(permissions[axis])
         .where(v.c.profile_id == r.c.profile_id, v.c.version == r.c.profile_version)

@@ -9,9 +9,10 @@ from datetime import datetime
 from sqlalchemy import and_, exists, false, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import runs, tables
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.notifications.models import Notification, notifications_of
 from evo_agents.hub.server.ops.repository import views as ops_views
+from evo_agents.hub.tables import core as tables
 
 
 def report_notice(stored=None):

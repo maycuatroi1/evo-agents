@@ -27,8 +27,9 @@ if not pg.DSN:
 from psycopg import errors
 from sqlalchemy import func, insert, select, update
 
-from evo_agents.hub import merge_gate, tables
+from evo_agents.hub.merge import gate as merge_gate
 from evo_agents.hub.server.merge.service import gate as queue
+from evo_agents.hub.tables import core as tables
 from tests.hub.fake_gitlab import sha_of
 from tests.hub.live import sql
 from tests.hub.test_merge_gate import (  # noqa: F401 (world: a fixture)

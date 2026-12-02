@@ -1,5 +1,5 @@
 """The goal that aims at an SRS document, its ledger of what is delivered and its backlog, as criterion a2 of plan
-srs-backlog-loop names it (``evo_agents.hub.srs_backlog``, ``evo_agents.hub.server.loop.backlog`` and ``.delivery``,
+srs-backlog-loop names it (``evo_agents.hub.srs.backlog``, ``evo_agents.hub.server.loop.backlog`` and ``.delivery``,
 ``evo-agents hub goal set --srs-document``).
 
 A goal names a document of the project and may limit itself to a heading of it; its backlog is the document's approved
@@ -18,12 +18,12 @@ from types import SimpleNamespace
 
 import pytest
 
-from evo_agents.hub import srs_backlog
 from evo_agents.hub.cli import goal as goal_cli
 from evo_agents.hub.contract import commands
 from evo_agents.hub.server.loop import srs_rules
 from evo_agents.hub.server.loop.model import GoalView, ItemView, View
-from evo_agents.hub.srs_backlog import DELIVERED, DELIVERING, UNDELIVERED, UNKNOWN, UseCase, backlog, groups
+from evo_agents.hub.srs import backlog as srs_backlog
+from evo_agents.hub.srs.backlog import DELIVERED, DELIVERING, UNDELIVERED, UNKNOWN, UseCase, backlog, groups
 from tests.hub import pg
 
 METRIC = {"key": srs_backlog.BACKLOG_METRIC, "aggregate": "last", "comparator": "<=", "target": 0}
@@ -181,9 +181,9 @@ def test_no_build_is_made_for_a_goal_without_a_confirmed_backlog_a_paused_goal_o
 if pg.DSN:
     from sqlalchemy import select
 
-    from evo_agents.hub import tables
     from evo_agents.hub.server.loop import backlog as hub_backlog
     from evo_agents.hub.server.loop import delivery, view
+    from evo_agents.hub.tables import core as tables
     from tests.hub.live import sql
     from tests.hub.test_ba_agent import (  # noqa: F401 (app_key, client, hub, members and srs_core are fixtures)
         PROJECT,

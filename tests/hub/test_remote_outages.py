@@ -16,7 +16,8 @@ if not pg.DSN:
 
 from sqlalchemy import func, select, update
 
-from evo_agents.hub import runs, tables
+from evo_agents.hub.runs import core as runs
+from evo_agents.hub.tables import core as tables
 from tests.hub.live import sql
 from tests.hub.test_plans import origin_of
 from tests.hub.test_queued_candidates import by_name, candidates

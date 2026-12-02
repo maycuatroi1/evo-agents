@@ -1,4 +1,4 @@
-"""An in-RAM snapshot of a build (``evo_agents.kg.snapshot``): the content hash a build gives the graph, the ranking
+"""An in-RAM snapshot of a build (``evo_agents.kg.snapshot.core``): the content hash a build gives the graph, the ranking
 and the kg_search answers a graph file gave the same build (kept here as literal expected values), the reader's
 filter, the BM25 of FTS5 and its query syntax."""
 
@@ -7,14 +7,14 @@ import pytest
 from evo_agents.kg import build as kg_build
 from evo_agents.kg import clusters as kg_clusters
 from evo_agents.kg import content
-from evo_agents.kg import graph_rows as kg_graph_rows
 from evo_agents.kg import settings as kg_settings
-from evo_agents.kg.graph_model import Clusters
+from evo_agents.kg.graph import rows as kg_graph_rows
+from evo_agents.kg.graph.model import Clusters
 from evo_agents.kg.ontology_rules import Violation, review_items
-from evo_agents.kg.snapshot import Snapshot
-from evo_agents.kg.snapshot_fts import QueryError, Table, code_words, parse, words
-from evo_agents.kg.snapshot_search import SnapshotSearch, SnapshotSession
-from evo_agents.kg.snapshot_text import Ranker
+from evo_agents.kg.snapshot.core import Snapshot
+from evo_agents.kg.snapshot.fts import QueryError, Table, code_words, parse, words
+from evo_agents.kg.snapshot.search import SnapshotSearch, SnapshotSession
+from evo_agents.kg.snapshot.text import Ranker
 from tests.kg.built import rows_of, snapshot_of, sync_build
 from tests.kg.hub_graph import hub_session
 from tests.kg.test_store import make_searchable
@@ -460,7 +460,7 @@ def test_the_ranking_is_the_stores(tmp_path, kg_env):
 
 def test_kg_search_answers_as_a_session_does_for_each_clearance(tmp_path, kg_env):
     """The app's code is customer: the agent sink sees none of it, the wide one all. One query of many words differs
-    by the arrangement locate gave a graph file's search (``evo_agents.kg.locate``), which a snapshot does not read."""
+    by the arrangement locate gave a graph file's search (``evo_agents.kg.rank.locate``), which a snapshot does not read."""
     project, snap = built(tmp_path, kg_env, app_level="customer")
     for sink in ("agent", "wide"):
         mine = reader(project, snap, sink)
@@ -546,7 +546,7 @@ def test_the_nearest_vectors_of_a_snapshot_rank_as_their_dot_products_do():
     import random
     from concurrent.futures import ThreadPoolExecutor
 
-    from evo_agents.kg.snapshot_text import Vectors
+    from evo_agents.kg.snapshot.text import Vectors
 
     rng = random.Random(7)
     rows = tuple(tuple(rng.uniform(-1, 1) for _ in range(8)) for _ in range(60))

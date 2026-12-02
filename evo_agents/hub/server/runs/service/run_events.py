@@ -12,13 +12,13 @@ from fastapi import HTTPException
 from fastapi.sse import ServerSentEvent
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import chat_runs, runs, spend_store
+from evo_agents.hub import chat_runs, spend_store
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.agent_accounts.service.mask import masked, run_values
 from evo_agents.hub.server.attachments.service import messages as attachment_store
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.chats.repository.store import wake_run_chat
-from evo_agents.hub.server.run_state import next_seq, notify_events
 from evo_agents.hub.server.runs.models import NOT_HELD
 from evo_agents.hub.server.runs.models.attachment_parts import as_event
 from evo_agents.hub.server.runs.models.run_events import (
@@ -41,6 +41,7 @@ from evo_agents.hub.server.runs.repository import run_events as repository
 from evo_agents.hub.server.runs.service import follow_ups
 from evo_agents.hub.server.runs.service.audits import audit_run, run_target
 from evo_agents.hub.server.runs.service.controls import owned_run, web_only_steering
+from evo_agents.hub.server.runs.service.state import next_seq, notify_events
 from evo_agents.hub.server.runs.service.views import readable_run
 from evo_agents.hub.server.security import Principal, still_live
 

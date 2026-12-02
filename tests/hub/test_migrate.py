@@ -50,8 +50,8 @@ from sqlalchemy.dialects.postgresql import JSONB, REGCLASS
 from sqlalchemy.exc import OperationalError
 
 from evo_agents.hub import migrate as hub_migrate
-from evo_agents.hub import tables as hub_tables
 from evo_agents.hub.migrate import LOCK_KEY, MigrationError, alembic_config, head_revision, revisions
+from evo_agents.hub.tables import core as hub_tables
 
 # Every test here gets an empty database of its own, not the copy of the migrated template: it migrates it, or move_to
 # makes it a copy of a template below the revision the test starts from.

@@ -25,8 +25,7 @@ from evo_agents.harness import load_yaml, parse_yaml, plan_digest, validate_harn
 from evo_agents.hub import mirror
 from evo_agents.hub.client import Hub, HubError
 from evo_agents.hub.mirror import MIRROR_HEADER, export, read_plan, render
-from evo_agents.hub.plan_writes import abandon_plan, complete_plan, import_plans, patch_item, put_file, reopen_plan
-from evo_agents.hub.plans import (
+from evo_agents.hub.plans.core import (
     MAX_PLAN_BYTES,
     PlanProblem,
     PlanTooLarge,
@@ -37,6 +36,7 @@ from evo_agents.hub.plans import (
     update_item,
     update_summary,
 )
+from evo_agents.hub.plans.writes import abandon_plan, complete_plan, import_plans, patch_item, put_file, reopen_plan
 from evo_agents.schema import errors
 from tests.hub import live, pg
 from tests.hub.contract_keys import assert_json_keys
@@ -232,7 +232,7 @@ def validate_plan_issues(plan):
 
 
 def test_abandoned_and_reopened_bodies():
-    from evo_agents.hub.plans import abandoned_body, reopened_body
+    from evo_agents.hub.plans.core import abandoned_body, reopened_body
 
     body = draft()
     gone = abandoned_body(body, "not needed", "2026-10-18")
@@ -691,7 +691,7 @@ def plan_url(plan_id: str | None = None, *rest: str) -> str:
 def counts(db) -> dict:
     from sqlalchemy import func, select
 
-    from evo_agents.hub import tables
+    from evo_agents.hub.tables import core as tables
 
     return {
         table.name: live.sql(db, select(func.count()).select_from(table))[0][0]
@@ -1082,7 +1082,7 @@ def test_audit_rows_and_logs_name_plans_never_their_content(client, github, hub_
     assert put(alice, {**draft(), "goal": MARKER * 2}, if_revision=2).status_code == 200
     from sqlalchemy import func, select
 
-    from evo_agents.hub import tables
+    from evo_agents.hub.tables import core as tables
 
     audit = tables.audit
     trail = select(audit.c.action, audit.c.target).where(func.left(audit.c.action, 5) == "plan.").order_by(audit.c.id)

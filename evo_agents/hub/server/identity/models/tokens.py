@@ -13,7 +13,7 @@ MAX_ID = 2**63 - 1  # bigint
 class TokenRow(BaseModel):
     id: int
     kind: Literal["machine", "web", "worker", "run"] = Field(
-        description="run: the token of a run of yours that runs as you (evo_agents.hub.server.run_access)"
+        description="run: the token of a run of yours that runs as you (evo_agents.hub.server.runs.service.access)"
     )
     host: str | None
     created_at: datetime

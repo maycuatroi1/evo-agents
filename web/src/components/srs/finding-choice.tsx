@@ -19,7 +19,7 @@ import { optionKey } from "./case-review-model";
 import { Sources } from "./finding-item";
 import { signInAgainOn401, useDocumentRefresh } from "./hooks";
 
-const MAX_NOTE_CHARS = 10_000; // evo_agents.hub.tables_srs.MAX_RESOLUTION_CHARS, the note of SrsSettleIn
+const MAX_NOTE_CHARS = 10_000; // evo_agents.hub.tables.areas.srs.MAX_RESOLUTION_CHARS, the note of SrsSettleIn
 
 /** What a finding is about when not the use case itself: the code of the business rule under it. */
 function About({ finding, caseKey }: { finding: SrsFinding; caseKey: string }) {

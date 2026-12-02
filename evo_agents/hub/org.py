@@ -1,7 +1,7 @@
 """The org chart of the hub (plan org-chart, criteria a1 to a3): a tree of units with one root, the seats people and
 agent profiles hold in them, and the autonomy ceiling, a level from A0 to A5, each unit and seat may carry. Tables
-org_units, org_seats and autonomy_ceilings (``evo_agents.hub.tables_org``, schema 0099); the routes and the writes are
-``evo_agents.hub.server.project_registry.routes.org`` and ``evo_agents.hub.server.org_store``.
+org_units, org_seats and autonomy_ceilings (``evo_agents.hub.tables.areas.org``, schema 0099); the routes and the writes are
+``evo_agents.hub.server.orgs.routes.org`` and ``evo_agents.hub.server.orgs.repository.chart``.
 
 The effective ceiling of a person or an agent is the lowest level among the ceiling of their primary seat, that of
 the unit holding it and those of every unit above it up to the root (``effective``), with its source: the unit or the
@@ -26,8 +26,8 @@ from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
 from datetime import date, datetime
 
-from evo_agents.hub import autonomy_levels
-from evo_agents.hub.autonomy_levels import LEVELS, Source, rank
+from evo_agents.hub.autonomy import levels as autonomy_levels
+from evo_agents.hub.autonomy.levels import LEVELS, Source, rank
 
 LOWEST, HIGHEST = LEVELS[0], LEVELS[-1]
 COHORT_LEVEL = "A1"  # a cohort created without a level gets this ceiling (the member's answer 3 of 2026-10-22)

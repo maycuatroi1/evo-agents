@@ -144,11 +144,12 @@ if pg.DSN:
 
     from sqlalchemy import func, select, update
 
-    from evo_agents.hub import runs, tables
     from evo_agents.hub.kg.runs import init_db as kg_init_db
     from evo_agents.hub.kg.store import settings as kg_settings
+    from evo_agents.hub.runs import core as runs
     from evo_agents.hub.server.collect import review_prompt
     from evo_agents.hub.server.kg.service import passes as kg_passes
+    from evo_agents.hub.tables import core as tables
     from tests.hub.live import sql
     from tests.hub.test_curator import PROJECT, count, night, set_run  # noqa: F401 (night is a fixture)
     from tests.hub.test_kg_optimize import built, configured, project_id

@@ -243,7 +243,7 @@ def test_tier_what_the_graph_cannot_tell_never_lowers_a_tier_nor_beats_a_protect
     protected = ("evo-agents", "curator.yaml")
     found = tiers.tier_of("docs", [protected], PROTECTED, unknown={protected: "has no file evo-agents:curator.yaml"})
     assert found.tier == 3 and not any("knowledge graph" in reason for reason in found.reasons)
-    code = ("evo-agents", "evo_agents/hub/runs.py")
+    code = ("evo-agents", "evo_agents/hub/runs/core.py")
     found = tiers.tier_of("refactor", [code], PROTECTED, unknown={code: "of the project could not be read now"})
     assert found.tier == 1 and found.reasons == [found.reasons[0]]  # the kind gave tier 1 already
 

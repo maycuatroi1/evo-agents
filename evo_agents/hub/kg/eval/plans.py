@@ -21,7 +21,7 @@ from evo_agents.hub.handoff import commits_of
 from evo_agents.hub.kg.eval.questions import Answers, PlanQuestions
 from evo_agents.hub.mirror import plans_path
 from evo_agents.infra.git import Git
-from evo_agents.kg.evaluate import DEFAULT_MAX_FILES, PLAN_STEP_TYPE
+from evo_agents.kg.eval.core import DEFAULT_MAX_FILES, PLAN_STEP_TYPE
 
 GIT_TIMEOUT = 30.0
 

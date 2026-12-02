@@ -573,7 +573,7 @@ def test_send_prints_why_a_worker_of_the_web_refuses_a_token(hub, monkeypatch, c
     run_id = leases_api.step_run(hub.client, hub.headers["owner"], "notes", worker)
     from sqlalchemy import update
 
-    from evo_agents.hub import tables
+    from evo_agents.hub.tables import core as tables
 
     workers = tables.workers
     live.sql(hub.db, update(workers).values(dispatch_from="web").where(workers.c.id == worker["id"]))

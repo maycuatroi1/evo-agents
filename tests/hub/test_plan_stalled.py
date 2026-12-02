@@ -1,5 +1,5 @@
 """A plan that stopped moving and the traces that work on it (plan orchestrator-keeps-plans-moving, criteria a4 and
-a5; ``evo_agents.hub.ops_stalls`` and ``system_traces.take_plan``): a trace with no plan takes the plan a brief refs; an
+a5; ``evo_agents.hub.server.ops.service.stalls`` and ``system_traces.take_plan``): a trace with no plan takes the plan a brief refs; an
 active plan a trace names, with a ready step and no active run, writes ``plan.stalled`` once a stall, which the next
 pass of the ops queue queues.
 """
@@ -17,8 +17,10 @@ if not pg.DSN:
 
 from sqlalchemy import func, insert, select, update
 
-from evo_agents.hub import hub_events, system_context, tables
+from evo_agents.hub import hub_events
 from evo_agents.hub.server.systems.service import traces as system_traces
+from evo_agents.hub.system import context as system_context
+from evo_agents.hub.tables import core as tables
 from tests.hub.live import sql
 from tests.hub.test_ops_batches import a_run, project_id, run_pass, system
 from tests.hub.test_runs import OWNER, client, hub  # noqa: F401 (fixtures)

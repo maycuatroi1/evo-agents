@@ -24,7 +24,7 @@ did, the Curator runs as it did, and every older command and route is there.
 | on and off with the policy | `evo_agents/hub/server/loop/state.py` |
 | the decision board, the month's review, the brief | `evo_agents/hub/server/loop/board*.py`, `notices.py` |
 | the routes | `evo_agents/hub/server/loop/routes.py` and its `service.py`, `items.py`, `chain.py`; goals in `evo_agents/hub/server/goals/` |
-| the tables | `evo_agents/hub/tables_goals.py`, `evo_agents/hub/tables_loop.py` (schemas 0091, 0093, 0123 and 0136) |
+| the tables | `evo_agents/hub/tables/areas/goals.py`, `evo_agents/hub/tables/areas/loop.py` (schemas 0091, 0093, 0123 and 0136) |
 | the commands | `evo_agents/hub/cli/goal.py`, `evo_agents/hub/cli/loop.py` |
 
 ## Goal
@@ -400,7 +400,7 @@ notice `loop_brief`.
 
 ## The policy's keys
 
-The Loop reads the section `loop` of the project's autonomy policy (`evo_agents/hub/autonomy.py`), which an admin
+The Loop reads the section `loop` of the project's autonomy policy (`evo_agents/hub/autonomy/core.py`), which an admin
 writes as a revision (`evo-agents hub policy`, `docs/merge-queue.md`). A key a revision leaves out reads its default.
 
 | Key | Default | What it sets |

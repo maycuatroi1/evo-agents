@@ -25,7 +25,6 @@ from dataclasses import dataclass
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
 from evo_agents.hub.kg.store.rows import (
     BATCH,
     GRAPH_TABLES,
@@ -35,10 +34,11 @@ from evo_agents.hub.kg.store.rows import (
     read_columns,
     row_pairs,
 )
+from evo_agents.hub.tables import core as tables
 from evo_agents.kg import branch_ops
 from evo_agents.kg.ontology_rules import Rules
-from evo_agents.kg.snapshot import StoreRows
-from evo_agents.kg.snapshot_delta import Delta
+from evo_agents.kg.snapshot.core import StoreRows
+from evo_agents.kg.snapshot.delta.core import Delta
 
 
 @dataclass(frozen=True)

@@ -23,11 +23,15 @@ from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from evo_agents.hub import curator
-from evo_agents.worker import credentials, run_keys, run_kinds, run_scope, verify_jobs
+from evo_agents.hub.curator import core as curator
+from evo_agents.worker import verify_jobs
 from evo_agents.worker.adapter import AgentEvent, Outcome
-from evo_agents.worker.credentials import RunCredentials
+from evo_agents.worker.credentials import core as credentials
+from evo_agents.worker.credentials.core import RunCredentials
 from evo_agents.worker.runner import deadline
+from evo_agents.worker.runner import keys as run_keys
+from evo_agents.worker.runner import scope as run_scope
+from evo_agents.worker.runner import traits as run_kinds
 from evo_agents.worker.runner.agent import Agent
 from evo_agents.worker.runner.common import RunFailed, RunGone, Stopped, log, now
 from evo_agents.worker.runner.inbox import Inbox
@@ -41,7 +45,7 @@ from evo_agents.worker.runner.watchdog import Watchdog
 from evo_agents.worker.spool import Spool, encode_event
 
 if TYPE_CHECKING:
-    from evo_agents.worker.run_host import RunHost
+    from evo_agents.worker.runner.host import RunHost
 
 SENDER_GRACE = 30.0  # seconds the events left have to reach the hub once the run is over here
 
@@ -116,8 +120,7 @@ class Run:
         self.spool_failed = 0  # events the spool could not write (OSError: a full disk)
         home = daemon.home
         home.run_dir(self.id).mkdir(mode=0o700, parents=True, exist_ok=True)
-        self.log_path = home.run_dir(self.id) / "events.jsonl"
-        self.log_bytes = 0
+        self.log_path, self.log_bytes = home.run_dir(self.id) / "events.jsonl", 0
         self.spool = Spool(home.spool_dir, self.id, daemon.budget)
         # what ~/.ssh holds as the run starts: a private key it adds goes out of the way when it is over (run_keys)
         self.ssh_before = run_keys.Snapshot.taken(home.run_dir(self.id), run_keys.ssh_dir(daemon.env))
@@ -133,8 +136,7 @@ class Run:
             guarded=self.curator is not None or run_kinds.of(spec.get("kind")).guarded,
         )
         self.agent = Agent(self)
-        self.inbox = Inbox(self)
-        self.reports = Reports(self)
+        self.inbox, self.reports = Inbox(self), Reports(self)
         self.record = run_record(spec, now().isoformat(), self.curator)
         home.save_run(self.record)
         self.kind: RunKind = kind_class(spec)(self)

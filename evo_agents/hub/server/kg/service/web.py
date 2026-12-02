@@ -21,7 +21,7 @@ from evo_agents.hub.server.kg.service.audience import reader_audience
 from evo_agents.hub.server.kg.service.tools import snapshot_view
 from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.project_registry.service.access import project_access
-from evo_agents.kg.graph_scope import DEFAULT_GRAPH, GraphScope
+from evo_agents.kg.graph.scope import DEFAULT_GRAPH, GraphScope
 from evo_agents.kg.pacing import pacing
 
 log = logging.getLogger(__name__)

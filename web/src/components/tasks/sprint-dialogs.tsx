@@ -19,7 +19,7 @@ import { createSprint, editSprint, type Sprint } from "./api";
 import { signInAgainOn401, useTasksRefresh } from "./hooks";
 import { orderedSprints } from "./model";
 
-const MAX_NAME = 100; // evo_agents.hub.tables_tasks.MAX_SPRINT_NAME_CHARS
+const MAX_NAME = 100; // evo_agents.hub.tables.areas.tasks.MAX_SPRINT_NAME_CHARS
 const MAX_GOAL = 2_000; // MAX_GOAL_CHARS
 
 /** A dialog that stays open while its write runs, and shows a refusal inside. */

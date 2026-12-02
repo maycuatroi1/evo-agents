@@ -1,4 +1,4 @@
-"""A task run (kind ``task``, ``TaskRun``, ``evo_agents.hub.task_runs``): one headless turn of a plugin's agent type on
+"""A task run (kind ``task``, ``TaskRun``, ``evo_agents.hub.tasks.runs``): one headless turn of a plugin's agent type on
 a task the plugin handed it, which may change code.
 
 The daemon takes the run's leases for the repos of its project it has a checkout of (the others it leaves out, saying
@@ -17,9 +17,10 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from evo_agents.hub import runs, task_runs
-from evo_agents.worker import run_kinds
+from evo_agents.hub.runs import core as runs
+from evo_agents.hub.tasks import runs as task_runs
 from evo_agents.worker.runner import access, verify
+from evo_agents.worker.runner import traits as run_kinds
 from evo_agents.worker.runner.branch_work import BranchWork, Kind
 from evo_agents.worker.runner.common import RunFailed
 from evo_agents.worker.runner.conversation import Conversation

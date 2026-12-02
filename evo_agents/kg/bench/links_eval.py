@@ -26,7 +26,7 @@ from evo_agents.kg.bench.datasets import BenchError
 from evo_agents.kg.bench.run import FORMAT, evo_ak_sha
 from evo_agents.kg.bench.tasks import HOLDOUT, TUNE, load_tasks
 from evo_agents.kg.ids import utc_now
-from evo_agents.kg.snapshot import SnapshotView
+from evo_agents.kg.snapshot.core import SnapshotView
 
 KIND = "links"
 METHOD = "links"

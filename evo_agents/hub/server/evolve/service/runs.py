@@ -1,6 +1,6 @@
 """The evolve runs of the Curator on the hub: an evolution of a harness in a repo (target ``git``) or of an agent's
 configuration in an agent system (target ``agent_config``), its tasks, its run, its claim and its end
-(``evo_agents.hub.evolve`` holds the model, ``evo_agents.hub.server.evolve.routes`` the routes).
+(``evo_agents.hub.curator.evolve`` holds the model, ``evo_agents.hub.server.evolve.routes`` the routes).
 
 An evolution is a row of curator_evolve_runs. When it starts (``start``), the hub picks its tasks once: light replay
 tasks of the ``select`` split and active probes of the paths it evolves (``evolve.light_tasks``); a task of the holdout
@@ -24,14 +24,16 @@ import secrets
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import curator, evolve, runs
+from evo_agents.hub.curator import core as curator
+from evo_agents.hub.curator import evolve
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.curator.models.settings import EvolveSettings
 from evo_agents.hub.server.evolve.models import EVOLVE_RUN, OPEN_STATES, key_digest, reason_text
 from evo_agents.hub.server.evolve.repository import candidates, evolutions, tasks
 from evo_agents.hub.server.evolve.repository.evolutions import set_row
-from evo_agents.hub.server.run_state import RunStep, notify_queued, write_event
 from evo_agents.hub.server.runs.service.dispatch import insert_run
+from evo_agents.hub.server.runs.service.state import RunStep, notify_queued, write_event
 
 log = logging.getLogger(__name__)
 

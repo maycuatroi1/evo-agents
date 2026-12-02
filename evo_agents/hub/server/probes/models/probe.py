@@ -1,4 +1,4 @@
-"""The probes of the Curator on the hub (``evo_agents.hub.probes`` holds their shape): one row of curator_probes each,
+"""The probes of the Curator on the hub (``evo_agents.hub.curator.probes`` holds their shape): one row of curator_probes each,
 for a proposal and then for the change accepting it made, or for a merged change a review run or an admin gave one,
 or for a rule of a core plugin's own (source plugin: ``ref`` the rule's key, ``arms`` the files each arm places, which
 ``evo_agents.hub.server.core_plugin_api`` adds and removes).
@@ -22,7 +22,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, model_validator
 
-from evo_agents.hub import probes, replay, review
+from evo_agents.hub.curator import probes, replay, review
 from evo_agents.hub.redact import redact
 from evo_agents.hub.server.base.models import StrictModel
 from evo_agents.hub.server.runs.models import MAX_ID

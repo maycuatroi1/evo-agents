@@ -1,4 +1,4 @@
-"""``evo-agents kg claude-entities``: the model command of the entities step (``evo_agents.kg.entities``) that asks
+"""``evo-agents kg claude-entities``: the model command of the entities step (``evo_agents.kg.entities.core``) that asks
 Claude Code, run headless with the subscription login of this machine, never an API key.
 
 A mapping names it as its ``command`` (``["evo-agents", "kg", "claude-entities"]``) with the model, such as
@@ -104,7 +104,7 @@ _lease_env: LeaseEnv | None = None  # how run_login asks a run's socket; the com
 
 def use_lease_env(lookup: LeaseEnv | None) -> None:
     """Set how ``run_login`` asks run N's socket what its leases add to the environment. The knowledge graph imports
-    no worker, so the command line (``evo_agents.cli``) hands it the worker's ``credential_commands.lease_env``;
+    no worker, so the command line (``evo_agents.cli``) hands it the worker's ``credentials.commands.lease_env``;
     without one, ``run_login`` asks nothing."""
     global _lease_env
     _lease_env = lookup
@@ -190,8 +190,8 @@ def answer(
     runner: Callable[..., subprocess.CompletedProcess] = subprocess.run,
 ) -> dict:
     """The model's answer to ``request`` with its ``usage``. ClaudeStop or ClaudeError when the call fails."""
-    from evo_agents.kg import entity_merge
-    from evo_agents.kg.entity_mapping import EntitiesError, parse_answer, prompt
+    from evo_agents.kg.entities import merge as entity_merge
+    from evo_agents.kg.entities.mapping import EntitiesError, parse_answer, prompt
 
     env = os.environ if env is None else env
     model = request.get("model")

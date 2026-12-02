@@ -6,7 +6,7 @@ comes, and whether a solution goes through use cases (``loop.use_cases``: auto d
 project and it has an SRS document not archived).
 
 Everything is read with SQLAlchemy Core on the hub's tables: the claims, use cases and tasks of the core plugins canvas,
-srs and tasks through ``tables_canvas``, ``tables_srs`` and ``tables_tasks``, never by importing a plugin. A goal's
+srs and tasks through ``tables.areas.canvas``, ``tables.areas.srs`` and ``tables.areas.tasks``, never by importing a plugin. A goal's
 metric is summed up as a test card of the canvas sums up signals of a key of kind number: its ``aggregate`` over its
 ``window_days`` (90 when it names none), of its tenant when it names one, the percentiles the nearest rank; nothing
 calls a model.
@@ -23,13 +23,14 @@ from datetime import datetime, time, timedelta
 from sqlalchemy import Text, column, func, literal, or_, select, table
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import curator, goals, tables
-from evo_agents.hub.autonomy import AUTO, WEEKDAYS, repo_policy
+from evo_agents.hub import goals
+from evo_agents.hub.autonomy.core import AUTO, WEEKDAYS, repo_policy
 from evo_agents.hub.chats import chat_link as chats_link
+from evo_agents.hub.curator import core as curator
 from evo_agents.hub.hub_events import BASELINE, SRS_APPROVED
-from evo_agents.hub.merge_gate import GITLAB_STATE, MERGE_SHA
-from evo_agents.hub.plugin_calls import enabled_in
-from evo_agents.hub.runs import work_repos
+from evo_agents.hub.merge.gate import GITLAB_STATE, MERGE_SHA
+from evo_agents.hub.plugin.calls import enabled_in
+from evo_agents.hub.runs.core import work_repos
 from evo_agents.hub.server.autonomy.repository.policies import newest, project_repos
 from evo_agents.hub.server.autonomy.service.policies import effective_policy
 from evo_agents.hub.server.loop import backlog, baseline, covering
@@ -58,16 +59,20 @@ from evo_agents.hub.server.loop.model import (
     View,
 )
 from evo_agents.hub.server.plugins.service.configs import stored_stacks
-from evo_agents.hub.srs_backlog import BACKLOG_METRIC
-from evo_agents.hub.tables_srs import PENDING_SPLIT
+from evo_agents.hub.srs.backlog import BACKLOG_METRIC
+from evo_agents.hub.tables import core as tables
+from evo_agents.hub.tables.areas.srs import PENDING_SPLIT
 from evo_agents.plugins import config as plugin_config
 
 TASKS = "tasks"  # the core plugin whose tasks a build waits on
 SRS = "srs"  # the core plugin whose SRS documents put a project in use cases (loop.use_cases auto)
-NUMBER = "number"  # tables_signals: the kind of key a goal's metric names
+NUMBER = "number"  # tables.areas.signals: the kind of key a goal's metric names
 OPEN_PROPOSAL = "open"  # canvas_proposals.status
-OPEN_FINDING, DECIDE = "open", "decide"  # tables_srs.FINDING_STATUSES, FINDING_LEVELS: a finding that holds approval
-REQUEST_CHANGES = "request_changes"  # tables_srs.REVIEW_DECISIONS
+OPEN_FINDING, DECIDE = (
+    "open",
+    "decide",
+)  # tables.areas.srs.FINDING_STATUSES, FINDING_LEVELS: a finding that holds approval
+REQUEST_CHANGES = "request_changes"  # tables.areas.srs.REVIEW_DECISIONS
 COMPARE = {">=": operator.ge, ">": operator.gt, "<=": operator.le, "<": operator.lt}
 UTC_ZONE = "UTC"
 PG_TIMEZONES = table("pg_timezone_names", column("name", Text))  # the zones Postgres knows

@@ -21,7 +21,7 @@ import logging
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import releases
+from evo_agents.hub.releases import core as releases
 from evo_agents.hub.server.chats.service.runs import hub_reply
 from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.releases.repository import cycles as cycles_repo

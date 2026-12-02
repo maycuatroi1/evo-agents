@@ -26,8 +26,8 @@ pytest.importorskip("pydantic", reason="needs the hub-server extra, evo-ak[hub-s
 
 from pydantic import ValidationError
 
-from evo_agents.hub import review as review_model
 from evo_agents.hub import tiers
+from evo_agents.hub.curator import review as review_model
 from evo_agents.kg.sessions import READ_META
 from tests.hub import pg
 
@@ -120,7 +120,7 @@ def test_a_kg_span_keeps_the_count_a_result_says_it_read():
 if pg.DSN:
     from sqlalchemy import insert, select
 
-    from evo_agents.hub import tables
+    from evo_agents.hub.tables import core as tables
     from tests.hub.live import sql
     from tests.hub.test_curator import (
         NEXT_NIGHT,

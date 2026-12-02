@@ -10,7 +10,7 @@ Everything here needs the hub and skips without EVO_HUB_TEST_DSN."""
 
 import pytest
 
-from evo_agents.hub import runs
+from evo_agents.hub.runs import core as runs
 from tests.hub import pg
 
 needs_pg = pytest.mark.skipif(not pg.DSN, reason=pg.SKIP_REASON)
@@ -19,8 +19,8 @@ if pg.DSN:
     import psycopg
     from sqlalchemy import func, insert, select, update
 
-    from evo_agents.hub import tables
     from evo_agents.hub.migrate import migrate
+    from evo_agents.hub.tables import core as tables
     from tests.hub.live import sql
     from tests.hub.test_migrate import ALL, columns, move_to
     from tests.hub.test_pool_scheduling import agentless

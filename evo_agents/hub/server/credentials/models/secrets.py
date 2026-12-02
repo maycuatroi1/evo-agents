@@ -10,7 +10,7 @@ from typing import Annotated, Literal
 from fastapi import Path
 from pydantic import AwareDatetime, BaseModel, Field, SecretStr
 
-from evo_agents.hub.credentials import (
+from evo_agents.hub.credentials.core import (
     DEFAULT_GIT_USERNAME,
     MAX_SECRET_BYTES,
     SECRET_ENVIRONMENTS,
@@ -19,8 +19,8 @@ from evo_agents.hub.credentials import (
 )
 from evo_agents.hub.server.accounts.models.oauth import OAUTH_ENV_VAR, OAuthTokens
 from evo_agents.hub.server.base.models import PROJECT_NAME, StrictModel
+from evo_agents.hub.server.credentials.models.shares import CredentialShare
 from evo_agents.hub.server.runs.models.placement import PoolName
-from evo_agents.hub.server.share_views import CredentialShare
 from evo_agents.hub.server.workers.models.workers import LINE, WORKER_NAME
 
 MAX_ENV_VAR_CHARS = 200  # as the secrets table accepts them

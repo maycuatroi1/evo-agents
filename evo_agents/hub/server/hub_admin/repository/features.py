@@ -7,6 +7,6 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 
 async def project_layers(conn: AsyncConnection, query):
-    """(name, plain) of the layer of features of each project ``query`` (``hub_settings.project_layers_query``)
+    """(name, plain) of the layer of features of each project ``query`` (``hub_admin.service.settings.project_layers_query``)
     reads."""
     return (await conn.execute(query)).all()

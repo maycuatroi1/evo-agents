@@ -19,11 +19,13 @@ pytest.importorskip("sqlalchemy", reason="the admin's acts need the hub-server e
 
 from sqlalchemy import func, select, update
 
-from evo_agents.hub import credential_requests, runs, tables
 from evo_agents.hub.access import ProjectRules
+from evo_agents.hub.credentials import requests as credential_requests
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.runs.service import admin_acts
 from evo_agents.hub.server.security import MACHINE, RUN, Principal
+from evo_agents.hub.tables import core as tables
 from tests.hub import test_credentials_api as credentials_api
 from tests.hub import test_run_access as run_access_tests
 from tests.hub.live import bearer, sql, table_dump

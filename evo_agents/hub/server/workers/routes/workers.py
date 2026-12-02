@@ -26,7 +26,7 @@ workers and those shared with them, every worker for a hub admin; GET /v1/worker
 claims, undrain resumes them, and revoke ends the worker and its token at once. Each of them but GET answers 404 for
 another member's worker, shared or not, so an id tells nothing about workers one does not own; a hub admin may see,
 drain and revoke any worker, but only its owner undrains one (403 for an admin). Revoking releases the runs the worker
-holds as the reaper would (``run_reaper.release_runs``): a run whose cancel was asked for is cancelled, a run pinned to
+holds as the reaper would (``runs.service.reaper.release_runs``): a run whose cancel was asked for is cancelled, a run pinned to
 this worker or on its last attempt fails, and any other becomes lost with a new attempt queued for the same step; the
 steps of the runs that ended go back to pending in their plans. Every lease of the worker's runs is given back with
 them, and their GitHub tokens are revoked once the revocation commits (``credentials``). Revoking a worker's token
@@ -34,7 +34,7 @@ them, and their GitHub tokens are revoked once the revocation commits (``credent
 (``lock_worker_of_token``, then ``end_worker``).
 
 POST /v1/workers/{id}/dispatch-from {"value": "any" | "web"} sets who may hand the worker its runs (``dispatch_from``,
-``evo_agents.hub.credentials.DISPATCH_FROM``): with ``web`` it claims only runs dispatched from a web session, and a
+``evo_agents.hub.credentials.core.DISPATCH_FROM``): with ``web`` it claims only runs dispatched from a web session, and a
 dispatch pinned to it with a token gets 403 (``runs``). Only its owner sets it, signed in on the web: a machine token
 gets 403 whoever holds it, so a token that leaked cannot open the worker again, a hub admin who does not own the
 worker gets 403, and anyone else 404. Setting the value it has changes nothing and is not audited.

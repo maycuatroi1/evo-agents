@@ -21,9 +21,13 @@ if not pg.DSN:
 from fastapi.testclient import TestClient
 from sqlalchemy import Boolean, column, func, select, table
 
-from evo_agents.hub import autonomy_card, run_prompts, runs, system_spec, tables
+from evo_agents.hub.autonomy import card as autonomy_card
+from evo_agents.hub.runs import core as runs
+from evo_agents.hub.runs import prompts as run_prompts
 from evo_agents.hub.server.app import create_app
 from evo_agents.hub.server.runs.service import views as run_views
+from evo_agents.hub.system import spec as system_spec
+from evo_agents.hub.tables import core as tables
 from tests.hub.live import sql
 from tests.hub.test_plans import origin_of, registration
 from tests.hub.test_runs import (

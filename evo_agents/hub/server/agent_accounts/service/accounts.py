@@ -35,7 +35,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from evo_agents.hub.account_providers import category_of, provider_of
 from evo_agents.hub.accounts import account_state
-from evo_agents.hub.credentials import MAX_SECRET_BYTES, env_name_refusal
+from evo_agents.hub.credentials.core import MAX_SECRET_BYTES, env_name_refusal
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.accounts.models.views import Figures
 from evo_agents.hub.server.accounts.repository.choice import end_cooldown

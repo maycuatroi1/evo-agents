@@ -53,12 +53,15 @@ from typing import TYPE_CHECKING
 
 import yaml
 
-from evo_agents.hub import judge, run_prompts, runs
-from evo_agents.hub.credentials import normalize_origin
-from evo_agents.worker import gitops, run_kinds
+from evo_agents.hub.credentials.core import normalize_origin
+from evo_agents.hub.curator import judge
+from evo_agents.hub.runs import core as runs
+from evo_agents.hub.runs import prompts as run_prompts
+from evo_agents.worker import gitops
 from evo_agents.worker.checkouts import default_branch_of
 from evo_agents.worker.hubapi import HubProblem
 from evo_agents.worker.runner import access, origin, push, venv, verify
+from evo_agents.worker.runner import traits as run_kinds
 from evo_agents.worker.runner.common import Parked, RunFailed, commit_cause, cut, log, push_cause
 from evo_agents.worker.runner.conversation import KEEP_GOING_PROMPT, Conversation
 from evo_agents.worker.runner.directory import RunDirectory

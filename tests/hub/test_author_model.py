@@ -6,8 +6,9 @@ its mode for an author run (EVO_RUN_KIND=author) and where the worker wrote the 
 `evo-agents hub plan` and any interactive question tool, says the run commits and pushes nothing, and carries the
 member's request whole."""
 
-from evo_agents.hub import author, runs
-from evo_agents.hub.autonomy_card import DECISION_CATEGORIES
+from evo_agents.hub import author
+from evo_agents.hub.autonomy.card import DECISION_CATEGORIES
+from evo_agents.hub.runs import core as runs
 
 
 def test_an_author_request_is_1_to_16_kib_of_utf8():

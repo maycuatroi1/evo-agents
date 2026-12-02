@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 
 from evo_agents import __version__
-from evo_agents.hub import contract, memory, skill_sync, transcript_sync
+from evo_agents.hub import contract, skill_sync
 from evo_agents.hub.cli import inbox as inbox_command
 from evo_agents.hub.cli import kg as kg_cli
 from evo_agents.hub.cli import market as cli_market
@@ -27,9 +27,11 @@ from evo_agents.hub.cli.kg import settings as kg_settings_cli
 from evo_agents.hub.contract import check_command, commands, contract_parsers, find_commands, hub_parsers
 from evo_agents.hub.kg.client import remote as kg_remote
 from evo_agents.hub.local import send as local_send
+from evo_agents.hub.memory import core as memory
 from evo_agents.hub.mirror import ExportResult
-from evo_agents.hub.plan_writes import ImportResult
+from evo_agents.hub.plans.writes import ImportResult
 from evo_agents.hub.registry import PullResult
+from evo_agents.hub.sessions import sync as transcript_sync
 from evo_agents.worker.cli.agent import read_json
 from tests.hub import pg
 from tests.hub.contract_keys import assert_json_keys
@@ -395,7 +397,7 @@ def test_the_commands_of_a_plan_runs_agent_are_in_the_contract():
 
 
 def test_the_commands_the_prompt_of_a_plan_run_names_are_in_the_contract():
-    from evo_agents.hub.run_prompts import build_plan_prompt
+    from evo_agents.hub.runs.prompts import build_plan_prompt
 
     plan = {"id": "fleet", "repos": [{"repo": "evo-agents"}], "steps": [{"id": 1, "what": "x", "repo": "evo-agents"}]}
     prompt = build_plan_prompt(plan, [{"repo": "evo-agents", "branch": None}])

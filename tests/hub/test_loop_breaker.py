@@ -21,10 +21,10 @@ if not pg.DSN:
 import psycopg
 from sqlalchemy import func, insert, select
 
-from evo_agents.hub import tables
 from evo_agents.hub.migrate import migrate
 from evo_agents.hub.server.loop.tick import tick
 from evo_agents.hub.server.runs.service.dispatch import insert_run
+from evo_agents.hub.tables import core as tables
 from tests.hub import test_credentials_api as credentials_api
 from tests.hub.live import sql
 from tests.hub.test_ba_agent import members  # noqa: F401 (a fixture)

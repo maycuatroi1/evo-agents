@@ -39,7 +39,7 @@ from cryptography.hazmat.primitives.asymmetric import ec, padding, rsa
 from cryptography.hazmat.primitives.asymmetric.utils import decode_dss_signature
 
 from evo_agents.hub import push_payload
-from evo_agents.hub.config_sections import APNS_VARIABLES, FCM_VARIABLE
+from evo_agents.hub.config.sections import APNS_VARIABLES, FCM_VARIABLE
 from evo_agents.hub.log import register_secret, unregister_secret
 from evo_agents.hub.server.notifications.models import ChannelGone, RetryAfter, Undeliverable
 from evo_agents.hub.server.push.models import APNS_TOKEN, APNS_TOPIC, FCM_TOKEN
@@ -51,7 +51,7 @@ from evo_agents.hub.server.push.service.senders import (
     retry_after,
 )
 from evo_agents.hub.server.push.webpush import b64url
-from evo_agents.hub.tables_push import APNS, APNS_ENVIRONMENTS, FCM
+from evo_agents.hub.tables.areas.push import APNS, APNS_ENVIRONMENTS, FCM
 
 PROVIDER_TOKEN_SECONDS = 50 * 60  # how long the hub signs in to APNs with one provider token: 20 to 60 minutes
 APNS_ORIGINS = {"production": "https://api.push.apple.com", "sandbox": "https://api.sandbox.push.apple.com"}

@@ -6,7 +6,8 @@ from __future__ import annotations
 from sqlalchemy import and_, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import runs, tables
+from evo_agents.hub.runs import core as runs
+from evo_agents.hub.tables import core as tables
 
 
 async def worker_of_token(conn: AsyncConnection, token_id: int):

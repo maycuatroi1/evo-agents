@@ -18,7 +18,7 @@ if not pg.DSN:
 from sqlalchemy import func, text
 
 from evo_agents.hub import jobs
-from evo_agents.hub.server import run_reaper
+from evo_agents.hub.server.runs.service import reaper as run_reaper
 from tests.hub.live import sql
 from tests.hub.test_runs import (  # noqa: F401 (the fixtures client and hub)
     add_worker,
@@ -62,7 +62,7 @@ def test_a_run_past_its_timeout_ends_at_the_next_pass_while_its_worker_heartbeat
     reason = f"it ran past its timeout of {TIMEOUT_MIN} minutes"
     assert of_run(hub_db, run_id, "state", "error") == [("failed", reason)]
     assert moves(hub_db, run_id)[-1][1:] == (held[-1], "failed", "reaper")
-    # the next heartbeat tells the worker to let go of it: its agent and its verify stop (daemon_heartbeat)
+    # the next heartbeat tells the worker to let go of it: its agent and its verify stop (daemon.heartbeat)
     answer = beat(client, worker, runs_held=[run_id])["runs"][0]
     assert (answer["held"], answer["cancel"]) == (False, True)
     assert state_of(hub_db, run_id) == "failed", "a heartbeat after the end moves it nowhere"

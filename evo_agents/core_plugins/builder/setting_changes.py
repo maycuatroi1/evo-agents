@@ -1,5 +1,5 @@
 """The proposals of @builder of a setting the hub keeps in layers or versions (``proposals``): ``branding`` and
-``features`` (``hub_settings``), ``plugin_config`` (``plugins.service.configs``), ``agent`` (an agent profile) and ``policy``
+``features`` (``hub_admin.service.settings``), ``plugin_config`` (``plugins.service.configs``), ``agent`` (an agent profile) and ``policy``
 (the autonomy policy): where one applies, how it is checked, applied and rolled back, as the ``ProposalKind`` of each.
 """
 
@@ -22,15 +22,17 @@ from evo_agents.core_plugins.builder.kinds import (
     layer_problems,
     refuse,
 )
-from evo_agents.hub import autonomy, branding, features
-from evo_agents.hub.plugin_calls import enabled_in
-from evo_agents.hub.server import audit, hub_settings
+from evo_agents.hub import branding, features
+from evo_agents.hub.autonomy import core as autonomy
+from evo_agents.hub.plugin.calls import enabled_in
+from evo_agents.hub.server import audit
 from evo_agents.hub.server.agents.models.packs import AgentPackPin
 from evo_agents.hub.server.agents.models.profiles import AgentEdit
 from evo_agents.hub.server.agents.service.packs import pinned
 from evo_agents.hub.server.agents.service.profiles import new_version, profile_changes
 from evo_agents.hub.server.autonomy.repository import policies as policy_store
 from evo_agents.hub.server.autonomy.service import policies as autonomy_policies
+from evo_agents.hub.server.hub_admin.service import settings as hub_settings
 from evo_agents.hub.server.plugins.models.configs import Place, PluginConfigRollback, PluginConfigWrite
 from evo_agents.hub.server.plugins.repository.configs import current
 from evo_agents.hub.server.plugins.service.configs import place_of, rollback_layer, write_layer

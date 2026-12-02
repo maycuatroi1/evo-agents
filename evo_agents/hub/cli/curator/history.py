@@ -1,5 +1,5 @@
 """``evo-agents hub curator history``: the night's history run, which reads the project's sessions and runs with a
-cheap model (``evo_agents.hub.history``), and the project's whole history as the Curator's Reviewer reads it
+cheap model (``evo_agents.hub.curator.history``), and the project's whole history as the Curator's Reviewer reads it
 (``evo_agents.hub.server.history.service.search``).
 
 ``curator history status`` says where it stands (GET /v1/projects/{p}/curator/history): its cap and the model it runs
@@ -29,7 +29,7 @@ from urllib.parse import urlencode
 
 from evo_agents.clikit import Arg, Group, Result, Table, Text, Views, returns_object
 from evo_agents.hub.cli.base import PROJECT, HubCommand, HubContext, ProjectResource
-from evo_agents.hub.curator import money
+from evo_agents.hub.curator.core import money
 
 STATUS_KEYS = ("project", "budget_usd", "runtime", "model", "llm", "runs", "clusters", "hidden")
 CLUSTER_LIST_KEYS = ("project", "min_sessions", "clusters", "hidden", "counted_at")

@@ -41,7 +41,7 @@ class AdminToken(BaseModel):
     id: int
     login: str = Field(description="whose token it is")
     kind: Literal["machine", "web", "worker", "run"] = Field(
-        description="run: the token of a run that runs as its owner (evo_agents.hub.server.run_access)"
+        description="run: the token of a run that runs as its owner (evo_agents.hub.server.runs.service.access)"
     )
     host: str | None = Field(
         description="the machine a machine token or worker token was issued to, run:<id> for a run's; null for a web "

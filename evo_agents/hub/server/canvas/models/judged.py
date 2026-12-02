@@ -7,7 +7,7 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass
 from datetime import datetime
 
-from evo_agents.hub.tables_canvas import MAX_JUDGED_TEXT_CHARS
+from evo_agents.hub.tables.areas.canvas import MAX_JUDGED_TEXT_CHARS
 
 MAX_ITEMS = 50  # put before one judging run
 MAX_PASS_CHARS = 40_000  # of the text of the items of one judging run, so canvas__judge answers in one read

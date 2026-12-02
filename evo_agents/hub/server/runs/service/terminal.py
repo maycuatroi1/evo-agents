@@ -8,8 +8,8 @@ from fastapi import HTTPException
 from sqlalchemy import Row
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import runs
 from evo_agents.hub import terminal as frames
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.runs.models.terminal import OPEN_STATES, SESSION_MAX_AGE, Refusal, TerminalSession

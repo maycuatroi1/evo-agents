@@ -11,10 +11,10 @@ from fastapi import Path
 from pydantic import BaseModel, Field, SecretStr
 
 from evo_agents.hub.accounts import ACCOUNT_STATES, MAX_PRIORITY, MAX_WEIGHT
-from evo_agents.hub.credentials import MAX_SECRET_BYTES, SECRET_NAME
+from evo_agents.hub.credentials.core import MAX_SECRET_BYTES, SECRET_NAME
 from evo_agents.hub.provider_accounts import API_FORMATS, PROVIDER_ID
+from evo_agents.hub.server.credentials.models.shares import CredentialShare
 from evo_agents.hub.server.errors import ErrorBody
-from evo_agents.hub.server.share_views import CredentialShare
 
 ModelsFrom = Literal["endpoint", "catalog"]
 NO_KEY_GIVEN = "give the API key: value, or from_secret, the name of one of your env secrets that holds it"

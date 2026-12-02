@@ -64,10 +64,10 @@ HUB_RELATIONS = {
     "addresses": ("*", "Problem"),  # a plan, a claim or a goal to a problem of the hub it answers
     "evidences": ("*", "Problem"),  # a line of evidence of the hub to the problem it shows hurts
     "answers": ("Opportunity", "Problem"),  # an opportunity of the hub to a problem of its own project it answers
-    "refers_to": ("*", "*"),  # an entity a model stated to the one Symbol or File its name names (kg.entity_links)
+    "refers_to": ("*", "*"),  # an entity a model stated to the one Symbol or File its name names (kg.entities.links)
     "implemented_by": ("*", "*"),  # an entity an agent mapped to the Directory, File or Symbol implementing it
-    "synonym_of": ("*", "*"),  # two entities of one kind whose names are near in meaning (kg.entity_links)
-    "merged_from": ("*", "*"),  # an entity to the document whose entity a model merged into it (kg.entity_merge)
+    "synonym_of": ("*", "*"),  # two entities of one kind whose names are near in meaning (kg.entities.links)
+    "merged_from": ("*", "*"),  # an entity to the document whose entity a model merged into it (kg.entities.merge)
 }
 
 ITEM_KIND_TO_NODE = {

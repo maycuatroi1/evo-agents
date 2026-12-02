@@ -13,7 +13,7 @@ and status stay in its fragment, which keeps the canvas's label. Declared edges,
 
 - the fragment ``defines`` the claim;
 - each use case the claim links ``implements`` it, while the project enables srs: the node
-  ``evo_agents.hub.tables_srs.kg_node_id`` names, which the plugin srs declares from the version approved last, as
+  ``evo_agents.hub.tables.areas.srs.kg_node_id`` names, which the plugin srs declares from the version approved last, as
   the plugin tasks links a task to it. A use case of no approved version is no node, and the edge is dropped as
   dangling. A task implements its use case and a plan step its task, so kg_path from a claim goes along implements to
   its use cases, their tasks and the steps of those;
@@ -34,14 +34,14 @@ from urllib.parse import quote
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub.kg.sources.problems import ADDRESSES, problem_node_id
-from evo_agents.hub.plugin_calls import CoreContext
+from evo_agents.hub.plugin.calls import CoreContext
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.canvas.models.content import FEEDBACK
 from evo_agents.hub.server.canvas.models.rows import CanvasRow, ClaimRow
 from evo_agents.hub.server.canvas.repository import store
 from evo_agents.hub.server.canvas.service import links
-from evo_agents.hub.tables_canvas import CELLS
-from evo_agents.hub.tables_srs import kg_node_id
+from evo_agents.hub.tables.areas.canvas import CELLS
+from evo_agents.hub.tables.areas.srs import kg_node_id
 from evo_agents.kg.ids import utc_text
 
 CANVAS = "canvas"  # the kind in an item's id: plugin.canvas:canvas:<slug>

@@ -18,7 +18,7 @@ import pytest
 
 pytest.importorskip("sqlalchemy")
 
-from evo_agents.hub.autonomy import effective
+from evo_agents.hub.autonomy.core import effective
 from evo_agents.hub.server.loop import model, rules, rules2
 from evo_agents.hub.server.loop.model import (
     ApprovalView,
@@ -35,7 +35,7 @@ from evo_agents.hub.server.loop.model import (
     WorkSpec,
 )
 from evo_agents.hub.server.loop.tick import tick
-from evo_agents.hub.tables_srs import frame_task_key
+from evo_agents.hub.tables.areas.srs import frame_task_key
 
 NOW = datetime(2026, 10, 21, 10, 0, tzinfo=UTC)
 POLICY = effective({"loop": {"enabled": True}}, {})["loop"]

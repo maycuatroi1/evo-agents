@@ -1,4 +1,4 @@
-"""The API of the hub for plugins, the task runs it dispatches, and their pull requests (``evo_agents.hub.task_runs``;
+"""The API of the hub for plugins, the task runs it dispatches, and their pull requests (``evo_agents.hub.tasks.runs``;
 ``docs/plugins.md``, section Agent types).
 
 A route under /v1/plugin-api/ takes the token of a plugin's backend (``Authorization: Bearer evp_...``,
@@ -34,7 +34,7 @@ branch, or finds the one open, never merges it, keeps it in runs.pulls and says 
 or a hub without the App, gets none.
 
 ``task_prompt`` is the prompt of a task run at its claim, and ``task_run_ended`` stores the event task.result for the
-plugin of the run's agent type when the run ends (``run_state.record_move``).
+plugin of the run's agent type when the run ends (``runs.service.state.record_move``).
 """
 
 from __future__ import annotations

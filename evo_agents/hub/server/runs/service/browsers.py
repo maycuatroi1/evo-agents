@@ -19,10 +19,12 @@ from fastapi import HTTPException
 from sqlalchemy import and_, any_, exists, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import browser_login, runs, tables
+from evo_agents.hub.browser import login as browser_login
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.runs.models import Rerun
 from evo_agents.hub.server.security import Principal
+from evo_agents.hub.tables import core as tables
 
 NO_BROWSER = (
     "its daemon reports no Chromium (the feature browser): run `evo-agents worker browser install` on it and restart "

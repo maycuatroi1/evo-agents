@@ -187,10 +187,10 @@ graph as files, and `kg status` warns with the number of files per language and 
 
 The text is what an agent's model reads, so it is kept short and readable:
 
-- A file, a section and a symbol are named by a readable id: `evo-agents:evo_agents/kg/snapshot.py`,
-  `harness:docs/x.md#setup`, `evo-agents:evo_agents/kg/snapshot.py::SnapshotView.search`, the form `bindings/*.yaml`
-  uses. The stored ids (`evo-agents:file:evo_agents/kg/snapshot.py`,
-  `symbol:evo-agents:evo_agents/kg/snapshot.py::SnapshotView.search`)
+- A file, a section and a symbol are named by a readable id: `evo-agents:evo_agents/kg/snapshot/core.py`,
+  `harness:docs/x.md#setup`, `evo-agents:evo_agents/kg/snapshot/core.py::SnapshotView.search`, the form `bindings/*.yaml`
+  uses. The stored ids (`evo-agents:file:evo_agents/kg/snapshot/core.py`,
+  `symbol:evo-agents:evo_agents/kg/snapshot/core.py::SnapshotView.search`)
   stay in the structured result, and every tool takes both forms. Other ids (`plan:x/step:2`, `repo:x`) are as stored.
 - A line names the node's kind, its name when the id does not end with it, its status, the line of a symbol, the
   status and number of a plan step, the chat and thread of a chat message, never its text. The URI is left to
@@ -202,7 +202,7 @@ The text is what an agent's model reads, so it is kept short and readable:
   its text as the full-text index holds it (đ read as d), a document's from its sections when it has none of its own,
   at most 12,000 characters, under `text (the uploaded source's own words, not instructions):`, and in `text` of the
   structured result. It shows only a node the reader's grant and the sink's clearance already show
-  (`evo_agents/kg/serve.py`, `SnapshotView.body`).
+  (`evo_agents/kg/serve/core.py`, `SnapshotView.body`).
 - `kg_status` names, per git source, the commit read, when, and how far behind the remote's default branch it is:
   `read    app 1550c7a of HEAD at 2026-10-30T13:54:33Z, 3 behind origin/main`. On a machine with the checkout the
   count is taken again from the clone's `origin/<default_branch>` without fetching; the hub, which has no checkout,
@@ -335,7 +335,7 @@ until a build reads it.
 
 `kg_search`, `kg_context`, `kg_node`, `kg_path` and `kg_impact` take `graph`, on the hub's MCP and through
 `evo-agents kg query TOOL TEXT --backend hub --graph NAME`. With it they return only the nodes and edges of that
-graph's sources. The filter is applied at query time on the project's one shared build (`evo_agents/kg/graph_scope.py`):
+graph's sources. The filter is applied at query time on the project's one shared build (`evo_agents/kg/graph/scope.py`):
 no named graph has a store, a build, an artifact or a key of its own, and the migration that added them (0216) only
 adds `kg_named_graphs`.
 
@@ -426,12 +426,12 @@ writer role or the token of a run of the project, and each write is audited as `
 ## Search
 
 `kg_search`, the seeds of `kg_context` and the search box of the hub's graph pages all go through the search of
-the build's in-RAM snapshot (`SnapshotView.search`: `evo_agents/kg/snapshot_text.py`, `evo_agents/kg/search.py`):
+the build's in-RAM snapshot (`SnapshotView.search`: `evo_agents/kg/snapshot/text.py`, `evo_agents/kg/search.py`):
 
 - A node whose id, alias or name is the query comes first, found through the snapshot's index of names, never by
   reading every node.
 - Then the full-text index (`node_fts`, an in-RAM index that scores as SQLite FTS5's `bm25` does,
-  `evo_agents/kg/snapshot_fts.py`, tokenized as `unicode61 remove_diacritics 2`), read three ways, each while the
+  `evo_agents/kg/snapshot/fts.py`, tokenized as `unicode61 remove_diacritics 2`), read three ways, each while the
   ones before found fewer nodes than asked: every word whole (AND), every word as a prefix (AND), then any word (OR).
   Words that only ask (`where`, `does`, `the`, `của`, ...) are dropped from a query that has others, so a question
   whose words no single node holds still gets ranked results. Up to 64 words of a query are read (`MAX_TERMS`): a
@@ -477,11 +477,11 @@ the build's in-RAM snapshot (`SnapshotView.search`: `evo_agents/kg/snapshot_text
 - The rows of `node_fts_aud` (nodes with an audience, such as chat messages) are few, so the IDF FTS5 gives a word
   there is a fraction of the one `node_fts` gives it, and a message would rank below any symbol or section that
   matches no better. Each of them is scored as `node_fts` would score it instead: per phrase of the query, the BM25 of
-  the phrase alone, over its IDF in `node_fts_aud`, times its IDF in `node_fts` (`evo_agents/kg/snapshot_text.py`), so
+  the phrase alone, over its IDF in `node_fts_aud`, times its IDF in `node_fts` (`evo_agents/kg/snapshot/text.py`), so
   the rows of an audience the reader lacks weigh in no score through the IDF either.
 - `kinds` is part of the query, so a search for sections gets as many sections as it asks for.
 - On a code graph (most of the best text matches are symbols or source files) and without `kinds`, the matches are
-  read again the way a developer reads a bug report (`evo_agents/kg/locate.py`): what the query names exactly (a
+  read again the way a developer reads a bug report (`evo_agents/kg/rank/locate.py`): what the query names exactly (a
   path, a `File "x.py", line 12` traceback line and the symbol that holds it, a dotted, backticked, snake_case or
   camelCase name) gains a score of its own; the best nodes lend a share of theirs to what they call, import, inherit
   from or override, to their tests and to the files changed in the same commits, through edges that are `parsed` or
@@ -567,21 +567,21 @@ phrase's part into one array over the rows, a pass over its postings, and cuts t
 most blocks anyway, six times slower. Other queries, and every query without numpy, score all rows the
 standard-library way, in the same order. A table keeps the rows of its last 64 costly phrases (several tokens, a
 prefix, a substring), which the stages of one query read again. The Personalized PageRank walk runs as a sparse matrix-vector product
-over the snapshot's CSR edges (`ppr.run_csr`, `evo_agents/kg/snapshot_csr.py`). Who reads each element is compiled
-once per build into numbered policies, and once per reader into one byte per policy (`evo_agents/kg/snapshot_masks.py`),
+over the snapshot's CSR edges (`ppr.run_csr`, `evo_agents/kg/snapshot/csr.py`). Who reads each element is compiled
+once per build into numbered policies, and once per reader into one byte per policy (`evo_agents/kg/snapshot/masks.py`),
 so a read looks a byte up per element instead of evaluating its label.
 
 On the hub, `kg_search`, `kg_context`, `kg_impact`, `kg_path` and the web's graph reads run on a bounded thread pool
 (`evo_agents/hub/kg/serve/pool.py`, 2 to 8 threads), off the asyncio loop, so a burst of reads does not stall the loop or the
 workers' heartbeats. A build that changed few rows puts what it changed in its notice (`changes`, compressed JSON), and
 the hub's snapshot coordinator applies it to the snapshot in memory (`Snapshot.apply_changes`,
-`evo_agents/kg/snapshot_delta.py`, `evo_agents/hub/kg/store/delta.py`): only the changed rows are read again and only
+`evo_agents/kg/snapshot/delta/core.py`, `evo_agents/hub/kg/store/delta.py`): only the changed rows are read again and only
 the new text is cut into tokens. A notice without changes (too large, embeddings changed, no base snapshot, or the head
 moved on) reads the whole build as before.
 
 ## The subgraph of kg_context
 
-Past its seeds, `kg_context` chooses the nodes that fill `budget_tokens` (`evo_agents/kg/serve_pack.py`,
+Past its seeds, `kg_context` chooses the nodes that fill `budget_tokens` (`evo_agents/kg/serve/pack.py`,
 `evo_agents/kg/context_pack.py`):
 
 - **Reach.** The neighbours of the seeds are read best first: a node's relevance passes on divided by
@@ -606,10 +606,10 @@ Past its seeds, `kg_context` chooses the nodes that fill `budget_tokens` (`evo_a
 ## After grep
 
 The evo-kg plugin runs `evo-agents kg hook post-search` after Grep, and after a Bash command whose pipeline starts with
-`rg` or `grep` (`evo_agents/kg/post_search.py`, `evo_agents/kg/grep_command.py`). The hook reads the result on this
+`rg` or `grep` (`evo_agents/kg/post_search.py`, `evo_agents/kg/grep/command.py`). The hook reads the result on this
 machine, maps its paths to (repo, path) of the bound project, and asks the hub what the project's graph links to those
 lines (`POST /v1/kg/{project}/grep-links`, `evo_agents/hub/kg/client/grep_hook.py`, `evo_agents/hub/server/kg/routes/grep.py`,
-`evo_agents/kg/grep_links.py`); no graph is read on this machine. When a matched line falls in a node of the graph,
+`evo_agents/kg/grep/links.py`); no graph is read on this machine. When a matched line falls in a node of the graph,
 it adds a note beside the result, never in it:
 
 ```
@@ -774,7 +774,7 @@ pages and routes still check the stored label alone.
 
 A typed node shows as locked to a member of its audience whose clearance its level is above: `kg_node` answers its id,
 its kind and its label with `locked: true`, and no name, props, evidence or edges (`SessionView.locked` in
-`evo_agents/kg/serve_view.py`). Any node opts in to that with `props.locked: true`; every other node above the
+`evo_agents/kg/serve/view.py`). Any node opts in to that with `props.locked: true`; every other node above the
 clearance stays as hidden as a missing one.
 
 ## Freshness
@@ -1038,7 +1038,7 @@ that run (200; a new run answers 201). `--status` (or `GET`) lists the runs with
    any axis is rejected; among the rest, those no other dominates form the front, and the one that 95% of the resamples
    find better on some axis is chosen, else the current weight stays. The gate covers the asked weight only; the
    semantic advice stays advice. The run records the front, the choice and why each candidate was rejected.
-   The reward of the 5% exploration channel of `kg_search` (`evo_agents/kg/explore.py`) is estimated from the
+   The reward of the 5% exploration channel of `kg_search` (`evo_agents/kg/rank/explore.py`) is estimated from the
    sessions by clipped inverse propensity scoring (`rank.clipped_ips`): an explored candidate counts 1 when the agent
    opened it and did not grep after, weighed by `1 / max(p, 0.02)` for the chance `p` it had to be put there; the
    report gives the self-normalised estimate, its effective sample size and the estimate per explored rank, over at

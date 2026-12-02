@@ -32,13 +32,14 @@ from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 from fastapi.testclient import TestClient
 from sqlalchemy import extract, func, select, update
 
-from evo_agents.hub import push_payload, tables
+from evo_agents.hub import push_payload
 from evo_agents.hub.server.app import create_app
 from evo_agents.hub.server.notifications import models as notice_models
 from evo_agents.hub.server.notifications.service import channels as notice_channels
 from evo_agents.hub.server.notifications.service import deliveries as notice_deliveries
 from evo_agents.hub.server.push import webpush
 from evo_agents.hub.server.push.service import senders as push_senders
+from evo_agents.hub.tables import core as tables
 from tests.hub.live import sql
 from tests.hub.test_decisions import QUESTION, ask
 from tests.hub.test_notifications import PUSHED, notice

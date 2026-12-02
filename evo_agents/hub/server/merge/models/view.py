@@ -8,7 +8,9 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
-from evo_agents.hub import merge_breaker, merge_gate, post_merge
+from evo_agents.hub import post_merge
+from evo_agents.hub.merge import breaker as merge_breaker
+from evo_agents.hub.merge import gate as merge_gate
 from evo_agents.hub.server.merge.models.passes import MAX_REASON_CHARS
 from evo_agents.hub.server.merge.models.post_merge import MAX_NOTE_CHARS
 

@@ -1,4 +1,4 @@
-"""The scope of a run's agent (``evo_agents.worker.run_scope``, docs/workers.md "Run scope"): where it goes (the slice
+"""The scope of a run's agent (``evo_agents.worker.runner.scope``, docs/workers.md "Run scope"): where it goes (the slice
 of the worker's service under a systemd user manager with cgroup v2 and the memory controller, and nowhere without
 them), its memory limit (the worker's share of the room, or EVO_WORKER_RUN_MEMORY_MB), the busctl call the launcher
 makes with its own pid before it execs the runtime, an OOM kill in the scope that ends the run ``out_of_memory``, and
@@ -17,8 +17,8 @@ from pathlib import Path
 
 import pytest
 
-from evo_agents.hub import runs
-from evo_agents.worker import run_scope
+from evo_agents.hub.runs import core as runs
+from evo_agents.worker.runner import scope as run_scope
 from evo_agents.worker.runtimes import common
 
 pytestmark = pytest.mark.skipif(not sys.platform.startswith("linux"), reason="run scopes are of Linux alone")

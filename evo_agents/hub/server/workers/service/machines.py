@@ -10,7 +10,7 @@ from datetime import UTC, datetime, timedelta
 
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import machines, ops_events
+from evo_agents.hub import machines
 from evo_agents.hub.server.base.errors import NotFound
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.security import Principal
@@ -81,7 +81,7 @@ def _figures(group: list[Worker]) -> dict:
     return {
         "cpu": None if cpu is None else MachineCpu(**cpu, pct=machines.cpu_pct(cpu)),
         "memory": None if memory is None else MachineMemory(**memory, used_pct=machines.memory_used_pct(memory)),
-        "disk": None if disk is None else MachineDisk(**{**disk, "band": ops_events.disk_band({"disk": disk})}),
+        "disk": None if disk is None else MachineDisk(**{**disk, "band": machines.disk_band({"disk": disk})}),
     }
 
 

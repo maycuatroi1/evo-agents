@@ -44,7 +44,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import hub_events, tables
+from evo_agents.hub import hub_events
 from evo_agents.hub.server.credentials.models.sealing import Sealer
 from evo_agents.hub.server.forge.client.github_app import GitHubApp
 from evo_agents.hub.server.loop import breaker, github_merges, srs_ledger, stall
@@ -67,6 +67,7 @@ from evo_agents.hub.server.loop.model import (
 from evo_agents.hub.server.loop.plugin_rules import RuleSet, load_rules
 from evo_agents.hub.server.loop.rules2 import RULES
 from evo_agents.hub.server.loop.view import load
+from evo_agents.hub.tables import core as tables
 
 log = logging.getLogger(__name__)
 

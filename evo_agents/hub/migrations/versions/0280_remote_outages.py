@@ -4,7 +4,7 @@ Revision ID: 0280
 Revises: 0279
 Create Date: 2026-12-03
 
-Plan runs-survive-bad-machines, step 1. The names below are copies of ``evo_agents.hub.tables_workers`` as of this
+Plan runs-survive-bad-machines, step 1. The names below are copies of ``evo_agents.hub.tables.areas.workers`` as of this
 revision, never imports, so a later change to them takes a new revision.
 
 remote_outages holds one row an outage of a Git remote: ``host``, the host of the remote (git.northwind.test);
@@ -27,7 +27,14 @@ branch_labels = None
 depends_on = None
 
 TABLE = "remote_outages"
-KINDS = ("tls", "dns", "route", "timeout", "refused", "other")  # evo_agents.hub.tables_workers.REMOTE_OUTAGE_KINDS
+KINDS = (
+    "tls",
+    "dns",
+    "route",
+    "timeout",
+    "refused",
+    "other",
+)  # evo_agents.hub.tables.areas.workers.REMOTE_OUTAGE_KINDS
 OPEN_KEY = f"{TABLE}_open_key"
 ENDED_INDEX = f"{TABLE}_ended_at_idx"
 

@@ -16,7 +16,7 @@ if not pg.DSN:
     pytest.skip(pg.SKIP_REASON, allow_module_level=True)
 pytest.importorskip("aiohttp", reason="the daemon needs the worker extra, evo-ak[worker]")
 
-from evo_agents.hub import runs
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.skill_sync import MARKER
 from evo_agents.hub.skills import pack
 from evo_agents.worker.pool_boot import JOIN_TOKEN_ENV

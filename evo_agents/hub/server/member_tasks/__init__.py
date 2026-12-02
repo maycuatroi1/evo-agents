@@ -9,8 +9,8 @@ session, an app session (``eva_``) and a token each may. Its worker claims it as
 builds no worktree; the agent reads the task, its input and its assets in its prompt
 (``task_runs.build_member_task_prompt``) and writes its result as its run's summary. A profile that runs on the hub
 (``runs_on: hub``) has no worker: its task run queues with runtime hub, the model's gateway prefix as a chat turn of
-the agent gets it, and the job of the hub runtime deferred in the same transaction (``run_state.notify_queued``), which
-takes it as one turn whose last answer is the output (``hub_runtime``).
+the agent gets it, and the job of the hub runtime deferred in the same transaction (``runs.service.state.notify_queued``), which
+takes it as one turn whose last answer is the output (``hub_runtime.core``).
 
 GET /v1/projects/{p}/task-runs/{task} gives whoever reads the run (``runs.service.views.readable_run``) the task as
 its latest attempt has it: its state, its input and assets, and its output, the summary its agent wrote. When it ends,

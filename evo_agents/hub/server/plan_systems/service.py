@@ -5,8 +5,9 @@ from __future__ import annotations
 
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import chats, runs
-from evo_agents.hub.plans import step_key
+from evo_agents.hub import chats
+from evo_agents.hub.plans.core import step_key
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.base.errors import Conflict, Unprocessable
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
@@ -15,7 +16,7 @@ from evo_agents.hub.server.chats.service.access import chat_access
 from evo_agents.hub.server.chats.service.direct import direct_chat
 from evo_agents.hub.server.chats.service.messages import deliver_message
 from evo_agents.hub.server.plan_systems.repository import STORE
-from evo_agents.hub.server.plans.service import visible
+from evo_agents.hub.server.plans.service.core import visible
 from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.runs.models import SystemDispatched

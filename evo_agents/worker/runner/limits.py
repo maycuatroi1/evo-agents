@@ -41,10 +41,10 @@ import re
 from functools import partial
 from typing import TYPE_CHECKING
 
-from evo_agents.hub import runs
 from evo_agents.hub.accounts import MAX_FAILOVERS
-from evo_agents.worker import run_kinds
+from evo_agents.hub.runs import core as runs
 from evo_agents.worker.adapter import AgentEvent, Outcome
+from evo_agents.worker.runner import traits as run_kinds
 from evo_agents.worker.runner.common import log
 from evo_agents.worker.runtimes.claude_code import OAUTH_TOKEN, unix_time
 
@@ -223,7 +223,7 @@ class Limits:
         `evo-agents worker wait` does, and end the agent's turn completed, so the run waits on it, parks, and resumes
         in the same session once an account is ready; None for a run whose agent does not wait, or an answer without
         the decision's id."""
-        from evo_agents.worker.run_decisions import note_decision  # it imports the hub client: imported when used
+        from evo_agents.worker.runner.decisions import note_decision  # it imports the hub client: imported when used
 
         decision_id = answer.get("decision_id")
         if not run_kinds.of(self.run.spec.get("kind")).waits or not isinstance(decision_id, int):

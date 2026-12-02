@@ -1,4 +1,4 @@
-"""``evo-agents hub curator replay``: the replays that measure the Curator's changes (``evo_agents.hub.replay``).
+"""``evo-agents hub curator replay``: the replays that measure the Curator's changes (``evo_agents.hub.curator.replay``).
 
 ``curator replay tasks`` lists the project's suite of replay tasks, in the order they came in, of ``--split`` select or
 holdout when given (GET /v1/projects/{p}/curator/replay/tasks): each a step of a plan done before, with its repo, its
@@ -18,8 +18,8 @@ from __future__ import annotations
 
 from evo_agents.clikit import Arg, Group, Result, Table, Text, Views, returns_object
 from evo_agents.hub.cli.base import PROJECT, HubCommand, HubContext, ProjectResource
-from evo_agents.hub.curator import money
-from evo_agents.hub.replay import ARMS, SPLITS
+from evo_agents.hub.curator.core import money
+from evo_agents.hub.curator.replay import ARMS, SPLITS
 
 TASK_LIST_KEYS = ("project", "split", "tasks", "total", "counts")
 CHANGE_REPLAY_KEYS = ("project", "change_id", "tasks", "replays", "arms", "verdict")

@@ -15,7 +15,7 @@ from datetime import date
 
 from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.tasks import FINISHED
-from evo_agents.hub.tables_tasks import PEOPLE_ROLES
+from evo_agents.hub.tables.areas.tasks import PEOPLE_ROLES
 
 PLUGIN = "tasks"
 SRS = "srs"  # the plugin whose items a task links to, while the project enables it

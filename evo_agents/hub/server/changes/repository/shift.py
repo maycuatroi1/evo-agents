@@ -7,7 +7,8 @@ from __future__ import annotations
 from sqlalchemy import exists, func, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import runs, tables
+from evo_agents.hub.runs import core as runs
+from evo_agents.hub.tables import core as tables
 
 
 async def owner_secret(conn: AsyncConnection, owner_id: int, project_id: int, name: str) -> bool:

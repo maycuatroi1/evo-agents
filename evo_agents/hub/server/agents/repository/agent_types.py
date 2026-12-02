@@ -8,8 +8,9 @@ from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables, task_runs
-from evo_agents.hub.runs import TERMINAL_STATES
+from evo_agents.hub.runs.core import TERMINAL_STATES
+from evo_agents.hub.tables import core as tables
+from evo_agents.hub.tasks import runs as task_runs
 
 WINDOW = func.make_interval(0, 0, 0, 0, task_runs.BUDGET_HOURS)
 

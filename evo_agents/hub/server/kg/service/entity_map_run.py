@@ -15,11 +15,12 @@ from fastapi import HTTPException
 from sqlalchemy import func
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import curator, runs
+from evo_agents.hub.curator import core as curator
 from evo_agents.hub.kg.runs import entity_map as model
 from evo_agents.hub.kg.runs import entity_map_db as kg_entity_map_db
 from evo_agents.hub.kg.serve.graph import GraphUnavailable, ReadScope
-from evo_agents.hub.memory import AGENT_SINK
+from evo_agents.hub.memory.core import AGENT_SINK
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.kg import (
@@ -45,7 +46,7 @@ from evo_agents.hub.server.kg.repository.init import asker_of
 from evo_agents.hub.server.kg.service.init import queue_repoless
 from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.security import Principal
-from evo_agents.hub.tables_kg import ENTITY_MAP_ACTIVE
+from evo_agents.hub.tables.areas.kg import ENTITY_MAP_ACTIVE
 
 log = logging.getLogger(__name__)
 
@@ -58,7 +59,7 @@ Count = Callable[..., Awaitable[dict]]  # the read of the graph: (engine, row, b
 async def _queue_agent(conn: AsyncConnection, ctx, who: tuple[int, str], body: dict, since_map: bool) -> int | None:
     """Queue the review run of ``ctx`` (lens kg_entity_map) as ``who`` and write its prompt, which tells the run's caps,
     into ``body["prompt"]`` (``since_map``: a run posted a map before); its id, or None with why in ``body["notes"]``."""
-    from evo_agents.hub.server.run_state import notify_queued, write_event
+    from evo_agents.hub.server.runs.service.state import notify_queued, write_event
 
     title = f"KG entity map of {ctx.project}"
     queued = await queue_repoless(conn, ctx.project_id, ctx.project, who[0], title, body.setdefault("notes", []))

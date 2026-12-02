@@ -1,5 +1,5 @@
 """The reminders of an opportunity's window (plan opportunity-intake, criterion a4;
-``evo_agents.hub.server.opportunity_deadlines``, the job ``hub.opportunity_deadlines``) and
+``evo_agents.hub.server.opportunities.deadlines``, the job ``hub.opportunity_deadlines``) and
 ``hub opportunity list --closing-within``: the owner of an open opportunity with a window gets one notice at 14 days
 left, one at 3 and one the day after, each once per value of ``window_until``; moving the date counts the milestones
 again; closing the opportunity ends them; the hub never changes a status. The date of a pass is given, so no test waits.
@@ -15,9 +15,10 @@ import pytest
 
 pytest.importorskip("sqlalchemy")
 
-from evo_agents.hub import jobs, runs
+from evo_agents.hub import jobs
 from evo_agents.hub.contract import commands
-from evo_agents.hub.server.opportunity_deadlines import milestone, remind
+from evo_agents.hub.runs import core as runs
+from evo_agents.hub.server.opportunities.deadlines import milestone, remind
 from tests.hub import pg
 from tests.hub.test_opportunities import DEPOT, _close, _get, _put
 
@@ -114,7 +115,7 @@ def test_opportunity_window_list_closing_within_gives_the_open_ones_nearest_end_
 async def _today(hub) -> date:
     from sqlalchemy import select
 
-    from evo_agents.hub.server.opportunity_deadlines import today_utc
+    from evo_agents.hub.server.opportunities.repository import today_utc
 
     async with hub.client.app.state.engine.begin() as conn:
         return await conn.scalar(select(today_utc()))

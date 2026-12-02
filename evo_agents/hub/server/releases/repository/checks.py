@@ -8,7 +8,8 @@ from datetime import date
 from sqlalchemy import exists, func, insert, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import releases, tables
+from evo_agents.hub.releases import core as releases
+from evo_agents.hub.tables import core as tables
 
 
 def _checks(schedule_id: int, limit: int):

@@ -19,7 +19,7 @@ if not pg.DSN:
 
 from sqlalchemy import select
 
-from evo_agents.hub import tables
+from evo_agents.hub.tables import core as tables
 from tests.hub.live import sql
 from tests.hub.test_autonomy_level_lease import autonomy_worker, pref
 from tests.hub.test_credentials_api import (  # noqa: F401 (app_key, client, config and hub are fixtures)

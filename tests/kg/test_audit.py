@@ -243,7 +243,7 @@ def test_audit_build_that_raises_leaves_a_failed_line(tmp_path, kg_env, monkeypa
     def broken_rows(graph, **kwargs):
         raise OSError("disk I/O error")
 
-    monkeypatch.setattr("evo_agents.kg.graph_rows.graph_rows", broken_rows)
+    monkeypatch.setattr("evo_agents.kg.graph.rows.graph_rows", broken_rows)
     with pytest.raises(OSError):
         build(project)
     [line] = audit_lines(project, "build")

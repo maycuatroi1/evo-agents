@@ -278,7 +278,7 @@ def test_arguments_are_checked_before_claude_runs(monkeypatch, capsys, tmp_path,
 if pg.DSN:
     from sqlalchemy import select
 
-    from evo_agents.hub import tables
+    from evo_agents.hub.tables import core as tables
     from tests.hub import test_credentials_api as leases_api
     from tests.hub.live import sql
     from tests.hub.test_accounts_api import cool

@@ -13,14 +13,15 @@ from fastapi import HTTPException
 from sqlalchemy import and_, case, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import runs, tables
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.project_registry.service.access import project_access
-from evo_agents.hub.server.run_state import write_event
 from evo_agents.hub.server.runs.models import Run
 from evo_agents.hub.server.runs.service.audits import audit_run
+from evo_agents.hub.server.runs.service.state import write_event
 from evo_agents.hub.server.runs.service.views import run_view
 from evo_agents.hub.server.security import Principal, holds
+from evo_agents.hub.tables import core as tables
 
 log = logging.getLogger("evo_agents.hub.server.runs")  # the package's one logger
 

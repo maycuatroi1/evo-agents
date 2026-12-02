@@ -21,13 +21,14 @@ if not pg.DSN:
 
 from sqlalchemy import extract, func, select, update
 
-from evo_agents.hub import runs, tables
-from evo_agents.hub.config import ConfigError, load_config
+from evo_agents.hub.config.core import ConfigError, load_config
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.notifications import models as notice_models
 from evo_agents.hub.server.notifications.service.notifier import NOTIFIER
 from evo_agents.hub.server.push.models import Facts
 from evo_agents.hub.server.push.service import tiers as push_tiers
-from evo_agents.hub.tables_push import BRIEF, INTERRUPT
+from evo_agents.hub.tables import core as tables
+from evo_agents.hub.tables.areas.push import BRIEF, INTERRUPT
 from tests.hub.live import sql
 from tests.hub.test_decisions import answered, asked
 from tests.hub.test_notifications import PUSHED, notice

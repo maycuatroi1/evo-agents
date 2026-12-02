@@ -13,14 +13,14 @@ from evo_agents.hub import goals
 from evo_agents.hub import opportunities as opportunity_model
 from evo_agents.hub import problems as problem_model
 from evo_agents.hub.server.base.models import LOGIN_NAME, StrictModel
-from evo_agents.hub.srs_backlog import BACKLOG_METRIC
-from evo_agents.hub.tables_canvas import SLUG
-from evo_agents.hub.tables_signals import KEY_NAME, MAX_KEY_NAME_CHARS
-from evo_agents.hub.tables_srs import MAX_ITEM_TITLE_CHARS
-from evo_agents.hub.tables_srs import SLUG as SRS_SLUG
+from evo_agents.hub.srs.backlog import BACKLOG_METRIC
+from evo_agents.hub.tables.areas.canvas import SLUG
+from evo_agents.hub.tables.areas.signals import KEY_NAME, MAX_KEY_NAME_CHARS
+from evo_agents.hub.tables.areas.srs import MAX_ITEM_TITLE_CHARS
+from evo_agents.hub.tables.areas.srs import SLUG as SRS_SLUG
 
 MAX_REVISION = 2**31 - 1
-NUMBER_KIND = "number"  # tables_signals.KINDS: the kind of key a metric names
+NUMBER_KIND = "number"  # tables.areas.signals.KINDS: the kind of key a metric names
 # goals.FIELDS whose change makes the open proposals of the Loop's brainstorms of the goal stale
 BRAINSTORMED_FOR = ("statement", "metric")
 ALIAS = re.compile(goals.ALIAS)

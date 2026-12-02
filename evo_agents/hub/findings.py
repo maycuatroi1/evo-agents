@@ -1,6 +1,6 @@
 """What a Judge found wrong in a change, remembered across its rounds (plan super-board-parity-1, step 3): each finding
 has an id that stays the same for as long as the change lives, its dimension, its path and line, and its text. Pure
-functions over plain values, standard library only, so the hub's merge queue (``evo_agents.hub.merge_gate``), the
+functions over plain values, standard library only, so the hub's merge queue (``evo_agents.hub.merge.gate``), the
 worker and, later, the Curator's Judge and the Judge of a GitHub pull request share them.
 
 **A round.** A Judge ends its verdict with ``findings``, what it finds wrong in the change at the head it judges, one

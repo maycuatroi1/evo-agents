@@ -18,10 +18,12 @@ if not pg.DSN:
 
 from sqlalchemy import func, select, update
 
-from evo_agents.hub import autonomy_card, runs, tables
+from evo_agents.hub.autonomy import card as autonomy_card
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server import principals
 from evo_agents.hub.server.autonomy.service import gates as autonomy_gates
 from evo_agents.hub.server.autonomy.service import runs as run_autonomy
+from evo_agents.hub.tables import core as tables
 from tests.hub import live
 from tests.hub.live import ADMIN, bearer, sql
 from tests.hub.test_autonomy_level_lease import FEATURES

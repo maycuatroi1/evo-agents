@@ -3,7 +3,7 @@ the runs of their projects and never hands back (``docs/credentials.md``).
 
 PUT /v1/secrets/{name} creates the caller's secret of that name or replaces it whole, value included. Kind ``env``
 names the variable of the agent's environment it sets (``env_var``, never one of
-``evo_agents.hub.credentials.DENIED_ENV`` or its prefixes); kind ``git`` names the https prefix of the origins it
+``evo_agents.hub.credentials.core.DENIED_ENV`` or its prefixes); kind ``git`` names the https prefix of the origins it
 answers for (``url_prefix``, kept in the form of ``credentials.normalize_origin``) and the user git sends with it
 (``username``, DEFAULT_GIT_USERNAME when left out); kind ``forge`` names the https prefix of the GitLab projects whose
 merge requests the hub drives with it (``url_prefix``, as for git, and no username: GitLab takes the token in a
@@ -25,7 +25,7 @@ name of a provider account 409.
 
 GET /v1/secrets lists the caller's own secrets that are not deleted: name, kind, target, bindings and dates, never the
 value, sealed or not. A hub admin sees only their own too; /v1/admin/stats counts the rows of every table and shows
-none; each comes with its shares not revoked (``evo_agents.hub.server.share_views``). DELETE /v1/secrets/{name} deletes
+none; each comes with its shares not revoked (``evo_agents.hub.server.credentials.repository.share_views``). DELETE /v1/secrets/{name} deletes
 softly: the row stays, for the leases and the audit lines that name it, while its sealed value and its bindings go,
 and the leases and shares of it that are not given back or revoked yet are marked revoked. The name
 is free again at once.
@@ -56,7 +56,7 @@ from fastapi import HTTPException, Request
 from sqlalchemy import exc as sa_exc
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub.credentials import (
+from evo_agents.hub.credentials.core import (
     DEFAULT_GIT_USERNAME,
     FORGE_KIND,
     GITHUB_HOST,
@@ -87,9 +87,9 @@ from evo_agents.hub.server.credentials.models.secrets import (
     SecretWritten,
 )
 from evo_agents.hub.server.credentials.repository import secrets as repository
+from evo_agents.hub.server.credentials.repository.share_views import shares_of
 from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.security import Principal, holds
-from evo_agents.hub.server.share_views import shares_of
 
 log = logging.getLogger(__name__)
 

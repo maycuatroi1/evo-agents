@@ -10,14 +10,14 @@ from collections import Counter
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import review
+from evo_agents.hub.curator import review
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.changes.models.views import Change
 from evo_agents.hub.server.changes.repository.views import change_view
 from evo_agents.hub.server.curator.service import ledger as ledger_lines
 from evo_agents.hub.server.memories.service import promotion as memory_promotion
 from evo_agents.hub.server.memories.service.audience import Reader, label_reaches
-from evo_agents.hub.server.plans import service as plan_service
+from evo_agents.hub.server.plans.service import core as plan_service
 from evo_agents.hub.server.probes.service import probes as stored_probes
 from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.project_registry.service.access import project_access

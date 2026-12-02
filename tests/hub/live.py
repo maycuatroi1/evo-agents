@@ -92,7 +92,7 @@ def session_secret() -> str:
 def hub_config(db: pg.Database, tmp_path: Path, github, **changes):
     """The configuration of an in-process hub on ``db`` that signs in through the fake ``github``: device flow
     only, unless ``changes`` add the client secret, the session secret and the public URL."""
-    from evo_agents.hub.config import HubConfig
+    from evo_agents.hub.config.core import HubConfig
 
     values = {
         "dsn": db.dsn,
@@ -175,7 +175,7 @@ def database_of(client) -> pg.Database:
 
 
 def sql(db: pg.Database, statement, params=()):
-    """Run one Core statement (on ``evo_agents.hub.tables``) on ``engine(db)``, in a transaction of its own, with
+    """Run one Core statement (on ``evo_agents.hub.tables.core``) on ``engine(db)``, in a transaction of its own, with
     ``params`` as a dict or a list of dicts; its rows as tuples, or None when it returns none. A refusal raises the
     driver's error, such as ``psycopg.errors.CheckViolation``."""
     with engine(db).begin() as conn:
@@ -194,7 +194,7 @@ def image_plugins() -> list[str]:
 def builtin_plugins() -> list[str]:
     """The features of the hub that keep the names of plugins (canvas, srs, tasks): each is in every project's list of
     plugins with ``builtin`` true, and the hub audits no install of them."""
-    from evo_agents.hub.plugin_calls import BUILTIN
+    from evo_agents.hub.plugin.calls import BUILTIN
 
     return sorted(BUILTIN)
 
@@ -212,7 +212,7 @@ def image_actions() -> list[str]:
 def not_by_the_image():
     """A clause on the audit table that leaves out the rows of ``image_installs``, for a test that reads the trail of
     what people did."""
-    from evo_agents.hub import tables
+    from evo_agents.hub.tables import core as tables
 
     audit = tables.audit
     return ~((audit.c.action == "plugin.install") & audit.c.actor_id.is_(None) & audit.c.target.endswith(" via=image"))
@@ -223,7 +223,7 @@ def _user_id(conn, login: str) -> int:
     from sqlalchemy import select
     from sqlalchemy.dialects.postgresql import insert
 
-    from evo_agents.hub import tables
+    from evo_agents.hub.tables import core as tables
 
     users = tables.users
     added = conn.execute(insert(users).values(login=login).on_conflict_do_nothing().returning(users.c.id)).scalar()
@@ -234,7 +234,7 @@ def add_project(db: pg.Database, name: str = "demo", levels: list[str] | None = 
     """A registered project, created by a user of its own (projects come from step 3's registry)."""
     from sqlalchemy import insert
 
-    from evo_agents.hub import tables
+    from evo_agents.hub.tables import core as tables
 
     projects = tables.projects
     with engine(db).begin() as conn:
@@ -255,8 +255,8 @@ def insert_token(db: pg.Database, login: str, kind: str = "machine") -> str:
 
     from sqlalchemy import func, insert
 
-    from evo_agents.hub import tables
     from evo_agents.hub.server.security import hash_token, new_token
+    from evo_agents.hub.tables import core as tables
 
     token = new_token(kind)
     with engine(db).begin() as conn:
@@ -276,8 +276,8 @@ def web_session(db: pg.Database, login: str) -> tuple[str, int]:
     """A live web session of ``login`` written straight into the database: its cookie value and its id."""
     from sqlalchemy import select
 
-    from evo_agents.hub import tables
     from evo_agents.hub.server.security import WEB, hash_token
+    from evo_agents.hub.tables import core as tables
 
     token = insert_token(db, login, kind=WEB)
     found = sql(db, select(tables.tokens.c.id).where(tables.tokens.c.token_hash == hash_token(token)))

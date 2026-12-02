@@ -2,10 +2,10 @@
 sends files to the run's outputs on the hub (source sent), for the people who read the run: a screenshot, a video, a
 report. :func:`attach_arg` and :func:`interactive_arg` are ``--attach FILE`` and ``--interactive`` of ``worker ask``
 and ``worker chat post``, the files a question or a message of the agent carries, sent the same way
-(``evo_agents.worker.output_files``).
+(``evo_agents.worker.outputs.files``).
 
 It reads the run from EVO_RUN_ID, EVO_WORKER_HOME and the run's record there, and refuses outside a run of this
-worker. It checks the files and the room the hub leaves the run (``output_files.checked_files`` and ``check_room``):
+worker. It checks the files and the room the hub leaves the run (``outputs.files.checked_files`` and ``check_room``):
 a file past a limit is one ``error:`` line naming it and exit status 1, and nothing is sent. Then it puts a copy of
 each in the run's queue, which the daemon sends in the background, and returns at once. A failure is one ``error:``
 line on stderr and exit status 1; the check with the hub needs the worker extra, and without it the files go
@@ -22,8 +22,8 @@ from evo_agents.clikit import Arg, Result, Text
 from evo_agents.hub import outputs
 from evo_agents.worker.cli.base import EXIT_FAILED, AgentCommand, AgentRunContext
 from evo_agents.worker.home import WorkerStateError
-from evo_agents.worker.output_files import check_room, checked_files
-from evo_agents.worker.output_queue import OutputQueue
+from evo_agents.worker.outputs.files import check_room, checked_files
+from evo_agents.worker.outputs.queue import OutputQueue
 
 
 def attach_arg(what: str) -> Arg:

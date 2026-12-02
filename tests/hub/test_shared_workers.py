@@ -13,9 +13,9 @@ from tests.hub import live, pg
 if not pg.DSN:
     pytest.skip(pg.SKIP_REASON, allow_module_level=True)
 
-from evo_agents.hub import tables
 from evo_agents.hub.cli.run.workers import worker_id
 from evo_agents.hub.client import HubError
+from evo_agents.hub.tables import core as tables
 from tests.hub.test_plans import registration
 from tests.hub.test_pool_scheduling import agentless
 from tests.hub.test_runs import (  # noqa: F401  (fixtures)

@@ -24,8 +24,8 @@ from evo_agents.hub.server.accounts.repository import accounts as accounts_repos
 from evo_agents.hub.server.accounts.repository import capacity as repository
 from evo_agents.hub.server.accounts.service.budgets import budget_windows, with_budgets
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
+from evo_agents.hub.server.credentials.service.share_leases import grantee_clause, live_share
 from evo_agents.hub.server.security import Principal
-from evo_agents.hub.server.share_leases import grantee_clause, live_share
 
 
 @dataclass(frozen=True)

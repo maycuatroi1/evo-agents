@@ -14,7 +14,7 @@ if not pg.DSN:
 
 from sqlalchemy import update  # noqa: E402
 
-from evo_agents.hub import tables  # noqa: E402
+from evo_agents.hub.tables import core as tables  # noqa: E402
 from tests.hub.live import sql  # noqa: E402
 from tests.hub.test_decisions import fit_of  # noqa: E402
 from tests.hub.test_runs import PROJECT, RUNTIMES, add_worker, beat, claim, client, dispatched, hub  # noqa: E402, F401

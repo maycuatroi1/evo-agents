@@ -19,7 +19,8 @@ if not pg.DSN:
 
 from sqlalchemy import select, update
 
-from evo_agents.hub import runs, tables
+from evo_agents.hub.runs import core as runs
+from evo_agents.hub.tables import core as tables
 from tests.hub import test_credentials_api as credentials_api
 from tests.hub.live import sql
 from tests.hub.test_agent_pool_placement import (  # noqa: F401  (fixtures and helpers of the placement tests)

@@ -1,5 +1,5 @@
 """How the hub follows the CI of the tags of an open release cycle, a pass of the job ``hub.release_schedules`` after
-its checks and its landings (``evo_agents.hub.release_ci`` describes what it reads and decides).
+its checks and its landings (``evo_agents.hub.releases.ci`` describes what it reads and decides).
 
 Each pass, for each open cycle: first the tags of the repo under the schedule's prefix (git's ls-refs, as the check
 reads them), and a tag of a version greater than every tag the cycle follows and its base tag, which a person pushed,
@@ -31,8 +31,9 @@ from datetime import UTC, datetime, timedelta
 
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import release_ci, releases
-from evo_agents.hub.credentials import github_repo
+from evo_agents.hub.credentials.core import github_repo
+from evo_agents.hub.releases import ci as release_ci
+from evo_agents.hub.releases import core as releases
 from evo_agents.hub.server.forge.client.github_app import GitHubApp
 from evo_agents.hub.server.forge.models.github import GitHubRefused, GitHubUnavailable
 from evo_agents.hub.server.merge.service import pulls

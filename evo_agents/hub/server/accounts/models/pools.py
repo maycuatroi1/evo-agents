@@ -17,7 +17,7 @@ from evo_agents.hub.accounts import (
     MAX_PCT,
     Strategy,
 )
-from evo_agents.hub.credentials import PROVIDER_KIND
+from evo_agents.hub.credentials.core import PROVIDER_KIND
 from evo_agents.hub.server.base.models import StrictModel
 from evo_agents.hub.server.errors import ErrorBody
 

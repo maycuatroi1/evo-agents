@@ -16,8 +16,10 @@ if not pg.DSN:
 
 from sqlalchemy import delete, func, insert, select, update
 
-from evo_agents.hub import hub_events, runs, tables, triage_rules
+from evo_agents.hub import hub_events, triage_rules
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.ops.models.rules import ORCHESTRATOR, REDELIVER, healthy
+from evo_agents.hub.tables import core as tables
 from tests.hub.account_pool_setup import TOKEN_VAR
 from tests.hub.live import sql
 from tests.hub.test_chat_runs import (  # noqa: F401 (fixtures)

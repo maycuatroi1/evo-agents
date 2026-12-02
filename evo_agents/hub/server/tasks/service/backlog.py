@@ -17,7 +17,7 @@ from evo_agents.hub.server.tasks.models.values import Settings
 from evo_agents.hub.server.tasks.repository import links as link_rows
 from evo_agents.hub.server.tasks.repository import tasks as task_rows
 from evo_agents.hub.server.tasks.service.project import settings, srs_enabled
-from evo_agents.hub.tables_srs import kg_node_id
+from evo_agents.hub.tables.areas.srs import kg_node_id
 from evo_agents.kg.ids import utc_text
 
 TICKET = "ticket"  # the kind of a task's item, and the kind in its id: plugin.tasks:ticket:T-42

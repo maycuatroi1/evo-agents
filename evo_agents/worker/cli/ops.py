@@ -28,7 +28,7 @@ from __future__ import annotations
 import sys
 
 from evo_agents.clikit import Arg, Group, Result, Text
-from evo_agents.hub.runs import PRIORITIES
+from evo_agents.hub.runs.core import PRIORITIES
 from evo_agents.worker.cli.base import AgentRunContext, ChatCommand
 
 SEVERITIES = ("low", "medium", "high")

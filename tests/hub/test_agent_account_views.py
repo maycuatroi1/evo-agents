@@ -19,8 +19,8 @@ if not pg.DSN:
 
 from sqlalchemy import update
 
-from evo_agents.hub import tables
 from evo_agents.hub.server.app import create_app
+from evo_agents.hub.tables import core as tables
 from tests.hub import live
 from tests.hub import test_credentials_api as credentials_api
 from tests.hub.contract_keys import assert_json_keys

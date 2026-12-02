@@ -8,7 +8,7 @@ review run with lens kg_entity_map on the project's default agent pool, under th
 What the agent of that run calls: ``--outline`` prints the structure of the project as the run's sink reads the latest
 graph (the repos and directories with their files and symbols, the clusters that hold code, the entities, the
 documents and the plans); ``--changed`` the items new, changed or gone since the last map and what no map cites;
-``--post FILE`` sends a map of format evo-entity-map/1 (``evo_agents.kg.entity_map``), which the hub checks and keeps
+``--post FILE`` sends a map of format evo-entity-map/1 (``evo_agents.kg.entities.map``), which the hub checks and keeps
 before it queues a build. ``--json`` prints the hub's answer. Standard library only.
 
 :data:`ENTITY_MAP` is a class command of ``evo_agents.clikit``; :class:`KgEntityMap` is the gateway to its routes.

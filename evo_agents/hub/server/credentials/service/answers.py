@@ -1,6 +1,6 @@
-"""The answer to a credential request (``evo_agents.hub.credential_requests``), which ``decisions.answer_decision``
+"""The answer to a credential request (``evo_agents.hub.credentials.requests``), which ``decisions.answer_decision``
 hands here in its transaction: the value the owner pasted becomes their secret of kind env for the run's project, and
-"let the run use my hub account" lets the run run as them (``run_access``), as PUT /v1/secrets and PUT .../access do;
+"let the run use my hub account" lets the run run as them (``runs.service.access``), as PUT /v1/secrets and PUT .../access do;
 "lease my secret" (FOUND, which the hub offers when it found the owner's secret for the variable) binds that secret to
 the run's project on the run's worker (``resolver.bind_chosen``).
 
@@ -34,9 +34,10 @@ import logging
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import credential_requests, runs
-from evo_agents.hub.credential_shares import credential_class, needs_terms_ack, terms_refusal
-from evo_agents.hub.credentials import HUB_TOKEN_ENV, HUB_URL_ENV, MAX_SECRET_BYTES, MAX_SECRETS_PER_OWNER
+from evo_agents.hub.credentials import requests as credential_requests
+from evo_agents.hub.credentials.core import HUB_TOKEN_ENV, HUB_URL_ENV, MAX_SECRET_BYTES, MAX_SECRETS_PER_OWNER
+from evo_agents.hub.credentials.shares import credential_class, needs_terms_ack, terms_refusal
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.accounts.repository.oauth import drop_tokens
 from evo_agents.hub.server.credentials.models.answers import KIND, Asked, Kept

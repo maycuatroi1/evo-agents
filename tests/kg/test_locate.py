@@ -1,7 +1,7 @@
 from dataclasses import replace
 
-from evo_agents.kg import locate
-from evo_agents.kg.locate import Cand, Pool, anchors, clean
+from evo_agents.kg.rank import locate
+from evo_agents.kg.rank.locate import Cand, Pool, anchors, clean
 
 
 def _pool(rows, links=None):

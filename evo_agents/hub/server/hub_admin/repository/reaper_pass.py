@@ -1,5 +1,5 @@
 """When the reaper last passed, for ``/v1/health`` (``evo_agents.hub.server.hub_admin.routes.health``): the end of the
-newest job hub.recover_runs (``run_reaper.recover_runs``) that succeeded, read from procrastinate's tables, and
+newest job hub.recover_runs (``runs.service.reaper.recover_runs``) that succeeded, read from procrastinate's tables, and
 whether the hub's worker ever queued that job.
 
 A job that failed or still runs is no pass: a reaper that raises on every pass, or hangs, ends no run past its timeout

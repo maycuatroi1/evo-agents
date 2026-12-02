@@ -21,7 +21,7 @@ type Props = {
 };
 
 /**
- * Every version of a setting, the newest first, as the hub keeps them (evo_agents.hub.server.hub_settings): who wrote
+ * Every version of a setting, the newest first, as the hub keeps them (evo_agents.hub.server.hub_admin.service.settings): who wrote
  * it and when, what it sets, and the older version a rollback copied. Rolling back to an older version writes it again
  * as the next one, so nothing is lost and the rollback itself can be rolled back.
  */

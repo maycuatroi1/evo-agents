@@ -19,8 +19,8 @@ import logging
 from sqlalchemy import exists, func, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
 from evo_agents.hub.server.loop.runs_of import earlier_runs, item_of_run
+from evo_agents.hub.tables import core as tables
 
 log = logging.getLogger(__name__)
 
@@ -58,7 +58,9 @@ async def turn_ended(conn: AsyncConnection, run_id: int) -> bool:
         )
     asked = update(r).values(finish_requested_at=func.now()).where(r.c.id == run_id, r.c.finish_requested_at.is_(None))
     if (await conn.execute(asked.returning(r.c.id))).first() is not None:
-        from evo_agents.hub.server.run_state import write_event  # it reads runs through the routes that import this
+        from evo_agents.hub.server.runs.service.state import (
+            write_event,  # it reads runs through the routes that import this
+        )
 
         await write_event(conn, run_id, {"text": text, "loop_item": found.id})
         log.info("loop author run finished", extra={"run_id": run_id, "item_id": found.id, "plan_id": plan})

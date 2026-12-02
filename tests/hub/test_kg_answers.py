@@ -142,10 +142,10 @@ if pg.DSN:
     from fastapi import Request
     from sqlalchemy import func, select
 
-    from evo_agents.hub import tables
     from evo_agents.hub.kg.runs import init as init_model
     from evo_agents.hub.server import collect, security
     from evo_agents.hub.server.kg.service import passes as kg_passes
+    from evo_agents.hub.tables import core as tables
     from tests.hub.live import sql
     from tests.hub.test_curator import PROJECT, night, set_run  # noqa: F401 (night is a fixture)
     from tests.hub.test_kg_pipeline import AppHub

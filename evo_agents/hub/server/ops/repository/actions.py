@@ -6,8 +6,9 @@ from __future__ import annotations
 from sqlalchemy import func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import hub_events, tables
+from evo_agents.hub import hub_events
 from evo_agents.hub.server.ops.models.rules import ORCHESTRATOR
+from evo_agents.hub.tables import core as tables
 
 
 async def batch_of_thread(conn: AsyncConnection, thread_id: int):

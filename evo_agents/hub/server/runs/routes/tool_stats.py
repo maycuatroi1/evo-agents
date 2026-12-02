@@ -3,9 +3,9 @@ writes them when the run ends, so they outlive the run's events, which hub.prune
 EVO_HUB_RUN_LOG_DAYS.
 
 ``record`` reads the run's tool_call and tool_call_update events (``docs/workers.md``, "Event kinds") and replaces the
-run's rows of run_tool_stats with what ``summarize`` makes of them. ``run_state.move_run`` calls it in the transaction
+run's rows of run_tool_stats with what ``summarize`` makes of them. ``runs.service.state.move_run`` calls it in the transaction
 of every move to an end state; ``run_events.post_events`` calls it again for events that arrive after the end, since a
-worker's spool may send its last ones then; and ``run_reaper.prune_run_events`` calls it just before it deletes a run's
+worker's spool may send its last ones then; and ``runs.service.reaper.prune_run_events`` calls it just before it deletes a run's
 events, so a run that ended before schema 0013 keeps its figures too.
 
 A call is a tool_call event, matched to its updates by ``toolCallId``. It failed when an update says ``failed``, and
@@ -31,8 +31,8 @@ from typing import Annotated
 
 from fastapi import APIRouter, Header, Query, Request
 
-from evo_agents.hub import runs
-from evo_agents.hub.plans import PLAN_ID
+from evo_agents.hub.plans.core import PLAN_ID
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.base.models import ProjectName
 from evo_agents.hub.server.errors import ErrorBody
 from evo_agents.hub.server.plans import models as plan_models

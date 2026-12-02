@@ -1,4 +1,4 @@
-"""Traces of agent systems (``evo_agents.hub.tables_traces``; ``docs/hub.md``, Agent systems): which system a chat
+"""Traces of agent systems (``evo_agents.hub.tables.areas.traces``; ``docs/hub.md``, Agent systems): which system a chat
 run belongs to, the trace and spans its runs write, the brief of an ask, and the budget of a trace.
 
 A person's message to the entry agent of a system, in any chat (a direct chat on Home included), opens a trace: the
@@ -30,11 +30,13 @@ from dataclasses import dataclass
 
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import system_context, system_spec, wake
+from evo_agents.hub import wake
 from evo_agents.hub.server.plans.models import PlanTrace
-from evo_agents.hub.server.systems.models.traces import RESUME
+from evo_agents.hub.server.systems.models.traces import RESUME, SystemRef
 from evo_agents.hub.server.systems.repository import store as system_store
 from evo_agents.hub.server.systems.repository import traces as rows
+from evo_agents.hub.system import context as system_context
+from evo_agents.hub.system import spec as system_spec
 from evo_agents.kg.sessions import READ_META
 
 log = logging.getLogger(__name__)
@@ -46,17 +48,6 @@ KG_RESULTS = "evo.kg.results"  # the attribute of a kg span: how many results th
 # a ref of a brief that names a plan (plans.PLAN_ID), or one of its steps: plan:<id>/step:<key>, as the KG names a step
 PLAN_REF = re.compile(r"plan:([a-z0-9][a-z0-9-]{0,99})(?:/step:([A-Za-z0-9][A-Za-z0-9._-]{0,99}))?")
 STEP_REF = re.compile(r"step:([A-Za-z0-9][A-Za-z0-9._-]{0,99})")  # a step of the one plan the other refs name
-
-
-@dataclass(frozen=True)
-class SystemRef:
-    """A system as a run sees it: its id (None once deleted), slug, project, the revision and spec it runs under."""
-
-    id: int | None
-    slug: str
-    project_id: int
-    revision: int
-    spec: dict
 
 
 @dataclass(frozen=True)

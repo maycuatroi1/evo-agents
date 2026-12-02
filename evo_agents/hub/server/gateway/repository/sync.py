@@ -5,8 +5,8 @@ from __future__ import annotations
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from evo_agents.hub import tables
-from evo_agents.hub.credentials import PROVIDER_KIND
+from evo_agents.hub.credentials.core import PROVIDER_KIND
+from evo_agents.hub.tables import core as tables
 
 
 async def provider_accounts(engine: AsyncEngine) -> list:

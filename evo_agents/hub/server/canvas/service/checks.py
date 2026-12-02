@@ -47,7 +47,7 @@ from evo_agents.hub.server.canvas.repository import signals as signal_rows
 from evo_agents.hub.server.canvas.repository import store
 from evo_agents.hub.server.canvas.service import proposals, writes
 from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
-from evo_agents.hub.tables_canvas import MAX_REASON_CHARS
+from evo_agents.hub.tables.areas.canvas import MAX_REASON_CHARS
 from evo_agents.schema.policy import join_all
 
 log = logging.getLogger("evo_agents.hub.server.canvas.checks")  # the name it logged under before the layers

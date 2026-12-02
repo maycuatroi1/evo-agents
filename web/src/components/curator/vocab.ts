@@ -2,7 +2,7 @@ import type { Lens, ProposalState, Runtime } from "./queries";
 
 /**
  * The hub's vocabularies and limits as the Curator pages need them. Every limit repeats one of the API's
- * (evo_agents.hub.curator, evo_agents.hub.review, evo_agents.hub.replay), so a form refuses what the hub would refuse
+ * (evo_agents.hub.curator.core, evo_agents.hub.curator.review, evo_agents.hub.curator.replay), so a form refuses what the hub would refuse
  * before anything is sent; the hub decides again.
  */
 

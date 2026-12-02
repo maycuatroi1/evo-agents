@@ -45,7 +45,7 @@ from evo_agents.hub.server.docs.models import (
 )
 from evo_agents.hub.server.errors import ErrorBody, error_response
 from evo_agents.hub.server.security import CurrentUser
-from evo_agents.hub.tables_docs import SLUG
+from evo_agents.hub.tables.areas.docs import SLUG
 
 REFUSALS = {code: {"model": ErrorBody} for code in (403, 404, 409, 413, 422)}
 ProjectName = Annotated[str, Path(pattern=PROJECT_NAME)]

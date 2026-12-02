@@ -1,5 +1,5 @@
 """The causes of a failure that is the remote's or the model's (step 4 of plan runs-survive-bad-machines): git's line of
-a remote it could not reach names its host and kind (``evo_agents.hub.remote_failures``), the worker reports it as
+a remote it could not reach names its host and kind (``evo_agents.hub.runs.remote_failures``), the worker reports it as
 ``remote_unavailable`` with ``remote <host> unavailable (<kind>)`` in the error, an older cause of the same line is read
 again, a refusal of the model is ``model_refusal`` and never rerun on the same model, and a probe of a remote says
 whether it answered."""
@@ -10,8 +10,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from evo_agents.hub import remote_failures, triage_rules
-from evo_agents.worker import daemon_probes, gitops
+from evo_agents.hub import triage_rules
+from evo_agents.hub.runs import remote_failures
+from evo_agents.worker import gitops
+from evo_agents.worker.daemon import probes as daemon_probes
 from evo_agents.worker.runner.common import RunFailed, fetch_cause, push_cause
 from evo_agents.worker.runner.transitions import failure_ending
 

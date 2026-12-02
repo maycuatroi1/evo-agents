@@ -5,8 +5,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from evo_agents.hub import runs
-from evo_agents.hub.server.systems.service import traces as system_traces
+from evo_agents.hub.runs import core as runs
+from evo_agents.hub.server.systems.models.traces import SystemRef
 
 CAP_NOTICE, PAUSED_NOTICE, DIGEST_NOTICE = "ops_cap", "ops_paused", "ops_digest"  # runs.NOTICE_KINDS
 RECURRING_TIMES, RECURRING_DAYS = 3, 7  # a cause key that closed this many batches in these days is recurring
@@ -32,9 +32,9 @@ RECURRING_LINE = (
 @dataclass(frozen=True)
 class OpsSystem:
     """The default system of a project as the ops threads read it, with its owner: the person who wrote it (the
-    project's creator for a system of none), as ``hub_runtime`` tells about its cap."""
+    project's creator for a system of none), as ``hub_runtime.core`` tells about its cap."""
 
-    ref: system_traces.SystemRef
+    ref: SystemRef
     paused: bool
     failures: int
     owner: int

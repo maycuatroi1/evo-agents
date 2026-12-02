@@ -1,4 +1,4 @@
-"""The Curator's replays on the hub (``evo_agents.hub.replay_suite``, ``evo_agents.hub.server.replays``) and schema
+"""The Curator's replays on the hub (``evo_agents.hub.curator.suite``, ``evo_agents.hub.server.replays``) and schema
 0056, in the world of ``tests.hub.test_curator_changes``: the project evo-agents on the fake GitHub with both Apps,
 its owner an admin with a charter, and a node of the pool of the project's default agent that runs every kind of run.
 
@@ -25,10 +25,12 @@ if not pg.DSN:
 import psycopg
 from sqlalchemy import func, select, update
 
-from evo_agents.hub import history_index, replay, tables
-from evo_agents.hub.mcp_tools import JUDGE_TOOLS, REPLAY_TOOLS, TOOLS, offered
-from evo_agents.hub.replay_suite import build_suites
+from evo_agents.hub.curator import replay
+from evo_agents.hub.curator.suite import build_suites
+from evo_agents.hub.mcp.tools import JUDGE_TOOLS, REPLAY_TOOLS, TOOLS, offered
 from evo_agents.hub.server.app import create_app
+from evo_agents.hub.sessions import index as history_index
+from evo_agents.hub.tables import core as tables
 from tests.hub.contract_keys import assert_json_keys
 from tests.hub.live import sql
 from tests.hub.test_credentials_api import app_key  # noqa: F401 (a fixture)
@@ -323,7 +325,7 @@ def test_replay_nothing_without_a_replay_budget_and_for_a_change_of_code(world):
     c = tables.curator_changes
     sql(world.db, update(c).values(state="pr_pending"))
     pr = tables.proposals
-    sql(world.db, update(pr).values(paths=[{"repo": "evo-agents", "path": "evo_agents/hub/replay.py"}]))
+    sql(world.db, update(pr).values(paths=[{"repo": "evo-agents", "path": "evo_agents/hub/curator/replay.py"}]))
     assert fire(world.client, NIGHT).get("replay") is None  # a change of code is not replayed
     sql(world.db, update(pr).values(kind="skill"))
     assert fire(world.client, NIGHT).get("replay") == 1  # a proposal of kind skill is, whatever its paths

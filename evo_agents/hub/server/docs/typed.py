@@ -31,7 +31,7 @@ project (fail closed). What the block declares wrongly in other ways is skipped.
 graph: search reads the body below it.
 
 A typed node shows as locked to a member of its audience whose clearance its level is above: kg_node answers that it
-exists, its kind and its label, and nothing it holds (``evo_agents.kg.serve_view.SessionView.locked``). A member
+exists, its kind and its label, and nothing it holds (``evo_agents.kg.serve.view.SessionView.locked``). A member
 outside its audience is told nothing of it.
 """
 
@@ -43,7 +43,7 @@ from dataclasses import dataclass
 
 import yaml
 
-from evo_agents.hub.tables_docs import SLUG
+from evo_agents.hub.tables.areas.docs import SLUG
 from evo_agents.schema.ontology import HUB_KINDS, entry_name, known_relations
 from evo_agents.schema.policy import DEFAULT_LEVELS
 

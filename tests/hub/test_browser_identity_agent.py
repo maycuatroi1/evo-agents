@@ -14,7 +14,7 @@ if not pg.DSN:
 
 from sqlalchemy import select
 
-from evo_agents.hub import tables
+from evo_agents.hub.tables import core as tables
 from tests.hub.live import sql
 from tests.hub.test_browser_identity import PATH, audit_rows, created, stored  # noqa: F401 (fixtures)
 from tests.hub.test_browser_profile import HIDDEN, held_by, profile_archive, send, set_identity

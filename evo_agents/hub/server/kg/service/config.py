@@ -9,7 +9,7 @@ from typing import NamedTuple
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import blob_gc
+from evo_agents.hub.blobs import gc as blob_gc
 from evo_agents.hub.kg.protocol import config_digest, config_problems
 from evo_agents.hub.kg.sources import uploads as kg_upload_sources
 from evo_agents.hub.server import audit

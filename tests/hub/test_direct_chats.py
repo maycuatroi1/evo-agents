@@ -25,10 +25,10 @@ if not pg.DSN:
 from psycopg import errors
 from sqlalchemy import func, insert, select
 
-from evo_agents.hub import tables
 from evo_agents.hub.migrate import migrate
 from evo_agents.hub.server.chats.service.direct import direct_chat
 from evo_agents.hub.server.security import Principal
+from evo_agents.hub.tables import core as tables
 from tests.hub import live
 from tests.hub import test_chats as group_chats
 from tests.hub.live import sql

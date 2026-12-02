@@ -101,7 +101,6 @@ def test_the_report_holds_the_figures_the_decisions_and_the_handover():
 if pg.DSN:
     from sqlalchemy import func, insert, select, update
 
-    from evo_agents.hub import tables
     from evo_agents.hub.kg.build import asked as kg_asked
     from evo_agents.hub.server import brief
     from evo_agents.hub.server.collect import collect, review_prompt
@@ -109,6 +108,7 @@ if pg.DSN:
     from evo_agents.hub.server.kg.service import health as kg_health
     from evo_agents.hub.server.kg.service import passes as kg_passes
     from evo_agents.hub.server.kg.service import review as kg_review
+    from evo_agents.hub.tables import core as tables
     from tests.hub.live import sql
     from tests.hub.test_curator import NIGHT, OWNER, PROJECT, count, night, set_run, user_id  # noqa: F401
     from tests.hub.test_review_runs import collected, review  # noqa: F401 (review is a fixture)

@@ -28,11 +28,12 @@ if not pg.DSN:
 
 from sqlalchemy import select
 
-from evo_agents.hub import jobs, tables
+from evo_agents.hub import jobs
 from evo_agents.hub.api.kg import Uploads
-from evo_agents.hub.blobs import BlobStore, BlobStoreUnavailable, items_key
+from evo_agents.hub.blobs.core import BlobStore, BlobStoreUnavailable, items_key
 from evo_agents.hub.kg.build import upload_extract as kg_upload_extract
 from evo_agents.hub.kg.client import routes as kg_routes
+from evo_agents.hub.tables import core as tables
 from evo_agents.hub.worker import HubContext, connector, queue
 from tests.hub.test_kg import (
     PROJECT,

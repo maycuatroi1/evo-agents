@@ -1,5 +1,5 @@
 """Session transcripts on the hub (``evo_agents.hub.server.runs.routes.transcripts``) and the commands that send them
-(``evo_agents.hub.transcript_sync``, ``evo-agents hub sessions``).
+(``evo_agents.hub.sessions.sync``, ``evo-agents hub sessions``).
 
 Step 2 of plan history-driven-curator. Criterion a1: every transcript of a session of a hub project, subagents'
 included, whatever its number of messages, goes to the hub in parts as the session goes on, a part sent twice is
@@ -30,13 +30,14 @@ from psycopg import errors
 from sqlalchemy import func, select, update
 
 from evo_agents.hub import client as hub_client
-from evo_agents.hub import jobs, tables
-from evo_agents.hub import transcripts as local
-from evo_agents.hub.blobs import blob_key
-from evo_agents.hub.config import ConfigError, load_config
-from evo_agents.hub.memory_places import slug
+from evo_agents.hub import jobs
+from evo_agents.hub.blobs.core import blob_key
+from evo_agents.hub.config.core import ConfigError, load_config
+from evo_agents.hub.memory.places import slug
 from evo_agents.hub.server.app import create_app
-from evo_agents.hub.transcript_prune import prune_transcripts
+from evo_agents.hub.sessions import transcripts as local
+from evo_agents.hub.sessions.prune import prune_transcripts
+from evo_agents.hub.tables import core as tables
 from evo_agents.hub.worker import queue
 from tests.hub.live import bearer, sql
 from tests.hub.s3 import put_presigned

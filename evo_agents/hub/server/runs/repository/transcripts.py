@@ -10,9 +10,10 @@ from sqlalchemy import and_, func, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import blob_gc, tables
-from evo_agents.hub import transcripts as local
+from evo_agents.hub.blobs import gc as blob_gc
 from evo_agents.hub.server.runs.models.transcripts import SCAN_ROWS, PartIn
+from evo_agents.hub.sessions import transcripts as local
+from evo_agents.hub.tables import core as tables
 
 
 async def blobs_held(conn: AsyncConnection, project_id: int, hashes: list[str]) -> dict[str, int]:

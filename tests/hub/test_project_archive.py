@@ -16,14 +16,16 @@ if not pg.DSN:
 
 from sqlalchemy import func, insert, select, update
 
-from evo_agents.hub import loop_jobs, plugin_jobs, tables
+from evo_agents.hub import loop_jobs
 from evo_agents.hub.cli.project import archive_lines
 from evo_agents.hub.jobs import JobQueue
 from evo_agents.hub.kg.build.queue import queue_build
+from evo_agents.hub.plugin import jobs as plugin_jobs
 from evo_agents.hub.server.autonomy.service import hold as autonomy_hold
 from evo_agents.hub.server.curator.repository.shift import due_schedules
 from evo_agents.hub.server.project_registry.routes import project_archive
 from evo_agents.hub.server.runs.service.dispatch import insert_run
+from evo_agents.hub.tables import core as tables
 from tests.hub.live import ADMIN, sql
 from tests.hub.test_autonomy_level_runs import on_db, user_id
 from tests.hub.test_curator import charter_body, put_charter

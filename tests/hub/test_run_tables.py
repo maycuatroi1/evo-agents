@@ -5,7 +5,7 @@ The checks step 3 of the worker-fleet plan names: a database with rows in it goe
 schema 0008 had and without the worker tokens, and up again; a second active run of one step is refused by the
 partial unique index; an UPDATE of run_events is refused by the trigger. Two processes migrating at once are
 ``tests.hub.test_migrate``'s, which apply every revision, 0009 and 0010 included. Around them: the states, event
-kinds, runtimes, modes and approvals of the tables are those of ``evo_agents.hub.runs``, the claim and the reaper find
+kinds, runtimes, modes and approvals of the tables are those of ``evo_agents.hub.runs.core``, the claim and the reaper find
 their rows through an index, and the constraints refuse rows the protocol rules out.
 
 The checks step 2 of the plan-runs-and-decisions plan names: a plan run has no step key and a run of one step must
@@ -28,8 +28,9 @@ from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.ext.compiler import compiles
 from sqlalchemy.sql.expression import ClauseElement, Executable
 
-from evo_agents.hub import runs, tables
 from evo_agents.hub.migrate import migrate
+from evo_agents.hub.runs import core as runs
+from evo_agents.hub.tables import core as tables
 from tests.hub import live
 from tests.hub.test_migrate import ALEMBIC_VERSION, SNAPSHOT, move_to, one, query, seed
 from tests.hub.test_migrate import tables as table_names

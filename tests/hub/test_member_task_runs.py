@@ -18,8 +18,9 @@ if not pg.DSN:
 
 from sqlalchemy import select
 
-from evo_agents.hub import autonomy_card, tables
+from evo_agents.hub.autonomy import card as autonomy_card
 from evo_agents.hub.server import member_tasks
+from evo_agents.hub.tables import core as tables
 from tests.hub.live import bearer, sql
 from tests.hub.test_app_session_auth import MEMBER, client, hub, session  # noqa: F401 (client, hub: fixtures)
 from tests.hub.test_chat_runs import chat_worker

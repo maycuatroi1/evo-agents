@@ -22,8 +22,9 @@ if not pg.DSN:
 
 from sqlalchemy import insert, select
 
-from evo_agents.hub import evolve, replay, tables
-from evo_agents.hub.mcp_tools import RUN_TOOLS, TOOLS
+from evo_agents.hub.curator import evolve, replay
+from evo_agents.hub.mcp.tools import RUN_TOOLS, TOOLS
+from evo_agents.hub.tables import core as tables
 from tests.hub.live import sql
 from tests.hub.test_credentials_api import app_key  # noqa: F401 (a fixture)
 from tests.hub.test_curator import NIGHT, PROJECT, charter_path, fire, put_charter, shown, written

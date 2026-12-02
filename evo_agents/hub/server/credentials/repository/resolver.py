@@ -6,9 +6,9 @@ from __future__ import annotations
 from sqlalchemy import and_, exists, func, insert, or_, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
 from evo_agents.hub.server.credentials.models.answers import KIND
 from evo_agents.hub.server.workers.repository.placement import bound_on
+from evo_agents.hub.tables import core as tables
 
 
 def _live_env(owner_id: int, env_var: str):

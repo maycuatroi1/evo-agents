@@ -106,8 +106,8 @@ def kg() -> Routers:
 
 
 def runs() -> Routers:
-    from evo_agents.hub.server import runs as run_routes
     from evo_agents.hub.server.chats.routes import author as author_chat
+    from evo_agents.hub.server.runs import routes as run_routes
     from evo_agents.hub.server.runs.routes import run_events, tool_stats
     from evo_agents.hub.server.workers.routes import join as worker_join
     from evo_agents.hub.server.workers.routes import machines, workers
@@ -164,8 +164,8 @@ def run_reads() -> Routers:
         proposals.router,
         proposals.worker_router,
         proposal_reads.router,  # reading findings and proposals, and answering one
-        releases.router,  # the daily release of a project (evo_agents.hub.releases)
-        release_claims.worker_router,  # the branch a release run pushed (evo_agents.hub.release_runs)
+        releases.router,  # the daily release of a project (evo_agents.hub.releases.core)
+        release_claims.worker_router,  # the branch a release run pushed (evo_agents.hub.releases.runs)
         outputs.router,  # the outputs of runs (evo_agents.hub.outputs) and a project's switch of tool images
         outputs.worker_router,
         outputs.content_router,  # their bytes
@@ -193,11 +193,11 @@ def curator() -> Routers:
     from evo_agents.hub.server.history import routes as history_routes
     from evo_agents.hub.server.kg.routes import health as kg_health
     from evo_agents.hub.server.merge.routes import merged_work
+    from evo_agents.hub.server.orgs.routes import org
     from evo_agents.hub.server.playbook import routes as playbook_routes
     from evo_agents.hub.server.probes.routes import probes as probe_routes
     from evo_agents.hub.server.probes.routes import report as probe_report
     from evo_agents.hub.server.probes.routes import runs as probe_runs
-    from evo_agents.hub.server.project_registry.routes import org
     from evo_agents.hub.server.proposal_plans import routes as proposal_plans
     from evo_agents.hub.server.replays import routes as replay_routes
     from evo_agents.hub.server.runs.routes import build_now, earlier, transcripts

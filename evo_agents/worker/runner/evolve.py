@@ -1,5 +1,5 @@
 """An evolve run (kind ``evolve``, ``EvolveRun``): the Curator's evolution of a harness, measured on light tasks, the
-best candidate written on a branch (``evo_agents.hub.evolve``, ``evolve_loop``).
+best candidate written on a branch (``evo_agents.hub.curator.evolve``, ``evolve_loop``).
 
 The claim names the run's own key (``X-Evo-Evolve-Key``), which only the Run holds; with it the worker reads what the
 run evolves (GET /v1/worker/runs/{id}/evolve): the target (the harness files of a repo at a base commit, ``git``, or
@@ -32,13 +32,15 @@ from collections.abc import Awaitable, Callable, Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from evo_agents.hub import curator, evolve, replay
-from evo_agents.worker import gitops, run_kinds, untrusted
+from evo_agents.hub.curator import core as curator
+from evo_agents.hub.curator import evolve, replay
+from evo_agents.worker import gitops, untrusted
 from evo_agents.worker.checkouts import default_branch_of
 from evo_agents.worker.hubapi import HubProblem
 from evo_agents.worker.runner import access, verify
 from evo_agents.worker.runner import evolve_eval as measure
 from evo_agents.worker.runner import replay_files as files
+from evo_agents.worker.runner import traits as run_kinds
 from evo_agents.worker.runner.common import RunFailed, cut, push_cause
 from evo_agents.worker.runner.conversation import Conversation
 from evo_agents.worker.runner.directory import RunDirectory

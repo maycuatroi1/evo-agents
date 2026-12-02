@@ -1,4 +1,4 @@
-"""``evo-agents hub memory push|pull|search|list|restore``: the client commands over ``evo_agents.hub.memory``.
+"""``evo-agents hub memory push|pull|search|list|restore``: the client commands over ``evo_agents.hub.memory.core``.
 
 ``push`` and ``pull`` take a working directory (default: the current one) or ``--all``, ``--dry-run`` to say what
 would change without writing anything here or on the hub, and ``--prune`` to let deletions cross. They print one
@@ -24,8 +24,8 @@ from evo_agents.clikit import Arg, Group, Result, Table, Text, Views, returns_ar
 from evo_agents.hub.cli.base import EXIT_FAILED, HubCommand, HubContext, HubRoutes, when
 from evo_agents.hub.cli.reports import Reported, to_stderr
 from evo_agents.hub.client import HubError
-from evo_agents.hub.memory import AGENT_SINK, MemorySync, Report, well_formed
-from evo_agents.hub.memory_files import frontmatter
+from evo_agents.hub.memory.core import AGENT_SINK, MemorySync, Report, well_formed
+from evo_agents.hub.memory.files import frontmatter
 
 # What push, pull and search print with --json (the contract, `evo-agents hub contract print`).
 SYNC_OUTPUT = returns_object("command", "hub", "dry_run", "counts", "places", "conflicts", "errors", "notes")

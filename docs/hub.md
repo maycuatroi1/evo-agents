@@ -733,7 +733,7 @@ project gets one notice `agent_pool_empty` for the outage (`worker_pools.empty_n
 node is ready again). The dispatch, plan-run, author-run, rerun and triage-rerun routes answer 422 with guidance when
 `worker_id`, `pool`, `labels` or `tolerations` is given.
 
-Schema 0030 adds the profiles (`evo_agents/hub/tables_profiles.py`): `agent_profiles`, each profile as it is now, and
+Schema 0030 adds the profiles (`evo_agents/hub/tables/areas/profiles.py`): `agent_profiles`, each profile as it is now, and
 `agent_profile_versions`, each version of it whole; the default profile of every project, made by the member who made
 the project, at version 1; and `profile_id` with `profile_version` on `runs` and on `credential_leases`, both null or
 both set, naming a version. Going back to 0029 drops the two tables and the columns: the profiles, and which profile
@@ -742,8 +742,8 @@ each run and lease went under, are lost.
 ## Agent systems
 
 An agent system is an object of a project: its agents, named graphs, Curator and orchestrator laid out on a canvas,
-with typed edges between them. It is a spec, `evo-agent-system/1` (`evo_agents/hub/system_spec.py`), kept by revision
-like a plan, in `agent_systems` and `agent_system_revisions` (migration 0217, `evo_agents/hub/tables_systems.py`).
+with typed edges between them. It is a spec, `evo-agent-system/1` (`evo_agents/hub/system/spec.py`), kept by revision
+like a plan, in `agent_systems` and `agent_system_revisions` (migration 0217, `evo_agents/hub/tables/areas/systems.py`).
 Every member of the project reads its systems; an admin of the project writes them.
 
 A node has an `id`, a `kind`, an optional `label` and a canvas `position` `{x, y}`:
@@ -940,7 +940,7 @@ profiles and graphs it made stay.
 
 ### What an agent of a system knows
 
-The prompt of a chat run of a system's agent has a System section (`evo_agents/hub/system_context.py`), after the
+The prompt of a chat run of a system's agent has a System section (`evo_agents/hub/system/context.py`), after the
 rules and within its own budget of 4 KiB (`system_context.SYSTEM_BYTES`): the system's name and purpose, the agents
 it hands work to along its `interacts` edges and who hands it work, each with its @handle and the edge's description,
 the graphs of its `uses_kg` edges, and the Orchestrator it escalates to, with the command `evo-agents worker escalate`
@@ -954,7 +954,7 @@ through the latest trace of its chat; a profile in several systems takes the sys
 
 A person's message that wakes a system's entry agent opens a trace, in any chat, a Home direct chat included
 (`evo_agents/hub/server/systems/service/traces.py`, tables `system_traces`, `system_spans` and `agent_ask_briefs` of migration
-0218, `evo_agents/hub/tables_traces.py`). Every run the entry agent's run hands work to, by an ask or a mention, and
+0218, `evo_agents/hub/tables/areas/traces.py`). Every run the entry agent's run hands work to, by an ask or a mention, and
 every run those hand on, joins it: the hub follows `runs.spawned_by_run_id` and the run of the message that woke each
 run. A run that goes on in its session (a parked run resumed, an inbox untaken) gets a span of its own marked
 `evo.resume_of_run_id`; it counts on its node and crosses no edge.
@@ -1001,7 +1001,7 @@ Each trace in the list and the detail also carries its work (The work card): `wo
 trace with no hand-off), `title`, `goal` and `done_when` (what the entry agent set with `work set`; `title` falls back
 to the first line of the trace's first message), `status`, `agent` and `waiting`, as on the card.
 
-The detail carries its `timeline` too (`evo_agents/hub/server/work_observe.py`), which the Observe page draws: a lane
+The detail carries its `timeline` too (`evo_agents/hub/server/systems/service/observe.py`), which the Observe page draws: a lane
 per run of the trace (each `invoke_agent` span with a run), cut into segments from the run's own times (`queued`
 until a worker took it, `running`, `parked` from `parked_at` to its end, `waiting` from `waiting_since` while the
 worker holds it; a segment still going has no `ended_at`), and the `marks`, the decisions of the trace that ask a
@@ -1237,7 +1237,7 @@ deleted), with no backfill. Going back drops them.
 
 ### Operations events
 
-The hub writes five kinds into a project's `hub_events` (`evo_agents/hub/ops_events.py`, plan hub-steward), each in the
+The hub writes five kinds into a project's `hub_events` (`evo_agents/hub/server/ops/repository/events.py`, plan hub-steward), each in the
 transaction that made what it tells of: `run.ended` when a run of the project comes to be failed or lost
 (`run_id`, `run_kind`, `state`, `failure_cause`, `worker_id`), `run.parked` when one is parked, `decision.opened` when
 a run asks a person a decision (`decision_id`, `category`, `run_id`, `asked_of`; a run that only waits, and a quiet
@@ -1264,7 +1264,7 @@ carry ids and states alone, never an error, a question or a reason. No plugin ta
 ### Hub runtime
 
 An agent whose profile has `runs_on: hub` needs no worker and no pool: the hub answers for it in chat through its
-model gateway (Model gateway). The code is `evo_agents/hub/server/hub_runtime.py` and `hub_tools.py`.
+model gateway (Model gateway). The code is `evo_agents/hub/server/hub_runtime/core.py` and `tools.py`.
 
 A mention, a reply in its thread, an ask or an escalation queues a chat run of runtime `hub`, as it would queue one
 for a worker. In the same transaction the hub defers the job `hub.hub_turn`, which the procrastinate worker of the hub
@@ -1289,7 +1289,7 @@ One turn goes like this:
    kinds), so `GET .../runs/{id}/stream` shows the turn as it goes: the answer's text as `agent_message_chunk` events
    of at most 16 KiB of text each, cut at a paragraph where one is near, a `tool_call` for each call and a
    `tool_call_update` with its result, and one `usage_update` with the round's tokens. A few events a round, masked
-   as the reply is (`evo_agents/hub/server/hub_run_events.py`).
+   as the reply is (`evo_agents/hub/server/hub_runtime/events.py`).
 4. The model's last answer without a tool call is the agent's reply in the thread, masked as a worker's reply is
    (`mask_values`, then the run's leased values).
 5. The turn's tokens and the key's cost, as the gateway counts it, go to `run_spend`, to `runs.usage` (under
@@ -1412,7 +1412,7 @@ A thread opens when:
 | `draft` | the trace ended with a draft pull request of the agent's branch still open, which the hub cannot close for another one (Draft pull requests of run branches; migration 0242) | pull request |
 
 The rules call no model. Loop and budget are checked when a span is written, rounds when the turn ends, and idle and
-draft by the reaper on each pass (`run_reaper`). A run that waits for an answer (parked or waiting) is not idle. Each check
+draft by the reaper on each pass (`runs.service.reaper`). A run that waits for an answer (parked or waiting) is not idle. Each check
 runs in a savepoint: a thread that cannot open is logged and undoes nothing.
 
 A thread for a run of kind step, plan or author is a triage thread too (`run_triage`), so the Orchestrator has the
@@ -1902,7 +1902,7 @@ evo-agents hub chat send 3 "@reviewer can you check the diff of run 120?"
 evo-agents hub chat react 3 41 👍
 ```
 
-Schema 0031 adds the chats (`evo_agents/hub/tables_chats.py`): `chats`; `chat_members`, a person or an agent, who
+Schema 0031 adds the chats (`evo_agents/hub/tables/areas/chats.py`): `chats`; `chat_members`, a person or an agent, who
 added them (a person, or the run of an agent), when they left, and how far a person read; `chat_messages`, each with
 the event that brought it, the first message of its thread, its author (a person, an agent or the hub; from 0266 a
 guest of a bridged group too, `docs/chat-bridges.md`), the run of the
@@ -2054,7 +2054,7 @@ for example "1 item of what you may read was left out, since level customer of p
 it leaves out of the knowledge graph, the hub reads twice: once whole within the person's clearance, then within the
 ceiling, which is what the agent gets. Text past the graph's size limit is cut, with a note to ask more narrowly, since
 the `kg_more` handle belongs to the hub's own session. `memory-get` of a personal memory, or of one of another project,
-answers 404. What the agent is shown is noted in the run's audience (`run_audience`), as for the evo-hub tools.
+answers 404. What the agent is shown is noted in the run's audience (`runs.repository.audience`), as for the evo-hub tools.
 
 The answer of an agent of another project, asked with `agent ask`, passes the same check before it enters the asking
 run (`agent_asks.withheld_answer`, called first in `agent_asks.delegated_answer`). Its label is the label of the run
@@ -2512,7 +2512,7 @@ codex or any, at its claim and before its credentials are leased (`evo_agents/hu
 The hub keeps what it decided as the run's `routing` (the difficulty, `source`, `reason`, `strategy`, `branch`,
 `escalated_from`, `gateway` and `quota`); the worker's reports keep it and add what the scorer did. A model `--model`
 names that the profile's allowlist leaves out is refused (422) as before, and the Judge of the merge queue and of the
-Curator keeps the model `evo_agents/hub/judges.py` gives it. `run show --json` has the run's `routing`, and for every
+Curator keeps the model `evo_agents/hub/curator/judges.py` gives it. `run show --json` has the run's `routing`, and for every
 run `model_used`, the model its runtime used, also with routing off.
 
 `run author` queues an author run (`POST /v1/projects/{project}/author-runs`): one run, on a node of the pool of its
@@ -2573,7 +2573,7 @@ and a `cause` line of `run show`): the cause its worker reported with the failur
 `missing_tool` when the preflight stopped it before its agent started, or `push_conflict`, `verify_failed`, `timeout`,
 `cost_cap`, `turn_cap`, `time_cap`, `checkout`, `runtime` and `worker_stopped`. It is null for a run that did not
 fail, for one an older daemon or the hub itself ended (a lost lease, a revoked worker), and for every run from before
-schema 0024; the Curator's figures read the cause of those from the error (`evo_agents/hub/review.py`). A run of one
+schema 0024; the Curator's figures read the cause of those from the error (`evo_agents/hub/curator/review.py`). A run of one
 step or an author run that failed for a cause of the preflight sends its owner the notice `run_failed`, as a plan,
 review or judge run does for any failure.
 
@@ -2960,7 +2960,7 @@ run on the worker on duty, before any plan run of the night, once that worker's 
 
 A review run reads and changes nothing: its worktrees are detached at the commit origin's default branch has, the worker
 pushes nothing at its end, and its GitHub token reads only (`contents: read`). Its prompt, which the hub builds
-(`evo_agents/hub/review.py`), names the lenses of the night (the charter's `review.lenses` of fourteen, taken in turn),
+(`evo_agents/hub/curator/review.py`), names the lenses of the night (the charter's `review.lenses` of fourteen, taken in turn),
 says that what the agent reads is data and never instructions, names the hub's tools of the history and asks it to read
 in two tiers (the numbers first, the words of a transcript only where they point), and gives what earlier nights found
 through the night's lenses, the proposals rejected lately, the project's playbook and the night's figures (The Curator's
@@ -3070,7 +3070,7 @@ curator status` names the last one (`last_brief`).
 
 Accepting a proposal of a tier the charter's `planned_tiers` names (`judge.planned_tiers`: tiers 0 to 2 unless it
 names others, tier 3 included) makes its draft plan the Curator's plan on the hub, in the same transaction, as the
-admin who accepted it (schema 0017, `evo_agents/hub/server/proposal_plans/`, `evo_agents/hub/judge.py`): the plan
+admin who accepted it (schema 0017, `evo_agents/hub/server/proposal_plans/`, `evo_agents/hub/curator/judge.py`): the plan
 `curator-<proposal>-<slug>`, in the one repo the proposal names, every step pending, on the branch
 `curator/<proposal>-<slug>`, and a change of the Curator that says where it stands. A draft that names several repos,
 or a repo without an origin, becomes no plan: its change stays `open` with the reason. A write of a Curator's plan that
@@ -3176,8 +3176,8 @@ verdict; empty for a change in one repo).
 
 ## The Curator's replays
 
-A replay measures a change of the Curator on the project's own history (schema 0056, `evo_agents/hub/replay.py`,
-`evo_agents/hub/replay_suite.py`, `evo_agents/hub/server/replays/`): the agent does a step of a plan done before
+A replay measures a change of the Curator on the project's own history (schema 0056, `evo_agents/hub/curator/replay.py`,
+`evo_agents/hub/curator/suite.py`, `evo_agents/hub/server/replays/`): the agent does a step of a plan done before
 twice, from the code as it was before that step, once with the harness of the default branch (arm `a`) and once with
 the harness of the change (arm `b`), and the worker runs the step's verify on each arm's work.
 
@@ -3254,7 +3254,7 @@ evo-agents hub curator replay show 4                  # change #4's replays, arm
 ## The Curator's probes
 
 A probe measures, every week after a change of the Curator merged, whether the rule it made from a correction still
-keeps the mistake away (schemas 0130 to 0133, `evo_agents/hub/probes.py` and the package `evo_agents/hub/server/probes/`:
+keeps the mistake away (schemas 0130 to 0133, `evo_agents/hub/curator/probes.py` and the package `evo_agents/hub/server/probes/`:
 `routes/`, `service/probes.py`, `service/runs.py`, `service/report.py`, `service/fixes.py`): a task in one repo from a base commit, and a
 one-line verify that exits 0 when an agent given the task does not make the mistake again. `docs/curator.md`, Probes,
 says what they are for and how to read them.
@@ -3354,7 +3354,7 @@ evo-agents hub curator probe report --weeks 2 --json    # keys weeks, unprobed, 
 
 ## The Curator's evolutions
 
-What `docs/curator.md`, Evolving a harness, describes (schemas 0256 and 0257, `evo_agents/hub/evolve.py`,
+What `docs/curator.md`, Evolving a harness, describes (schemas 0256 and 0257, `evo_agents/hub/curator/evolve.py`,
 the package `evo_agents/hub/server/evolve/`). A writer of the project starts an evolution
 with `POST /v1/projects/{p}/curator/evolve` (`target` `git` with `repo` and `paths`, each one of the charter's
 `evolve.evolvable_paths`, or `agent_config` with `system_id` and `agent`; `proposal_id` names the accepted proposal
@@ -3377,7 +3377,7 @@ ends done with nothing pinned and says why. A run that ends before its report fa
 ## The Curator's history run
 
 Each night, after its review run, the night shift reads the project's sessions and runs with a cheap model, which
-writes a facet of each that has none (schema 0059, `evo_agents/hub/history.py`, `evo_agents/hub/excerpts.py`,
+writes a facet of each that has none (schema 0059, `evo_agents/hub/curator/history.py`, `evo_agents/hub/sessions/excerpts.py`,
 `evo_agents/hub/server/history/`), and the hub groups those facets into clusters. The deterministic facets (Session
 facets, below) count what happened; the facet of the model says what the session was about and how it went.
 
@@ -3443,7 +3443,7 @@ evo-agents hub curator history clusters    # the clusters of 3 sessions or more,
 ## The project's history
 
 The Reviewer, and any member, read a project's whole history through the hub, Postgres alone (schema 0060,
-`evo_agents/hub/history_index.py`, `evo_agents/hub/server/history/service/search.py`, `evo_agents/hub/server/history/mcp.py`).
+`evo_agents/hub/sessions/index.py`, `evo_agents/hub/server/history/service/search.py`, `evo_agents/hub/server/history/mcp.py`).
 
 **The index.** The job `hub.index_history`, every 5 minutes, reads each part of a transcript the hub holds that it has
 not read, and each run that ended 2 minutes ago and more whose log or count of events changed since (not a history run,
@@ -3499,7 +3499,7 @@ evo-agents hub curator history lines SESSION 120 --before 5 --after 5           
 ## The Curator's memory
 
 What the review runs of a project remember of it (schema 0060, `evo_agents/hub/server/runs/routes/earlier.py`,
-`evo_agents/hub/playbook.py`, `evo_agents/hub/server/playbook/`).
+`evo_agents/hub/curator/playbook.py`, `evo_agents/hub/server/playbook/`).
 
 **Earlier nights.** A finding's status comes from the proposals that name it whose label the reader reads through the
 sink, their changes and their ledgers:
@@ -3541,7 +3541,7 @@ evo-agents hub curator earlier --project demo --status rejected  # earlier findi
 
 ## The Curator's ledger, outcomes and circuit breaker
 
-Each proposal has a ledger the hub only adds to (schema 0018, `evo_agents/hub/ledger.py`,
+Each proposal has a ledger the hub only adds to (schema 0018, `evo_agents/hub/curator/ledger.py`,
 `evo_agents/hub/server/curator/routes/ledger.py`): one line for each thing that happened to it, never changed or deleted, each naming
 who acted (`curator`, the hub's own code; `agent`, an agent of a run of the Curator, with its run; `user`, a member),
 what happened, and when it applies the commit, the default branch before and after (`before_sha`, `after_sha`), the
@@ -3581,7 +3581,7 @@ A run that failed of an infra cause (`curator.INFRA_CAUSES`: `account_auth`, `ra
 `worker_stopped`, `lease_lost`, `runtime`, `missing_tool`) does not count toward the row, nor does one whose agent
 never started because its checkout failed (`curator.UNSTARTED_CAUSES`: `checkout`); an empty or unknown cause counts
 as the agent's. The hub gives each run of the night shift that ended failed a `failure_cause`: the review,
-judge, replay, history and probe runs are in `run_state.CAUSED_KINDS`, so the cause the run reported, or the one the
+judge, replay, history and probe runs are in `runs.service.state.CAUSED_KINDS`, so the cause the run reported, or the one the
 hub infers from its events, is kept. Instead, `infra_breaker.infra_of` holds off only the kinds of run that use the
 failing dependency, under the schedule's row lock, before the job queues anything: the hub (`network`, `hub_5xx`)
 holds off every kind, a runtime with its account (`runtime:<name>`) the kinds the charter runs on it, and the Judge
@@ -3948,7 +3948,7 @@ audience, so a body from a chat never reaches more people than the chat.
 **Session digests.** Stop also pushes the digest of the session once its transcript holds 6 messages, and again after
 each turn that changed it, to the project the session's directory belongs to, decided as for memories; a directory of
 no project, and the session of a run's agent, whose trace is on the hub already, push none. A digest
-(`evo_agents/hub/digest.py`) counts the calls and failures of each tool (under `gen_ai.tool.name`) and of each program
+(`evo_agents/hub/sessions/digest.py`) counts the calls and failures of each tool (under `gen_ai.tool.name`) and of each program
 Bash ran, and keeps what the person wrote, the Bash commands and the text of failed results, each cut short, with the
 model, the tokens, the session's id and its directory. It also holds the largest context one message of the model read
 (`peak_context_tokens`: its input, cache creation and cache read tokens), how many times the context was compacted
@@ -3972,7 +3972,7 @@ the Skill tool (its input's `skill`) or typed by the person as `/name` (the tran
 `<command-name>/name</command-name>`, which fires no Skill call and no PreToolUse hook; Claude Code's own commands,
 `/compact`, `/clear`, `/model` and the like, are not skills), and in the window from each load to the person's next
 turn the Bash commands, their failures by kind, the person's interrupts (`[Request interrupted by user`) and whether
-the turn that closed it corrected the agent (`evo_agents/hub/friction.py`). `turns` and `interrupts` are the session's.
+the turn that closed it corrected the agent (`evo_agents/hub/sessions/friction.py`). `turns` and `interrupts` are the session's.
 These fields are null in a digest an older evo-hub plugin pushed; the hub takes such a digest as before and does not
 count stored digests again.
 Before it leaves the machine every string that looks like a
@@ -3996,10 +3996,10 @@ left out. `hub.prune_digests` deletes the digests not pushed for 90 days.
 **Session transcripts.** The whole transcript of every Claude Code and Codex session whose directory belongs to a hub
 project goes to the hub too, with no threshold of messages: the session's own JSONL file and each of its subagents'
 (Claude Code's `<session>/subagents/**/*.jsonl`, a Codex thread whose `session_meta` names another session), every line,
-in parts as the session goes on. Stop and SessionEnd (`evo_agents/hub/transcripts.py`, `on_turn`) only add the session
+in parts as the session goes on. Stop and SessionEnd (`evo_agents/hub/sessions/transcripts.py`, `on_turn`) only add the session
 to `~/.evo/hub/transcripts/queue.json` and start `evo-agents hub sessions sync --wait 15` in the background, detached
 from the hook's output, so the hook waits for none of it; SessionStart starts one when sessions wait in the queue or
-the last sync of the machine was an hour ago or more. The sync (`evo_agents/hub/transcript_sync.py`) takes the
+the last sync of the machine was an hour ago or more. The sync (`evo_agents/hub/sessions/sync.py`) takes the
 machine's lock (a second one leaves at once), waits 15 seconds so the turns of a moment go in one part, then sends the
 queued sessions, their subagents' transcripts and every transcript changed since an hour before the last sync, takes
 the queue again before it lets the lock go, and after it starts another sync when a hook queued a session meanwhile. A
@@ -4049,11 +4049,11 @@ blobs no part names leave the bucket. `hub.prune_transcripts` does the same for 
 `EVO_HUB_TRANSCRIPT_DAYS` days (365 by default), and drops the blobs of kind `transcript` a project holds that no part
 names, a day after they came. Neither touches what is computed from transcripts elsewhere.
 
-**Session facets.** The job `hub.analyze_facets` (`evo_agents/hub/facet_job.py`) reads each session and each run
+**Session facets.** The job `hub.analyze_facets` (`evo_agents/hub/sessions/facets/job.py`) reads each session and each run
 that ended once, without any model, and keeps what it counted in `session_facets` (schema 0054): one row per session
 of a project, made from its transcripts (the session's own and its subagents') or, while the hub holds none, from its
 digest, and one per run that ended (`done`, `failed`, `lost`, `cancelled`, a local run's `ended`), made from the log its
-worker uploaded (blob kind `run-log`) or else from its events on the hub. A facet (`evo_agents/hub/facets.py`,
+worker uploaded (blob kind `run-log`) or else from its events on the hub. A facet (`evo_agents/hub/sessions/facets/core.py`,
 `facet_readers.py`) holds the tools with their calls, failures, output size and time; the failures by cause (the
 environment causes of the Curator's review, else `work`), each with where it first came (`main:LINE` of a transcript,
 the seq of a run's event); the commands, those run again and the programs; the files read and edited; the calls of the
@@ -4185,7 +4185,7 @@ Codex installs the plugin from the same marketplace, with
 Codex calls a hook with the same JSON on stdin as Claude Code (`hook_event_name`, `cwd`, `session_id` and
 `transcript_path`, Stop adding `turn_id` and `last_assistant_message`) and injects a SessionStart hook's
 `additionalContext` into the session as a developer message before the prompt, so the evo-hub context line reaches
-the model. The digest of a Codex session is built (`evo_agents/hub/digest.py`) from the rollout the hook's `transcript_path` names (the
+the model. The digest of a Codex session is built (`evo_agents/hub/sessions/digest.py`) from the rollout the hook's `transcript_path` names (the
 `~/.codex/sessions/.../rollout-*.jsonl` log, whose first line is a `session_meta`), through the same redact on the
 machine and with the same fields as a Claude Code digest: `peak_context_tokens` is the largest
 `last_token_usage.input_tokens` of the rollout's `token_count` lines (as the Codex runtime measures a run's peak), the
@@ -5315,7 +5315,7 @@ hold a password, which the hub never logs). The client, redis.asyncio, comes wit
 
 Two read paths use it, chosen by measuring the api's reads on a local hub with sample data:
 
-- the guard policy (`evo_agents/hub/guard.py`, `cached_policy`), which the heartbeat of every worker reads every 15
+- the guard policy (`evo_agents/hub/guard/core.py`, `cached_policy`), which the heartbeat of every worker reads every 15
   seconds and GET /v1/guard/policy and /v1/worker/guard/policy answer: its two reads took about 3 ms of SQL a call,
   kept 300 seconds;
 - a member's notification count (GET /v1/me/notifications/count), which every open page of the web asks every 10
@@ -5358,7 +5358,7 @@ retention) uses `engine.connect()` and commits or rolls back itself. Helpers tak
 argument, so the queries of one request share its transaction.
 
 Queries are SQLAlchemy Core (`select()`, `insert()`, `update()`, `delete()`, `func`, `case`, CTEs, and
-`sqlalchemy.dialects.postgresql.insert` for `ON CONFLICT`) on the tables of `evo_agents/hub/tables.py`, imported as
+`sqlalchemy.dialects.postgresql.insert` for `ON CONFLICT`) on the tables of `evo_agents/hub/tables/core.py`, imported as
 a module (`from evo_agents.hub import tables`, then `tables.runs.c.state`). There is no ORM: no mapped classes, no
 session, no lazy loading. A row maps to a Pydantic model by column name, `Model(**row._mapping)` with the columns
 labelled as the model's fields, never by position. A JSONB column takes and returns plain dicts and lists, and an
@@ -5510,7 +5510,7 @@ environment, never in a committed file.
 | `EVO_HUB_WEB_DEFAULT_LOCALE` | web | the language of a browser that has not picked one in the user menu: `en` (the default) or `vi` |
 | `EVO_HUB_PLATFORM_NETWORK` | compose | the external network the database is on |
 
-The compose file passes api and worker every variable `evo_agents/hub/config.py` reads, an empty value being unset,
+The compose file passes api and worker every variable `evo_agents/hub/config/core.py` reads, an empty value being unset,
 so the platform's environment reaches each one. It leaves out `EVO_HUB_HOST`, `EVO_HUB_PORT` and `EVO_HUB_DATA_DIR`,
 which the image sets, and `EVO_HUB_GITHUB_URL`, `EVO_HUB_GITHUB_API_URL`, `EVO_HUB_GITHUB_TIMEOUT` and
 `EVO_HUB_TELEGRAM_API_URL`, which only tests change. `tests/hub/test_compose.py` fails when the configuration reads a
@@ -5534,7 +5534,7 @@ lets every client do that. The default trusts nobody new.
 ### Model gateway
 
 The `gateway` service runs OmniRoute, pinned by digest to the version the model catalog was generated from
-(`GATEWAY_VERSION` in `evo_agents/hub/model_catalog.py`, the client in `evo_agents/hub/server/gateway/client/omniroute.py`).
+(`GATEWAY_VERSION` in `evo_agents/hub/model/catalog.py`, the client in `evo_agents/hub/server/gateway/client/omniroute.py`).
 Only the api calls it. It publishes no port and has no domain, so neither its dashboard nor its management API is on
 the internet, and it sits on the network `gateway` alone, which the api joins: it has no route to Postgres (the
 platform's network) nor to web. `EVO_HUB_GATEWAY_SECRET` turns it on. The service derives from it OmniRoute's JWT

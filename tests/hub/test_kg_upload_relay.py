@@ -13,7 +13,7 @@ if not pg.DSN:
 
 from sqlalchemy import select
 
-from evo_agents.hub import tables
+from evo_agents.hub.tables import core as tables
 from tests.hub import live
 from tests.hub.test_kg_uploads import PART, PROJECT, archive, world  # noqa: F401 (the fixture)
 

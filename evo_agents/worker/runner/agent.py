@@ -58,29 +58,23 @@ from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from evo_agents.hub import browser_login, curator, runs
 from evo_agents.hub.account_providers import MODEL_ENV_VARS
-from evo_agents.hub.credentials import HUB_TOKEN_ENV, HUB_URL_ENV
+from evo_agents.hub.browser import login as browser_login
+from evo_agents.hub.credentials.core import HUB_TOKEN_ENV, HUB_URL_ENV
+from evo_agents.hub.curator import core as curator
+from evo_agents.hub.runs import core as runs
 from evo_agents.plugins.runtimes import AcpRuntime, is_plugin_runtime
-from evo_agents.worker import (
-    autonomy_hook,
-    environments,
-    guard,
-    interactive,
-    model_router,
-    oom,
-    orphans,
-    packs,
-    run_scope,
-    stacks,
-    venvs,
-    wait_guard,
-)
+from evo_agents.worker import environments, model_router, oom, orphans, packs, stacks, venvs
 from evo_agents.worker.adapter import AgentEvent, Outcome, ProfileRefused, RunContext, runtime_can
 from evo_agents.worker.browser import logins as browser_logins
 from evo_agents.worker.browser import session as browser_session
-from evo_agents.worker.credentials import config_env, credential_asks
+from evo_agents.worker.credentials.core import config_env, credential_asks
+from evo_agents.worker.guards import autonomy as autonomy_hook
+from evo_agents.worker.guards import policy as guard
+from evo_agents.worker.guards import waits as wait_guard
+from evo_agents.worker.interactive import core as interactive
 from evo_agents.worker.runner import authorship
+from evo_agents.worker.runner import scope as run_scope
 from evo_agents.worker.runner.common import RunFailed, cut, log
 from evo_agents.worker.runner.limits import Limits
 from evo_agents.worker.runner.terminal import Terminal
@@ -128,7 +122,7 @@ class Agent:
         self.browser: browser_session.BrowserSession | None = None  # the run's Chromium, for a run with browser
         self.logins_seen: set[int] = set()  # the login decisions whose answer was handled
         self.credentials_seen: set[int] = set()  # the credential requests whose answer took the leases again
-        self._gate: list = []  # the run's hook of autonomy (``autonomy_hook.for_run``), built for its first agent
+        self._gate: list = []  # the run's hook of autonomy (``guards.autonomy.for_run``), built for its first agent
         self.routed = False  # the run's model was chosen by its difficulty, or is not to be (``route_model``)
         self.routing: dict | None = None  # what the routing did (``model_router.record``); None: it did not run
         self.model_asked: str | None = None  # the model the worker started the last agent on; None: the runtime's own

@@ -113,7 +113,7 @@ class OpportunityDeadlines(Job):
     cron = "7 * * * *"
 
     async def run(self, context: JobContext, timestamp: int | None = None) -> dict:
-        from evo_agents.hub.server.opportunity_deadlines import remind
+        from evo_agents.hub.server.opportunities.deadlines import remind
 
         return await remind(hub_engine(context))
 
@@ -160,7 +160,7 @@ class ReplaySuite(Job):
     locked = True
 
     async def run(self, context: JobContext, timestamp: int | None = None) -> dict:
-        from evo_agents.hub.replay_suite import build_suites
+        from evo_agents.hub.curator.suite import build_suites
 
         return await build_suites(hub_engine(context), hub(context).config.session_secret)
 
@@ -171,7 +171,7 @@ class AnalyzeFacets(Job):
     locked = True
 
     async def run(self, context: JobContext, timestamp: int | None = None) -> dict:
-        from evo_agents.hub.facet_job import analyze_facets as analyze
+        from evo_agents.hub.sessions.facets.job import analyze_facets as analyze
 
         found = hub(context)
         return await analyze(hub_engine(context), found.blobs, scratch=found.data_dir / "facets")
@@ -183,7 +183,7 @@ class IndexHistory(Job):
     locked = True
 
     async def run(self, context: JobContext, timestamp: int | None = None) -> dict:
-        from evo_agents.hub.history_index import index_history as index
+        from evo_agents.hub.sessions.index import index_history as index
 
         found = hub(context)
         return await index(hub_engine(context), found.blobs, scratch=found.data_dir / "history")

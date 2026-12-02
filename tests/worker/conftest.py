@@ -21,7 +21,7 @@ def _no_worker_of_this_machine(monkeypatch):
             monkeypatch.delenv(name)
     # the daemons of a test claim on a machine with less free disk than the default reserve (test_worktree_gc tests it)
     monkeypatch.setenv("EVO_WORKER_DISK_RESERVE_GB", "0")
-    # nor ask this machine's user manager for a scope for each run's agent (run_scope; test_run_scope gives its own)
+    # nor ask this machine's user manager for a scope for each run's agent (runner.scope; test_run_scope gives its own)
     monkeypatch.setenv("EVO_WORKER_RUN_SCOPE", "off")
     # nor while the memory of the machine running pytest is short (test_memory_room tests the gate)
     monkeypatch.setenv("EVO_WORKER_MEMORY_FLOOR_MB", "0")

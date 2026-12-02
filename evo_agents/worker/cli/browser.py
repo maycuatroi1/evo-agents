@@ -13,8 +13,8 @@ import json
 import os
 
 from evo_agents.clikit import Arg, Group, Result, Text
-from evo_agents.hub import browser_login
-from evo_agents.hub.runs import MAX_BROWSERS, RUN_KINDS
+from evo_agents.hub.browser import login as browser_login
+from evo_agents.hub.runs.core import MAX_BROWSERS, RUN_KINDS
 from evo_agents.worker.browser import install, logins
 from evo_agents.worker.cli.base import AgentCommand, AgentRunContext, WorkerCommand, WorkerContext, failure
 from evo_agents.worker.home import WorkerStateError

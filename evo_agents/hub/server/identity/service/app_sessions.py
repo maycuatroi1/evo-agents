@@ -13,8 +13,8 @@ import time
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub.config import HubConfig
-from evo_agents.hub.server import audit, org_store
+from evo_agents.hub.config.core import HubConfig
+from evo_agents.hub.server import audit
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.credentials.models.sealing import Sealer, Unsealable, auth_app_aad
 from evo_agents.hub.server.identity.models.app_sessions import (
@@ -29,6 +29,7 @@ from evo_agents.hub.server.identity.models.app_sessions import (
 )
 from evo_agents.hub.server.identity.models.auth import SignedIn
 from evo_agents.hub.server.identity.repository import app_sessions as repository
+from evo_agents.hub.server.orgs.repository import chart as org_store
 from evo_agents.hub.server.security import APP, WEB, WWW_AUTHENTICATE, Principal, admin_login, issue_token
 
 log = logging.getLogger("evo_agents.hub.server.identity.routes.app_sessions")

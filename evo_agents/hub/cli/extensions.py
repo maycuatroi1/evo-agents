@@ -43,7 +43,7 @@ from evo_agents.clikit import NOTHING, Arg, Group, JsonOutput, Result, Table, Te
 from evo_agents.hub.api import route
 from evo_agents.hub.cli.base import HubCommand, HubContext
 from evo_agents.hub.client import Hub, HubError
-from evo_agents.hub.plugin_commands import (  # noqa: F401 (moved there; the callers take them from here)
+from evo_agents.hub.plugin.commands import (  # noqa: F401 (moved there; the callers take them from here)
     BUNDLED_FILE,
     BUNDLED_ONLY,
     CACHE_FILE,
@@ -63,8 +63,8 @@ TYPES = {"string": str, "integer": int, "number": float, "file": str}
 # The clients of the CLI's own a command names with ``client``: (module, function), the function taking the parsed
 # arguments and the plugin's id and giving (what --json prints, the line printed without it)
 CLIENTS = {
-    "browser_post": ("evo_agents.hub.browser_post_client", "post_command"),
-    "browser_login": ("evo_agents.hub.browser_post_client", "login_command"),
+    "browser_post": ("evo_agents.hub.browser.post.client", "post_command"),
+    "browser_login": ("evo_agents.hub.browser.post.client", "login_command"),
 }
 EXIT_UNCONFIRMED = 2
 

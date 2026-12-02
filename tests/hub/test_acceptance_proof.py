@@ -16,10 +16,12 @@ pytest.importorskip("fastapi", reason="needs the hub-server extra, evo-ak[hub-se
 pytest.importorskip("sqlalchemy", reason="needs the hub-server extra, evo-ak[hub-server]")
 
 from evo_agents.harness import load_schema, load_yaml
-from evo_agents.hub import judge, merge_gate, proofs, record_rule
-from evo_agents.hub.plans import step_key
-from evo_agents.hub.run_prompts import build_prompt, build_step_session_prompt
-from evo_agents.hub.runs import plan_repo
+from evo_agents.hub import proofs, record_rule
+from evo_agents.hub.curator import judge
+from evo_agents.hub.merge import gate as merge_gate
+from evo_agents.hub.plans.core import step_key
+from evo_agents.hub.runs.core import plan_repo
+from evo_agents.hub.runs.prompts import build_prompt, build_step_session_prompt
 from evo_agents.hub.server.runs.models import StepProof, StepReport
 from evo_agents.schema import errors, validate
 

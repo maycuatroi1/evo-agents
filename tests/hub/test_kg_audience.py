@@ -31,13 +31,13 @@ if not pg.DSN:
 from fastapi.testclient import TestClient
 from sqlalchemy import func, insert, literal, select
 
-from evo_agents.hub import tables
 from evo_agents.hub.access import ProjectRules
-from evo_agents.hub.config import HubConfig
+from evo_agents.hub.config.core import HubConfig
 from evo_agents.hub.server.app import create_app
 from evo_agents.hub.server.kg.service.audience import person_audience, reader_audience
 from evo_agents.hub.server.security import Principal, RunScope
-from evo_agents.kg import serve
+from evo_agents.hub.tables import core as tables
+from evo_agents.kg.serve import core as serve
 from evo_agents.schema.policy import Label
 from tests.hub.kg_fixture import AGENT, LEVELS
 from tests.hub.test_mcp import MCP_HEADERS, call

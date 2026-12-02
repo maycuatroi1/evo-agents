@@ -1,5 +1,5 @@
 """A release cycle after its tag: the hub follows the CI of the tag's workflow, fixes a red tag forward and stops with a
-triage thread and a decision (``evo_agents.hub.release_ci``, ``evo_agents.hub.server.releases.service.watch``,
+triage thread and a decision (``evo_agents.hub.releases.ci``, ``evo_agents.hub.server.releases.service.watch``,
 ``evo_agents.hub.server.releases.service.cycles``, ``evo_agents.hub.server.releases.service.answer``).
 
 The checks step 3 of the daily-release plan names. a3: release.yml of the tag passes with every job, publish included,
@@ -33,12 +33,17 @@ if not pg.DSN:
 from fastapi.testclient import TestClient
 from sqlalchemy import func, insert, select, update
 
-from evo_agents.hub import diff_signs, release_ci, release_runs, releases, runs, tables
+from evo_agents.hub import diff_signs
+from evo_agents.hub.releases import ci as release_ci
+from evo_agents.hub.releases import core as releases
+from evo_agents.hub.releases import runs as release_runs
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.app import create_app
 from evo_agents.hub.server.releases.service.check import release_pass
 from evo_agents.hub.server.releases.service.settle import settle_releases
 from evo_agents.hub.server.releases.service.watch import watch_releases
-from evo_agents.hub.server.run_state import move_run
+from evo_agents.hub.server.runs.service.state import move_run
+from evo_agents.hub.tables import core as tables
 from tests.hub.live import sql
 from tests.hub.test_credentials_api import MINE, OWNER, app_key, claimable, install  # noqa: F401 (app_key: a fixture)
 from tests.hub.test_credentials_api import hub_config as credentials_config

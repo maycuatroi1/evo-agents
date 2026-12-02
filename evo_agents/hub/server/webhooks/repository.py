@@ -1,4 +1,4 @@
-"""The SQL of outbound webhooks, in SQLAlchemy Core on ``evo_agents.hub.tables``: a project's webhooks with how many
+"""The SQL of outbound webhooks, in SQLAlchemy Core on ``evo_agents.hub.tables.core``: a project's webhooks with how many
 of their deliveries wait and failed, adding, changing and deleting one, its latest deliveries, and the outbox the job
 claims, settles and purges (``FOR UPDATE SKIP LOCKED``, so two passes at once never take the same delivery)."""
 
@@ -9,8 +9,8 @@ from datetime import timedelta
 from sqlalchemy import case, delete, func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
 from evo_agents.hub.server.webhooks.models import CLAIM_SECONDS, MAX_DELIVERIES_SHOWN, WebhookDelivery
+from evo_agents.hub.tables import core as tables
 
 
 def _listed(project_id: int):

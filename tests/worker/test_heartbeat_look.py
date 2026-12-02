@@ -1,4 +1,4 @@
-"""The look at the machine before a heartbeat (``daemon_heartbeat.Heartbeat._look``): a look that takes longer than
+"""The look at the machine before a heartbeat (``daemon.heartbeat.Heartbeat._look``): a look that takes longer than
 LOOK_WAIT goes on in the background and the heartbeat goes without it, so the leases of the runs held never wait for a
 runtime's --version that hangs or for threads busy with the runs' git."""
 
@@ -11,8 +11,9 @@ import pytest
 
 pytest.importorskip("aiohttp", reason="the daemon needs the worker extra, evo-ak[worker]")
 
-from evo_agents.worker import daemon_heartbeat, health, worker_lines  # noqa: E402
-from evo_agents.worker.daemon_heartbeat import Heartbeat  # noqa: E402
+from evo_agents.worker import health, worker_lines
+from evo_agents.worker.daemon import heartbeat as daemon_heartbeat
+from evo_agents.worker.daemon.heartbeat import Heartbeat  # noqa: E402
 
 
 class Machine:

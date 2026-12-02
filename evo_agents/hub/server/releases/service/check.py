@@ -1,5 +1,5 @@
 """The check of a project's release schedule, and the job ``hub.release_schedules`` that makes it once a local day
-(``evo_agents.hub.releases`` describes both).
+(``evo_agents.hub.releases.core`` describes both).
 
 ``check`` is one check of one schedule, for the job (trigger ``schedule``, the local day ``releases.due_day`` names) or
 for an admin's ``evo-agents hub release run`` (trigger ``manual``, the local day of now). It reads nothing of GitHub
@@ -40,8 +40,8 @@ from sqlalchemy import null
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import releases
-from evo_agents.hub.credentials import github_repo
+from evo_agents.hub.credentials.core import github_repo
+from evo_agents.hub.releases import core as releases
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.chats.service.runs import hub_reply
 from evo_agents.hub.server.forge.client.github_app import GitHubApp
@@ -60,8 +60,8 @@ from evo_agents.hub.server.releases.service.github import read_release
 from evo_agents.hub.server.releases.service.land import land_releases, owner_is_admin
 from evo_agents.hub.server.releases.service.settle import settle_releases
 from evo_agents.hub.server.releases.service.watch import red_tag, watch_releases
-from evo_agents.hub.server.run_state import move_run, notify_queued, write_event
 from evo_agents.hub.server.runs.service.dispatch import insert_run
+from evo_agents.hub.server.runs.service.state import move_run, notify_queued, write_event
 
 log = logging.getLogger(__name__)
 

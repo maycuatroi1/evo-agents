@@ -32,8 +32,9 @@ from dataclasses import dataclass
 
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import approval_heads, autonomy_levels, runs
-from evo_agents.hub.autonomy_levels import (
+from evo_agents.hub import approval_heads
+from evo_agents.hub.autonomy import levels as autonomy_levels
+from evo_agents.hub.autonomy.levels import (
     ACTING,
     ASK,
     ASK_ON_RISK_PATHS,
@@ -44,6 +45,7 @@ from evo_agents.hub.autonomy_levels import (
     Choice,
     refusal,
 )
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server import audit, principals
 from evo_agents.hub.server.autonomy.repository import gates as store
 from evo_agents.hub.server.autonomy.service import ledger as autonomy_ledger

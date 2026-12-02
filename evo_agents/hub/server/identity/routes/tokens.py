@@ -3,7 +3,7 @@
 The list shows live tokens (neither revoked nor expired) unless ``all`` is set, each with its kind, host, last use
 and expiry, and marks the one the request came with. Revoking takes effect on the next request made with that
 token, from any process, and adds an audit row. Another user's token is answered as unknown. Revoking the token of a
-run that runs as its owner (kind run, ``run_access``) also stops the run running as them. Revoking a worker's
+run that runs as its owner (kind run, ``runs.service.access``) also stops the run running as them. Revoking a worker's
 token revokes the worker too, in the same transaction and as POST /v1/workers/{id}/revoke does: its runs are
 released and the name is free again, with a worker.revoke audit row besides the token.revoke one.
 """

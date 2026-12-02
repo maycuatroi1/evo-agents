@@ -7,7 +7,7 @@ from __future__ import annotations
 from sqlalchemy import select, union, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
+from evo_agents.hub.tables import core as tables
 
 BRAINSTORM = "brainstorm"  # loop.model.KINDS: the Loop's work item whose task run brainstorms a goal
 DISPATCHED = "dispatched"  # loop.model: the event of the ledger that hands a work item its run

@@ -6,9 +6,9 @@ from __future__ import annotations
 from sqlalchemy import exists, func, insert, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
-from evo_agents.hub.credential_shares import USER
+from evo_agents.hub.credentials.shares import USER
 from evo_agents.hub.server.credentials.models.answers import KIND
+from evo_agents.hub.tables import core as tables
 
 
 async def run_owner(conn: AsyncConnection, run_id: int):

@@ -2,7 +2,7 @@
 a broker, whatever the procrastinate queues are busy with (``docs/hub.md``, section Event bus).
 
 The bus is on when EVO_HUB_BROKER_URL names a broker (``amqp://`` or ``amqps://``); without it nothing here opens a
-connection, and the hub delivers through the outbox and its jobs alone (``evo_agents.hub.plugin_events``,
+connection, and the hub delivers through the outbox and its jobs alone (``evo_agents.hub.plugin.events``,
 ``evo_agents.hub.server.notifications``). The outbox in Postgres stays what is true either way: a delivery's state, when
 it is due and its tries. The broker only carries the news that something is due.
 

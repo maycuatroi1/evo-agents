@@ -20,10 +20,11 @@ pytest.importorskip("sqlalchemy")
 
 from sqlalchemy import func, insert
 
-from evo_agents.hub import tables
 from evo_agents.hub.kg.build import build as kg_build
-from evo_agents.kg import entities, strategy
+from evo_agents.hub.tables import core as tables
 from evo_agents.kg import settings as kg_settings
+from evo_agents.kg import strategy
+from evo_agents.kg.entities import core as entities
 from tests.hub import pg
 from tests.hub.live import sql
 from tests.kg.test_extract_entities import setup

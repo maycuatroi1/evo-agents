@@ -16,8 +16,6 @@ from fastapi import HTTPException
 from pydantic import Field
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import system_context
-from evo_agents.hub.server import work_observe, work_status
 from evo_agents.hub.server.agents.repository import tasking as agent_tasking
 from evo_agents.hub.server.base.errors import Forbidden, NotFound
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
@@ -36,10 +34,13 @@ from evo_agents.hub.server.systems.models.traces import (
     TraceSpread,
     TraceSummary,
 )
+from evo_agents.hub.server.systems.models.work_status import WorkBrief
 from evo_agents.hub.server.systems.repository import stats as system_trace_stats
 from evo_agents.hub.server.systems.repository import views as rows_of
+from evo_agents.hub.server.systems.service import observe as work_observe
 from evo_agents.hub.server.systems.service import traces as system_traces
-from evo_agents.hub.server.work_status_models import WorkBrief
+from evo_agents.hub.server.systems.service import work_status
+from evo_agents.hub.system import context as system_context
 
 
 class TraceOut(TraceSummary):

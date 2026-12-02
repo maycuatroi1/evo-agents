@@ -39,7 +39,8 @@ from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from evo_agents.hub import chat_runs as rules
-from evo_agents.hub import chats, runs
+from evo_agents.hub import chats
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.agent_accounts.service.mask import mask_run, mask_values
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
@@ -110,7 +111,7 @@ async def held_run(
     conn: AsyncConnection, run_id: int, worker_id: int | None, token_id: int | None, kind: str
 ) -> AgentRun:
     """``agent_run`` of the run ``run_id`` that worker ``worker_id`` holds (None: the hub runtime's turn, which holds
-    a run of no worker, ``hub_runtime``), acting with token ``token_id`` of ``kind``; its row locked."""
+    a run of no worker, ``hub_runtime.core``), acting with token ``token_id`` of ``kind``; its row locked."""
     row = await store.held_row(conn, run_id)
     if row is None or row.worker_id != worker_id or row.state not in runs.HELD_STATES:
         raise HTTPException(404, NOT_HELD.format(id=run_id))
@@ -212,7 +213,7 @@ async def post_message(
 
 async def agent_message(conn: AsyncConnection, sealer, run: AgentRun, body: AgentMessageIn) -> tuple[ChatAccess, int]:
     """Post ``body`` as the agent of ``run``, masked, and audit it: (the chat, the message's id). The route of
-    ``post_message`` and the hub runtime's post tool (``hub_tools``) share it."""
+    ``post_message`` and the hub runtime's post tool (``hub_runtime.tools``) share it."""
     chat, root = await _chat_of(conn, run, body.chat_id)
     root = await _thread(conn, chat, root, body.reply_to)
     text = await mask_values(conn, sealer, run.profile.id, body.body)

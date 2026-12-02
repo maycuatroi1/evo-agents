@@ -18,6 +18,12 @@ names no repo, when none of that finds a file, or when it has no title. A step w
 capped Recall@5 and hit@5 score it fairly. At most MAX_QUESTIONS plan-step questions are asked, a sample fixed by the
 hash of each question's id, so a measure asks the same ones as the one before plus those new steps add.
 
+The stored holdout questions are read the same way (``drop_stale``): a question keeps only the answer files the graph
+holds, as a step keeps only those its commits changed in it. One left with none is not asked: it is skipped with the
+reason STALE_ANSWERS, counted in ``skipped_by`` and per type in ``skipped_by_type``, since a file the branch removed
+or renamed cannot be found and would score a miss that is no fault of the ranking. One that keeps some is scored on
+those.
+
 Each question goes to ``kg_search`` (METHODS) with the command's default limit, through a session that reads the graph
 as the charter's owner does through the agent sink AGENT_SINK when the project's policy declares it (else its hub
 sink); there is no grep baseline without a checkout. The score is the command's rows, over all the questions and per
@@ -32,11 +38,11 @@ import json
 import re
 from collections import Counter, defaultdict
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from evo_agents.hub.handoff import commits_of
 from evo_agents.hub.kg.eval.questions import Answers, PlanQuestions
-from evo_agents.kg.evaluate import (
+from evo_agents.kg.eval.core import (
     ALL_TYPES,
     DEFAULT_LIMIT,
     HOLDOUT,
@@ -72,7 +78,9 @@ SCORE_KEYS = (
 )
 # Why a done step with commits asks nothing, the keys of a score's skipped_by.
 NO_REPO, NOT_IN_GRAPH, NO_FILE, NO_TITLE = "no_repo", "not_in_graph", "no_file", "no_title"
-SKIP_REASONS = (NO_REPO, NOT_IN_GRAPH, NO_FILE, NO_TITLE)
+# Why a stored holdout question asks nothing: every file it names is absent from the graph.
+STALE_ANSWERS = "stale_answers"
+SKIP_REASONS = (NO_REPO, NOT_IN_GRAPH, NO_FILE, NO_TITLE, STALE_ANSWERS)
 # Where a plan-step question's answers came from, the keys of a score's answers_from.
 FROM_COMMITS, FROM_PULLS, FROM_EVIDENCE = "commits", "pull_requests", "evidence_paths"
 
@@ -83,11 +91,13 @@ PATH = re.compile(r"(?<![\w/.\-])(?:([A-Za-z0-9][\w.\-]*):)?((?:[\w.\-]+/)*[\w\-
 
 @dataclass(frozen=True)
 class Skipped:
-    """A done step with commits that asks nothing: ``step`` (plan#step), ``reason`` (SKIP_REASONS) and why."""
+    """A question that asks nothing: ``step`` (plan#step, or the id of a stored question), ``reason`` (SKIP_REASONS),
+    why, and its ``type``."""
 
     step: str
     reason: str
     why: str
+    type: str = PLAN_STEP_TYPE
 
     def __str__(self) -> str:
         return f"{self.step}: {self.why}"
@@ -243,6 +253,33 @@ def holdout_questions(question_set: QuestionSet | None, project: str) -> list[Qu
     return [q for q in question_set.part(HOLDOUT) if q.project in (None, project)]
 
 
+def drop_stale(questions: list[Question], commits: GraphCommits, project: str) -> tuple[list[Question], list[Skipped]]:
+    """``questions`` (stored ones) with only the answer files the graph holds: a file of ``(repo, path)`` is read in its
+    repo, else the question's, else ``project``'s. A question left with no answer (no file, no node) is skipped as
+    STALE_ANSWERS; one that keeps some is asked on those. A question with no file is kept as it is."""
+    kept: list[Question] = []
+    skipped: list[Skipped] = []
+    for q in questions:
+        if not q.files:
+            kept.append(q)
+            continue
+        home = q.repo or project
+        by_repo: dict[str, list[str]] = defaultdict(list)
+        for repo, path in q.files:
+            by_repo[repo or home].append(path)
+        held = {(repo, p) for repo, paths in by_repo.items() for p in commits.files(repo, paths)}
+        files = tuple(f for f in q.files if (f[0] or home, f[1]) in held)
+        if len(files) == len(q.files):
+            kept.append(q)
+        elif files or q.nodes:
+            lines = tuple(x for x in q.lines if (x[0] or home, x[1]) in held)
+            kept.append(replace(q, files=files, lines=lines))
+        else:
+            gone = ", ".join(path for _, path in q.files[:3])
+            skipped.append(Skipped(q.id, STALE_ANSWERS, f"no answer file is in the graph: {gone}", q.type))
+    return kept, skipped
+
+
 def questions_digest(questions: list[Question]) -> str:
     """A digest of what ``questions`` ask and answer: the same set asked of the same graph scores the same."""
     data = [[q.id, q.text, q.type, q.repo, [list(a) for a in q.files], list(q.nodes)] for q in questions]
@@ -262,9 +299,9 @@ def score(
     holdout: Iterable[str] = (),
     series: bool = False,
 ) -> dict:
-    """The score of ``questions`` asked through ``session`` (a ``evo_agents.kg.serve.Session``): {types, questions,
-    plan_steps, available (plan-step questions before the cut), skipped, skipped_by {reason: n}, dropped (the share of
-    the plan steps with commits that ask nothing), reasons, answers_from, limit, sink, set, methods: {method: {n,
+    """The score of ``questions`` asked through ``session`` (a ``evo_agents.kg.serve.core.Session``): {types, questions,
+    plan_steps, available (plan-step questions before the cut), skipped, skipped_by {reason: n}, skipped_by_type
+    {type: {reason: n}}, dropped (the share of the plan steps with commits that ask nothing), reasons, answers_from, limit, sink, set, methods: {method: {n,
     hit@5, recall@1, recall@5, capped_recall@5, mrr, empty, errors, correct_per_1k_tokens, mean_tokens,
     tokens_per_hit, tokens_per_file, p95_ms}}, by_type: {type: {method: the same}}, holdout: {method: the same} over
     the questions whose ids ``holdout`` names (the holdout part of the set), None when it names none, digest; with
@@ -291,7 +328,8 @@ def score(
                 row = summarize(picked, ALL_TYPES, method)
                 held[method] = {key: row.get(key) for key in SCORE_KEYS}
     steps = sum(q.type == PLAN_STEP_TYPE for q in questions) if plan_steps is None else plan_steps
-    considered = available + len(skipped)
+    steps_skipped = [s for s in skipped if s.type == PLAN_STEP_TYPE]
+    considered = available + len(steps_skipped)
     return {
         "types": sorted({q.type for q in questions}),
         "questions": len(questions),
@@ -299,7 +337,11 @@ def score(
         "available": available,
         "skipped": len(skipped),
         "skipped_by": dict(sorted(Counter(s.reason for s in skipped).items())),
-        "dropped": round(len(skipped) / considered, 4) if considered else 0.0,
+        "dropped": round(len(steps_skipped) / considered, 4) if considered else 0.0,
+        "skipped_by_type": {
+            t: dict(sorted(Counter(s.reason for s in skipped if s.type == t).items()))
+            for t in sorted({s.type for s in skipped})
+        },
         "reasons": [str(s) for s in skipped[:MAX_SKIPPED]],
         "answers_from": dict(sorted((sources or Counter()).items())),
         "limit": DEFAULT_LIMIT,

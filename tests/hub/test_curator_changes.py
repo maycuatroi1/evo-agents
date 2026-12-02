@@ -30,11 +30,13 @@ import psycopg
 from fastapi.testclient import TestClient
 from sqlalchemy import delete, func, select, update
 
-from evo_agents.hub import judge, runs, tables
 from evo_agents.hub.cli.curator import CHANGE_KEYS
+from evo_agents.hub.curator import judge
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.app import create_app
 from evo_agents.hub.server.changes.models.views import JudgeInputs
 from evo_agents.hub.server.changes.service.job import advance
+from evo_agents.hub.tables import core as tables
 from evo_agents.hub.worker import queue
 from tests.hub.contract_keys import assert_json_keys
 from tests.hub.live import sql
@@ -356,7 +358,7 @@ def test_curator_plan_a_prose_verify_stored_before_the_check_is_mended_by_a_writ
     prose = f"{VERIFY}; and a unit test with a fake hub that checks it"
     with monkeypatch.context() as before:  # the hub of 2026-11-07 took `and` for a program
         before.setattr("evo_agents.hub.server.proposals.service.record.shell_problem", lambda command: None)
-        before.setattr("evo_agents.hub.plans.shell_problem", lambda command: None)
+        before.setattr("evo_agents.hub.plans.core.shell_problem", lambda command: None)
         accepted(world, plan={**DRAFT, "steps": [{**DRAFT["steps"][0], "verify": prose}]})
     owner = world.headers["owner"]
     url = f"/v1/projects/{PROJECT}/plans/{PLAN_ID}"
@@ -921,8 +923,8 @@ def queue_now(world, which: str):
     from evo_agents.hub.server.changes.service import shift as change_shift
     from evo_agents.hub.server.collect import Gate
     from evo_agents.hub.server.curator.repository.shift import due_schedules
+    from evo_agents.hub.server.curator.service.night_duty import on_duty
     from evo_agents.hub.server.curator.service.shift import writer_access
-    from evo_agents.hub.server.night_duty import on_duty
 
     async def go():
         async with world.app.state.engine.begin() as conn:
@@ -1108,7 +1110,7 @@ def test_judge_the_mcp_tools_of_a_judge_run_are_the_code_graphs_alone(world):
     listing = {"jsonrpc": "2.0", "id": 8, "method": "tools/list"}
     listed = world.client.post("/mcp", json=listing, headers={**token, **MCP_HEADERS, "X-Evo-Run": str(spec["id"])})
     assert listed.status_code == 200, listed.text
-    from evo_agents.hub.mcp_tools import JUDGE_TOOLS, TOOLS
+    from evo_agents.hub.mcp.tools import JUDGE_TOOLS, TOOLS
 
     names = [t["name"] for t in listed.json()["result"]["tools"]]  # what it may call, in the hub's order
     assert names == [t["name"] for t in TOOLS if t["name"] in JUDGE_TOOLS] and "hub_projects" in names

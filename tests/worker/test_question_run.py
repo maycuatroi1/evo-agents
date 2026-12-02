@@ -16,7 +16,7 @@ pytest.importorskip("aiohttp", reason="the daemon needs the worker extra, evo-ak
 from evo_agents.hub import author, question_runs
 from evo_agents.worker import gitops
 from evo_agents.worker.run import KINDS, QuestionRun
-from evo_agents.worker.run_kinds import kind_refusal
+from evo_agents.worker.runner.traits import kind_refusal
 from evo_agents.worker.runtimes import hub_tools
 from tests.worker.test_plan_runs import (
     WAIT,

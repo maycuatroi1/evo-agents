@@ -1,4 +1,4 @@
-"""The private keys a run leaves under ``~/.ssh`` (``evo_agents.worker.run_keys``, docs/workers.md "Keys a run
+"""The private keys a run leaves under ``~/.ssh`` (``evo_agents.worker.runner.keys``, docs/workers.md "Keys a run
 leaves"): the run's note of ``~/.ssh`` at its start, the move of the keys that came after into
 ``~/.evo/keys-of-runs/run-<id>`` (mode 0700) with the keys that were there untouched, the doctor's ``ssh-key-of-run``
 finding that names the run, and the daemon's doctor report sent again when a run ends or the keys of ``~/.ssh``
@@ -16,8 +16,9 @@ from pathlib import Path
 
 import pytest
 
-from evo_agents.worker import doctor, run_keys
-from evo_agents.worker.doctor import MEDIUM, Machine, Report
+from evo_agents.worker.doctor import core as doctor
+from evo_agents.worker.doctor.core import MEDIUM, Machine, Report
+from evo_agents.worker.runner import keys as run_keys
 
 # The armour of a private key, split so that no secret scanner takes this file for one; the body is no key.
 ARMOUR = "OPENSSH " + "PRIVATE KEY"
@@ -156,7 +157,7 @@ def a_report() -> Report:
 
 def test_the_report_goes_again_once_when_runs_end_close_together():
     pytest.importorskip("aiohttp", reason="the daemon needs the worker extra, evo-ak[worker]")
-    from evo_agents.worker import doctor_report
+    from evo_agents.worker.doctor import report as doctor_report
 
     hub = FakeHub()
 
@@ -178,7 +179,7 @@ def test_the_report_goes_again_once_when_runs_end_close_together():
 
 def test_the_report_goes_again_when_the_keys_of_ssh_change(home):
     pytest.importorskip("aiohttp", reason="the daemon needs the worker extra, evo-ak[worker]")
-    from evo_agents.worker import doctor_report
+    from evo_agents.worker.doctor import report as doctor_report
 
     hub = FakeHub()
     env = {"HOME": str(home)}
@@ -207,7 +208,7 @@ def test_the_report_goes_again_when_the_keys_of_ssh_change(home):
 
 def test_the_hubs_doctor_now_makes_the_report_due():
     pytest.importorskip("aiohttp", reason="the daemon needs the worker extra, evo-ak[worker]")
-    from evo_agents.worker.daemon_state import WorkerState
+    from evo_agents.worker.daemon.state import WorkerState
 
     class Quiet:
         def __getattr__(self, name):

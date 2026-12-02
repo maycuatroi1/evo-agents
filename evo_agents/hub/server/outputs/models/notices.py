@@ -7,9 +7,10 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-from evo_agents.hub import curator, runs
+from evo_agents.hub.curator import core as curator
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.push.models import KINDS
-from evo_agents.hub.tables_push import TIERS
+from evo_agents.hub.tables.areas.push import TIERS
 
 
 class NoticeSetting(BaseModel):

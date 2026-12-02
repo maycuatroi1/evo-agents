@@ -35,7 +35,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub import signals
 from evo_agents.hub.kg.build.queue import queue_if_configured
-from evo_agents.hub.plugin_calls import CoreContext
+from evo_agents.hub.plugin.calls import CoreContext
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.canvas.models import rules
 from evo_agents.hub.server.canvas.models.content import LINKS, CanvasError, code, number_of
@@ -55,7 +55,7 @@ from evo_agents.hub.server.canvas.service.acting import (
 )
 from evo_agents.hub.server.canvas.service.commands import undo_command, undone_text
 from evo_agents.hub.server.signals.service import readable
-from evo_agents.hub.tables_canvas import CELLS
+from evo_agents.hub.tables.areas.canvas import CELLS
 
 SHOWN_REVS = 10  # of a claim, the latest
 SHOWN_PROPOSALS = 50

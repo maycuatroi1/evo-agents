@@ -7,7 +7,7 @@ authenticate each other with ``config.plugin_host_token``, the shared secret, co
 the api runs no backend and ``PluginHostClient.call`` fails at once with ``PluginHostUnavailable``, which the extension
 points turn into a 503.
 
-- ``PluginHostClient.call`` (``evo_agents.hub.plugin_calls``, where the job worker reaches it too) proxies one
+- ``PluginHostClient.call`` (``evo_agents.hub.plugin.calls``, where the job worker reaches it too) proxies one
   plugin/1 method to a backend and returns its result, or raises within ``timeout``: ``PluginHostUnavailable`` when
   the host or the backend is down, ``PluginCallError`` for the backend's error. The timeout is the api's own, so a
   hung backend never holds an api request open past it.

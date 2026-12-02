@@ -11,7 +11,7 @@ audience, since most name none and the reads of memories run on every pull and p
 
 A write only keeps or raises an audience (``raised``): what the memory held, what the writer says it read (a Claude
 Code session's record, sent by ``evo-agents hub mcp`` and by ``hub memory push``), and for the agent of a run what the
-hub noted it was shown (``run_audience``). Lowering one is PUT /v1/memories/{id}/audience, an admin's of the memory's
+hub noted it was shown (``runs.repository.audience``). Lowering one is PUT /v1/memories/{id}/audience, an admin's of the memory's
 project alone (``core.lower_audience``).
 """
 
@@ -21,8 +21,8 @@ from collections.abc import Iterable
 
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub.server import run_audience
 from evo_agents.hub.server.kg.service.audience import reader_audience
+from evo_agents.hub.server.runs.repository import audience as run_audience
 from evo_agents.hub.server.security import Principal
 from evo_agents.schema.policy import TOP_AUDIENCE, audience_below, audience_of
 
@@ -63,7 +63,7 @@ class Reader:
 
     async def gave(self, labels: Iterable) -> None:
         """For the agent of a run, note the audiences of the memories it is given, labelled ``labels``, as what it
-        was shown (``run_audience``)."""
+        was shown (``runs.repository.audience``)."""
         if self.user.scope is not None:
             shown = frozenset().union(*(label_audience(label) for label in labels))
             await run_audience.note(self.conn, self.user.scope.run_id, shown)

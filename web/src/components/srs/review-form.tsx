@@ -21,7 +21,7 @@ import { ReviewRunRef } from "./findings-card";
 import type { ApproveLock } from "./findings-model";
 import { signInAgainOn401, useDocumentRefresh } from "./hooks";
 
-const MAX_REVIEW_CHARS = 10_000; // evo_agents.hub.tables_srs.MAX_REVIEW_CHARS
+const MAX_REVIEW_CHARS = 10_000; // evo_agents.hub.tables.areas.srs.MAX_REVIEW_CHARS
 type Decision = SrsReviewIn["decision"];
 const DECISIONS: Decision[] = ["approve", "request_changes"];
 

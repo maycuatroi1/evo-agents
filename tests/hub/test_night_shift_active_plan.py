@@ -14,8 +14,8 @@ if not pg.DSN:
 
 from sqlalchemy import func, select, text
 
-from evo_agents.hub import tables
 from evo_agents.hub.server.runs.service.dispatch import ActivePlanRun, insert_run
+from evo_agents.hub.tables import core as tables
 from tests.hub.live import sql
 from tests.hub.test_curator import NIGHT, SESSION, charter_body, fire, night, written  # noqa: F401 (a fixture)
 from tests.hub.test_decisions import asked, park

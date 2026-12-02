@@ -27,16 +27,16 @@ signal of the day leaves the window. Batches of one project go one at a time und
 two of them cannot both pass the count.
 
 A batch that stored any signal defers hub.value_check for its project in the batch's transaction, when a plugin the
-project enables checks values (the core plugin canvas's job value_check; ``evo_agents.hub.plugin_jobs``): the job
+project enables checks values (the core plugin canvas's job value_check; ``evo_agents.hub.plugin.jobs``): the job
 exists only if the batch commits, and the batches that come while one waits join it. It also emits the event
 ``signal.posted`` in that transaction (``posted``): the batch's id, each key with how many signals it stored and when
 the first and the last were measured, and who sent it (the ingest key's name, or the member's login and the run);
 never a value or a text. Plugins granted ``signals:read`` get it, and the hub's events (``hub_events``) keep it.
 
 ``prune_signals`` (the job hub.prune_signals, daily) deletes the signals measured more than EVO_HUB_SIGNAL_DAYS days
-ago, 400 by default (``evo_agents.hub.config``), key by key along the index of each key's signals.
+ago, 400 by default (``evo_agents.hub.config.core``), key by key along the index of each key's signals.
 
-SQLAlchemy Core on ``evo_agents.hub.tables``; nothing here imports ``evo_agents.hub.server``.
+SQLAlchemy Core on ``evo_agents.hub.tables.core``; nothing here imports ``evo_agents.hub.server``.
 """
 
 from __future__ import annotations
@@ -55,9 +55,12 @@ from sqlalchemy import BigInteger, case, delete, func, literal, or_, select, tup
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import hub_events, plugin_events, plugin_jobs, tables
+from evo_agents.hub import hub_events
 from evo_agents.hub.access import ProjectRules, Refused
-from evo_agents.hub.tables_signals import MAX_TEXT_BYTES
+from evo_agents.hub.plugin import events as plugin_events
+from evo_agents.hub.plugin import jobs as plugin_jobs
+from evo_agents.hub.tables import core as tables
+from evo_agents.hub.tables.areas.signals import MAX_TEXT_BYTES
 
 log = logging.getLogger(__name__)
 
@@ -94,7 +97,7 @@ class Pusher:
 
     project_id: int
     rules: ProjectRules
-    via: str  # ingest, member or run (tables_signals.VIAS)
+    via: str  # ingest, member or run (tables.areas.signals.VIAS)
     ingest_key_id: int | None = None
     ingest_key: str | None = None  # its name
     max_level: str | None = None  # an ingest key's; None for a member, whom the hub sink alone bounds

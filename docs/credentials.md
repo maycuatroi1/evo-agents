@@ -11,10 +11,10 @@ long as it runs. The daemon keeps leases in memory, hands them to git and the ag
 ends; the hub revokes what it can. A machine set up this way keeps only its worker token, which works on
 `/v1/worker/*` alone.
 
-`evo_agents/hub/credentials.py` holds the model both ends share; `evo_agents/hub/server/credentials/models/sealing.py` seals values,
+`evo_agents/hub/credentials/core.py` holds the model both ends share; `evo_agents/hub/server/credentials/models/sealing.py` seals values,
 `evo_agents/hub/server/credentials/routes/secrets.py` holds the owner's routes, `evo_agents/hub/server/forge/client/github_app.py` the GitHub App
-client, `evo_agents/hub/server/credentials/routes/leases.py` the worker's lease route, `evo_agents/worker/credentials.py` the
-daemon's side, and `evo_agents/worker/credential_commands.py` the commands a run calls on the daemon's socket (git's
+client, `evo_agents/hub/server/credentials/routes/leases.py` the worker's lease route, `evo_agents/worker/credentials/core.py` the
+daemon's side, and `evo_agents/worker/credentials/commands.py` the commands a run calls on the daemon's socket (git's
 helper, `evo-agents worker env`).
 
 ## Threat model
@@ -635,7 +635,7 @@ pbpaste | evo-agents hub secret set claude-b --kind env --env-var CLAUDE_CODE_OA
 ### Adding and renewing an OAuth account
 
 `evo-agents hub account oauth-login NAME [--project P ...] [--worker W ... | --pool NAME ...] [--no-browser] [--paste] [--json]` signs a
-Claude account in with Claude's own OAuth flow (authorization code with PKCE, `evo_agents/hub/claude_oauth.py`), as
+Claude account in with Claude's own OAuth flow (authorization code with PKCE, `evo_agents/hub/claude/oauth.py`), as
 Claude Code and CLIProxyAPIPlus's `--claude-login` do, on the member's machine. The command prints the address on
 claude.ai and opens it; once the member approves, the browser goes back to `http://localhost:54545/callback`, which the
 command answers. Without a terminal, with `--paste`, or when the port is taken, the member gives the code claude.ai
@@ -666,7 +666,7 @@ credential file, the daemon's `ANTHROPIC_API_KEY` dropped). A token with more th
 with no call out. The secret's row is locked during a refresh, so runs of one account that lease together refresh once:
 the others wait, read the set the first stored and find it good. A refresh that fails (the refresh token revoked, the
 endpoint down) changes nothing and logs the reason without a token; a token that has not ended is still leased, one that
-has ended is not. The endpoint and client id are in `evo_agents/hub/claude_oauth.py` (`EVO_CLAUDE_OAUTH_TOKEN_URL`
+has ended is not. The endpoint and client id are in `evo_agents/hub/claude/oauth.py` (`EVO_CLAUDE_OAUTH_TOKEN_URL`
 names another endpoint, for a test).
 
 #### needs-relogin
@@ -765,7 +765,7 @@ A **provider account** is an API key of a model provider with the endpoint it ca
 the key, plus a row of `provider_accounts`: `provider`, the id of an entry of the model catalog; `base_url`, an https
 root; `api_format` (`openai`, `anthropic`, `openai-responses` or `gemini`); and `models`, the names a run may ask for.
 The catalog (`GET /v1/model-catalog`, `evo-agents hub model-catalog`) is generated from OmniRoute's provider registry at
-the version the gateway image pins (`evo_agents/hub/model_catalog.py`, `GATEWAY_VERSION`). It lists each chat provider
+the version the gateway image pins (`evo_agents/hub/model/catalog.py`, `GATEWAY_VERSION`). It lists each chat provider
 an API key reaches, plus `custom-openai` and `custom-anthropic` for an endpoint the member names, and `claude`, whose
 accounts keep the sign-in of the section above.
 
@@ -881,7 +881,7 @@ The hub sorts each credential into a class: `subscription` for an account of pro
 pasted or came from OAuth; `api_key` for an Anthropic or OpenAI API key; `git`; and `env` for the rest. A subscription
 token is shared only with the owner's acknowledgement of this warning (`terms_ack` in the API, `--ack-terms` on the
 command line), which the web, the command line and the audit show word for word
-(`evo_agents.hub.credential_shares.TERMS_WARNING`):
+(`evo_agents.hub.credentials.shares.TERMS_WARNING`):
 
 > This is a personal Claude subscription token. Anthropic's Consumer Terms (section 2) do not allow you to let anyone
 > else use your account. Anthropic may limit, suspend or close the account without notice. Every request a run makes
@@ -902,7 +902,7 @@ leased its dispatcher's own secrets, so a secret shared with the dispatcher goes
 another member (a chat run that goes on as the member who answered its decision). The shared secret must not be the
 dispatcher's own, and must still be bound to the project,
 unless the share is for one run: the value an admin gave for that run, bound nowhere. A run of the Curator and a
-release run never take one (`evo_agents/hub/server/share_leases.py`).
+release run never take one (`evo_agents/hub/server/credentials/service/share_leases.py`).
 
 The principal's own secrets come first: a shared account is taken only when none of their own for the variable is
 ready (`run_accounts.how` is `shared`), except under a share for this run alone, whose secret comes first for its
@@ -972,7 +972,7 @@ Credentials card.
    revoked, revokes each GitHub token (`DELETE /installation/token`), drops its sealed value, audits
    `credential.revoke` and answers `{revoked}`, how many leases were still out.
 4. **Revoked anyway.** The hub does the same itself, as its own audited action, when a run leaves the held states (it
-   ends, waits in review, or is parked; `run_state.move_run`), when the reaper ends a run whose worker stopped
+   ends, waits in review, or is parked; `runs.service.state.move_run`), when the reaper ends a run whose worker stopped
    extending its lease, when the owner revokes the worker or its token, which takes every lease of the worker still
    out, and when an admin deletes a member's grant on a project or lowers it to reader, which takes every lease still
    out of the runs that member dispatched in the project (the audit row says `by=grant-deleted` or
@@ -982,7 +982,7 @@ Credentials card.
 
 ## How the daemon hands leases over
 
-- **Memory only.** Leases live in the daemon's memory (`evo_agents/worker/credentials.py`), never in a file, a log
+- **Memory only.** Leases live in the daemon's memory (`evo_agents/worker/credentials/core.py`), never in a file, a log
   line or an event: worker.log masks every lease value, and so does the filter each event of the run goes through
   before the spool. The daemon counts which of its runs hold each value: a run that gives its leases back drops its
   values from both, those it took again and replaced included, and a value another run still holds stays masked. So
@@ -1088,7 +1088,7 @@ on the run's project and the worker is not revoked: the run ending, being parked
 owner's `--revoke`, `hub token revoke` of that token, the lost grant or the revoked worker end it at once, and every
 later call gets 401. A run that resumes gets a new token at its first ask.
 
-**What it never reaches.** Each path of these groups answers 403 with the reason (`run_access_rules.py`), whatever
+**What it never reaches.** Each path of these groups answers 403 with the reason (`runs/service/access_rules.py`), whatever
 the method, and a route added later under one of their prefixes is refused with the group:
 
 - secrets and everything that holds a credential's value: `/v1/secrets`, `/v1/shares`, the accounts and provider
@@ -1154,7 +1154,7 @@ of a run on `/mcp` (`Principal.acts_for_run`): it writes no goal, opportunity or
 or returns no SRS version, decides no item of a canvas baseline, claims no post of a marketing channel's browser
 session, whose answer carries the session's cookies (`session_run` of the core plugin API), reads no probe's verify,
 uses no invite's right to register a project, and the K8 and K12 classes of its run's autonomy hold its writes
-(`autonomy.service.guards`). And no run starts while a request of its token is answered (`run_access_rules.ACTING_RUN`), whatever
+(`autonomy.service.guards`). And no run starts while a request of its token is answered (`runs.service.access_rules.ACTING_RUN`), whatever
 route it took, unless the owner's run reach holds `runs`: a message it posts in a chat stays, and its mention of an agent is refused in the thread, with no run
 and nothing in a run's inbox; a core plugin's task is not handed. The rerun the agent of a triage thread makes never
 runs as the owner, whatever the failed run did. A stream of a run's log or of a chat the token opened looks at each
@@ -1170,7 +1170,7 @@ value.
 **How the daemon hands it over.** The daemon puts the token into the agent's environment as `EVO_HUB_TOKEN` and the
 hub's URL as `EVO_HUB_URL`: the URL the daemon itself reaches the hub at, the one the token was made through, else the
 lease's own; `https`, or `http` to a loopback address, as for any hub URL (`run_access_env` in
-`evo_agents/worker/credentials.py`). The value is masked in worker.log and in the run's events like every lease value,
+`evo_agents/worker/credentials/core.py`). The value is masked in worker.log and in the run's events like every lease value,
 and an interactive pane gets both variables from `eval "$(evo-agents worker env --run N)"`, never in its script. That
 lease is the one way the two variables get there: an `env` secret may not name a variable starting with `EVO_`
 (`env_name_refusal`), the daemon drops the ones its own environment holds from every run's agent, and a run of the
@@ -1234,7 +1234,7 @@ evo-agents worker ask --category credential --question "The deploy needs its key
 ```
 
 The request goes with the decision as `credential_request` (`{env_var, secret_name, hub_account}`,
-`evo_agents/hub/credential_requests.py`), and `--secret-name` defaults to the variable in lower case with `-` for `_`.
+`evo_agents/hub/credentials/requests.py`), and `--secret-name` defaults to the variable in lower case with `-` for `_`.
 The hub refuses a variable no secret may set (`EVO_`, `GIT_`, `LD_`, `DYLD_`, `PYTHON...`, `PATH`, `HOME` and the
 others of `env_name_refusal`), and gives the decision its own options, never the agent's: `value` (paste the value),
 `as_me` (let the run use my hub account), `both`, and `refuse`, as the request asks. It is asked of the run's owner
@@ -1354,7 +1354,7 @@ Only the worker's owner, signed in on the web, flips it.
 
 ## Checking a worker machine
 
-`evo-agents worker doctor [--json]` (`evo_agents/worker/doctor.py`) reads the machine, changes nothing, and lists
+`evo-agents worker doctor [--json]` (`evo_agents/worker/doctor/core.py`) reads the machine, changes nothing, and lists
 what it still holds or allows that a worker should not. Each finding has a `code`, a `severity` (`high`, `medium` or
 `low`), the `subject` it is about (an account, a path, a host, a runtime), a `detail` and a `fix`. The command exits 0
 when no finding is high and 2 when one is. A check that cannot run, its tool missing from PATH for one, is listed

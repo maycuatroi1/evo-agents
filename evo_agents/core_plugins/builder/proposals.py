@@ -12,7 +12,7 @@ A proposal is a change of one setting the hub versions, as the hub's own routes 
   An admin of the project decides it.
 - ``agent``: the name, description, instructions and agent packs of an agent profile of the project
   (``target.agent``), not the default one. An admin of the project decides it.
-- ``policy``: the project's autonomy policy (``evo_agents.hub.autonomy``), its keys named by their dotted path
+- ``policy``: the project's autonomy policy (``evo_agents.hub.autonomy.core``), its keys named by their dotted path
   (``merge.hold_until``, ``repos.<repo>.mode``); its version is the policy's revision. An admin of the project
   decides it, and the hub writes the next revision as the policy's route does (``autonomy_policies.write``).
 - ``problem``: a problem of the project (``evo_agents.hub.problems``), new or one that exists (``target.problem``,
@@ -35,7 +35,7 @@ A proposal is a change of one setting the hub versions, as the hub's own routes 
   status, close_reason); its version is the goal's revision, 0 for a new one, whose code the hub picks when it is
   proposed and keeps in the target. An admin of the project decides it, and the hub writes the next revision as the
   goal's route does (``goals.write``); rolling back a new goal closes it (dropped).
-- ``system``: an agent system of the project (``evo_agents.hub.system_spec``, plan multi-agent-systems, criterion
+- ``system``: an agent system of the project (``evo_agents.hub.system.spec``, plan multi-agent-systems, criterion
   a11), new or one that exists (``target.system``, its slug): the spec it would have, whole, and the agent profiles
   and named graphs it needs that the project lacks; its version is the system's revision, 0 for a new one. An admin
   of the project decides it; approving makes the profiles and graphs, then writes the spec as the next revision.
@@ -102,14 +102,16 @@ from evo_agents.core_plugins.builder.kinds import (
     Target,
     Writing,
 )
-from evo_agents.hub import chats, goals, system_spec, tables
+from evo_agents.hub import chats, goals
 from evo_agents.hub import problems as problem_model
 from evo_agents.hub.access import has_role
 from evo_agents.hub.self_managed import SelfManaged, state_of
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.security import Principal, admin_login
-from evo_agents.hub.tables_settings import PROPOSAL_KINDS, PROPOSAL_STATES
+from evo_agents.hub.system import spec as system_spec
+from evo_agents.hub.tables import core as tables
+from evo_agents.hub.tables.areas.settings import PROPOSAL_KINDS, PROPOSAL_STATES
 
 log = logging.getLogger(__name__)
 
@@ -135,7 +137,7 @@ TARGET_KEYS = {  # kind -> (the keys its target needs, those it may have)
 }
 MAX_ERROR_CHARS = 2000
 MAX_SHOWN_BYTES = 3000  # of the values a proposal sets, in its message in the thread
-NOTICE = "builder_proposal"  # evo_agents.hub.runs.NOTICE_KINDS
+NOTICE = "builder_proposal"  # evo_agents.hub.runs.core.NOTICE_KINDS
 AUDIT_PROPOSE = "builder.propose"  # the agent of a run proposed a change, for the run's dispatcher
 AUDIT_DECIDE = "builder.decide"  # an admin approved, rejected or rolled back a proposal
 

@@ -1,14 +1,14 @@
 """Outages of a Git remote: one host that no worker reaches holds the runs of its repos, and tells their owner once.
 
 A run whose git fetch, clone, ls-remote or push could not reach its remote fails with cause ``remote_unavailable``
-(``evo_agents.hub.remote_failures``; the hub reads the cause from the error line of an older daemon, which said
+(``evo_agents.hub.runs.remote_failures``; the hub reads the cause from the error line of an older daemon, which said
 ``checkout`` or ``credentials``). The hub opens an outage of the remote's host (``remote_outages``, one open a host at
 most) at once for a TLS error, which no retry fixes, and for any other kind once runs on two machines failed to reach
 the host within ``runs.REMOTE_PAIR_SECONDS``. The owner of the project of the run that opened it gets one notice
 ``run_failed`` (``notified_at``), however many runs it holds.
 
 The run does not fail: it ends ``lost``, as a run whose worker went away does, and its next attempt is queued
-(``run_retry.next_attempt``), up to ``runs.REMOTE_ATTEMPTS`` attempts; no triage thread opens and nothing else is sent.
+(``runs.repository.retry.next_attempt``), up to ``runs.REMOTE_ATTEMPTS`` attempts; no triage thread opens and nothing else is sent.
 While the outage is open no worker claims a queued run of a repo on its host (``held``, the claim condition
 ``remote_outage``), and the queue says why (``held_reasons``).
 
@@ -27,9 +27,12 @@ from sqlalchemy import exists, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import machines, redact, remote_failures, runs, tables
-from evo_agents.hub.server.run_retry import next_attempt
-from evo_agents.hub.server.run_state import move_run, notify_queued, write_event
+from evo_agents.hub import machines, redact
+from evo_agents.hub.runs import core as runs
+from evo_agents.hub.runs import remote_failures
+from evo_agents.hub.server.runs.repository.retry import next_attempt
+from evo_agents.hub.server.runs.service.state import move_run, notify_queued, write_event
+from evo_agents.hub.tables import core as tables
 
 log = logging.getLogger(__name__)
 

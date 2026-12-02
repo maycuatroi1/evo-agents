@@ -25,8 +25,10 @@ if not pg.DSN:
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 
-from evo_agents.hub import blobs, outputs, tables
+from evo_agents.hub import outputs
+from evo_agents.hub.blobs import core as blobs
 from evo_agents.hub.server.app import create_app
+from evo_agents.hub.tables import core as tables
 from evo_agents.hub.worker import queue
 from tests.hub import live
 from tests.hub.live import bearer, sql
@@ -404,7 +406,7 @@ def test_the_dispatcher_or_an_admin_deletes_an_output_with_audit_and_its_bytes_g
 def test_output_gc_keeps_a_blob_an_output_names_whatever_else_dropped_it(client, hub, hub_db, s3):
     worker, run_id, prefix = running(client, hub)
     sent(client, prefix, worker["headers"], [(PNG, item(PNG, "shot.png", "image/png"))])
-    from evo_agents.hub import blob_gc
+    from evo_agents.hub.blobs import gc as blob_gc
 
     async def forgotten():
         async with client.app.state.engine.begin() as conn:

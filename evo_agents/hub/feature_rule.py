@@ -1,6 +1,6 @@
 """Whether a feature of the hub is on in a project (``evo_agents.hub.features.enabled``), as SQL: for the queries of the
 hub's api and its job worker that leave out the projects a feature is off for (the Curator's night shift, the
-plugins' extension points that canvas, srs and tasks run on: ``evo_agents.hub.plugin_calls.enablements``).
+plugins' extension points that canvas, srs and tasks run on: ``evo_agents.hub.plugin.calls.enablements``).
 
 Outside ``evo_agents.hub.server``, so the job worker uses it too.
 """
@@ -12,9 +12,10 @@ from datetime import datetime
 from sqlalchemy import false, func, null, select, true
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import features, tables
+from evo_agents.hub import features
+from evo_agents.hub.tables import core as tables
 
-FEATURES = "features"  # hub_settings.kind of the features' layers (tables_settings.KINDS)
+FEATURES = "features"  # hub_settings.kind of the features' layers (tables.areas.settings.KINDS)
 
 
 def feature_on(feature_id: str, project_id):

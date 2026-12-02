@@ -1,13 +1,13 @@
-"""The chat tools of /mcp (``evo_agents.hub.server.mcp``; their schemas are ``mcp_tools.CHAT_TOOLS``): chat_message
+"""The chat tools of /mcp (``evo_agents.hub.server.mcp.core``; their schemas are ``mcp_tools.CHAT_TOOLS``): chat_message
 and chat_thread read group chat messages whole (``chats.service.read``) through the envelope of ``kg serve``."""
 
 from __future__ import annotations
 
 from evo_agents.hub.server.chats.service.read import read, readers_of, session_label
-from evo_agents.hub.server.run_audience import note
+from evo_agents.hub.server.runs.repository.audience import note
 from evo_agents.hub.server.security import Principal
-from evo_agents.kg.serve import Session
-from evo_agents.kg.serve_tool import Answered
+from evo_agents.kg.serve.core import Session
+from evo_agents.kg.serve.tool import Answered
 from evo_agents.kg.sessions import READ_META
 
 

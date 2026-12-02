@@ -31,7 +31,7 @@ repo's last check): a repo whose check does not pass, or cannot be made now, get
 
 A release run gets its runtime's login alone of its owner's secrets (``credentials.RELEASE_ENV_VARS``), no git secret,
 and for its repo on GitHub a token of the workers' App without workflows (``credentials.github_workflows``), which its
-worker hands the daemon's git alone (``evo_agents.worker.credentials.RunCredentials.guarded``).
+worker hands the daemon's git alone (``evo_agents.worker.credentials.core.RunCredentials.guarded``).
 
 A command run (``evo_agents.hub.command_runs``) gets what any run of its owner over its repo gets, K7 of its principal
 narrowing it as any run's, less every model account: no env secret of MODEL_ENV_VARS, no account of a pool and no KG
@@ -50,7 +50,7 @@ cooling or past its end, the run waits in the queue (``account_choice`` says why
 the dispatcher's as above. An account's lease is named ``@<handle>:<name>`` (``credentials.agent_lease_name``), and it
 is opened with the agent's own associated data (``sealing.agent_secret_aad``).
 
-The answer is {leases, missing, repos}: each lease as ``evo_agents.hub.credentials.Lease.to_json`` writes it, value
+The answer is {leases, missing, repos}: each lease as ``evo_agents.hub.credentials.core.Lease.to_json`` writes it, value
 included; each repo of the run with its origin, its path and the project that registered them, which a worker without a
 checkout of it clones from; and for each of the run's repos whose origin nothing covers, the repo, its origin and why:
 no origin registered, no
@@ -70,7 +70,7 @@ leases are marked revoked, each GitHub token is revoked with itself (DELETE /ins
 dropped, and one audit row credential.revoke names the run and what it gave back, the secrets by id. A run of another
 worker is 404.
 
-A run whose owner lets it run as them (``run_access``) is also leased its own token of the hub, ``evr_...``, of kind
+A run whose owner lets it run as them (``runs.service.access``) is also leased its own token of the hub, ``evr_...``, of kind
 hub: the same token at each ask while the lease is out, a new one after; the credential.lease row names it by id
 (``run-access=token:<id>``).
 
@@ -79,13 +79,13 @@ GET /v1/projects/{p}/runs/{id}/credentials, the owner's view of a run's leases, 
 The owner must still hold writer on the run's project when the worker asks: once the grant is gone or lowered to
 reader, the ask is 403, and the admin route that took it gave back the leases still out of every run the member
 dispatched in the project (``end_member_leases``, from ``admin.grant`` and ``admin.revoke``). So once the owner's
-primary seat in the org chart ended, on every project (``org_expiry.take_back``).
+primary seat in the org chart ended, on every project (``orgs.service.expiry.take_back``).
 
-The hub gives leases back itself (``end_leases``) when a run leaves the held states (``run_state.move_run``: it ends,
+The hub gives leases back itself (``end_leases``) when a run leaves the held states (``runs.service.state.move_run``: it ends,
 waits in review, or is parked) and when a worker is revoked (``workers.end_worker``, every lease of the worker). Those
 rows are marked revoked in the transaction of the move, and their GitHub tokens revoked at GitHub by ``revoke_tokens``
-once it commits: by the route that made the move, and on every pass of the reaper (``run_reaper.recover_runs``), which
-also takes the tokens GitHub failed to answer for. ``drop_expired`` (from the daily ``run_reaper.prune_run_events``)
+once it commits: by the route that made the move, and on every pass of the reaper (``runs.service.reaper.recover_runs``), which
+also takes the tokens GitHub failed to answer for. ``drop_expired`` (from the daily ``runs.service.reaper.prune_run_events``)
 drops the sealed values of tokens past their end, which GitHub no longer takes. No log line, audit row or error holds a
 value.
 """
@@ -97,7 +97,7 @@ from datetime import datetime
 
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub.credentials import (
+from evo_agents.hub.credentials.core import (
     GITHUB_HOST,
     Lease,
     github_permissions,
@@ -106,7 +106,7 @@ from evo_agents.hub.credentials import (
     matches,
     normalize_origin,
 )
-from evo_agents.hub.server import audit, run_access
+from evo_agents.hub.server import audit
 from evo_agents.hub.server.accounts.service.choice import choose_accounts, fail_over_relogin
 from evo_agents.hub.server.accounts.service.refresh import refresh_due
 from evo_agents.hub.server.autonomy.service import lease as lease_autonomy
@@ -129,15 +129,16 @@ from evo_agents.hub.server.credentials.models.sealing import (
     secret_aad,
 )
 from evo_agents.hub.server.credentials.repository import leases as repository
+from evo_agents.hub.server.credentials.service.share_leases import end_unlent, note_refusals
 from evo_agents.hub.server.credentials.service.survey import LeaseRun, LeaseSecret, Survey, origins_text, survey_run
 from evo_agents.hub.server.forge.client.github_app import GitHubApp, InstallationToken, Pusher
 from evo_agents.hub.server.forge.models.github import GitHubUnavailable
 from evo_agents.hub.server.gateway.service import leases as gateway_leases
 from evo_agents.hub.server.gateway.service import sync as gateway_sync
 from evo_agents.hub.server.lease_ending import end_leases, revoke_tokens, revoker
+from evo_agents.hub.server.runs.service import access as run_access
 from evo_agents.hub.server.runs.service.claims import worker_of
 from evo_agents.hub.server.security import Principal
-from evo_agents.hub.server.share_leases import end_unlent, note_refusals
 
 log = logging.getLogger(__name__)
 
@@ -422,7 +423,7 @@ async def lease(app, user: Principal, run_id: int, root: str) -> Credentials:
     checked, unchecked = await lease_autonomy.before_lease(engine, state, github, survey)
     if sealer is not None and survey.github and not survey.reusable():
         made, reasons = await _ask_github(state, github, survey, curator)
-    token_id: int | None = None  # the run's token of the hub, when its owner lets it run as them (``run_access``)
+    token_id: int | None = None  # the run's token of the hub, when its owner lets it run as them (runs.service.access)
     gateway = None if sealer is None else await gateway_leases.prepare(app, engine, survey.run, asking, root)
     try:
         async with engine.begin() as conn:

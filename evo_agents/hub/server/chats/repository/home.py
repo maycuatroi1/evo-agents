@@ -7,8 +7,8 @@ from datetime import datetime
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
 from evo_agents.hub.server.profile_store import Profile, profile_of, profile_select
+from evo_agents.hub.tables import core as tables
 
 
 async def candidates(conn: AsyncConnection, user_id: int) -> list[Profile]:

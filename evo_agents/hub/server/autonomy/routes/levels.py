@@ -5,12 +5,12 @@
   the source that sets it, and the environments and workers allowed. The person sees their own, a lead those of the
   people in the units they lead, a hub admin everyone's; anyone else gets 403.
 - PUT /v1/autonomy/prefs: the next revision of the caller's own preference.
-- GET and PUT /v1/autonomy/run-reach: the caller's own run reach, the groups of ``run_access_rules.REACH_GROUPS`` the
+- GET and PUT /v1/autonomy/run-reach: the caller's own run reach, the groups of ``runs.service.access_rules.REACH_GROUPS`` the
   tokens of their runs that run as them reach; PUT replaces it whole and audits ``run_access.reach``. No run's token
-  reaches either (the group run access of ``run_access_rules``), so no run widens its own reach.
+  reaches either (the group run access of ``runs.service.access_rules``), so no run widens its own reach.
 
 A ceiling, with its class overrides, environments and workers, is written at PUT /v1/org/ceilings
-(``evo_agents.hub.server.project_registry.routes.org``); both writes audit an ``autonomy.`` action.
+(``evo_agents.hub.server.orgs.routes.org``); both writes audit an ``autonomy.`` action.
 """
 
 from __future__ import annotations
@@ -30,7 +30,7 @@ from evo_agents.hub.server.autonomy.models.levels import (
 from evo_agents.hub.server.autonomy.service import guards as route_autonomy
 from evo_agents.hub.server.autonomy.service import levels as autonomy_store
 from evo_agents.hub.server.errors import ErrorBody
-from evo_agents.hub.server.org_models import HANDLE_PATTERN, LOGIN_PATTERN
+from evo_agents.hub.server.orgs.models.chart import HANDLE_PATTERN, LOGIN_PATTERN
 from evo_agents.hub.server.security import CurrentUser
 
 Name = Annotated[str | None, Query(min_length=1, max_length=100)]  # a project or a repo, as the hub names them

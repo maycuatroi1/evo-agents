@@ -16,11 +16,12 @@ pytest.importorskip("sqlalchemy")
 
 from sqlalchemy import func, insert, select
 
-from evo_agents.hub import plugin_calls, plugin_schema
-from evo_agents.hub import tables as hub_tables
 from evo_agents.hub.cli import MIGRATE
 from evo_agents.hub.migrate import MigrationError, migrate, status
-from evo_agents.hub.plugin_schema import PluginChain, PluginSchemaError
+from evo_agents.hub.plugin import calls as plugin_calls
+from evo_agents.hub.plugin import schema as plugin_schema
+from evo_agents.hub.plugin.schema import PluginChain, PluginSchemaError
+from evo_agents.hub.tables import core as hub_tables
 from evo_agents.plugins import core
 from evo_agents.plugins.core import ENTRY_POINT_GROUP, core_plugins
 from tests.hub import live

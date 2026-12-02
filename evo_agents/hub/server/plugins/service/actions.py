@@ -11,7 +11,7 @@ from collections.abc import Callable
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub.blobs import BlobStore
+from evo_agents.hub.blobs.core import BlobStore
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.credentials.models.sealing import Sealer
 from evo_agents.hub.server.market.service.licenses import licence_problem

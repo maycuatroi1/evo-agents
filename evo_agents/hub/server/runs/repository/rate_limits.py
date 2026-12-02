@@ -7,7 +7,7 @@ from sqlalchemy import and_, case, func, not_, select, update
 from sqlalchemy.dialects.postgresql import JSONB, insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
+from evo_agents.hub.tables import core as tables
 
 
 async def lease(conn: AsyncConnection, run_id: int, worker_id: int, lease_id: int):

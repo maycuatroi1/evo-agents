@@ -8,10 +8,10 @@ from typing import cast
 from sqlalchemy import ColumnElement, and_, func, literal, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
 from evo_agents.hub.feature_rule import feature_on
 from evo_agents.hub.server.curator.models.charter import NIGHT_SHIFT
 from evo_agents.hub.server.curator.repository.charter import zone_sql
+from evo_agents.hub.tables import core as tables
 
 
 def due_schedules(now: datetime | None):

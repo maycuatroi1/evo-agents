@@ -8,7 +8,8 @@ from datetime import datetime
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import runs, tables
+from evo_agents.hub.runs import core as runs
+from evo_agents.hub.tables import core as tables
 
 
 async def archived_row(conn: AsyncConnection, project_id: int):

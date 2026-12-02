@@ -8,8 +8,8 @@ from uuid import UUID
 from sqlalchemy import DateTime, and_, bindparam, func, insert, literal, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
 from evo_agents.hub.server.runs.models.run_events import MAX_INBOX
+from evo_agents.hub.tables import core as tables
 
 
 async def live_worker(conn: AsyncConnection, token_id):

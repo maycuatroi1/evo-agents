@@ -16,7 +16,7 @@ version approved before it (none the first time) and kept the project's tasks in
 
 - a use case new in the version gets one frame task, titled with its code and title and linked to it: of type story
   when the project has that type (its first type otherwise), in the first status, carrying the document's label, made
-  by the approver. Its external_key (``tables_srs.frame_task_key``: the document, the version, the use case's code) is
+  by the approver. Its external_key (``tables.areas.srs.frame_task_key``: the document, the version, the use case's code) is
   how a second call finds it, so a call again or a replay makes no second one;
 - a use case that changed, itself or a business rule under it (added, changed, moved or dropped), gets a comment of
   the approver on each open task linked to it (one whose status is not of group done or cancelled), with the link of
@@ -26,7 +26,7 @@ version approved before it (none the first time) and kept the project's tasks in
   gets a comment saying so.
 
 A frame task made and a task cancelled each emit ``tasks.status`` (cause ``srs_approval``, the document and version
-its source; ``evo_agents.hub.task_status``), in the same transaction.
+its source; ``evo_agents.hub.tasks.status``), in the same transaction.
 
 Then the hub hands @ba a task run (``task_dispatch.hand_own_task``) that splits each open frame task of the document
 with no child task yet into child tasks (``split_task``, the skill srs-tasks of @ba's pack), which it makes with
@@ -55,8 +55,8 @@ from dataclasses import dataclass, field, replace
 
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import feature_rule, task_status
-from evo_agents.hub.plugin_calls import enabled_in
+from evo_agents.hub import feature_rule
+from evo_agents.hub.plugin.calls import enabled_in
 from evo_agents.hub.server.plugins.service.configs import stored_stacks
 from evo_agents.hub.server.srs import BA
 from evo_agents.hub.server.srs.models.diff import diff
@@ -64,8 +64,9 @@ from evo_agents.hub.server.srs.models.doc import Document, Item
 from evo_agents.hub.server.srs.repository import revisions, store
 from evo_agents.hub.server.srs.repository import tasks as rows
 from evo_agents.hub.server.srs.repository.store import PLUGIN, DocumentRow, Snapshot
-from evo_agents.hub.tables_srs import PENDING_SPLIT, frame_task_key
-from evo_agents.hub.tables_tasks import MAX_TITLE_CHARS
+from evo_agents.hub.tables.areas.srs import PENDING_SPLIT, frame_task_key
+from evo_agents.hub.tables.areas.tasks import MAX_TITLE_CHARS
+from evo_agents.hub.tasks import status as task_status
 from evo_agents.plugins import config as plugin_config
 
 log = logging.getLogger(__name__)

@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import runs
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server import update_now
 from evo_agents.hub.server.browser.service import install as browser_install
 from evo_agents.hub.server.security import Principal

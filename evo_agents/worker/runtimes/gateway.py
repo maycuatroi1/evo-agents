@@ -31,7 +31,7 @@ import json
 from collections.abc import Iterable, Mapping
 from typing import TYPE_CHECKING
 
-from evo_agents.hub.credentials import Lease
+from evo_agents.hub.credentials.core import Lease
 from evo_agents.hub.gateway_runs import GATEWAY
 
 if TYPE_CHECKING:

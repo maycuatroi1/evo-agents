@@ -1,5 +1,5 @@
 """The baseline of a goal that aims at an SRS document, proposed from the knowledge graph and confirmed by an admin
-(plan srs-backlog-loop, criterion a5; the pure rules are ``evo_agents.hub.srs_baseline``).
+(plan srs-backlog-loop, criterion a5; the pure rules are ``evo_agents.hub.srs.baseline``).
 
 - ``view`` gives each approved use case of the goal's scope with the state the hub proposes (``srs_baseline.propose``)
   and its evidence, or, once the ledger holds a row for it (an admin's fix, a confirmation, the Loop), that row's state.
@@ -39,15 +39,16 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub import goals as goal_rules
-from evo_agents.hub import loop_jobs, tables
+from evo_agents.hub import loop_jobs
 from evo_agents.hub.hub_events import SRS_USE_CASE_APPROVED
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.loop import backlog, delivery, srs_ledger
 from evo_agents.hub.server.loop import state as loop_state
 from evo_agents.hub.server.loop.model import BUILD, FINISHED
 from evo_agents.hub.server.security import holds
-from evo_agents.hub.srs_backlog import ADMIN, DELIVERED, DELIVERING, KG, STATES, UNKNOWN, UseCase, ref_key, under
-from evo_agents.hub.srs_baseline import FIX_STATES, SET_STATES, Evidence, Proposal, counts, fixes, propose
+from evo_agents.hub.srs.backlog import ADMIN, DELIVERED, DELIVERING, KG, STATES, UNKNOWN, UseCase, ref_key, under
+from evo_agents.hub.srs.baseline import FIX_STATES, SET_STATES, Evidence, Proposal, counts, fixes, propose
+from evo_agents.hub.tables import core as tables
 
 log = logging.getLogger(__name__)
 

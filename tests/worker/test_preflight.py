@@ -38,8 +38,9 @@ import pytest
 
 pytest.importorskip("aiohttp", reason="the daemon needs the worker extra, evo-ak[worker]")
 
-from evo_agents.hub import author, runs
-from evo_agents.hub.judge import programs
+from evo_agents.hub import author
+from evo_agents.hub.curator.judge import programs
+from evo_agents.hub.runs import core as runs
 from evo_agents.worker import preflight
 from evo_agents.worker.runner import access, parallel
 from evo_agents.worker.runner.author import AuthorRun
@@ -100,6 +101,9 @@ RUN_9 = "fatal: could not read Username for 'https://github.com': terminal promp
         ("diff <(sort a) <(sort b) && test $((1 + 2)) -eq 3", ["diff", "sort"]),
         ("python3 - <<'EOF'\nimport sys\nif sys.argv[0].startswith('---'): pass\nEOF\nrg -q x f", ["python3", "rg"]),
         ("pytest -q # it's fine\nruff check . \\\n  --fix", ["pytest", "ruff"]),
+        # The patterns of a case name no program: run #15621 of 2026-12-02 failed on "calls 302".
+        ('c=$(curl -s x); case "$c" in 200|302|303|307) ;; *) echo "$c"; exit 1;; esac && pnpm lint', ["pnpm", "curl"]),
+        ("case $1 in\n  (a|b) make a ;;\n  c) jq . f;&\n  *) rg x;;\nesac; ruff check", ["make", "jq", "rg", "ruff"]),
     ],
 )
 def test_preflight_reads_the_programs_a_verify_command_calls(command, found):
@@ -823,7 +827,7 @@ class PullRun:
     7), the origin of its checkout of alpha, its agent's environment and its notes."""
 
     def __init__(self, tmp_path, origin: str = OWNER_GITHUB, *, env: dict, leases=(), missing=(), agent_vars=None):
-        from evo_agents.worker.credentials import RunCredentials
+        from evo_agents.worker.credentials.core import RunCredentials
         from evo_agents.worker.home import WorkerHome
 
         self.project = "demo"
@@ -849,7 +853,7 @@ class PullRun:
 @pytest.fixture
 def github(monkeypatch):
     """GitHub faked, with no answer until a test gives some; the leases of run 7 forgotten after the test."""
-    from evo_agents.worker import credentials
+    from evo_agents.worker.credentials import core as credentials
 
     fake = FakeGitHub({})
     monkeypatch.setattr(preflight, "github_call", fake)

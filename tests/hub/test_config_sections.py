@@ -7,8 +7,8 @@ from collections import Counter
 from dataclasses import fields, replace
 from pathlib import Path
 
-from evo_agents.hub.config import HubConfig
-from evo_agents.hub.config_sections import SECTIONS, Part
+from evo_agents.hub.config.core import HubConfig
+from evo_agents.hub.config.sections import SECTIONS, Part
 
 
 def test_the_sections_hold_each_field_of_the_configuration_once() -> None:

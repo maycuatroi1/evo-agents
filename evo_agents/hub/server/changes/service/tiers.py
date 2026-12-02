@@ -54,7 +54,8 @@ from pathlib import Path
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import api_surface, knowledge_diff, replay, tiers
+from evo_agents.hub import api_surface, knowledge_diff, tiers
+from evo_agents.hub.curator import replay
 from evo_agents.hub.kg.serve.graph import GraphUnavailable, Handles, ReadScope
 from evo_agents.hub.server.changes.repository import tiers as store
 from evo_agents.hub.server.forge.models.github import GitHubRefused

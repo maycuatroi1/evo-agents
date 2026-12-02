@@ -12,12 +12,12 @@ from typing import Any, ClassVar
 from sqlalchemy import func, insert, null, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
 from evo_agents.hub.server.base.versions import VersionedStore
 from evo_agents.hub.server.canvas.models.content import LINKS, CanvasError, Content, diff
 from evo_agents.hub.server.canvas.models.rows import CanvasRow, ClaimRow
 from evo_agents.hub.server.canvas.models.writing import NextRev
 from evo_agents.hub.server.canvas.repository import store
+from evo_agents.hub.tables import core as tables
 
 
 class ClaimStore(VersionedStore[int, ClaimRow]):

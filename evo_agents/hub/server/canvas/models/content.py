@@ -24,8 +24,15 @@ from datetime import date
 
 from evo_agents.hub import opportunities as opportunity_model
 from evo_agents.hub import problems as problem_model
-from evo_agents.hub.tables_canvas import CELLS, CONFIDENCES, DEFAULT_DELIVERY, DELIVERIES, MAX_TEXT_CHARS, STATUSES
-from evo_agents.hub.tables_srs import MAX_CODE_CHARS, code_key
+from evo_agents.hub.tables.areas.canvas import (
+    CELLS,
+    CONFIDENCES,
+    DEFAULT_DELIVERY,
+    DELIVERIES,
+    MAX_TEXT_CHARS,
+    STATUSES,
+)
+from evo_agents.hub.tables.areas.srs import MAX_CODE_CHARS, code_key
 
 CODE = re.compile(r"^(?:CL-)?([1-9][0-9]{0,8})$", re.IGNORECASE)  # CL-3, cl-3 or 3
 METRIC = re.compile(r"^[a-z][a-z0-9_]*(\.[a-z0-9_]+){1,5}$")  # a signal key, as the registry of signals names one

@@ -39,7 +39,7 @@ contract additions its criterion a7 asked for), and its pass holds (``judging.Ju
 failed hidden check fails it still, and its reason tells the Builder each check's exit code and time
 (``judge.hidden_exits``), never what it runs.
 
-A check that would fail for a reason of the hub's own machinery (``evo_agents.hub.merge_infra``: its judge runs ended
+A check that would fail for a reason of the hub's own machinery (``evo_agents.hub.merge.infra``: its judge runs ended
 without a verdict, the last one failing before its agent ran, the Judge's agent gave none, every failed check fails on
 the base branch alone too, the security pass gave no result) is held for the project's triage instead
 (``merge_holds``): it stays judging, the run's wait stays open, and the agent of a thread of the triage chat fixes the
@@ -60,7 +60,12 @@ from datetime import UTC, datetime, timedelta
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import autonomy, findings, judge, merge_gate, merge_infra, runs
+from evo_agents.hub import findings
+from evo_agents.hub.autonomy import core as autonomy
+from evo_agents.hub.curator import judge
+from evo_agents.hub.merge import gate as merge_gate
+from evo_agents.hub.merge import infra as merge_infra
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.changes.service import tiers as change_tiers
 from evo_agents.hub.server.decisions.models import OptionIn
@@ -87,11 +92,11 @@ from evo_agents.hub.server.merge.repository.check import fresh_row, row_of, set_
 from evo_agents.hub.server.merge.service import gate as queue
 from evo_agents.hub.server.merge.service import holds as merge_holds
 from evo_agents.hub.server.merge.service import judging, pulls
-from evo_agents.hub.server.run_state import notify_queued, write_event
 from evo_agents.hub.server.runs.models.run_waits import OPTIONS, WaitAsk
 from evo_agents.hub.server.runs.service import run_events
 from evo_agents.hub.server.runs.service.plan_runs import held_plan_run
 from evo_agents.hub.server.runs.service.run_waits import wake
+from evo_agents.hub.server.runs.service.state import notify_queued, write_event
 from evo_agents.hub.server.security import Principal
 
 log = logging.getLogger(__name__)

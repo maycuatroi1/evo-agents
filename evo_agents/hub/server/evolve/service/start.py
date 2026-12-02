@@ -8,7 +8,8 @@ import logging
 
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import curator, evolve
+from evo_agents.hub.curator import core as curator
+from evo_agents.hub.curator import evolve
 from evo_agents.hub.server.base.auditor import Auditor
 from evo_agents.hub.server.base.errors import Conflict, NotFound, Unprocessable
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
@@ -72,7 +73,7 @@ async def _checked(conn: AsyncConnection, access: ProjectAccess, body: EvolveSta
 
 async def start(conn: AsyncConnection, user: Principal, project: str, body: EvolveStart) -> int:
     """Start an evolution (see the package's docstring); its id. Its run is queued now when the gate is open."""
-    from evo_agents.hub.server.night_duty import on_duty
+    from evo_agents.hub.server.curator.service.night_duty import on_duty
     from evo_agents.hub.server.runs.service.build_now import GATE_REFUSALS
 
     access = await project_access(conn, user, project)

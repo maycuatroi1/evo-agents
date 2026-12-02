@@ -18,8 +18,8 @@ from types import MappingProxyType
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub import signals
-from evo_agents.hub.plans import step_key as plan_step_key
-from evo_agents.hub.plugin_calls import ApiContext, enabled_in
+from evo_agents.hub.plans.core import step_key as plan_step_key
+from evo_agents.hub.plugin.calls import ApiContext, enabled_in
 from evo_agents.hub.server.chats.service.access import agent_projects
 from evo_agents.hub.server.chats.service.runs import chat_run, hub_reply
 from evo_agents.hub.server.core_plugin_api.models.reads import MAX_ROWS
@@ -44,7 +44,7 @@ from evo_agents.hub.server.core_plugin_api.service.handles import issue_session,
 from evo_agents.hub.server.core_plugin_api.service.reads import enabled_project
 from evo_agents.hub.server.plugins.service.configs import stored_stacks
 from evo_agents.hub.server.security import member_principal
-from evo_agents.hub.tables_srs import FRAME_TASK_PREFIX
+from evo_agents.hub.tables.areas.srs import FRAME_TASK_PREFIX
 from evo_agents.plugins import config as plugin_config
 
 NO_CHATS_WRITE = "project {project} does not grant plugin {plugin} chats:write"

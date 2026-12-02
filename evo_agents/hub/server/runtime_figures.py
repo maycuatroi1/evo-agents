@@ -21,10 +21,12 @@ from datetime import datetime
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import facets, runtime_metrics, tables
+from evo_agents.hub import runtime_metrics
 from evo_agents.hub.runtime_metrics import Item
 from evo_agents.hub.server.facet_figures import Session
 from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
+from evo_agents.hub.sessions.facets import core as facets
+from evo_agents.hub.tables import core as tables
 
 RUN_PARTS = ("context", "compactions", "compaction", "tools", "hooks")  # of a run's facet
 MAX_PR_CHARS = 500

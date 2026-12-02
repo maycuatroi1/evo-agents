@@ -14,7 +14,8 @@ from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.engine import Row
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import ops_events, runs, tables
+from evo_agents.hub import machines
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.accounts.repository import pool_runs as pool_accounts
 from evo_agents.hub.server.agents.repository import placement as agent_placement
 from evo_agents.hub.server.gateway.repository.accounts import claim_gate
@@ -34,6 +35,7 @@ from evo_agents.hub.server.runs.service.worker_fit import unit_admits, writes
 from evo_agents.hub.server.security import holds
 from evo_agents.hub.server.workers.repository import placement as worker_placement
 from evo_agents.hub.server.workers.repository import quarantine as quarantines
+from evo_agents.hub.tables import core as tables
 
 Condition = tuple[str, Any]  # a key that says which rule it is, and its SQL clause on tables.runs
 WRITER_ROLES = [role for role in ("reader", "writer", "admin") if holds(role, "writer")]
@@ -284,7 +286,7 @@ class Claimer:
         """What keeps the worker from taking any run now, before the queue is read, each by its key, in the order the
         claim checks them: unready (a node of a pool that is not ready), full (no free slot), runtime (none it takes),
         checkout (none of a project it serves, and a daemon that clones nothing), disk (its last heartbeat said less
-        free disk on its worktrees' drive than its reserve, ``ops_events.disk_band``, so the run waits for another
+        free disk on its worktrees' drive than its reserve, ``machines.disk_band``, so the run waits for another
         worker or for this one to free room instead of failing at its checkout), quarantine (it lost
         runs.QUARANTINE_LOSSES runs within the window lately: ``workers.repository.quarantine``). Draining is a
         condition on the run (``conditions``), since a drained worker still takes the runs that resume one it
@@ -294,7 +296,7 @@ class Claimer:
             (self.holding >= self.row.slots, "full"),
             (not self.runtimes and not self.offered, "runtime"),
             (not self.pairs and not self.clones, "checkout"),
-            (ops_events.disk_band(self.row.health) == "low", "disk"),
+            (machines.disk_band(self.row.health) == "low", "disk"),
             (self.quarantine is not None, "quarantine"),
         )
         return [key for failed, key in checks if failed]

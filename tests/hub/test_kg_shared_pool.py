@@ -21,8 +21,9 @@ if not pg.DSN:
 
 from sqlalchemy import func, select, update
 
-from evo_agents.hub import runs, tables
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.kg.service import passes as kg_passes
+from evo_agents.hub.tables import core as tables
 from tests.hub.live import sql
 from tests.hub.test_curator import OWNER, PROJECT, night  # noqa: F401 (night is a fixture)
 from tests.hub.test_kg_init import init_row, profile, starter, with_profile

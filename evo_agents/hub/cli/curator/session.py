@@ -5,7 +5,7 @@ The session is the Claude Code session the command runs in: ``--session``, else 
 else the newest session of the working directory (``local.sync.live_session``); ``--run`` names its local run
 directly. The bodies are those of ``worker finding|propose``, read from the same flags and files
 (``evo_agents.worker.agent_input``); code evidence is checked against this machine's checkout of its repo when there is
-one (``kg.evaluate.project_checkouts``), which adds the commit it is at. POST /v1/projects/{p}/curator/findings and
+one (``kg.eval.core.project_checkouts``), which adds the commit it is at. POST /v1/projects/{p}/curator/findings and
 .../curator/proposals take them (``evo_agents.hub.server.proposals``): the hub resolves the evidence, gives a proposal
 its tier, its ledger line and, with the charter's ``answer_by`` agent, its thread, as for the night's review run. A
 fix proposal (``--fix-of``) is the night's alone. Standard library and PyYAML only, like the client.
@@ -25,7 +25,7 @@ from evo_agents.clikit import Arg, Result, Text, returns_object
 from evo_agents.hub.cli.base import PROJECT, HubCommand, HubContext, ProjectResource
 from evo_agents.hub.cli.curator.resources import PROPOSAL_KEYS
 from evo_agents.hub.client import Hub, HubError
-from evo_agents.hub.review import LENSES, MAX_BODY_BYTES, SEVERITIES
+from evo_agents.hub.curator.review import LENSES, MAX_BODY_BYTES, SEVERITIES
 from evo_agents.hub.tiers import CHANGE_KINDS, split_target
 
 FINDING_KEYS = ("id", "project", "run_id", "lens", "severity", "title", "body", "evidence", "created_at", "fix_of")
@@ -80,7 +80,7 @@ def _attest(project: str, evidence: list[dict]) -> None:
     """Check each piece of code evidence against this machine's checkout of its repo, when it has one."""
     if not any(item["kind"] == "code" for item in evidence):
         return
-    from evo_agents.kg.evaluate import project_checkouts
+    from evo_agents.kg.eval.core import project_checkouts
     from evo_agents.worker.agent_input import attest
 
     checkouts = project_checkouts(project)

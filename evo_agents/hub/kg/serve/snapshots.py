@@ -1,5 +1,5 @@
 """The api's in-RAM graphs (plan kg-centralized-on-hub, criterion a4): per project, the snapshot
-(``evo_agents.kg.snapshot.Snapshot``) of the main branch as the hub's tables keep it (``GraphStore.read``).
+(``evo_agents.kg.snapshot.core.Snapshot``) of the main branch as the hub's tables keep it (``GraphStore.read``).
 
 A project's snapshot is loaded on its first read and kept; a tool call waits FIRST_WAIT for that first load and is then
 told the graph is loading (``ready``), as a large graph takes minutes and an agent's MCP call gives up after 120 s. Once
@@ -11,7 +11,7 @@ the snapshot held, ``kg_graph_delta``, when it can; from every row otherwise) an
 snapshot it was given until it is done. A reader that found a build newer than the snapshot held waits up to
 FRESH_WAIT for that load, so a graph read right after a build answers from it, and is given the older one after. After the listener (re)connects, every project
 held is read again, since a notification sent while nobody listened is lost. A snapshot is the whole graph: each
-reader sees it through its own clearance and audience (``evo_agents.kg.snapshot_search.SnapshotSearch``)."""
+reader sees it through its own clearance and audience (``evo_agents.kg.snapshot.search.SnapshotSearch``)."""
 
 from __future__ import annotations
 
@@ -32,7 +32,7 @@ from typing import ClassVar
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import db, tables
+from evo_agents.hub import db
 from evo_agents.hub.kg.serve.collector import ONLY_YOUNG as ONLY_YOUNG
 from evo_agents.hub.kg.serve.collector import SETTLE as SETTLE
 from evo_agents.hub.kg.serve.collector import settle, uncollected
@@ -40,11 +40,12 @@ from evo_agents.hub.kg.store import branch_scope as kg_branch_scope
 from evo_agents.hub.kg.store import branches as kg_branches
 from evo_agents.hub.kg.store import delta as kg_graph_delta
 from evo_agents.hub.kg.store.rows import CHANNEL, MAIN, GraphStore, assemble_graph
+from evo_agents.hub.tables import core as tables
 from evo_agents.kg import pacing as kg_pacing
 from evo_agents.kg import settings as kg_settings
 from evo_agents.kg.pacing import pacing
-from evo_agents.kg.snapshot import Snapshot, SnapshotView, StoreRows
-from evo_agents.kg.snapshot_delta import warmed
+from evo_agents.kg.snapshot.core import Snapshot, SnapshotView, StoreRows
+from evo_agents.kg.snapshot.delta.core import warmed
 
 log = logging.getLogger(__name__)
 
@@ -750,7 +751,7 @@ class SnapshotCoordinator:
     def lingering(self) -> int:
         """The snapshots this coordinator replaced or dropped that are still in memory: a reader holds one until it is
         done, so a few for a while; more after each build means something holds them for good, and the api grows by a
-        whole graph each time (``evo_agents.kg.snapshot.SnapshotView.ranker``). Logged with each load."""
+        whole graph each time (``evo_agents.kg.snapshot.core.SnapshotView.ranker``). Logged with each load."""
         self._dropped = [ref for ref in self._dropped if ref() is not None]
         return len(self._dropped)
 

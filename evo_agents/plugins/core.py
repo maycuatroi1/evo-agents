@@ -8,7 +8,7 @@ manifest``) as a dict, or a function that returns one, with ``tier: core``. Its 
 - ``runtimes``: a runtime adapter of the worker, a subclass of ``evo_agents.worker.adapter.Adapter``;
 - ``kg_connectors``: a connector of the knowledge graph, a function of a ``ConnectorContext`` or a ``Connector`` class;
 - ``channels``, ``routes``, ``mcp_tools``, ``jobs``, ``events``: the extension points of the hub, whose processes
-  read them through ``evo_agents.hub.plugin_calls`` (``docs/plugins.md``, section Extension points); ``tables``: the
+  read them through ``evo_agents.hub.plugin.calls`` (``docs/plugins.md``, section Extension points); ``tables``: the
   tables of the hub's schema the plugin owns.
 
 The registries of runtime adapters (``evo_agents.worker.adapter``) and of kg connectors (``evo_agents.kg.connectors.
@@ -93,7 +93,7 @@ def core_plugins() -> list[CorePlugin]:
 def builtin_plugins(refs: Mapping[str, str]) -> list[CorePlugin]:
     """The features of the hub that ``refs`` names (id -> ``module:attribute`` of a core plugin's manifest), read as
     core plugins are, by id, each marked ``builtin``; one that does not load is logged and left out. The hub gives the
-    refs (``evo_agents.hub.plugin_calls.BUILTIN``): no entry point declares them, so no store lists them."""
+    refs (``evo_agents.hub.plugin.calls.BUILTIN``): no entry point declares them, so no store lists them."""
     found = []
     for name, value in sorted(refs.items()):
         point = EntryPoint(name, value, ENTRY_POINT_GROUP)

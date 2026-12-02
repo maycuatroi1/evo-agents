@@ -12,7 +12,7 @@ from evo_agents.hub.cli.base import PROJECT, HubCommand, HubContext
 from evo_agents.hub.cli.run.keys import RUN_OUTPUT
 from evo_agents.hub.cli.run.options import RUN_ID
 from evo_agents.hub.cli.run.resources import Runs
-from evo_agents.hub.runs import PRIORITIES
+from evo_agents.hub.runs.core import PRIORITIES
 
 
 class RunPriority(HubCommand):

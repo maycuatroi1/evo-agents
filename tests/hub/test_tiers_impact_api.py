@@ -13,9 +13,9 @@ needs_pg = pytest.mark.skipif(not pg.DSN, reason=pg.SKIP_REASON)
 if pg.DSN:
     from sqlalchemy import select, update
 
-    from evo_agents.hub import tables
     from evo_agents.hub.server.changes.service import job as changes
     from evo_agents.hub.server.changes.service import tiers as change_tiers
+    from evo_agents.hub.tables import core as tables
     from tests.hub.live import sql
     from tests.hub.test_change_tiers import MERGE_BASE, project_id
     from tests.hub.test_credentials_api import MINE, app_key  # noqa: F401 (a fixture)
@@ -38,7 +38,7 @@ if pg.DSN:
 
 PROTECTED = ["evo_agents/hub/tiers.py", "skills/curator/**"]
 TARGET = ("evo-agents", "evo_agents/hub/tiers.py")
-EDIT = [("evo-agents", "evo_agents/hub/replay.py")]
+EDIT = [("evo-agents", "evo_agents/hub/curator/replay.py")]
 
 BEFORE = "import re\nSPLITS = ('a',)\n\ndef harness_path(path):\n    return True\n\ndef skill_dir(path):\n    pass\n"
 AFTER_BODY = (
@@ -51,13 +51,13 @@ USER = "from evo_agents.hub import replay\n\ndef f(p):\n    return replay.harnes
 def test_the_api_a_diff_breaks_is_what_it_removes_or_resigns_and_the_protected_file_uses():
     assert api_surface.changed_api(BEFORE, AFTER_BODY) == []
     assert api_surface.changed_api(BEFORE, AFTER_API) == ["harness_path", "skill_dir"]
-    assert api_surface.used_names(USER, "evo_agents.hub.replay") == {"harness_path"}
-    assert api_surface.used_names("from evo_agents.hub.replay import skill_dir as s\n", "evo_agents.hub.replay") == {
-        "skill_dir"
-    }
-    changes = {"evo_agents/hub/replay.py": (BEFORE, AFTER_API)}
-    assert api_surface.reached_api(changes, USER) == ["evo_agents.hub.replay.harness_path"]
-    assert api_surface.reached_api({"evo_agents/hub/replay.py": (BEFORE, AFTER_BODY)}, USER) == []
+    assert api_surface.used_names(USER, "evo_agents.hub.curator.replay") == {"harness_path"}
+    assert api_surface.used_names(
+        "from evo_agents.hub.curator.replay import skill_dir as s\n", "evo_agents.hub.curator.replay"
+    ) == {"skill_dir"}
+    changes = {"evo_agents/hub/curator/replay.py": (BEFORE, AFTER_API)}
+    assert api_surface.reached_api(changes, USER) == ["evo_agents.hub.curator.replay.harness_path"]
+    assert api_surface.reached_api({"evo_agents/hub/curator/replay.py": (BEFORE, AFTER_BODY)}, USER) == []
     assert api_surface.module_of("src/pkg/__init__.py") == "pkg" and api_surface.module_of("README.md") is None
 
 
@@ -66,7 +66,9 @@ def test_a_protected_file_reached_is_tier_2_before_the_diff_and_tier_3_only_when
     assert before.tier == 2
     harmless = tiers.tier_of("fix", EDIT, PROTECTED, [TARGET], api={TARGET: []})
     assert harmless.tier == 1 and "breaks no module-level name" in harmless.reasons[-1]
-    broken = tiers.tier_of("fix", EDIT, PROTECTED, [TARGET], api={TARGET: ["evo_agents.hub.replay.harness_path"]})
+    broken = tiers.tier_of(
+        "fix", EDIT, PROTECTED, [TARGET], api={TARGET: ["evo_agents.hub.curator.replay.harness_path"]}
+    )
     assert broken.tier == 3 and not broken.evolvable
 
 
@@ -94,7 +96,7 @@ def test_an_evolvable_harness_file_merges_at_tier_0_when_the_judge_passed_and_th
 
 # The hub reads the pull request for the rule
 
-REPLAY_PY = "evo_agents/hub/replay.py"
+REPLAY_PY = "evo_agents/hub/curator/replay.py"
 CONFTEST = ("evo-agents", "tests/conftest.py")  # one of HARD_PATHS, and Python
 CODE_FILES = [{"filename": REPLAY_PY, "status": "modified", "patch": "@@ -4,1 +4,1 @@\n-    return True\n+    pass\n"}]
 
@@ -110,9 +112,14 @@ def reaching(monkeypatch, reached) -> None:
 @pytest.mark.parametrize(
     "after, user, tier, why",
     [
-        (AFTER_API, USER, 3, "and the diff removes or changes the signature of evo_agents.hub.replay.harness_path"),
+        (
+            AFTER_API,
+            USER,
+            3,
+            "and the diff removes or changes the signature of evo_agents.hub.curator.replay.harness_path",
+        ),
         (AFTER_BODY, USER, 1, None),  # a body changed alone breaks nothing: no raise
-        (AFTER_API, "from evo_agents.hub.replay import SPLITS\n", 1, None),  # a name the diff keeps
+        (AFTER_API, "from evo_agents.hub.curator.replay import SPLITS\n", 1, None),  # a name the diff keeps
         (AFTER_API, None, 3, "and the hub could not read it or the diff's Python files"),  # gone at the head
     ],
     ids=["breaks", "body", "unused", "unread"],

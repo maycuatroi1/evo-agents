@@ -47,7 +47,8 @@ from typing import cast
 
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import chats, runs, system_context, triage_rules
+from evo_agents.hub import chats, triage_rules
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.agent_accounts.service.mask import mask_run, mask_values
 from evo_agents.hub.server.base.auditor import Auditor
@@ -64,9 +65,11 @@ from evo_agents.hub.server.chats.service.runs import chat_run, hand_mentions, hu
 from evo_agents.hub.server.orchestrator.models import Escalated, EscalateIn
 from evo_agents.hub.server.orchestrator.repository import threads as rows
 from evo_agents.hub.server.profile_store import Profile, by_handle
-from evo_agents.hub.server.run_state import RunStep
+from evo_agents.hub.server.runs.service.state import RunStep
 from evo_agents.hub.server.security import MACHINE, Principal
+from evo_agents.hub.server.systems.models.traces import SystemRef
 from evo_agents.hub.server.systems.service import traces as system_traces
+from evo_agents.hub.system import context as system_context
 
 log = logging.getLogger(__name__)
 
@@ -133,7 +136,7 @@ def subject_lead(found: system_traces.Membership | None) -> str | None:
 # The ops chat
 
 
-async def _made(conn: AsyncConnection, system: system_traces.SystemRef, creator: Principal) -> int:
+async def _made(conn: AsyncConnection, system: SystemRef, creator: Principal) -> int:
     title = OPS_TITLE.format(slug=system.slug)[: chats.MAX_TITLE_CHARS]
     chat_id = await rows.add_chat(conn, title, creator.user_id)
     await add_member(conn, chat_id, user_id=creator.user_id, added_by=creator.user_id)
@@ -143,9 +146,7 @@ async def _made(conn: AsyncConnection, system: system_traces.SystemRef, creator:
     return chat_id
 
 
-async def ops_chat(
-    conn: AsyncConnection, system: system_traces.SystemRef, person: Principal, lead: Profile
-) -> ChatAccess:
+async def ops_chat(conn: AsyncConnection, system: SystemRef, person: Principal, lead: Profile) -> ChatAccess:
     """The ops chat of ``system`` as ``person`` sees it: made the first time, the system's creator its creator (else
     ``person``); the Orchestrator ``lead`` and ``person`` put in it, as the group chat's rules let them."""
     from evo_agents.hub.server.triage.service.chats import as_member  # triage opens these threads through this module
@@ -256,7 +257,7 @@ async def open_thread(conn: AsyncConnection, ask: Ask) -> Opened | None:
 
 
 async def open_ops(
-    conn: AsyncConnection, system: system_traces.SystemRef, lead: Profile, person: Principal, key: str, text: str
+    conn: AsyncConnection, system: SystemRef, lead: Profile, person: Principal, key: str, text: str
 ) -> Opened | None:
     """Open the ops thread ``key`` of ``system`` (``ops_threads``: a batch of the ops queue) to its Orchestrator
     ``lead`` in the system's ops chat, for ``person`` at hop 1: a thread of rule ops about the Orchestrator itself,
@@ -475,7 +476,7 @@ async def _idle_thread(conn: AsyncConnection, trace_id: int, quiet: timedelta) -
 
 
 async def open_idle(engine: AsyncEngine, batch: int = IDLE_BATCH) -> int:
-    """One pass, of the reaper (``run_reaper.recover_runs``): the idle thread of each idle trace, each in a transaction
+    """One pass, of the reaper (``runs.service.reaper.recover_runs``): the idle thread of each idle trace, each in a transaction
     of its own; how many were opened."""
     async with engine.connect() as conn:
         found = await rows.idle_traces(conn, batch)
@@ -494,7 +495,7 @@ RECOVER_BATCH = 50  # threads one pass of the reaper closes at most
 
 
 async def close_recovered(engine: AsyncEngine, batch: int = RECOVER_BATCH) -> int:
-    """One pass, of the reaper (``run_reaper.recover_runs``): each failed or stale thread whose agent's later run in
+    """One pass, of the reaper (``runs.service.reaper.recover_runs``): each failed or stale thread whose agent's later run in
     the trace ended done closes, with no outcome (the Orchestrator decided nothing), a line of the hub in it, and the
     work card read again, so the trace stops showing failed once its work went on; each in a transaction of its own.
     A thread the hub could hand no Orchestrator run, or whose Orchestrator ended without an answer, stayed open

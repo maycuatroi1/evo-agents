@@ -486,9 +486,9 @@ def add_probe(app) -> None:
     from fastapi import Body, Request
     from sqlalchemy import insert, select
 
-    from evo_agents.hub import tables
     from evo_agents.hub.server.project_registry.service.access import project_access
     from evo_agents.hub.server.security import CurrentUser
+    from evo_agents.hub.tables import core as tables
 
     memories = tables.memories
 
@@ -545,7 +545,7 @@ def client(hub_db, tmp_path, github):
 def audit_rows(db) -> list[tuple]:
     from sqlalchemy import select
 
-    from evo_agents.hub import tables
+    from evo_agents.hub.tables import core as tables
 
     audit, users = tables.audit, tables.users
     return live.sql(
@@ -559,7 +559,7 @@ def audit_rows(db) -> list[tuple]:
 def content_rows(db) -> dict:
     from sqlalchemy import func, select
 
-    from evo_agents.hub import tables
+    from evo_agents.hub.tables import core as tables
 
     return {
         table: live.sql(db, select(func.count()).select_from(getattr(tables, table)))[0][0]
@@ -571,7 +571,7 @@ def project_rows(db, *columns: str) -> list[tuple]:
     """``columns`` of every row of projects."""
     from sqlalchemy import select
 
-    from evo_agents.hub import tables
+    from evo_agents.hub.tables import core as tables
 
     return live.sql(db, select(*(tables.projects.c[name] for name in columns)))
 
@@ -774,7 +774,7 @@ def test_projects_come_by_name_and_the_grants_a_new_ladder_strands_by_login(clie
 def memory(db, name: str, label: dict) -> None:
     from sqlalchemy import insert, literal, select
 
-    from evo_agents.hub import tables
+    from evo_agents.hub.tables import core as tables
 
     projects, memories = tables.projects, tables.memories
     values = {

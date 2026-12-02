@@ -26,8 +26,8 @@ from evo_agents.hub.server.outputs.models import RunOutput
 from evo_agents.hub.server.outputs.service.views import by_message as outputs_by_message
 from evo_agents.hub.server.runs.models.attachment_parts import linked
 from evo_agents.hub.server.security import Principal
-from evo_agents.hub.server.work_status import cards
-from evo_agents.hub.server.work_status_models import WorkCard
+from evo_agents.hub.server.systems.models.work_status import WorkCard
+from evo_agents.hub.server.systems.service.work_status import cards
 
 
 async def chat_view(conn: AsyncConnection, chat: ChatAccess) -> Chat:

@@ -14,7 +14,7 @@ if not pg.DSN:
 
 from sqlalchemy import select
 
-from evo_agents.hub import tables
+from evo_agents.hub.tables import core as tables
 from tests.hub import live
 from tests.hub.live import sql
 from tests.hub.test_chat_runs import chat_worker

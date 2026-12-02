@@ -29,9 +29,9 @@ from pathlib import Path
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
-from evo_agents.hub.blobs import BlobStore, items_key
+from evo_agents.hub.blobs.core import BlobStore, items_key
 from evo_agents.hub.kg.sources.plugins import UPLOAD_PREFIX, PluginSource, SourceFailure, checked
+from evo_agents.hub.tables import core as tables
 from evo_agents.kg.ids import utc_text
 
 log = logging.getLogger(__name__)

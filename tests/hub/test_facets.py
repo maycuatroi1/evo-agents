@@ -1,4 +1,4 @@
-"""The deterministic facets of sessions and runs (``evo_agents.hub.facets``, ``evo_agents.hub.facet_readers``).
+"""The deterministic facets of sessions and runs (``evo_agents.hub.sessions.facets.core``, ``evo_agents.hub.sessions.facets.readers``).
 
 Step 3 of plan history-driven-curator, criterion a3 (its deterministic part): a facet made without any model from a
 session's transcripts (Claude Code and Codex, subagents' included), a run's events or a session's digest, holding the
@@ -9,8 +9,8 @@ the skills loaded and the corrections; the same content makes the same facet."""
 
 import json
 
-from evo_agents.hub import facets
-from evo_agents.hub.facet_readers import RunFacet, run_facet, session_facet, tool_name
+from evo_agents.hub.sessions.facets import core as facets
+from evo_agents.hub.sessions.facets.readers import RunFacet, run_facet, session_facet, tool_name
 from tests.hub.test_digest import (
     FAILED_TEST,
     MODEL,

@@ -9,9 +9,10 @@ from sqlalchemy import and_, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import probes, tables
-from evo_agents.hub.server.night_cost import usage_cost
+from evo_agents.hub.curator import probes
+from evo_agents.hub.server.curator.repository.night_cost import usage_cost
 from evo_agents.hub.server.probes.models.runs import ProbeRun
+from evo_agents.hub.tables import core as tables
 
 
 async def week_cost(conn: AsyncConnection, schedule_id: int, week: date) -> float:

@@ -22,7 +22,7 @@ import pytest
 
 pytest.importorskip("aiohttp", reason="the worker's hub client needs the worker extra, evo-ak[worker]")
 
-from evo_agents.hub import evolve
+from evo_agents.hub.curator import evolve
 from evo_agents.worker import gitops
 from evo_agents.worker.hubapi import WorkerHub
 from evo_agents.worker.runner import evolve_workspace as workspace

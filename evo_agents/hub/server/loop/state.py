@@ -16,9 +16,10 @@ from sqlalchemy import func, insert, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import loop_jobs, tables
+from evo_agents.hub import loop_jobs
 from evo_agents.hub.server.loop import srs_ledger
 from evo_agents.hub.server.loop.model import CANCELLED, CANCELLED_EVENT, FINISHED
+from evo_agents.hub.tables import core as tables
 
 log = logging.getLogger(__name__)
 

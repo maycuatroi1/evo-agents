@@ -38,7 +38,7 @@ EXAMPLE_TOKEN = "dev-only-plugin-host-secret-change-me-000000"  # what deploy/hu
 def _host_app(tmp_path, token: str):
     from fastapi.testclient import TestClient
 
-    from evo_agents.hub.plugin_host_service import create_host_app
+    from evo_agents.hub.plugin.host_service import create_host_app
     from evo_agents.plugins.host import Host
 
     host = Host(tmp_path, allow_shared_user=True)
@@ -93,7 +93,7 @@ def test_plugin_isolation_host_without_a_secret_runs_no_backend(tmp_path):
 
 
 def test_plugin_host_client_crash_is_unavailable_without_a_host_and_within_the_timeout():
-    from evo_agents.hub.plugin_calls import PluginHostClient, PluginHostUnavailable
+    from evo_agents.hub.plugin.calls import PluginHostClient, PluginHostUnavailable
 
     async def unconfigured():
         with pytest.raises(PluginHostUnavailable):
@@ -116,8 +116,8 @@ def test_plugin_isolation_client_keeps_a_failed_start_out_of_what_members_read(t
     import httpx
     from fastapi.testclient import TestClient
 
-    from evo_agents.hub.plugin_calls import PluginHostClient, PluginHostUnavailable
-    from evo_agents.hub.plugin_host_service import create_host_app
+    from evo_agents.hub.plugin.calls import PluginHostClient, PluginHostUnavailable
+    from evo_agents.hub.plugin.host_service import create_host_app
     from evo_agents.plugins.host import BackendUnavailable
 
     cause = "plugin sample could not start: PlacementError: /plugins/envs/sample/1.0.0; stderr: evo-sibling-secret"
@@ -156,9 +156,9 @@ def _host_args(**changes) -> argparse.Namespace:
 
 
 def test_plugin_isolation_host_refuses_the_example_secret_and_never_logs_its_own(monkeypatch, tmp_path):
-    from evo_agents.hub.config import ConfigError, load_config
+    from evo_agents.hub.config.core import ConfigError, load_config
     from evo_agents.hub.log import scrub
-    from evo_agents.hub.plugin_host_service import load_host_config
+    from evo_agents.hub.plugin.host_service import load_host_config
 
     for refused in (EXAMPLE_TOKEN, "too-short"):
         monkeypatch.setenv("EVO_HUB_PLUGIN_HOST_TOKEN", refused)
@@ -178,7 +178,7 @@ def test_plugin_isolation_host_refuses_the_example_secret_and_never_logs_its_own
 def test_plugin_isolation_host_marks_itself_not_dumpable_at_start(monkeypatch, tmp_path):
     import uvicorn
 
-    from evo_agents.hub import plugin_host_service
+    from evo_agents.hub.plugin import host_service as plugin_host_service
 
     marked = []
     monkeypatch.setattr(plugin_host_service, "set_not_dumpable", lambda: marked.append(True) or True)
@@ -197,9 +197,9 @@ from fastapi.testclient import TestClient  # noqa: E402
 from sqlalchemy import func, select, update  # noqa: E402
 
 import tests.hub.test_plugin_projects as projects  # noqa: E402
-from evo_agents.hub import tables  # noqa: E402
 from evo_agents.hub.server.app import create_app  # noqa: E402
 from evo_agents.hub.server.credentials.models.sealing import KEY_BYTES  # noqa: E402
+from evo_agents.hub.tables import core as tables  # noqa: E402
 from tests.hub.test_plugin_projects import ASKED, PROJECT, install, prepare  # noqa: E402
 
 HOST_TOKEN = "plugin-host-shared-" + secrets.token_hex(16)
@@ -458,7 +458,7 @@ def test_plugin_backend_status_shows_for_an_admin(client, hub, hub_db):
 
 
 def test_plugin_host_routes_need_the_shared_secret_and_live_outside_v1(client):
-    from evo_agents.hub.plugin_host_service import HUB_ROUTES
+    from evo_agents.hub.plugin.host_service import HUB_ROUTES
     from evo_agents.hub.server.plugins.models.host import HOST_ROUTES
 
     assert HUB_ROUTES == HOST_ROUTES and not HOST_ROUTES.startswith("/v1")  # the proxy forwards /v1 and /mcp only

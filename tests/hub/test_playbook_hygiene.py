@@ -4,7 +4,7 @@ import asyncio
 
 import pytest
 
-from evo_agents.hub import playbook
+from evo_agents.hub.curator import playbook
 from tests.hub import pg
 
 
@@ -41,8 +41,8 @@ if pg.DSN:
     from sqlalchemy import func, insert, select, update
     from sqlalchemy.ext.asyncio import create_async_engine
 
-    from evo_agents.hub import tables
     from evo_agents.hub.server.changes.service.moves import set_change
+    from evo_agents.hub.tables import core as tables
     from tests.hub.live import sql
     from tests.hub.test_history_runs import lab  # noqa: F401 (lab is a fixture)
     from tests.hub.test_history_search import held_review, two_sessions

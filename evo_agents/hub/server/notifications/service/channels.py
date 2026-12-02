@@ -15,10 +15,10 @@ from typing import cast
 
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub.blobs import BlobStore
-from evo_agents.hub.plugin_calls import core_registry, load
+from evo_agents.hub.blobs.core import BlobStore
+from evo_agents.hub.plugin.calls import core_registry, load
 from evo_agents.hub.server.notifications.models import MAX_ERROR_CHARS, WEB, Outgoing, Sending
-from evo_agents.hub.tables_push import APNS, FCM, WEBPUSH
+from evo_agents.hub.tables.areas.push import APNS, FCM, WEBPUSH
 
 log = logging.getLogger(__name__)
 
@@ -97,6 +97,6 @@ def loaded_class(kind: str) -> tuple[type[Channel] | None, str]:
 
 def channel_class(kind: str) -> type[Channel] | None:
     """The class CHANNELS names for ``kind``, else the one a core plugin contributes to the channels under that name
-    (``evo_agents.hub.plugin_calls``), as the core plugin telegram does for kind telegram; None when there is none,
+    (``evo_agents.hub.plugin.calls``), as the core plugin telegram does for kind telegram; None when there is none,
     or when the plugin's class does not load (logged)."""
     return loaded_class(kind)[0]

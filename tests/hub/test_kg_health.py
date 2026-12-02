@@ -27,7 +27,6 @@ if not pg.DSN:
 
 from sqlalchemy import delete, func, insert, select
 
-from evo_agents.hub import tables
 from evo_agents.hub.kg.client.push import Pusher
 from evo_agents.hub.kg.eval.coverage import REVIEW_WORDS
 from evo_agents.hub.kg.protocol import knowledge_config
@@ -35,6 +34,7 @@ from evo_agents.hub.migrate import migrate
 from evo_agents.hub.server.collect import collect
 from evo_agents.hub.server.kg.routes import health as kg_health
 from evo_agents.hub.server.kg.service import health as health_service
+from evo_agents.hub.tables import core as tables
 from evo_agents.kg.project import load_project_at
 from evo_agents.kg.review import RULES
 from evo_agents.kg.sync import sync_project
@@ -529,7 +529,7 @@ def put_set(world, who: str = "owner", questions=None, name: str = "evo-agents")
 
 
 def test_the_eval_set_is_versioned_on_the_hub_and_its_holdout_answers_stay_there(world):  # noqa: F811
-    from evo_agents.kg.evaluate import HOLDOUT, TUNE, split_of
+    from evo_agents.kg.eval.core import HOLDOUT, TUNE, split_of
 
     path = f"/v1/kg/{PROJECT}/eval-set"
     assert world.client.get(path, headers=world.headers["owner"]).status_code == 404
@@ -641,8 +641,8 @@ def test_the_review_queue_is_counted_on_the_snapshot_of_the_hubs_tables(world, t
     from evo_agents.hub.kg.serve import snapshots as kg_snapshots
     from evo_agents.hub.kg.store import rows as kg_graph_rows
     from evo_agents.kg import review
-    from evo_agents.kg.graph_rows import graph_rows
-    from evo_agents.kg.snapshot import rows_clusters
+    from evo_agents.kg.graph.rows import graph_rows
+    from evo_agents.kg.snapshot.core import rows_clusters
     from tests.kg.test_review import queue
 
     second = graph_of(world)

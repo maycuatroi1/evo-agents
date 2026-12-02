@@ -2,11 +2,11 @@
 of an answer job, calls the hub's REST API with, so the commands its prompt names (``evo-agents hub kg init --questions FILE``,
 ``hub kg init --decide FILE``, ``hub kg answer --reply FILE``, ``hub kg entity-map --post FILE``) work on a node with no ``hub login`` of its own.
 
-Such a run is the Curator's, so it never runs as its owner (``run_access.may_run_as_owner``). While its worker asks
-for its leases, ``run_access.lease`` hands it instead a token of kind run (``evr_...``) of the member who dispatched it,
+Such a run is the Curator's, so it never runs as its owner (``runs.service.access.may_run_as_owner``). While its worker asks
+for its leases, ``runs.service.access.lease`` hands it instead a token of kind run (``evr_...``) of the member who dispatched it,
 whose host is ``kg-run:<run id>`` (``host``), in a lease of kind hub and provider run-access named ``kg-run:<project>``
 (``lease_name``), with the variable EVO_HUB_TOKEN; its worker puts EVO_HUB_TOKEN and EVO_HUB_URL into the agent's
-environment, a guarded run's too (``evo_agents.worker.credential_handover.run_access_env``). The token lives as a run's
+environment, a guarded run's too (``evo_agents.worker.credentials.handover.run_access_env``). The token lives as a run's
 token does (``security._live_run_token``): while its lease is out, the run is held by that worker, and the member still
 holds writer on the project; it ends with the lease.
 
@@ -36,8 +36,8 @@ from typing import overload
 from sqlalchemy import exists, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
-from evo_agents.hub.credentials import KG_RUN
+from evo_agents.hub.credentials.core import KG_RUN
+from evo_agents.hub.tables import core as tables
 
 KINDS = ("review",)  # the kinds of a KG run
 _PROJECT = r"(?P<project>[^/]+)"

@@ -24,7 +24,7 @@ import re
 from pathlib import PurePosixPath
 from urllib.parse import quote
 
-KIND = "run-output"  # the blob kind of an output's bytes (evo_agents.hub.blobs.KIND_LIMITS)
+KIND = "run-output"  # the blob kind of an output's bytes (evo_agents.hub.blobs.core.KIND_LIMITS)
 SENT, TOOL, OUTPUTS = "sent", "tool", "outputs"
 SOURCES = (SENT, TOOL, OUTPUTS)
 KEPT_ORDER = {TOOL: 0, OUTPUTS: 1, SENT: 2}  # a file sent twice keeps the source of these that ranks higher
@@ -41,7 +41,7 @@ MAX_NAME_CHARS = 255
 MAX_CAPTION_CHARS = 2000
 MAX_TOOL_CALL_CHARS = 200
 MAX_INTERACTIVE_BYTES = 1 * MiB  # of an interactive answer: its HTML, CSS and script, libraries come from CDN_HOSTS
-DOWNLOAD_NAME_CHARS = 200  # of the ASCII name a download is offered under (evo_agents.hub.blobs.ATTACHMENT_NAME)
+DOWNLOAD_NAME_CHARS = 200  # of the ASCII name a download is offered under (evo_agents.hub.blobs.core.ATTACHMENT_NAME)
 
 MEDIA_TYPE = re.compile(r"[a-z0-9][a-z0-9!#$&^_.+-]{0,126}/[a-z0-9][a-z0-9!#$&^_.+-]{0,126}")
 _CONTROL = re.compile(r"[\x00-\x1f\x7f]")

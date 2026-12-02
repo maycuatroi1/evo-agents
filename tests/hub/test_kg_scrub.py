@@ -29,10 +29,10 @@ if not pg.DSN:
 
 from sqlalchemy import select
 
-from evo_agents.hub import tables
-from evo_agents.hub.blobs import blob_key
+from evo_agents.hub.blobs.core import blob_key
 from evo_agents.hub.client import Hub
 from evo_agents.hub.kg.client.push import Pusher
+from evo_agents.hub.tables import core as tables
 from evo_agents.kg.corpus import Corpus
 from evo_agents.kg.scrub import blob_refs, blob_secrets, secrets_in
 from tests.hub.test_kg import (
@@ -331,7 +331,7 @@ def test_the_scan_of_the_graph_tables_reads_its_rows_in_batches_off_the_event_lo
 
     from evo_agents.hub.kg.store import rows as kg_graph_rows
     from evo_agents.hub.server.kg.repository import scrub as kg_scrub
-    from evo_agents.kg.snapshot import StoreRows
+    from evo_agents.kg.snapshot.core import StoreRows
     from tests.hub.live import add_project
     from tests.hub.test_kg_postgres_build import make_engine
 

@@ -16,12 +16,13 @@ from sqlalchemy import func, null
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import curator, runs
+from evo_agents.hub.curator import core as curator
 from evo_agents.hub.jobs import JobQueue
 from evo_agents.hub.kg.build.queue import QueueBusy, queue_build
 from evo_agents.hub.kg.runs import init as kg_init
 from evo_agents.hub.kg.runs import init_db as kg_init_db
 from evo_agents.hub.kg.store import settings as kg_settings
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.kg import built_graphs
@@ -45,10 +46,11 @@ from evo_agents.hub.server.kg.service.questions import OwnerReads
 from evo_agents.hub.server.kg.service.questions import shown as questions_shown
 from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.security import Principal, holds
-from evo_agents.hub.tables_kg import INIT_ACTIVE
-from evo_agents.kg import entities, init_run
+from evo_agents.hub.tables.areas.kg import INIT_ACTIVE
+from evo_agents.kg import init_run
 from evo_agents.kg import settings as tuning
 from evo_agents.kg import strategy as kg_strategy
+from evo_agents.kg.entities import core as entities
 
 log = logging.getLogger(__name__)
 
@@ -104,7 +106,7 @@ async def queue_repoless(
     (``night_duty.kg_duty``) under the charter's review cost cap, with no repo but those the node holds (none with
     ``repos`` False): (its id, its caps), or None with why in ``notes``."""
     from evo_agents.hub.server.collect import review_place
-    from evo_agents.hub.server.night_duty import kg_duty, pool_empty
+    from evo_agents.hub.server.curator.service.night_duty import kg_duty, pool_empty
     from evo_agents.hub.server.runs.service.dispatch import insert_run
 
     charter = await repo.charter_body(conn, project_id) or {}
@@ -160,7 +162,7 @@ async def queue_agent(
 ) -> int | None:
     """Queue the review run of ``ctx`` through ``lens`` (kg_init, or kg_questions for the run that writes its starter
     questions first); its id, or None with why in ``body["notes"]``."""
-    from evo_agents.hub.server.run_state import notify_queued, write_event
+    from evo_agents.hub.server.runs.service.state import notify_queued, write_event
 
     who = await asker_of(conn, ctx)
     if who is None:

@@ -21,8 +21,10 @@ pytest.importorskip("sqlalchemy", reason="the hub tables need the hub-server ext
 from fastapi.testclient import TestClient
 from sqlalchemy import Text, cast, func, select, update
 
-from evo_agents.hub import bus, deliverer, jobs, plugin_events, tables
+from evo_agents.hub import bus, deliverer, jobs
+from evo_agents.hub.plugin import events as plugin_events
 from evo_agents.hub.server.app import create_app
+from evo_agents.hub.tables import core as tables
 from tests.hub import live
 from tests.hub.test_plugin_points import (  # noqa: F401 (fixtures)
     ASKED,
@@ -108,7 +110,7 @@ def test_without_the_broker_a_commit_queues_its_jobs_and_health_says_off(client,
 
 
 def test_a_broker_url_that_is_not_amqp_is_refused_and_its_password_never_logged():
-    from evo_agents.hub.config import ConfigError, load_config
+    from evo_agents.hub.config.core import ConfigError, load_config
 
     base = {"EVO_HUB_DSN": "postgresql://h@db/h"}
     with pytest.raises(ConfigError, match="amqp"):

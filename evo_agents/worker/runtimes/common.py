@@ -49,8 +49,7 @@ from collections.abc import Iterable, Mapping
 from importlib import metadata
 from pathlib import Path
 
-from evo_agents.hub import curator
-from evo_agents.worker import run_scope
+from evo_agents.hub.curator import core as curator
 from evo_agents.worker.adapter import (  # noqa: F401 (AgentFinished: the adapters raise it from here)
     Adapter,
     AgentEvent,
@@ -60,6 +59,7 @@ from evo_agents.worker.adapter import (  # noqa: F401 (AgentFinished: the adapte
     RunContext,
     probe_binary,
 )
+from evo_agents.worker.runner import scope as run_scope
 
 log = logging.getLogger("evo_agents.worker")
 

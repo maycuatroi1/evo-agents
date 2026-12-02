@@ -22,7 +22,8 @@ from urllib.parse import quote
 
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from evo_agents.hub import machines, runs
+from evo_agents.hub import machines
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.notifications.service.notifier import NOTIFIER
 from evo_agents.hub.server.workers.models.workers import Worker
@@ -67,8 +68,9 @@ def details(key: str, group: list[Worker], state: str) -> dict:
         found |= {"room_mb": _least(group, "memory", "room_mb")}
     if state == "quarantined":
         held = [w for w in group if w.quarantined_until is not None]
+        until = [w.quarantined_until for w in held if w.quarantined_until is not None]
         found |= {
-            "quarantined_until": max(w.quarantined_until for w in held).isoformat() if held else None,
+            "quarantined_until": max(until).isoformat() if until else None,
             "lost_runs": sum(w.lost_runs for w in held),
         }
     return found

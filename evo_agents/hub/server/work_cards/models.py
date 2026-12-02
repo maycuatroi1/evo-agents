@@ -5,8 +5,8 @@ from __future__ import annotations
 
 from pydantic import BaseModel, Field, model_validator
 
-from evo_agents.hub import system_context
-from evo_agents.hub.server.work_status_models import Outcome
+from evo_agents.hub.server.systems.models.work_status import Outcome
+from evo_agents.hub.system import context as system_context
 
 TITLE_CHARS = 200
 CARD_TEXT = "Work card: {title}"

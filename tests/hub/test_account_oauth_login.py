@@ -24,8 +24,8 @@ from socketserver import ThreadingMixIn
 
 import pytest
 
-from evo_agents.hub import claude_oauth
-from evo_agents.hub.claude_oauth import OAuthError, parse_code, tokens_from
+from evo_agents.hub.claude import oauth as claude_oauth
+from evo_agents.hub.claude.oauth import OAuthError, parse_code, tokens_from
 from evo_agents.hub.contract import commands
 from tests.hub import pg
 from tests.hub.test_run_cli import as_json
@@ -164,10 +164,10 @@ if pg.DSN:
     import httpx
     from sqlalchemy import select
 
-    from evo_agents.hub import tables
     from evo_agents.hub.server.accounts.repository.oauth import oauth_aad, open_tokens
     from evo_agents.hub.server.app import create_app
     from evo_agents.hub.server.credentials.models.sealing import Sealed, Sealer, Unsealable
+    from evo_agents.hub.tables import core as tables
     from tests.hub import test_credentials_api as leases_api
     from tests.hub.live import sql
     from tests.hub.test_credentials_api import OTHER, OWNER

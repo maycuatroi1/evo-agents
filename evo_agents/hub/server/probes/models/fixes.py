@@ -6,7 +6,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import timedelta
 
-from evo_agents.hub import review
+from evo_agents.hub.curator import review
 
 WEEK = timedelta(days=7)
 OPEN = ("open", "deferred")  # the states of a fix proposal still to answer

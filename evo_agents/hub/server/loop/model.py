@@ -29,7 +29,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime
 from typing import Protocol
 
-from evo_agents.hub.srs_backlog import Group
+from evo_agents.hub.srs.backlog import Group
 
 ENGINES = ("rules/1", "rules/2")  # loop_items.engine of the core work items, oldest first
 RULES_1, RULES_2 = ENGINES
@@ -57,7 +57,7 @@ PLUGIN_ENGINE = "plugin/{}"  # loop_items.engine of the work items a plugin's ru
 
 STATES = ("queued", "running", "watching", "waiting_human", "done", "cancelled")
 QUEUED, RUNNING, WATCHING, WAITING_HUMAN, DONE, CANCELLED = STATES
-FINISHED = (DONE, CANCELLED)  # tables_loop.FINISHED
+FINISHED = (DONE, CANCELLED)  # tables.areas.loop.FINISHED
 # Why a work item stands where it does, by state; done has no reason.
 REASONS = {
     QUEUED: ("breaker", "concurrency", "rate", "worker", "type_refused"),
@@ -106,7 +106,7 @@ EVENT_KINDS = (
 CREATED, READY, ADMITTED, DISPATCHED, WAITING, FAILED, TRIAGED, ASKED, DONE_EVENT, CANCELLED_EVENT, NOTED = EVENT_KINDS
 STRATEGIST, BA = "@strategist", "@ba"  # who a business work item stands for: the agent types of canvas and srs
 OWNER_OF = {BRAINSTORM: STRATEGIST, USE_CASE: BA, DISCOVER: STRATEGIST}
-# rules/2: the cells of the canvas whose claims a baseline moved to testing make core work items (tables_canvas.CELLS);
+# rules/2: the cells of the canvas whose claims a baseline moved to testing make core work items (tables.areas.canvas.CELLS);
 # a claim of any other cell makes none, whatever a core plugin's rule makes of it
 PROBLEM_CELL = "problem"
 SOLUTION_CELLS = ("solution", "unique_value_proposition")
@@ -131,7 +131,7 @@ MERGE_FINAL = "done"  # merge_gate.STATES: what follows its merge is over
 MERGED, REVERTED = "merged", "reverted"
 MERGE_HELD = ("blocked", "paused")  # merge_gate.STATES: a merge request that waits for a person
 ASKING = ("waiting", "parked")  # the states of a run whose agent waits for its owner's answer
-DRAFT, IN_REVIEW, WITHDRAWN = "draft", "in_review", "withdrawn"  # tables_srs.VERSION_STATES
+DRAFT, IN_REVIEW, WITHDRAWN = "draft", "in_review", "withdrawn"  # tables.areas.srs.VERSION_STATES
 # Triage and the person (the report's section Triage): the failure that opens triage, the one that asks a person, and
 # how long the third hand-out waits at most for the chat run of the triage thread.
 TRIAGE_AT, ASK_AT = 2, 3

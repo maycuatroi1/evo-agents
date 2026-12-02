@@ -22,10 +22,14 @@ if not pg.DSN:
 from fastapi import HTTPException
 from sqlalchemy import func, select, update
 
-from evo_agents.hub import autonomy_card, question_runs, runs, tables, task_runs
+from evo_agents.hub import question_runs
+from evo_agents.hub.autonomy import card as autonomy_card
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server import question_dispatch
-from evo_agents.hub.server.mcp_run import run_principal
+from evo_agents.hub.server.mcp.run import run_principal
 from evo_agents.hub.server.security import WORKER, authenticate
+from evo_agents.hub.tables import core as tables
+from evo_agents.hub.tasks import runs as task_runs
 from tests.hub import test_credentials_api as credentials_api
 from tests.hub import test_task_runs as task_runs_test
 from tests.hub.live import sql

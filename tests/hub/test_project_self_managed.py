@@ -18,7 +18,7 @@ if not pg.DSN:
 
 from sqlalchemy import select
 
-from evo_agents.hub import tables
+from evo_agents.hub.tables import core as tables
 from tests.hub import live
 from tests.hub.test_market import PROJECT, actions, grant, publisher_rows, started
 from tests.plugins.market_samples import LUMEN_REPO, LUMEN_SIGNER, lumen_release

@@ -1,4 +1,4 @@
-"""``evo-agents worker doctor`` (``evo_agents.worker.doctor``): each finding's code and severity, the exit status, and
+"""``evo-agents worker doctor`` (``evo_agents.worker.doctor.core``): each finding's code and severity, the exit status, and
 the warnings of ``evo-agents worker service install``.
 
 The checks step 11 of the worker-credentials plan names: other-admin from dscl (or the groups sudo and wheel on
@@ -24,8 +24,9 @@ import pytest
 
 from evo_agents.cli import main
 from evo_agents.hub.client import HubError, Unreachable
-from evo_agents.worker import doctor, service
-from evo_agents.worker.doctor import HIGH, LOW, MEDIUM, Finding, Group, Machine, Report
+from evo_agents.worker import service
+from evo_agents.worker.doctor import core as doctor
+from evo_agents.worker.doctor.core import HIGH, LOW, MEDIUM, Finding, Group, Machine, Report
 from evo_agents.worker.home import WorkerConfig, WorkerHome
 from tests.worker.test_service import FakeLaunchctl
 

@@ -4,7 +4,7 @@ it is cleared for read it, the repos of its project and the members of its chat.
 
 ``run_clearers`` names the people what a chat run reads must be cleared for: the person who started it and the member
 whose worker runs it, when another. ``chat_prompt`` builds the prompt the worker gives the agent, and the hub's own
-runtime gives a hub agent (``hub_runtime``).
+runtime gives a hub agent (``hub_runtime.core``).
 """
 
 from __future__ import annotations
@@ -14,7 +14,8 @@ from collections.abc import Sequence
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub import chat_runs as rules
-from evo_agents.hub import chats, runs
+from evo_agents.hub import chats
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.attachments import repository as attachment_store
 from evo_agents.hub.server.chats.models.access import LabelProject
 from evo_agents.hub.server.chats.models.runs import ChatRun

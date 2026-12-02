@@ -9,7 +9,10 @@ from sqlalchemy import BigInteger, and_, exists, func, insert, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import runs, system_context, tables, triage_rules
+from evo_agents.hub import triage_rules
+from evo_agents.hub.runs import core as runs
+from evo_agents.hub.system import context as system_context
+from evo_agents.hub.tables import core as tables
 
 # the states of a run that should move: a run that waits for an answer, parked or waiting, is quiet by design
 MOVING_STATES = ("queued", "leased", "running", "verifying")

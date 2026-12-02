@@ -131,9 +131,9 @@ if pg.DSN:
     from sqlalchemy import select
     from sqlalchemy.ext.asyncio import create_async_engine
 
-    from evo_agents.hub import tables
     from evo_agents.hub.server.app import create_app
     from evo_agents.hub.server.identity.service.user_emails import logins_of_emails
+    from evo_agents.hub.tables import core as tables
     from tests.hub.test_run_stream import serving
 
 MEMBERS = {"octo": ("octo", 101), "other": ("lumen-dev", 102), "admin": (live.ADMIN, 7)}

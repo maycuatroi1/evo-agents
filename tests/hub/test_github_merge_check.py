@@ -25,10 +25,12 @@ if not pg.DSN:
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
-from evo_agents.hub import judge, runs, tables
+from evo_agents.hub.curator import judge
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.app import create_app
 from evo_agents.hub.server.forge.models.forges import github_target
 from evo_agents.hub.server.merge.service import check as merge_check
+from evo_agents.hub.tables import core as tables
 from tests.hub.fake_github import FakePull
 from tests.hub.live import sql
 from tests.hub.test_credentials_api import (  # noqa: F401 (app_key is a fixture)

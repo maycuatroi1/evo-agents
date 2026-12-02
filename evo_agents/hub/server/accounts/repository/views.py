@@ -7,10 +7,11 @@ from __future__ import annotations
 from sqlalchemy import Numeric, case, cast, func, select, union
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import runs, tables
-from evo_agents.hub.credentials import PROVIDER_KIND
+from evo_agents.hub.credentials.core import PROVIDER_KIND
 from evo_agents.hub.gateway_runs import GATEWAY
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.accounts.models.views import DAY, MAX_SWITCHES, TAKEN_BY, WEEK
+from evo_agents.hub.tables import core as tables
 
 # The figures of a member's accounts
 

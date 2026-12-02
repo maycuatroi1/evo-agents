@@ -128,7 +128,7 @@ as this plugin reads srs's items: neither imports the other.
 ## The event tasks.status
 
 Every status a task takes emits the event `tasks.status`, in the transaction that set it
-(`evo_agents/hub/task_status.py`, plan loop-engine):
+(`evo_agents/hub/tasks/status.py`, plan loop-engine):
 
 | Cause | When | Who |
 | --- | --- | --- |

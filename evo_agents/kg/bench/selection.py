@@ -191,7 +191,7 @@ def ask_bench(asked: Asked, cache: Path, bench: str, options, graph) -> None:
 def ask_local(asked: Asked, local: list[tuple[str, Path]], project_name: str | None, options) -> None:
     """Ask the local sets on a build in memory of the corpus of ``project_name`` on this machine."""
     from evo_agents.kg.bench import rows_file, run
-    from evo_agents.kg.evaluate import load_set, project_checkouts
+    from evo_agents.kg.eval.core import load_set, project_checkouts
     from evo_agents.kg.project import resolve_project
 
     snap = None

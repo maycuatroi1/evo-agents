@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub.plugin_calls import CoreContext
+from evo_agents.hub.plugin.calls import CoreContext
 from evo_agents.hub.server.chats.service.runs import chat_run
 from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.project_registry.service.access import project_access
@@ -27,8 +27,8 @@ from evo_agents.hub.server.tasks.repository import runs
 from evo_agents.hub.server.tasks.repository import tasks as task_rows
 from evo_agents.hub.server.tasks.service import links, writes
 from evo_agents.hub.server.tasks.service.project import graph_changed, settings, writer
-from evo_agents.hub.tables_srs import FRAME_TASK_PREFIX
-from evo_agents.hub.task_runs import task_of
+from evo_agents.hub.tables.areas.srs import FRAME_TASK_PREFIX
+from evo_agents.hub.tasks.runs import task_of
 
 
 @dataclass(frozen=True)

@@ -1,5 +1,5 @@
 """The Curator's ledger, the outcome of its merged changes and the circuit breaker of the night shift
-(``evo_agents.hub.ledger``, ``evo_agents.hub.server.curator.routes.ledger``, ``evo_agents.hub.server.outcomes``); and schema 0018.
+(``evo_agents.hub.curator.ledger``, ``evo_agents.hub.server.curator.routes.ledger``, ``evo_agents.hub.server.outcomes``); and schema 0018.
 
 The checks step 7 of the curator-agent plan names for a11: each proposal has lines in a ledger the hub only adds to,
 each naming who acted (the hub's code, an agent with its run, a member), what happened, the commit, the default
@@ -27,9 +27,13 @@ if not pg.DSN:
 import psycopg
 from sqlalchemy import func, insert, select, update
 
-from evo_agents.hub import curator, jobs, ledger, runs, tables
+from evo_agents.hub import jobs
+from evo_agents.hub.curator import core as curator
+from evo_agents.hub.curator import ledger
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.outcomes import measure_outcomes
 from evo_agents.hub.server.proposals.service.record import check_draft
+from evo_agents.hub.tables import core as tables
 from evo_agents.hub.worker import queue
 from tests.hub.fake_github import FakePull
 from tests.hub.live import sql

@@ -15,7 +15,7 @@ host the redirect names. A hub URL must be https, or http to a loopback address 
 a timeout, and a hub or a GitHub that does not answer is an error naming its URL.
 
 ``Connections`` keeps HTTP(S) connections to hubs open between requests, for callers that send many small ones, such
-as ``evo-agents hub mcp`` (``evo_agents.hub.mcp_proxy``): a TLS handshake costs more than the request itself. It sends
+as ``evo-agents hub mcp`` (``evo_agents.hub.mcp.proxy``): a TLS handshake costs more than the request itself. It sends
 the same requests ``_send`` does, answers and fails the same way, and falls back to ``_send`` when a proxy is
 configured for the hub.
 
@@ -49,7 +49,7 @@ from pathlib import Path
 
 from evo_agents import __version__
 from evo_agents.hub.api import paths
-from evo_agents.hub.credentials import HUB_TOKEN_ENV, HUB_URL_ENV
+from evo_agents.hub.credentials.core import HUB_TOKEN_ENV, HUB_URL_ENV
 from evo_agents.infra.files import write_private
 
 DEFAULT_GITHUB_URL = "https://github.com"
@@ -134,7 +134,7 @@ class Credentials:
     url: str
     login: str  # empty for those of TOKEN_VARIABLE, which name no login: GET /v1/auth/whoami says it
     token: str
-    run: int | None = None  # a worker token's, for the agent of this run (``evo_agents.hub.mcp_proxy``)
+    run: int | None = None  # a worker token's, for the agent of this run (``evo_agents.hub.mcp.proxy``)
     from_env: bool = False  # read from TOKEN_VARIABLE and URL_VARIABLE, not from a login directory
 
     def __repr__(self) -> str:  # the token stays out of tracebacks

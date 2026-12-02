@@ -39,7 +39,8 @@ from sqlalchemy import insert, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import author, runs, tables
+from evo_agents.hub import author
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.autonomy.service import hold as autonomy_hold
 from evo_agents.hub.server.autonomy.service import runs as run_autonomy
@@ -60,6 +61,7 @@ from evo_agents.hub.server.loop.runs_of import goal_owner
 from evo_agents.hub.server.repo_origins import repo_origins
 from evo_agents.hub.server.runs.models.placement import normalized
 from evo_agents.hub.server.security import holds
+from evo_agents.hub.tables import core as tables
 
 log = logging.getLogger(__name__)
 
@@ -98,8 +100,8 @@ async def _owner(conn: AsyncConnection, project_id: int, worker: LoopWorker) -> 
 async def _insert(conn: AsyncConnection, values: dict, item: ItemView) -> tuple[int | None, str | None]:
     """(the run made of ``values`` for work item ``item``, why the database refused it), in a savepoint; queued for its
     worker. It acts for the owner of the item's goal (``run_autonomy``), for the sponsor of its agent without one."""
-    from evo_agents.hub.server.run_state import notify_queued
     from evo_agents.hub.server.runs.service.dispatch import insert_run
+    from evo_agents.hub.server.runs.service.state import notify_queued
 
     who = run_autonomy.For(user_id=await goal_owner(conn, item.goal_id), hub=True)
     try:
@@ -114,7 +116,7 @@ async def _insert(conn: AsyncConnection, values: dict, item: ItemView) -> tuple[
 
 async def _handed(conn: AsyncConnection, project: str, project_id: int, item: ItemView, run_id: int, owner) -> None:
     """The run's first event, its link on the frame task, and the audit row."""
-    from evo_agents.hub.server.run_state import write_event
+    from evo_agents.hub.server.runs.service.state import write_event
 
     text = f"Queued by the Loop of project {project} for work item #{item.id} ({item.key}), as {owner[0]}."
     await write_event(conn, run_id, {"text": text, "loop_item": item.id})
@@ -272,7 +274,7 @@ async def _task_run(conn: AsyncConnection, project_id: int, item: ItemView) -> H
         task, title = await texts.use_case_task(conn, project, item)
     handed = await caps.hand_task(conn, project_id, item.kind, task, title, await goal_owner(conn, item.goal_id))
     if handed.run_id is not None:
-        from evo_agents.hub.server.run_state import write_event
+        from evo_agents.hub.server.runs.service.state import write_event
 
         text = f"Queued by the Loop of project {project} for work item #{item.id} ({item.key})."
         await write_event(conn, handed.run_id, {"text": text, "loop_item": item.id})

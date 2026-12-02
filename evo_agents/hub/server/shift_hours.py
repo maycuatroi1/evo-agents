@@ -12,8 +12,9 @@ from __future__ import annotations
 from sqlalchemy import exists, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import judge, replay, tables
-from evo_agents.hub.server.run_state import move_run
+from evo_agents.hub.curator import judge, replay
+from evo_agents.hub.server.runs.service.state import move_run
+from evo_agents.hub.tables import core as tables
 
 WAITING_STATES = ("planned", *replay.REPLAY_STATES)  # a change in one of these may want a run outside the window
 

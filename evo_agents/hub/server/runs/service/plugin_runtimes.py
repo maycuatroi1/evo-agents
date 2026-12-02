@@ -26,9 +26,10 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import runs, tables
-from evo_agents.hub.plugin_calls import enabled_plugins, enabled_query, manifest_of
+from evo_agents.hub.plugin.calls import enabled_plugins, enabled_query, manifest_of
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.runs.models import available
+from evo_agents.hub.tables import core as tables
 from evo_agents.plugins.manifest import ManifestError
 from evo_agents.plugins.runtimes import AcpRuntime, acp_runtimes, is_plugin_runtime, plugin_of
 

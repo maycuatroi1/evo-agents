@@ -1,4 +1,4 @@
-"""A release run (kind ``release``, ``ReleaseRun``, ``evo_agents.hub.release_runs``): the cut of a new version, or the
+"""A release run (kind ``release``, ``ReleaseRun``, ``evo_agents.hub.releases.runs``): the cut of a new version, or the
 fix forward of a red tag, in a cycle of a project's daily release.
 
 The daemon takes the run's leases for the one repo its claim names (``release.repo``): a release run is guarded as a run
@@ -23,11 +23,14 @@ import json
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from evo_agents.hub import release_runs, releases, runs
-from evo_agents.worker import gitops, run_kinds
+from evo_agents.hub.releases import core as releases
+from evo_agents.hub.releases import runs as release_runs
+from evo_agents.hub.runs import core as runs
+from evo_agents.worker import gitops
 from evo_agents.worker.checkouts import default_branch_of
 from evo_agents.worker.hubapi import HubProblem, Unreachable, hub_retry
 from evo_agents.worker.runner import access, origin, push, verify
+from evo_agents.worker.runner import traits as run_kinds
 from evo_agents.worker.runner.common import HARD_STOP_TRIES, RunFailed, commit_cause, push_cause, wait_or
 from evo_agents.worker.runner.conversation import Conversation
 from evo_agents.worker.runner.directory import RunDirectory

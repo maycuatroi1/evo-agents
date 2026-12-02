@@ -6,8 +6,8 @@ from __future__ import annotations
 from sqlalchemy import delete, insert, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
-from evo_agents.hub.plugin_calls import effective_grant, enabled_query, enablements
+from evo_agents.hub.plugin.calls import effective_grant, enabled_query, enablements
+from evo_agents.hub.tables import core as tables
 
 
 def project_query(project_id: int):

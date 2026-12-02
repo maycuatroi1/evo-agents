@@ -28,7 +28,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Header, HTTPException, Path, Request, Response
 
-from evo_agents.hub.config import HubConfig
+from evo_agents.hub.config.core import HubConfig
 from evo_agents.hub.server.autonomy.service import guards as route_autonomy
 from evo_agents.hub.server.credentials.models.sealing import Sealer
 from evo_agents.hub.server.errors import ErrorBody

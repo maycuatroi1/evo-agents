@@ -33,7 +33,7 @@ from dataclasses import replace
 
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub.plugin_calls import enabled_in
+from evo_agents.hub.plugin.calls import enabled_in
 from evo_agents.hub.server.agents.service.agent_types import enabled_type
 from evo_agents.hub.server.canvas.models.content import CanvasError
 from evo_agents.hub.server.canvas.models.judged import FEEDBACK_KEY, MAX_ITEMS, MAX_PASS_CHARS, Item, JudgingRow
@@ -45,7 +45,7 @@ from evo_agents.hub.server.canvas.service import checks, reads, writes
 from evo_agents.hub.server.canvas.service.acting import PLUGIN, STRATEGIST, Acting, member_access
 from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.runs.service.task_dispatch import hand_own_task
-from evo_agents.hub.tables_canvas import MAX_SUMMARY_CHARS
+from evo_agents.hub.tables.areas.canvas import MAX_SUMMARY_CHARS
 
 log = logging.getLogger("evo_agents.hub.server.canvas.judging")  # the name it logged under before the layers
 

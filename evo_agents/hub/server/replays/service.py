@@ -1,5 +1,5 @@
 """The Curator's replays on the hub: the night shift's replay runs, what their workers report, and reading them.
-``evo_agents.hub.replay`` holds the model and ``evo_agents.hub.replay_suite`` the job that builds each project's suite
+``evo_agents.hub.curator.replay`` holds the model and ``evo_agents.hub.curator.suite`` the job that builds each project's suite
 of replay tasks.
 
 The night shift (``curator.service.shift``) queues, after a judge run that waits and the Builder of a planned change,
@@ -32,7 +32,7 @@ select split alone and no change's replays, and no replay run reads for it eithe
 
 The package has four layers, which import-linter keeps in order (contract ``hub-replays-layers``): ``routes`` and
 ``mcp`` (the HTTP routes and the MCP tool), then ``service`` (this module: queueing, the claim, the worker's report
-and the reads), ``repository`` (every SQL statement, on ``evo_agents.hub.tables``) and ``models`` (the Pydantic
+and the reads), ``repository`` (every SQL statement, on ``evo_agents.hub.tables.core``) and ``models`` (the Pydantic
 bodies, the audit action and the refusals).
 """
 
@@ -46,15 +46,17 @@ import secrets
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import curator, replay, runs
+from evo_agents.hub.curator import core as curator
+from evo_agents.hub.curator import replay
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.base.errors import Conflict, Forbidden, NotFound
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.changes.service import tiers as change_tiers
+from evo_agents.hub.server.curator.repository.night_cost import kind_cost
 from evo_agents.hub.server.forge.models.forges import forge_named
 from evo_agents.hub.server.forge.service.protection import need_reader
-from evo_agents.hub.server.night_cost import kind_cost
-from evo_agents.hub.server.plans import service as plan_service
+from evo_agents.hub.server.plans.service import core as plan_service
 from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.replays import repository as store
@@ -67,10 +69,10 @@ from evo_agents.hub.server.replays.models import (
     ReplayTask,
     ReplayTaskList,
 )
-from evo_agents.hub.server.run_state import RunStep, notify_queued, write_event
 from evo_agents.hub.server.runs.models import NOT_HELD
 from evo_agents.hub.server.runs.service.claims import worker_of
 from evo_agents.hub.server.runs.service.dispatch import insert_run
+from evo_agents.hub.server.runs.service.state import RunStep, notify_queued, write_event
 from evo_agents.hub.server.runs.service.views import lock_plan, plan_activity
 from evo_agents.hub.server.security import Principal
 

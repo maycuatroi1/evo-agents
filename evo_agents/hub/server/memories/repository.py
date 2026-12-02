@@ -35,9 +35,8 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables, tables_memory_agents
 from evo_agents.hub.db import one_of
-from evo_agents.hub.memory_files import SHARED_TYPES
+from evo_agents.hub.memory.files import SHARED_TYPES
 from evo_agents.hub.server.memories.models import (
     BATCH,
     BOTH,
@@ -52,6 +51,8 @@ from evo_agents.hub.server.memories.models import (
     Memory,
     Row,
 )
+from evo_agents.hub.tables import core as tables
+from evo_agents.hub.tables.areas import memory_agents as tables_memory_agents
 
 # What a memory shows of its upkeep
 

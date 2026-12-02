@@ -1,5 +1,5 @@
 """The shapes of session digests (``evo_agents.hub.server.digests``): the digest of one session as the Stop hook
-pushes it and as the hub keeps it (``SessionDigest``, checked against the limits of ``evo_agents.hub.digest``), what
+pushes it and as the hub keeps it (``SessionDigest``, checked against the limits of ``evo_agents.hub.sessions.digest``), what
 a list and a read answer, the limits of a request (``BoundedRoute``) and the texts of the refusals."""
 
 from __future__ import annotations
@@ -11,8 +11,8 @@ from fastapi import HTTPException, Path, Request
 from fastapi.routing import APIRoute
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
-from evo_agents.hub import digest
 from evo_agents.hub.server.errors import ErrorBody
+from evo_agents.hub.sessions import digest
 
 DIGEST_DAYS = 90  # a digest not pushed again for this long is deleted
 MAX_REQUEST = 2 * 1024 * 1024  # a digest at its limits, escaped as JSON at worst, fits
@@ -132,7 +132,7 @@ class ToolChars(BaseModel):
 
 
 class SessionDigest(BaseModel):
-    """The digest of one session, as ``evo_agents.hub.digest.build`` makes it."""
+    """The digest of one session, as ``evo_agents.hub.sessions.digest.build`` makes it."""
 
     cwd: str = Field(min_length=1, max_length=digest.MAX_CWD, description="the session's working directory")
     messages: int = Field(ge=digest.MIN_MESSAGES, le=digest.MAX_COUNT, description="of the person and the model")

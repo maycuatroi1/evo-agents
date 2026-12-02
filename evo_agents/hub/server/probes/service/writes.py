@@ -10,7 +10,7 @@ import logging
 from sqlalchemy import func
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import probes as probe_shape
+from evo_agents.hub.curator import probes as probe_shape
 from evo_agents.hub.server.base.auditor import Auditor
 from evo_agents.hub.server.base.errors import Conflict, Forbidden, NotFound, Unprocessable
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
@@ -26,7 +26,7 @@ from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.proposals.repository.record import project_repos
 from evo_agents.hub.server.proposals.service.record import held_review_run, writer_of
-from evo_agents.hub.server.run_state import write_event
+from evo_agents.hub.server.runs.service.state import write_event
 from evo_agents.hub.server.security import Principal, holds
 
 log = logging.getLogger(__name__)

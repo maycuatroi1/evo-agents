@@ -7,10 +7,10 @@ from sqlalchemy import func, insert, literal, null, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub import chat_runs as rules
-from evo_agents.hub import tables
 from evo_agents.hub.author import harness_repo
 from evo_agents.hub.server.chats.models.runs import CONTINUED, MISSED_MESSAGES
 from evo_agents.hub.server.runs.service.worker_fit import workers_of
+from evo_agents.hub.tables import core as tables
 
 # The worker
 

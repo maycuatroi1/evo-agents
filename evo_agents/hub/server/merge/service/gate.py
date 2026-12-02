@@ -1,5 +1,5 @@
 """The hub's merge queue on GitLab, up to its gate before merge (plan gitlab-merge-queue, criterion a4; the rules are
-``evo_agents.hub.merge_gate``'s): the job that reads the merge requests of each repo an autonomy policy has in mode
+``evo_agents.hub.merge.gate``'s): the job that reads the merge requests of each repo an autonomy policy has in mode
 auto, opens those of the hub's runs, runs the gates on each one and queues its Judges; the hand-off of the Curator's
 merge requests its Judge passed. ``evo_agents.hub.server.merge.service.judge`` holds the judge runs; ``service.gate_pass`` the pass over one repo, and
 ``repository.gate`` the queries of the rows and their ledger.
@@ -48,7 +48,10 @@ from collections import Counter
 
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import approval_heads, autonomy, judge, merge_gate
+from evo_agents.hub import approval_heads
+from evo_agents.hub.autonomy import core as autonomy
+from evo_agents.hub.curator import judge
+from evo_agents.hub.merge import gate as merge_gate
 from evo_agents.hub.server.autonomy.repository.policies import project_repos
 from evo_agents.hub.server.autonomy.service import gates as autonomy_gates
 from evo_agents.hub.server.changes.service import tiers as change_tiers

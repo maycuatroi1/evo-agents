@@ -2,7 +2,7 @@
 
 A project with git history has no plan and no session on the hub the day its first build succeeds, and a graph nobody
 can measure cannot be configured from its measures. So that build writes version 1 of the project's set from the
-commits the graph holds (``evo_agents.kg.eval_commits``; the hub has no checkout): set ``commits``, a question for each
+commits the graph holds (``evo_agents.kg.eval.commits``; the hub has no checkout): set ``commits``, a question for each
 commit that asks something, in the tune or holdout part by the hash of its id, like every set. The holdout answers stay
 on the hub, as the routes of ``evo_agents.hub.server.kg.routes.eval_sets`` keep them.
 
@@ -20,9 +20,9 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
 from evo_agents.hub.access import ProjectRules
-from evo_agents.kg.snapshot import StoreRows
+from evo_agents.hub.tables import core as tables
+from evo_agents.kg.snapshot.core import StoreRows
 
 log = logging.getLogger("evo_agents.hub.kg.runs.eval_starter")
 
@@ -42,8 +42,8 @@ def clean(entries: list[dict]) -> list[dict]:
 
 
 def questions_of(rows: StoreRows, ceiling: tuple[int, int] | None) -> list[dict]:
-    """The starter questions of the rows of a build (``evo_agents.kg.eval_commits.rows_questions``). Blocking."""
-    from evo_agents.kg.eval_commits import rows_questions
+    """The starter questions of the rows of a build (``evo_agents.kg.eval.commits.rows_questions``). Blocking."""
+    from evo_agents.kg.eval.commits import rows_questions
 
     return rows_questions(rows, ceiling=ceiling).questions
 

@@ -18,7 +18,8 @@ if not pg.DSN:
 
 from sqlalchemy import event, select
 
-from evo_agents.hub import chats, tables
+from evo_agents.hub import chats
+from evo_agents.hub.tables import core as tables
 from tests.hub import test_chats as group_chats
 from tests.hub.live import sql
 from tests.hub.test_runs import OTHER, OWNER, PROJECT, STRANGER

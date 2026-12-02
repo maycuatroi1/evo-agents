@@ -26,7 +26,7 @@ from evo_agents import __version__
 from evo_agents.kg.bench import datasets, graphs
 from evo_agents.kg.bench.datasets import BenchError
 from evo_agents.kg.bench.tasks import HOLDOUT, TEST, TUNE, Task, load_tasks, sample
-from evo_agents.kg.evaluate import (
+from evo_agents.kg.eval.core import (
     HIT_K,
     LINE_BUDGET,
     Outcome,
@@ -51,7 +51,7 @@ DEFAULT_LIMIT = 10
 DEFAULT_BUDGET_TOKENS = 3000
 MAX_HOURS = 6.0
 # plain: plain BM25 (SnapshotView.plain_search), the sets' baseline; snapshot: the graph's ranking on an in-RAM snapshot of the
-# build (evo_agents.kg.snapshot), kg_search only
+# build (evo_agents.kg.snapshot.core), kg_search only
 SEARCHES = ("graph", "bm25", "plain", "files", "hybrid", "snapshot")
 
 
@@ -236,9 +236,9 @@ def part_numbers(records: list[dict], outcomes: list[Outcome], method: str, prim
 def ensure_vectors(project_dir: Path, cache: Path) -> None:
     """Put into the graph of the project in ``project_dir`` the vectors of its rows, those the repo's other snapshots
     had read from ``cache`` (``rows_file.VectorFile``), and keep the graph again when they changed."""
-    from evo_agents.kg import semantic
     from evo_agents.kg.bench import rows_file
-    from evo_agents.kg.graph_rows import RowsVectors
+    from evo_agents.kg.graph.rows import RowsVectors
+    from evo_agents.kg.rank import semantic
 
     rows = rows_file.read_rows(project_dir)
     graph = RowsVectors(rows)
@@ -283,8 +283,8 @@ def session_of(project, search: str, files: tuple | None = None, snap=None):
 
 def snapshot_session(session):
     """A session that answers kg_search on the in-RAM snapshot ``session`` (a ``rows_file.RowsSession``) reads, as
-    its clearance and audience read it (``evo_agents.kg.snapshot_search``)."""
-    from evo_agents.kg.snapshot_search import SnapshotSearch, SnapshotSession
+    its clearance and audience read it (``evo_agents.kg.snapshot.search``)."""
+    from evo_agents.kg.snapshot.search import SnapshotSearch, SnapshotSession
 
     view = session.view()
     search = SnapshotSearch(
@@ -360,19 +360,13 @@ def _ask_repo(cache: Path, bench: str, tasks: list[Task], options: Options) -> A
 
 def ranking_digest() -> str:
     """Digest of the code that ranks and serves a search (not of the graph's extractor): a change of it asks again."""
-    from evo_agents.kg import (
-        asked,
-        locate,
-        ppr,
-        rank,
-        search,
-        semantic,
-        serve,
-        serve_search,
-        snapshot,
-        snapshot_search,
-        text,
-    )
+    from evo_agents.kg import asked, search, text
+    from evo_agents.kg.rank import core as rank
+    from evo_agents.kg.rank import locate, ppr, semantic
+    from evo_agents.kg.serve import core as serve
+    from evo_agents.kg.serve import search as serve_search
+    from evo_agents.kg.snapshot import core as snapshot
+    from evo_agents.kg.snapshot import search as snapshot_search
 
     modules = (asked, locate, ppr, rank, search, semantic, serve, serve_search, snapshot, snapshot_search, text)
     parts = [Path(m.__file__).read_bytes() for m in modules]
@@ -529,8 +523,8 @@ def local_checkouts(project: str | None):
 
 
 def rank_state() -> dict:
-    """The learned order of kg_search the run asked with ($EVO_KG_RANK, evo_agents.kg.rank)."""
-    from evo_agents.kg import rank
+    """The learned order of kg_search the run asked with ($EVO_KG_RANK, evo_agents.kg.rank.core)."""
+    from evo_agents.kg.rank import core as rank
 
     return rank.state()
 

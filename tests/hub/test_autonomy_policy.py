@@ -1,4 +1,4 @@
-"""The autonomy policy of a project (``evo_agents.hub.autonomy``, ``evo_agents.hub.server.autonomy.service.policies`` and
+"""The autonomy policy of a project (``evo_agents.hub.autonomy.core``, ``evo_agents.hub.server.autonomy.service.policies`` and
 ``evo_agents.hub.cli.policy``), as criterion a2 of plan gitlab-merge-queue names it: an admin of the project writes
 the policy whole as its next revision, with the keys and defaults the member approved on 2026-10-21 (no key caps a
 diff or the merges of a day); every revision is kept, audited, read back and compared; a key a revision leaves out
@@ -14,8 +14,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from evo_agents.hub import autonomy
-from evo_agents.hub.autonomy import Key, RepoFacts
+from evo_agents.hub.autonomy import core as autonomy
+from evo_agents.hub.autonomy.core import Key, RepoFacts
 from evo_agents.hub.cli.policy import read_policy
 from evo_agents.hub.contract import commands
 from tests.hub import live, pg
@@ -276,8 +276,8 @@ if pg.DSN:
     from fastapi.testclient import TestClient
     from sqlalchemy import func, select
 
-    from evo_agents.hub import tables
     from evo_agents.hub.server.app import create_app
+    from evo_agents.hub.tables import core as tables
     from tests.hub.test_chats import OPEN_SINKS
     from tests.hub.test_plans import PROJECT, registration
     from tests.hub.test_run_stream import serving

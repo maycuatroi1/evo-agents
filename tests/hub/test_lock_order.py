@@ -17,10 +17,11 @@ if not pg.DSN:
 from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import create_async_engine
 
-from evo_agents.hub import spend_store, tables
-from evo_agents.hub.server.run_retry import next_attempt
+from evo_agents.hub import spend_store
+from evo_agents.hub.server.runs.repository.retry import next_attempt
 from evo_agents.hub.server.runs.service import claims, reports
 from evo_agents.hub.server.security import Principal
+from evo_agents.hub.tables import core as tables
 from tests.hub.live import sql
 from tests.hub.test_runs import add_worker, claim, client, dispatched, hub, moved, set_run  # noqa: F401 (fixtures)
 

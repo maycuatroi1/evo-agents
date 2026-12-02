@@ -1,4 +1,4 @@
-"""The event tasks.status (``evo_agents.hub.task_status``), as criterion a3 of plan loop-engine names it.
+"""The event tasks.status (``evo_agents.hub.tasks.status``), as criterion a3 of plan loop-engine names it.
 
 Every status a task takes emits tasks.status in the transaction that set it: a task made on the web, the CLI or for a
 member by an agent (cause create, ``from`` None), an edit of its status (edit; an edit that leaves the status emits
@@ -22,7 +22,9 @@ if not pg.DSN:
 
 from sqlalchemy import select
 
-from evo_agents.hub import hub_events, plugin_events, tables
+from evo_agents.hub import hub_events
+from evo_agents.hub.plugin import events as plugin_events
+from evo_agents.hub.tables import core as tables
 from evo_agents.plugins import protocol
 from tests.hub import live
 from tests.hub.live import sql

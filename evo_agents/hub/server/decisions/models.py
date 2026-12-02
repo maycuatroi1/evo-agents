@@ -6,7 +6,7 @@ only with ``recommended``), whether the act it asks about can be undone (``rever
 it can), and the refs of what it rests on (``evidence``, each in a form of ``evo_agents.hub.decision_asks``); a ref in
 no such form is 422. A decision asked without them shows null and an empty list.
 
-A decision of category credential may carry a request (``credential_request``, ``evo_agents.hub.credential_requests``):
+A decision of category credential may carry a request (``credential_request``, ``evo_agents.hub.credentials.requests``):
 the variable the run needs, the name of the secret that keeps its value and whether it asks for the owner's account on
 the hub. Such a decision takes no options of the agent's: the hub gives it those of ``credential_requests.options``.
 The answer to it may carry the variable's value (``AnswerIn.secret``), which no view of the decision, no error and no
@@ -35,8 +35,10 @@ from typing import Annotated, Literal
 from fastapi import Path
 from pydantic import BaseModel, Field, SecretStr, field_validator, model_validator
 
-from evo_agents.hub import approval_heads, credential_requests, decision_asks, outputs, runs
-from evo_agents.hub.credentials import MAX_SECRET_BYTES
+from evo_agents.hub import approval_heads, decision_asks, outputs
+from evo_agents.hub.credentials import requests as credential_requests
+from evo_agents.hub.credentials.core import MAX_SECRET_BYTES
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.outputs.models import RunOutput
 from evo_agents.hub.server.runs.models import LINE, MAX_ID
 from evo_agents.hub.server.waiting_on import WaitingOn

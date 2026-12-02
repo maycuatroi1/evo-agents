@@ -15,7 +15,8 @@ if not pg.DSN:
 
 from sqlalchemy import select
 
-from evo_agents.hub import runs, tables
+from evo_agents.hub.runs import core as runs
+from evo_agents.hub.tables import core as tables
 from tests.hub.live import sql
 from tests.hub.test_credentials_api import MINE, OWNER, audit_rows
 from tests.hub.test_curator import PROJECT

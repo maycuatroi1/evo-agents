@@ -16,9 +16,9 @@ import pytest
 pytest.importorskip("boto3")
 pytest.importorskip("moto")
 
-from evo_agents.hub.blob_migrate import check, migrate, read_env_file, store_from_env
-from evo_agents.hub.blobs import BlobStore, blob_key
-from evo_agents.hub.config import (
+from evo_agents.hub.blobs.core import BlobStore, blob_key
+from evo_agents.hub.blobs.migrate import check, migrate, read_env_file, store_from_env
+from evo_agents.hub.config.core import (
     S3_ADDRESSING_STYLE,
     S3_PROVIDER,
     S3_PROVIDERS,

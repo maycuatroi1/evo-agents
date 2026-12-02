@@ -1,4 +1,4 @@
-"""The run reach of a member (``run_access_rules.REACH_GROUPS``, ``users.run_reach``): the groups agents, workers,
+"""The run reach of a member (``runs.service.access_rules.REACH_GROUPS``, ``users.run_reach``): the groups agents, workers,
 curator, releases, answers and runs, which the tokens of the member's runs that run as them reach once the member opened them.
 
 Empty, a run's token is refused there as before, with a refusal that says how the owner opens the group. Each group
@@ -22,12 +22,13 @@ from sqlalchemy import func, select
 
 from evo_agents.clikit import UsageError
 from evo_agents.hub import client as hub_client
-from evo_agents.hub import tables
 from evo_agents.hub.cli.autonomy import reach_groups
-from evo_agents.hub.server import run_access, run_access_rules
 from evo_agents.hub.server.autonomy.models.levels import RunReachSet
 from evo_agents.hub.server.autonomy.service import levels as autonomy_store
-from evo_agents.hub.server.run_access_rules import REACH_GROUPS, refusal
+from evo_agents.hub.server.runs.service import access as run_access
+from evo_agents.hub.server.runs.service import access_rules as run_access_rules
+from evo_agents.hub.server.runs.service.access_rules import REACH_GROUPS, refusal
+from evo_agents.hub.tables import core as tables
 from tests.hub import test_credentials_api as credentials_api
 from tests.hub.contract_keys import assert_json_keys
 from tests.hub.live import sql

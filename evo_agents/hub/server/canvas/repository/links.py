@@ -9,11 +9,11 @@ from typing import Any
 from sqlalchemy import and_, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
+from evo_agents.hub.tables import core as tables
 
 
 async def use_cases(conn: AsyncConnection, project_id: int, keys: list[str]) -> dict[str, Any]:
-    """By code key (``tables_srs.code_key``), the item of the SRS of project ``project_id`` each of ``keys`` names:
+    """By code key (``tables.areas.srs.code_key``), the item of the SRS of project ``project_id`` each of ``keys`` names:
     its kind, code, the version it was dropped in and its document's label."""
     c, i, d = tables.srs.codes, tables.srs.items, tables.srs.documents
     query = (

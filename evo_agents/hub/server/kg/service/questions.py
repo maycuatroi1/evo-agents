@@ -12,9 +12,9 @@ from datetime import datetime
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import runs
 from evo_agents.hub.kg.runs import questions as model
 from evo_agents.hub.kg.runs.eval_starter import set_digest
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.kg import built_graphs
@@ -24,8 +24,8 @@ from evo_agents.hub.server.kg.repository import questions as repository
 from evo_agents.hub.server.kg.service.audience import agent_audience
 from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.security import Principal, holds
-from evo_agents.hub.tables_kg import INIT_ACTIVE
-from evo_agents.kg.evaluate import HOLDOUT, split_of
+from evo_agents.hub.tables.areas.kg import INIT_ACTIVE
+from evo_agents.kg.eval.core import HOLDOUT, split_of
 
 log = logging.getLogger(__name__)
 

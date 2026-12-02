@@ -8,7 +8,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
-from evo_agents.hub import autonomy
+from evo_agents.hub.autonomy import core as autonomy
 from evo_agents.hub.server.base.models import StrictModel
 
 MAX_REVISION = 2**31 - 1

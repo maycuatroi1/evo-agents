@@ -579,10 +579,10 @@ ROUTER_REGISTRY = {"evo_agents.hub.server.routers", "evo_agents.hub.server.app"}
 # MCP tools and an agent's hub tools answer with the handlers of memories, plans and the kg's optimize, and the plugin
 # bridge matches the endpoint a page calls against the handlers it lets through.
 ROUTER_CALLERS = {
-    ("evo_agents.hub.server.hub_tools", "evo_agents.hub.server.memories.routes"),
-    ("evo_agents.hub.server.mcp", "evo_agents.hub.server.kg.routes.optimize"),
-    ("evo_agents.hub.server.mcp", "evo_agents.hub.server.memories.routes"),
-    ("evo_agents.hub.server.mcp", "evo_agents.hub.server.plans.routes"),
+    ("evo_agents.hub.server.hub_runtime.tools", "evo_agents.hub.server.memories.routes"),
+    ("evo_agents.hub.server.mcp.core", "evo_agents.hub.server.kg.routes.optimize"),
+    ("evo_agents.hub.server.mcp.core", "evo_agents.hub.server.memories.routes"),
+    ("evo_agents.hub.server.mcp.core", "evo_agents.hub.server.plans.routes"),
     ("evo_agents.hub.server.plugins.routes.bridge", "evo_agents.hub.server.memories.routes"),
     ("evo_agents.hub.server.plugins.routes.bridge", "evo_agents.hub.server.plans.routes"),
     ("evo_agents.hub.server.plugins.routes.bridge", "evo_agents.hub.server.plugin_api.routes.records"),

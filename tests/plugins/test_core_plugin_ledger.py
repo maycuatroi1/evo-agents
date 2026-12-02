@@ -27,7 +27,6 @@ if not pg.DSN:
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
-from evo_agents.hub import plugin_calls, tables
 from evo_agents.hub.cli.extensions import (
     CACHE_FILE,
     Extensions,
@@ -36,9 +35,11 @@ from evo_agents.hub.cli.extensions import (
     wants_refresh,
 )
 from evo_agents.hub.migrate import migrate
+from evo_agents.hub.plugin import calls as plugin_calls
 from evo_agents.hub.server import core_plugin_api as hub
 from evo_agents.hub.server.app import create_app
 from evo_agents.hub.server.credentials.models.sealing import KEY_BYTES
+from evo_agents.hub.tables import core as tables
 from evo_agents.plugins import core
 from evo_agents.plugins.core import ENTRY_POINT_GROUP
 from tests.hub.conftest import github, hub_db, hub_template, pg_server  # noqa: F401 (fixtures)

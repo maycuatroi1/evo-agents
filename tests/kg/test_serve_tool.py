@@ -4,8 +4,8 @@ import pytest
 
 from evo_agents.hub.kg.serve.graph import HubSession, HubStatus
 from evo_agents.kg.budget import Budget
-from evo_agents.kg.serve import KgStatus, Session
-from evo_agents.kg.serve_tool import Answered, ToolTable
+from evo_agents.kg.serve.core import KgStatus, Session
+from evo_agents.kg.serve.tool import Answered, ToolTable
 from evo_agents.kg.tools import TOOLS
 from evo_agents.kg.visibility import Visibility
 

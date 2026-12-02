@@ -6,11 +6,11 @@ task names the plugin's tools (``canvas__*``, ``srs__*``), which a run on Codex 
 
 A run whose claim names a Curator role in ROLES (``context.run["curator"]["role"]``: the Reviewer, the Builder, the
 Judge; a replay run and a history run call none of the hub's tools, ``mcp_tools.RUN_TOOLS``), or a run of a kind
-whose agent calls the hub's tools (``run_kinds.Kind.hub_server``: a task run, always of an agent type, and a question
+whose agent calls the hub's tools (``runner.traits.Kind.hub_server``: a task run, always of an agent type, and a question
 run, whose prompt names the hub's tools), and whose
 agent runs on this machine (not in a container of a plugin's environment) gets SERVER, the stdio proxy ``evo-agents hub
 mcp`` of this install (``COMMAND``: this interpreter, isolated, so a checkout of evo_agents in the worktree is never imported). Inside
-a run the proxy speaks with the worker's token and X-Evo-Run (``evo_agents.hub.mcp_proxy``), so the machine needs no
+a run the proxy speaks with the worker's token and X-Evo-Run (``evo_agents.hub.mcp.proxy``), so the machine needs no
 ``hub login``; the hub answers the run's project alone and shows its agent only what it may call. The server gets the
 run's EVO_RUN_ID and EVO_WORKER_HOME in its environment, which Codex does not pass to a server by itself.
 
@@ -29,11 +29,11 @@ import sys
 from collections.abc import Iterable, Mapping
 from pathlib import Path
 
-from evo_agents.hub import claude_plugins
-from evo_agents.hub.mcp_tools import SERVER_NAME
-from evo_agents.worker import run_kinds
+from evo_agents.hub.claude import plugins as claude_plugins
+from evo_agents.hub.mcp.tools import SERVER_NAME
 from evo_agents.worker.adapter import RunContext
 from evo_agents.worker.environments import Container
+from evo_agents.worker.runner import traits as run_kinds
 from evo_agents.worker.runtimes import claude_home, profiles
 
 SERVER = SERVER_NAME  # evo-hub, as the plugin names its server

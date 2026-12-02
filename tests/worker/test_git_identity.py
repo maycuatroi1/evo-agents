@@ -15,9 +15,11 @@ from pathlib import Path
 
 import pytest
 
-from evo_agents.hub import review, runs
-from evo_agents.worker import doctor, gitops
-from evo_agents.worker.doctor import MEDIUM, Machine, Report
+from evo_agents.hub.curator import review
+from evo_agents.hub.runs import core as runs
+from evo_agents.worker import gitops
+from evo_agents.worker.doctor import core as doctor
+from evo_agents.worker.doctor.core import MEDIUM, Machine, Report
 from evo_agents.worker.git_replay import replay_commits
 from evo_agents.worker.runner.common import commit_cause, push_cause
 

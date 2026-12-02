@@ -23,8 +23,8 @@ from evo_agents.hub.kg.serve import snapshots as kg_snapshots
 from evo_agents.hub.kg.store import delta as kg_graph_delta
 from evo_agents.hub.kg.store import rows as kg_graph_rows
 from evo_agents.hub.kg.store.rows import MAIN
-from evo_agents.kg.snapshot import Snapshot
-from evo_agents.kg.snapshot_search import SnapshotSearch
+from evo_agents.kg.snapshot.core import Snapshot
+from evo_agents.kg.snapshot.search import SnapshotSearch
 from tests.hub.test_kg import Machine, doc, hub, push  # noqa: F401 (hub is a fixture)
 from tests.hub.test_kg_postgres_build import build, make_engine, project_id, read_back
 

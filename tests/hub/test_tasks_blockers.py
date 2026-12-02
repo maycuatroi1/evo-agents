@@ -18,7 +18,7 @@ import psycopg
 from sqlalchemy import insert, literal, select, update
 from sqlalchemy.dialects.postgresql import JSONB
 
-from evo_agents.hub import tables
+from evo_agents.hub.tables import core as tables
 from tests.hub.live import sql
 from tests.hub.test_runs import PLAN, PROJECT, dispatched
 from tests.hub.test_tasks_plugin import (  # noqa: F401 (fixtures)

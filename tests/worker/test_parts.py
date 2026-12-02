@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from evo_agents.hub import runs
+from evo_agents.hub.runs import core as runs
 from evo_agents.worker import adapter as adapter_module
 from evo_agents.worker import checkouts, logs
 from evo_agents.worker.home import PidLock, WorkerConfig, WorkerHome
@@ -323,7 +323,7 @@ def test_the_reads_a_run_needs_outlast_a_deploy_of_the_hub():
     """A run's leases and its plan are read again for about three minutes while the hub does not answer: run #1766
     failed on five reads, some 30 seconds of HTTP 500, while the hub deployed."""
     pytest.importorskip("aiohttp")
-    from evo_agents.worker import credentials
+    from evo_agents.worker.credentials import core as credentials
     from evo_agents.worker.hubapi import OUTAGE_TRIES, Backoff
     from evo_agents.worker.runner import sessions
 
@@ -338,7 +338,7 @@ def test_the_reads_a_run_needs_outlast_a_deploy_of_the_hub():
 
 def test_worktrees_of_runs_that_ended_over_7_days_ago_are_removed(tmp_path, monkeypatch):
     pytest.importorskip("aiohttp")
-    from evo_agents.worker.daemon import Daemon
+    from evo_agents.worker.daemon.core import Daemon
 
     env = {
         **os.environ,
@@ -380,7 +380,7 @@ def test_worktrees_of_runs_that_ended_over_7_days_ago_are_removed(tmp_path, monk
 
 def test_a_plan_runs_directory_and_worktrees_go_7_days_after_it_ended_and_a_resumed_runs_stay(tmp_path):
     pytest.importorskip("aiohttp")
-    from evo_agents.worker.daemon import Daemon
+    from evo_agents.worker.daemon.core import Daemon
     from evo_agents.worker.gitops import Workspace
 
     env = {
@@ -448,7 +448,7 @@ def _old_plan_run(home: WorkerHome, checkout: Path, run_id: int) -> Path:
 
 def test_cleanup_resumed_run_adopted_while_the_cleanup_waits_keeps_its_worktrees(tmp_path):
     pytest.importorskip("aiohttp")
-    from evo_agents.worker.daemon import Daemon
+    from evo_agents.worker.daemon.core import Daemon
 
     checkout, _ = _committed_checkout(tmp_path / "checkout")
     home = WorkerHome(tmp_path / "worker")
@@ -476,7 +476,7 @@ def test_cleanup_resumed_by_a_held_run_that_has_not_adopted_it_yet_leaves_it(tmp
     pytest.importorskip("aiohttp")
     from types import SimpleNamespace
 
-    from evo_agents.worker.daemon import Daemon
+    from evo_agents.worker.daemon.core import Daemon
 
     checkout, _ = _committed_checkout(tmp_path / "checkout")
     home = WorkerHome(tmp_path / "worker")
@@ -499,9 +499,9 @@ def test_rmtree_off_loop_the_cleanup_removes_worktrees_and_run_directories_in_a_
     import shutil
     import threading
 
-    from evo_agents.worker import daemon_cleanup
     from evo_agents.worker import home as home_module
-    from evo_agents.worker.daemon import Daemon
+    from evo_agents.worker.daemon import cleanup as daemon_cleanup
+    from evo_agents.worker.daemon.core import Daemon
 
     checkout, _ = _committed_checkout(tmp_path / "checkout")
     home = WorkerHome(tmp_path / "worker")
@@ -625,7 +625,7 @@ def _git_out(cwd: Path, *args: str) -> str:
 
 def test_merged_work_goes_at_the_next_cleanup_its_uncommitted_changes_kept_on_a_recovery_ref(tmp_path):
     pytest.importorskip("aiohttp")
-    from evo_agents.worker.daemon import Daemon
+    from evo_agents.worker.daemon.core import Daemon
     from evo_agents.worker.gitops import Workspace
 
     checkout, _ = _committed_checkout(tmp_path / "checkout")
@@ -680,7 +680,7 @@ def test_merged_work_goes_at_the_next_cleanup_its_uncommitted_changes_kept_on_a_
 
 def test_merged_work_is_not_asked_again_of_a_hub_before_the_route_and_the_7_days_still_hold(tmp_path):
     pytest.importorskip("aiohttp")
-    from evo_agents.worker.daemon import Daemon
+    from evo_agents.worker.daemon.core import Daemon
 
     checkout, _ = _committed_checkout(tmp_path / "checkout")
     home = WorkerHome(tmp_path / "worker")

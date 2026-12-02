@@ -15,7 +15,7 @@ from evo_agents.hub.server.base.errors import Conflict, Forbidden, NotFound
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.browser.service import install as browser_install
 from evo_agents.hub.server.paging import Paging
-from evo_agents.hub.server.run_reaper import release_runs
+from evo_agents.hub.server.runs.service.reaper import release_runs
 from evo_agents.hub.server.security import WORKER, Principal, issue_token
 from evo_agents.hub.server.workers.models.workers import (
     NO_WORKER,

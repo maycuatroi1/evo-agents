@@ -39,7 +39,7 @@ def audit_rows(db) -> list[tuple]:
     """The target and project of the audit rows of audience changes, oldest first."""
     from sqlalchemy import select
 
-    from evo_agents.hub import tables
+    from evo_agents.hub.tables import core as tables
 
     audit = tables.audit
     query = select(audit.c.target, audit.c.project_id).where(audit.c.action == "skill.audience")
@@ -258,9 +258,9 @@ def mcp_hub(hub_db, tmp_path):
     from fastapi.testclient import TestClient
     from sqlalchemy import insert, select
 
-    from evo_agents.hub import tables
-    from evo_agents.hub.config import HubConfig
+    from evo_agents.hub.config.core import HubConfig
     from evo_agents.hub.server.app import create_app
+    from evo_agents.hub.tables import core as tables
     from tests.hub.test_mcp import PROJECT, REGISTRATION
 
     config = HubConfig(
@@ -326,7 +326,7 @@ def test_migration_0111_leaves_every_skill_everyones_and_takes_the_audience_back
     import psycopg
     from sqlalchemy import select
 
-    from evo_agents.hub import tables
+    from evo_agents.hub.tables import core as tables
     from tests.hub.live import add_project, sql
     from tests.hub.test_migrate import ALL, columns, migrate, move_to
 

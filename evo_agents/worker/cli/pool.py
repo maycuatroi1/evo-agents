@@ -28,7 +28,7 @@ from typing import TextIO
 from evo_agents.clikit import Arg, Group, Result, Stderr, Text, Verbatim, Views
 from evo_agents.hub.api import paths, route
 from evo_agents.hub.client import Hub, HubError, load_credentials
-from evo_agents.hub.runs import MAX_SLOTS
+from evo_agents.hub.runs.core import MAX_SLOTS
 from evo_agents.worker.cli.base import WorkerCommand, WorkerContext
 from evo_agents.worker.membership import array_of, object_of
 from evo_agents.worker.pool_boot import JOIN_TOKEN_ENV, bootstrap_script, render_user_data

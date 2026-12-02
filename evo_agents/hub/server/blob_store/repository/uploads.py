@@ -7,8 +7,9 @@ from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import blob_gc, tables
-from evo_agents.hub.blobs import STALE_AFTER, Upload
+from evo_agents.hub.blobs import gc as blob_gc
+from evo_agents.hub.blobs.core import STALE_AFTER, Upload
+from evo_agents.hub.tables import core as tables
 
 
 async def held_hashes(conn: AsyncConnection, project_id: int | None, hashes: list[str]) -> set[str]:
@@ -74,7 +75,7 @@ async def recorded_anywhere(conn: AsyncConnection, hashes: list[str]) -> frozens
 
 
 async def revived(conn: AsyncConnection, hashes: list[str]) -> set[str]:
-    """The hashes of ``hashes`` whose objects a deletion took since (``evo_agents.hub.blob_gc``), holding the blob lock
+    """The hashes of ``hashes`` whose objects a deletion took since (``evo_agents.hub.blobs.gc``), holding the blob lock
     shared, so that no deletion runs until the transaction ends."""
     await blob_gc.lock_shared(conn)
     return set(await blob_gc.revive(conn, hashes))

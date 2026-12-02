@@ -21,8 +21,9 @@ if not pg.DSN:
 
 from sqlalchemy import insert, select, update
 
-from evo_agents.hub import merge_gate, tables
+from evo_agents.hub.merge import gate as merge_gate
 from evo_agents.hub.server.app import create_app
+from evo_agents.hub.tables import core as tables
 from tests.hub.contract_keys import assert_json_keys
 from tests.hub.fake_gitlab import sha_of
 from tests.hub.live import sql

@@ -1,4 +1,4 @@
-"""The operations on the records of an isolated plugin (``evo_agents.hub.plugin_records``) that both doors of
+"""The operations on the records of an isolated plugin (``evo_agents.hub.server.plugin_api.repository.records``) that both doors of
 ``routes.records`` run, the plugin's backend's and a member's, each in a transaction of its own. A refusal of
 the store is the HTTP error of its status; a record the call may not see answers 404, as one that does not exist."""
 
@@ -10,10 +10,10 @@ from typing import Any
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import plugin_calls, plugin_records
-from evo_agents.hub.plugin_records import RecordError
+from evo_agents.hub.plugin import calls as plugin_calls
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
-from evo_agents.hub.server.plugin_api.models.records import RecordIn, RecordOut, RecordPage
+from evo_agents.hub.server.plugin_api.models.records import Reach, RecordError, RecordIn, RecordOut, RecordPage
+from evo_agents.hub.server.plugin_api.repository import records as plugin_records
 from evo_agents.hub.server.plugins.models.delegation import Resolved
 from evo_agents.hub.server.plugins.service import delegation
 from evo_agents.hub.server.plugins.service.delegation import may_write
@@ -36,7 +36,7 @@ async def direct(conn: AsyncConnection, user: Any, plugin: str, project: str) ->
         conn, user.user_id, scope.run_id if scope else None, scope.kind if scope else None
     )
     project_id, plugin_id = row.project_id, row.id  # pyright: ignore[reportAttributeAccessIssue]
-    reach = plugin_records.Reach(
+    reach = Reach(
         project_id, plugin_id, access.rules, access.max_level, user.user_id, delegation.through(user, None), people
     )
     return Resolved(reach, access.role)

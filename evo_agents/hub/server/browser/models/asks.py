@@ -6,7 +6,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 
-from evo_agents.hub import browser_login
+from evo_agents.hub.browser import login as browser_login
 from evo_agents.hub.server.decisions.models import DecisionAsk
 
 MAX_REASON_CHARS = 1000

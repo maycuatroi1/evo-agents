@@ -10,9 +10,9 @@ from collections.abc import Callable
 from sqlalchemy import Select, and_, exists, insert, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
 from evo_agents.hub.attachment_prune import drop
 from evo_agents.hub.server.runs.models.attachment_parts import Attachment
+from evo_agents.hub.tables import core as tables
 
 
 def columns() -> tuple:

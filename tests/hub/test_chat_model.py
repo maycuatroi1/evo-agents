@@ -3,7 +3,8 @@ emoji is, and which reaction a run of an agent puts on the message that started 
 
 import pytest
 
-from evo_agents.hub import chats, runs
+from evo_agents.hub import chats
+from evo_agents.hub.runs import core as runs
 
 
 @pytest.mark.parametrize(

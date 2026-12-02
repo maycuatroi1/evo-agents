@@ -1,5 +1,5 @@
-"""The model of the Curator's replays (``evo_agents.hub.replay``) and the tasks the suite job makes of plans
-(``evo_agents.hub.replay_suite.new_tasks``), without Postgres: which steps give a task, its fixed split, the files of a
+"""The model of the Curator's replays (``evo_agents.hub.curator.replay``) and the tasks the suite job makes of plans
+(``evo_agents.hub.curator.suite.new_tasks``), without Postgres: which steps give a task, its fixed split, the files of a
 harness, the base commit of a task, the prompt of a replay's agent, and what the arms of a change's replays add up to."""
 
 from __future__ import annotations
@@ -11,8 +11,8 @@ import pytest
 
 pytest.importorskip("sqlalchemy", reason="the hub's replays needs the hub-server extra, evo-ak[hub-server]")
 
-from evo_agents.hub import replay
-from evo_agents.hub.replay_suite import new_tasks
+from evo_agents.hub.curator import replay
+from evo_agents.hub.curator.suite import new_tasks
 
 
 def plan(*steps: dict, repos=None) -> dict:
@@ -66,7 +66,7 @@ def test_replay_split_is_keyed_by_the_hubs_secret_so_the_code_alone_cannot_tell_
         ("plugins/hub/skills/using-hub/references/a.md", True, "plugins/hub/skills/using-hub"),
         ("skills/SKILL.md", False, None),
         ("README.md", False, None),
-        ("evo_agents/hub/replay.py", False, None),
+        ("evo_agents/hub/curator/replay.py", False, None),
         ("../AGENTS.md", False, None),
     ],
 )

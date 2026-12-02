@@ -1,5 +1,5 @@
 """The entities of a build folded into one node each, joined to the one Symbol or File they name and, when the graph has
-vectors, to their synonyms (evo_agents.kg.entity_links)."""
+vectors, to their synonyms (evo_agents.kg.entities.links)."""
 
 import json
 import random
@@ -9,10 +9,11 @@ import zlib
 import pytest
 import yaml
 
-from evo_agents.kg import entity_links as links
-from evo_agents.kg import semantic, strategy
+from evo_agents.kg import strategy
 from evo_agents.kg.build import verify_rows
+from evo_agents.kg.entities import links
 from evo_agents.kg.project import load_project_at
+from evo_agents.kg.rank import semantic
 from evo_agents.kg.sync import sync_project
 from tests.kg import built
 from tests.kg.projects import commit, make_project, write

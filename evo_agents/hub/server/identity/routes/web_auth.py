@@ -28,7 +28,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel
 
-from evo_agents.hub.config import HubConfig
+from evo_agents.hub.config.core import HubConfig
 from evo_agents.hub.server.errors import ErrorBody, error_response
 from evo_agents.hub.server.identity.models.auth import NO_STORE
 from evo_agents.hub.server.identity.service.auth import github_errors, sign_out, web_sign_in

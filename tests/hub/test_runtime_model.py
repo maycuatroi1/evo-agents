@@ -1,6 +1,6 @@
 """The runtime and the harness of the night's figures, as the hub models them (``evo_agents.hub.runtime_metrics``), the
-sources of context a facet reads from a Claude Code transcript (``evo_agents.hub.facet_readers``), and the lenses
-runtime and harness with their metrics in the ledger (``evo_agents.hub.review``, ``evo_agents.hub.ledger``).
+sources of context a facet reads from a Claude Code transcript (``evo_agents.hub.sessions.facets.readers``), and the lenses
+runtime and harness with their metrics in the ledger (``evo_agents.hub.curator.review``, ``evo_agents.hub.curator.ledger``).
 
 Step 9 of plan history-driven-curator, criterion a8 (its model): tokens by source (the always-loaded files, the
 instructions of MCP servers, the skill list, hooks, the output of tools, MCP tools apart), the shares of the prompt
@@ -11,9 +11,11 @@ on each with metrics in the ledger; proposal #22, the tokens and the peak contex
 import json
 from datetime import date, timedelta
 
-from evo_agents.hub import facets, ledger, review, runtime_metrics
-from evo_agents.hub.facet_readers import run_facet, session_facet
+from evo_agents.hub import runtime_metrics
+from evo_agents.hub.curator import ledger, review
 from evo_agents.hub.runtime_metrics import Item, bucket_quantile, quantile
+from evo_agents.hub.sessions.facets import core as facets
+from evo_agents.hub.sessions.facets.readers import run_facet, session_facet
 from tests.hub.test_digest import answered, at, codex_rollout, result, said, tool_use
 from tests.hub.test_facets import claude_session, hooked, numbered, subagent
 

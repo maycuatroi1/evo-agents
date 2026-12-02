@@ -18,7 +18,7 @@ import json
 
 import pytest
 
-from evo_agents.hub import runs
+from evo_agents.hub.runs import core as runs
 from evo_agents.worker import adapter as adapter_module
 from evo_agents.worker.adapter import Adapter, ProfileRefused
 from evo_agents.worker.runtimes import claude_code as claude_module

@@ -3,9 +3,9 @@
 runner they call runs and the package.json scripts they run
 (``verify_runners``), the programs they call from PATH (``programs``), and whether a line can be a shell command at all
 (``shell_problem``). Pure functions, standard library only, so the hub, the worker daemon and the tests share them;
-``evo_agents.hub.judge`` reads a diff with the first two, the worker's preflight (``evo_agents.worker.preflight``) looks
+``evo_agents.hub.curator.judge`` reads a diff with the first two, the worker's preflight (``evo_agents.worker.preflight``) looks
 for the programs on a run's PATH, and the hub refuses a plan whose new verify ``shell_problem`` finds fault with
-(``evo_agents.hub.plans.unrunnable_verify``). The judge module names them too, as it did before they moved here.
+(``evo_agents.hub.plans.core.unrunnable_verify``). The judge module names them too, as it did before they moved here.
 """
 
 from __future__ import annotations
@@ -270,6 +270,34 @@ def _substituted(command: str) -> tuple[str, list[str]]:
     return "".join(out), inner
 
 
+def _case_token(token: str, cases: list[str], groups: list[list[str]]) -> bool:
+    """Whether ``token`` belongs to the frame of a ``case`` rather than to a command: its word and ``in``, a pattern, the
+    ``esac`` or a ``;;`` that ends a branch. Moves ``cases`` on and starts a new group of ``groups`` where a branch's
+    commands begin."""
+    if cases and cases[-1] == "word":
+        if token == "in":
+            cases[-1] = "pattern"
+        return True
+    if cases and cases[-1] == "pattern":
+        if token == "esac":
+            cases.pop()
+        elif token == ")":
+            cases[-1] = "body"
+            groups.append([])
+        return True
+    if not groups[-1] and token == "case":
+        cases.append("word")
+        return True
+    if cases and not groups[-1] and token == "esac":
+        cases.pop()
+        return True
+    if cases and token.startswith((";;", ";&")) and set(token) <= set(";&"):  # ;; ;& ;;& with a ; of a newline
+        cases[-1] = "pattern"
+        groups.append([])
+        return True
+    return False
+
+
 def _shell_words(command: str) -> list[list[str]] | None:
     """The words of each simple command of a shell command line, split at its operators, a redirection's target left
     out, assignments before a command kept, then those of the command lines it runs inside, such as a ``$(...)``
@@ -288,9 +316,14 @@ def _shell_words(command: str) -> list[list[str]] | None:
 
     groups: list[list[str]] = [[]]
     target = False  # the token after a redirection names a file
+    # Where each open ``case`` is: its word and ``in`` ("word"), a pattern up to its ``)`` such as ``200|302)``, which
+    # names no program ("pattern"), or the commands of a branch up to ``;;`` ("body").
+    cases: list[str] = []
     for index, token in enumerate(tokens):
         if target:
             target = False
+            continue
+        if _case_token(token, cases, groups):
             continue
         if token and all(char in "&|;()<>" for char in token):
             if redirection(token):

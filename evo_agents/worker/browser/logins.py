@@ -13,7 +13,7 @@ import contextlib
 import json
 from typing import TYPE_CHECKING
 
-from evo_agents.hub import browser_login
+from evo_agents.hub.browser import login as browser_login
 
 if TYPE_CHECKING:
     from evo_agents.worker.home import WorkerHome

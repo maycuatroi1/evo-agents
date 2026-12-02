@@ -21,7 +21,7 @@ plugin: readers read, writers make canvases, edit, undo, add, withdraw and confi
 proposals, ask @strategist for a brainstorm and import, admins give a canvas a label of its own and archive it.
 ``evo-agents hub canvas list|show|create|edit|undo|evidence|proposal|brainstorm|export|import`` is their client; a
 canvas exports as ``evo-canvas/1`` JSON and imports back keeping its claims' codes. The tables are the hub's
-(``evo_agents.hub.tables_canvas``, migrations 0073 and 0075 to 0078), every row of a canvas carrying its label, the
+(``evo_agents.hub.tables.areas.canvas``, migrations 0073 and 0075 to 0078), every row of a canvas carrying its label, the
 project's by default. The hub's web shows them on the plugin's native pages (``PAGES``): the canvases in the
 project's menu, and under them a canvas's grid of nine cells, a claim's page and a baseline's review.
 
@@ -82,8 +82,8 @@ BASELINE_CRON = "*/15 * * * *"  # proposes each canvas's weekly baseline once it
 STRATEGIST = "strategist"  # acting.STRATEGIST
 WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
 BASELINE_DEFAULT = {"weekday": "friday", "time": "16:00"}
-TIME_OF_DAY = r"^([01][0-9]|2[0-3]):[0-5][0-9]$"  # evo_agents.hub.curator.TIME_OF_DAY
-TIME_ZONE = r"^[A-Za-z][A-Za-z0-9_+-]*(/[A-Za-z0-9_+-]+)*$"  # evo_agents.hub.curator.TIME_ZONE
+TIME_OF_DAY = r"^([01][0-9]|2[0-3]):[0-5][0-9]$"  # evo_agents.hub.curator.core.TIME_OF_DAY
+TIME_ZONE = r"^[A-Za-z][A-Za-z0-9_+-]*(/[A-Za-z0-9_+-]+)*$"  # evo_agents.hub.curator.core.TIME_ZONE
 CONFIG = {
     "type": "object",
     "properties": {

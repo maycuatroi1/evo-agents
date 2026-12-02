@@ -27,11 +27,11 @@ if not pg.DSN:
 from psycopg import errors
 from sqlalchemy import Executable, delete, func, insert, select, update
 
-from evo_agents.hub import tables
-from evo_agents.hub.config import HubConfig, load_config
+from evo_agents.hub.config.core import HubConfig, load_config
 from evo_agents.hub.migrate import migrate
 from evo_agents.hub.server.credentials.models import sealing
 from evo_agents.hub.server.credentials.models.sealing import Sealed, Sealer, Unsealable, lease_aad, secret_aad
+from evo_agents.hub.tables import core as tables
 from tests.hub.test_migrate import SNAPSHOT, move_to, one, query
 from tests.hub.test_migrate import tables as table_names
 from tests.hub.test_run_tables import DAY, add_plan, add_run, seed_runs

@@ -4,7 +4,7 @@ A writer uploads an image as the body of a request, at most MAX_IMAGE_BYTES: the
 while it counts and hashes it, takes it only when its first bytes are those of a PNG, JPEG, WebP or GIF image (never
 SVG, which can carry a script), puts it in the blob store unless the store has it, and records it for the project
 (``docs_images``, ``repository.record_image``) once by its SHA-256, holding the blob lock shared so a deletion of the
-same bytes cannot run between the two (``evo_agents.hub.blob_gc``). The row refers to the blob, and nothing drops it.
+same bytes cannot run between the two (``evo_agents.hub.blobs.gc``). The row refers to the blob, and nothing drops it.
 
 A reader of a document gets an image a version of it shows from the hub's origin (``serve``): its media type as
 recorded, ``nosniff``, a Content-Security-Policy that runs nothing, ``Cross-Origin-Resource-Policy: same-origin``, its
@@ -22,12 +22,12 @@ from pathlib import Path
 from fastapi import HTTPException, Request, Response
 from fastapi.responses import StreamingResponse
 
-from evo_agents.hub import blob_gc
-from evo_agents.hub.blobs import BlobStoreUnavailable
+from evo_agents.hub.blobs import gc as blob_gc
+from evo_agents.hub.blobs.core import BlobStoreUnavailable
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.blob_store.service.store import blob_store
 from evo_agents.hub.server.docs import repository
-from evo_agents.hub.tables_docs import MAX_IMAGE_BYTES
+from evo_agents.hub.tables.areas.docs import MAX_IMAGE_BYTES
 
 log = logging.getLogger(__name__)
 

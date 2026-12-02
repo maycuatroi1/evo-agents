@@ -15,7 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from evo_agents.hub.server.tasks.models.rows import Target
 from evo_agents.hub.server.tasks.models.values import SprintInput, TaskInput
-from evo_agents.hub.tables_tasks import (
+from evo_agents.hub.tables.areas.tasks import (
     MAX_DESCRIPTION_CHARS,
     MAX_GOAL_CHARS,
     MAX_SPRINT_NAME_CHARS,

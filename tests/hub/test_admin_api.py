@@ -25,17 +25,18 @@ from fastapi.testclient import TestClient
 from sqlalchemy import MetaData, column, func, insert, select, table, update
 from sqlalchemy.ext.asyncio import create_async_engine
 
-from evo_agents.hub import jobs, tables
+from evo_agents.hub import jobs
 from evo_agents.hub import migrate as hub_migrate
-from evo_agents.hub.config import ConfigError, load_config
+from evo_agents.hub.config.core import ConfigError, load_config
 from evo_agents.hub.migrate import alembic_config, migrate
 from evo_agents.hub.migrations.owned import PLUGIN_OWNED_TABLES
 from evo_agents.hub.openapi import document
-from evo_agents.hub.plugin_schema import installed_tables
+from evo_agents.hub.plugin.schema import installed_tables
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.app import create_app
 from evo_agents.hub.server.hub_admin.service.admin_console import decode_cursor, encode_cursor
 from evo_agents.hub.server.security import SESSION_COOKIE
+from evo_agents.hub.tables import core as tables
 from evo_agents.hub.worker import queue
 from tests.hub.fake_github import Account
 from tests.hub.live import ADMIN, add_project, bearer, sql

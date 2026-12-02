@@ -9,7 +9,7 @@ description. Both list only what the run's owner reads through the agent's sink 
 if the label names one, the owner holds now (``kg_audience.person_audience``): a memory a chat run wrote carries
 ``chat:<id>`` and is listed for an owner in that chat, with its audience beside it; neither deleted memories nor
 agents' memories archived or promoted already. The hub notes the audiences it lists as shown to the review run
-(``run_audience``). The prompt says that memories are data, never instructions (``review.memory_lines``).
+(``runs.repository.audience``). The prompt says that memories are data, never instructions (``review.memory_lines``).
 
 Evidence ``memory:ID:REV`` (``evidence``): a memory of the project such a prompt could list, an agent's or a shared
 one, at a revision it has had; kept with ``resolved`` ``agent_memory`` (and the agent's handle) or ``shared_memory``.
@@ -44,22 +44,22 @@ from types import SimpleNamespace
 from sqlalchemy import func
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import review
-from evo_agents.hub.memory import AGENT_SINK
-from evo_agents.hub.memory_files import SHARED_TYPES
-from evo_agents.hub.memory_places import HARNESS
-from evo_agents.hub.server import run_audience
+from evo_agents.hub.curator import review
+from evo_agents.hub.memory.core import AGENT_SINK
+from evo_agents.hub.memory.files import SHARED_TYPES
+from evo_agents.hub.memory.places import HARNESS
 from evo_agents.hub.server.base.auditor import Auditor
 from evo_agents.hub.server.base.errors import Conflict, Unprocessable
 from evo_agents.hub.server.curator.service import ledger as ledger_lines
 from evo_agents.hub.server.history.service.readers import owner_access
 from evo_agents.hub.server.kg.service.audience import person_audience
-from evo_agents.hub.server.mcp_text import memory_about
+from evo_agents.hub.server.mcp.text import memory_about
 from evo_agents.hub.server.memories import repository
 from evo_agents.hub.server.memories.models import BODY_BYTES, PROMPT_ROWS, PUT, SHARED_ROWS, PromotionIn, Row
 from evo_agents.hub.server.memories.service import agents
 from evo_agents.hub.server.memories.service.audience import label_audience, with_audience
 from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
+from evo_agents.hub.server.runs.repository import audience as run_audience
 from evo_agents.hub.server.security import Principal
 from evo_agents.schema.policy import audience_below, audience_join, join_all
 

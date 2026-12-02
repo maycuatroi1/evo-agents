@@ -7,7 +7,8 @@ from sqlalchemy import exists, func, literal, or_, select
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import system_context, tables
+from evo_agents.hub.system import context as system_context
+from evo_agents.hub.tables import core as tables
 
 
 def _runs_query():

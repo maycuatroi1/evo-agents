@@ -18,9 +18,10 @@ if not pg.DSN:
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select, update
 
-from evo_agents.hub import runs, tables
-from evo_agents.hub.config import ConfigError, load_config
+from evo_agents.hub.config.core import ConfigError, load_config
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.app import create_app
+from evo_agents.hub.tables import core as tables
 from tests.hub.fake_github import Account
 from tests.hub.live import bearer, sql
 from tests.hub.test_agent_pool_placement import join
@@ -519,13 +520,13 @@ def test_prose_credential_the_gate_holds_plan_and_author_runs_alone():
     ],
 )
 def test_prose_credential_reads_a_credential_and_its_giving_in_one_sentence(question, refused):
-    from evo_agents.hub.credential_requests import prose_credential
+    from evo_agents.hub.credentials.requests import prose_credential
 
     assert (prose_credential("scope", question, None) is not None) is refused
 
 
 def test_prose_credential_names_the_two_words_it_read_and_never_the_rest():
-    from evo_agents.hub.credential_requests import prose_credential
+    from evo_agents.hub.credentials.requests import prose_credential
 
     said = prose_credential("scope", "Can you set the token for the northwind-bot account?", None)
     assert said is not None and '(it read "token" and "set" in one sentence)' in said
@@ -543,7 +544,7 @@ LEAVE_TO_RELEASE = "Xin phép phát hành v0.25.0?"
 
 
 def at_level(level: str | None, **overrides) -> dict:
-    from evo_agents.hub import autonomy_levels
+    from evo_agents.hub.autonomy import levels as autonomy_levels
 
     source = autonomy_levels.pref_source(OWNER, level, overrides or None)
     return autonomy_levels.snapshot(autonomy_levels.effective([source]), TAKEN)
@@ -571,8 +572,8 @@ def nothing_kept(hub_db, run_id: int, question: str, caplog) -> None:
 def test_autonomy_gate_a_question_the_runs_autonomy_leaves_to_its_agent_gets_409_quoting_the_cards_rule(
     client, hub, hub_db, caplog, level, extra, klass
 ):
-    from evo_agents.hub import autonomy_card
-    from evo_agents.hub.autonomy_levels import CLASS_NAMES
+    from evo_agents.hub.autonomy import card as autonomy_card
+    from evo_agents.hub.autonomy.levels import CLASS_NAMES
 
     caplog.set_level(logging.DEBUG)
     worker, run = started(client, hub)
@@ -626,7 +627,7 @@ def test_autonomy_gate_a_run_without_a_snapshot_asks_as_before(client, hub, hub_
 def test_autonomy_gate_holds_plan_and_author_runs_alone_and_the_scope_words_ask_leave():
     from fastapi import HTTPException
 
-    from evo_agents.hub import autonomy_card
+    from evo_agents.hub.autonomy import card as autonomy_card
     from evo_agents.hub.server.decisions.models import DecisionAsk
     from evo_agents.hub.server.decisions.service.asks import admit_ask
 

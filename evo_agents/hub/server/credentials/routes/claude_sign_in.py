@@ -24,8 +24,8 @@ from typing import Annotated
 from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, Field, SecretStr
 
-from evo_agents.hub import claude_oauth
-from evo_agents.hub.credentials import MAX_SECRETS_PER_OWNER, SECRET_NAME
+from evo_agents.hub.claude import oauth as claude_oauth
+from evo_agents.hub.credentials.core import MAX_SECRETS_PER_OWNER, SECRET_NAME
 from evo_agents.hub.server.accounts.models.oauth import OAUTH_ENV_VAR
 from evo_agents.hub.server.autonomy.service import guards as route_autonomy
 from evo_agents.hub.server.base.models import PROJECT_NAME, StrictModel

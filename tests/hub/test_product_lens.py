@@ -19,8 +19,8 @@ if not pg.DSN:
 import psycopg
 from sqlalchemy import func, insert, literal, select, update
 
-from evo_agents.hub import tables
 from evo_agents.hub.migrate import migrate
+from evo_agents.hub.tables import core as tables
 from tests.hub.live import sql
 from tests.hub.test_ba_agent import agent_of, enable, tool
 from tests.hub.test_builder import notices

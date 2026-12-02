@@ -7,8 +7,8 @@ the start instead of serving errors. An R2 outage does not: health reports it an
 request gets an id and one access log line without its query string, which can carry OAuth codes. Every path under /v1
 needs a credential except the few ``security.PUBLIC_PATHS`` lists and the files of plugins' pages, which check a
 ticket of their own (``security.PUBLIC_PREFIXES``), and the routes of a feature a hub admin turned off
-answer 404 (``FeatureGate``, ``evo_agents.hub.server.hub_settings``). The OpenAPI document is served at /v1/openapi.json
-for the web client's generated types. /mcp is the MCP endpoint (``evo_agents.hub.server.mcp``): its SDK app is mounted,
+answer 404 (``FeatureGate``, ``evo_agents.hub.server.hub_admin.service.settings``). The OpenAPI document is served at /v1/openapi.json
+for the web client's generated types. /mcp is the MCP endpoint (``evo_agents.hub.server.mcp.core``): its SDK app is mounted,
 so the lifespan runs its session manager. The only websockets are the two ends of a run's web terminal
 (``evo_agents.hub.server.runs.routes.terminal``) and of the live view of its browser (``evo_agents.hub.server.browser.service.view``),
 which check their own credential. ``app.state.sealer`` seals the members' secrets
@@ -38,15 +38,15 @@ from starlette.middleware.gzip import DEFAULT_EXCLUDED_CONTENT_TYPES, GZipMiddle
 
 from evo_agents import __version__
 from evo_agents.hub import cache, wake
-from evo_agents.hub.blobs import BlobStore
-from evo_agents.hub.config import HubConfig
+from evo_agents.hub.blobs.core import BlobStore
+from evo_agents.hub.config.core import HubConfig
 from evo_agents.hub.db import holder, make_engine, open_pool
 from evo_agents.hub.jobs import JobQueue
 from evo_agents.hub.kg.serve import snapshots as kg_snapshots
 from evo_agents.hub.kg.serve.graph import Handles
 from evo_agents.hub.log import redact_dsn, scrub_data
 from evo_agents.hub.migrate import migrate
-from evo_agents.hub.plugin_calls import PluginHostClient
+from evo_agents.hub.plugin.calls import PluginHostClient
 from evo_agents.hub.server import errors, routers, security
 from evo_agents.hub.server.cron.service.fire import (
     cron_pass as cron_pass,  # handed down to the hub worker, as those below
@@ -54,8 +54,8 @@ from evo_agents.hub.server.cron.service.fire import (
 from evo_agents.hub.server.forge.client.github import GitHub
 from evo_agents.hub.server.forge.client.github_app import GitHubApp
 from evo_agents.hub.server.gateway.service import sync as gateway_sync
-from evo_agents.hub.server.hub_runtime import take_turn as hub_turn  # noqa: F401
-from evo_agents.hub.server.hub_settings import FeatureGate
+from evo_agents.hub.server.hub_admin.service.settings import FeatureGate
+from evo_agents.hub.server.hub_runtime.core import take_turn as hub_turn  # noqa: F401
 from evo_agents.hub.server.kg.repository.entity_key import find as entity_key  # noqa: F401
 from evo_agents.hub.server.kg.service import held_reads
 
@@ -153,7 +153,7 @@ def create_app(config: HubConfig) -> FastAPI:
     app.state.config = config
     app.add_middleware(FeatureGate)  # added first, so it runs after Authenticate and sees the caller
     app.add_middleware(Authenticate)
-    from evo_agents.hub.server import mcp
+    from evo_agents.hub.server.mcp import core as mcp
 
     app.state.mcp = mcp.mount(app, config)  # McpGate runs before Authenticate, which leaves /mcp alone
     app.add_middleware(ApiGZip)
@@ -315,14 +315,15 @@ def _include(app: FastAPI, groups) -> None:
 def _run_state(app: FastAPI, config: HubConfig) -> None:
     """The listener of the process and what waits on it: the claims of runs, the event streams, the snapshots of
     graphs, the cache, and the limits on pairing codes."""
-    from evo_agents.hub.server import listen, runs
+    from evo_agents.hub.server import listen
     from evo_agents.hub.server.chats.service.events import ChatStreams
+    from evo_agents.hub.server.runs.service.claims import RunWakeups
     from evo_agents.hub.server.runs.service.streams import RunStreams
     from evo_agents.hub.server.workers.service.codes import RefusalLimit
 
     # the process's one LISTEN, or queue on the event bus, opened by the first claim or stream
     app.state.listener = listen.Listener(config.dsn, config.broker_url)
-    app.state.run_wakeups = runs.RunWakeups(app.state.listener)  # the claims waiting for a queued run
+    app.state.run_wakeups = RunWakeups(app.state.listener)  # the claims waiting for a queued run
     # the event streams of runs, and of group chats
     app.state.run_streams, app.state.chat_streams = (
         RunStreams(app.state.listener),
@@ -333,7 +334,7 @@ def _run_state(app: FastAPI, config: HubConfig) -> None:
     app.state.kg_snapshots = kg_snapshots.SnapshotCoordinator(listener=app.state.listener)
     # the cache, on Redis with EVO_HUB_REDIS_URL, else this process's; dropped by the listener's wake-ups
     app.state.cache = cache.Cache(config.redis_url, listener=app.state.listener)
-    # what each request (its features, ``hub_settings.FeatureGate``) and each kg_* call read first, in memory
+    # what each request (its features, ``hub_admin.service.settings.FeatureGate``) and each kg_* call read first, in memory
     app.state.held_reads = app.state.kg_held_reads = held_reads.held(app.state.listener)
     app.state.join_refusals = RefusalLimit()  # refused pairing codes per client address, this process only
     app.state.join_limit = cache.Window(app.state.cache, "join", app.state.join_refusals)  # ...or shared on Redis

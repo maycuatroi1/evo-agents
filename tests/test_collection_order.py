@@ -5,7 +5,7 @@ command line.
 time for the file right under it. pytest 9.1 then made a second ``tests/hub`` node, which the conftest of tests/hub was
 not bound to: every test of tests/hub/test_c.py failed with "fixture 'hub_db' not found" and ran without the autouse
 fixtures of that conftest (pytest #14635, fixed in 9.2, the floor of the test extra). Plan verify commands mix such
-paths, and the worker's batches of at most 10 files (``evo_agents.worker.broad_tests``) mix them in any order."""
+paths, and the worker's batches of at most 10 files (``evo_agents.worker.guards.test_runs``) mix them in any order."""
 
 import os
 import subprocess

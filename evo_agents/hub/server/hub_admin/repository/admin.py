@@ -24,8 +24,7 @@ from sqlalchemy.dialects.postgresql import ARRAY, aggregate_order_by, array_agg
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
-from evo_agents.hub.runs import OFFLINE_AFTER_SECONDS
+from evo_agents.hub.runs.core import OFFLINE_AFTER_SECONDS
 from evo_agents.hub.server.hub_admin.models.admin import (
     ACTIVE_DAYS,
     AUDIT_HOURS,
@@ -34,6 +33,7 @@ from evo_agents.hub.server.hub_admin.models.admin import (
     TOKEN_UNUSED_DAYS,
 )
 from evo_agents.hub.server.paging import Paging
+from evo_agents.hub.tables import core as tables
 
 # The conditions on a row of tokens that the overview counts and GET /v1/admin/tokens?state= lists, so a count and the
 # list it links to agree. A token expires TOKEN_TTL after its last use, so with TOKEN_TTL at 90 days an unused token is

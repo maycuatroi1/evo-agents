@@ -7,7 +7,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Header, HTTPException, Request, Response
 
-from evo_agents.hub.blobs import BlobStoreUnavailable
+from evo_agents.hub.blobs.core import BlobStoreUnavailable
 from evo_agents.hub.server.agents.models.profiles import AVATAR_TYPES, AvatarUpload
 from evo_agents.hub.server.blob_store.service.store import blob_store
 from evo_agents.hub.server.chats.models.images import DROP_REFUSALS, READ_REFUSALS, SET_REFUSALS, UNAVAILABLE

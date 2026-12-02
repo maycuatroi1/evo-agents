@@ -18,8 +18,9 @@ import pytest
 pytest.importorskip("sqlalchemy", reason="the hub tables need the hub-server extra, evo-ak[hub-server]")
 
 from evo_agents.hub.cli.kg import branches as kg_branches_cli
-from evo_agents.kg import branch_ops, graph_model
-from evo_agents.kg.snapshot import StoreRows, edge_dict, edge_row, node_dict, node_row
+from evo_agents.kg import branch_ops
+from evo_agents.kg.graph import model as graph_model
+from evo_agents.kg.snapshot.core import StoreRows, edge_dict, edge_row, node_dict, node_row
 from evo_agents.schema.policy import Label
 from tests.hub import pg
 
@@ -205,7 +206,7 @@ needs_db = pytest.mark.skipif(not pg.DSN, reason=pg.SKIP_REASON)
 if pg.DSN:
     from sqlalchemy import select, update
 
-    from evo_agents.hub import tables
+    from evo_agents.hub.tables import core as tables
     from tests.hub.live import sql
     from tests.hub.test_kg import PROJECT, Machine, call_tool, doc, hub, push, tool_ok  # noqa: F401 (hub: a fixture)
     from tests.hub.test_kg_postgres_build import build, project_id, read_back

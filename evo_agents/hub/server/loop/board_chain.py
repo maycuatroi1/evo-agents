@@ -24,7 +24,9 @@ from collections.abc import Sequence
 from sqlalchemy import Text, cast, func, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import goals, merge_gate, runs, tables
+from evo_agents.hub import goals
+from evo_agents.hub.merge import gate as merge_gate
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.loop.board_items import (
     ADMIN,
     CHAT_MEMBER,
@@ -44,11 +46,12 @@ from evo_agents.hub.server.loop.board_items import (
 from evo_agents.hub.server.loop.model import KINDS, WAITING_HUMAN
 from evo_agents.hub.server.loop.view import run_chains
 from evo_agents.hub.server.notifications.service.notifier import NOTIFIER
+from evo_agents.hub.tables import core as tables
 
 OPEN = "open"  # runs.DECISION_STATES
 ASKING = ("run_decision", "author_question")  # the reasons of a work item whose run's agent asks its owner
 HELD = ("blocked", "paused")  # merge_gate.STATES of a merge request that waits for a person
-IN_REVIEW = "in_review"  # tables_srs.VERSION_STATES
+IN_REVIEW = "in_review"  # tables.areas.srs.VERSION_STATES
 SRS = "srs"  # the core plugin whose config says self_approval
 MIN_WHY_CHARS = 40  # of why a merge request is held at a gate, in its title
 

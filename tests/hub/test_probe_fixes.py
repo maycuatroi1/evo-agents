@@ -11,7 +11,8 @@ from datetime import date, timedelta
 
 import pytest
 
-from evo_agents.hub import probes, review, tiers
+from evo_agents.hub import tiers
+from evo_agents.hub.curator import probes, review
 from tests.hub import pg
 
 if not pg.DSN:
@@ -19,7 +20,7 @@ if not pg.DSN:
 
 from sqlalchemy import func, insert, select, update
 
-from evo_agents.hub import tables
+from evo_agents.hub.tables import core as tables
 from tests.hub.live import sql
 from tests.hub.test_credentials_api import app_key  # noqa: F401 (a fixture)
 from tests.hub.test_curator import written

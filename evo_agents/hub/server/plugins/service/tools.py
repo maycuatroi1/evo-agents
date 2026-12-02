@@ -1,4 +1,4 @@
-"""The MCP tools plugins contribute, on the hub's /mcp beside its own (``evo_agents.hub.server.mcp``,
+"""The MCP tools plugins contribute, on the hub's /mcp beside its own (``evo_agents.hub.server.mcp.core``,
 ``docs/plugins.md``, section Extension points).
 
 A plugin's tool is named ``<plugin>__<tool>`` (``plugin_calls.NAMESPACE``): the namespace keeps it apart from the
@@ -23,8 +23,8 @@ import logging
 
 from fastapi import HTTPException
 
-from evo_agents.hub.mcp_tools import RUN_TOOLS
-from evo_agents.hub.plugin_calls import (
+from evo_agents.hub.mcp.tools import RUN_TOOLS
+from evo_agents.hub.plugin.calls import (
     NAMESPACE,
     CoreContext,
     PluginCallError,

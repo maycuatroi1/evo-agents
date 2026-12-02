@@ -24,10 +24,10 @@ from collections.abc import Iterable
 from sqlalchemy import Text, cast, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
-from evo_agents.hub.plans import PLAN_ABANDON_STATUSES
+from evo_agents.hub.plans.core import PLAN_ABANDON_STATUSES
 from evo_agents.hub.server.loop.model import BUILD, CANCELLED, DELIVER, Cover
-from evo_agents.hub.srs_backlog import DELIVERING, names, plan_text
+from evo_agents.hub.srs.backlog import DELIVERING, names, plan_text
+from evo_agents.hub.tables import core as tables
 
 ACTIVE, COMPLETED = "active", "completed"  # plans.AREAS a covering plan may be in
 

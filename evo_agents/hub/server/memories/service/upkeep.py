@@ -8,7 +8,7 @@ could open with memory_get: a memory neither deleted nor archived, whose label t
 agent's sink (``AGENT_SINK``) and whose audience, if it names one, the agent of the run holds as memory_get judges it
 (``kg_audience.agent_audience``: for a chat run what both people it is cleared for hold, so a memory a chat run wrote,
 which carries ``chat:<id>``, is listed in the next runs of that chat and in runs of people in it). The hub notes the
-audiences the index lists as shown to the run (``run_audience``), so what the run writes carries them. A profile
+audiences the index lists as shown to the run (``runs.repository.audience``), so what the run writes carries them. A profile
 without such a memory, and the default profile, leave the prompt as it was.
 
 The upkeep, the daily job ``hub.memory_upkeep`` (``upkeep``): an agent's memory nobody opened for EXPIRE_AFTER (the
@@ -31,21 +31,21 @@ from pathlib import Path
 
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub.memory import AGENT_SINK
-from evo_agents.hub.review import EvidenceProblem, parse_evidence
-from evo_agents.hub.runs import MAX_PROMPT_BYTES
-from evo_agents.hub.server import run_audience
+from evo_agents.hub.curator.review import EvidenceProblem, parse_evidence
+from evo_agents.hub.memory.core import AGENT_SINK
+from evo_agents.hub.runs.core import MAX_PROMPT_BYTES
 from evo_agents.hub.server.base.auditor import Auditor
 from evo_agents.hub.server.base.errors import Forbidden, Unprocessable
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.changes.service.tiers import GraphReader, impact_as_owner
 from evo_agents.hub.server.kg.service.audience import agent_audience
 from evo_agents.hub.server.kg.service.health import owner_access
-from evo_agents.hub.server.mcp_text import memory_about
+from evo_agents.hub.server.mcp.text import memory_about
 from evo_agents.hub.server.memories import repository
 from evo_agents.hub.server.memories.models import INDEX_BYTES, RESTORE, Memory
 from evo_agents.hub.server.memories.service import core
 from evo_agents.hub.server.memories.service.audience import label_audience
+from evo_agents.hub.server.runs.repository import audience as run_audience
 from evo_agents.hub.server.security import Principal, holds
 from evo_agents.schema.policy import audience_below
 

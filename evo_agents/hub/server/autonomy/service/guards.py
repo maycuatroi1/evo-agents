@@ -1,6 +1,6 @@
 """K8 and K12 at the routes (plan autonomy-levels, criterion a6): a write to a route that keeps credentials (secrets,
 accounts: K8) or rules (grants, policies, agent profiles, the org and its ceilings: K12), made with the credential of a
-run (the agent of a run on /mcp, ``security.RunScope``, or a run's token on the REST API, ``run_access``:
+run (the agent of a run on /mcp, ``security.RunScope``, or a run's token on the REST API, ``runs.service.access``:
 ``Principal.acts_for_run``), reads the mode of the run's principal for the class, the stricter of the run's snapshot
 and the value now (``run_autonomy.recheck``).
 
@@ -18,7 +18,7 @@ from __future__ import annotations
 
 from fastapi import Depends, Request
 
-from evo_agents.hub.autonomy_levels import ACTING, ASK, refusal
+from evo_agents.hub.autonomy.levels import ACTING, ASK, refusal
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.autonomy.service import ledger as autonomy_ledger
 from evo_agents.hub.server.autonomy.service import runs as run_autonomy

@@ -7,8 +7,8 @@ from sqlalchemy.dialects.postgresql import ARRAY, insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 from sqlalchemy.types import Text
 
-from evo_agents.hub import tables
 from evo_agents.hub.server.workers.repository.doctor import doctor_fresh
+from evo_agents.hub.tables import core as tables
 
 
 def listed(*where):

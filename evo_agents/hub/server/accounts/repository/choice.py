@@ -10,9 +10,9 @@ from sqlalchemy import func, not_, null, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
 from evo_agents.hub.accounts import DEFAULT_POLICY
 from evo_agents.hub.server.accounts.models.choice import RELOGIN_REASON, Choice
+from evo_agents.hub.tables import core as tables
 
 
 async def account_policy(conn: AsyncConnection, owner_id: int, project_id: int) -> dict:

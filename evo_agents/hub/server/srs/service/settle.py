@@ -2,7 +2,7 @@
 findings of level decide of its document still open, the hub opens a chat where members settle them with @ba.
 
 The plugin's events contribution ``reviews`` takes the event task.result of the task runs of its agent type, which the
-hub delivers to a core plugin without the grant runs:dispatch, at least once (``evo_agents.hub.plugin_events``), after
+hub delivers to a core plugin without the grant runs:dispatch, at least once (``evo_agents.hub.plugin.events``), after
 the run's end is committed: nothing here can undo that end. ``handlers.review_ended`` opens the chat when the run is the review
 of a version's current round (srs_versions.review_run_id), whatever it ended as, while the version is in review, its
 document is not archived, the hub's feature chats is on, the agent type ba is on with its profile, and the document has
@@ -47,8 +47,9 @@ from dataclasses import dataclass, replace
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import chats, features, runs
-from evo_agents.hub.server import audit, hub_settings
+from evo_agents.hub import chats, features
+from evo_agents.hub.runs import core as runs
+from evo_agents.hub.server import audit
 from evo_agents.hub.server.chats.models.access import ChatAccess
 from evo_agents.hub.server.chats.models.runs import Hand
 from evo_agents.hub.server.chats.models.views import person_author
@@ -60,6 +61,7 @@ from evo_agents.hub.server.chats.service.messages import resolve_mentions
 from evo_agents.hub.server.chats.service.notices import notice_added
 from evo_agents.hub.server.chats.service.posting import insert_message
 from evo_agents.hub.server.chats.service.runs import hand_mentions, hub_reply
+from evo_agents.hub.server.hub_admin.service import settings as hub_settings
 from evo_agents.hub.server.identity.service.user_emails import logins_of_emails
 from evo_agents.hub.server.profile_store import Profile, by_id
 from evo_agents.hub.server.security import MACHINE, Principal
@@ -68,7 +70,7 @@ from evo_agents.hub.server.srs.repository import revisions, store
 from evo_agents.hub.server.srs.repository import settle as rows
 from evo_agents.hub.server.srs.repository.settle import SettleVersion
 from evo_agents.hub.server.srs.service import findings, notices
-from evo_agents.hub.tables_srs import KG_NODE_KINDS
+from evo_agents.hub.tables.areas.srs import KG_NODE_KINDS
 
 log = logging.getLogger(__name__)
 

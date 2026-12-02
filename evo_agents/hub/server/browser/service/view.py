@@ -17,10 +17,10 @@ from fastapi import HTTPException, WebSocket
 from sqlalchemy import exc as sa_exc
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import browser_view as frames
-from evo_agents.hub import runs
 from evo_agents.hub import terminal as codes
-from evo_agents.hub.runs import PROTOCOL_HEADER, PROTOCOL_VERSION
+from evo_agents.hub.browser import view as frames
+from evo_agents.hub.runs import core as runs
+from evo_agents.hub.runs.core import PROTOCOL_HEADER, PROTOCOL_VERSION
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.base.auditor import Auditor
 from evo_agents.hub.server.browser.models import view as models

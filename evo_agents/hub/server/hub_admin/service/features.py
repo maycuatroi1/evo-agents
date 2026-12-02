@@ -9,7 +9,7 @@ from evo_agents.hub import features
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.hub_admin.models.features import Features, FeatureState, ProjectFeatures
 from evo_agents.hub.server.hub_admin.repository import features as repository
-from evo_agents.hub.server.hub_settings import (
+from evo_agents.hub.server.hub_admin.service.settings import (
     FEATURES,
     Place,
     SettingsLayer,

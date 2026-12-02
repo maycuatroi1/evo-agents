@@ -10,9 +10,9 @@ from sqlalchemy.dialects.postgresql import JSONB, aggregate_order_by
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
 from evo_agents.hub.server.paging import Page
 from evo_agents.hub.server.project_registry.models.projects import clearance_fields
+from evo_agents.hub.tables import core as tables
 
 
 def with_grant(user_id):

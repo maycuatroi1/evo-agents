@@ -7,7 +7,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, model_validator
 
-from evo_agents.hub import review
+from evo_agents.hub.curator import review
 from evo_agents.hub.server.runs.models import LINE, MAX_ID
 
 SKILL = "answering-curator-proposals"  # the skill of the evo-hub plugin the agent of the thread follows

@@ -11,7 +11,7 @@ It may also have a deadline, the canvas whose product it drives, the problem of 
 an owner (a member with the writer role or above) and a status: active, paused, or closed with a reason (achieved,
 dropped, expired). It may aim at one SRS document of the project (``srs_document``, its slug), limited to the use cases
 under one heading of it (``srs_heading``, a code or title; never without a document): its backlog is then the document's
-approved use cases not delivered yet (``evo_agents.hub.srs_backlog``), and the metric ``srs.backlog.open`` counts them
+approved use cases not delivered yet (``evo_agents.hub.srs.backlog``), and the metric ``srs.backlog.open`` counts them
 with no signal pushed. A goal has no budget. A goal without a metric is read by the Curator, and nothing else is done for
 it.
 
@@ -37,7 +37,7 @@ DEFAULT_WINDOW_DAYS = 90  # of a metric that names none, as a test card's
 MAX_WINDOW_DAYS = 90
 MAX_STATEMENT_CHARS = 2000  # as long as a goal of the charter (curator.MAX_GOAL_CHARS), so one converts whole
 MAX_NOTE_CHARS = 1000
-MAX_TENANT_CHARS = 100  # tables_signals.MAX_TENANT_CHARS
+MAX_TENANT_CHARS = 100  # tables.areas.signals.MAX_TENANT_CHARS
 MAX_RANK = 10_000
 MAX_NUMBER = 999_999_999
 ALIAS = r"^[a-z0-9][a-z0-9-]{0,63}$"  # curator.GOAL_ID: the id of a goal of the charter

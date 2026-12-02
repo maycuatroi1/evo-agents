@@ -13,7 +13,7 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from typing import ClassVar
 
-from evo_agents.hub.credentials import github_repo
+from evo_agents.hub.credentials.core import github_repo
 from evo_agents.hub.server.forge.models.github import Target
 from evo_agents.hub.server.forge.models.gitlab import GitLabProject, project_of
 

@@ -29,10 +29,13 @@ if not pg.DSN:
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
-from evo_agents.hub import plugin_calls, tables, tables_canvas, tables_srs
+from evo_agents.hub.plugin import calls as plugin_calls
 from evo_agents.hub.server.app import create_app
 from evo_agents.hub.server.canvas.models import content, tools, writing
 from evo_agents.hub.server.canvas.models.tools import STRATEGIST_INSTRUCTIONS
+from evo_agents.hub.tables import core as tables
+from evo_agents.hub.tables.areas import canvas as tables_canvas
+from evo_agents.hub.tables.areas import srs as tables_srs
 from evo_agents.plugins import core
 from evo_agents.plugins.core import ENTRY_POINT_GROUP
 from tests.hub import test_credentials_api as credentials_api

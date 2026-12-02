@@ -20,7 +20,9 @@ from datetime import datetime, timedelta
 from sqlalchemy import and_, func, or_, select, true
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import remote_failures, runs, tables
+from evo_agents.hub.runs import core as runs
+from evo_agents.hub.runs import remote_failures
+from evo_agents.hub.tables import core as tables
 
 LOST_CAUSE = "lease_lost"
 REAPER_ERROR = "stopped extending the lease"  # what the reaper writes of a run whose lease ran out

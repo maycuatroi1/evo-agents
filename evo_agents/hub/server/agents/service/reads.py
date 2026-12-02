@@ -12,7 +12,7 @@ answer says how many items were and why. kg_search and kg_context read twice: on
 clearance, to count what the check leaves out, then within the ceiling the check gives, which is what the agent gets,
 cut at the graph's own limit (``kg.tool_result``'s ``narrow`` and ``whole``). memory_search and memory_get read as the
 memory routes do and leave out the memories the check refuses; a memory of another project or a personal one is
-refused as not found. The audience of what is shown is noted as the run's (``run_audience``), as the evo-hub tools do.
+refused as not found. The audience of what is shown is noted as the run's (``runs.repository.audience``), as the evo-hub tools do.
 """
 
 from __future__ import annotations
@@ -22,16 +22,17 @@ from collections.abc import Mapping
 
 from fastapi import Request
 
-from evo_agents.hub.server import cross_labels, kg, run_audience
+from evo_agents.hub.server import cross_labels, kg
 from evo_agents.hub.server.agents.models.reads import CUT, CUT_NOTE, CrossRead
 from evo_agents.hub.server.agents.service.shapes import CrossReadIn
 from evo_agents.hub.server.base.errors import NotFound, Unprocessable
 from evo_agents.hub.server.chats.service.agents import agent_run
-from evo_agents.hub.server.mcp_text import memory_about, memory_line
+from evo_agents.hub.server.mcp.text import memory_about, memory_line
 from evo_agents.hub.server.memories.service import core as memories
 from evo_agents.hub.server.memories.service.audience import label_audience
 from evo_agents.hub.server.project_registry.models.projects import ProjectAccess, not_found
 from evo_agents.hub.server.project_registry.service.access import access_of, project_access
+from evo_agents.hub.server.runs.repository import audience as run_audience
 from evo_agents.hub.server.security import Principal
 
 log = logging.getLogger(__name__)

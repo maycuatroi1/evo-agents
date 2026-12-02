@@ -22,10 +22,11 @@ from sqlalchemy import Text, and_, func, literal, or_, select
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import runs, tables
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.runs.models import available
 from evo_agents.hub.server.runs.models.placement import POOL_KEY, normalized
 from evo_agents.hub.server.workers.repository.doctor import doctor_fresh
+from evo_agents.hub.tables import core as tables
 
 POOL_LABEL_KEY = POOL_KEY
 

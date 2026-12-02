@@ -5,7 +5,7 @@ artifact instead of uploading another (``evo_agents.hub.kg.build.build``), so a 
 keeps, per project, the artifacts of its ``keep`` newest graphs: the distinct artifacts its latest succeeded builds
 point at, one shared by several builds counted once, so the newest, which the api reads, always stays. Every other
 artifact of the project goes, together with any kg-graph blob of the project no build points at. In one transaction
-holding the blob lock exclusively (``evo_agents.hub.blob_gc``), the builds pointing at it get ``artifact_pruned_at``
+holding the blob lock exclusively (``evo_agents.hub.blobs.gc``), the builds pointing at it get ``artifact_pruned_at``
 and lose ``artifact_sha256``, its ``blobs`` row (kind kg-graph) is deleted, and ``blob_gc.forget`` records it for
 deletion when nothing else refers to it. ``blob_gc.delete_pending`` then deletes the objects.
 
@@ -31,10 +31,11 @@ from dataclasses import asdict, dataclass, field
 from sqlalchemy import delete, exists, func, null, select, union_all, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import blob_gc, tables
-from evo_agents.hub.blobs import BlobStore
-from evo_agents.hub.config import DEFAULT_KG_KEEP_ARTIFACTS, MAX_KG_KEEP_ARTIFACTS
+from evo_agents.hub.blobs import gc as blob_gc
+from evo_agents.hub.blobs.core import BlobStore
+from evo_agents.hub.config.core import DEFAULT_KG_KEEP_ARTIFACTS, MAX_KG_KEEP_ARTIFACTS
 from evo_agents.hub.kg.build.build import ARTIFACT_KIND
+from evo_agents.hub.tables import core as tables
 
 log = logging.getLogger(__name__)
 

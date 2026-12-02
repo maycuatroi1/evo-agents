@@ -6,7 +6,8 @@ from __future__ import annotations
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import system_context, tables
+from evo_agents.hub.system import context as system_context
+from evo_agents.hub.tables import core as tables
 
 
 class DispatchStore:

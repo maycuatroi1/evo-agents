@@ -242,7 +242,7 @@ contribution runs in its backend, which the hub calls through the plugin host wi
 tiers take the same params and give the same results: the hub calls a core plugin's function as `handler(params,
 context)` with plugin/1's params and a `CoreContext` (the plugin, the hub's engine for its own tables, the config, the
 project), and checks every result against `plugin/1`'s `RESULTS` whichever tier answered, so a result the hub cannot
-use reaches no caller (`evo_agents.hub.plugin_calls`).
+use reaches no caller (`evo_agents.hub.plugin.calls`).
 
 **Every extension point has a version of its own** (`evo_agents.plugins.compat.POINT_VERSIONS`), the keys a
 contribution takes and the calls the hub makes for it. A contribution names the version it is written against with
@@ -303,7 +303,7 @@ asks the route for its own words, the query `render=text`, unless `--json` is gi
 is (nothing when it is empty), so a plugin words its tables and sentences itself. `output.keys` and `output.schema` name
 what `--json` prints and the OpenAPI component of the answer, for the CLI's contract (`evo-agents hub contract print`).
 `client` names a client of the CLI's own that runs the command instead of one call: `browser_post` claims the oldest
-post queued for a browser, posts it with the CLI's deterministic browser script (`evo_agents/hub/browser_post.py`) and
+post queued for a browser, posts it with the CLI's deterministic browser script (`evo_agents/hub/browser/post/core.py`) and
 reports it; `browser_login` opens a visible browser on a channel's login page and seals the session the member makes
 (section Browser adapter of `docs/marketing-plugin.md` of evo-agents-core-plugins). Both need Playwright with Chromium where the CLI runs.
 
@@ -362,7 +362,7 @@ that enabled the plugin while the plugin is installed and turned on, and the hub
   its grant lets it read: `run.state` with `runs:read` (a run moved: its id, kind, states, actor, plan and step),
   `chat.message` with `chats:read` (a message in a chat with an agent of the project: its ids and who wrote it),
   `plan.step` with `plans:read` (a step's status set or changed, by whatever wrote the plan: the plan, the step, the
-  statuses and the revision; `evo_agents.hub.plan_step_status`),
+  statuses and the revision; `evo_agents.hub.server.plans.service.step_status`),
   `task.result` with `runs:dispatch` (a core plugin needs no grant for it), only to the plugin whose agent type ran the
   task (section Agent types), `agent.answer` (a question run ended: the question, its state, the answer and its
   label), which only a core plugin asks for and takes, without a grant, only for its own agent type's question
@@ -459,7 +459,7 @@ entry points, so every install has them, the hub's image among them. No package 
 canvas, srs and tasks are features of the hub, not plugins (plan plugin-market, migration 0147), and so is docs, the
 documents of a project (`docs/hub.md`, Docs; migration 0163). Their code lives in the hub
 (`evo_agents/hub/server/{canvas,srs,tasks,docs}`) and keeps its manifest, which the hub registers itself
-(`evo_agents.hub.plugin_calls.BUILTIN`), with no entry point in the group `evo_agents.plugins`. They run on the same
+(`evo_agents.hub.plugin.calls.BUILTIN`), with no entry point in the group `evo_agents.plugins`. They run on the same
 extension points as before: the same routes under `/v1/x/<name>/`, MCP tools, jobs, events, notices, sources of the
 knowledge graph, agent types and packs, and the same layers of config (`plugin_configs`, `hub plugin config`). The
 store marks them `plugins.builtin`: `hub plugin list`, GET /v1/plugins and /admin/plugins leave them out, and the
@@ -572,10 +572,10 @@ project's features, or its Plugins page):
   coded items of srs, plan steps, runs and pull requests. It contributes routes under `/v1/x/tasks/`, six tables
   `tasks_*` (migration 0047), native pages, the MCP tool `tasks__create`, the event `plan.step` (it asks for
   `plans:read`) and a source of the knowledge graph (Ticket nodes). Every status a task takes, from tasks or from srs,
-  emits `tasks.status` (`evo_agents.hub.task_status`).
+  emits `tasks.status` (`evo_agents.hub.tasks.status`).
 
 Import-linter keeps each in its own package (contracts srs-plugin-own-package and tasks-plugin-own-package): neither
-imports the other, nor canvas,, and tasks reads the items of srs through the hub's tables (`evo_agents.hub.tables_srs`).
+imports the other, nor canvas,, and tasks reads the items of srs through the hub's tables (`evo_agents.hub.tables.areas.srs`).
 
 ### crm, pm and marketing
 
@@ -1207,7 +1207,7 @@ evo-agents hub run dispatch rollout 2 --project evo-agents --agent reviewer
 
 A plugin contributes **agent types** (`contributes.agent_types`): each a template of an agent profile with the parts of
 the same plugin its runs use. The plugin then hands that agent tasks, and each task runs as a run of kind `task` on a
-worker of the project (`evo_agents/hub/task_runs.py`):
+worker of the project (`evo_agents/hub/tasks/runs.py`):
 
 ```json
 "contributes": {

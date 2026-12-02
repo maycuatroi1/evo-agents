@@ -18,7 +18,7 @@ from fastapi import HTTPException, Request, Response
 from fastapi.responses import StreamingResponse
 
 from evo_agents.hub import outputs
-from evo_agents.hub.blobs import BlobStoreUnavailable
+from evo_agents.hub.blobs.core import BlobStoreUnavailable
 from evo_agents.hub.server.base.errors import NotFound
 from evo_agents.hub.server.blob_store.service.store import blob_store
 

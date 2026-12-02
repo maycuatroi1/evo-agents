@@ -7,7 +7,10 @@ from __future__ import annotations
 from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass, field
 
-from evo_agents.hub import curator, remote_failures, runs, tiers
+from evo_agents.hub import tiers
+from evo_agents.hub.curator import core as curator
+from evo_agents.hub.runs import core as runs
+from evo_agents.hub.runs import remote_failures
 from evo_agents.worker.runner.common import RunFailed, cut, json_size
 
 MAX_ERROR_CHARS = 2000
@@ -42,7 +45,7 @@ def failure_ending(failed: RunFailed) -> Ending:
     the error of a remote names its host and the kind of the failure."""
     cap = failed.fields.get("cap")
     error = failed.error
-    cause = remote_failures.refine(failed.fields.get("cause") or CAP_CAUSES.get(cap), error)
+    cause = remote_failures.refine(failed.fields.get("cause") or CAP_CAUSES.get(cap or ""), error)
     unreachable = remote_failures.remote_failure(error) if cause == remote_failures.REMOTE_UNAVAILABLE else None
     if unreachable is not None:
         error = remote_failures.marked(error, *unreachable)

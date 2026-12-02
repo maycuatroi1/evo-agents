@@ -43,10 +43,9 @@ if not pg.DSN:
 from fastapi.testclient import TestClient
 from sqlalchemy import Text, cast, column, delete, func, insert, select, table, update
 
-from evo_agents.hub import tables
-from evo_agents.hub.blobs import BlobStore, blob_key
+from evo_agents.hub.blobs.core import BlobStore, blob_key
 from evo_agents.hub.client import Hub, HubError, Unreachable
-from evo_agents.hub.config import HubConfig
+from evo_agents.hub.config.core import HubConfig
 from evo_agents.hub.kg.build import build as hub_kg_build
 from evo_agents.hub.kg.build.build import worker_project
 from evo_agents.hub.kg.build.queue import HALTED_NOTICE, JOB_STATUS, queue_if_configured
@@ -54,11 +53,12 @@ from evo_agents.hub.kg.client import push as kg_push
 from evo_agents.hub.kg.client.push import Pusher
 from evo_agents.hub.kg.store.rows import MAIN
 from evo_agents.hub.server.app import create_app
+from evo_agents.hub.tables import core as tables
 from evo_agents.hub.worker import HubContext, connector, queue
 from evo_agents.kg import build as kg_build_module
-from evo_agents.kg import serve
 from evo_agents.kg.corpus import Corpus
 from evo_agents.kg.project import load_project_at
+from evo_agents.kg.serve import core as serve
 from evo_agents.kg.sessions import READ_META
 from evo_agents.kg.sync import sync_project
 from tests.kg import built as memory
@@ -1205,7 +1205,7 @@ def test_hub_tools_give_the_local_server_s_answers(hub, tmp_path):
 
 def test_kg_status_reports_the_vectors_the_hub_recorded_of_a_build_that_embedded(hub, tmp_path, monkeypatch):
     from evo_agents.hub.cli.kg import semantic as kg_semantic_cli
-    from evo_agents.kg import semantic
+    from evo_agents.kg.rank import semantic
     from tests.kg.test_hybrid import FAKE, Words
 
     semantic.forget_models()
@@ -1813,7 +1813,7 @@ def test_a_build_whose_entities_step_stopped_at_its_ceiling_queues_the_next(hub,
     from evo_agents.hub.db import open_pool
     from evo_agents.hub.jobs import JobQueue
     from evo_agents.hub.kg.build.build import run_build
-    from evo_agents.kg.entity_mapping import CEILING
+    from evo_agents.kg.entities.mapping import CEILING
 
     laptop = Machine(tmp_path, "laptop")
     laptop.sync("docs", doc("guide", "How the app works."))

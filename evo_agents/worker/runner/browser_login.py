@@ -1,4 +1,4 @@
-"""A login session (kind ``browser``, ``BrowserLoginRun``, ``evo_agents.hub.browser_login``): Chromium on a browser
+"""A login session (kind ``browser``, ``BrowserLoginRun``, ``evo_agents.hub.browser.login``): Chromium on a browser
 identity's profile, which a person logs in through the live view, in human mode from the start.
 
 The run has no agent and no repo. The daemon starts Chromium as it does for any run with browser identities
@@ -19,8 +19,8 @@ import asyncio
 import contextlib
 from typing import TYPE_CHECKING
 
-from evo_agents.worker import run_kinds
 from evo_agents.worker.browser import profiles
+from evo_agents.worker.runner import traits as run_kinds
 from evo_agents.worker.runner.common import RunFailed, log
 from evo_agents.worker.runner.kind import RunKind
 

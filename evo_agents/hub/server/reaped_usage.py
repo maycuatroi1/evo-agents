@@ -1,6 +1,6 @@
 """The usage of a run the reaper ends: what its ``usage_update`` events add up to.
 
-A worker reports a run's usage with the report that ends it, so a run the reaper ends (``run_state``: lost or failed
+A worker reports a run's usage with the report that ends it, so a run the reaper ends (``runs.service.state``: lost or failed
 when its lease ran out, failed past its timeout, cancelled once parked too long) kept none, and the figures and the
 cost of its plan counted it as free (finding #95 of the Curator: runs #626, #707, #818 and #820 of evo-agents spent
 over $341 that way). ``move_run`` gives such a run, while its usage is null, the usage its events tell
@@ -25,7 +25,7 @@ from itertools import pairwise
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
+from evo_agents.hub.tables import core as tables
 
 ENDS = ("failed", "lost", "cancelled")  # the moves of the reaper that give a run the usage of its events
 CODEX, OPENCODE, CLAUDE_CODE = "codex", "opencode", "claude-code"

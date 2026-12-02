@@ -6,7 +6,7 @@ no run that would run that runtime on the machine's own login: a run that asks f
 (``run_accounts``: a resumed run, one that failed over), runs through the model gateway on a runtime of the gateway,
 or, being no run of the Curator (whose charter names its accounts), finds one: a run of an agent in its agent's account
 pool (``accounts.repository.pool_runs.usable_member``), any other run among the env secrets bound to its project that
-reach the worker (``ops_queue.leasable_runtimes``). A command run and a browser login run no model and pass. unknown
+reach the worker (``ops.repository.batches.leasable_runtimes``). A command run and a browser login run no model and pass. unknown
 never blocks: a daemon that cannot tell must not stop the queue.
 
 ``Claimer`` reads the logins off the worker's row (``blocked``) and puts the runtimes with a working login first, so a
@@ -18,14 +18,13 @@ from __future__ import annotations
 from sqlalchemy import Text, and_, exists, false, literal, or_, true
 from sqlalchemy.dialects.postgresql import ARRAY
 
-from evo_agents.hub import runs, tables
-from evo_agents.hub.credentials import PROVIDER_KIND
+from evo_agents.hub.credentials.core import PROVIDER_KIND
 from evo_agents.hub.gateway_runs import GATEWAY_RUNTIMES, PICK_PREFIX
-from evo_agents.hub.ops_queue import LEASE_VARS
-from evo_agents.hub.ops_queue import _live as live_secret
-from evo_agents.hub.ops_queue import _reaches as reaches
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.accounts.repository import pool_runs
-from evo_agents.hub.server.runs.service.profiles import _all, _rules
+from evo_agents.hub.server.ops.repository.batches import LEASE_VARS, live_secret, reaches
+from evo_agents.hub.server.runs.service.profiles import allows_all, profile_rules
+from evo_agents.hub.tables import core as tables
 
 KEY = "logins"  # the prefix of the key of each condition: logins:<runtime>
 NO_MODEL = ("command", "browser")  # the kinds of run that run no model
@@ -62,13 +61,13 @@ def runs_on(runtime: str, runtimes: list[str]):
     if runtime not in runtimes:
         return r.c.runtime == runtime
     before = runtimes[: runtimes.index(runtime)]
-    v, permissions = _rules()
+    v, permissions = profile_rules()
     allow = permissions["runtime"]["allow"]
     names_it = allow.has_any(literal([runtime], ARRAY(Text)))
     if before:
-        allows = and_(~_all(permissions, "runtime"), names_it, ~allow.has_any(literal(before, ARRAY(Text))))
+        allows = and_(~allows_all(permissions, "runtime"), names_it, ~allow.has_any(literal(before, ARRAY(Text))))
     else:
-        allows = or_(_all(permissions, "runtime"), names_it)
+        allows = or_(allows_all(permissions, "runtime"), names_it)
     profiled = exists().where(v.c.profile_id == r.c.profile_id, v.c.version == r.c.profile_version, allows)
     picked = or_(and_(r.c.profile_id.is_(None), false() if before else true()), profiled)
     return or_(r.c.runtime == runtime, and_(r.c.runtime == "any", picked))

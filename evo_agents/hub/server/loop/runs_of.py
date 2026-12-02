@@ -13,7 +13,7 @@ from __future__ import annotations
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
+from evo_agents.hub.tables import core as tables
 
 DISPATCHED = "dispatched"  # model.DISPATCHED: the ledger row of a run handed out
 MAX_HOPS = 20  # view.MAX_HOPS

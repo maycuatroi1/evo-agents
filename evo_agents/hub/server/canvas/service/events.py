@@ -1,4 +1,4 @@
-"""The events the plugin canvas emits (criterion a6 of plan living-lean-canvas; ``evo_agents.hub.plugin_events``):
+"""The events the plugin canvas emits (criterion a6 of plan living-lean-canvas; ``evo_agents.hub.plugin.events``):
 ``canvas.claim`` on every rev of a claim, whatever wrote it (an edit, an undo, an import, an accepted proposal, the
 decision on an item of a baseline), and ``canvas.baseline`` when a baseline is approved, with the changes of status it
 makes take effect. Plugins granted ``canvas:read`` get them, at least once; the hub keeps them in hub_events, where the
@@ -12,7 +12,8 @@ from __future__ import annotations
 
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import hub_events, plugin_events
+from evo_agents.hub import hub_events
+from evo_agents.hub.plugin import events as plugin_events
 from evo_agents.hub.server.canvas.models.content import code
 from evo_agents.hub.server.canvas.repository import people
 

@@ -15,8 +15,8 @@ from evo_agents.hub.cli import loop as loop_cli
 from evo_agents.hub.client import HubError
 from evo_agents.hub.contract import commands
 from evo_agents.hub.kg.serve import graph as kg_graph
-from evo_agents.hub.srs_backlog import DELIVERED, UNDELIVERED, UNKNOWN, UseCase
-from evo_agents.hub.srs_baseline import CODE_COMMENT, COMMIT, PLAN_COMPLETED, STEP_DONE, Evidence, fixes, propose
+from evo_agents.hub.srs.backlog import DELIVERED, UNDELIVERED, UNKNOWN, UseCase
+from evo_agents.hub.srs.baseline import CODE_COMMENT, COMMIT, PLAN_COMPLETED, STEP_DONE, Evidence, fixes, propose
 from tests.hub import pg
 
 PLAN = Evidence(PLAN_COMPLETED, "plan:coding-activity", "Coding activity")
@@ -127,10 +127,10 @@ def test_the_preview_prints_each_state_with_its_evidence_and_says_what_confirmin
 if pg.DSN:
     from sqlalchemy import func, select
 
-    from evo_agents.hub import tables
     from evo_agents.hub.server.loop import backlog as hub_backlog
     from evo_agents.hub.server.loop import baseline, delivery
     from evo_agents.hub.server.loop import routes as loop_routes
+    from evo_agents.hub.tables import core as tables
     from tests.hub.live import sql
     from tests.hub.test_ba_agent import (  # noqa: F401 (app_key, client, hub, members and srs_core are fixtures)
         PROJECT,

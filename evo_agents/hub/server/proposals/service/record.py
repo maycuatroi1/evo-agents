@@ -1,5 +1,5 @@
 """What a review run writes, and the owner's answers: findings, proposals, their tiers, the Inbox items of tier 2, and
-the night's figures as members read them. ``evo_agents.hub.review`` holds the model, ``evo_agents.hub.tiers`` the
+the night's figures as members read them. ``evo_agents.hub.curator.review`` holds the model, ``evo_agents.hub.tiers`` the
 tier rules, and ``evo_agents.hub.server.collect`` the figures and the review run.
 
 POST /v1/worker/runs/{id}/findings and POST /v1/worker/runs/{id}/proposals take what the agent of a review run the
@@ -7,7 +7,7 @@ worker holds records (404 for any other run, a plan run or a run of one step inc
 it, who must still hold writer on the project; each is stored with the project's default label. A finding has a lens of
 ``review.LENSES``, a severity, a title, a markdown body, and 1 to MAX_EVIDENCE pieces of evidence. The hub resolves
 each piece before it stores anything (422 naming the first it cannot find): a session of the project, and the entry of
-the list that ``field`` and ``index`` name, in the session's facet when the hub made one (``evo_agents.hub.facet_job``),
+the list that ``field`` and ``index`` name, in the session's facet when the hub made one (``evo_agents.hub.sessions.facets.job``),
 else in its digest; a line of a transcript of the project the hub holds and the owner may read (``transcript``); an
 event of a run of the project, of a plan the owner may read, a review run or a local run of the owner, whose ``seq`` the
 run has reached; a file of a repo of the project, ``graph`` or ``unmatched`` (kept: the graph may lag) when the project
@@ -66,7 +66,7 @@ proposals and answer a proposal through ``service.reads``), the SQL in ``proposa
 A proposal may carry a probe (``evo_agents.hub.server.probes``): a task in a repo it changes, from a base commit, and a
 one-line verify that exits 0 when an agent given the task does not repeat the mistake. One whose evidence cites an entry
 of ``corrections`` in the night's figures and whose paths include a file a probe arm can place
-(``evo_agents.hub.probes.probe_path``) is refused without one (422). Accepting it gives the probe its change, and a
+(``evo_agents.hub.curator.probes.probe_path``) is refused without one (422). Accepting it gives the probe its change, and a
 proposal's view shows its active probe, the verify to the project's admins alone.
 """
 
@@ -83,9 +83,11 @@ from sqlalchemy import null
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.harness import load_schema
-from evo_agents.hub import judge, review, runs, tiers, webhook_events
-from evo_agents.hub.plans import PLAN_ID, VERIFY_RULE, PlanProblem, check_body, check_json
-from evo_agents.hub.probes import probe_paths
+from evo_agents.hub import tiers, webhook_events
+from evo_agents.hub.curator import judge, review
+from evo_agents.hub.curator.probes import probe_paths
+from evo_agents.hub.plans.core import PLAN_ID, VERIFY_RULE, PlanProblem, check_body, check_json
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server import facet_figures
 from evo_agents.hub.server.changes.models.views import Change
 from evo_agents.hub.server.changes.service import tiers as change_tiers
@@ -94,7 +96,7 @@ from evo_agents.hub.server.curator.service import ledger as ledger_lines
 from evo_agents.hub.server.history.service import search as history_search
 from evo_agents.hub.server.kg.service.audience import person_audience
 from evo_agents.hub.server.memories.service import promotion as memory_promotion
-from evo_agents.hub.server.plans import service as plan_service
+from evo_agents.hub.server.plans.service import core as plan_service
 from evo_agents.hub.server.probes.service import fixes as probe_fixes
 from evo_agents.hub.server.probes.service import probes as stored_probes
 from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
@@ -103,11 +105,11 @@ from evo_agents.hub.server.proposals.models import EvidenceIn, Finding, FindingI
 from evo_agents.hub.server.proposals.repository import record as store
 from evo_agents.hub.server.proposals.repository.record import project_repos
 from evo_agents.hub.server.proposals.service.shapes import Proposal, ProposalIn
-from evo_agents.hub.server.run_state import write_event
 from evo_agents.hub.server.runs.models import NOT_HELD
 from evo_agents.hub.server.runs.models.earlier import REPEATED
 from evo_agents.hub.server.runs.service.claims import worker_of
 from evo_agents.hub.server.runs.service.earlier import closed_like
+from evo_agents.hub.server.runs.service.state import write_event
 from evo_agents.hub.server.runs.service.views import visible_plans
 from evo_agents.hub.server.security import MACHINE, WEB, Principal, holds
 from evo_agents.hub.server.systems.service import curation as system_curation

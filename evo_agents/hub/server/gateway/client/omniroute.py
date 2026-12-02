@@ -26,9 +26,9 @@ from datetime import UTC, datetime
 import httpx
 from pydantic import SecretStr
 
-from evo_agents.hub.config import HubConfig
+from evo_agents.hub.config.core import HubConfig
 from evo_agents.hub.log import register_secret
-from evo_agents.hub.model_catalog import GATEWAY_VERSION
+from evo_agents.hub.model.catalog import GATEWAY_VERSION
 
 log = logging.getLogger(__name__)
 

@@ -6,8 +6,8 @@ from __future__ import annotations
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
 from evo_agents.hub.server.merge.models.holds import KEY
+from evo_agents.hub.tables import core as tables
 
 
 async def owner(conn: AsyncConnection, row):

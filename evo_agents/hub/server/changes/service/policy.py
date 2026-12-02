@@ -8,7 +8,8 @@ import secrets
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import judge, tiers
+from evo_agents.hub import tiers
+from evo_agents.hub.curator import judge
 from evo_agents.hub.server.changes.models.views import CuratorPolicy, key_digest
 from evo_agents.hub.server.changes.repository import views as store
 from evo_agents.hub.server.changes.repository.views import change_of_plan, charter_of

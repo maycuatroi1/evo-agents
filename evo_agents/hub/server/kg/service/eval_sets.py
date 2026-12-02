@@ -15,10 +15,10 @@ from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.kg.models.eval_sets import EvalSetBody, EvalSetPut, EvalSetView
 from evo_agents.hub.server.kg.repository import eval_sets as repository
 from evo_agents.hub.server.kg.repository import run_access as kg_run_access
-from evo_agents.hub.server.plans import service as plan_service
+from evo_agents.hub.server.plans.service import core as plan_service
 from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.security import holds
-from evo_agents.kg.evaluate import ALL_TYPES, HOLDOUT, QuestionError, QuestionSet, parse_set, split_of
+from evo_agents.kg.eval.core import ALL_TYPES, HOLDOUT, QuestionError, QuestionSet, parse_set, split_of
 
 
 def parsed(name: str, entries: list[dict]) -> QuestionSet:
@@ -52,6 +52,25 @@ async def holdout_questions(conn: AsyncConnection, project_id: int) -> list[dict
     return [shown(e, False) for e in row.questions if split_of(str(e["id"])) == HOLDOUT] if row else []
 
 
+def carry_holdout_answers(entries: list[dict], stored: list[dict]) -> list[dict]:
+    """``entries``, where a holdout question sent without answers (no files and no nodes) takes the files and nodes of
+    the question of the same id in ``stored``, the latest version: a pull strips the holdout answers, so a set built
+    from a pull would otherwise erase them."""
+    kept = {str(e.get("id")): e for e in stored}
+    out = []
+    for entry in entries:
+        old = kept.get(str(entry.get("id")))
+        if (
+            old is not None
+            and split_of(str(entry["id"])) == HOLDOUT
+            and not entry.get("files")
+            and not entry.get("nodes")
+        ):
+            entry = {**entry, **{key: old[key] for key in ANSWER_KEYS if old.get(key)}}
+        out.append(entry)
+    return out
+
+
 async def put_set(engine: AsyncEngine, user, project: str, body: EvalSetBody) -> EvalSetPut:
     """Keep ``body`` as the next version of the project's set, or say the latest is it already, for a writer."""
     missing = [str(n) for n, entry in enumerate(body.questions, 1) if entry.get("id") is None]
@@ -59,18 +78,19 @@ async def put_set(engine: AsyncEngine, user, project: str, body: EvalSetBody) ->
         raise HTTPException(
             422, f"every question of a set on the hub has an id; question(s) {', '.join(missing[:20])} have none"
         )
-    found = parsed(body.set, body.questions)
-    entries = clean(body.questions)
-    for entry, question in zip(entries, found.questions, strict=True):
-        entry["id"] = question.id  # a number id is a string, as kg eval reads it
-    digest = set_digest(entries)
-    holdout = sum(q.split == HOLDOUT for q in found.questions)
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         if not holds(access.role, "writer"):
             raise HTTPException(403, f"putting the question set of project {access.name} needs the writer role on it")
         await repository.lock_project(conn, access.project_id)
         latest = await repository.latest_row(conn, access.project_id)
+        carried = carry_holdout_answers(body.questions, latest.questions if latest else [])
+        found = parsed(body.set, carried)
+        entries = clean(carried)
+        for entry, question in zip(entries, found.questions, strict=True):
+            entry["id"] = question.id  # a number id is a string, as kg eval reads it
+        digest = set_digest(entries)
+        holdout = sum(q.split == HOLDOUT for q in found.questions)
         if latest is not None and latest.digest == digest and latest.name == body.set:
             return EvalSetPut(
                 set=body.set,

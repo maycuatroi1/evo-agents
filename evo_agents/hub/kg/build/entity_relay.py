@@ -2,7 +2,7 @@
 project's default agent pool has one, logged in with the lease of the pool's account.
 
 A build whose entities mapping runs Claude Code (``evo_agents.kg.claude_code``) calls nothing on the hub: the step
-defers each item its memo lacks (``evo_agents.kg.entities.run`` with an outbox), and the build keeps those requests as
+defers each item its memo lacks (``evo_agents.kg.entities.core.run`` with an outbox), and the build keeps those requests as
 one blob of kind REQUESTS_KIND, made by the hub (``HubBuild.record``), named in ``kg_builds.coverage`` under
 ``entity_requests`` with their count. Each request holds the text of an item that the mapping's llm-backend sink
 cleared, the node kinds and relations it may name, the model, and its key in the memo.
@@ -30,8 +30,9 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import blob_gc, tables
-from evo_agents.hub.blobs import BlobStore, blob_key
+from evo_agents.hub.blobs import gc as blob_gc
+from evo_agents.hub.blobs.core import BlobStore, blob_key
+from evo_agents.hub.tables import core as tables
 
 REQUESTS_KIND = "kg-entity-requests"
 ANSWERS_KIND = "kg-entity-answers"

@@ -33,7 +33,7 @@ import pytest
 
 pytest.importorskip("aiohttp", reason="the daemon needs the worker extra, evo-ak[worker]")
 
-from evo_agents.worker.daemon import Daemon
+from evo_agents.worker.daemon.core import Daemon
 from evo_agents.worker.home import EXIT_UPDATED, PidLock, WorkerConfig, WorkerHome
 from evo_agents.worker.selfupdate import backup as backup_module
 from evo_agents.worker.selfupdate import detached

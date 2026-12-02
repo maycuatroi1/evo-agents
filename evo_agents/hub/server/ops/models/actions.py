@@ -7,7 +7,8 @@ from typing import Annotated
 
 from pydantic import BaseModel, Field
 
-from evo_agents.hub import review, runs
+from evo_agents.hub.curator import review
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.orchestrator.models import Reason
 
 CURATOR_RESUME = "curator.resume"  # curator.RESUME, the action of `evo-agents hub curator resume`

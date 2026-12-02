@@ -7,7 +7,7 @@ from typing import Any, Literal, get_args
 
 from pydantic import ConfigDict, Field, model_validator
 
-from evo_agents.hub import runs, system_spec
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.base.models import StrictModel
 from evo_agents.hub.server.errors import ErrorBody
 from evo_agents.hub.server.runs.models.limits import (
@@ -17,9 +17,10 @@ from evo_agents.hub.server.runs.models.limits import (
     ProfileHandle,
     RuntimeName,
 )
-from evo_agents.hub.tables_push import SYSTEM, WORKER
+from evo_agents.hub.system import spec as system_spec
+from evo_agents.hub.tables.areas.push import SYSTEM, WORKER
 
-Target = Literal["worker", "system"]  # tables_push.TARGETS
+Target = Literal["worker", "system"]  # tables.areas.push.TARGETS
 PLAN_TIMEOUTS = get_args(runs.PlanTimeout)
 DEFAULT_TIMEOUT_H = 4  # PlanRunDispatch.timeout_h's
 FIELDS = ("target", "system", "agent", "runtime", "model", "mode", "timeout_h", "session_per_step")

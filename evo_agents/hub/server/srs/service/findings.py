@@ -39,7 +39,7 @@ from dataclasses import dataclass, field
 
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub.runs import ACTIVE_STATES
+from evo_agents.hub.runs.core import ACTIVE_STATES
 from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.srs import BA
 from evo_agents.hub.server.srs.models.doc import Document, SrsError
@@ -48,7 +48,7 @@ from evo_agents.hub.server.srs.repository import findings as repo
 from evo_agents.hub.server.srs.repository import store
 from evo_agents.hub.server.srs.repository.findings import OPEN, FindingRow
 from evo_agents.hub.server.srs.repository.store import DocumentRow, VersionRow
-from evo_agents.hub.tables_srs import (
+from evo_agents.hub.tables.areas.srs import (
     FINDING_KINDS,
     FINDING_LEVELS,
     MAX_CHAT_LINK_CHARS,

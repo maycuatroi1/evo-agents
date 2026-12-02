@@ -20,7 +20,7 @@ Never in the block: an item of another project; a decision of category credentia
 memory the run's owner could not open with memory_get through the agent's sink (``AGENT_SINK``): deleted, archived, an
 agent's own, someone else's feedback, whose label the sink does not reach or whose audience the agent of the run does not
 hold (``kg_audience.agent_audience``); a decision whose run showed its agent an audience the agent of this run does not
-hold. The audiences it shows are noted to the run (``run_audience``). With the key off, or with no match, the prompt is
+hold. The audiences it shows are noted to the run (``runs.repository.audience``). With the key off, or with no match, the prompt is
 returned as it came, byte for byte.
 
 ``context_answer_loads`` records each answer loaded: the run, the source, its id and the scope key that matched
@@ -39,16 +39,16 @@ from sqlalchemy import BigInteger, bindparam, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
-from evo_agents.hub.memory import AGENT_SINK
-from evo_agents.hub.runs import MAX_PROMPT_BYTES, PLAN_KINDS
-from evo_agents.hub.server import run_audience
+from evo_agents.hub.memory.core import AGENT_SINK
+from evo_agents.hub.runs.core import MAX_PROMPT_BYTES, PLAN_KINDS
 from evo_agents.hub.server.autonomy.service.policies import effective_policy
 from evo_agents.hub.server.kg.service.audience import agent_audience
 from evo_agents.hub.server.kg.service.health import owner_access
-from evo_agents.hub.server.mcp_text import memory_about
+from evo_agents.hub.server.mcp.text import memory_about
 from evo_agents.hub.server.memories.service.audience import label_audience
 from evo_agents.hub.server.memories.service.upkeep import citations
+from evo_agents.hub.server.runs.repository import audience as run_audience
+from evo_agents.hub.tables import core as tables
 from evo_agents.schema.policy import audience_below
 
 log = logging.getLogger(__name__)

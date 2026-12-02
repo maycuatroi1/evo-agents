@@ -11,11 +11,12 @@ from datetime import UTC, datetime
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
 from evo_agents.hub.kg.sources import plugins as kg_sources
-from evo_agents.kg import asked, graph_rows
-from evo_agents.kg.evaluate import HOLDOUT, split_of
-from evo_agents.kg.snapshot import StoreRows
+from evo_agents.hub.tables import core as tables
+from evo_agents.kg import asked
+from evo_agents.kg.eval.core import HOLDOUT, split_of
+from evo_agents.kg.graph import rows as graph_rows
+from evo_agents.kg.snapshot.core import StoreRows
 from evo_agents.schema.policy import Policy, audience_of
 
 MAX_LABELS = 20_000  # the newest labels a build reads
@@ -96,7 +97,7 @@ async def asked_weight(conn: AsyncConnection, project_id: int) -> float | None:
 
 
 def put(rows: StoreRows, learned: Learned, now: datetime | None = None) -> tuple[StoreRows, str | None]:
-    """``rows`` with the asked index ``learned`` gives (``evo_agents.kg.graph_rows.with_asked``), and the digest of the
+    """``rows`` with the asked index ``learned`` gives (``evo_agents.kg.graph.rows.with_asked``), and the digest of the
     index, None when it holds nothing."""
     found = []
     if learned.labels:

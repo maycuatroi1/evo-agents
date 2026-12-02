@@ -1,5 +1,5 @@
 """Agent systems of a project (``docs/hub.md``, Agent systems; plan multi-agent-systems, criterion a3):
-``evo_agents.hub.system_spec``, the routes of ``evo_agents.hub.server.systems``, ``evo-agents hub system`` and a
+``evo_agents.hub.system.spec``, the routes of ``evo_agents.hub.server.systems``, ``evo-agents hub system`` and a
 profile's ``runs_on``.
 
 Checked here without a database: the spec takes the five node kinds and five edge kinds, refuses an edge whose ends do
@@ -22,9 +22,11 @@ import pytest
 
 pytest.importorskip("sqlalchemy", reason="the hub tables need the hub-server extra, evo-ak[hub-server]")
 
-from evo_agents.hub import system_spec, tables_kg, tables_systems
 from evo_agents.hub.cli import base as cli_base
 from evo_agents.hub.client import HubError
+from evo_agents.hub.system import spec as system_spec
+from evo_agents.hub.tables.areas import kg as tables_kg
+from evo_agents.hub.tables.areas import systems as tables_systems
 from tests.hub import pg
 
 SPEC = {

@@ -9,8 +9,9 @@ from datetime import datetime, timedelta
 from sqlalchemy import exists, func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import merge_gate, tables
+from evo_agents.hub.merge import gate as merge_gate
 from evo_agents.hub.server.merge.models.gate import MAX_REVISIONS, OPEN_RETRY
+from evo_agents.hub.tables import core as tables
 
 # The rows and their ledger
 

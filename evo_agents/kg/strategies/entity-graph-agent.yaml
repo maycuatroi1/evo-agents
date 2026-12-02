@@ -1,6 +1,6 @@
 # Prose and code read as a graph of entities, the entities read by an agent rather than by the build (docs/kg-strategies.md,
 # "entity-graph-agent"). A run of the Curator reads the project's documents, plans and code itself and posts what it
-# found as an entity map (format evo-entity-map/1, evo_agents.kg.entity_map) to the hub, which checks each entry against
+# found as an entity map (format evo-entity-map/1, evo_agents.kg.entities.map) to the hub, which checks each entry against
 # its latest build under the clearance of the run's sink and keeps the map; the entity_map step of every build turns the
 # maps kept into nodes and edges and calls no model. Its kinds are entity-graph-api's with Component and Feature, the
 # parts and the features of a system that an entity is implemented by (implemented_by, to a Directory, File or Symbol).

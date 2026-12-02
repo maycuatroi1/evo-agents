@@ -1,4 +1,4 @@
-"""The digest of a Claude Code session, built on the machine from its transcript (``evo_agents.hub.digest``), and the
+"""The digest of a Claude Code session, built on the machine from its transcript (``evo_agents.hub.sessions.digest``), and the
 Stop hook's side of pushing it (``evo_agents.hub.hooks``) where no hub is needed.
 
 The digest counts messages as the harness-engineering skill's digest does (meta lines and lines of other types left
@@ -18,9 +18,10 @@ import pytest
 
 from evo_agents.cli import main
 from evo_agents.hub import client as hub_client
-from evo_agents.hub import digest, friction, hooks, spool
-from evo_agents.hub.digest import CODEX_META, DigestState, build, fingerprint, program
+from evo_agents.hub import hooks, spool
 from evo_agents.hub.redact import redact_data
+from evo_agents.hub.sessions import digest, friction
+from evo_agents.hub.sessions.digest import CODEX_META, DigestState, build, fingerprint, program
 from tests.hub import pg
 
 SESSION = "0199b1c2-7d3e-7a10-9c41-5e2f3a4b5c6d"
@@ -432,7 +433,7 @@ def test_the_program_of_a_bash_digest_command(command, expected):
     assert program(command) == expected
 
 
-# Skills and the friction after each load, and the kinds of the Bash failures (``evo_agents.hub.friction``)
+# Skills and the friction after each load, and the kinds of the Bash failures (``evo_agents.hub.sessions.friction``)
 
 TYPED = (
     "<command-message>execute-plan</command-message>\n<command-name>/execute-plan</command-name>\n"
@@ -774,7 +775,7 @@ def session_end(given: dict, monkeypatch, capsys) -> tuple[int, str, str]:
 def hub_of_demo(monkeypatch) -> list:
     """A hub that takes every digest of project demo, the directory of every session belonging to demo; the requests,
     recorded."""
-    from evo_agents.hub.memory import MemorySync
+    from evo_agents.hub.memory.core import MemorySync
 
     calls = []
 
@@ -843,7 +844,7 @@ def aged(path: Path, seconds: float, now: float) -> Path:
 def test_the_sweep_queues_the_sessions_no_hook_pushed_and_reads_a_short_one_again_only_once_it_changed(
     home, monkeypatch
 ):
-    from evo_agents.hub.memory_places import slug
+    from evo_agents.hub.memory.places import slug
 
     now = 2_000_000_000.0
     url = "https://hub.test"

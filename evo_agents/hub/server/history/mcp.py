@@ -1,7 +1,7 @@
 """The answers of the hub's MCP tools about a project's whole history (``mcp_tools.HISTORY_READ_TOOLS``), as text a model
 reads, the numbers before the words, and as data: history_sessions, history_search and transcript_lines
 (``service.search``), history_clusters (``service.runs``), curator_findings (``earlier``) and curator_playbook
-(``playbook``). ``evo_agents.hub.server.mcp`` hands each call here once the caller may read the project, and puts the
+(``playbook``). ``evo_agents.hub.server.mcp.core`` hands each call here once the caller may read the project, and puts the
 text through the envelope of ``kg serve``. What the routes refuse comes back as their HTTPException.
 """
 
@@ -11,9 +11,9 @@ from datetime import date
 
 from fastapi import Request
 
-from evo_agents.hub import history as history_model
-from evo_agents.hub import playbook as playbook_model
-from evo_agents.hub.mcp_tools import HISTORY_READ_NAMES
+from evo_agents.hub.curator import history as history_model
+from evo_agents.hub.curator import playbook as playbook_model
+from evo_agents.hub.mcp.tools import HISTORY_READ_NAMES
 from evo_agents.hub.server.base.errors import Unprocessable
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.history.service import readers, runs, search

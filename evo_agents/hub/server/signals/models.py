@@ -11,7 +11,7 @@ from fastapi import Path
 from pydantic import AwareDatetime, BaseModel, Field
 
 from evo_agents.hub import signals
-from evo_agents.hub.tables_signals import (
+from evo_agents.hub.tables.areas.signals import (
     INGEST_NAME,
     KEY_NAME,
     MAX_DESCRIPTION_CHARS,

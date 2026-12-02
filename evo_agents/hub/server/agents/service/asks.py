@@ -34,7 +34,7 @@ to ANSWER_IN_THREAD with the id of the message that holds it whole. A run asked 
 carries both columns, and every wait whose ``awaits_run_id`` is in its chain of resumed runs is answered too, so the
 run that really ends answers each ask that reached it. A run lost is no end: its next attempt carries both columns and
 its chain goes back through ``parent_run_id``, and the run lost answers nothing (``chats.service.runs.chat_run_moved``), since its
-worker may come back for it (``run_reattach``), which cancels that attempt and has the run go on with its waits open. A wait answered already, by its time or by a person, is left as it is.
+worker may come back for it (``runs.service.reattach``), which cancels that attempt and has the run go on with its waits open. A wait answered already, by its time or by a person, is left as it is.
 Waits that close a cycle, two runs each waiting on the other's end, are broken by the reaper (``wait_cycles``).
 
 The agent that took handed work records its outcome before its final answer (``evo-agents worker agent answer
@@ -56,8 +56,9 @@ from datetime import UTC, datetime
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from evo_agents.hub import chat_runs as rules
-from evo_agents.hub import chats, runs, system_context
+from evo_agents.hub import chats
 from evo_agents.hub.kg.store import labels as kg_labels
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server import audit, cross_labels
 from evo_agents.hub.server.agent_accounts.service.mask import mask_run, mask_values
 from evo_agents.hub.server.agents.models.asks import (
@@ -91,6 +92,7 @@ from evo_agents.hub.server.runs.service.plan_runs import held_plan_run
 from evo_agents.hub.server.runs.service.run_waits import wake
 from evo_agents.hub.server.systems.service import traces as system_traces
 from evo_agents.hub.server.work_chats import service as work_chats
+from evo_agents.hub.system import context as system_context
 
 log = logging.getLogger(__name__)
 
@@ -192,7 +194,7 @@ async def ask_agent(
 ) -> AgentAsked:
     """Ask agent ``body.handle`` as the agent of chat run ``run`` (its locked ``row``, as ``held_plan_run`` reads it),
     with the friction and the trace budget of its agent system, recorded as span tool ``tool``; the route above and
-    the hub runtime's ask and escalate tools (``hub_tools``) share it."""
+    the hub runtime's ask and escalate tools (``hub_runtime.tools``) share it."""
     run_id = run.run_id
     chat = await chat_run(conn, run_id)
     assert chat is not None  # every chat run starts from a chat message (hand_work)

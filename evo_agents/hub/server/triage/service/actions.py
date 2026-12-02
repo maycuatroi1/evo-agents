@@ -8,7 +8,7 @@ chat run does, and the hub checks the frame again on each call, so an agent that
 
 - POST /v1/worker/runs/{id}/triage/rerun: run the failed step again (``controls.rerun_in``), on its agent's pool, with a
   runtime or account the owner names, for the causes of ``triage_rules.RERUN_CAUSES``, within the chain cap; a plan run
-  only for a program it lacked or a 5xx of the hub, ``triage_rules.PLAN_RERUN`` (``controls.rerun_plan_in``). Nobody picks the machine. The rerun never runs as its owner (``run_access``), whatever the failed run did: only the owner lets a
+  only for a program it lacked or a 5xx of the hub, ``triage_rules.PLAN_RERUN`` (``controls.rerun_plan_in``). Nobody picks the machine. The rerun never runs as its owner (``runs.service.access``), whatever the failed run did: only the owner lets a
   run act as them.
 - POST /v1/worker/runs/{id}/triage/invite: invite the agent of another project, one the failed run's error names, into
   the thread's chat, so a mention can hand it work (a chat's mention limits, the hop of 3, stay). It is the group chat's
@@ -38,8 +38,9 @@ from typing import Any
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import runs, triage_rules
-from evo_agents.hub.plans import PlanProblem, step_index
+from evo_agents.hub import triage_rules
+from evo_agents.hub.plans.core import PlanProblem, step_index
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.base.auditor import Auditor
 from evo_agents.hub.server.base.errors import Conflict, Forbidden, NotFound, Unprocessable
@@ -51,7 +52,7 @@ from evo_agents.hub.server.chats.service.members import put_agent
 from evo_agents.hub.server.chats.service.runs import agent_access, chat_run, post_agent
 from evo_agents.hub.server.orchestrator.service import threads as orchestrator
 from evo_agents.hub.server.plans import models as plan_models
-from evo_agents.hub.server.plans import service as plan_service
+from evo_agents.hub.server.plans.service import core as plan_service
 from evo_agents.hub.server.profile_store import by_handle
 from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.project_registry.service.access import project_access
@@ -191,7 +192,7 @@ async def rerun_failed(conn: AsyncConnection, frame: Frame, options: RerunOption
     if refusal:
         raise Conflict(refusal)
     # the agent of the triage reruns the step as a run of the owner's that does not run as them: only the owner lets
-    # a run act as them (``run_access``), never an agent on their behalf
+    # a run act as them (``runs.service.access``), never an agent on their behalf
     if plan_run:
         if options.account is not None or options.runtime is not None:
             raise Unprocessable(f"plan run {failed.id} goes on with the account and the runtime it asked for")

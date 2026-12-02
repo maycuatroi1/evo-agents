@@ -3296,7 +3296,7 @@ export interface paths {
         /**
          * Access
          * @description Let a run of yours call the hub's API as you, secrets, tokens and workers aside, or stop it: its token ends at
-         *     once (``evo_agents.hub.server.run_access``). A run's own token never reaches this route.
+         *     once (``evo_agents.hub.server.runs.service.access``). A run's own token never reaches this route.
          */
         put: operations["access_v1_projects__project__runs__run_id__access_put"];
         post?: never;
@@ -3508,7 +3508,7 @@ export interface paths {
          * Stream
          * @description The run's events as server-sent events, each with its seq as id, then an ``end`` event once the run is final
          *     and every event was sent; a ``: ping`` comment keeps an idle stream open. The stream of a run's token
-         *     (``run_access``) stops once the token no longer holds, which each look checks (``security.still_live``), and the
+         *     (``runs.service.access``) stops once the token no longer holds, which each look checks (``security.still_live``), and the
          *     client that connects again is answered 401.
          */
         get: operations["stream_v1_projects__project__runs__run_id__stream_get"];
@@ -11837,7 +11837,7 @@ export interface paths {
          * @description The chat's events as server-sent events, each with its seq as id; an ``end`` event once the reader may no
          *     longer read the chat. A ``: ping`` comment keeps an idle stream open. With ``progress``, a ``progress`` event too
          *     (``ChatProgressNow``, no id): at once, then each time the progress of the agents' runs under their messages
-         *     changed. The stream of a run's token (``run_access``) ends once the token no longer holds, which each look checks
+         *     changed. The stream of a run's token (``runs.service.access``) ends once the token no longer holds, which each look checks
          *     (``security.still_live``).
          */
         get: operations["stream_v1_chats__chat_id__stream_get"];
@@ -15208,7 +15208,7 @@ export interface components {
         AccessChange: {
             /**
              * As Me
-             * @description true: the run's agent calls the hub's API as you, with your grants on every project and hub admin if you are one, but never your secrets, tokens or workers, through a token of the run's own that ends with the run (evo_agents.hub.server.run_access); a run's own token may not ask it; false: it stops, and its token ends at once, as a run that never ran as you
+             * @description true: the run's agent calls the hub's API as you, with your grants on every project and hub admin if you are one, but never your secrets, tokens or workers, through a token of the run's own that ends with the run (evo_agents.hub.server.runs.service.access); a run's own token may not ask it; false: it stops, and its token ends at once, as a run that never ran as you
              */
             as_me: boolean;
         };
@@ -15608,7 +15608,7 @@ export interface components {
             login: string;
             /**
              * Kind
-             * @description run: the token of a run that runs as its owner (evo_agents.hub.server.run_access)
+             * @description run: the token of a run that runs as its owner (evo_agents.hub.server.runs.service.access)
              * @enum {string}
              */
             kind: "machine" | "web" | "worker" | "run";
@@ -22124,7 +22124,7 @@ export interface components {
         };
         /**
          * CredentialLease
-         * @description One credential a run holds, as ``evo_agents.hub.credentials.Lease`` reads it.
+         * @description One credential a run holds, as ``evo_agents.hub.credentials.core.Lease`` reads it.
          */
         CredentialLease: {
             /**
@@ -23973,7 +23973,7 @@ export interface components {
             identities: string[];
             /**
              * As Me
-             * @description true: the run's agent calls the hub's API as you, with your grants on every project and hub admin if you are one, but never your secrets, tokens or workers, through a token of the run's own that ends with the run (evo_agents.hub.server.run_access); a run's own token may not ask it
+             * @description true: the run's agent calls the hub's API as you, with your grants on every project and hub admin if you are one, but never your secrets, tokens or workers, through a token of the run's own that ends with the run (evo_agents.hub.server.runs.service.access); a run's own token may not ask it
              * @default false
              */
             as_me: boolean;
@@ -25302,7 +25302,7 @@ export interface components {
         };
         /**
          * EntityMap
-         * @description A map of format evo-entity-map/1 (``evo_agents.kg.entity_map``); the hub stamps the run itself.
+         * @description A map of format evo-entity-map/1 (``evo_agents.kg.entities.map``); the hub stamps the run itself.
          */
         EntityMap: {
             /**
@@ -26009,7 +26009,7 @@ export interface components {
         };
         /**
          * EvolveSettings
-         * @description Whether and how the Curator evolves a harness or an agent's configuration (``evo_agents.hub.evolve``): the
+         * @description Whether and how the Curator evolves a harness or an agent's configuration (``evo_agents.hub.curator.evolve``): the
          *     paths it may rewrite, what one evolution spends, how many light tasks of the select split and probes it measures
          *     on, and how many review runs show an entry of the playbook never found helpful before it is retired.
          */
@@ -27748,7 +27748,7 @@ export interface components {
         /**
          * HistorySettings
          * @description How the night's history run reads the project's sessions and runs with a cheap model
-         *     (``evo_agents.hub.history``).
+         *     (``evo_agents.hub.curator.history``).
          */
         HistorySettings: {
             /**
@@ -27855,7 +27855,7 @@ export interface components {
         };
         /**
          * HubLease
-         * @description The lease of a run its owner lets run as them (``evo_agents.hub.server.run_access``): the run's own token of the
+         * @description The lease of a run its owner lets run as them (``evo_agents.hub.server.runs.service.access``): the run's own token of the
          *     hub, which calls the hub's API as the owner, and the hub's URL. A worker that knows no kind hub leaves it unused.
          */
         HubLease: {
@@ -30894,7 +30894,7 @@ export interface components {
             engine_unused_gb?: number | null;
             /**
              * Band
-             * @description ok or low (ops_events.disk_band); low: the hub gives its worker no run
+             * @description ok or low (machines.disk_band); low: the hub gives its worker no run
              */
             band?: string | null;
         };
@@ -35708,7 +35708,7 @@ export interface components {
         };
         /**
          * PartIn
-         * @description One part of a transcript, as ``evo_agents.hub.transcripts.Part.wire`` sends it.
+         * @description One part of a transcript, as ``evo_agents.hub.sessions.transcripts.Part.wire`` sends it.
          */
         PartIn: {
             /** Session Id */
@@ -36389,7 +36389,7 @@ export interface components {
             identities: string[];
             /**
              * As Me
-             * @description true: the run's agent calls the hub's API as you, with your grants on every project and hub admin if you are one, but never your secrets, tokens or workers, through a token of the run's own that ends with the run (evo_agents.hub.server.run_access); a run's own token may not ask it
+             * @description true: the run's agent calls the hub's API as you, with your grants on every project and hub admin if you are one, but never your secrets, tokens or workers, through a token of the run's own that ends with the run (evo_agents.hub.server.runs.service.access); a run's own token may not ask it
              * @default false
              */
             as_me: boolean;
@@ -36511,7 +36511,7 @@ export interface components {
         };
         /**
          * PlaybookDelta
-         * @description One delta of the playbook (``evo_agents.hub.playbook.OPS``).
+         * @description One delta of the playbook (``evo_agents.hub.curator.playbook.OPS``).
          */
         PlaybookDelta: {
             /**
@@ -38627,7 +38627,7 @@ export interface components {
         };
         /**
          * ProbeSettings
-         * @description How the probes of the Curator's changes run (``evo_agents.hub.probes``): how many arms of each probe, on which
+         * @description How the probes of the Curator's changes run (``evo_agents.hub.curator.probes``): how many arms of each probe, on which
          *     models, and the most they cost in an ISO week of the charter's time zone.
          */
         ProbeSettings: {
@@ -42667,7 +42667,7 @@ export interface components {
         /**
          * ReplaySettings
          * @description How the night shift replays the Curator's changes of a skill, an AGENTS.md or a CLAUDE.md on tasks of the
-         *     project's own history (``evo_agents.hub.replay``).
+         *     project's own history (``evo_agents.hub.curator.replay``).
          */
         ReplaySettings: {
             /**
@@ -42845,7 +42845,7 @@ export interface components {
             browser?: boolean | null;
             /**
              * As Me
-             * @description true: the run's agent calls the hub's API as you, with your grants on every project and hub admin if you are one, but never your secrets, tokens or workers, through a token of the run's own that ends with the run (evo_agents.hub.server.run_access); a run's own token may not ask it; null keeps the choice of the run rerun
+             * @description true: the run's agent calls the hub's API as you, with your grants on every project and hub admin if you are one, but never your secrets, tokens or workers, through a token of the run's own that ends with the run (evo_agents.hub.server.runs.service.access); a run's own token may not ask it; null keeps the choice of the run rerun
              */
             as_me?: boolean | null;
         };
@@ -43079,7 +43079,7 @@ export interface components {
         };
         /**
          * ReviewSettings
-         * @description How the night's review run of the Curator looks (``evo_agents.hub.review``).
+         * @description How the night's review run of the Curator looks (``evo_agents.hub.curator.review``).
          */
         ReviewSettings: {
             /**
@@ -43907,7 +43907,7 @@ export interface components {
         };
         /**
          * RunBudget
-         * @description The caps of a run the night shift queued (``evo_agents.hub.curator``).
+         * @description The caps of a run the night shift queued (``evo_agents.hub.curator.core``).
          */
         RunBudget: {
             /**
@@ -44356,7 +44356,7 @@ export interface components {
             name: string;
             /**
              * Provider
-             * @description secret: the owner's; github-app: a token the hub's App made; gateway: the model gateway's; run-access: the run's own token of the hub, as its owner (evo_agents.hub.server.run_access)
+             * @description secret: the owner's; github-app: a token the hub's App made; gateway: the model gateway's; run-access: the run's own token of the hub, as its owner (evo_agents.hub.server.runs.service.access)
              * @enum {string}
              */
             provider: "secret" | "github-app" | "gateway" | "run-access";
@@ -45980,7 +45980,7 @@ export interface components {
         };
         /**
          * SessionDigest
-         * @description The digest of one session, as ``evo_agents.hub.digest.build`` makes it.
+         * @description The digest of one session, as ``evo_agents.hub.sessions.digest.build`` makes it.
          */
         SessionDigest: {
             /**
@@ -51092,7 +51092,7 @@ export interface components {
             id: number;
             /**
              * Kind
-             * @description run: the token of a run of yours that runs as you (evo_agents.hub.server.run_access)
+             * @description run: the token of a run of yours that runs as you (evo_agents.hub.server.runs.service.access)
              * @enum {string}
              */
             kind: "machine" | "web" | "worker" | "run";
@@ -51560,7 +51560,7 @@ export interface components {
             raw_size: number;
             /**
              * Sha256
-             * @description the chain of its parts' hashes (evo_agents.hub.transcripts.chain)
+             * @description the chain of its parts' hashes (evo_agents.hub.sessions.transcripts.chain)
              */
             sha256: string | null;
             /** Started At */
@@ -51725,7 +51725,7 @@ export interface components {
             raw_size: number;
             /**
              * Sha256
-             * @description the chain of its parts' hashes (evo_agents.hub.transcripts.chain)
+             * @description the chain of its parts' hashes (evo_agents.hub.sessions.transcripts.chain)
              */
             sha256: string | null;
             /** Started At */
@@ -53869,7 +53869,7 @@ export interface components {
         };
         /**
          * ReplayTask
-         * @description The task a replay run does again (``evo_agents.hub.replay``): a step of a plan done before, in its repo, from its
+         * @description The task a replay run does again (``evo_agents.hub.curator.replay``): a step of a plan done before, in its repo, from its
          *     base commit (null until a replay of it read it from its commits).
          */
         evo_agents__hub__server__runs__models__ReplayTask: {
@@ -95840,7 +95840,7 @@ export interface operations {
             };
             cookie?: never;
         };
-        /** @description the archive of the profile, as `evo_agents.hub.browser_archive.pack` makes it */
+        /** @description the archive of the profile, as `evo_agents.hub.browser.archive.pack` makes it */
         requestBody: {
             content: {
                 "application/octet-stream": string;
@@ -95996,7 +95996,7 @@ export interface operations {
             };
             cookie?: never;
         };
-        /** @description the archive of the profile, as `evo_agents.hub.browser_archive.pack` makes it */
+        /** @description the archive of the profile, as `evo_agents.hub.browser.archive.pack` makes it */
         requestBody: {
             content: {
                 "application/octet-stream": string;

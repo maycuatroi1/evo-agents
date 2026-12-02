@@ -27,7 +27,6 @@ from datetime import datetime
 from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import tables
 from evo_agents.hub.server.accounts.models.views import (
     AccountUsage,
     Figures,
@@ -42,6 +41,7 @@ from evo_agents.hub.server.base.errors import Forbidden
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.runs.service.views import readable_run
 from evo_agents.hub.server.security import Principal
+from evo_agents.hub.tables import core as tables
 
 # The figures of a member's accounts
 

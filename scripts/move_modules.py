@@ -97,12 +97,14 @@ def rewrite_imports(text: str, leaves: dict[tuple[str, str], str], noted: list[s
 
 
 def rewrite(text: str, moves: dict[str, str]) -> str:
-    for old in sorted(moves, key=len, reverse=True):
-        new = moves[old]
-        text = re.sub(rf"(?<![\w.]){re.escape(old)}(?!\w)", new, text)
-        old_path, new_path = old.replace(".", "/"), new.replace(".", "/")
-        text = re.sub(rf"(?<!\w){re.escape(old_path)}(?=\.py\b|(?![\w/]))", new_path, text)
-    return text
+    """``text`` with each OLD as NEW, in one pass: a module that becomes a package of its own name (``x`` to
+    ``x.core``) leaves alone the ``x.gate`` another move just wrote."""
+    olds = sorted(moves, key=len, reverse=True)
+    dotted = "|".join(re.escape(old) for old in olds)
+    text = re.sub(rf"(?<![\w.])({dotted})(?!\w)", lambda m: moves[m[1]], text)
+    paths = {old.replace(".", "/"): new.replace(".", "/") for old, new in moves.items()}
+    slashed = "|".join(re.escape(old.replace(".", "/")) for old in olds)
+    return re.sub(rf"(?<!\w)({slashed})(?=\.py\b|(?![\w/]))", lambda m: paths[m[1]], text)
 
 
 def tracked_text_files() -> list[Path]:
@@ -124,10 +126,9 @@ def main() -> None:
     changed = []
     for path in tracked_text_files():
         before = path.read_text(encoding="utf-8")
-        after = before
-        if path.suffix == ".py":
+        after = rewrite(before, moves)
+        if path.suffix == ".py":  # after rewrite, which would take the NEW parent x of x.py moved to x/core.py for x
             after = rewrite_imports(after, leaves, noted, str(path.relative_to(ROOT)))
-        after = rewrite(after, moves)
         if after != before:
             path.write_text(after, encoding="utf-8")
             changed.append(path)

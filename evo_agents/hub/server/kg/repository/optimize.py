@@ -10,10 +10,10 @@ from typing import Any
 from sqlalchemy import and_, func, insert, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
 from evo_agents.hub.server.kg.models.optimize import MAX_EXPLORED
-from evo_agents.hub.tables_kg import OPTIMIZE_ACTIVE
-from evo_agents.kg import explore
+from evo_agents.hub.tables import core as tables
+from evo_agents.hub.tables.areas.kg import OPTIMIZE_ACTIVE
+from evo_agents.kg.rank import explore
 
 NIGHT_SHIFT = "night_shift"  # schedules.kind of a project's night shift (kg_health.NIGHT_SHIFT)
 

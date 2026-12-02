@@ -21,7 +21,7 @@ from evo_agents.hub.server.chats.repository.store import add_member, member_even
 from evo_agents.hub.server.chats.service.access import chat_access
 from evo_agents.hub.server.chats.service.members import label_now, put_agent, put_person
 from evo_agents.hub.server.profile_store import ensure_default
-from evo_agents.hub.server.run_state import RunStep
+from evo_agents.hub.server.runs.service.state import RunStep
 from evo_agents.hub.server.security import MACHINE, Principal
 from evo_agents.hub.server.triage.models.threads import About
 from evo_agents.hub.server.triage.repository import threads as store

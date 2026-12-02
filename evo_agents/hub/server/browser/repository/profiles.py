@@ -6,8 +6,9 @@ from __future__ import annotations
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import blob_gc, tables
+from evo_agents.hub.blobs import gc as blob_gc
 from evo_agents.hub.server.browser.models.profiles import KIND
+from evo_agents.hub.tables import core as tables
 
 
 async def locked(conn: AsyncConnection, identity_id: int):

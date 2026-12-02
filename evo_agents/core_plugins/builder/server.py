@@ -37,11 +37,10 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from evo_agents import __version__
 from evo_agents.core_plugins.builder import kinds, plugin_changes, proposals
 from evo_agents.core_plugins.builder.proposals import APPROVE, REJECT, ROLLBACK, BuilderProposal, ProposalError
-from evo_agents.hub import tables
 from evo_agents.hub.access import has_role
-from evo_agents.hub.blobs import BlobStore
-from evo_agents.hub.plugin_calls import CoreContext, enabled_in
-from evo_agents.hub.review import PRODUCT
+from evo_agents.hub.blobs.core import BlobStore
+from evo_agents.hub.curator.review import PRODUCT
+from evo_agents.hub.plugin.calls import CoreContext, enabled_in
 from evo_agents.hub.self_managed import ProjectScope, state_of
 from evo_agents.hub.server.agents.service.agent_types import enabled_type
 from evo_agents.hub.server.base.models import PROJECT_NAME
@@ -55,7 +54,8 @@ from evo_agents.hub.server.notifications.service.notifier import NOTIFIER
 from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.security import CurrentUser, Principal, member_principal
-from evo_agents.hub.tables_settings import PROPOSAL_KINDS, PROPOSAL_STATES
+from evo_agents.hub.tables import core as tables
+from evo_agents.hub.tables.areas.settings import PROPOSAL_KINDS, PROPOSAL_STATES
 from evo_agents.plugins.signing import default_sigstore
 
 log = logging.getLogger(__name__)

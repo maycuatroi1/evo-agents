@@ -14,7 +14,7 @@ from functools import partial
 
 import pytest
 
-from evo_agents.hub import probes
+from evo_agents.hub.curator import probes
 from tests.hub import pg
 
 if not pg.DSN:
@@ -22,10 +22,11 @@ if not pg.DSN:
 
 from sqlalchemy import func, insert, select, update
 
-from evo_agents.hub import runs, tables
 from evo_agents.hub.cli.curator.probe import REPORT_KEYS
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.app import create_app
 from evo_agents.hub.server.brief import send_briefs
+from evo_agents.hub.tables import core as tables
 from tests.hub.contract_keys import assert_json_keys
 from tests.hub.live import sql
 from tests.hub.test_credentials_api import app_key  # noqa: F401 (a fixture)

@@ -7,10 +7,11 @@ and its hostname for a daemon that sends none (``key``). A machine exists only t
 
 Its states (``states``), in the order a list sorts them: offline_long, no heartbeat from any of its workers for
 OFFLINE_LONG; offline, every worker past ``runs.OFFLINE_AFTER_SECONDS``; no_runs_disk, a worker's disk band is low
-(``ops_events.disk_band``), so the hub gives it no run; held_memory, its daemon has held claims back for want of memory
+(``disk_band``), so the hub gives it no run; held_memory, its daemon has held claims back for want of memory
 for HELD_MEMORY_AFTER; quarantined, a worker of it lost runs and claims no new one until its quarantine ends
 (``WorkerFacts.quarantined_until``, docs/workers.md, Quarantine); not_ready, a worker that claims is not ready (a node
-of a pool whose doctor report has a high finding or is old); disk_low_soon, free disk under LOW_SOON_FACTOR times the reserve; cpu_saturated, CPU pressure at
+of a pool whose doctor report has a high finding or is old); disk_low_soon, free disk under LOW_SOON_FACTOR times the
+reserve; cpu_saturated, CPU pressure at
 CPU_SATURATED_PCT or more for CPU_SATURATED_FOR, read from the machine's samples; draining, every worker drained;
 busy, a worker holds a run; never_connected, no worker of it has sent a heartbeat. A machine in none is healthy. An
 offline machine says nothing of its figures, which are as old as its last heartbeat. ``needs_you`` keeps the states a
@@ -35,8 +36,6 @@ from datetime import datetime, timedelta
 
 from sqlalchemy import func
 
-from evo_agents.hub import ops_events
-
 KEY_PATTERN = r"^m-[0-9a-f]{16}$"  # what a daemon sends as machine; a hostname stands in for a daemon that sends none
 STATES = (
     "offline_long",
@@ -59,11 +58,54 @@ HELD_MEMORY_AFTER = timedelta(minutes=10)
 LOW_SOON_FACTOR = 1.5
 CPU_SATURATED_PCT = 50.0
 CPU_SATURATED_FOR = timedelta(minutes=15)
+DISK_LOW_GB = 20.0  # below this much free disk on its worktrees' drive a worker's disk is low, when it says no reserve
+# the headroom over its reserve a worker's disk is ok again past, when it says none: the larger of these gigabytes and
+# this share of the reserve (``disk_headroom``), what its cleanup frees by default (evo_agents.worker.home.disk_headroom)
+DISK_HEADROOM_GB = 5.0
+DISK_HEADROOM_SHARE = 0.25
+DISK_BANDS = ("low", "ok")
+LOGIN_STATES = ("ok", "leased", "unauthorized", "missing", "unknown")  # a runtime's login, as its daemon checked it
+# The logins a runtime works with: its own, or none on the machine while its last run there authenticated with a lease
+# of the hub (``evo_agents.worker.health.LEASED``).
+LOGGED_IN = ("ok", "leased")
 UNSUPPORTED = "unsupported"  # a self_update state: the daemon cannot update itself
 SELF_UPDATE_REASONS = ("self_update_unsupported", "self_update_failed")  # why a worker needs a person
 HEARTBEAT_MINUTES = 24 * 60  # the minutes up to the current one the heartbeat of a machine page covers
 HEARTBEAT_BAR_MINUTES = 15  # the minutes one bar of its strip holds
 MAX_GAPS = 20  # the newest runs of missed minutes it names
+
+
+def disk_reserve(health: dict | None) -> float:
+    """The gigabytes a worker keeps free on its worktrees' drive, as its stored health report says (``reserve_gb``,
+    its config's ``disk_reserve_gb``); ``DISK_LOW_GB`` when it says none."""
+    found = _size(((health or {}).get("disk") or {}).get("reserve_gb"))
+    return DISK_LOW_GB if found is None else found
+
+
+def disk_headroom(health: dict | None) -> float:
+    """The gigabytes over its reserve a worker's free disk passes for its band to be ok again, as its stored health
+    report says (``headroom_gb``, its config's ``disk_headroom_gb``); when it says none, the larger of
+    ``DISK_HEADROOM_GB`` and ``DISK_HEADROOM_SHARE`` of the reserve (``disk_reserve``)."""
+    found = _size(((health or {}).get("disk") or {}).get("headroom_gb"))
+    return max(DISK_HEADROOM_GB, DISK_HEADROOM_SHARE * disk_reserve(health)) if found is None else found
+
+
+def disk_band(health: dict | None, previous: str | None = None) -> str | None:
+    """``low`` or ``ok`` for the free disk a health report says; None when it says nothing of it. Low under the
+    worker's reserve (``disk_reserve``), ok over the reserve and its headroom (``disk_headroom``); in between, the band
+    it had: ``previous``, else the band the stored report keeps (``with_band``), else ok. The claim gives a worker
+    whose disk is low no run (``claim_rules.Claimer.stops``)."""
+    disk = (health or {}).get("disk") or {}
+    free = _size(disk.get("free_gb"))
+    if free is None:
+        return None
+    reserve = disk_reserve(health)
+    if free < reserve:
+        return "low"
+    if free >= reserve + disk_headroom(health):
+        return "ok"
+    kept = previous or disk.get("band")
+    return kept if kept in DISK_BANDS else "ok"
 
 
 def key(workers):
@@ -149,7 +191,7 @@ def _held_long(health: dict | None, now: datetime) -> bool:
 
 def _low_soon(health: dict | None) -> bool:
     free = _size(((health or {}).get("disk") or {}).get("free_gb"))
-    return free is not None and free < LOW_SOON_FACTOR * ops_events.disk_reserve(health)
+    return free is not None and free < LOW_SOON_FACTOR * disk_reserve(health)
 
 
 def cpu_saturated(samples: Sequence[Sample], now: datetime) -> bool:
@@ -164,7 +206,7 @@ def cpu_saturated(samples: Sequence[Sample], now: datetime) -> bool:
 
 def _live_states(live: list[WorkerFacts], samples: Sequence[Sample], now: datetime) -> list[str]:
     found = []
-    if any(ops_events.disk_band(w.health) == "low" for w in live):
+    if any(disk_band(w.health) == "low" for w in live):
         found.append("no_runs_disk")
     if any(_held_long(w.health, now) for w in live):
         found.append("held_memory")
@@ -269,8 +311,14 @@ def stuck(worker: WorkerFacts) -> str | None:
 __all__ = [
     "CPU_SATURATED_FOR",
     "CPU_SATURATED_PCT",
+    "DISK_BANDS",
+    "DISK_HEADROOM_GB",
+    "DISK_HEADROOM_SHARE",
+    "DISK_LOW_GB",
     "HELD_MEMORY_AFTER",
     "KEY_PATTERN",
+    "LOGGED_IN",
+    "LOGIN_STATES",
     "LOW_SOON_FACTOR",
     "NEEDS_YOU",
     "OFFLINE_LONG",
@@ -283,6 +331,9 @@ __all__ = [
     "WorkerFacts",
     "cpu_pct",
     "cpu_saturated",
+    "disk_band",
+    "disk_headroom",
+    "disk_reserve",
     "key",
     "memory_used_pct",
     "sample_figures",

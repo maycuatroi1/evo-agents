@@ -40,11 +40,11 @@ from procrastinate.manager import JobManager
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import tables
-from evo_agents.hub.blobs import BlobStore, BlobStoreUnavailable, items_key
+from evo_agents.hub.blobs.core import BlobStore, BlobStoreUnavailable, items_key
 from evo_agents.hub.jobs import JobQueue
 from evo_agents.hub.kg.build.queue import QueueBusy, queue_build
 from evo_agents.hub.kg.sources.uploads import graph_source
+from evo_agents.hub.tables import core as tables
 from evo_agents.kg import archive, extract_office
 
 log = logging.getLogger(__name__)

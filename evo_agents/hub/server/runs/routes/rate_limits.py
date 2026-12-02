@@ -26,7 +26,7 @@ heartbeat says ``limit_waits`` (``runs.LIMIT_WAITS``), waits for an account inst
 (``service.rate_limits._wait``): the hub opens a wait decision of the run (``run_waits.hub_wait``) that wakes when an
 account is ready first (``ready_at``) when no other was ready, else when its own account's cooldown ends, and answers
 ``wait`` with the decision's id and that time in ``ready_at``. The worker ends the agent's turn there; the run moves to
-waiting and parks, holding no slot (``run_reaper.park_waiting``), and when the wait wakes the reaper resumes it in the
+waiting and parks, holding no slot (``runs.service.reaper.park_waiting``), and when the wait wakes the reaper resumes it in the
 same session with the account that is ready then (``accounts.service.choice``, ``left_cooling``) and a message saying
 why it stopped. A wake past ``runs.MAX_WAIT_DAYS``, or a wait refused (too many open), answers ``stop`` as before.
 Either way a ``system`` event of the run says so, naming each account by its secret's id, as the audit row

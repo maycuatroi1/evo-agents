@@ -12,7 +12,7 @@ session discount: a node an earlier kg_context of the session already gave is wo
 ``ln(2 + deg(u))``, so a path goes through a node of moderate degree when it must but a star's centre only when no
 other way joins the seeds. It replaces the hard cut at HUB_DEGREE: nothing is skipped, hubs are dear.
 
-This module holds numbers and ids only; ``evo_agents.kg.serve_pack`` reads the graph for it.
+This module holds numbers and ids only; ``evo_agents.kg.serve.pack`` reads the graph for it.
 """
 
 from __future__ import annotations

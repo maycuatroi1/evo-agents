@@ -4,7 +4,7 @@ applies, how it is checked, applied and rolled back, as its ``SystemKind``.
 A member describes a whole agent system, or a change of one, to @builder in the designer's chat; the agent answers
 with a proposal that names the system (``target.system``, its slug) and sets:
 
-- ``spec``: the spec ``evo-agent-system/1`` the system would have, whole (``evo_agents.hub.system_spec``), so the web
+- ``spec``: the spec ``evo-agent-system/1`` the system would have, whole (``evo_agents.hub.system.spec``), so the web
   shows the difference from the revision now as faded nodes and edges on the canvas;
 - ``agents``: the agent profiles the spec names that the project does not have yet, each as POST .../agents takes one
   (handle, name, description, instructions, runs_on), made at version 1;
@@ -30,7 +30,6 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.core_plugins.builder.errors import NOTHING, ProposalError
 from evo_agents.core_plugins.builder.kinds import Change, ProposalKind, Target, Writing, refuse, said_by_pydantic
-from evo_agents.hub import system_spec, tables
 from evo_agents.hub.kg.store import named_graphs as kg_named_graphs
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.agents.models.profiles import AgentCreate
@@ -38,6 +37,8 @@ from evo_agents.hub.server.agents.service.profiles import create_profile
 from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.systems.repository import store as system_store
 from evo_agents.hub.server.systems.service import systems as agent_systems
+from evo_agents.hub.system import spec as system_spec
+from evo_agents.hub.tables import core as tables
 
 SET_KEYS = ("spec", "agents", "graphs")
 AGENT_KEYS = ("handle", "name", "description", "instructions", "runs_on")

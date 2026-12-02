@@ -13,9 +13,9 @@ import pytest
 
 from evo_agents.hub import approval_heads
 from evo_agents.worker import pull_heads
-from evo_agents.worker import run_decisions as cli
 from evo_agents.worker.cli.ask import ASK
 from evo_agents.worker.home import WorkerStateError
+from evo_agents.worker.runner import decisions as cli
 from tests.worker.test_autonomy_level_hook import Recorder, check, gate
 
 HEAD = "a" * 40

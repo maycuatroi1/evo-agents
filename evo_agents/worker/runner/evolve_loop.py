@@ -1,6 +1,6 @@
 """The loop of an evolve run (``evo_agents.worker.runner.evolve``): a population of candidates of a harness kept on the
 Pareto front of the tasks they were measured on, after GEPA and a meta-harness search, on the operators of
-``evo_agents.hub.evolve``.
+``evo_agents.hub.curator.evolve``.
 
 The seed is the baseline. Its score on each task is the task's baseline arm: read from the hub's arm cache by
 ``evolve.arm_key`` (task kind, task, base commit, digest of the baseline, runtime, model) when the hub has it, else run
@@ -23,7 +23,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from typing import Protocol
 
-from evo_agents.hub import evolve
+from evo_agents.hub.curator import evolve
 from evo_agents.worker.runner import evolve_workspace as workspace
 from evo_agents.worker.runner.evolve_eval import Measured, Seams, evaluate, placed, ref_of, short_trace, usable
 

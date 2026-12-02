@@ -3,7 +3,7 @@
 `kg_search` ranks by words (BM25 over the full-text index, [docs/kg.md](kg.md#search)). A project can also have it rank
 by meaning: each row of the index that has a body gets the vector of a multilingual embedding model, the query gets
 one too, and the two rankings are fused. The model runs on the machine that builds the graph, the hub's worker or a
-member's machine, never through a third party's API unless the API backend below is turned on. Code is `evo_agents/kg/semantic.py`.
+member's machine, never through a third party's API unless the API backend below is turned on. Code is `evo_agents/kg/rank/semantic.py`.
 
 It is off by default, and a project turns it on only when its own question set says it helps. The hub's KG optimize
 loop measures the gate (the holdout part of its set gives hit@5 at least 5 points above the search by words, tokens

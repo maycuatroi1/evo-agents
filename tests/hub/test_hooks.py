@@ -30,12 +30,12 @@ from evo_agents.cli import main
 from evo_agents.harness import plan_digest, validate_harness
 from evo_agents.hub import client as hub_client
 from evo_agents.hub import hooks
-from evo_agents.hub import memory as hub_memory
 from evo_agents.hub.local import sync as local_sync
-from evo_agents.hub.mcp_tools import TOOLS
-from evo_agents.hub.memory import MemorySync
-from evo_agents.hub.memory_files import INDEX, MAX_BODY
-from evo_agents.hub.memory_places import slug
+from evo_agents.hub.mcp.tools import TOOLS
+from evo_agents.hub.memory import core as hub_memory
+from evo_agents.hub.memory.core import MemorySync
+from evo_agents.hub.memory.files import INDEX, MAX_BODY
+from evo_agents.hub.memory.places import slug
 from evo_agents.hub.mirror import export, read_plan, render
 from evo_agents.schema import errors
 from tests.hub import live, pg
@@ -688,7 +688,7 @@ def test_two_machines_share_memories_plans_and_skills_through_the_hooks(hub_db, 
         assert (pushed.returncode, pushed.stdout, pushed.stderr) == (0, "", "")
         from sqlalchemy import select
 
-        from evo_agents.hub import tables
+        from evo_agents.hub.tables import core as tables
 
         m = tables.memories
         stored = live.sql(hub_db, select(m.c.scope, m.c.location, m.c.name, m.c.revision, m.c.project_id.is_not(None)))
@@ -782,7 +782,7 @@ def test_stop_pushes_what_waited_while_the_hub_was_down(hub_db, tmp_path):
         assert started.returncode == 0 and told["context"].startswith(f"evo-hub {down}, project demo: the hub did not")
         from sqlalchemy import func, select
 
-        from evo_agents.hub import tables
+        from evo_agents.hub.tables import core as tables
 
         m = tables.memories
         assert live.sql(hub_db, select(func.count()).select_from(m)) == [(0,)]
@@ -821,7 +821,7 @@ def test_a_worker_run_in_a_harness_gets_no_plan_copy_and_pushes_no_memory(hub_db
         assert (stopped.returncode, stopped.stdout, stopped.stderr) == (0, "", "")
         from sqlalchemy import func, select
 
-        from evo_agents.hub import tables
+        from evo_agents.hub.tables import core as tables
 
         m = tables.memories
         assert live.sql(hub_db, select(func.count()).select_from(m)) == [(0,)]

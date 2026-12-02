@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from fastapi import Request
 
-from evo_agents.hub import curator
+from evo_agents.hub.curator import core as curator
 from evo_agents.hub.server.base.errors import Forbidden
 from evo_agents.hub.server.replays import service
 from evo_agents.hub.server.replays.models import AGENT_NO_CHANGE, ChangeReplay

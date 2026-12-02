@@ -1,6 +1,6 @@
 """What the Inbox reads of the ops queue (plan hub-steward, criterion a12; ``docs/hub.md``, Agent systems): which of a
 member's notifications the Orchestrator of the project's default system holds, in a batch of the queue
-(``evo_agents.hub.ops_queue``) that is gathering (``open``), waiting for its thread (``ready``), or in its thread
+(``evo_agents.hub.server.ops.repository.batches``) that is gathering (``open``), waiting for its thread (``ready``), or in its thread
 (``running``), and the path of that thread. A notification no such batch holds waits on a person.
 
 A decision is held when an item of such a batch names it and is still pending; a notice when an item names its run.
@@ -11,8 +11,8 @@ from __future__ import annotations
 from sqlalchemy import and_, exists, or_, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
 from evo_agents.hub.server.ops.models.views import HELD_STATES, OpsHolding, thread_path
+from evo_agents.hub.tables import core as tables
 
 
 def _matches(stored):

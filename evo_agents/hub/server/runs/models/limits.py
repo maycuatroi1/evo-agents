@@ -9,9 +9,10 @@ from typing import Annotated, Literal, get_args
 from fastapi import Path
 from pydantic import Field
 
-from evo_agents.hub import profiles, runs
-from evo_agents.hub.credentials import MAX_SECRET_NAME_CHARS, SECRET_NAME
-from evo_agents.hub.runs import MAX_EVIDENCE_BYTES
+from evo_agents.hub import profiles
+from evo_agents.hub.credentials.core import MAX_SECRET_NAME_CHARS, SECRET_NAME
+from evo_agents.hub.runs import core as runs
+from evo_agents.hub.runs.core import MAX_EVIDENCE_BYTES
 from evo_agents.hub.server.errors import ErrorBody
 from evo_agents.plugins.manifest import PLUGIN_ID
 
@@ -72,7 +73,7 @@ ACCOUNT_HELP = (
 AS_ME_HELP = (
     "true: the run's agent calls the hub's API as you, with your grants on every project and hub admin if you are "
     "one, but never your secrets, tokens or workers, through a token of the run's own that ends with the run "
-    "(evo_agents.hub.server.run_access); a run's own token may not ask it"
+    "(evo_agents.hub.server.runs.service.access); a run's own token may not ask it"
 )
 
 MAX_LIST = 200

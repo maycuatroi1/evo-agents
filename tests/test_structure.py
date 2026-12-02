@@ -502,7 +502,7 @@ def test_the_report_runs_from_the_command_line():
 
 def test_a_router_module_imported_outside_its_routes_package_is_named_with_the_fix():
     found = {
-        "evo_agents.hub.server.mcp": ["evo_agents.hub.server.identity.routes.auth"],
+        "evo_agents.hub.server.mcp.core": ["evo_agents.hub.server.identity.routes.auth"],
         "evo_agents.hub.server.identity.routes.tokens": ["evo_agents.hub.server.identity.routes.auth"],
         "evo_agents.hub.server.identity": ["evo_agents.hub.server.identity.routes"],
         "evo_agents.hub.server.routers": ["evo_agents.hub.server.identity.routes.auth"],
@@ -510,7 +510,7 @@ def test_a_router_module_imported_outside_its_routes_package_is_named_with_the_f
     }
     problems = structure.check_router_imports(found)
     assert [problem.split(".\n")[0] for problem in problems] == [
-        "evo_agents.hub.server.mcp imports the router module evo_agents.hub.server.identity.routes.auth",
+        "evo_agents.hub.server.mcp.core imports the router module evo_agents.hub.server.identity.routes.auth",
         "evo_agents.hub.server.runs.routes.local imports the router module evo_agents.hub.server.identity.routes.auth",
     ]
     assert "service, repository or models" in problems[0] and GUIDE in problems[0]

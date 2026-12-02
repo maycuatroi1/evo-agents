@@ -7,7 +7,7 @@ has none, and shows its run alone.
 words of your own (``--text``, ``-`` reads them from stdin), or both; the member who dispatched the run may, and an
 admin of its project (its log and a notice to the dispatcher say so), and the answer goes to the agent through the
 run's inbox, or resumes a parked run on its worker. A credential request
-(``evo_agents.hub.credential_requests``) also takes the value of the variable it asks for with ``--secret``, read from
+(``evo_agents.hub.credentials.requests``) also takes the value of the variable it asks for with ``--secret``, read from
 stdin when it is not a terminal, else asked for without echo, never from the command line; the hub keeps it as your
 secret and the answer says its name, never the value (an admin's, for another member's run, lent to that run alone).
 An option marked waits leaves the decision open and tells the agent nothing; a decision of category wait is a wait of
@@ -34,10 +34,11 @@ from typing import ClassVar
 from urllib.parse import urlencode
 
 from evo_agents.clikit import Arg, Group, Result, Table, Text, UsageError, Views, returns_object
-from evo_agents.hub import approval_heads, credential_requests
+from evo_agents.hub import approval_heads
 from evo_agents.hub.cli.base import PROJECT, HubCommand, HubContext, ProjectResource, call_object, when
-from evo_agents.hub.plan_writes import checked_plan_id
-from evo_agents.hub.runs import DECISION_STATES
+from evo_agents.hub.credentials import requests as credential_requests
+from evo_agents.hub.plans.writes import checked_plan_id
+from evo_agents.hub.runs.core import DECISION_STATES
 
 QUESTION_CHARS = 60  # of a decision's question in the decision table
 MAX_LIST = 200  # the most decisions or notifications the hub answers at once

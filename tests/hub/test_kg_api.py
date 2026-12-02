@@ -190,7 +190,7 @@ PARITY_QUERIES = ("runbook", "KB-01", "note", "acme-contract", "Hợp đồng", 
 
 def test_search_parity_a_local_store_and_the_hub_api_rank_the_same_nodes_in_the_same_order(hub):
     """a3, code part: the same questions asked of the same corpus built on this machine and on the hub."""
-    from evo_agents.kg import evaluate as ev
+    from evo_agents.kg.eval import core as ev
     from tests.kg import built
     from tests.kg.hub_graph import hub_session
 
@@ -515,8 +515,8 @@ def test_a_warm_kg_call_reads_nothing_from_postgres_and_a_grant_or_token_taken_b
     from sqlalchemy import Table, event, func, update
     from sqlalchemy.sql import util as sql_util
 
-    from evo_agents.hub import tables
     from evo_agents.hub.server import security
+    from evo_agents.hub.tables import core as tables
 
     _grant(hub.client, hub.admin, PROJECT, "nora", "reader", "internal")
     token = live.insert_token(hub.db, "nora")

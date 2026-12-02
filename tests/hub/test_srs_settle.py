@@ -33,10 +33,11 @@ if not pg.DSN:
 
 from sqlalchemy import select
 
-from evo_agents.hub import plugin_events, tables
 from evo_agents.hub.kg.serve.graph import BuiltGraph, HubSession, UnknownRefs
+from evo_agents.hub.plugin import events as plugin_events
 from evo_agents.hub.server import kg
 from evo_agents.hub.server.srs.service import settle
+from evo_agents.hub.tables import core as tables
 from evo_agents.kg.sync import sync_project
 from evo_agents.schema.policy import Label
 from tests.hub import live

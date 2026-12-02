@@ -127,7 +127,7 @@ def _cascaded() -> dict[str, set[str]]:
     global _CASCADED
     if _CASCADED is not None:
         return _CASCADED
-    from evo_agents.hub import tables
+    from evo_agents.hub.tables import core as tables
 
     reaches: dict[str, set[str]] = {}  # parent -> children its deletes change
     for table in tables.metadata.tables.values():

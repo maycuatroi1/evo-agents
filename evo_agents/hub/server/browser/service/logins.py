@@ -9,8 +9,8 @@ import psycopg
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import browser_login
-from evo_agents.hub.credentials import dispatch_credential
+from evo_agents.hub.browser import login as browser_login
+from evo_agents.hub.credentials.core import dispatch_credential
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.agents.service import placement as agent_placement
 from evo_agents.hub.server.base.auditor import Auditor
@@ -30,9 +30,9 @@ from evo_agents.hub.server.browser.service.identities import (
 from evo_agents.hub.server.notifications.service.notifier import NOTIFIER
 from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.project_registry.service.access import project_access
-from evo_agents.hub.server.run_state import notify_queued
 from evo_agents.hub.server.runs.models import Run
 from evo_agents.hub.server.runs.service import dispatch
+from evo_agents.hub.server.runs.service.state import notify_queued
 from evo_agents.hub.server.runs.service.views import run_view
 from evo_agents.hub.server.security import Principal
 

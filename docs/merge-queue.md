@@ -14,19 +14,19 @@ pull request a run opened before the run merges it ([The merge check on GitHub](
 
 | Part | Where |
 | --- | --- |
-| the policy's keys, defaults and checks | `evo_agents/hub/autonomy.py` |
+| the policy's keys, defaults and checks | `evo_agents/hub/autonomy/core.py` |
 | the policy's revisions and routes | `evo_agents/hub/server/autonomy/routes/policies.py`, `evo_agents/hub/cli/policy.py` |
 | the forge secret and the GitLab client | `evo_agents/hub/server/forge/service/secrets.py`, `evo_agents/hub/server/forge/client/gitlab.py` |
-| scope, gates, the Judges' questions, the risk | `evo_agents/hub/merge_gate.py`, `evo_agents/hub/server/merge/service/gate.py` (a pass over one repo: `gate_pass.py`), `evo_agents/hub/server/merge/service/judge.py`, `evo_agents/hub/server/merge/service/judging.py` |
+| scope, gates, the Judges' questions, the risk | `evo_agents/hub/merge/gate.py`, `evo_agents/hub/server/merge/service/gate.py` (a pass over one repo: `gate_pass.py`), `evo_agents/hub/server/merge/service/judge.py`, `evo_agents/hub/server/merge/service/judging.py` |
 | the turn: rebase, pipeline, merge | `evo_agents/hub/server/merge/service/turn.py` |
 | after the merge: checks, PROD, revert, rollback, samples, figures | `evo_agents/hub/post_merge.py`, `evo_agents/hub/server/merge/service/post_merge.py` |
-| the breaker | `evo_agents/hub/merge_breaker.py`, `evo_agents/hub/server/merge/service/breaker.py` |
+| the breaker | `evo_agents/hub/merge/breaker.py`, `evo_agents/hub/server/merge/service/breaker.py` |
 | an admin's pass of a hold for a person | `evo_agents/hub/server/merge/service/passes.py` |
 | the merge check of a pull request on GitHub | `evo_agents/hub/server/merge/service/check.py`, `evo_agents/worker/cli/merge_check.py` |
 | the routes of the queue and the command line | `evo_agents/hub/server/merge/routes/view.py` (what they read: `merge/service/view.py`), `evo_agents/hub/cli/merge.py` |
 | the queue's SQL, shapes and constants | `evo_agents/hub/server/merge/repository/`, `evo_agents/hub/server/merge/models/` (a module per service module of the same name) |
 | the web's Merge queue pages | `web/src/components/merge-queue/`, `web/src/lib/merge-queue.ts`, `web/DESIGN.md` |
-| the tables (schema 0079 to 0084) | `autonomy_policies` (`tables_settings.py`); `merge_queue`, `merge_events`, `merge_samples`, `merge_breakers` (`tables_merge.py`); `merge_checks` (schema 0187, `tables_merge.py`) |
+| the tables (schema 0079 to 0084) | `autonomy_policies` (`tables/areas/settings.py`); `merge_queue`, `merge_events`, `merge_samples`, `merge_breakers` (`tables/areas/merge.py`); `merge_checks` (schema 0187, `tables/areas/merge.py`) |
 
 Everything runs in the job `hub.merge_queue` of the hub's worker, every minute, one pass at a time on all the hub's job
 workers (`docs/hub.md`, Worker and queue).
@@ -385,7 +385,7 @@ says why: fix it, push, and ask again. Turning `merge_check` off while a check j
 
 A judge run runs the code installed on its worker, never the pull request's, so a plan run cannot fix a failure of
 the merge check's own machinery, and waking it with one only has it retry, park again or ask its owner. The hub reads
-these failures as its own (`hub/merge_infra.py`): three judge runs ended without a verdict (`no_verdict`), the last one
+these failures as its own (`hub/merge/infra.py`): three judge runs ended without a verdict (`no_verdict`), the last one
 failing before its agent ran (`judge_setup`), the Judge's agent ended without a verdict (`judge_silent`), every check
 that failed also fails on the base branch alone (`base_fails`; the worker runs each failed check again on origin's base
 branch and the Judge reads that the base fails it), and the security pass gave no result (`no_security`). They count

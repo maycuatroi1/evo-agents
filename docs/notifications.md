@@ -8,7 +8,7 @@ added to the channel registry, with routes of its own and no change to the outbo
 phones (Push to devices, below) came with plan hub-mobile-phase-0, in the hub's own code rather than a plugin: each
 notification has a tier for its member, and only the interrupt tier is pushed, outside the member's quiet hours.
 
-`evo_agents/hub/runs.py` holds the lists below (decision categories, states and limits, notice kinds, delivery
+`evo_agents/hub/runs/core.py` holds the lists below (decision categories, states and limits, notice kinds, delivery
 states), with the standard library only, so the api and the worker daemon share them. Plan runs, decisions and
 notifications are new in 0.4.0: schema 0010 holds their tables, and the routes, the daemon's commands and the web's
 Inbox come in the same release.
@@ -291,7 +291,7 @@ contains each `--contains` pair (JSONB containment), written after the wait was 
 
 `plan.step` is a step's status of a plan set or changed on the hub, whatever wrote it: `evo-agents hub plan step`, the
 MCP tool `plan_step`, `evo-agents worker step`, a PUT that imports or edits the plan, or a complete that marks the steps
-left done (`mark_steps_done`; `evo_agents.hub.plan_step_status`). Its payload names the plan (`plan`, and `plan_id` as
+left done (`mark_steps_done`; `evo_agents.hub.server.plans.service.step_status`). Its payload names the plan (`plan`, and `plan_id` as
 plugins read it), the step as `--step` names it (`step`: its id, else its order, else its position), the new status
 (`status`, and `to`), the one before (`from`, null for a step new in the revision) and the plan's `revision`. A run that
 needs another plan's step done waits on it, and wakes as soon as the step is done rather than when a timer runs out:

@@ -20,13 +20,13 @@ from urllib.parse import urlsplit
 
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub.plans import step_key
+from evo_agents.hub.plans.core import step_key
 from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.tasks.models.rows import DONE, LinkView, StepState, Target
 from evo_agents.hub.server.tasks.models.values import TasksError, visible
 from evo_agents.hub.server.tasks.repository import links as repository
 from evo_agents.hub.server.tasks.service.project import srs_enabled
-from evo_agents.hub.tables_tasks import MAX_STEP_CHARS, MAX_URL_CHARS
+from evo_agents.hub.tables.areas.tasks import MAX_STEP_CHARS, MAX_URL_CHARS
 
 # Finding a target
 

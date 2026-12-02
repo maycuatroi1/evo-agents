@@ -23,13 +23,13 @@ Jobs (names in ``evo_agents.hub.jobs``), each a class of ``evo_agents.hub.worker
   ``attachments.STALE_AFTER`` (``attachment_prune.remove_stale``).
 - ``hub.expire_seats``, hourly: the org seats past their end date or that of a cohort holding them are ended, audited
   with the hub as actor, and the leases still out of the runs of every person whose primary seat ended are taken back
-  and their GitHub tokens revoked (``evo_agents.hub.server.org_expiry``).
+  and their GitHub tokens revoked (``evo_agents.hub.server.orgs.service.expiry``).
 - ``hub.reap_pool_nodes``, hourly: each worker pool node offline longer than its pool's ``reap_after_days`` is
   revoked as its owner's revoke would, with the hub as actor (``evo_agents.hub.server.workers.service.reaper``); workers
   outside a pool are left alone.
 - ``hub.hub_turn``: one turn of a chat run of an agent that runs on the hub (runtime ``hub``), deferred by the api
   when the run queues: the model answers through the hub's gateway with the tools of the hub runtime, bounded in
-  rounds and time (``evo_agents.hub.server.hub_runtime``).
+  rounds and time (``evo_agents.hub.server.hub_runtime.core``).
 - ``hub.prune_jobs``, daily: finished jobs older than JOB_RETENTION, failed ones included.
 - ``hub.kg_build``: one build of a project's knowledge graph (``evo_agents.hub.kg.build.build``), deferred by the api
   under the project's kg lock.
@@ -44,7 +44,7 @@ Jobs (names in ``evo_agents.hub.jobs``), each a class of ``evo_agents.hub.worker
   of their step is queued, or fail on their last attempt; runs past their timeout fail; a plan run that waited
   EVO_HUB_DECISION_WAIT_SECONDS (10 minutes by default) for an answer, or waits only for a time or an event of the hub,
   is parked, and one parked for 7 days cancelled
-  (``evo_agents.hub.server.run_state``); a queued run dispatched with browser that no worker can take has its owner's
+  (``evo_agents.hub.server.runs.service.state``); a queued run dispatched with browser that no worker can take has its owner's
   nearest worker that lacks only Chromium asked to install it (``evo_agents.hub.server.browser.service.install``). The runs that end give back their leases, and the GitHub tokens of every lease
   given back and not revoked at GitHub yet are revoked there (``evo_agents.hub.server.credentials``).
 - ``hub.deliver_notifications``, every minute, and queued by each transaction that stores a notification: the
@@ -65,14 +65,14 @@ Jobs (names in ``evo_agents.hub.jobs``), each a class of ``evo_agents.hub.worker
   open again (``evo_agents.hub.server.collect``).
 - ``hub.plugin_jobs``, every minute: a ``hub.plugin_job`` for each job of a plugin enabled in a project whose cron
   takes the minute, queued once at a time, the minutes a late pass missed in the last hour caught up; ``hub.plugin_job``
-  runs it (``evo_agents.hub.plugin_jobs``).
+  runs it (``evo_agents.hub.plugin.jobs``).
 - ``hub.value_check``: deferred with each batch of a project's signals that stored any (``evo_agents.hub.signals``),
   one at a time per project and at most one waiting: the plugins' jobs named value_check of that project, for it alone
-  (``evo_agents.hub.plugin_jobs.run_on_signals``).
+  (``evo_agents.hub.plugin.jobs.run_on_signals``).
 - ``hub.deliver_plugin_events``, every minute, on ``jobs.DELIVERY_QUEUE``: the events and notifications due for
   plugins, at least once, tried again with a backoff, or when a core plugin asked (``retry_after``); also queued by
   each transaction that stores what a bridge carries or a notification for a plugin, and by each pass for the soonest
-  delivery it left pending, at its time (``evo_agents.hub.plugin_events``). With the event bus on
+  delivery it left pending, at its time (``evo_agents.hub.plugin.events``). With the event bus on
   (``evo_agents.hub.bus``) the delivery process carries them instead, and the minute's pass takes only what has been due
   for BUS_GRACE_SECONDS, unless the delivery process queued it because the broker could not be reached.
 - ``hub.read_nightly``, every minute: the commit the tag nightly of evo-agents points to, once for the whole hub
@@ -81,7 +81,7 @@ Jobs (names in ``evo_agents.hub.jobs``), each a class of ``evo_agents.hub.worker
 - ``hub.release_schedules``, every minute, one pass at a time: each project's release schedule whose local time came
   within the hour gets the check of that day, once: without any model, the newest release tag and the commit of the
   target ref are compared on the packaging paths, and a change opens a cycle and queues its cut run, with the workers'
-  App reading GitHub (``evo_agents.hub.server.releases.service.check``, ``evo_agents.hub.releases``); then each release run
+  App reading GitHub (``evo_agents.hub.server.releases.service.check``, ``evo_agents.hub.releases.core``); then each release run
   that is done with its branch is landed: its pull request opened and merged, and its merge commit tagged, with the
   same App (``evo_agents.hub.server.releases.service.land``). The pass is the server's: the ``hub worker`` command hands it
   down (``HubContext.release_pass``), since this module imports no server module beyond its job list
@@ -103,14 +103,14 @@ Jobs (names in ``evo_agents.hub.jobs``), each a class of ``evo_agents.hub.worker
   the Loop's zone, each once (``evo_agents.hub.server.loop.notices``, through ``evo_agents.hub.server.brief``).
 - ``hub.opportunity_deadlines``, hourly: the owner of each open opportunity whose window ends gets one notice at 14
   days left, one at 3 and one the day after, each once per value of the date; the hub changes no status
-  (``evo_agents.hub.server.opportunity_deadlines``).
+  (``evo_agents.hub.server.opportunities.deadlines``).
 - ``hub.today_digest``, every minute: the summary push of Today to each member with a push device who has been away
   from the hub for 8 hours, at the local time they chose, when something changed since they last looked, once a day
   (``evo_agents.hub.server.digests.service.today``, through ``evo_agents.hub.server.brief``).
 - ``hub.prune_digests``, daily: the session digests not pushed again for 90 days
   (``evo_agents.hub.server.digests.service.sessions``).
 - ``hub.prune_transcripts``, daily: the content of the session transcripts that got no part for
-  EVO_HUB_TRANSCRIPT_DAYS days, and the blobs of kind transcript no part names (``evo_agents.hub.transcript_prune``).
+  EVO_HUB_TRANSCRIPT_DAYS days, and the blobs of kind transcript no part names (``evo_agents.hub.sessions.prune``).
 - ``hub.context_answer_reuse``, daily at 00:09: the answers loaded into prompts the day before, posted as the signal
   ``context.answer_reuse`` of each project whose policy sets ``context.answers`` (``server.kg.routes.context_answer_reuse``).
 - ``hub.memory_upkeep``, daily: the memories of agent profiles nobody opened for 30 days archived, and those citing
@@ -125,9 +125,9 @@ Jobs (names in ``evo_agents.hub.jobs``), each a class of ``evo_agents.hub.worker
   (``evo_agents.hub.server.workers.service.machine_notices``).
 - ``hub.analyze_facets``, every 5 minutes, one pass at a time: the deterministic facet of each session whose transcripts
   or digest came, and of each run that ended, made once and again when its content or the facet's version changed
-  (``evo_agents.hub.facet_job``).
+  (``evo_agents.hub.sessions.facets.job``).
 - ``hub.index_history``, every 5 minutes, one pass at a time: the words of each part of a transcript and of each run
-  that ended, for search, once (``evo_agents.hub.history_index``).
+  that ended, for search, once (``evo_agents.hub.sessions.index``).
 - ``curator.brief``, every minute: at each charter's brief_at, in its time zone, the morning brief of the night to the
   owner of the project's schedule, once a day (``evo_agents.hub.server.brief``); on Monday, for a charter that runs
   probes, the weekly report of their ISO week just ended too, once a week (``evo_agents.hub.server.probes.service.report``).
@@ -148,7 +148,7 @@ Jobs (names in ``evo_agents.hub.jobs``), each a class of ``evo_agents.hub.worker
   got worse (``evo_agents.hub.server.outcomes``).
 - ``curator.replay_suite``, hourly, one pass at a time: each project with a charter gets a replay task for each step
   of its plans that is done, has a verify of one line and names its commits, added once with its fixed split (keyed by
-  the session secret, none without it) and never changed (``evo_agents.hub.replay_suite``).
+  the session secret, none without it) and never changed (``evo_agents.hub.curator.suite``).
 
 procrastinate allows one App per process; ``queue`` is that App here. ``run`` gives it a connector of its own for
 the time it runs, and the jobs reach the hub's tables, the blob store, the sealing key and the GitHub App through
@@ -169,8 +169,8 @@ from procrastinate import App, PsycopgConnector
 
 from evo_agents import __version__
 from evo_agents.hub import jobs
-from evo_agents.hub.blobs import BlobStore
-from evo_agents.hub.config import HubConfig
+from evo_agents.hub.blobs.core import BlobStore
+from evo_agents.hub.config.core import HubConfig
 from evo_agents.hub.db import CONNECT_TIMEOUT, make_engine
 from evo_agents.hub.log import redact_dsn
 from evo_agents.hub.migrate import migrate

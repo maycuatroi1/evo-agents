@@ -12,7 +12,9 @@ from datetime import timedelta
 from sqlalchemy import func
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import autonomy_card, autonomy_levels, org, post_merge
+from evo_agents.hub import org, post_merge
+from evo_agents.hub.autonomy import card as autonomy_card
+from evo_agents.hub.autonomy import levels as autonomy_levels
 from evo_agents.hub.server.autonomy.models.page import (
     FIGURE_DAYS,
     AutonomySettings,
@@ -30,7 +32,7 @@ from evo_agents.hub.server.autonomy.repository.levels import newest_pref
 from evo_agents.hub.server.autonomy.service import hold as autonomy_hold
 from evo_agents.hub.server.autonomy.service import ledger as autonomy_ledger
 from evo_agents.hub.server.base.errors import Forbidden
-from evo_agents.hub.server.org_store import load, today
+from evo_agents.hub.server.orgs.repository.chart import load, today
 from evo_agents.hub.server.security import Principal
 
 RECORDED = tuple(f"K{n}" for n in range(5, 13))  # the classes a gate of the hub or the worker's hook records

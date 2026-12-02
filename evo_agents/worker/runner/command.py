@@ -25,8 +25,8 @@ from typing import TYPE_CHECKING
 
 from evo_agents.hub import command_runs
 from evo_agents.hub.account_providers import MODEL_ENV_VARS
-from evo_agents.worker import run_kinds
 from evo_agents.worker.runner import access
+from evo_agents.worker.runner import traits as run_kinds
 from evo_agents.worker.runner.common import RunFailed, Stopped
 from evo_agents.worker.runner.directory import RunDirectory
 from evo_agents.worker.runner.kind import RunKind

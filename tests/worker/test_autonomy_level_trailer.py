@@ -10,8 +10,8 @@ import os
 import subprocess
 from pathlib import Path
 
-from evo_agents.worker import credentials
-from evo_agents.worker.credentials import config_env
+from evo_agents.worker.credentials import core as credentials
+from evo_agents.worker.credentials.core import config_env
 from evo_agents.worker.runner import authorship
 from tests.worker.test_autonomy_level_hook import Recorder, check, modes
 from tests.worker.test_commit_author import (  # noqa: F401 (plain_git is a fixture)
@@ -91,7 +91,7 @@ def test_autonomy_level_trailer_hook_runs_the_checkouts_own_hook_after_its_own(t
 
 
 def test_autonomy_level_ledger_of_the_hook_names_the_run_its_principal_and_its_agent(tmp_path):
-    from evo_agents.worker.autonomy_hook import Gate
+    from evo_agents.worker.guards.autonomy import Gate
 
     recorder = Recorder({"mode": "notify", "told": True, "answered": False})
     autonomy = {"modes": modes(K10="notify"), "sources": {}}

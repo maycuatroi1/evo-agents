@@ -7,9 +7,9 @@ from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
 from evo_agents.hub.server.plan_run_choice.models import FIELDS
 from evo_agents.hub.server.profile_store import Profile, profile_of, profile_select
+from evo_agents.hub.tables import core as tables
 
 
 class ChoiceStore:

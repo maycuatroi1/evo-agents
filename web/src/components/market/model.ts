@@ -86,7 +86,7 @@ export function repoOf(text: string): string {
   return (found ? found[1] : trimmed).replace(/\.git$/, "");
 }
 
-/** The most months one order may cover (evo_agents.hub.tables_seller.MAX_MONTHS). */
+/** The most months one order may cover (evo_agents.hub.tables.areas.seller.MAX_MONTHS). */
 export const MAX_MONTHS = 36;
 
 /**

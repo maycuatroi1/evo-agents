@@ -10,7 +10,7 @@ Each hook that reads the agent's words reads the transcript's new lines for usag
 - for each ``cost-state`` line of the session's transcript, Claude Code's own count of the session so far, one
   ``usage_update`` of its ``totalCostUSD`` and ``modelUsage`` (``scope`` total), which the hub takes as reported.
 
-The hub (``evo_agents.hub.run_spend``) prices the tokens no ``cost-state`` covers yet at list prices. At most
+The hub (``evo_agents.hub.runs.spend``) prices the tokens no ``cost-state`` covers yet at list prices. At most
 MAX_READ bytes of each file a hook. Standard library only.
 """
 
@@ -20,7 +20,7 @@ import contextlib
 import json
 from pathlib import Path
 
-from evo_agents.hub import digest
+from evo_agents.hub.sessions import digest
 
 MAX_READ = 1 << 20  # bytes of one file a hook reads
 MAX_SUBAGENTS = 50  # subagent transcripts read a hook, the latest first

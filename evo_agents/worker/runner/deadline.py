@@ -27,8 +27,8 @@ from evo_agents.worker.runner.transitions import end_fields, report_body, stop_e
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
 
-    from evo_agents.worker.run_host import RunHost
     from evo_agents.worker.runner.context import Run
+    from evo_agents.worker.runner.host import RunHost
     from evo_agents.worker.spool import Spool
 
 LOCAL_GRACE_S = 600.0  # agent time past the timeout by which the run has ended on this worker

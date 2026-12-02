@@ -9,7 +9,7 @@ import logging
 from collections.abc import Collection
 from datetime import UTC, datetime
 
-from evo_agents.hub import remote_failures
+from evo_agents.hub.runs import remote_failures
 from evo_agents.worker import gitops
 
 log = logging.getLogger("evo_agents.worker")

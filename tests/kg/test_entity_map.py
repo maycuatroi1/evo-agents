@@ -1,5 +1,5 @@
 """The entity map an agent posts, read by the build of strategy entity-graph-agent with no model
-(evo_agents.kg.entity_map; docs/kg-strategies.md, "entity-graph-agent")."""
+(evo_agents.kg.entities.map; docs/kg-strategies.md, "entity-graph-agent")."""
 
 from __future__ import annotations
 
@@ -7,8 +7,9 @@ import json
 
 import pytest
 
-from evo_agents.kg import entity_map, strategy
+from evo_agents.kg import strategy
 from evo_agents.kg.build import unchanged_rows
+from evo_agents.kg.entities import map as entity_map
 from evo_agents.kg.project import load_project_at
 from evo_agents.kg.sync import sync_project
 from evo_agents.schema.ontology import HUB_RELATIONS

@@ -18,8 +18,9 @@ import pytest
 
 pytest.importorskip("sqlalchemy")
 
-from evo_agents.hub import goals, tables
+from evo_agents.hub import goals
 from evo_agents.hub.contract import commands
+from evo_agents.hub.tables import core as tables
 from tests.hub import live, pg
 from tests.hub.contract_keys import assert_json_keys
 from tests.hub.test_run_cli import as_json, ok, write_credentials

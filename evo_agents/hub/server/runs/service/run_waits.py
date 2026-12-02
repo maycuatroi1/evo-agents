@@ -10,14 +10,14 @@ from datetime import UTC, datetime
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import chat_runs, hub_events, runs
+from evo_agents.hub import chat_runs, hub_events
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server import workflow_waits
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.decisions.models import Decision, OptionIn
 from evo_agents.hub.server.decisions.service.asks import store_decision
 from evo_agents.hub.server.decisions.service.resume import lock_run_of, resume_parked
 from evo_agents.hub.server.notifications.service.notifier import NOTIFIER
-from evo_agents.hub.server.run_state import write_event
 from evo_agents.hub.server.runs.models.run_waits import (
     MAX_REASON_CHARS,
     MAX_WAIT,
@@ -28,6 +28,7 @@ from evo_agents.hub.server.runs.models.run_waits import (
 )
 from evo_agents.hub.server.runs.repository import run_waits as repository
 from evo_agents.hub.server.runs.service.plan_runs import held_plan_run
+from evo_agents.hub.server.runs.service.state import write_event
 from evo_agents.hub.server.runs.service.views import lock_plan
 from evo_agents.hub.server.security import Principal
 
@@ -79,7 +80,7 @@ def _ask(project: str, wake_at: datetime, body: WaitIn) -> WaitAsk:
     )
 
 
-WAIT_KINDS = ("plan", "chat")  # the kinds of run whose agent waits (``run_kinds.Kind.waits`` of the worker)
+WAIT_KINDS = ("plan", "chat")  # the kinds of run whose agent waits (``runner.traits.Kind.waits`` of the worker)
 CHECKS = {  # the event kinds the hub reads from GitHub, and what checks a wait on one in the route
     hub_events.WORKFLOW_RUN: workflow_waits.checked,
     hub_events.PULL_REQUEST: workflow_waits.checked_pull,
@@ -135,7 +136,7 @@ async def hub_wait(conn: AsyncConnection, run_id: int, row, reason: str, wake_at
     the limits of its thread and its person (409 past them, as ``store_decision`` is past MAX_OPEN_DECISIONS)."""
     if row.kind == "chat":
         await _within_limits(conn, run_id, row)
-    body = WaitIn(reason=runs.clip(reason, MAX_REASON_CHARS), until=wake_at)
+    body = WaitIn(reason=runs.clip(reason, MAX_REASON_CHARS), until=wake_at, on=None, step_key=None)
     view = await store_decision(
         conn, run_id, row, _ask(row.name, wake_at, body), wake={"wake_at": wake_at, "wake_on": None}
     )

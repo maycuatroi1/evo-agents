@@ -1,5 +1,5 @@
 """The entity graph of a project as a reader of the hub's web pages sees it: the entities the entities step stated
-(``evo_agents.kg.entities``, ids ``entity:KIND:slug``), the relations between two of them, and the documents that
+(``evo_agents.kg.entities.core``, ids ``entity:KIND:slug``), the relations between two of them, and the documents that
 mention each, in the shape of LightRAG's graph view.
 
 - ``top``: the LIMIT entities the most documents mention (TOP_NODES by default, at most MAX_ENTITY_NODES), then the
@@ -11,8 +11,8 @@ mention each, in the shape of LightRAG's graph view.
 - ``relation``: one relation with its two entities and the documents it was read from; the quote and line are those
   of the statement whose props the relation's label reads (``evo_agents.kg.assembly._write_labelled``).
 - ``code_links``: the Directories, Files and Symbols an entity points to, by ``implemented_by`` (an agent's entity map,
-  ``evo_agents.kg.entity_map``, with its reason) and ``refers_to`` (its name names the code,
-  ``evo_agents.kg.entity_links``), one entry per code node, each with its package, its link at the commit its source
+  ``evo_agents.kg.entities.map``, with its reason) and ``refers_to`` (its name names the code,
+  ``evo_agents.kg.entities.links``), one entry per code node, each with its package, its link at the commit its source
   read and its confidence; ``code_of`` the code nodes of the entities a graph shows, for the canvas to draw.
 
 An entity shows its type (``props.type``, the kind when the model gave none), its description (the model's summary,
@@ -38,7 +38,7 @@ from pathlib import PurePosixPath
 
 from evo_agents.kg.freshness import Links
 from evo_agents.kg.pacing import paced
-from evo_agents.kg.snapshot import SnapshotView
+from evo_agents.kg.snapshot.core import SnapshotView
 from evo_agents.kg.views.map import ViewCache
 from evo_agents.kg.visibility import Visibility
 
@@ -48,8 +48,8 @@ TOP_NODES = 150  # entities the overview shows by default
 MAX_ENTITY_NODES = 1000  # most entities one answer holds
 MAX_DEPTH = 3
 CITATIONS = 50  # documents a detail quotes at most; the count says how many there are
-IMPLEMENTED_BY = "implemented_by"  # evo_agents.kg.entity_map
-REFERS_TO = "refers_to"  # evo_agents.kg.entity_links
+IMPLEMENTED_BY = "implemented_by"  # evo_agents.kg.entities.map
+REFERS_TO = "refers_to"  # evo_agents.kg.entities.links
 CODE_RELS = (IMPLEMENTED_BY, REFERS_TO)
 CODE_KINDS = ("Directory", "File", "Symbol")
 CODE_LINKS = 100  # code nodes a detail lists at most; the count says how many there are

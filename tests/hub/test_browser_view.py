@@ -16,8 +16,8 @@ from contextlib import contextmanager
 
 import pytest
 
-from evo_agents.hub import browser_view as frames
 from evo_agents.hub import terminal as terminal_frames
+from evo_agents.hub.browser import view as frames
 from evo_agents.hub.terminal import FrameError
 from tests.hub import pg
 
@@ -98,9 +98,9 @@ if not pg.DSN:
 
 from sqlalchemy import insert, select  # noqa: E402
 
-from evo_agents.hub import tables  # noqa: E402
 from evo_agents.hub.server.browser.models import view as browser_view  # noqa: E402
 from evo_agents.hub.server.security import SELF_CHECKED_WEBSOCKETS, SESSION_COOKIE  # noqa: E402
+from evo_agents.hub.tables import core as tables  # noqa: E402
 from tests.hub.live import sql  # noqa: E402
 from tests.hub.test_browser_claim import add_browser_worker  # noqa: E402
 from tests.hub.test_runs import (  # noqa: E402

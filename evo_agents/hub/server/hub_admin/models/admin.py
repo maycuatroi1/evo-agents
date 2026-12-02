@@ -8,7 +8,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from evo_agents.hub.config import MAX_KG_KEEP_ARTIFACTS
+from evo_agents.hub.config.core import MAX_KG_KEEP_ARTIFACTS
 from evo_agents.hub.server.base.models import PROJECT_NAME
 from evo_agents.hub.server.errors import ErrorBody
 from evo_agents.hub.server.identity.models.auth import GrantInfo

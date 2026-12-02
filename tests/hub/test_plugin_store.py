@@ -45,7 +45,7 @@ PUBLISHERS = (
 
 
 def make_app(hub_db, tmp_path, s3, *, publishers: str = PUBLISHERS, hub_version: str | None = None, sigstore=None):
-    from evo_agents.hub.config import HubConfig
+    from evo_agents.hub.config.core import HubConfig
     from evo_agents.hub.server.app import create_app
 
     config = HubConfig(
@@ -59,7 +59,7 @@ def make_app(hub_db, tmp_path, s3, *, publishers: str = PUBLISHERS, hub_version:
         plugin_core_publishers=frozenset({"evo"}),
         **s3.config(),
     )
-    from evo_agents.hub.plugin_calls import CoreRegistry
+    from evo_agents.hub.plugin.calls import CoreRegistry
 
     app = create_app(config)
     if hub_version is not None:
@@ -128,7 +128,7 @@ def refusal(response, status: int = 422) -> str:
 def rows(db, table: str) -> int:
     from sqlalchemy import func, select
 
-    from evo_agents.hub import tables
+    from evo_agents.hub.tables import core as tables
 
     return live.sql(db, select(func.count()).select_from(tables.metadata.tables[table]))[0][0]
 
@@ -136,7 +136,7 @@ def rows(db, table: str) -> int:
 def audit_rows(db) -> list[tuple]:
     from sqlalchemy import select
 
-    from evo_agents.hub import tables
+    from evo_agents.hub.tables import core as tables
 
     audit = tables.audit
     query = select(audit.c.action, audit.c.target).where(audit.c.action.like("plugin.%")).order_by(audit.c.id)
@@ -321,7 +321,7 @@ def test_plugin_compat_refuses_a_bundle_outside_its_engines_or_plugin_api(hub):
 def test_plugin_install_checks_the_stored_bytes_and_the_publisher_again(hub, hub_db, tmp_path, s3):
     from fastapi.testclient import TestClient
 
-    from evo_agents.hub.blobs import blob_key
+    from evo_agents.hub.blobs.core import blob_key
 
     packed = bundle_of(hub.tmp / "v1")
     assert publish(hub, packed, ed25519_signature(packed.data)).status_code == 200
@@ -342,7 +342,7 @@ def test_plugin_install_checks_the_stored_bytes_and_the_publisher_again(hub, hub
 def notices(db) -> list[tuple]:
     from sqlalchemy import select
 
-    from evo_agents.hub import tables
+    from evo_agents.hub.tables import core as tables
 
     n, u = tables.notifications, tables.users
     query = (

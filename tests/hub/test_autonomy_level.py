@@ -1,4 +1,4 @@
-"""The autonomy levels (``evo_agents.hub.autonomy_levels``, ``evo_agents.hub.org``, ``evo_agents.hub.server.autonomy.service.levels``
+"""The autonomy levels (``evo_agents.hub.autonomy.levels``, ``evo_agents.hub.org``, ``evo_agents.hub.server.autonomy.service.levels``
 and ``.org_writes``), as criteria a1, a2 and a3 of plan autonomy-levels name them: the catalog of classes, modes and
 levels with every cell of the preset table; schema 0112, a person's preference in revisions and the class overrides,
 environments and workers of a ceiling, without escalation by class, each write audited as an ``autonomy.`` action; the
@@ -11,9 +11,9 @@ from __future__ import annotations
 
 import pytest
 
-from evo_agents.hub import autonomy_levels as al
 from evo_agents.hub import org
-from evo_agents.hub.autonomy_levels import Cell
+from evo_agents.hub.autonomy import levels as al
+from evo_agents.hub.autonomy.levels import Cell
 from evo_agents.hub.org import Unit
 from tests.hub import pg
 from tests.hub.test_orgchart import TODAY, chart
@@ -231,7 +231,7 @@ if pg.DSN:
     from psycopg import errors
     from sqlalchemy import insert, select
 
-    from evo_agents.hub import tables
+    from evo_agents.hub.tables import core as tables
     from tests.hub import live
     from tests.hub.live import sql
     from tests.hub.test_chats import OPEN_SINKS

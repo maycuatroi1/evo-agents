@@ -21,13 +21,14 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import goals, problems, tables
-from evo_agents.hub.plugin_calls import enabled_in
+from evo_agents.hub import goals, problems
+from evo_agents.hub.plugin.calls import enabled_in
 from evo_agents.hub.server.loop import items
 from evo_agents.hub.server.loop.board_items import Reading, line
 from evo_agents.hub.server.loop.items import LoopItem
 from evo_agents.hub.server.loop.model import ALL_REASONS, DISPATCHED, EVENT_KINDS, STATES
 from evo_agents.hub.server.loop.view import TASKS, run_chains, status_groups
+from evo_agents.hub.tables import core as tables
 
 CHAIN_STAGES = ("claim", "use_case", "task", "plan", "runs", "merges")  # what a reader may be kept from
 PLAN_LINE_CHARS = 160

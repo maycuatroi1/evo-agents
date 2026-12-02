@@ -15,7 +15,7 @@ from pathlib import Path
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub.credentials import github_repo
+from evo_agents.hub.credentials.core import github_repo
 from evo_agents.hub.heap import give_back
 from evo_agents.hub.kg.eval import coverage as kg_coverage
 from evo_agents.hub.kg.eval import health as kg_health_eval
@@ -42,7 +42,7 @@ from evo_agents.hub.server.kg.repository.graph import built_graphs
 from evo_agents.hub.server.kg.service.audience import agent_audience
 from evo_agents.hub.server.kg.service.eval_sets import latest_set
 from evo_agents.hub.server.merge.service import pulls
-from evo_agents.hub.server.plans import service as plan_service
+from evo_agents.hub.server.plans.service import core as plan_service
 from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.runs.service.views import visible_plans
@@ -195,9 +195,12 @@ def evaluate(
             return {"why": f"build {graph.build_id} holds no ready graph"}
         commits = kg_health_eval.GraphCommits(store)
         question_set, set_digest = found_set if found_set else (None, None)
-        holdout = kg_health_eval.holdout_questions(question_set, project)
+        holdout, stale = kg_health_eval.drop_stale(
+            kg_health_eval.holdout_questions(question_set, project), commits, project
+        )
         held = {q.id for q in question_set.questions} if question_set else set()
         steps, skipped, available, sources = kg_health_eval.plan_questions(project, plans, commits, held)
+        skipped = stale + skipped
         questions = holdout + steps
         digest = kg_health_eval.questions_digest(questions)
         if (

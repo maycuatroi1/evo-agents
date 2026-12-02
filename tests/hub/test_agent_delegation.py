@@ -21,8 +21,10 @@ if not pg.DSN:
 
 from sqlalchemy import delete, func, insert, select, update
 
-from evo_agents.hub import chat_runs, runs, tables
+from evo_agents.hub import chat_runs
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server import wait_cycles
+from evo_agents.hub.tables import core as tables
 from tests.hub.account_pool_setup import give_account_pool
 from tests.hub.live import sql
 from tests.hub.test_chat_runs import (  # noqa: F401
