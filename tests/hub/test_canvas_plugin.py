@@ -55,7 +55,7 @@ MEMBERS = {  # login -> (github id, role, max level)
     "eve": (605, "reader", "internal"),
     "outsider": (606, "reader", "public"),
 }
-CARD = {"hypothesis": "Shop owners reorder weekly", "test": "Interview ten owners", "deadline": "2026-11-30"}
+CARD = {"hypothesis": "Shop owners reorder weekly", "test": "Interview ten owners", "deadline": "2099-11-30"}
 
 
 @pytest.fixture
@@ -262,7 +262,7 @@ def test_canvas_testing_needs_a_test_card_with_a_hypothesis_a_test_and_a_deadlin
     card = {**CARD, "metric": "pantry.reorder.weekly_share", "aggregate": "mean", "comparator": ">=", "threshold": 0.6}
     testing = edit(client, hub["alice"], {"claim": "CL-1", "base_rev": 1, "status": "testing", "test_card": card})
     held = testing["claims"][0]["test_card"]
-    assert (held["deadline"], held["threshold"], held["metric"]) == ("2026-11-30", 0.6, "pantry.reorder.weekly_share")
+    assert (held["deadline"], held["threshold"], held["metric"]) == ("2099-11-30", 0.6, "pantry.reorder.weekly_share")
     dropped = edit(client, hub["alice"], {"claim": "CL-1", "base_rev": 2, "test_card": None}, expect=422)
     assert "goes to testing only with a test card" in dropped["message"]
     bad = edit(
