@@ -1,5 +1,5 @@
 {
-  "models": [],
+  "models": ["openai/gpt-6.1-sol"],
   "runCapUsd": 40,
   "roles": {
     "lead": {
