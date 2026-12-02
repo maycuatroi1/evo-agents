@@ -41685,10 +41685,10 @@ export interface components {
         RateLimitAnswer: {
             /**
              * Action
-             * @description none: usage kept, go on; failover: ask for the run's leases again, the new account's value is in them, and go on in the same session; stop: end the run failed with cause rate_limit, or account_auth for unauthorized
+             * @description none: usage kept, go on; failover: ask for the run's leases again, the new account's value is in them, and go on in the same session; stop: end the run failed with cause rate_limit, or account_auth for unauthorized; wait (only to a daemon whose heartbeat says limit_waits): end the agent's turn, the run's wait decision_id is open until ready_at, when the run resumes in the same session
              * @enum {string}
              */
-            action: "none" | "failover" | "stop";
+            action: "none" | "failover" | "stop" | "wait";
             /**
              * Secret Id
              * @description the account the run has now, by its secret's id
@@ -41706,14 +41706,19 @@ export interface components {
             cooldown_until?: string | null;
             /**
              * Ready At
-             * @description with stop: when an account is ready first
+             * @description with stop: when an account is ready first; with wait: when the run wakes
              */
             ready_at?: string | null;
             /**
              * Reason
-             * @description with stop: why the run cannot move
+             * @description with stop or wait: why the run cannot move
              */
             reason?: string | null;
+            /**
+             * Decision Id
+             * @description with wait: the wait decision the hub opened
+             */
+            decision_id?: number | null;
         };
         /** RateLimitReport */
         RateLimitReport: {

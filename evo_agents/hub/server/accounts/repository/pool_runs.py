@@ -67,11 +67,24 @@ def usable_member():
     )
 
 
+def picked_cooling():
+    """The run being claimed (``tables.runs``, correlated) was given an account by hand that is paused or cools now: it
+    cannot fail over, so it would only hit the account's limit again."""
+    ra, a, r = tables.run_accounts, tables.accounts, tables.runs
+    return exists().where(
+        ra.c.run_id == r.c.id,
+        ra.c.how == "manual",
+        a.c.secret_id == ra.c.secret_id,
+        or_(a.c.paused_at.is_not(None), a.c.cooldown_until > func.now()),
+    )
+
+
 def claim_gate():
     """The condition on the run being claimed that account pools hold: a run of an agent in pool mode is taken only
     while the agent's account pool has an account the run can use, or when the run took an account already (a resumed
-    run, a run that failed over). The Curator's runs and a browser login take their accounts as before, and a command
-    run, whose shell calls no model, none."""
+    run, a run that failed over), and never while an account picked for it by hand is paused or cools down
+    (``picked_cooling``): it waits in the queue for the account rather than start and stop on its limit. The Curator's
+    runs and a browser login take their accounts as before, and a command run, whose shell calls no model, none."""
     from evo_agents.hub.server.agents.repository import (
         placement as agent_placement,  # it reads this module's neighbours: imported when used
     )
@@ -81,8 +94,7 @@ def claim_gate():
     return or_(
         ~agent_placement.pooled_run(),
         r.c.kind.in_((*runs.CURATOR_KINDS, "browser", "command")),
-        took,
-        usable_member(),
+        and_(~picked_cooling(), or_(took, usable_member())),
     )
 
 

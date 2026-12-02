@@ -387,8 +387,9 @@ else for the policy's `cooldown_seconds`. When the run may fail over (failover o
 fewer than `max_failovers` moves, another account ready by the rules above), the hub moves its `run_accounts` row to
 the next account, counts one more failover, revokes the old lease and answers `failover`; the worker asks for the
 run's leases again, swaps the value in the agent's environment and in the run's socket, stops the agent and goes on in
-the same session with the new account. Else it answers `stop` with the reason and the earliest time an account is
-ready again, and the worker ends the run `failed` with cause `rate_limit` and that time in its error. A `system`
+the same session with the new account. Else a plan or chat run waits for an account (see "Waiting for an account"
+below); any other run gets `stop` with the reason and the earliest time an account is ready again, and the worker ends
+the run `failed` with cause `rate_limit` and that time in its error. A `system`
 event of the run records each switch or stop, and the audit row `account.failover` each switch
 (`... run:<id> env=<variable> from=secret:<id> to=secret:<id>`): both name the accounts by secret id, never by name
 or value. A worker of an older release never calls the route, and its runs fail as before. An interactive pane only
@@ -476,6 +477,56 @@ budget, is the account's `seven_day` window, reset when the week ends (`server/a
 `seven_day` window the account reported, shows on `/v1/accounts`, `hub account list|show` and the account pools, and
 quota-pacing weighs it. A budget spent marks the usage `rejected` until the week ends. The cost is an estimate from the
 runs' usage.
+
+### Waiting for an account
+
+A plan or chat run whose account hits its usage limit when no other account is ready does not fail: it waits for one,
+holding no worker, and goes on in the same session. The hub answers the worker's `rejected` report with `wait` instead
+of `stop` when all of these hold:
+
+- the run is a plan or chat run, whose agent can wait (`evo-agents worker wait`);
+- the worker's daemon names `limit_waits` in its heartbeat's features (a daemon of an older release gets `stop`, as
+  before);
+- the run wakes within 7 days (`runs.MAX_WAIT_DAYS`);
+- the run has room for one more open decision (and, for a chat run, its thread and its person for one more wait).
+
+The hub then opens a wait decision for the run, as the agent's own `evo-agents worker wait` would, and puts its id in
+`decision_id` of the answer and its wake time in `ready_at`. The wake time is:
+
+- when no other account was ready: the earliest time any account of the run's variable is ready again, that is the
+  limited account's reset (the time the runtime gave, else the policy's `cooldown_seconds` from now) or the end of
+  another account's cooldown, whichever comes first;
+- when the run could not move for another reason (its account was picked by hand, or it reached `max_failovers`): the
+  limited account's own reset.
+
+The worker notes the decision, the agent's turn ends there, and the run moves to `waiting`. A wait that wakes more
+than ten minutes out parks the run at once, so it holds no slot. When the wait wakes, the reaper resumes the run in the
+same session. The new run does not keep a cooling account it inherited from the run it resumes (unless that account was
+picked by hand): it takes an account that is ready, by the usual rules. The agent's first message says that its turn
+stopped on the account's usage limit and that it should go on where it stopped. The run's `system` event records the
+wait with `account_event` `wait`, the decision and the wake time. Go on now on the decision wakes the run sooner, and
+Stop waiting ends the wait.
+
+A run of another kind still fails with cause `rate_limit`. So does a plan or chat run whose wake would come after the
+7 days, or that the hub cannot open one more wait for.
+
+Queued runs of the same account wait in the queue rather than start and stop:
+
+- A run of an agent in pool mode is not claimed while its account pool has no account the run can use, as before.
+- It is not claimed either while an account picked for it by hand is paused or cooling. It waits at the
+  `pool_accounts` condition of the queue, whose reason says so, and is claimed once the account is ready.
+
+The adapters of codex and opencode report a usage limit the same way Claude Code does:
+
+- codex: a turn that failed with `codexErrorInfo` `usageLimitExceeded`, or with a message such as "You've hit your
+  usage limit ... try again in 2 days 4 hours". The reset is the one the message names, else the reset of the fullest
+  window of the last `account/rateLimits/updated`.
+- opencode: an `APIError` whose message or body reads as a usage limit, or whose code is `usage_limit_reached`. The
+  reset comes from the body's `resets_at` or `resets_in_seconds`, else Anthropic's `anthropic-ratelimit-unified-reset`
+  header, else `retry-after`.
+
+Each is reported on the run's lease of the variable its runtime signs in with: `OPENAI_API_KEY` for codex,
+`ANTHROPIC_API_KEY` or `OPENAI_API_KEY` for opencode.
 
 ### Adding and renewing a Claude account
 

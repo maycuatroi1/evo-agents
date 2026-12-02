@@ -289,8 +289,8 @@ def _agent_pool_reason(row, run, profile, home) -> tuple[str, bool]:
 def _pool_accounts_reason(row, run, profile, home) -> tuple[str, bool]:
     handle = getattr(profile, "handle", None)
     return (
-        f"the account pool of @{handle or 'the agent'} has no account the run can use now: add one, or wait "
-        "for one to cool down",
+        f"the account pool of @{handle or 'the agent'} has no account the run can use now, or the account picked "
+        "for it by hand is paused or cools down: add one, or wait for one to cool down",
         False,
     )
 
