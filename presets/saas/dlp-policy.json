@@ -1,0 +1,6 @@
+{
+  "$comment": "The DLP policy each organization's hub project starts with (src/lib/platform/approve.ts): PUT /v1/projects/cw-<slug>/dlp-policy. The organization's admin may change it later on the hub.",
+  "mode": "redact",
+  "kinds": ["cif", "national_id", "account_number", "financial_figure", "contract_keyword"],
+  "keywords": []
+}

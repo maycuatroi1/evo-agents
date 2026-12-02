@@ -17,6 +17,7 @@ import { governedCall } from "@/lib/connectors/service";
 import { deskStoreFor } from "@/lib/thread/campaign";
 import { blockedEvents, displayName, recordSafely, sentEvents } from "@/lib/thread/record";
 import { refuseWithout } from "@/lib/access/guard";
+import { aiClosed } from "@/lib/tenant/approval";
 
 const Body = z.object({
   step: z.enum(STEP_KEYS),
@@ -32,6 +33,8 @@ const Body = z.object({
 // findings, never a value. The campaign thread gets the masked text as the person's message and the send's record:
 // who approved it, to which connector, for which agent, which is the provenance of the version it makes (`ref`).
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
+  const closed = await aiClosed();
+  if (closed) return closed;
   const guard = await guardCampaign(req, (await ctx.params).id, "member");
   if (!guard.ok) return guard.response;
   const refused = await refuseWithout(guard.session, "connector", `${guard.campaign.title}: send`);

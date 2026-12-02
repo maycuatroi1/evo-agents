@@ -100,7 +100,8 @@ export async function setOrgSecrets(
 /** An access key MinIO takes (3 to 20 characters) and its secret (40). */
 const newAccessKey = () => `CW${randomSecret(15).replace(/[^A-Za-z0-9]/g, "X").toUpperCase().slice(0, 18)}`;
 
-async function markDone(control: ControlDb, slug: string, step: string): Promise<void> {
+/** Record `step` as done for the organization (once). */
+export async function markDone(control: ControlDb, slug: string, step: string): Promise<void> {
   await control
     .update(orgs)
     .set({ provisioned: sql`array_append(${orgs.provisioned}, ${step})`, updatedAt: sql`now()` })

@@ -7,12 +7,15 @@ import { reapplyCrewModels } from "@/lib/connectors/crew-sync";
 import { hubAs } from "@/lib/connectors/http-api";
 import { connectorById } from "@/lib/connectors/registry";
 import { guardAdmin } from "@/lib/connectors/overview";
+import { aiClosed } from "@/lib/tenant/approval";
 
 const Body = z.object({ space: z.string().min(1).max(80), enabled: z.boolean() });
 
 // Turn a connector on or off for one brand space: a space it is off for can never call it. For a language connector
 // the space's crew profiles are written again at once.
 export async function PUT(req: Request, ctx: { params: Promise<{ id: string }> }) {
+  const closed = await aiClosed();
+  if (closed) return closed;
   const guard = await guardAdmin(req);
   if (!guard.ok) return guard.response;
   const id = (await ctx.params).id;

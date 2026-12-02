@@ -5,6 +5,7 @@ import { spaceBySlug } from "@/lib/create/spaces";
 import { applyRoutingToSpace } from "@/lib/connectors/crew-sync";
 import { failure, hubAs } from "@/lib/connectors/http-api";
 import { guardAdmin } from "@/lib/connectors/overview";
+import { aiClosed } from "@/lib/tenant/approval";
 
 const Body = z.object({ space: z.string().min(1).max(80) });
 
@@ -13,6 +14,8 @@ const Body = z.object({ space: z.string().min(1).max(80) });
 // approved, its cap spent). The hub's runtime runs the first of the list. A role whose every routed model is refused
 // gets an empty allowlist and is named in `blocked`: the answer is not `ok` then.
 export async function POST(req: Request) {
+  const closed = await aiClosed();
+  if (closed) return closed;
   const guard = await guardAdmin(req);
   if (!guard.ok) return guard.response;
   const parsed = Body.safeParse(await req.json().catch(() => null));

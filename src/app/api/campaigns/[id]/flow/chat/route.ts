@@ -9,6 +9,7 @@ import { ensureFlow } from "@/lib/flow/store";
 import { guardCampaign } from "@/lib/guard";
 import { hubAs } from "@/lib/hub-as";
 import { serverPrefs } from "@/lib/i18n/server";
+import { aiClosed } from "@/lib/tenant/approval";
 
 export const dynamic = "force-dynamic";
 
@@ -18,6 +19,8 @@ export const dynamic = "force-dynamic";
 const Body = z.object({ text: z.string().trim().min(1).max(4000) });
 
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
+  const closed = await aiClosed();
+  if (closed) return closed;
   const guard = await guardCampaign(req, (await ctx.params).id, "member");
   if (!guard.ok) return guard.response;
   const parsed = Body.safeParse(await req.json().catch(() => null));

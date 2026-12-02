@@ -8,6 +8,7 @@ import { QUOTES_PER_PATTERN, type Quote } from "@/lib/curator/loop";
 import { historyThreads } from "@/lib/curator/store";
 import { guardSpaceRow } from "@/lib/guard";
 import { hubAs } from "@/lib/hub-as";
+import { aiClosed } from "@/lib/tenant/approval";
 
 type Ctx = { params: Promise<{ slug: string }> };
 
@@ -17,6 +18,8 @@ const Body = z.object({ q: z.string().trim().min(2).max(300) });
  * runs and chats, the hits that point to a thread of the space quoted through the DLP inspection; without one, the
  * count of the latest cycle's notes that hold the words, their text withheld. */
 export async function POST(req: Request, ctx: Ctx) {
+  const closed = await aiClosed();
+  if (closed) return closed;
   const guard = await guardSpaceRow(req, (await ctx.params).slug, "team_lead");
   if (!guard.ok) return guard.response;
   const parsed = Body.safeParse(await req.json().catch(() => null));

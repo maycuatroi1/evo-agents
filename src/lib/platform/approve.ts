@@ -1,0 +1,190 @@
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { orgDb } from "@/db/client";
+import type { ControlDb } from "@/db/control/client";
+import { orgs } from "@/db/control/schema";
+import { members } from "@/db/schema";
+import { HUB_ROLE, maxLevelFor } from "../access/model";
+import type { Actor } from "../access/store";
+import { saveBudget } from "../budgets/store";
+import { runInOrg } from "../tenant/context";
+import { pgDirectory, SECRET } from "../tenant/directory";
+import type { OrgStatus } from "../tenant/host";
+import { openOptional, unwrapDataKey } from "../tenant/keys";
+import { markDone, orgNames, provisionOrg, setOrgSecrets, type ProvisionDeps } from "../tenant/provision";
+import type { DlpPolicy, PlatformHub, Registration } from "./hub-admin";
+
+// The platform's approval of an organization: what it gets on the hub, made with the platform's hub admin token, and
+// its AI turned on. Each step is recorded in the control plane once done (orgs.provisioned, after provisioning's own
+// steps) and each is safe to run again: a rerun after a failure part way finishes the rest and makes nothing twice.
+//
+//   hub-app      the hub app cw-<slug>, its secret sealed under the organization's key
+//   hub-project  the hub project cw-<slug>, from presets/saas/hub-project.json
+//   dlp-policy   its DLP policy, from presets/saas/dlp-policy.json
+//   webhook      a project webhook to <slug>.<root>/api/webhooks/hub, its secret sealed
+//   grants       the platform's own login and each active member, on the project
+//   worker       the project added to the SaaS worker (SAAS_WORKER_ID)
+//   budget       the workspace's monthly Budgets cap, in the organization's database
+
+export const HUB_STEPS = ["hub-app", "hub-project", "dlp-policy", "webhook", "grants", "worker", "budget"] as const;
+export type HubStep = (typeof HUB_STEPS)[number];
+
+/** The monthly cap the console's field starts at, in USD. */
+export const DEFAULT_BUDGET_USD = 50;
+export const WEBHOOK_EVENTS = ["run.state", "task.result", "chat.message", "curator.proposal"];
+
+/** Who the Budgets cap and its audit line are written for. */
+const PLATFORM: Actor = { id: null, login: "platform", name: "Platform", role: "admin", status: "active" };
+
+export class ApprovalError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message);
+    this.name = "ApprovalError";
+  }
+}
+
+export interface ApproveDeps {
+  provision: ProvisionDeps;
+  hub: PlatformHub;
+  /** The SaaS worker the organization's project is added to. */
+  workerId: string;
+  /** The organization's subdomain as the hub reaches it, e.g. https://acme.example.com. */
+  orgUrl(slug: string): string;
+  /** Drop the directory's cached record of the slug once its status changed. */
+  forget?(slug: string): void;
+  /** Where presets/ is (the working directory's, unless given). */
+  presetsDir?: string;
+}
+
+async function template<T>(deps: ApproveDeps, file: string, slug: string): Promise<T> {
+  const raw = await readFile(path.join(deps.presetsDir ?? path.resolve("presets"), "saas", file), "utf8");
+  const parsed = JSON.parse(raw.replaceAll("{slug}", slug)) as T & { $comment?: string };
+  delete parsed.$comment;
+  return parsed;
+}
+
+async function rowOf(control: ControlDb, slug: string) {
+  const [row] = await control.select().from(orgs).where(eq(orgs.slug, slug));
+  if (!row) throw new ApprovalError(404, `${slug}: no such organization`);
+  return row;
+}
+
+/** Approve the organization: run the steps not done yet, then turn it active. The steps this run did. */
+export async function approveOrg(deps: ApproveDeps, slug: string, opts: { budgetUsd?: number } = {}): Promise<{ ran: HubStep[] }> {
+  const { control, master } = deps.provision;
+  const budgetUsd = opts.budgetUsd ?? DEFAULT_BUDGET_USD;
+  if (!Number.isFinite(budgetUsd) || budgetUsd <= 0 || budgetUsd > 1_000_000) throw new ApprovalError(400, "the budget is a number of USD above 0");
+  const first = await rowOf(control, slug);
+  if (first.status === "pending_verification") throw new ApprovalError(409, `${slug}: the sign-up's address is not verified yet`);
+  // A suspended organization's hub app is revoked, and the hub never gives a revoked app's name out again.
+  if (first.status === "suspended") throw new ApprovalError(409, `${slug}: the organization is suspended and its hub app revoked`);
+  await provisionOrg(deps.provision, slug);
+  const names = orgNames(slug);
+  const project = `cw-${slug}`;
+  const reg = await template<Registration>(deps, "hub-project.json", slug);
+  const ran: HubStep[] = [];
+  for (const step of HUB_STEPS) {
+    const row = await rowOf(control, slug);
+    if (row.provisioned.includes(step)) continue;
+    const key = unwrapDataKey(master, row.id, row.dataKey!);
+    switch (step) {
+      case "hub-app": {
+        if (openOptional(key, SECRET.hubAppSecret, row.sealedHubAppSecret)) break;
+        const app = await deps.hub.createApp(names.hubApp);
+        // The hub keeps an app's name for good, revoked or not, and shows its secret once: an app there whose secret
+        // the control plane lacks (a run that died between the two) cannot be taken over, only reported.
+        if (!app) throw new ApprovalError(409, `${slug}: the hub app ${names.hubApp} exists already and its secret is not in the control plane`);
+        await setOrgSecrets(control, master, slug, { hubAppSecret: app.secret });
+        break;
+      }
+      case "hub-project":
+        await deps.hub.registerProject(project, reg);
+        await control.update(orgs).set({ hubProject: project, updatedAt: sql`now()` }).where(eq(orgs.slug, slug));
+        break;
+      case "dlp-policy":
+        await deps.hub.putDlpPolicy(project, await template<DlpPolicy>(deps, "dlp-policy.json", slug));
+        break;
+      case "webhook": {
+        const url = `${deps.orgUrl(slug).replace(/\/+$/, "")}/api/webhooks/hub`;
+        const had = (await deps.hub.listWebhooks(project)).find((w) => w.url === url);
+        if (had && openOptional(key, SECRET.webhookSecret, row.sealedWebhookSecret)) break;
+        const secret = had ? await deps.hub.rotateWebhookSecret(project, had.id) : (await deps.hub.createWebhook(project, { url, events: WEBHOOK_EVENTS, active: true })).secret;
+        await setOrgSecrets(control, master, slug, { webhookSecret: secret });
+        break;
+      }
+      case "grants": {
+        const top = maxLevelFor("admin", reg.levels);
+        const me = await deps.hub.whoami();
+        await deps.hub.putGrant(project, me.login, "admin", top);
+        const org = (await pgDirectory(control, master).bySlug(slug))!;
+        const people = await runInOrg(org, () =>
+          orgDb(org).select({ login: members.hubLogin, role: members.workspaceRole }).from(members).where(eq(members.status, "active")),
+        );
+        for (const m of people) await deps.hub.putGrant(project, m.login, HUB_ROLE[m.role], maxLevelFor(m.role, reg.levels));
+        break;
+      }
+      case "worker": {
+        const projects = await deps.hub.workerProjects(deps.workerId);
+        if (!projects.includes(project)) await deps.hub.setWorkerProjects(deps.workerId, [...projects, project]);
+        break;
+      }
+      case "budget": {
+        const org = (await pgDirectory(control, master).bySlug(slug))!;
+        await runInOrg(org, () =>
+          saveBudget(orgDb(org), PLATFORM, { level: "workspace", subject: "", period: "month", limitUsd: budgetUsd, thresholds: [50, 80, 100], atLimit: "block" }),
+        );
+        break;
+      }
+    }
+    await markDone(control, slug, step);
+    ran.push(step);
+  }
+  await control
+    .update(orgs)
+    .set({ status: "active", approvedAt: sql`now()`, suspendedAt: null, updatedAt: sql`now()` })
+    .where(and(eq(orgs.slug, slug), inArray(orgs.status, ["pending_approval", "active"] as OrgStatus[])));
+  deps.forget?.(slug);
+  return { ran };
+}
+
+/** Suspend the organization: its subdomain stops serving (sign-in included) and its hub app is revoked, which ends its
+ * people's hub sessions. Running it again revokes nothing twice. */
+export async function suspendOrg(deps: Pick<ApproveDeps, "hub" | "forget"> & { control: ControlDb }, slug: string): Promise<void> {
+  const { control } = deps;
+  const row = await rowOf(control, slug);
+  await control.update(orgs).set({ status: "suspended", suspendedAt: sql`now()`, updatedAt: sql`now()` }).where(eq(orgs.id, row.id));
+  deps.forget?.(slug);
+  await deps.hub.revokeApp(row.hubApp);
+}
+
+export interface OrgListing {
+  slug: string;
+  name: string;
+  status: OrgStatus;
+  hubProject: string | null;
+  provisioned: string[];
+  createdAt: Date;
+  approvedAt: Date | null;
+  suspendedAt: Date | null;
+}
+
+/** Every organization, newest first, for the console: names and status, no secret. */
+export async function listOrgs(control: ControlDb): Promise<OrgListing[]> {
+  return control
+    .select({
+      slug: orgs.slug,
+      name: orgs.name,
+      status: orgs.status,
+      hubProject: orgs.hubProject,
+      provisioned: orgs.provisioned,
+      createdAt: orgs.createdAt,
+      approvedAt: orgs.approvedAt,
+      suspendedAt: orgs.suspendedAt,
+    })
+    .from(orgs)
+    .orderBy(desc(orgs.createdAt));
+}

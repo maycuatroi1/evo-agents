@@ -5,7 +5,9 @@ import { checkProxy, checkTenant } from "@/lib/bff";
 import { config } from "@/lib/config";
 import { hubFetch } from "@/lib/hub";
 import { currentSession } from "@/lib/session";
+import { aiOpen, pendingApproval } from "@/lib/tenant/approval";
 import { currentOrg } from "@/lib/tenant/request";
+import { SAFE_METHODS } from "@/lib/same-origin";
 
 type Ctx = { params: Promise<{ path: string[] }> };
 
@@ -23,8 +25,11 @@ async function proxy(req: Request, ctx: Ctx) {
   } catch {
     parsed = null;
   }
+  const org = await currentOrg();
+  // Until the platform approves the organization, the hub is read through the BFF and never written to.
+  if (!SAFE_METHODS.has(req.method) && !aiOpen(org)) return pendingApproval();
   // The hub knows no organizations: the BFF keeps the call to this organization's projects and members.
-  const outside = await checkTenant(req.method, verdict.path, parsed, await orgTenancy(db(), await currentOrg()));
+  const outside = await checkTenant(req.method, verdict.path, parsed, await orgTenancy(db(), org));
   if (outside && !outside.ok) return NextResponse.json({ error: outside.error }, { status: outside.status });
   const res = await hubFetch(config().hubUrl, session.token, verdict.path, {
     method: req.method,

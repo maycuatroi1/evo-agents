@@ -7,6 +7,7 @@ import { reapplyCrewModels } from "@/lib/connectors/crew-sync";
 import { hubAs } from "@/lib/connectors/http-api";
 import { connectorById, REGIONS } from "@/lib/connectors/registry";
 import { guardAdmin } from "@/lib/connectors/overview";
+import { aiClosed } from "@/lib/tenant/approval";
 
 const Text = z.string().trim().max(400).nullable();
 const Body = z.object({
@@ -28,6 +29,8 @@ const COLUMN = { it: "itApproval", legal: "legalApproval", region: "regionApprov
 // and region approvals, each with who gave it and when. A language connector's change is written into every brand
 // space's crew profiles at once: a revoked model leaves their allowlists now, not at the next Apply.
 export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }> }) {
+  const closed = await aiClosed();
+  if (closed) return closed;
   const guard = await guardAdmin(req);
   if (!guard.ok) return guard.response;
   const id = (await ctx.params).id;

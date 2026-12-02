@@ -11,6 +11,7 @@ import { DATA_LEVELS, highestLevel, SPACE_LEVEL, slotById } from "@/lib/connecto
 import { governedCall } from "@/lib/connectors/service";
 import { refuseWithout } from "@/lib/access/guard";
 import { CHANNELS } from "@/lib/assets/rights";
+import { aiClosed } from "@/lib/tenant/approval";
 
 const Body = z.object({
   slot: z.string().min(1).max(60),
@@ -30,6 +31,8 @@ const Body = z.object({
 // An agent's media call through its route: DLP inspection, the gate, the primary or its fallback, the result as an
 // asset of the space. A long job answers 202 with its id; its progress goes to the campaign thread.
 export async function POST(req: Request, ctx: { params: Promise<{ slug: string }> }) {
+  const closed = await aiClosed();
+  if (closed) return closed;
   const guard = await guardSpaceRow(req, (await ctx.params).slug, "member");
   if (!guard.ok) return guard.response;
   const refused = await refuseWithout(guard.session, "connector", `${guard.space.name}: generate`);

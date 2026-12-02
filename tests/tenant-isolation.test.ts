@@ -315,7 +315,12 @@ describe.skipIf(!PG)("organizations on PostgreSQL (TEST_DATABASE_URL)", () => {
       expect(new Set(inOrg.map((r) => r.o))).toEqual(new Set([decodeURIComponent(new URL(org.databaseUrl).username)]));
     }
     const inControl = await admin(async (c) => (await c.query<{ t: string }>("SELECT tablename AS t FROM pg_tables WHERE schemaname = 'public'")).rows, controlUrl());
-    expect(inControl.map((r) => r.t)).toEqual(["orgs"]);
+    // The control plane holds the directory and the platform's own sign-up, console and rate-limit tables, nothing of
+    // an organization's workspace.
+    const controlTables = (Object.values(controlSchema) as unknown[]).filter((t): t is PgTable => t instanceof PgTable).map((t) => getTableConfig(t).name);
+    expect(inControl.map((r) => r.t).sort()).toEqual(["org_signups", "orgs", "platform_admins", "platform_rate_limits", "platform_sessions"]);
+    expect(inControl.map((r) => r.t).sort()).toEqual(controlTables.sort());
+    expect(inControl.filter((r) => tables.includes(r.t))).toEqual([]);
   });
 
   it("keeps an organization's secrets sealed under its own key in the control plane", async () => {

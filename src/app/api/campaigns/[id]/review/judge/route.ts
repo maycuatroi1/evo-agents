@@ -10,12 +10,15 @@ import { hubAs } from "@/lib/hub-as";
 import { isGateKey, isJudgement, type GateKey } from "@/lib/review/gates";
 import { askJudgements } from "@/lib/review/judge";
 import { deliverableText, headsOf, reviewConfigOf } from "@/lib/review/store";
+import { aiClosed } from "@/lib/tenant/approval";
 
 const Body = z.object({ gates: z.array(z.string()).max(20).optional() }).nullable();
 
 // Ask the review agent to score the judgement gates on the live versions, in one task run of the space's hub project.
 // The scores wait for a person to confirm or overrule them (/review/judge/confirm). A signer's: the team lead and up.
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
+  const closed = await aiClosed();
+  if (closed) return closed;
   const guard = await guardCampaign(req, (await ctx.params).id, "team_lead");
   if (!guard.ok) return guard.response;
   const parsed = Body.safeParse(await req.json().catch(() => null));

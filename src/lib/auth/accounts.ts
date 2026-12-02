@@ -35,21 +35,22 @@ export async function newHubLogin(db: Db, handle: string, app: string): Promise<
 }
 
 /** A member with an email and password account: the path invitations and the organization's first admin take. The
- * address is verified by the mail Better Auth sends unless the caller already verified it. */
+ * address is verified by the mail Better Auth sends unless the caller already verified it. A sign-up gives the hash
+ * of the password it kept (better-auth/crypto's, the one Better Auth checks) in place of the password. */
 export async function createPasswordMember(
   db: Db,
   org: Pick<Org, "hubApp">,
   auth: Auth,
-  input: { email: string; name: string; password: string; role: Role; emailVerified?: boolean },
+  input: { email: string; name: string; role: Role; emailVerified?: boolean } & ({ password: string } | { passwordHash: string }),
 ): Promise<{ userId: string; memberId: string; login: string }> {
   const email = normalEmail(input.email);
   if (!validEmail(email)) throw new AccessError(400, "this is not an email address");
-  if (input.password.length < MIN_PASSWORD) throw new AccessError(400, `the password needs ${MIN_PASSWORD} characters or more`);
+  if ("password" in input && input.password.length < MIN_PASSWORD) throw new AccessError(400, `the password needs ${MIN_PASSWORD} characters or more`);
   const ctx = await auth.$context;
   if (await ctx.internalAdapter.findUserByEmail(email)) throw new AccessError(409, "this email already has an account");
   const name = input.name.trim().slice(0, 80) || email;
   const user = await ctx.internalAdapter.createUser({ email, name, emailVerified: input.emailVerified ?? false }, { method: "admin" });
-  await ctx.internalAdapter.linkAccount({ userId: user.id, providerId: "credential", accountId: user.id, password: await ctx.password.hash(input.password) });
+  await ctx.internalAdapter.linkAccount({ userId: user.id, providerId: "credential", accountId: user.id, password: "password" in input ? await ctx.password.hash(input.password) : input.passwordHash });
   const [held] = await db.select().from(members).where(and(sql`lower(${members.email}) = ${email}`, isNull(members.authUserId)));
   if (held) {
     await db.update(members).set({ authUserId: user.id, status: held.status === "invited" ? "active" : held.status }).where(eq(members.id, held.id));
