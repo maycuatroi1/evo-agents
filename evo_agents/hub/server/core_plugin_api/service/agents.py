@@ -7,12 +7,12 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub import task_runs
 from evo_agents.hub.plugin_calls import enabled_in
-from evo_agents.hub.server import task_dispatch
 from evo_agents.hub.server.agents.service import agent_types
 from evo_agents.hub.server.chats.service.runs import hub_reply
 from evo_agents.hub.server.core_plugin_api.models.types import AgentTypeRef, ChatRunRef, Plugin, TaskHanded
 from evo_agents.hub.server.core_plugin_api.service.handles import own_plugin
 from evo_agents.hub.server.core_plugin_api.service.reads import enabled_project
+from evo_agents.hub.server.runs.service import task_dispatch
 
 MAX_REPLY_CHARS = 16_000
 MAX_TASK_MINUTES = task_runs.MAX_MINUTES  # (1.4) the most agent time a task handed to an agent type asks for

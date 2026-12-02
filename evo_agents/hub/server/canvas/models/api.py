@@ -25,7 +25,7 @@ from evo_agents.hub.server.canvas.models.content import (
 from evo_agents.hub.server.canvas.models.judged import JudgingRow
 from evo_agents.hub.server.canvas.models.rows import CanvasRow, ClaimRow, EvidenceRow, ProposalRow, Provenance, RevRow
 from evo_agents.hub.server.canvas.models.writing import ADDED_KINDS, MAX_CHANGES, MAX_FOCUS_CHARS, MAX_OPEN, Report
-from evo_agents.hub.server.projects import LabelIn
+from evo_agents.hub.server.project_registry.models.projects import LabelIn
 from evo_agents.hub.tables_canvas import (
     ACTORS,
     CELLS,

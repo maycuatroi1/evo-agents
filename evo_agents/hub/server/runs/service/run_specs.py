@@ -228,7 +228,7 @@ async def _own_prompt(conn: AsyncConnection, view: Run, features: tuple[str, ...
         repos = [repo.model_dump() for repo in view.repos or []]
         return await chat_prompt(conn, view.id, view.branch, repos, features, ships=ships)
     if view.kind == "task":
-        from evo_agents.hub.server.task_dispatch import task_prompt
+        from evo_agents.hub.server.runs.service.task_dispatch import task_prompt
 
         return await task_prompt(conn, view)
     if view.kind == "question":

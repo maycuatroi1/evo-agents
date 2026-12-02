@@ -31,7 +31,8 @@ from evo_agents.hub.server.curator.repository import status as store
 from evo_agents.hub.server.curator.service.charter import charter_view, read_access, reader
 from evo_agents.hub.server.night_cost import NightFigures, night_figures
 from evo_agents.hub.server.plans import service as plan_service
-from evo_agents.hub.server.projects import ProjectAccess, project_access
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.security import Principal, holds
 from evo_agents.hub.server.shift_hours import cancel_queued
 

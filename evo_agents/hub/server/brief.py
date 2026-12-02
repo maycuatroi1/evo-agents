@@ -64,7 +64,7 @@ from evo_agents.hub.server.night_duty import on_duty
 from evo_agents.hub.server.notifications.service.notifier import NOTIFIER
 from evo_agents.hub.server.plans import service as plan_service
 from evo_agents.hub.server.probes.service import report as probe_report
-from evo_agents.hub.server.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 
 log = logging.getLogger(__name__)
 

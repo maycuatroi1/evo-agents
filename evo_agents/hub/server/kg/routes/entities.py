@@ -22,7 +22,7 @@ from pydantic import BaseModel, Field
 from evo_agents.hub.blobs import BlobStoreUnavailable
 from evo_agents.hub.kg.build import entity_relay as relay
 from evo_agents.hub.server.base.models import ProjectName
-from evo_agents.hub.server.blobs import blob_store, fetch_bytes
+from evo_agents.hub.server.blob_store.service.store import blob_store, fetch_bytes
 from evo_agents.hub.server.errors import ErrorBody
 from evo_agents.hub.server.kg.routes.push import REFUSALS
 from evo_agents.hub.server.kg.service.entities import keep_answers, latest_requests

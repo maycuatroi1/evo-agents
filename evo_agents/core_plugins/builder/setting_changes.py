@@ -36,7 +36,7 @@ from evo_agents.hub.server.plugins.repository.configs import current
 from evo_agents.hub.server.plugins.service.configs import place_of, rollback_layer, write_layer
 from evo_agents.hub.server.plugins.service.grants import installed_row
 from evo_agents.hub.server.profile_store import Profile, by_handle, version_rules
-from evo_agents.hub.server.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.plugins import config as plugin_config
 
 AGENT_FIELDS = ("name", "description", "instructions", "packs")

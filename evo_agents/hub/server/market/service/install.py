@@ -37,7 +37,7 @@ from evo_agents.hub.self_managed import ProjectScope
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.base.errors import Conflict, Unprocessable
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
-from evo_agents.hub.server.blobs import blob_store, put_bytes
+from evo_agents.hub.server.blob_store.service.store import blob_store, put_bytes
 from evo_agents.hub.server.market.models.install import (
     BUNDLE_ASSET,
     NOTHING_INSTALLED,
@@ -64,7 +64,7 @@ from evo_agents.hub.server.plugins.service.store import (
     trusted_publishers,
 )
 from evo_agents.hub.server.plugins.service.store import plugin as stored_plugin
-from evo_agents.hub.server.projects import project_access
+from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.security import Principal
 from evo_agents.plugins.bundle import BundleError, read_bundle
 from evo_agents.plugins.compat import plugin_version_key

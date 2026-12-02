@@ -22,7 +22,8 @@ from evo_agents.hub.server.agents.repository import tasking as agent_tasking
 from evo_agents.hub.server.base.errors import Forbidden, NotFound
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.chats.service.access import chat_access
-from evo_agents.hub.server.projects import ProjectAccess, project_access
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.security import Principal, still_live
 from evo_agents.hub.server.systems.models import traces as models
 from evo_agents.hub.server.systems.models.traces import (

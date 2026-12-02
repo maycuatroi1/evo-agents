@@ -21,7 +21,8 @@ from evo_agents.hub.server.infra_breaker import infra_of
 from evo_agents.hub.server.night_cost import next_run_budget, night_figures
 from evo_agents.hub.server.night_duty import Duty, idle_nodes, on_duty
 from evo_agents.hub.server.plans import service as plan_service
-from evo_agents.hub.server.projects import ProjectAccess, project_access
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.run_state import notify_queued, write_event
 from evo_agents.hub.server.runs.service.dispatch import insert_run, plan_run_repos
 from evo_agents.hub.server.runs.service.views import lock_plan, plan_activity

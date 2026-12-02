@@ -37,9 +37,9 @@ from datetime import date
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from evo_agents.hub import curator, probes, runs
-from evo_agents.hub.server import ledger as ledger_lines
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.curator.repository.charter import charter_row
+from evo_agents.hub.server.curator.service import ledger as ledger_lines
 from evo_agents.hub.server.curator.service.shift import owner_access
 from evo_agents.hub.server.forge.service.protection import need_reader
 from evo_agents.hub.server.memories.service.audience import Reader, label_reaches
@@ -68,7 +68,8 @@ from evo_agents.hub.server.probes.models.report import (
 )
 from evo_agents.hub.server.probes.repository import report as repository
 from evo_agents.hub.server.probes.service.runs import probe_models
-from evo_agents.hub.server.projects import ProjectAccess, project_access
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.security import MACHINE, Principal
 
 log = logging.getLogger(__name__)

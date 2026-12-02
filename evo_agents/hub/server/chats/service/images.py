@@ -33,7 +33,7 @@ from evo_agents.hub.server import audit
 from evo_agents.hub.server.agents.models.profiles import AVATAR_MAX_BYTES, AVATAR_TYPES, AvatarUpload
 from evo_agents.hub.server.agents.service.profiles import media_type
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
-from evo_agents.hub.server.blobs import fetch_bytes, put_bytes
+from evo_agents.hub.server.blob_store.service.store import fetch_bytes, put_bytes
 from evo_agents.hub.server.chats.models.access import ChatAccess
 from evo_agents.hub.server.chats.models.images import IMAGE_KIND, UNAVAILABLE
 from evo_agents.hub.server.chats.models.views import Chat

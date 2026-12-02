@@ -34,7 +34,8 @@ from evo_agents.hub.server.kg.models.web import GraphRef
 from evo_agents.hub.server.kg.repository import review as repository
 from evo_agents.hub.server.kg.service.web import no_graph, read_asked, require_reader
 from evo_agents.hub.server.kg_decisions.models import Fix, KgDecision
-from evo_agents.hub.server.projects import ProjectAccess, project_access
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.security import holds
 from evo_agents.kg.review import RULES
 

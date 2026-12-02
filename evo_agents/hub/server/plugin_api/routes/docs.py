@@ -25,7 +25,7 @@ from evo_agents.hub.server.docs.models import IMAGE_BODY, DocsError, DocsSave, D
 from evo_agents.hub.server.errors import ErrorBody, error_response
 from evo_agents.hub.server.plugin_api.models.docs import RACE
 from evo_agents.hub.server.plugin_api.service import docs
-from evo_agents.hub.server.task_dispatch import plugin_of_request
+from evo_agents.hub.server.runs.service.task_dispatch import plugin_of_request
 from evo_agents.hub.tables_docs import SLUG
 
 Slug = Annotated[str, Path(pattern=SLUG, description="the document's slug, which starts with the plugin's id and -")]

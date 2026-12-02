@@ -24,7 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from evo_agents.hub import facets, runtime_metrics, tables
 from evo_agents.hub.runtime_metrics import Item
 from evo_agents.hub.server.facet_figures import Session
-from evo_agents.hub.server.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 
 RUN_PARTS = ("context", "compactions", "compaction", "tools", "hooks")  # of a run's facet
 MAX_PR_CHARS = 500

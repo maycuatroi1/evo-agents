@@ -27,7 +27,8 @@ from evo_agents.hub.server.canvas.repository import people
 from evo_agents.hub.server.canvas.service import reads, writes
 from evo_agents.hub.server.chats.service.runs import chat_run
 from evo_agents.hub.server.collect import looks_through
-from evo_agents.hub.server.projects import ProjectAccess, project_access
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.security import Principal, member_principal
 
 PLUGIN = "canvas"

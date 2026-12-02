@@ -98,7 +98,7 @@ async def host_bundle(request: Request, name: str, _: HostCaller):
 
 
 def _blobs(request: Request):
-    from evo_agents.hub.server.blobs import blob_store
+    from evo_agents.hub.server.blob_store.service.store import blob_store
 
     return blob_store(request)
 

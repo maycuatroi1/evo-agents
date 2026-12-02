@@ -27,7 +27,7 @@ from evo_agents.hub.server.agent_accounts.service.shapes import AgentAccount, Li
 from evo_agents.hub.server.base.errors import Forbidden, NotFound
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.credentials.repository.secrets import bound_names
-from evo_agents.hub.server.projects import project_access
+from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.security import Principal
 
 

@@ -386,7 +386,7 @@ async def _split(
     (None, why there is none)."""
     # Imported here: task_dispatch's own imports go round a cycle (agent_packs, runs, claims) when it is the first
     # module of the server a process loads, which a job that imports this module first would make it.
-    from evo_agents.hub.server.task_dispatch import hand_own_task
+    from evo_agents.hub.server.runs.service.task_dispatch import hand_own_task
 
     frames = await _frames_to_split(conn, work, only)
     if not frames:

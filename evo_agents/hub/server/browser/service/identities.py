@@ -22,7 +22,8 @@ from evo_agents.hub.server.browser.repository import identities as repository
 from evo_agents.hub.server.browser.repository.profiles import locked
 from evo_agents.hub.server.browser.service.profiles import retire_profiles
 from evo_agents.hub.server.browser.service.shapes import BrowserIdentityCreate
-from evo_agents.hub.server.projects import ProjectAccess, project_access
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.security import Principal, holds
 
 log = logging.getLogger(__name__)

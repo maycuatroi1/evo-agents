@@ -6,7 +6,6 @@ from __future__ import annotations
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub import access
-from evo_agents.hub.server import projects
 from evo_agents.hub.server.chats.service.runs import chat_run
 from evo_agents.hub.server.core_plugin_api.models.types import ChatRunRef, Plugin, ProjectRef, Refused, Session
 from evo_agents.hub.server.core_plugin_api.repository.access import user_login
@@ -17,6 +16,7 @@ from evo_agents.hub.server.core_plugin_api.service.handles import (
     refusing,
     session_principal,
 )
+from evo_agents.hub.server.project_registry.service import access as projects
 from evo_agents.hub.server.security import MACHINE, Principal, holds
 
 ROLES: tuple[str, ...] = access.ROLES  # each role may do what the ones before it may

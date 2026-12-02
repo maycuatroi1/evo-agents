@@ -13,7 +13,7 @@ import re
 from dataclasses import dataclass, field
 from datetime import date
 
-from evo_agents.hub.server.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.tasks import FINISHED
 from evo_agents.hub.tables_tasks import PEOPLE_ROLES
 

@@ -11,8 +11,9 @@ the default label L for its memories, plans and uploads, and a minimal knowledge
 sinks with no source of its own, so the build the upload's extraction queues runs, and its first success queues a
 kg_init run (``first_build``) as for any project with a config. L is DEFAULT_LEVEL without ``--label``.
 
-Creating it takes what registering a project takes (``evo_agents.hub.server.projects.create_project``): a hub admin,
-or a member who spends an unused right to register one. The creator becomes its admin at the top level. A name the hub
+Creating it takes what registering a project takes
+(``evo_agents.hub.server.project_registry.service.projects.create_project``): a hub admin, or a member who spends an
+unused right to register one. The creator becomes its admin at the top level. A name the hub
 holds already is refused with 409 and nothing is changed: the upload goes into an existing project with ``--project``.
 If anything later in the call fails, the transaction undoes the project and the right stays unused.
 """
@@ -26,10 +27,11 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from evo_agents.hub import tables
 from evo_agents.hub.access import HUB_KIND, ProjectRules, Refused
 from evo_agents.hub.kg.protocol import config_digest
-from evo_agents.hub.server import audit, invites
-from evo_agents.hub.server.admin import upsert_grant
+from evo_agents.hub.server import audit
+from evo_agents.hub.server.hub_admin.repository.admin import upsert_grant
+from evo_agents.hub.server.identity.service import invites
 from evo_agents.hub.server.profile_store import ensure_default
-from evo_agents.hub.server.projects import create_project
+from evo_agents.hub.server.project_registry.service.projects import create_project
 from evo_agents.hub.server.security import Principal
 from evo_agents.schema.policy import DEFAULT_LEVELS, DEFAULT_LOCATIONS
 

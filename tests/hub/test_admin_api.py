@@ -33,8 +33,8 @@ from evo_agents.hub.migrations.owned import PLUGIN_OWNED_TABLES
 from evo_agents.hub.openapi import document
 from evo_agents.hub.plugin_schema import installed_tables
 from evo_agents.hub.server import audit
-from evo_agents.hub.server.admin_console import decode_cursor, encode_cursor
 from evo_agents.hub.server.app import create_app
+from evo_agents.hub.server.hub_admin.service.admin_console import decode_cursor, encode_cursor
 from evo_agents.hub.server.security import SESSION_COOKIE
 from evo_agents.hub.worker import queue
 from tests.hub.fake_github import Account

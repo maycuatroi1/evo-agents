@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub.server.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.tasks.models.api import TasksItem, TasksItemDetail, detail_model, item_model
 from evo_agents.hub.server.tasks.models.rows import MemberRow, SprintRow, TaskRow
 from evo_agents.hub.server.tasks.models.values import Filters, Settings, visible

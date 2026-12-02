@@ -14,7 +14,7 @@ from evo_agents.hub import blob_gc, branding
 from evo_agents.hub.blobs import BlobStore, BlobStoreUnavailable
 from evo_agents.hub.server.agents.service.profiles import media_type
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
-from evo_agents.hub.server.blobs import fetch_bytes, put_bytes
+from evo_agents.hub.server.blob_store.service.store import fetch_bytes, put_bytes
 from evo_agents.hub.server.hub_admin.models.branding import (
     CACHED,
     ICO,

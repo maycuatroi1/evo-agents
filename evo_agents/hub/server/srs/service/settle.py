@@ -60,6 +60,7 @@ from evo_agents.hub.server.chats.service.messages import resolve_mentions
 from evo_agents.hub.server.chats.service.notices import notice_added
 from evo_agents.hub.server.chats.service.posting import insert_message
 from evo_agents.hub.server.chats.service.runs import hand_mentions, hub_reply
+from evo_agents.hub.server.identity.service.user_emails import logins_of_emails
 from evo_agents.hub.server.profile_store import Profile, by_id
 from evo_agents.hub.server.security import MACHINE, Principal
 from evo_agents.hub.server.srs.models.doc import SrsError
@@ -67,7 +68,6 @@ from evo_agents.hub.server.srs.repository import revisions, store
 from evo_agents.hub.server.srs.repository import settle as rows
 from evo_agents.hub.server.srs.repository.settle import SettleVersion
 from evo_agents.hub.server.srs.service import findings, notices
-from evo_agents.hub.server.user_emails import logins_of_emails
 from evo_agents.hub.tables_srs import KG_NODE_KINDS
 
 log = logging.getLogger(__name__)

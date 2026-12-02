@@ -46,8 +46,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from collections.abc import AsyncIterable, Iterator
-from contextlib import contextmanager
+from collections.abc import AsyncIterable
 from datetime import UTC, datetime
 from typing import Annotated, Literal
 
@@ -59,13 +58,12 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub import runs
 from evo_agents.hub.blobs import GET_TTL
-from evo_agents.hub.server import tool_stats
 from evo_agents.hub.server.base.models import ProjectName
-from evo_agents.hub.server.blobs import Mismatch, UploadItem, Uploads, blob_store, commit_uploads, issue_uploads
+from evo_agents.hub.server.base.routing import JSON_ERROR, StreamRoute
+from evo_agents.hub.server.blob_store.models.uploads import Mismatch, UploadItem, Uploads
+from evo_agents.hub.server.blob_store.service.store import blob_store, commit_uploads, issue_uploads
 from evo_agents.hub.server.errors import ErrorBody, error_response
-from evo_agents.hub.server.listen import Listener
 from evo_agents.hub.server.plans import models as plan_models
-from evo_agents.hub.server.run_state import EVENTS_CHANNEL
 from evo_agents.hub.server.runs.models import REFUSALS, RunId
 from evo_agents.hub.server.runs.models.run_events import (
     BATCH_TOO_LARGE,
@@ -86,36 +84,19 @@ from evo_agents.hub.server.runs.models.run_events import EventBatch as EventBatc
 from evo_agents.hub.server.runs.models.run_events import EventsAck as EventsAck
 from evo_agents.hub.server.runs.models.run_events import Inbox as Inbox
 from evo_agents.hub.server.runs.models.run_events import InboxAck as InboxAck
-from evo_agents.hub.server.runs.models.run_events import InboxMessage as InboxMessage
 from evo_agents.hub.server.runs.service import run_events as service
+from evo_agents.hub.server.runs.service import tool_stats
 from evo_agents.hub.server.runs.service.run_events import (  # noqa: F401 (attachments, autonomy, outputs, merge, chats, decisions)
     claimed_run,
     write_user_message,
 )
+from evo_agents.hub.server.runs.service.streams import RunStreams
 from evo_agents.hub.server.security import CurrentUser
 
 log = logging.getLogger(__name__)
 
 STREAM_POLL_SECONDS = 5.0  # a stream looks again this often, notification or not
 EVENT_REFUSALS = {code: {"model": ErrorBody} for code in (403, 404, 413, 422)}
-
-
-STREAM_CACHE_CONTROL = "no-cache, no-transform"  # FastAPI's own is no-cache
-
-
-class StreamRoute(APIRoute):
-    """Answers a stream of server-sent events with STREAM_CACHE_CONTROL in place of FastAPI's Cache-Control."""
-
-    def get_route_handler(self):
-        handler = super().get_route_handler()
-
-        async def streamed(request: Request):
-            response = await handler(request)
-            if response.headers.get("content-type", "").startswith("text/event-stream"):
-                response.headers["Cache-Control"] = STREAM_CACHE_CONTROL
-            return response
-
-        return streamed
 
 
 class BatchRoute(APIRoute):
@@ -143,8 +124,6 @@ class BatchRoute(APIRoute):
 
 
 router = APIRouter(prefix="/v1/projects", tags=["runs"], responses={401: {"model": ErrorBody}})
-# The stream answers text/event-stream, and FastAPI would document its errors with that type too: they are JSON.
-JSON_ERROR = {"content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorBody"}}}}
 stream_router = APIRouter(
     prefix="/v1/projects",
     tags=["runs"],
@@ -164,66 +143,6 @@ class RunBlobItem(UploadItem):
 
 class RunUploadRequest(BaseModel):
     items: list[RunBlobItem] = Field(min_length=1, max_length=len(RUN_BLOB_KINDS), description="one blob per kind")
-
-
-# Streams
-
-
-class Wakeup:
-    """What one stream waits on: set by a notification of its run, cleared when the stream looks again."""
-
-    def __init__(self):
-        self._event = asyncio.Event()
-
-    def set(self) -> None:
-        self._event.set()
-
-    async def wait(self, timeout: float) -> None:
-        """Return once set, or after ``timeout`` seconds; cleared either way before the stream reads again, so a
-        notification after this moment wakes the next wait."""
-        try:
-            await asyncio.wait_for(self._event.wait(), timeout)
-        except TimeoutError:
-            pass
-        self._event.clear()
-
-
-class RunStreams:
-    """The streams open in this api process, by run, woken by EVENTS_CHANNEL on the process's one LISTEN; on another
-    ``channel``, the streams of what that channel's notifications name by id (``chats.service.events.ChatStreams``)."""
-
-    def __init__(self, listener: Listener, channel: str = EVENTS_CHANNEL):
-        self._listener = listener
-        self._waiting: dict[int, set[Wakeup]] = {}
-        listener.on(channel, self._notified)
-
-    def start(self) -> None:
-        self._listener.start()
-
-    def _notified(self, payload: str | None) -> None:
-        if payload is None:  # connected again: every stream looks
-            targets = [wakeup for group in self._waiting.values() for wakeup in group]
-        elif payload.isdigit():
-            targets = list(self._waiting.get(int(payload), ()))
-        else:
-            return
-        for wakeup in targets:
-            wakeup.set()
-
-    @contextmanager
-    def subscribe(self, run_id: int) -> Iterator[Wakeup]:
-        wakeup = Wakeup()
-        self._waiting.setdefault(run_id, set()).add(wakeup)
-        try:
-            yield wakeup
-        finally:
-            group = self._waiting.get(run_id, set())
-            group.discard(wakeup)
-            if not group:
-                self._waiting.pop(run_id, None)
-
-    def open_streams(self) -> int:
-        return sum(len(group) for group in self._waiting.values())
 
 
 # The worker's side

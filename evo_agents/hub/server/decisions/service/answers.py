@@ -24,12 +24,12 @@ from evo_agents.hub.server.decisions.service.reads import decision_view, readabl
 from evo_agents.hub.server.notifications.service.deliveries import decision_settled
 from evo_agents.hub.server.notifications.service.member_channels import effective_label
 from evo_agents.hub.server.notifications.service.notifier import NOTIFIER
-from evo_agents.hub.server.projects import ProjectAccess
-from evo_agents.hub.server.run_events import write_user_message
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.run_state import write_event
 from evo_agents.hub.server.runs.service import admin_acts
 from evo_agents.hub.server.runs.service.controls import web_only_steering
 from evo_agents.hub.server.runs.service.dispatch import check_dispatcher
+from evo_agents.hub.server.runs.service.run_events import write_user_message
 from evo_agents.hub.server.security import Principal
 
 log = logging.getLogger("evo_agents.hub.server.decisions")  # the name its log lines have always had

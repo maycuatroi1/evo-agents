@@ -21,7 +21,7 @@ from evo_agents.hub.server.canvas.models.rows import CanvasRow
 from evo_agents.hub.server.canvas.repository import people
 from evo_agents.hub.server.canvas.service import baselines, reads
 from evo_agents.hub.server.notifications.service.notifier import NOTIFIER
-from evo_agents.hub.server.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.security import holds
 
 NOTICE = "canvas_baseline"  # evo_agents.hub.runs.NOTICE_KINDS

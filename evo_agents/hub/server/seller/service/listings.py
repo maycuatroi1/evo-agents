@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.base.errors import Conflict, Forbidden, NotFound, Unprocessable
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
-from evo_agents.hub.server.blobs import blob_store, put_bytes
+from evo_agents.hub.server.blob_store.service.store import blob_store, put_bytes
 from evo_agents.hub.server.security import Principal
 from evo_agents.hub.server.seller.models.seller import (
     NOTHING_UPLOADED,

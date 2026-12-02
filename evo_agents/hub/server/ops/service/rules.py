@@ -119,7 +119,7 @@ async def hand_again(conn: AsyncConnection, failed: Failed, worker_id: int | Non
         if failed.kind == "chat":
             new_id = await chat_again(conn, failed, worker_id)
         else:
-            from evo_agents.hub.server import task_dispatch  # here: first of all, its import is circular
+            from evo_agents.hub.server.runs.service import task_dispatch  # here: first of all, its import is circular
 
             why = f"it failed ({failed.cause}) because of its machine, and a worker is healthy now"
             new_id, refusal = await task_dispatch.hand_again(conn, failed.run_id, why, worker_id)

@@ -16,7 +16,7 @@ from evo_agents.hub.server.kg.models.eval_sets import EvalSetBody, EvalSetPut, E
 from evo_agents.hub.server.kg.repository import eval_sets as repository
 from evo_agents.hub.server.kg.repository import run_access as kg_run_access
 from evo_agents.hub.server.plans import service as plan_service
-from evo_agents.hub.server.projects import project_access
+from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.security import holds
 from evo_agents.kg.evaluate import ALL_TYPES, HOLDOUT, QuestionError, QuestionSet, parse_set, split_of
 

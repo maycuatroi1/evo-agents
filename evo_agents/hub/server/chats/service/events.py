@@ -34,7 +34,7 @@ from evo_agents.hub.server.chats.service.access import chat_access, label_reader
 from evo_agents.hub.server.chats.service.progress import by_message, chat_progress
 from evo_agents.hub.server.chats.service.views import messages_view
 from evo_agents.hub.server.listen import Listener
-from evo_agents.hub.server.run_events import RunStreams
+from evo_agents.hub.server.runs.service.streams import RunStreams
 from evo_agents.hub.server.security import Principal, still_live
 
 

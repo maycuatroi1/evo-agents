@@ -35,7 +35,7 @@ from evo_agents.hub.kg.store import named_graphs as kg_named_graphs
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.agents.models.profiles import AgentCreate
 from evo_agents.hub.server.agents.service.profiles import create_profile
-from evo_agents.hub.server.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.systems.repository import store as system_store
 from evo_agents.hub.server.systems.service import systems as agent_systems
 

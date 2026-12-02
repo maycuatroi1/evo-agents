@@ -28,7 +28,7 @@ from evo_agents.hub.server.history.models import (
     TranscriptLines,
 )
 from evo_agents.hub.server.history.service.readers import RunReader, run_reader, through
-from evo_agents.hub.server.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.runs.service.views import agent_reads_chats
 from evo_agents.hub.server.security import Principal
 

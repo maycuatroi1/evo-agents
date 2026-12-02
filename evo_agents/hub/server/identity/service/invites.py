@@ -13,8 +13,9 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 from evo_agents.hub.access import ROLES
 from evo_agents.hub.config import HubConfig
 from evo_agents.hub.server import audit
-from evo_agents.hub.server.admin import project_ladder, upsert_grant
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
+from evo_agents.hub.server.hub_admin.repository.admin import upsert_grant
+from evo_agents.hub.server.hub_admin.service.admin import project_ladder
 from evo_agents.hub.server.identity.models.invites import (
     ACCEPTED,
     ASK_AGAIN,

@@ -7,9 +7,9 @@ from typing import Any
 
 from fastapi import APIRouter, Request, Response
 
-from evo_agents.hub.server.auth import NO_STORE
 from evo_agents.hub.server.changes.models.views import JudgeKey
 from evo_agents.hub.server.errors import ErrorBody
+from evo_agents.hub.server.identity.models.auth import NO_STORE
 from evo_agents.hub.server.merge.models.judge import MergeJudgeInputs, MergeVerdict, MergeVerdictIn
 from evo_agents.hub.server.merge.service import judge
 from evo_agents.hub.server.runs.models import RunId

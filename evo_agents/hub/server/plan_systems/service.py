@@ -16,7 +16,8 @@ from evo_agents.hub.server.chats.service.direct import direct_chat
 from evo_agents.hub.server.chats.service.messages import deliver_message
 from evo_agents.hub.server.plan_systems.repository import STORE
 from evo_agents.hub.server.plans.service import visible
-from evo_agents.hub.server.projects import ProjectAccess, project_access
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.runs.models import SystemDispatched
 from evo_agents.hub.server.runs.service.audits import audit_run, run_target
 from evo_agents.hub.server.runs.service.dispatch import check_dispatcher, check_seat, no_plan_run, refuse_curator_plan

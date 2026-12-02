@@ -37,7 +37,7 @@ from evo_agents.hub.server.canvas.models.content import (
 )
 from evo_agents.hub.server.canvas.repository import links as link_rows
 from evo_agents.hub.server.canvas.service import reads
-from evo_agents.hub.server.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.tables_srs import code_key
 
 SRS = "srs"  # the plugin whose use cases a claim links

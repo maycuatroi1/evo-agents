@@ -13,9 +13,9 @@ from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.plugin_api.models.srs import FEATURE, PERMISSION, ApprovedUseCases
 from evo_agents.hub.server.plugin_api.repository import srs as queries
 from evo_agents.hub.server.plugin_api.service.access import acting, feature_on, granted
+from evo_agents.hub.server.runs.service.task_dispatch import plugin_of_request
 from evo_agents.hub.server.srs.models.doc import SrsError
 from evo_agents.hub.server.srs.repository import store
-from evo_agents.hub.server.task_dispatch import plugin_of_request
 
 
 async def approved_use_cases(engine: AsyncEngine, request: Request, project: str, slug: str) -> ApprovedUseCases:

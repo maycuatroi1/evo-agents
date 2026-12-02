@@ -16,7 +16,7 @@ from evo_agents.core_plugins.builder.errors import NOTHING, ProposalError
 from evo_agents.hub.server import hub_settings
 from evo_agents.hub.server.plugins.models.configs import Place
 from evo_agents.hub.server.profile_store import Profile
-from evo_agents.hub.server.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.security import Principal
 from evo_agents.hub.tables_settings import PROPOSAL_KINDS
 

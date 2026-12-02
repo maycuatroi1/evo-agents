@@ -33,7 +33,7 @@ from fastapi import APIRouter, Query, Request
 from fastapi import Path as PathParam
 
 from evo_agents.hub.server.base.models import ProjectName
-from evo_agents.hub.server.blobs import blob_store
+from evo_agents.hub.server.blob_store.service.store import blob_store
 from evo_agents.hub.server.errors import ErrorBody
 from evo_agents.hub.server.kg.models.uploads import (
     MAX_LISTED,

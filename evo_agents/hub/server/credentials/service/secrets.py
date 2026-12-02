@@ -87,7 +87,7 @@ from evo_agents.hub.server.credentials.models.secrets import (
     SecretWritten,
 )
 from evo_agents.hub.server.credentials.repository import secrets as repository
-from evo_agents.hub.server.projects import project_access
+from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.security import Principal, holds
 from evo_agents.hub.server.share_views import shares_of
 

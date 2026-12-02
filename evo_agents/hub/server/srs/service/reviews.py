@@ -49,7 +49,7 @@ from dataclasses import dataclass
 
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub.server.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.security import Principal, holds
 from evo_agents.hub.server.srs import ROLES
 from evo_agents.hub.server.srs.models import checks

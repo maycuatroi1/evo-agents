@@ -24,7 +24,8 @@ from evo_agents.hub.server.kg.repository.graph import built_graphs
 from evo_agents.hub.server.kg.service import held_reads
 from evo_agents.hub.server.kg.service.audience import reader_audience
 from evo_agents.hub.server.kg.service.graph import member
-from evo_agents.hub.server.projects import ProjectAccess, project_access
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.security import Principal
 from evo_agents.hub.server.systems.service import traces as system_traces
 from evo_agents.kg.call_timing import phase

@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from evo_agents.core_plugins.builder.records import RecordKind
 from evo_agents.hub import goals
 from evo_agents.hub.server.goals import service as project_goals
-from evo_agents.hub.server.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 
 
 class GoalKind(RecordKind):

@@ -26,7 +26,8 @@ from evo_agents.hub.server.opportunities.models import (  # noqa: F401 (Opportun
     ProjectOpportunityWrite,
 )
 from evo_agents.hub.server.opportunities.repository import STORE
-from evo_agents.hub.server.projects import ProjectAccess, project_access
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.security import Principal
 
 log = logging.getLogger(__name__)

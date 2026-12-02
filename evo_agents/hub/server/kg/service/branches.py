@@ -17,7 +17,7 @@ from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.kg.models.branches import BranchesOut, BranchOut, BranchResult
 from evo_agents.hub.server.kg.service.audience import reader_audience
 from evo_agents.hub.server.kg.service.web import require_reader
-from evo_agents.hub.server.projects import project_access
+from evo_agents.hub.server.project_registry.service.access import project_access
 
 MayChange = Callable[[AsyncConnection, object, object], Awaitable[None]]
 

@@ -34,7 +34,7 @@ from evo_agents.hub.server.memories.service.audience import Reader, label_reache
 from evo_agents.hub.server.plans import service as plan_service
 from evo_agents.hub.server.probes.models.fixes import RESOLVED, WEEK, Assignment
 from evo_agents.hub.server.probes.repository import fixes as repository
-from evo_agents.hub.server.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.security import Principal
 
 

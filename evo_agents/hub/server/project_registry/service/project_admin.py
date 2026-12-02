@@ -9,11 +9,12 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from evo_agents.hub.config import HubConfig
 from evo_agents.hub.self_managed import ProjectScope, SelfManaged, normalized, own_signer, state_of
-from evo_agents.hub.server import admin as grants
-from evo_agents.hub.server import audit, invites
-from evo_agents.hub.server.admin import Grant, GrantRequest
+from evo_agents.hub.server import audit
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
-from evo_agents.hub.server.invites import InviteCreated, InviteRequest
+from evo_agents.hub.server.hub_admin.models.admin import Grant, GrantRequest
+from evo_agents.hub.server.hub_admin.service import admin as grants
+from evo_agents.hub.server.identity.models.invites import InviteCreated, InviteRequest
+from evo_agents.hub.server.identity.service import invites
 from evo_agents.hub.server.market.models.install import NOTHING_INSTALLED, GitHubInstallIn
 from evo_agents.hub.server.plugins.models.store import Plugin
 from evo_agents.hub.server.plugins.repository.store import find, version_rows

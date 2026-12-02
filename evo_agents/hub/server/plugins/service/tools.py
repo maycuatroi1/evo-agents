@@ -38,7 +38,7 @@ from evo_agents.hub.profiles import MCP_PREFIX
 from evo_agents.hub.server.plugins.models.delegation import PERMISSION
 from evo_agents.hub.server.plugins.models.tools import OBJECT, SHOWN_PROBLEMS, TOOL_TIMEOUT
 from evo_agents.hub.server.plugins.service.delegation import mint
-from evo_agents.hub.server.projects import project_access
+from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.runs.service.profiles import run_profile
 from evo_agents.hub.server.security import Principal
 from evo_agents.schema import errors, validate

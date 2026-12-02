@@ -19,7 +19,7 @@ from evo_agents.hub.blobs import BlobStore
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.base.errors import Conflict, Forbidden, NotFound, Unprocessable
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
-from evo_agents.hub.server.blobs import blob_store
+from evo_agents.hub.server.blob_store.service.store import blob_store
 from evo_agents.hub.server.browser.models.leases import (
     NO_KEY,
     TOO_LARGE,

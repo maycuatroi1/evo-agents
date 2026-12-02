@@ -9,7 +9,8 @@ import pytest
 pytest.importorskip("fastapi")
 pytest.importorskip("sqlalchemy", reason="needs the hub-server extra, evo-ak[hub-server]")
 
-from evo_agents.hub.server.tool_stats import ToolFigures, summarize, tool_name
+from evo_agents.hub.server.runs.models.tool_stats import ToolFigures
+from evo_agents.hub.server.runs.service.tool_stats import summarize, tool_name
 
 START = datetime(2026, 10, 8, 1, 0, tzinfo=UTC)
 

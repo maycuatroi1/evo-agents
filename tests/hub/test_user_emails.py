@@ -133,7 +133,7 @@ if pg.DSN:
 
     from evo_agents.hub import tables
     from evo_agents.hub.server.app import create_app
-    from evo_agents.hub.server.user_emails import logins_of_emails
+    from evo_agents.hub.server.identity.service.user_emails import logins_of_emails
     from tests.hub.test_run_stream import serving
 
 MEMBERS = {"octo": ("octo", 101), "other": ("lumen-dev", 102), "admin": (live.ADMIN, 7)}

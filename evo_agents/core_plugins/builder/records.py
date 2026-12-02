@@ -29,7 +29,7 @@ from evo_agents.core_plugins.builder.kinds import (
     refuse,
     said_by_pydantic,
 )
-from evo_agents.hub.server.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 
 
 class RecordKind(ProposalKind):

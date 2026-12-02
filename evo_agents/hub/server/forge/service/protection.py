@@ -42,7 +42,8 @@ from evo_agents.hub.server.forge.models.protection import (
 )
 from evo_agents.hub.server.forge.repository import protection as store
 from evo_agents.hub.server.merge.service.pulls import check_ruleset
-from evo_agents.hub.server.projects import ProjectAccess, project_access
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.security import Principal, holds
 
 log = logging.getLogger(__name__)

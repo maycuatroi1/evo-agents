@@ -16,11 +16,8 @@ from fastapi import APIRouter, Request
 from evo_agents.hub.server.autonomy.service import guards as route_autonomy
 from evo_agents.hub.server.base.models import ProjectName
 from evo_agents.hub.server.errors import ErrorBody
-from evo_agents.hub.server.hub_admin.models.dlp_policy import Blocked as Blocked
 from evo_agents.hub.server.hub_admin.models.dlp_policy import DlpInspectIn, DlpInspection, DlpPolicy, DlpPolicyWrite
 from evo_agents.hub.server.hub_admin.service import dlp_policy as service
-from evo_agents.hub.server.hub_admin.service.dlp_policy import enforce as enforce
-from evo_agents.hub.server.hub_admin.service.dlp_policy import enforce_json as enforce_json
 from evo_agents.hub.server.security import CurrentUser
 
 router = APIRouter(prefix="/v1/projects", tags=["dlp"], responses={401: {"model": ErrorBody}})

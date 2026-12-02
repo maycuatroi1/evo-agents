@@ -29,12 +29,12 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Depends, Request, Response
 
-from evo_agents.hub.server import admin as grants
-from evo_agents.hub.server.admin import MISSING, Grant, GrantRequest
-from evo_agents.hub.server.auth import NO_STORE
 from evo_agents.hub.server.base.models import Login, ProjectName
 from evo_agents.hub.server.errors import ErrorBody
-from evo_agents.hub.server.invites import InviteCreated
+from evo_agents.hub.server.hub_admin.models.admin import MISSING, Grant, GrantRequest
+from evo_agents.hub.server.hub_admin.service import admin as grants
+from evo_agents.hub.server.identity.models.auth import NO_STORE
+from evo_agents.hub.server.identity.models.invites import InviteCreated
 from evo_agents.hub.server.market.models.install import MarketInstalled
 from evo_agents.hub.server.market.service.install import Installing, install_github
 from evo_agents.hub.server.plugins.models.store import Plugin, PluginName
@@ -90,7 +90,7 @@ async def put_grant(
 ) -> Grant:
     """Give ``login`` a role on the project, or change the one it has, up to the admin's own role and max level."""
     given, taken = await service.put_grant(request.app.state.engine, user, project, login, body)
-    await grants.revoke_taken(request, taken)
+    await grants.revoke_taken(request.app.state, taken)
     return given
 
 
@@ -98,7 +98,7 @@ async def put_grant(
 async def delete_grant(request: Request, project: ProjectName, login: Login, user: CurrentUser) -> Response:
     """Take back the grant of ``login`` on the project, if it is not above the admin's own role and max level."""
     taken = await service.delete_grant(request.app.state.engine, user, project, login)
-    await grants.revoke_taken(request, taken)
+    await grants.revoke_taken(request.app.state, taken)
     return Response(status_code=204)
 
 

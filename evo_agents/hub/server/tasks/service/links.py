@@ -21,7 +21,7 @@ from urllib.parse import urlsplit
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub.plans import step_key
-from evo_agents.hub.server.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.tasks.models.rows import DONE, LinkView, StepState, Target
 from evo_agents.hub.server.tasks.models.values import TasksError, visible
 from evo_agents.hub.server.tasks.repository import links as repository

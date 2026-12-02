@@ -17,7 +17,7 @@ from evo_agents.hub.server.changes.service.moves import set_change
 from evo_agents.hub.server.forge.models.protection import reason_line
 from evo_agents.hub.server.forge.service.protection import need_reader
 from evo_agents.hub.server.plans import service as plan_service
-from evo_agents.hub.server.projects import project_access
+from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.run_state import write_event
 from evo_agents.hub.server.security import MACHINE, Principal, holds
 

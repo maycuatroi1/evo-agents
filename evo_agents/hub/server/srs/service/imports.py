@@ -15,7 +15,7 @@ from dataclasses import dataclass, field, replace
 
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub.server.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.security import holds
 from evo_agents.hub.server.srs.models import checks, markdown
 from evo_agents.hub.server.srs.models.api import MAX_MARKDOWN_BYTES

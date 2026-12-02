@@ -45,7 +45,8 @@ from evo_agents.hub.server.autonomy.service import runs as run_autonomy
 from evo_agents.hub.server.gateway.models.accounts import Asker
 from evo_agents.hub.server.gateway.service import accounts as gateway_accounts
 from evo_agents.hub.server.profile_store import Profile, by_handle, by_id, ensure_default
-from evo_agents.hub.server.projects import ProjectAccess, project_access
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.runs.models import RunOrigin, RunProfile, available
 from evo_agents.hub.server.runs.service import plugin_environments, plugin_runtimes
 from evo_agents.hub.server.security import Principal, holds

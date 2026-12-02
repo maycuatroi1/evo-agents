@@ -20,7 +20,8 @@ from evo_agents.hub.server.hub_admin.models.dlp_policy import (
     DlpPolicyWrite,
 )
 from evo_agents.hub.server.hub_admin.repository import dlp_policy as repository
-from evo_agents.hub.server.projects import ProjectAccess, project_access
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.security import holds
 
 log = logging.getLogger("evo_agents.hub.server.dlp_policy")  # the name its log lines had

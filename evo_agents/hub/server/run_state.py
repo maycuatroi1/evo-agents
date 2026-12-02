@@ -78,7 +78,7 @@ from evo_agents.hub.server import reaped_usage
 from evo_agents.hub.server.browser.service import holds as browser_holds
 from evo_agents.hub.server.plans import models as plan_models
 from evo_agents.hub.server.plans import service as plan_service
-from evo_agents.hub.server.projects import project_access
+from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.security import MACHINE, Principal, holds
 
 if TYPE_CHECKING:
@@ -268,7 +268,9 @@ async def move_run(
         worker_id=row.worker_id,
     )
     if new in runs.TERMINAL_STATES:
-        from evo_agents.hub.server import tool_stats  # it reads runs through the routes that import this module
+        from evo_agents.hub.server.runs.service import (
+            tool_stats,
+        )  # it reads runs through the routes that import this module
 
         await tool_stats.record(conn, run_id)
     if new in runs.TERMINAL_STATES and decisions is not None:
@@ -638,7 +640,7 @@ async def record_move(
         await chat_run_moved(conn, run_id, new, old)
         return None
     if found.kind == "task":  # it writes no step: its plugin gets the event task.result when it ends
-        from evo_agents.hub.server.task_dispatch import task_run_ended  # it queues runs through the routes too
+        from evo_agents.hub.server.runs.service.task_dispatch import task_run_ended
 
         await task_run_ended(conn, run_id, new)
         return None

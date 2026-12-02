@@ -32,7 +32,7 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from evo_agents.hub import chats, runs, system_context, triage_rules
-from evo_agents.hub.server import audit, run_waits, wait_cycles
+from evo_agents.hub.server import audit, wait_cycles
 from evo_agents.hub.server.agent_accounts.service.mask import mask_run, mask_values
 from evo_agents.hub.server.base.auditor import Auditor
 from evo_agents.hub.server.base.errors import Conflict, Forbidden, NotFound, Unprocessable
@@ -52,6 +52,7 @@ from evo_agents.hub.server.orchestrator.models import (
 from evo_agents.hub.server.orchestrator.repository import actions as rows
 from evo_agents.hub.server.orchestrator.service import threads as orchestrator
 from evo_agents.hub.server.profile_store import by_handle
+from evo_agents.hub.server.runs.service import run_waits
 from evo_agents.hub.server.runs.service.plan_runs import held_plan_run
 from evo_agents.hub.server.security import Principal
 from evo_agents.hub.server.systems.service import traces as system_traces

@@ -17,7 +17,6 @@ from evo_agents.hub.server.errors import ErrorBody
 from evo_agents.hub.server.plans.models import PlanId
 from evo_agents.hub.server.runs.models import Run
 from evo_agents.hub.server.runs.service import build_now as service
-from evo_agents.hub.server.runs.service.build_now import GATE_REFUSALS as GATE_REFUSALS
 from evo_agents.hub.server.security import CurrentUser
 
 router = APIRouter(prefix="/v1/projects", tags=["curator"], responses={401: {"model": ErrorBody}})

@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from evo_agents.hub.digest import MAX_NAME, SKILL_TOOL
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
-from evo_agents.hub.server.projects import project_access
+from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.runs.models.tool_stats import (
     ENDED,
     NAMED_BY_TITLE,

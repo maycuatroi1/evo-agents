@@ -22,7 +22,6 @@ from evo_agents.hub.credentials import dispatch_credential
 from evo_agents.hub.plans import PlanProblem, step_index, step_key
 from evo_agents.hub.server import (
     audit,
-    project_archive,
     run_access,
     run_access_rules,
 )
@@ -33,7 +32,9 @@ from evo_agents.hub.server.org_store import ended_refusal
 from evo_agents.hub.server.plans import service as plan_service
 from evo_agents.hub.server.plugins.service.configs import check_run_layer
 from evo_agents.hub.server.profile_store import ensure_default
-from evo_agents.hub.server.projects import ProjectAccess, project_access
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.service import project_archive
+from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.repo_origins import repo_origins
 from evo_agents.hub.server.run_state import notify_queued
 from evo_agents.hub.server.runs.models import ActiveRun, AuthorRunDispatch, Dispatch, PlanRunDispatch, Run, available

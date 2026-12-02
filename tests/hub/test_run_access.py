@@ -71,7 +71,7 @@ from evo_agents.hub.server.merge.service import access as merge_access
 from evo_agents.hub.server.opportunities import service as opportunities
 from evo_agents.hub.server.probes.service import probes
 from evo_agents.hub.server.problems import service as problems
-from evo_agents.hub.server.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.runs.service import dispatch
 from evo_agents.hub.server.security import RUN, Principal
 from evo_agents.hub.server.srs.models import doc as srs_doc

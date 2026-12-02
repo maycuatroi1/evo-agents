@@ -16,7 +16,7 @@ from evo_agents.hub import runs, tables
 from evo_agents.hub.server import audit, run_access
 from evo_agents.hub.server.plans import service as plan_service
 from evo_agents.hub.server.plugins.repository.configs import run_layer_of
-from evo_agents.hub.server.projects import project_access
+from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.run_retry import next_attempt
 from evo_agents.hub.server.run_state import move_run, notify_queued
 from evo_agents.hub.server.runs.models import AccessChange, Rerun, Run

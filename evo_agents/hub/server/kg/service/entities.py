@@ -9,10 +9,10 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from evo_agents.hub.blobs import BlobStore
 from evo_agents.hub.kg.build import entity_relay as relay
-from evo_agents.hub.server import project_archive
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.kg.service.graph import queue
-from evo_agents.hub.server.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.service import project_archive
 
 
 async def latest_requests(engine: AsyncEngine, project_id: int):

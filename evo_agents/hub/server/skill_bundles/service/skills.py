@@ -18,7 +18,7 @@ from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.blob_store.models.uploads import GLOBAL
 from evo_agents.hub.server.blob_store.service.uploads import configured
 from evo_agents.hub.server.paging import Paging
-from evo_agents.hub.server.projects import project_access
+from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.security import Principal, holds
 from evo_agents.hub.server.skill_bundles.models.skills import (
     AUDIENCE,

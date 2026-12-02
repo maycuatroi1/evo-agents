@@ -107,7 +107,7 @@ from evo_agents.hub import problems as problem_model
 from evo_agents.hub.access import has_role
 from evo_agents.hub.self_managed import SelfManaged, state_of
 from evo_agents.hub.server import audit
-from evo_agents.hub.server.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.security import Principal, admin_login
 from evo_agents.hub.tables_settings import PROPOSAL_KINDS, PROPOSAL_STATES
 

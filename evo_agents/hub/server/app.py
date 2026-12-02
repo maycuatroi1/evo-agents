@@ -315,8 +315,9 @@ def _include(app: FastAPI, groups) -> None:
 def _run_state(app: FastAPI, config: HubConfig) -> None:
     """The listener of the process and what waits on it: the claims of runs, the event streams, the snapshots of
     graphs, the cache, and the limits on pairing codes."""
-    from evo_agents.hub.server import listen, run_events, runs
+    from evo_agents.hub.server import listen, runs
     from evo_agents.hub.server.chats.service.events import ChatStreams
+    from evo_agents.hub.server.runs.service.streams import RunStreams
     from evo_agents.hub.server.workers.service.codes import RefusalLimit
 
     # the process's one LISTEN, or queue on the event bus, opened by the first claim or stream
@@ -324,7 +325,7 @@ def _run_state(app: FastAPI, config: HubConfig) -> None:
     app.state.run_wakeups = runs.RunWakeups(app.state.listener)  # the claims waiting for a queued run
     # the event streams of runs, and of group chats
     app.state.run_streams, app.state.chat_streams = (
-        run_events.RunStreams(app.state.listener),
+        RunStreams(app.state.listener),
         ChatStreams(app.state.listener),
     )
     app.state.trace_streams = system_trace_views.TraceStreams(app.state.listener)  # the live traces of systems

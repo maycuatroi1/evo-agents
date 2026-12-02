@@ -542,23 +542,123 @@ def _package_import(entry: str) -> str | None:
 
 
 def compare_contracts(
-    branch: dict[str, set[str]], main: dict[str, set[str]], renamed: dict[str, str] | None = None
+    branch: dict[str, set[str]],
+    main: dict[str, set[str]],
+    renamed: dict[str, str] | None = None,
+    routers: frozenset[str] | set[str] = frozenset(),
 ) -> list[str]:
     """The ignored imports ``branch`` adds to a contract beyond ``main``'s. An entry of main's naming a module
     ``renamed`` maps (by path, ``renamed_files``) counts under the module's new name: renaming it adds nothing. An
     entry ``P.** -> X`` counts as held when main holds ``P -> X``: it gathers the imports of the modules package P
-    was split into."""
+    was split into. An entry of main's into one of the ``routers`` (router modules, ``router_modules``) that the
+    branch dropped holds one new entry from the same importer: the import went from the route module to the module
+    the route took the name from."""
     modules = renamed_modules(renamed or {})
     problems = []
     for contract, entries in sorted(branch.items()):
         held = {_renamed_import(entry, modules) for entry in main.get(contract, set())}
+        freed = [entry for entry in sorted(held - entries) if entry.partition(" -> ")[2] in routers]
         for entry in sorted(entries - held):
             if _package_import(entry) in held:
+                continue
+            swapped = next((old for old in freed if old.partition(" -> ")[0] == entry.partition(" -> ")[0]), None)
+            if swapped is not None:
+                freed.remove(swapped)
                 continue
             problems.append(
                 f"{PYPROJECT} adds the ignored import `{entry}` to the import-linter contract {contract}, which main "
                 f"does not list.\n  The exceptions only shrink: change the import as the contract's guidance says "
                 f"(`lint-imports` prints it; see {GUIDE}, section Package boundaries)."
+            )
+    return problems
+
+
+ROUTER_HOME = "evo_agents/hub/server"
+ROUTER_REGISTRY = {"evo_agents.hub.server.routers", "evo_agents.hub.server.app"}  # they include every router
+# The imports of a router by a module outside its routes package that call its handlers, which nothing may add to: the
+# MCP tools and an agent's hub tools answer with the handlers of memories, plans and the kg's optimize, and the plugin
+# bridge matches the endpoint a page calls against the handlers it lets through.
+ROUTER_CALLERS = {
+    ("evo_agents.hub.server.hub_tools", "evo_agents.hub.server.memories.routes"),
+    ("evo_agents.hub.server.mcp", "evo_agents.hub.server.kg.routes.optimize"),
+    ("evo_agents.hub.server.mcp", "evo_agents.hub.server.memories.routes"),
+    ("evo_agents.hub.server.mcp", "evo_agents.hub.server.plans.routes"),
+    ("evo_agents.hub.server.plugins.routes.bridge", "evo_agents.hub.server.memories.routes"),
+    ("evo_agents.hub.server.plugins.routes.bridge", "evo_agents.hub.server.plans.routes"),
+    ("evo_agents.hub.server.plugins.routes.bridge", "evo_agents.hub.server.plugin_api.routes.records"),
+    ("evo_agents.hub.server.plugins.routes.bridge", "evo_agents.hub.server.runs.routes"),
+    ("evo_agents.hub.server.plugins.routes.bridge", "evo_agents.hub.server.runs.routes.listing"),
+}
+
+
+def makes_router(source: str) -> bool:
+    """Whether a module's code calls ``APIRouter(...)``: it is a router module."""
+    return any(
+        isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "APIRouter"
+        for node in ast.walk(ast.parse(source))
+    )
+
+
+def routes_package(module: str) -> str | None:
+    """The ``routes`` package (or module) a module belongs to, ``...<feature>.routes``; None outside one."""
+    parts = module.split(".")
+    return ".".join(parts[: parts.index("routes") + 1]) if "routes" in parts else None
+
+
+def imports_of(module: str, is_package: bool, source: str) -> set[str]:
+    """Every module a module imports, at its top or inside a function: for ``from P import n``, P and, as a module
+    may be what it takes, ``P.n``."""
+    found = set()
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Import):
+            found |= {alias.name for alias in node.names}
+        elif isinstance(node, ast.ImportFrom):
+            target = imported_module(module, is_package, node)
+            found |= {target} | {f"{target}.{alias.name}" for alias in node.names}
+    return found
+
+
+def router_modules(root: Path = ROOT) -> set[str]:
+    """The router modules of the hub's server: those that make an ``APIRouter`` (``makes_router``)."""
+    return {
+        module_name(str(file.relative_to(root)))
+        for file in package_files(root)
+        if str(file.relative_to(root)).startswith(ROUTER_HOME + "/") and makes_router(file.read_text(encoding="utf-8"))
+    }
+
+
+def router_imports(root: Path = ROOT) -> dict[str, list[str]]:
+    """The router modules of the hub's server (``router_modules``) each module of the package imports, by importer."""
+    sources = {module_name(str(file.relative_to(root))): file for file in package_files(root)}
+    routers = router_modules(root)
+    found = {}
+    for name, file in sources.items():
+        text = file.read_text(encoding="utf-8")
+        imported = sorted(imports_of(name, file.name == "__init__.py", text) & routers - {name})
+        if imported:
+            found[name] = imported
+    return found
+
+
+def check_router_imports(found: dict[str, list[str]]) -> list[str]:
+    """An import of a router module by a module other than ``server/routers.py``, ``server/app.py``, a module of the
+    router's own ``routes`` package and the feature package that holds it (its ``__init__`` names its routers), past
+    the known ``ROUTER_CALLERS``."""
+    problems = []
+    for importer, routers in sorted(found.items()):
+        if importer in ROUTER_REGISTRY:
+            continue
+        for router in routers:
+            own = routes_package(router)
+            if own is not None and (own == routes_package(importer) or own.rpartition(".")[0] == importer):
+                continue
+            if (importer, router) in ROUTER_CALLERS:
+                continue
+            problems.append(
+                f"{importer} imports the router module {router}.\n  Only server/routers.py, server/app.py and the "
+                f"modules of its own routes package import a module that makes an APIRouter: import what you need from "
+                f"the service, repository or models it calls, or move the name there (see {GUIDE}, section Package "
+                f"boundaries)."
             )
     return problems
 

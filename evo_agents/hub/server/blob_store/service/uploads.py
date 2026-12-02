@@ -29,7 +29,8 @@ from evo_agents.hub.server.blob_store.models.uploads import (
     UploadTicket,
 )
 from evo_agents.hub.server.blob_store.repository import uploads as repo
-from evo_agents.hub.server.projects import ProjectAccess, project_access
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.security import Principal, holds
 
 log = logging.getLogger("evo_agents.hub.server.blobs")

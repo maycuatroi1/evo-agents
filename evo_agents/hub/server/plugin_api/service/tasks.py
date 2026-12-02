@@ -19,7 +19,7 @@ from evo_agents.hub.server.plugin_api.models.access import Acting
 from evo_agents.hub.server.plugin_api.models.tasks import FEATURE, PERMISSION, PluginTask, PluginTaskIn
 from evo_agents.hub.server.plugin_api.repository import tasks as store
 from evo_agents.hub.server.plugin_api.service.access import acting, feature_on, granted
-from evo_agents.hub.server.task_dispatch import plugin_of_request
+from evo_agents.hub.server.runs.service.task_dispatch import plugin_of_request
 from evo_agents.hub.server.tasks.models.api import TasksComment, TasksCommentIn, TasksItemEdit, comment_model
 from evo_agents.hub.server.tasks.models.values import (
     LinksIn,

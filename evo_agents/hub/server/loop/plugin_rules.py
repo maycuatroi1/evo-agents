@@ -348,7 +348,7 @@ async def hand_out(conn: AsyncConnection, project_id: int, item: ItemView) -> Ha
     # Imported here: task_dispatch's own imports go round a cycle when it is the first module of the server a process
     # loads (``loop.caps`` says the same).
     from evo_agents.hub.server.run_state import write_event
-    from evo_agents.hub.server.task_dispatch import hand_own_task
+    from evo_agents.hub.server.runs.service.task_dispatch import hand_own_task
 
     plugin = item.detail.get("plugin")
     enabled = await plugin_calls.enabled_in(conn, plugin, project_id) if isinstance(plugin, str) else None

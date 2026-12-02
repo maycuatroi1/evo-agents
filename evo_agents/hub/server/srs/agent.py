@@ -51,7 +51,8 @@ from evo_agents.hub.server.agents.service.agent_types import enabled_type
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.chats.service.runs import chat_run
 from evo_agents.hub.server.loop.runs_of import use_case_author
-from evo_agents.hub.server.projects import ProjectAccess, project_access
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.security import Principal, member_principal
 from evo_agents.hub.server.srs import BA
 from evo_agents.hub.server.srs.models import checks, markdown

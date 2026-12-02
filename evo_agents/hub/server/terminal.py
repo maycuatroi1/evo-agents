@@ -39,25 +39,22 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
-from urllib.parse import urlsplit
 
 import anyio
 import psycopg
 from fastapi import APIRouter, WebSocket
 from sqlalchemy import exc as sa_exc
-from starlette.websockets import WebSocketDisconnect, WebSocketState
 
 from evo_agents.hub import runs
 from evo_agents.hub import terminal as frames
 from evo_agents.hub.runs import PROTOCOL_HEADER, PROTOCOL_VERSION
 from evo_agents.hub.server.base.models import ProjectName
 from evo_agents.hub.server.runs.models import NOT_HELD, RunId
-from evo_agents.hub.server.runs.models.terminal import SESSION_MAX_AGE as SESSION_MAX_AGE
 from evo_agents.hub.server.runs.models.terminal import WORKER_STATES, Refusal
 from evo_agents.hub.server.runs.service import terminal as service
+from evo_agents.hub.server.runs.service.sockets import SOCKET_ERRORS, bearer, close, origin_of
 from evo_agents.hub.server.security import (
     JOIN_HINT,
-    PREFIXES,
     SESSION_COOKIE,
     WEB,
     WORKER,
@@ -73,8 +70,6 @@ log = logging.getLogger(__name__)
 HELLO_SECONDS = 10.0  # the browser's first message, its CSRF value, comes within this
 IDLE_SECONDS = 15 * 60  # a session without a frame either way for this long is closed
 MAX_SECONDS = 4 * 60 * 60  # a session is closed this long after it opened, busy or not
-DEFAULT_PORTS = {"http": 80, "https": 443}
-SOCKET_ERRORS = (WebSocketDisconnect, RuntimeError, OSError)  # a socket that went away while being written to
 
 router = APIRouter(prefix="/v1/projects", tags=["runs"])
 worker_router = APIRouter(prefix="/v1/worker", tags=["worker protocol"])
@@ -210,34 +205,6 @@ class Terminals:
     async def close_all(self) -> None:
         for session in list(self._sessions.values()):
             await session.end("the hub is shutting down", "shutdown", browser_code=1001, worker_code=1001)
-
-
-async def close(websocket: WebSocket, code: int, reason: str) -> None:
-    """Close ``websocket`` unless it is closed already."""
-    if websocket.application_state == WebSocketState.DISCONNECTED:
-        return
-    try:
-        await websocket.close(code, frames.close_reason(reason))
-    except SOCKET_ERRORS:
-        pass
-
-
-def origin_of(url: str | None) -> str | None:
-    """``url`` as a browser writes its origin, scheme://host[:port] in lower case without a default port."""
-    if not url:
-        return None
-    try:
-        parts = urlsplit(url.strip())
-        port = parts.port
-    except ValueError:
-        return None
-    if not parts.scheme or not parts.hostname:
-        return None
-    scheme = parts.scheme.lower()
-    host = parts.hostname.lower()
-    if ":" in host:
-        host = f"[{host}]"
-    return f"{scheme}://{host}" if port in (None, DEFAULT_PORTS.get(scheme)) else f"{scheme}://{host}:{port}"
 
 
 # The browser's end
@@ -390,19 +357,6 @@ async def browser_terminal(websocket: WebSocket, project: ProjectName, run_id: R
 
 
 # The worker's end
-
-
-def bearer(websocket: WebSocket) -> str:
-    authorization = websocket.headers.get("authorization")
-    if authorization is None:
-        raise Refusal(frames.CLOSE_UNAUTHENTICATED, f"a worker token is required: {JOIN_HINT}")
-    scheme, _, token = authorization.strip().partition(" ")
-    if scheme.lower() != "bearer" or not token.strip():
-        raise Refusal(frames.CLOSE_UNAUTHENTICATED, f"the Authorization header must be `Bearer <token>`: {JOIN_HINT}")
-    token = token.strip()
-    if not token.startswith(PREFIXES[WORKER]):
-        raise Refusal(frames.CLOSE_FORBIDDEN, f"the worker's end takes a worker token (evw_...): {JOIN_HINT}")
-    return token
 
 
 async def _attach(websocket: WebSocket, run_id: int) -> Session:

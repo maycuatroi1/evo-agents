@@ -33,7 +33,6 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Request
 
-from evo_agents.hub.server.admin import admin
 from evo_agents.hub.server.base.models import ProjectName
 from evo_agents.hub.server.errors import ErrorBody
 from evo_agents.hub.server.kg.models.init import (
@@ -45,7 +44,7 @@ from evo_agents.hub.server.kg.models.init import (
     InitRuns,
 )
 from evo_agents.hub.server.kg.service import init as service
-from evo_agents.hub.server.security import CurrentUser
+from evo_agents.hub.server.security import CurrentUser, admin
 
 log = logging.getLogger(__name__)
 

@@ -50,9 +50,6 @@ from evo_agents.hub.server.base.models import PROJECT_NAME, ProjectName
 from evo_agents.hub.server.errors import ErrorBody
 from evo_agents.hub.server.paging import PAGED, WHOLE, Paging
 from evo_agents.hub.server.security import AdminUser, CurrentUser, Principal
-from evo_agents.hub.server.skill_bundles.models.skills import ADMINS as ADMINS
-from evo_agents.hub.server.skill_bundles.models.skills import AUDIENCES as AUDIENCES
-from evo_agents.hub.server.skill_bundles.models.skills import EVERYONE as EVERYONE
 from evo_agents.hub.server.skill_bundles.models.skills import (
     SCOPES,
     SKILL_NAME,
@@ -64,7 +61,6 @@ from evo_agents.hub.server.skill_bundles.models.skills import (
     SkillAudience,
     SkillHistory,
 )
-from evo_agents.hub.server.skill_bundles.repository.skills import latest_skills as latest_skills
 from evo_agents.hub.server.skill_bundles.service import skills as service
 
 log = logging.getLogger(__name__)

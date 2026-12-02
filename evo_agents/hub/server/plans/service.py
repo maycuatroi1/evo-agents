@@ -75,7 +75,7 @@ from evo_agents.hub.server.plans.models import (
     RevisionBody,
 )
 from evo_agents.hub.server.plans.repository import STORE
-from evo_agents.hub.server.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.security import Principal, holds
 from evo_agents.hub.server.systems.service import traces as system_traces
 from evo_agents.schema import errors, validate

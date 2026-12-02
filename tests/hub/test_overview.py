@@ -20,7 +20,7 @@ from sqlalchemy import ColumnElement, Date, cast, func, insert, literal, null, s
 
 from evo_agents.hub import tables
 from evo_agents.hub.server.app import create_app
-from evo_agents.hub.server.overview import DAYS, MAX_ACTIVE, MAX_DECISIONS, MAX_RECENT, RUNNING_STATES
+from evo_agents.hub.server.runs.models.overview import DAYS, MAX_ACTIVE, MAX_DECISIONS, MAX_RECENT, RUNNING_STATES
 from evo_agents.hub.server.security import SESSION_COOKIE, WEB
 from tests.hub.live import ADMIN, bearer, sql
 from tests.hub.test_plan_runs import plan_body

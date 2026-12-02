@@ -12,7 +12,6 @@ import httpx
 from fastapi import FastAPI, HTTPException
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from evo_agents.hub.server import dlp_policy
 from evo_agents.hub.server.base.errors import Forbidden, Unprocessable
 from evo_agents.hub.server.credentials.models.sealing import Sealed, Sealer, Unsealable, lease_aad
 from evo_agents.hub.server.gateway.client.omniroute import GatewayError, GatewayOff
@@ -20,6 +19,8 @@ from evo_agents.hub.server.gateway.models.proxy import REFUSED, Holder
 from evo_agents.hub.server.gateway.repository.proxy import holder_row
 from evo_agents.hub.server.gateway.service.sync import client_of
 from evo_agents.hub.server.gateway.service.tokens import run_token, token_hash
+from evo_agents.hub.server.hub_admin.models.dlp_policy import Blocked
+from evo_agents.hub.server.hub_admin.service.dlp_policy import enforce
 
 log = logging.getLogger(__name__)
 
@@ -51,8 +52,8 @@ async def checked_body(engine: AsyncEngine, holder: Holder, content: bytes) -> b
     if not isinstance(model, str) or not model.startswith(f"{holder.prefix}/"):
         raise Forbidden(f"this run may call the models of {holder.prefix} alone: <{holder.prefix}>/<model>")
     try:
-        return await dlp_policy.enforce(engine, holder.project_id, "gateway_proxy", content, run_id=holder.run_id)
-    except dlp_policy.Blocked as exc:
+        return await enforce(engine, holder.project_id, "gateway_proxy", content, run_id=holder.run_id)
+    except Blocked as exc:
         raise Unprocessable(str(exc)) from None
 
 

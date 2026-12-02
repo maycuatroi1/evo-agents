@@ -49,7 +49,8 @@ from evo_agents.hub.server.memories.models import (
 from evo_agents.hub.server.memories.service import agents
 from evo_agents.hub.server.memories.service.audience import Reader, label_audience, raised, with_audience
 from evo_agents.hub.server.memories.service.inputs import MemoryIn
-from evo_agents.hub.server.projects import ProjectAccess, project_access
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.security import WEB, Principal, holds
 from evo_agents.schema.policy import audience_below
 

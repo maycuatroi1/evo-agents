@@ -20,7 +20,8 @@ from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.chats.service.runs import chat_run
 from evo_agents.hub.server.docs import repository, service
 from evo_agents.hub.server.docs.models import DocsError, DocumentRow
-from evo_agents.hub.server.projects import ProjectAccess, project_access
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.security import Principal, member_principal
 
 

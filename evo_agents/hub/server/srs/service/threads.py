@@ -26,7 +26,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub import signals
 from evo_agents.hub.server.notifications.service.notifier import NOTIFIER
-from evo_agents.hub.server.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.srs import BA
 from evo_agents.hub.server.srs.models.doc import Document, Item
 from evo_agents.hub.server.srs.repository import people, revisions, store
@@ -242,7 +242,7 @@ async def asked(
     if comment.run_id is not None or not ASKED.search(comment.body):
         return None
     # Imported here: task_dispatch's own imports go round a cycle when it is the first module of the server loaded.
-    from evo_agents.hub.server.task_dispatch import hand_own_task
+    from evo_agents.hub.server.runs.service.task_dispatch import hand_own_task
 
     title = f"@{BA} answers a thread of {doc.slug} ({thread.root.item_code or doc.slug})"
     run_id, why = await hand_own_task(

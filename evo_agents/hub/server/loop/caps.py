@@ -54,7 +54,7 @@ async def hand_task(
     ``type_refused`` with why the hub handed none."""
     # Imported here: task_dispatch's own imports go round a cycle when it is the first module of the server a process
     # loads (evo_agents.hub.server.srs.service.auto_tasks says the same).
-    from evo_agents.hub.server.task_dispatch import hand_own_task
+    from evo_agents.hub.server.runs.service.task_dispatch import hand_own_task
 
     plugin, name = AGENT_OF[kind]
     run_id, why = await hand_own_task(conn, plugin, project_id, name, task, title, for_id)

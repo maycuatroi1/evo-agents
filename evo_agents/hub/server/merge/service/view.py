@@ -24,7 +24,7 @@ from evo_agents.hub.server.merge.repository import breaker as breaker_rows
 from evo_agents.hub.server.merge.repository import view as views
 from evo_agents.hub.server.merge.service import breaker, passes
 from evo_agents.hub.server.merge.service import post_merge as after_merge
-from evo_agents.hub.server.projects import project_access
+from evo_agents.hub.server.project_registry.service.access import project_access
 
 
 async def reader(conn: AsyncConnection, user, project: str):

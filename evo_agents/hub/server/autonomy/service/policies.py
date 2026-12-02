@@ -31,7 +31,8 @@ from evo_agents.hub.server.base.errors import Forbidden, NotFound, refuse
 from evo_agents.hub.server.base.revisions import at_revision
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.loop import state as loop_state
-from evo_agents.hub.server.projects import ProjectAccess, project_access
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.security import Principal, holds
 
 log = logging.getLogger(__name__)

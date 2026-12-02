@@ -39,7 +39,8 @@ from evo_agents.hub.server.chats.service.runs import chat_run, hub_reply
 from evo_agents.hub.server.cron import repository as store
 from evo_agents.hub.server.cron.models import CronCard, CronCreated, CronCreateIn, CronJobPut, CronOfferDismiss
 from evo_agents.hub.server.cron.service import jobs
-from evo_agents.hub.server.projects import ProjectAccess, access_of, project_access
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.service.access import access_of, project_access
 from evo_agents.hub.server.run_access_rules import RUNS
 from evo_agents.hub.server.security import Principal, holds
 

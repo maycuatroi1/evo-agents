@@ -16,7 +16,7 @@ from evo_agents.hub.server.changes.service.shift import queue_builder
 from evo_agents.hub.server.curator.service.shift import project_gate
 from evo_agents.hub.server.night_duty import on_duty
 from evo_agents.hub.server.plans import service as plan_service
-from evo_agents.hub.server.projects import project_access
+from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.run_state import write_event
 from evo_agents.hub.server.runs.models import Run
 from evo_agents.hub.server.runs.service.dispatch import check_dispatcher, check_seat

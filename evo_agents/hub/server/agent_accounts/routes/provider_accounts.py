@@ -14,11 +14,11 @@ from evo_agents.hub.server.agent_accounts.models.accounts import AccountName, Ha
 from evo_agents.hub.server.agent_accounts.models.provider_accounts import PATH, REFUSALS
 from evo_agents.hub.server.agent_accounts.service import provider_accounts as service
 from evo_agents.hub.server.agent_accounts.service.shapes import AgentProviderAccountChange, AgentProviderAccountWrite
-from evo_agents.hub.server.auth import NO_STORE
 from evo_agents.hub.server.autonomy.service import guards as route_autonomy
 from evo_agents.hub.server.base.models import ProjectName
 from evo_agents.hub.server.errors import ErrorBody
 from evo_agents.hub.server.gateway.service import sync as gateway_sync
+from evo_agents.hub.server.identity.models.auth import NO_STORE
 from evo_agents.hub.server.security import CurrentUser
 
 log = logging.getLogger(__name__)

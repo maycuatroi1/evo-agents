@@ -48,10 +48,10 @@ from evo_agents.hub import review
 from evo_agents.hub.memory import AGENT_SINK
 from evo_agents.hub.memory_files import SHARED_TYPES
 from evo_agents.hub.memory_places import HARNESS
-from evo_agents.hub.server import ledger as ledger_lines
 from evo_agents.hub.server import run_audience
 from evo_agents.hub.server.base.auditor import Auditor
 from evo_agents.hub.server.base.errors import Conflict, Unprocessable
+from evo_agents.hub.server.curator.service import ledger as ledger_lines
 from evo_agents.hub.server.history.service.readers import owner_access
 from evo_agents.hub.server.kg.service.audience import person_audience
 from evo_agents.hub.server.mcp_text import memory_about
@@ -59,7 +59,7 @@ from evo_agents.hub.server.memories import repository
 from evo_agents.hub.server.memories.models import BODY_BYTES, PROMPT_ROWS, PUT, SHARED_ROWS, PromotionIn, Row
 from evo_agents.hub.server.memories.service import agents
 from evo_agents.hub.server.memories.service.audience import label_audience, with_audience
-from evo_agents.hub.server.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.security import Principal
 from evo_agents.schema.policy import audience_below, audience_join, join_all
 

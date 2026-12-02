@@ -18,7 +18,7 @@ from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.problem_evidence.models import ProblemEvidence, ProblemEvidenceWrite
 from evo_agents.hub.server.problem_evidence.repository import STORE
 from evo_agents.hub.server.problems import service as project_problems
-from evo_agents.hub.server.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.security import Principal
 
 log = logging.getLogger(__name__)

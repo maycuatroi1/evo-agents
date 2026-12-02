@@ -42,7 +42,7 @@ from evo_agents.hub.server import audit, hub_settings
 from evo_agents.hub.server.plugins.models.grants import PluginPermission, ProjectPlugin
 from evo_agents.hub.server.plugins.repository import grants as repository
 from evo_agents.hub.server.plugins.service.pages import pages_of
-from evo_agents.hub.server.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.security import Principal, holds
 from evo_agents.plugins.manifest import PERMISSION_TEXT, is_per_project
 

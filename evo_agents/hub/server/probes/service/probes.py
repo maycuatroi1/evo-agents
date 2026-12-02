@@ -14,7 +14,8 @@ from evo_agents.hub.server.memories.service.audience import Reader, label_reache
 from evo_agents.hub.server.plans import service as plan_service
 from evo_agents.hub.server.probes.models.probe import Probe, ProbeIn, ProbeList, view
 from evo_agents.hub.server.probes.repository import probes as repository
-from evo_agents.hub.server.projects import ProjectAccess, project_access
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.security import Principal, holds
 
 

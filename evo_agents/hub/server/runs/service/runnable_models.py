@@ -8,7 +8,7 @@ from evo_agents.hub import gateway_runs
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.gateway.models.accounts import Asker
 from evo_agents.hub.server.gateway.service.accounts import usable_accounts
-from evo_agents.hub.server.projects import project_access
+from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.runs.models.runnable_models import RunnableModel
 from evo_agents.hub.server.runs.repository import runnable_models as repository
 from evo_agents.hub.server.security import Principal

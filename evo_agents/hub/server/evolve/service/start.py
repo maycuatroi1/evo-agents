@@ -17,7 +17,8 @@ from evo_agents.hub.server.evolve.models import EVOLVE_START, EvolveStart, Evolv
 from evo_agents.hub.server.evolve.repository import evolutions
 from evo_agents.hub.server.evolve.service import views
 from evo_agents.hub.server.evolve.service.runs import pick_tasks, queue_run, settings_of
-from evo_agents.hub.server.projects import ProjectAccess, project_access
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.runs.service.dispatch import check_dispatcher, check_seat
 from evo_agents.hub.server.security import Principal
 from evo_agents.hub.server.systems.service import curation as system_curation
@@ -71,8 +72,8 @@ async def _checked(conn: AsyncConnection, access: ProjectAccess, body: EvolveSta
 
 async def start(conn: AsyncConnection, user: Principal, project: str, body: EvolveStart) -> int:
     """Start an evolution (see the package's docstring); its id. Its run is queued now when the gate is open."""
-    from evo_agents.hub.server.build_now import GATE_REFUSALS  # it imports the routes of the night shift
     from evo_agents.hub.server.night_duty import on_duty
+    from evo_agents.hub.server.runs.service.build_now import GATE_REFUSALS
 
     access = await project_access(conn, user, project)
     check_dispatcher(access)

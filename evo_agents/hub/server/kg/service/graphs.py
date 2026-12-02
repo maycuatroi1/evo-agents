@@ -13,7 +13,7 @@ from evo_agents.hub.server.kg.models.graphs import NamedGraphCreate, NamedGraphO
 from evo_agents.hub.server.kg.repository.settings import logins
 from evo_agents.hub.server.kg.service import settings
 from evo_agents.hub.server.kg.service.web import require_reader
-from evo_agents.hub.server.projects import project_access
+from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.security import holds
 from evo_agents.kg.graph_scope import DEFAULT_GRAPH
 

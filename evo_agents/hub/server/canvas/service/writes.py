@@ -39,7 +39,7 @@ from evo_agents.hub.server.canvas.repository import claims, store
 from evo_agents.hub.server.canvas.repository import evidence as evidence_rows
 from evo_agents.hub.server.canvas.repository.claims import ClaimStore
 from evo_agents.hub.server.canvas.service import events, links, reads
-from evo_agents.hub.server.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.tables_canvas import DIRECTIONS, EVIDENCE_KINDS, MAX_REASON_CHARS, MAX_SUMMARY_CHARS, MAX_URL_CHARS
 
 

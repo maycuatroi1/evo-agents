@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from evo_agents.hub import blobs as blob_store_module
 from evo_agents.hub.blobs import MAX_PARTS, BlobStore, BlobStoreUnavailable, archive_key, new_upload_id
-from evo_agents.hub.server import audit, project_archive
+from evo_agents.hub.server import audit
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.kg.models.uploads import (
     SOURCE_CHARS,
@@ -27,7 +27,9 @@ from evo_agents.hub.server.kg.models.uploads import (
 )
 from evo_agents.hub.server.kg.repository import uploads as repository
 from evo_agents.hub.server.kg.service import upload_project as kg_upload_project
-from evo_agents.hub.server.projects import ProjectAccess, project_access
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.service import project_archive
+from evo_agents.hub.server.project_registry.service.access import project_access
 
 
 def default_source(name: str) -> str:

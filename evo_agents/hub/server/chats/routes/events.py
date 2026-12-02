@@ -31,13 +31,13 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Header, Query, Request
 from fastapi.sse import EventSourceResponse, ServerSentEvent
 
+from evo_agents.hub.server.base.routing import JSON_ERROR, StreamRoute
 from evo_agents.hub.server.chats.models.events import MAX_EVENTS_PAGE, PROGRESS_PARAM, STREAM_BATCH, STREAM_TOKEN_ENDED
 from evo_agents.hub.server.chats.models.members import REFUSALS, ChatId
 from evo_agents.hub.server.chats.models.views import ChatEvents, ChatProgress, ChatProgressNow
 from evo_agents.hub.server.chats.service.access import check_access
 from evo_agents.hub.server.chats.service.events import ChatLooks, ChatStreams, chat_events
 from evo_agents.hub.server.errors import ErrorBody
-from evo_agents.hub.server.run_events import JSON_ERROR, StreamRoute
 from evo_agents.hub.server.runs.models import MAX_ID
 from evo_agents.hub.server.security import CurrentUser, Principal
 

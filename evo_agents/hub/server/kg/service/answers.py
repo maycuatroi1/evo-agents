@@ -27,7 +27,7 @@ from evo_agents.hub.server.kg.models.answers import (
     KgAnswerReply,
 )
 from evo_agents.hub.server.kg.repository import answers as repository
-from evo_agents.hub.server.projects import project_access
+from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.security import Principal, holds
 
 log = logging.getLogger(__name__)

@@ -32,19 +32,11 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query, Request
 
-from evo_agents.hub.access import ProjectRules as ProjectRules
 from evo_agents.hub.server.base.models import ProjectName
 from evo_agents.hub.server.errors import ErrorBody
 from evo_agents.hub.server.paging import PAGED, WHOLE, Paging
-from evo_agents.hub.server.project_registry.models.projects import PRINTABLE as PRINTABLE
 from evo_agents.hub.server.project_registry.models.projects import REFUSALS, Project, Registered, Registration
-from evo_agents.hub.server.project_registry.models.projects import LabelIn as LabelIn
-from evo_agents.hub.server.project_registry.models.projects import ProjectAccess as ProjectAccess
-from evo_agents.hub.server.project_registry.models.projects import not_found as not_found
 from evo_agents.hub.server.project_registry.service import projects as service
-from evo_agents.hub.server.project_registry.service.access import access_of as access_of
-from evo_agents.hub.server.project_registry.service.access import project_access as project_access
-from evo_agents.hub.server.project_registry.service.projects import create_project as create_project
 from evo_agents.hub.server.security import CurrentUser
 
 log = logging.getLogger(__name__)

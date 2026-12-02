@@ -26,7 +26,9 @@ from evo_agents.hub.server.base.auditor import Auditor
 from evo_agents.hub.server.browser.models import view as models
 from evo_agents.hub.server.browser.repository import view as repository
 from evo_agents.hub.server.runs.models import NOT_HELD
+from evo_agents.hub.server.runs.models.terminal import SESSION_MAX_AGE, Refusal
 from evo_agents.hub.server.runs.service.audits import run_target
+from evo_agents.hub.server.runs.service.sockets import SOCKET_ERRORS, bearer, close, origin_of
 from evo_agents.hub.server.runs.service.views import readable_run
 from evo_agents.hub.server.security import (
     JOIN_HINT,
@@ -38,14 +40,6 @@ from evo_agents.hub.server.security import (
     csrf_token,
     hash_token,
     same,
-)
-from evo_agents.hub.server.terminal import (
-    SESSION_MAX_AGE,
-    SOCKET_ERRORS,
-    Refusal,
-    bearer,
-    close,
-    origin_of,
 )
 
 log = logging.getLogger(__name__)

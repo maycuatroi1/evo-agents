@@ -43,8 +43,8 @@ check happens before the database is asked. Every request under WORKER_PREFIX, t
 carries ``X-Evo-Worker-Protocol: 1`` (``evo_agents.hub.runs``); any other value, or none, gets 426 so an old daemon
 learns it must be upgraded. A worker's principal is never a hub admin, whoever owns the worker. Outside /v1, the
 hub's /mcp takes a worker token too, for the agent of one run its worker holds (``evo_agents.hub.server.mcp``): that
-principal carries a ``RunScope``, and ``evo_agents.hub.server.projects.project_access`` holds every read and write
-to it.
+principal carries a ``RunScope``, and ``evo_agents.hub.server.project_registry.service.access.project_access`` holds
+every read and write to it.
 
 A run's token arrives as ``Authorization: Bearer`` and is its owner, with the owner's grants on every project and hub
 admin when the owner is one, while its lease is out (``run_access``): the run is held by the worker it was leased to,

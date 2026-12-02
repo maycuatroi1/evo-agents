@@ -28,7 +28,7 @@ from evo_agents.hub.server.intake import repository
 from evo_agents.hub.server.intake.models import MAX_SUMMARY_CHARS
 from evo_agents.hub.server.opportunities import service as project_opportunities
 from evo_agents.hub.server.opportunities.models import ProjectOpportunityWrite
-from evo_agents.hub.server.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.security import Principal
 
 OPTIONAL = ("window_until", "window_note", "answers")  # what a new opportunity may say besides its texts

@@ -7,7 +7,7 @@ from urllib.parse import quote
 from pydantic import BaseModel, Field
 
 from evo_agents.hub.server.outputs.models import RunOutput
-from evo_agents.hub.server.task_dispatch import Task
+from evo_agents.hub.server.runs.models.task_dispatch import Task
 
 
 class TaskRunSummary(Task):

@@ -43,8 +43,8 @@ from evo_agents.hub.server.canvas.repository import judging as rows_of
 from evo_agents.hub.server.canvas.repository import store
 from evo_agents.hub.server.canvas.service import checks, reads, writes
 from evo_agents.hub.server.canvas.service.acting import PLUGIN, STRATEGIST, Acting, member_access
-from evo_agents.hub.server.projects import ProjectAccess
-from evo_agents.hub.server.task_dispatch import hand_own_task
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
+from evo_agents.hub.server.runs.service.task_dispatch import hand_own_task
 from evo_agents.hub.tables_canvas import MAX_SUMMARY_CHARS
 
 log = logging.getLogger("evo_agents.hub.server.canvas.judging")  # the name it logged under before the layers

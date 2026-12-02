@@ -24,7 +24,8 @@ from evo_agents.hub.server.kg.service.audience import reader_audience
 from evo_agents.hub.server.kg.service.eval_sets import latest_set
 from evo_agents.hub.server.kg.service.graph import member
 from evo_agents.hub.server.kg.service.web import require_reader
-from evo_agents.hub.server.projects import ProjectAccess, project_access
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.security import holds
 from evo_agents.kg import settings as kg_settings
 

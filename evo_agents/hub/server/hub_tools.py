@@ -60,10 +60,10 @@ from evo_agents.hub.kg.serve.graph import Handles
 from evo_agents.hub.memory import AGENT_SINK
 from evo_agents.hub.memory_files import memory_type
 from evo_agents.hub.memory_places import HARNESS
-from evo_agents.hub.server import kg, skills, work_cards, work_status_models
+from evo_agents.hub.server import kg, work_cards, work_status_models
 from evo_agents.hub.server.agents.models.asks import AgentAnswerIn, AgentAskIn
 from evo_agents.hub.server.agents.service import asks as agent_asks
-from evo_agents.hub.server.blobs import put_bytes
+from evo_agents.hub.server.blob_store.service.store import put_bytes
 from evo_agents.hub.server.chats.models.agents import AgentMessageIn
 from evo_agents.hub.server.chats.service import agents as chat_agents
 from evo_agents.hub.server.cron.models import CronCreateIn
@@ -81,6 +81,8 @@ from evo_agents.hub.server.outputs.models import OutputIn
 from evo_agents.hub.server.outputs.service import store as output_store
 from evo_agents.hub.server.runs.service.plan_runs import held_row
 from evo_agents.hub.server.security import WORKER
+from evo_agents.hub.server.skill_bundles.models.skills import AUDIENCES, EVERYONE
+from evo_agents.hub.server.skill_bundles.repository.skills import latest_skills
 from evo_agents.hub.skills import MAX_BUNDLE, SKILL_FILE, BundleError, read_bundle
 
 if TYPE_CHECKING:
@@ -339,9 +341,9 @@ async def allowed_skills(
         user = await hub_principal(conn, run_id, WORKER)
     except HTTPException:
         return ()
-    with_global = skills.AUDIENCES if config.is_admin(user.admin_login) else (skills.EVERYONE,)
+    with_global = AUDIENCES if config.is_admin(user.admin_login) else (EVERYONE,)
     found: dict[str, AllowedSkill] = {}
-    for row in (await conn.execute(skills.latest_skills(with_global, [project_id]))).all():
+    for row in (await conn.execute(latest_skills(with_global, [project_id]))).all():
         if not profiles.allows(permissions, "skill", row.name):
             continue
         key = row.name.lower()

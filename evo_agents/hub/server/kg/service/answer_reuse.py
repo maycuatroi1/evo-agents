@@ -21,7 +21,7 @@ from evo_agents.hub.server.kg.models.answer_reuse import (
     ContextAnswerWeeks,
 )
 from evo_agents.hub.server.kg.repository import answer_reuse as repository
-from evo_agents.hub.server.projects import project_access
+from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.security import Principal, holds
 from evo_agents.hub.server.signals.models import SignalIn
 

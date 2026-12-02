@@ -27,7 +27,7 @@ from evo_agents.hub.server.canvas.models.rows import CanvasRow, ClaimRow, Eviden
 from evo_agents.hub.server.canvas.models.writing import MAX_CLAIMS, MAX_EVIDENCE, Author, EvidenceInput, Report, Writer
 from evo_agents.hub.server.canvas.repository import store
 from evo_agents.hub.server.canvas.service import links, reads, writes
-from evo_agents.hub.server.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.tables_canvas import (
     ACTORS,
     DIRECTIONS,

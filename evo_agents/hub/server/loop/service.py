@@ -15,7 +15,8 @@ from evo_agents.hub.server.loop import breaker as loop_breaker
 from evo_agents.hub.server.loop.board_items import DecisionBoard
 from evo_agents.hub.server.loop.chain import LoopItemChain
 from evo_agents.hub.server.loop.items import LoopGoal, LoopItems
-from evo_agents.hub.server.projects import ProjectAccess, project_access
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.security import Principal, holds
 
 

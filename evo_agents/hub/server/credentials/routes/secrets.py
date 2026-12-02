@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Request, Response
 
-from evo_agents.hub.server.auth import NO_STORE
 from evo_agents.hub.server.autonomy.service import guards as route_autonomy
 from evo_agents.hub.server.credentials.models.secrets import (
     Secret,
@@ -15,6 +14,7 @@ from evo_agents.hub.server.credentials.models.secrets import (
 )
 from evo_agents.hub.server.credentials.service import secrets
 from evo_agents.hub.server.errors import ErrorBody
+from evo_agents.hub.server.identity.models.auth import NO_STORE
 from evo_agents.hub.server.security import CurrentUser
 
 router = APIRouter(
