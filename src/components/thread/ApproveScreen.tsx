@@ -25,6 +25,7 @@ export function ApproveScreen({ campaign }: { campaign: string }) {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [done, setDone] = useState<"approved" | "changes_requested" | null>(null);
+  const [rated, setRated] = useState(false);
   const [overruling, setOverruling] = useState<string | null>(null);
   const [why, setWhy] = useState("");
 
@@ -193,6 +194,22 @@ export function ApproveScreen({ campaign }: { campaign: string }) {
         <p role="status" className="m-0 rounded-xl border border-line bg-panel-2 p-3.5 text-sm">
           {done === "approved" ? t("approve.doneApproved") : t("approve.doneChanges")}
         </p>
+      )}
+      {done && (
+        <section aria-labelledby={`${id}-rate`} className="flex flex-col gap-2">
+          <h2 id={`${id}-rate`} className="m-0 text-sm font-semibold">
+            {rated ? t("approve.rated") : t("approve.rate")}
+          </h2>
+          {!rated && (
+            <div className="flex gap-2">
+              {[1, 2, 3, 4, 5].map((n) => (
+                <Button key={n} disabled={busy} aria-label={t("approve.rateN", { n })} onClick={() => void act(async () => { await api(`/api/campaigns/${campaign}/review/rating`, { method: "POST", body: { score: n } }); setRated(true); })} className="h-12 flex-1 justify-center text-[15px]">
+                  {n}
+                </Button>
+              ))}
+            </div>
+          )}
+        </section>
       )}
 
       {summary?.canSign && s.next && !done && (

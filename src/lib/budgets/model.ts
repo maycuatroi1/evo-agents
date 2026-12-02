@@ -241,7 +241,7 @@ function csvCell(v: string): string {
   return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 }
 
-const csv = (head: string[], lines: string[][]) => [head.join(","), ...lines.map((l) => l.map(csvCell).join(","))].join("\r\n") + "\r\n";
+export const csv = (head: string[], lines: string[][]) => [head.join(","), ...lines.map((l) => l.map(csvCell).join(","))].join("\r\n") + "\r\n";
 
 /** The rows as CSV, exactly the rows given. */
 export function ledgerCsv(rows: readonly LedgerRow[]): string {
