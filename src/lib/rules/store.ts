@@ -1,4 +1,4 @@
-import { and, desc, eq, gt, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, notLike, sql } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { assets, brandRuleHits, brandRules, campaigns, deliverableVersions } from "@/db/schema";
 import { governedCall, type ServiceDeps } from "../connectors/service";
@@ -89,7 +89,7 @@ export async function latestVersionsOf(db: Db, spaceId: string, n = DRY_RUN_SIZE
     })
     .from(deliverableVersions)
     .innerJoin(campaigns, eq(campaigns.id, deliverableVersions.campaignId))
-    .where(and(eq(campaigns.spaceId, spaceId), eq(deliverableVersions.reverted, false)))
+    .where(and(eq(campaigns.spaceId, spaceId), eq(deliverableVersions.reverted, false), notLike(deliverableVersions.format, "doc:%")))
     .orderBy(desc(deliverableVersions.createdAt))
     .limit(n);
   return rows;

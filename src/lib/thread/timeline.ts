@@ -81,7 +81,7 @@ const TOOL_AGENT: Record<string, AgentId> = {
 export function phaseOfTask(key: string): StepKey {
   if (key === "brief") return "context";
   if (key === "brand-review" || key === "compliance-review") return "research";
-  if (key === "copy" || key.startsWith("visual-")) return "translate";
+  if (key === "copy" || key === "key-message" || key.startsWith("design-brief-") || key.startsWith("visual-")) return "translate";
   return "execute";
 }
 

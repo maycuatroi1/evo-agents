@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { agentById, type AgentId } from "@/lib/design/agents";
 import type { Translate } from "@/lib/i18n";
+import { isDirectionTask } from "@/lib/create/direction";
 import { taskFormat, type ThreadItem, type ThreadView } from "@/lib/thread/timeline";
 import { AgentAvatar } from "../ui/AgentMark";
 import { Button } from "../ui/Button";
@@ -188,7 +189,7 @@ export function ThreadLog({ view, events, chosen, canEdit, open, onPick, onUseTa
               <div className="mt-1">
                 <FoldedMarkdown text={task.output} />
               </div>
-              {canEdit && open && (
+              {canEdit && open && !isDirectionTask(it.key) && (
                 <div className="mt-2">
                   <Button size="sm" onClick={() => onUseTask(it.key)}>
                     {t("task.use", { format: formatLabel(t, format) })}

@@ -142,7 +142,9 @@ describe("the crew timeline", () => {
     const d = queueDepth(s.tasks);
     expect(d.brief).toBe(0);
     expect(d["brand-review"]).toBe(1);
-    expect(d.copy).toBe(2);
+    // The key message comes after the brand review, and the copy after the key message.
+    expect(d["key-message"]).toBe(2);
+    expect(d.copy).toBe(3);
     s.tasks.brief!.status = "done";
     expect(queueDepth(s.tasks).brief).toBeUndefined();
     expect(queueDepth(s.tasks)["brand-review"]).toBe(0);

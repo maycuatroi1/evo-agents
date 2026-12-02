@@ -3,13 +3,15 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/db/client";
 import { deliverableVersions } from "@/db/schema";
+import { docRefOf } from "@/lib/create/direction";
 import { FORMAT_KEYS } from "@/lib/create/flow";
 import { undoTarget } from "@/lib/create/proofing";
 import { versionsOf } from "@/lib/create/store";
 import { guardCampaign } from "@/lib/guard";
 import { settleStatus } from "@/lib/review/store";
 
-const Body = z.object({ format: z.enum(FORMAT_KEYS) });
+// A deliverable's format, or one of the key message and design brief documents, which are versions too.
+const Body = z.object({ format: z.union([z.enum(FORMAT_KEYS), z.string().refine((f) => docRefOf(f) !== null)]) });
 
 // Undo marks the head version of a format reverted; nothing is deleted, so its pins and history stay readable.
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {

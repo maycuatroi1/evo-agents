@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { CONNECTORS } from "@/lib/ai/catalog";
 import { CREATE_STEPS, FORMATS, type FormatKey, type StepKey } from "@/lib/create/flow";
+import { planChannels } from "@/lib/create/direction";
 import { imcPlanOf } from "@/lib/create/imc";
 import { BP, SAFE_MARGIN, headOf, outsideSafeArea, pinAt, timecode, undoTarget } from "@/lib/create/proofing";
 import { agentById } from "@/lib/design/agents";
@@ -14,6 +15,7 @@ import { PaperLabel } from "../ui/ArtifactFrame";
 import { Button } from "../ui/Button";
 import { Markdown } from "../ui/Markdown";
 import { useT } from "../ui/PrefsProvider";
+import { DirectionDocs } from "./DirectionDocs";
 import { ImcPlanDoc } from "./ImcPlanDoc";
 import { formatLabel, stepLabel } from "./labels";
 import { PanelIcon, paneButton } from "./PaneSplit";
@@ -24,7 +26,7 @@ import { PanelIcon, paneButton } from "./PaneSplit";
 
 export type ArtifactTab = { kind: "step"; step: StepKey } | { kind: "format"; format: FormatKey };
 
-const DOC_STEPS: StepKey[] = ["context", "research", "empathy", "angle"];
+const DOC_STEPS: StepKey[] = ["context", "research", "empathy", "angle", "translate"];
 
 /** The provenance line of a version: the agent, the connector or hub run, the masking and who approved the send. */
 export function provenanceLine(t: Translate, p: Provenance): string {
@@ -139,7 +141,7 @@ export function ArtifactPane(p: Props) {
 type Opt = { key: string; text: string; est?: number };
 
 /** A step's document: its notes on the paper sheet, and for the angle its options. */
-function StepDoc({ campaign, title, steps, canEdit, step, history, onChange }: Props & { step: StepKey }) {
+function StepDoc({ campaign, title, steps, versions, pins, formats, angleTotal, canEdit, step, history, onChange }: Props & { step: StepKey }) {
   const t = useT();
   const id = useId();
   const row = steps.find((s) => s.step === step);
@@ -264,6 +266,18 @@ function StepDoc({ campaign, title, steps, canEdit, step, history, onChange }: P
         </article>
       )}
       {imc && !editing && <ImcPlanDoc plan={imc} title={title ?? ""} />}
+      {step === "translate" && !editing && (
+        <DirectionDocs
+          campaign={campaign}
+          formats={formats}
+          versions={versions}
+          pins={pins}
+          channels={planChannels(imcPlanOf(steps.find((s) => s.step === "research")?.payload))}
+          canEdit={canEdit}
+          open={angleTotal !== null && angleTotal >= 28}
+          onChange={onChange}
+        />
+      )}
       {step === "angle" && history.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] text-ink-3">
           <span>{t("artifact.history")}</span>
