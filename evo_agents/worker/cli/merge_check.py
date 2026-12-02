@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from evo_agents.clikit import Arg, Result, Text
 from evo_agents.worker.cli.base import AgentCommand, AgentRunContext
-from evo_agents.worker.run_decisions import noted_decision
+from evo_agents.worker.runner.decisions import noted_decision
 
 
 class MergeCheck(AgentCommand):

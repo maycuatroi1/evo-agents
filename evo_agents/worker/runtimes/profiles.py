@@ -25,7 +25,7 @@ Claude Code 2.1.296 through claude-agent-sdk 0.2.165:
   allowlist, unless the owner's settings widen it (merged as well).
 - a PreToolUse hook, which Claude Code consults for subagents too and under bypassPermissions, refuses a call of a
   tool of an MCP server, of a skill or of a subagent on a model the profile leaves out (``claude_call_refusal``).
-  The hook of autonomy (``evo_agents.worker.autonomy_hook``) runs beside it in every run with a snapshot of autonomy,
+  The hook of autonomy (``evo_agents.worker.guards.autonomy``) runs beside it in every run with a snapshot of autonomy,
   under a profile or not, and the file floor of the same module in every run of the daemon.
 - instructions: after the adapter's own note in ``--append-system-prompt`` (``with_instructions``).
 
@@ -345,15 +345,15 @@ def claude_hooks(profile: Profile | None, autonomy=None, floor=None, waits=None)
     or model and the run has none of them."""
     hooks = []
     if floor is not None:
-        from evo_agents.worker.autonomy_hook import claude_floor_hook
+        from evo_agents.worker.guards.autonomy import claude_floor_hook
 
         hooks.append(claude_floor_hook(floor))
     if waits is not None:
-        from evo_agents.worker.wait_guard import claude_wait_hook
+        from evo_agents.worker.guards.waits import claude_wait_hook
 
         hooks.append(claude_wait_hook(waits))
     if autonomy is not None:
-        from evo_agents.worker.autonomy_hook import claude_hook
+        from evo_agents.worker.guards.autonomy import claude_hook
 
         hooks.append(claude_hook(autonomy))
     if profile is not None and any(profile.allowed(axis) is not None for axis in ("tool", "skill", "model")):

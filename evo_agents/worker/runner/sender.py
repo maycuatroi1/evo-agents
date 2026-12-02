@@ -10,7 +10,7 @@ from evo_agents.worker.runner.common import HARD_STOP_TRIES, log, wait_or
 from evo_agents.worker.spool import Spool
 
 if TYPE_CHECKING:
-    from evo_agents.worker.run_host import RunHost
+    from evo_agents.worker.runner.host import RunHost
 
 FLUSH_DEBOUNCE = 0.2  # seconds of events gathered into one batch
 

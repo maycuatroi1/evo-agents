@@ -49,8 +49,8 @@ from typing import ClassVar
 
 from evo_agents.worker.adapter import AgentEvent, RunContext
 from evo_agents.worker.claude_trust import TrustError, trust_folder
-from evo_agents.worker.interactive_pty import Attached, Ring
-from evo_agents.worker.interactive_tmux import (
+from evo_agents.worker.interactive.pty import Attached, Ring
+from evo_agents.worker.interactive.tmux import (
     TMUX_SOCKET_VARIABLE,
     Tmux,
     TmuxError,
@@ -58,7 +58,7 @@ from evo_agents.worker.interactive_tmux import (
     session_name,
     write_script,
 )
-from evo_agents.worker.interactive_transcript import (
+from evo_agents.worker.interactive.transcript import (
     JsonlFollower,
     claude_config_dir,
     claude_state_path,
@@ -72,7 +72,7 @@ from evo_agents.worker.interactive_transcript import (
     terminal_text,
     worktree_folders,
 )
-from evo_agents.worker.interactive_web import WebTerminal, ws_url
+from evo_agents.worker.interactive.web import WebTerminal, ws_url
 from evo_agents.worker.runtimes import claude_code, codex, common, gateway, hub_tools, opencode, profiles
 
 __all__ = [

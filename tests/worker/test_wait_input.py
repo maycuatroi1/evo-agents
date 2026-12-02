@@ -7,12 +7,12 @@ from datetime import UTC, datetime
 
 import pytest
 
-from evo_agents.worker import output_files
 from evo_agents.worker.agent_input import payload_contains, wait_until
 from evo_agents.worker.cli.ask import ASK
 from evo_agents.worker.cli.base import AgentRunContext
 from evo_agents.worker.cli.wait import WAIT
 from evo_agents.worker.home import WorkerHome, WorkerStateError
+from evo_agents.worker.outputs import files as output_files
 
 NOW = datetime(2026, 10, 24, 15, 54, tzinfo=UTC)
 RUN = 707

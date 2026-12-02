@@ -20,7 +20,7 @@ from evo_agents.worker.background import spawn
 from evo_agents.worker.browser import install as browser_install
 
 if TYPE_CHECKING:
-    from evo_agents.worker.daemon import Daemon
+    from evo_agents.worker.daemon.core import Daemon
 
 log = logging.getLogger("evo_agents.worker")
 

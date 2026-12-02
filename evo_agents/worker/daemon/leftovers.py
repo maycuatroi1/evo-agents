@@ -17,14 +17,15 @@ from collections.abc import Mapping
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
-from evo_agents.worker import interactive, orphans, verify_jobs
+from evo_agents.worker import orphans, verify_jobs
 from evo_agents.worker.browser import session as browser_session
-from evo_agents.worker.credentials import socket_path
+from evo_agents.worker.credentials.core import socket_path
+from evo_agents.worker.interactive import core as interactive
 from evo_agents.worker.run import Sender
 from evo_agents.worker.spool import Spool, leftover_runs
 
 if TYPE_CHECKING:
-    from evo_agents.worker.daemon import Daemon
+    from evo_agents.worker.daemon.core import Daemon
 
 log = logging.getLogger("evo_agents.worker")
 

@@ -1,5 +1,5 @@
 """``tmux attach`` of a run's session on a PTY of the worker's own, for the web terminal
-(``evo_agents.worker.interactive_web``), and the ring of what that terminal printed last."""
+(``evo_agents.worker.interactive.web``), and the ring of what that terminal printed last."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ import termios
 from collections.abc import Iterable
 
 from evo_agents.hub import terminal as frames
-from evo_agents.worker.interactive_tmux import Tmux, exact_target
+from evo_agents.worker.interactive.tmux import Tmux, exact_target
 
 log = logging.getLogger("evo_agents.worker")
 

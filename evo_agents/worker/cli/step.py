@@ -1,15 +1,17 @@
 """``evo-agents worker step KEY STATUS``: the agent of a plan run reports a step of the run's plan to the hub
 (POST /v1/worker/runs/{id}/steps/{key}). ``done`` runs the step's verify commands again in the repo's worktree, commits
 what is left and pushes the run's branch before it reports (``step_verify``); ``verify`` runs the verify alone, as a
-job of the worker. What it checks first is in ``evo_agents.worker.step_report``.
+job of the worker. What it checks first is in ``evo_agents.worker.step.report``.
 """
 
 from __future__ import annotations
 
 from evo_agents.clikit import NOTHING, Arg, Result, Text
 from evo_agents.hub import proofs
-from evo_agents.worker import output_files, step_report, step_verify
 from evo_agents.worker.cli.base import AgentCommand, AgentRunContext
+from evo_agents.worker.outputs import files as output_files
+from evo_agents.worker.step import report as step_report
+from evo_agents.worker.step import verify as step_verify
 
 AGENT_STEP_STATUSES = ("in_progress", "done", "pending")  # what POST /v1/worker/runs/{id}/steps/{key} takes
 

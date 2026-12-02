@@ -18,7 +18,8 @@ from typing import TYPE_CHECKING
 
 from evo_agents.hub import proofs
 from evo_agents.hub.runs import core as runs
-from evo_agents.worker import credentials, untrusted
+from evo_agents.worker import untrusted
+from evo_agents.worker.credentials import core as credentials
 from evo_agents.worker.runner.common import RunFailed, Stopped, cut, log
 from evo_agents.worker.runner.transitions import result_commands, summary_of
 

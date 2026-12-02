@@ -18,7 +18,7 @@ from collections.abc import Mapping
 from pathlib import Path
 
 from evo_agents.hub import approval_heads
-from evo_agents.worker.command_classes import API_MERGE, option_of, simple_commands
+from evo_agents.worker.guards.command_classes import API_MERGE, option_of, simple_commands
 
 GH_TIMEOUT = 15.0  # seconds gh may take to read a pull request
 FIELDS = "number,headRefOid,files,body,url"

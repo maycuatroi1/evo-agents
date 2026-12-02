@@ -21,8 +21,8 @@ from pathlib import Path
 
 import pytest
 
-from evo_agents.worker import interactive
 from evo_agents.worker.adapter import RunContext
+from evo_agents.worker.interactive import core as interactive
 from evo_agents.worker.runtimes import codex, opencode, profiles
 from evo_agents.worker.runtimes.codex import AUTO_COMPACT_LIMIT, TOOL_OUTPUT_LIMIT, compact_config, owner_compact_keys
 from evo_agents.worker.runtimes.opencode import PRUNE_SETTING, compaction_env

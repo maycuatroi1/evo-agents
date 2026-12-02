@@ -13,7 +13,7 @@ import asyncio
 import contextlib
 from typing import TYPE_CHECKING
 
-from evo_agents.worker import interactive
+from evo_agents.worker.interactive import core as interactive
 from evo_agents.worker.runner.common import RunFailed, cut, log
 
 if TYPE_CHECKING:

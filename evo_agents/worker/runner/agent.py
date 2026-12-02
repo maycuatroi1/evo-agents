@@ -63,23 +63,15 @@ from evo_agents.hub.credentials.core import HUB_TOKEN_ENV, HUB_URL_ENV
 from evo_agents.hub.curator import core as curator
 from evo_agents.hub.runs import core as runs
 from evo_agents.plugins.runtimes import AcpRuntime, is_plugin_runtime
-from evo_agents.worker import (
-    autonomy_hook,
-    environments,
-    guard,
-    interactive,
-    model_router,
-    oom,
-    orphans,
-    packs,
-    stacks,
-    venvs,
-    wait_guard,
-)
+from evo_agents.worker import environments, model_router, oom, orphans, packs, stacks, venvs
 from evo_agents.worker.adapter import AgentEvent, Outcome, ProfileRefused, RunContext, runtime_can
 from evo_agents.worker.browser import logins as browser_logins
 from evo_agents.worker.browser import session as browser_session
-from evo_agents.worker.credentials import config_env, credential_asks
+from evo_agents.worker.credentials.core import config_env, credential_asks
+from evo_agents.worker.guards import autonomy as autonomy_hook
+from evo_agents.worker.guards import policy as guard
+from evo_agents.worker.guards import waits as wait_guard
+from evo_agents.worker.interactive import core as interactive
 from evo_agents.worker.runner import authorship
 from evo_agents.worker.runner.common import RunFailed, cut, log
 from evo_agents.worker.runner.limits import Limits

@@ -50,7 +50,7 @@ nothing is guarded then. The answer carries an `ETag` and takes `If-None-Match`.
 
 ## The guards
 
-**Worker** (`evo_agents/worker/guard.py`). The heartbeat answer's `settings.guard` is the policy's digest. When it
+**Worker** (`evo_agents/worker/guards/policy.py`). The heartbeat answer's `settings.guard` is the policy's digest. When it
 differs from the policy the worker holds, the daemon fetches the policy into `<worker home>/guard/policy.json`, or
 removes the file for an empty digest. Its environment names the file in `EVO_GUARD_POLICY` from its start, so:
 

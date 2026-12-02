@@ -13,8 +13,8 @@ ends; the hub revokes what it can. A machine set up this way keeps only its work
 
 `evo_agents/hub/credentials/core.py` holds the model both ends share; `evo_agents/hub/server/credentials/models/sealing.py` seals values,
 `evo_agents/hub/server/credentials/routes/secrets.py` holds the owner's routes, `evo_agents/hub/server/forge/client/github_app.py` the GitHub App
-client, `evo_agents/hub/server/credentials/routes/leases.py` the worker's lease route, `evo_agents/worker/credentials.py` the
-daemon's side, and `evo_agents/worker/credential_commands.py` the commands a run calls on the daemon's socket (git's
+client, `evo_agents/hub/server/credentials/routes/leases.py` the worker's lease route, `evo_agents/worker/credentials/core.py` the
+daemon's side, and `evo_agents/worker/credentials/commands.py` the commands a run calls on the daemon's socket (git's
 helper, `evo-agents worker env`).
 
 ## Threat model
@@ -931,7 +931,7 @@ Credentials card.
 
 ## How the daemon hands leases over
 
-- **Memory only.** Leases live in the daemon's memory (`evo_agents/worker/credentials.py`), never in a file, a log
+- **Memory only.** Leases live in the daemon's memory (`evo_agents/worker/credentials/core.py`), never in a file, a log
   line or an event: worker.log masks every lease value, and so does the filter each event of the run goes through
   before the spool. The daemon counts which of its runs hold each value: a run that gives its leases back drops its
   values from both, those it took again and replaced included, and a value another run still holds stays masked. So
@@ -1119,7 +1119,7 @@ value.
 **How the daemon hands it over.** The daemon puts the token into the agent's environment as `EVO_HUB_TOKEN` and the
 hub's URL as `EVO_HUB_URL`: the URL the daemon itself reaches the hub at, the one the token was made through, else the
 lease's own; `https`, or `http` to a loopback address, as for any hub URL (`run_access_env` in
-`evo_agents/worker/credentials.py`). The value is masked in worker.log and in the run's events like every lease value,
+`evo_agents/worker/credentials/core.py`). The value is masked in worker.log and in the run's events like every lease value,
 and an interactive pane gets both variables from `eval "$(evo-agents worker env --run N)"`, never in its script. That
 lease is the one way the two variables get there: an `env` secret may not name a variable starting with `EVO_`
 (`env_name_refusal`), the daemon drops the ones its own environment holds from every run's agent, and a run of the
@@ -1303,7 +1303,7 @@ Only the worker's owner, signed in on the web, flips it.
 
 ## Checking a worker machine
 
-`evo-agents worker doctor [--json]` (`evo_agents/worker/doctor.py`) reads the machine, changes nothing, and lists
+`evo-agents worker doctor [--json]` (`evo_agents/worker/doctor/core.py`) reads the machine, changes nothing, and lists
 what it still holds or allows that a worker should not. Each finding has a `code`, a `severity` (`high`, `medium` or
 `low`), the `subject` it is about (an account, a path, a host, a runtime), a `detail` and a `fix`. The command exits 0
 when no finding is high and 2 when one is. A check that cannot run, its tool missing from PATH for one, is listed

@@ -25,9 +25,9 @@ from typing import TYPE_CHECKING
 
 from evo_agents.hub.curator import core as curator
 from evo_agents.hub.curator import history
-from evo_agents.worker import run_kinds
 from evo_agents.worker.hubapi import OUTAGE_TRIES, HubProblem, hub_retry
 from evo_agents.worker.runner import access
+from evo_agents.worker.runner import traits as run_kinds
 from evo_agents.worker.runner.common import RunFailed, cut, wait_or
 from evo_agents.worker.runner.conversation import Conversation
 from evo_agents.worker.runner.directory import RunDirectory

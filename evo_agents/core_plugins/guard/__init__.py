@@ -7,7 +7,7 @@ enable it, each term hashed (``evo_agents.hub.guard.core``, ``evo_agents.private
 
 - the worker, for every run: its git hooks refuse a commit message or a push to a guarded repo that holds a name, a
   ``gh`` before the real one on the agent's PATH refuses a pull request, issue, comment or release whose text holds
-  one, and the daemon's own pushes are checked the same way (``evo_agents.worker.guard``);
+  one, and the daemon's own pushes are checked the same way (``evo_agents.worker.guards.policy``);
 - a member's Claude Code session, through the evo-hub plugin's PreToolUse hook on Bash (``hub hook pre-tool-use``);
 - the hub, which takes a name out of the title and body of a pull request it opens on a guarded repo.
 

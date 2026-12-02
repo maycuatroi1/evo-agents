@@ -285,7 +285,7 @@ def _utf8_streams() -> None:
 def _run_lease_env(run_id: int, environ: Mapping[str, str]) -> Mapping[str, str] | None:
     """What run N's socket adds to its agent's environment (``evo-agents worker env --run N``), for the Claude Code
     calls of the knowledge graph, which imports no worker (``evo_agents.kg.claude_code.use_lease_env``)."""
-    from evo_agents.worker import credential_commands
+    from evo_agents.worker.credentials import commands as credential_commands
 
     return credential_commands.lease_env(run_id, environ=environ)
 

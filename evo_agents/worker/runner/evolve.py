@@ -34,12 +34,13 @@ from typing import TYPE_CHECKING
 
 from evo_agents.hub.curator import core as curator
 from evo_agents.hub.curator import evolve, replay
-from evo_agents.worker import gitops, run_kinds, untrusted
+from evo_agents.worker import gitops, untrusted
 from evo_agents.worker.checkouts import default_branch_of
 from evo_agents.worker.hubapi import HubProblem
 from evo_agents.worker.runner import access, verify
 from evo_agents.worker.runner import evolve_eval as measure
 from evo_agents.worker.runner import replay_files as files
+from evo_agents.worker.runner import traits as run_kinds
 from evo_agents.worker.runner.common import RunFailed, cut, push_cause
 from evo_agents.worker.runner.conversation import Conversation
 from evo_agents.worker.runner.directory import RunDirectory

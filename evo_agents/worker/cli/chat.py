@@ -65,7 +65,7 @@ class ChatPost(ChatCommand):
     )
 
     def run(self, ctx: AgentRunContext) -> Result:
-        from evo_agents.worker.output_files import attached
+        from evo_agents.worker.outputs.files import attached
 
         args = ctx.args
         ctx.check()

@@ -20,7 +20,7 @@ from collections.abc import Callable, Mapping
 
 from evo_agents.hub.redact import redact
 from evo_agents.hub.runs import core as runs
-from evo_agents.worker import doctor
+from evo_agents.worker.doctor import core as doctor
 from evo_agents.worker.hubapi import HubProblem, Refused, WorkerHub
 
 log = logging.getLogger(__name__)

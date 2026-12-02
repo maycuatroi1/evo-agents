@@ -73,7 +73,7 @@ class Status(WorkerCommand):
     def run(self, ctx: WorkerContext) -> Result:
         from evo_agents.worker.adapter import detect_runtimes, load_adapters
         from evo_agents.worker.checkouts import discover
-        from evo_agents.worker.interactive import Tmux
+        from evo_agents.worker.interactive.core import Tmux
 
         home = ctx.home
         config = home.load_config()

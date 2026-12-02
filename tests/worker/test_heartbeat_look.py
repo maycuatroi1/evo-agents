@@ -11,8 +11,9 @@ import pytest
 
 pytest.importorskip("aiohttp", reason="the daemon needs the worker extra, evo-ak[worker]")
 
-from evo_agents.worker import daemon_heartbeat, health, worker_lines  # noqa: E402
-from evo_agents.worker.daemon_heartbeat import Heartbeat  # noqa: E402
+from evo_agents.worker import health, worker_lines
+from evo_agents.worker.daemon import heartbeat as daemon_heartbeat
+from evo_agents.worker.daemon.heartbeat import Heartbeat  # noqa: E402
 
 
 class Machine:

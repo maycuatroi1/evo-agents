@@ -1,4 +1,4 @@
-"""The session's log while a person drives it (``evo_agents.worker.interactive``): the records a runtime appends to
+"""The session's log while a person drives it (``evo_agents.worker.interactive.core``): the records a runtime appends to
 its transcript or rollout, mapped to the hub's events, and the text a terminal printed."""
 
 from __future__ import annotations

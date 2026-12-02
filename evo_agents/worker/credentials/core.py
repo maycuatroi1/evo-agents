@@ -50,7 +50,7 @@ them, and the agent's next start has them in its environment (``Agent.credential
 
 The other side of the socket, ``evo-agents worker git-credential --run N get|store|erase`` (git's credential
 protocol; store and erase do nothing), ``evo-agents worker env --run N`` and the asks of a Builder's push and of a chat
-run's ``repo open``, is ``evo_agents.worker.credential_commands``, over ``ask``. This module is standard library only,
+run's ``repo open``, is ``evo_agents.worker.credentials.commands``, over ``ask``. This module is standard library only,
 so git's helper starts without the worker extra; the daemon's side imports ``hubapi`` when it runs.
 
 A run of the Curator, and a release run (``RunCredentials.guarded``), never hands its agent a push credential, on GitHub
@@ -97,7 +97,7 @@ from evo_agents.hub.credentials.core import (
     env_name_refusal,
     normalize_origin,
 )
-from evo_agents.worker.credential_handover import (  # noqa: F401 (callers read them as credentials.<name>, as before)
+from evo_agents.worker.credentials.handover import (  # noqa: F401 (callers read them as credentials.<name>, as before)
     SOCKET_TIMEOUT,
     ask,
     bind_socket,

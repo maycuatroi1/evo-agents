@@ -15,8 +15,8 @@ import asyncio
 from datetime import UTC, datetime
 
 from evo_agents.clikit import Arg, Result, Text
-from evo_agents.worker import autonomy_hook
 from evo_agents.worker.cli.base import EXIT_FAILED, AgentCommand, AgentRunContext
+from evo_agents.worker.guards import autonomy as autonomy_hook
 from evo_agents.worker.home import WorkerStateError
 
 

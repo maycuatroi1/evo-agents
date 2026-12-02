@@ -21,11 +21,11 @@ from typing import TYPE_CHECKING
 
 from evo_agents.hub.runs import core as runs
 from evo_agents.plugins.runtimes import AcpRuntime
-from evo_agents.worker import guard
+from evo_agents.worker.guards import policy as guard
 from evo_agents.worker.runtimes.acp import adapter_class
 
 if TYPE_CHECKING:
-    from evo_agents.worker.daemon import Daemon
+    from evo_agents.worker.daemon.core import Daemon
 
 log = logging.getLogger("evo_agents.worker")
 

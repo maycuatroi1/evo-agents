@@ -9,7 +9,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from evo_agents.worker import step_verify
+from evo_agents.worker.step import verify as step_verify
 
 LEAVE = "sleep 300 & echo $! > leftover.pid; (setsid sleep 300 & echo $! > escaped.pid) ; echo started"
 

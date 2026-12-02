@@ -76,7 +76,7 @@ from evo_agents.hub.server.srs.models import doc as srs_doc
 from evo_agents.hub.server.srs.service import reviews as srs_reviews
 from evo_agents.hub.server.workers.service import shares as worker_shares
 from evo_agents.hub.tables import core as tables
-from evo_agents.worker.credentials import run_access_env
+from evo_agents.worker.credentials.core import run_access_env
 from tests.hub import test_credentials_api as credentials_api
 from tests.hub.account_pool_setup import give_account_pool
 from tests.hub.live import ADMIN, bearer, sql, table_dump

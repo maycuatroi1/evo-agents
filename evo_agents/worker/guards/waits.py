@@ -17,9 +17,9 @@ worker could not self-update while it was held.
   elsewhere ends (WATCHERS: ``gh run watch``, ``gh pr checks --watch``, ``watch``, ``evo-agents hub run logs --follow``,
   ``evo-agents hub run watch``).
 
-It refuses too, through ``evo_agents.worker.broad_tests``, a Bash command that runs a broad test selection (the whole
+It refuses too, through ``evo_agents.worker.guards.test_runs``, a Bash command that runs a broad test selection (the whole
 suite, a directory, more than ``broad_tests.MAX_FILES`` files, or a ``timeout`` over ``broad_tests.MAX_SECONDS``), and
-through ``evo_agents.worker.broad_checks`` one that runs the checks of every package of a JavaScript workspace
+through ``evo_agents.worker.guards.workspace_checks`` one that runs the checks of every package of a JavaScript workspace
 (``pnpm check`` of a root whose script runs ``turbo run typecheck``, ``turbo run`` or ``pnpm -r`` without a filter),
 read from the directory the hook says the session is in. Both read the command less the bodies of its heredocs.
 
@@ -36,8 +36,10 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from pathlib import PurePosixPath
 
-from evo_agents.worker import broad_checks, broad_tests, run_kinds
-from evo_agents.worker.command_classes import SHELLS, shell_script, simple_commands, without_heredocs
+from evo_agents.worker.guards import test_runs as broad_tests
+from evo_agents.worker.guards import workspace_checks as broad_checks
+from evo_agents.worker.guards.command_classes import SHELLS, shell_script, simple_commands, without_heredocs
+from evo_agents.worker.runner import traits as run_kinds
 
 SLEEP_LIMIT = 120  # seconds one sleep may last before it is a wait
 LOOP_SLEEP = 5  # seconds a sleep inside a loop may last before the loop is a poll

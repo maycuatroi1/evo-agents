@@ -1,4 +1,4 @@
-"""tmux for interactive runs (``evo_agents.worker.interactive``): the server the worker uses, its sessions, and the
+"""tmux for interactive runs (``evo_agents.worker.interactive.core``): the server the worker uses, its sessions, and the
 script a terminal UI starts through, which sets the agent's environment whatever the tmux server's is."""
 
 from __future__ import annotations

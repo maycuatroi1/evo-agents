@@ -21,7 +21,7 @@ class GitCredential(WorkerCommand):
     arguments = (RUN, Arg("action", help="get, store or erase, as git calls its helper"))
 
     def run(self, ctx: WorkerContext) -> Result:
-        from evo_agents.worker import credential_commands
+        from evo_agents.worker.credentials import commands as credential_commands
 
         status = credential_commands.git_credential(ctx.args.run, ctx.args.action, sys.stdin, ctx.out, sys.stderr)
         return Result(None, status=status)

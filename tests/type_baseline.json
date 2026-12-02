@@ -10992,7 +10992,7 @@
                 }
             }
         ],
-        "./evo_agents/worker/autonomy_hook.py": [
+        "./evo_agents/worker/guards/autonomy.py": [
             {
                 "code": "reportCallIssue",
                 "range": {
@@ -11450,7 +11450,7 @@
                 }
             }
         ],
-        "./evo_agents/worker/doctor.py": [
+        "./evo_agents/worker/doctor/core.py": [
             {
                 "code": "reportOptionalSubscript",
                 "range": {
@@ -11750,7 +11750,7 @@
                 }
             }
         ],
-        "./evo_agents/worker/interactive.py": [
+        "./evo_agents/worker/interactive/core.py": [
             {
                 "code": "reportOptionalSubscript",
                 "range": {
@@ -13866,7 +13866,7 @@
                 }
             }
         ],
-        "./evo_agents/worker/step_verify.py": [
+        "./evo_agents/worker/step/verify.py": [
             {
                 "code": "reportArgumentType",
                 "range": {

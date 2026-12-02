@@ -23,11 +23,12 @@ pytest.importorskip("aiohttp", reason="the daemon needs the worker extra, evo-ak
 from evo_agents.cli import main as cli_main
 from evo_agents.hub import outputs
 from evo_agents.hub.credentials.core import Lease
-from evo_agents.worker import credentials, interactive
-from evo_agents.worker.daemon import Daemon
+from evo_agents.worker.credentials import core as credentials
+from evo_agents.worker.daemon.core import Daemon
 from evo_agents.worker.home import WorkerHome
 from evo_agents.worker.hubapi import Refused
-from evo_agents.worker.output_queue import OutputQueue
+from evo_agents.worker.interactive import core as interactive
+from evo_agents.worker.outputs.queue import OutputQueue
 from evo_agents.worker.runner import outputs as run_outputs
 from evo_agents.worker.runner.outputs import SENT_FILE, Outputs, outputs_files, redacted
 from evo_agents.worker.runtimes import claude_code, claude_events

@@ -39,7 +39,7 @@ import os
 import re
 from pathlib import Path, PurePosixPath
 
-from evo_agents.worker.command_classes import SHELLS, shell_script, steps
+from evo_agents.worker.guards.command_classes import SHELLS, shell_script, steps
 
 MAX_DEPTH = 6  # scripts, shells and runners read inside one another
 MAX_UP = 12  # directories walked up to the package.json of a script

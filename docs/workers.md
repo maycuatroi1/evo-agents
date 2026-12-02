@@ -1400,7 +1400,7 @@ looked at once each time the wait wakes. A wait inside the session parks nothing
 while a command the agent started in the background runs, up to the run's time cap, and run #1537 of evo-agents held a
 worker slot for more than seven hours that way, with Monitor watches of a tag's CI, PyPI and builds of the knowledge
 graph, loops that slept and a `sleep 590`. So a claude-code plan or chat run gets a PreToolUse hook of waits
-(`evo_agents.worker.wait_guard`) that refuses Monitor, a Bash command that sleeps 2 minutes or more at once, a loop that
+(`evo_agents.worker.guards.waits`) that refuses Monitor, a Bash command that sleeps 2 minutes or more at once, a loop that
 sleeps 5 seconds or more, and `gh run watch`, `gh pr checks --watch`, `watch`, `evo-agents hub run logs --follow` and
 `evo-agents hub run watch`,
 in the foreground or the background, with words that name `evo-agents worker wait`; each refusal is a `system` event of
@@ -1409,7 +1409,7 @@ poll kept in a script gets past it; the run's prompt and its system note say the
 every Monitor watch, the session is not offered Monitor at all (`--disallowedTools Monitor`), and the system note says
 that a command started in the background on the machine wakes the session in a new turn when it ends.
 
-The same hook refuses a broad test run (`evo_agents.worker.broad_tests`): a pytest command that names no test file or
+The same hook refuses a broad test run (`evo_agents.worker.guards.test_runs`): a pytest command that names no test file or
 node (the whole suite, or the suite less what `--ignore` leaves out), a directory or a glob, more than 10 files, or a
 `timeout` over 600 seconds; `--collect-only` and `--last-failed` pass. The step's verify runs once through the worker,
 the Judge of the merge check runs the verify of every done step again, and the full CI runs on the release tag: run
@@ -1424,7 +1424,7 @@ only the pull requests an open wait names, at each pass of the reaper (`workflow
 moment once per head commit as an event `github.pull_request` (`repo`, `number`, `moment`, `state`, `merged`,
 `head_sha`, `ci`, `url`), and a wait whose `--contains` match it wakes. Leave `moment` out to wake on the first of them.
 
-It refuses the checks of every package of a JavaScript workspace too (`evo_agents.worker.broad_checks`), in the
+It refuses the checks of every package of a JavaScript workspace too (`evo_agents.worker.guards.workspace_checks`), in the
 foreground or the background: `turbo run TASK` without `--filter` or `--affected`, `pnpm -r` of a script or of a
 typecheck or test tool without `--filter`, `npm` with `--workspaces`, `yarn workspaces foreach`, `nx run-many`,
 `lerna run`, and a script of a package.json that runs one of those, such as `pnpm check` at the root of a workspace
@@ -2847,8 +2847,8 @@ A run with a snapshot of autonomy also commits through hooks that add the traile
 
 The claim of a run with a snapshot of autonomy carries its card (`autonomy`: each class with its mode and
 source). For every claude-code run that has one, under any profile and still under bypassPermissions, the daemon adds a
-second PreToolUse hook (`evo_agents/worker/autonomy_hook.py`) beside the refusal of `claude` calls. It sorts each Bash
-command into a class by the patterns of `evo_agents/worker/command_classes.py` (a forced push, `DROP TABLE` through an
+second PreToolUse hook (`evo_agents/worker/guards/autonomy.py`) beside the refusal of `claude` calls. It sorts each Bash
+command into a class by the patterns of `evo_agents/worker/guards/command_classes.py` (a forced push, `DROP TABLE` through an
 SQL client, `rm -rf` outside the worktree, `terraform destroy` are K9; `gh pr merge` and a push to a default branch K5;
 a tag `v*` and `gh release create` K6; ...) and acts on the class's mode: deny refuses with the class, the mode and the
 source; ask refuses and tells the agent to run `evo-agents worker ask --category <category>` and then the command again
@@ -3001,7 +3001,7 @@ Claude Code only:
   how much the run may still take (`GET /v1/worker/runs/{id}/output-settings`): a file past a limit (200 MiB a file,
   500 outputs or 1 GiB a run) is an `error:` line naming it and exit status 1, and nothing is sent; a hub that does not
   answer then is no refusal. It then puts a copy of each file in the run's queue (`runs/<run>/outputs/` of the
-  worker's state, `evo_agents.worker.output_queue`) and returns: the daemon uploads them in the background.
+  worker's state, `evo_agents.worker.outputs.queue`) and returns: the daemon uploads them in the background.
   `--attach FILE` of `worker ask` and `worker chat post` sends files the same way, waits (at most 110 seconds) until
   the hub recorded them, and names them in the question or the message (`output_ids`, at most 20).
   `--interactive` of `worker output` and of `worker chat post --attach` marks each file an interactive answer: an
@@ -4060,7 +4060,7 @@ The update, once decided:
    uv's receipt lists and always `worker`, into `~/.evo/installs/<install>/staging`. A receipt can lack `worker` when
    evo-ak was installed again without it under a running daemon (seen 2026-10-22); nightly without it has no aiohttp,
    and `worker run` would not start. The staged install must start (`python -c 'import evo_agents.cli,
-   evo_agents.worker.daemon'` and `evo-agents --version`) and the daemon reads its commit. A failure here leaves the
+   evo_agents.worker.daemon.core'` and `evo-agents --version`) and the daemon reads its commit. A failure here leaves the
    install as it was.
 2. A copy of the install's environment and of its commands (the `evo-agents` symlink or file in `~/.local/bin`) into
    `~/.evo/installs/<install>/backup`, symlinks kept as symlinks. When the copy cannot be made (a full disk), the update

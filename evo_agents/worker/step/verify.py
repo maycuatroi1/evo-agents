@@ -230,7 +230,7 @@ async def push_step(hub, agent, key: str, name: str, workspace, body: dict, titl
     curator = agent.record.get("curator") if isinstance(agent.record.get("curator"), dict) else None
     if curator is not None and curator.get("role") == "builder":
         # A Builder of the Curator holds no credential: the daemon pushes the run's branch for it.
-        from evo_agents.worker import credential_commands
+        from evo_agents.worker.credentials import commands as credential_commands
 
         answer = await asyncio.to_thread(credential_commands.ask_push, agent.home, agent.run_id, name, title)
         if answer.get("error") or not isinstance(answer.get("head"), str):

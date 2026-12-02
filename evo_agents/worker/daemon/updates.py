@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING
 from evo_agents.worker.home import EXIT_UPDATED
 
 if TYPE_CHECKING:
-    from evo_agents.worker.daemon import Daemon
+    from evo_agents.worker.daemon.core import Daemon
 
 log = logging.getLogger("evo_agents.worker")
 

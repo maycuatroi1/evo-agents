@@ -12,9 +12,9 @@ from pathlib import Path
 from typing import TYPE_CHECKING, ClassVar
 
 if TYPE_CHECKING:
-    from evo_agents.worker.run_kinds import Kind
     from evo_agents.worker.runner.context import Run
     from evo_agents.worker.runner.directory import RunDirectory
+    from evo_agents.worker.runner.traits import Kind
 
 
 class RunKind:

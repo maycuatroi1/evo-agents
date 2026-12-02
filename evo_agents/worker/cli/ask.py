@@ -1,6 +1,6 @@
 """``evo-agents worker ask``: the agent of a plan run or an author run asks the run's owner a decision
 (POST /v1/worker/runs/{id}/decisions), noted in the run's file of decisions so the run waits for the answer. Its
-options, credential request and approval are checked first (``evo_agents.worker.run_decisions``).
+options, credential request and approval are checked first (``evo_agents.worker.runner.decisions``).
 """
 
 from __future__ import annotations
@@ -11,12 +11,13 @@ from evo_agents.clikit import Arg, Result, Text
 from evo_agents.hub import decision_asks
 from evo_agents.hub.credentials import requests as credential_requests
 from evo_agents.hub.runs import core as runs
-from evo_agents.worker import output_files, run_kinds
 from evo_agents.worker.agent_input import decision_extras, read_text
 from evo_agents.worker.cli.base import AgentCommand, AgentRunContext
 from evo_agents.worker.cli.output import attach_arg
 from evo_agents.worker.home import WorkerStateError
-from evo_agents.worker.run_decisions import asked_approval, asked_options, credential_request, noted_decision
+from evo_agents.worker.outputs import files as output_files
+from evo_agents.worker.runner import traits as run_kinds
+from evo_agents.worker.runner.decisions import asked_approval, asked_options, credential_request, noted_decision
 
 NO_RECOMMENDED = (
     "warning: no --recommended: the person may answer on a phone with one tap when you recommend an option "

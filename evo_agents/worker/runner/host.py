@@ -13,7 +13,7 @@ if TYPE_CHECKING:
     from evo_agents.worker.browser.session import BrowserSession
     from evo_agents.worker.home import WorkerConfig, WorkerHome
     from evo_agents.worker.hubapi import HubProblem, WorkerHub
-    from evo_agents.worker.interactive import Tmux
+    from evo_agents.worker.interactive.core import Tmux
     from evo_agents.worker.run import Run
     from evo_agents.worker.spool import SpoolBudget
 

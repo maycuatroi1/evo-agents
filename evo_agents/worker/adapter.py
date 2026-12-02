@@ -44,7 +44,7 @@ on this worker does the same with the lost attempt's session (``lost_attempt`` o
 
 An adapter whose ``interactive`` is true can also hand the session to a person: ``tui(context, session_id)`` gives the
 runtime's own terminal UI on that session (a new one on ``context.prompt`` when ``session_id`` is None), which the
-daemon runs in tmux (``evo_agents.worker.interactive``). Once the person hands the run back, a new adapter goes on
+daemon runs in tmux (``evo_agents.worker.interactive.core``). Once the person hands the run back, a new adapter goes on
 headless with ``context.resume_session`` set to the same session.
 
 Rules every adapter keeps, from what the runtimes do (research_notes/worker-runtimes.md of the harness):
@@ -111,7 +111,7 @@ from evo_agents.worker import packs
 from evo_agents.worker.environments import HOST_ENVIRONMENT, Environment
 
 if TYPE_CHECKING:
-    from evo_agents.worker.interactive import Tui
+    from evo_agents.worker.interactive.core import Tui
 
 log = logging.getLogger(__name__)
 
@@ -252,9 +252,11 @@ class RunContext:
     spent_seconds: float = 0.0
     environment: Environment = HOST_ENVIRONMENT  # where the agent runs: the host, or a container of a plugin's
     packs: tuple = ()  # the agent packs of the run's profile, built for it (``evo_agents.worker.packs.Pack``)
-    autonomy: object = None  # the hook of autonomy of a run with a snapshot (``evo_agents.worker.autonomy_hook.Gate``)
-    floor: object = None  # the file floor of every run of the daemon (``evo_agents.worker.autonomy_hook.Floor``)
-    waits: object = None  # the hook of waits of a plan run (``evo_agents.worker.wait_guard.WaitGuard``)
+    autonomy: object = (
+        None  # the hook of autonomy of a run with a snapshot (``evo_agents.worker.guards.autonomy.Gate``)
+    )
+    floor: object = None  # the file floor of every run of the daemon (``evo_agents.worker.guards.autonomy.Floor``)
+    waits: object = None  # the hook of waits of a plan run (``evo_agents.worker.guards.waits.WaitGuard``)
 
     @property
     def run_id(self) -> int:

@@ -11,8 +11,8 @@ worker is one ``error:`` line and exit status 1.
 from __future__ import annotations
 
 from evo_agents.clikit import Arg, Group, Result, Stderr, Text, Views
-from evo_agents.worker import credential_commands
 from evo_agents.worker.cli.base import EXIT_FAILED, AgentCommand, AgentRunContext
+from evo_agents.worker.credentials import commands as credential_commands
 from evo_agents.worker.home import WorkerStateError
 
 

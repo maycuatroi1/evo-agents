@@ -103,20 +103,23 @@ from evo_agents import __version__
 from evo_agents.guard_check import ENV as GUARD_ENV
 from evo_agents.hub.runs import core as runs
 from evo_agents.plugins.runtimes import AcpRuntime
-from evo_agents.worker import checkouts, doctor_report, guard, health, interactive, memory_room, skill_sync_loop
+from evo_agents.worker import checkouts, health, memory_room, skill_sync_loop
 from evo_agents.worker.adapter import Adapter, detect_adapters, detect_runtimes
 from evo_agents.worker.background import spawn
 from evo_agents.worker.browser import session as browser_session
-from evo_agents.worker.daemon_browser import BrowserInstall
-from evo_agents.worker.daemon_claims import Claims
-from evo_agents.worker.daemon_cleanup import Cleanup
-from evo_agents.worker.daemon_heartbeat import Heartbeat, heartbeat_seconds
-from evo_agents.worker.daemon_kg import Graphs
-from evo_agents.worker.daemon_leftovers import Leftovers
-from evo_agents.worker.daemon_state import WorkerState
-from evo_agents.worker.daemon_updates import Updates
+from evo_agents.worker.daemon.browser import BrowserInstall
+from evo_agents.worker.daemon.claims import Claims
+from evo_agents.worker.daemon.cleanup import Cleanup
+from evo_agents.worker.daemon.heartbeat import Heartbeat, heartbeat_seconds
+from evo_agents.worker.daemon.kg import Graphs
+from evo_agents.worker.daemon.leftovers import Leftovers
+from evo_agents.worker.daemon.state import WorkerState
+from evo_agents.worker.daemon.updates import Updates
+from evo_agents.worker.doctor import report as doctor_report
+from evo_agents.worker.guards import policy as guard
 from evo_agents.worker.home import WorkerConfig, WorkerHome, revoked_exit
 from evo_agents.worker.hubapi import HubProblem, Outdated, WorkerHub, new_session
+from evo_agents.worker.interactive import core as interactive
 from evo_agents.worker.power import KeepAwake, WakeWatch
 from evo_agents.worker.run import Run
 from evo_agents.worker.selfupdate.updater import SelfUpdate

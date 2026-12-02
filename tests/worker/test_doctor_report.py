@@ -1,4 +1,4 @@
-"""The daemon's doctor report (``evo_agents.worker.doctor_report``): what it sends of the doctor's findings (code,
+"""The daemon's doctor report (``evo_agents.worker.doctor.report``): what it sends of the doctor's findings (code,
 severity and the detail redacted, nothing else), when (at start, then every ``every`` seconds until the daemon stops),
 and that neither a hub without the route (404) nor a check that raises ends the loop. The hub is a fake object that
 records each body; the examined machine is a function of the test."""
@@ -14,7 +14,8 @@ import pytest
 pytest.importorskip("aiohttp", reason="the daemon needs the worker extra, evo-ak[worker]")
 
 from evo_agents.hub.runs import core as runs  # noqa: E402
-from evo_agents.worker import doctor, doctor_report  # noqa: E402
+from evo_agents.worker.doctor import core as doctor
+from evo_agents.worker.doctor import report as doctor_report
 from evo_agents.worker.hubapi import HubProblem, Refused  # noqa: E402
 
 
@@ -78,7 +79,7 @@ def test_doctor_report_loop_sends_at_start_and_again_after_every_until_stopped()
 
 def test_doctor_report_a_hub_without_the_route_is_info_and_a_failure_a_warning(caplog):
     report = a_report()
-    caplog.set_level(logging.INFO, logger="evo_agents.worker.doctor_report")
+    caplog.set_level(logging.INFO, logger="evo_agents.worker.doctor.report")
     old = FakeHub(Refused("not found", status=404))
     assert asyncio.run(doctor_report.send_once(old, lambda: report)) is None
     assert [r.levelno for r in caplog.records] == [logging.INFO] and old.bodies == [{"findings": []}]

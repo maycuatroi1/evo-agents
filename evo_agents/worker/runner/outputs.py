@@ -1,7 +1,7 @@
 """A run's outputs on their way to the hub (``evo_agents.hub.outputs``, docs/workers.md, section Outputs): the files
 its agent made that the run's readers see on the hub.
 
-- What the agent sends, in the run's queue (``evo_agents.worker.output_queue``): ``evo-agents worker output FILE...``
+- What the agent sends, in the run's queue (``evo_agents.worker.outputs.queue``): ``evo-agents worker output FILE...``
   (source sent), and the files ``worker ask --attach`` and ``worker chat post --attach`` wait on, whose answers name
   the outputs the question or the message carries.
 - The images the agent's tools gave (``take``): an adapter takes each image out of a tool's result and links to it
@@ -46,10 +46,10 @@ from typing import TYPE_CHECKING
 
 from evo_agents.hub import outputs
 from evo_agents.infra.files import write_atomic
-from evo_agents.worker import credentials
+from evo_agents.worker.credentials import core as credentials
 from evo_agents.worker.home import FILE_MODE
 from evo_agents.worker.hubapi import Backoff, HubProblem, Outdated, Refused, Unreachable
-from evo_agents.worker.output_queue import Item, OutputQueue
+from evo_agents.worker.outputs.queue import Item, OutputQueue
 from evo_agents.worker.runner.common import log
 
 if TYPE_CHECKING:

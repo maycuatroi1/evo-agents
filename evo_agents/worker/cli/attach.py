@@ -17,7 +17,7 @@ class Attach(WorkerCommand):
     arguments = (Arg("run", type=int, help="the run's id, as the web and `evo-agents hub run list` show it"),)
 
     def run(self, ctx: WorkerContext) -> Result:
-        from evo_agents.worker import interactive
+        from evo_agents.worker.interactive import core as interactive
 
         run_id = ctx.args.run
         record = next((item for item in ctx.home.load_runs() if item["id"] == run_id), {})

@@ -11,8 +11,8 @@ from pathlib import Path
 from evo_agents import __version__
 from evo_agents.hub import terminal as frames
 from evo_agents.hub.runs.core import PROTOCOL_HEADER, PROTOCOL_VERSION
-from evo_agents.worker.interactive_pty import Attached, Ring, pieces
-from evo_agents.worker.interactive_tmux import Tmux, session_name
+from evo_agents.worker.interactive.pty import Attached, Ring, pieces
+from evo_agents.worker.interactive.tmux import Tmux, session_name
 
 log = logging.getLogger("evo_agents.worker")
 

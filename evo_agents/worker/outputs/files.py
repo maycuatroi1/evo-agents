@@ -27,7 +27,7 @@ from pathlib import Path
 from evo_agents.hub import outputs
 from evo_agents.hub.client import HubError
 from evo_agents.worker.home import WorkerHome, WorkerStateError
-from evo_agents.worker.output_queue import OutputQueue
+from evo_agents.worker.outputs.queue import OutputQueue
 
 ATTACH_WAIT = 110.0  # seconds an attachment waits for the worker to send it, within the 2 minutes of a Bash call
 WAIT_STEP = 0.1

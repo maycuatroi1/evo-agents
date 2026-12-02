@@ -20,7 +20,7 @@ from __future__ import annotations
 import re
 from pathlib import PurePosixPath
 
-from evo_agents.worker.command_classes import SHELLS, shell_script, simple_commands
+from evo_agents.worker.guards.command_classes import SHELLS, shell_script, simple_commands
 
 MAX_FILES = 10  # test files one pytest command may name
 MAX_SECONDS = 600  # what a `timeout` around a pytest command may allow

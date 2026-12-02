@@ -57,9 +57,10 @@ from typing import TYPE_CHECKING
 
 from evo_agents.hub import chat_runs
 from evo_agents.hub.runs import core as runs
-from evo_agents.worker import attachments, gitops, run_kinds
+from evo_agents.worker import attachments, gitops
 from evo_agents.worker.hubapi import HubProblem, Unreachable, hub_retry
 from evo_agents.worker.runner import access, clones, transitions, verify
+from evo_agents.worker.runner import traits as run_kinds
 from evo_agents.worker.runner.branch_work import CHAT, BranchWork
 from evo_agents.worker.runner.common import HARD_STOP_TRIES, Parked, RunFailed, Stopped, cut, wait_or
 from evo_agents.worker.runner.conversation import Conversation, post_last_message

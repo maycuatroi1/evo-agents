@@ -31,9 +31,9 @@ from pathlib import Path
 
 from evo_agents.hub.claude import plugins as claude_plugins
 from evo_agents.hub.mcp.tools import SERVER_NAME
-from evo_agents.worker import run_kinds
 from evo_agents.worker.adapter import RunContext
 from evo_agents.worker.environments import Container
+from evo_agents.worker.runner import traits as run_kinds
 from evo_agents.worker.runtimes import claude_home, profiles
 
 SERVER = SERVER_NAME  # evo-hub, as the plugin names its server

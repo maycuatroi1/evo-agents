@@ -1,4 +1,4 @@
-"""The other side of a run's socket (``evo_agents.worker.credentials``, which answers it), each a command a process
+"""The other side of a run's socket (``evo_agents.worker.credentials.core``, which answers it), each a command a process
 of the run calls:
 
 - ``git_credential``: ``evo-agents worker git-credential --run N get|store|erase``, the run's helper in git's
@@ -19,7 +19,7 @@ import shlex
 from collections.abc import Mapping
 from urllib.parse import urlsplit
 
-from evo_agents.worker import credentials
+from evo_agents.worker.credentials import core as credentials
 from evo_agents.worker.home import WorkerHome
 
 MAX_INPUT_BYTES = 64 * 1024  # what git writes to its helper

@@ -55,10 +55,11 @@ from evo_agents.hub import diff_signs, knowledge_diff, security_pass
 from evo_agents.hub.curator import judge
 from evo_agents.hub.merge import gate as merge_gate
 from evo_agents.hub.runs import core as runs
-from evo_agents.worker import gitops, run_kinds, untrusted, venvs
+from evo_agents.worker import gitops, untrusted, venvs
 from evo_agents.worker.checkouts import default_branch_of
 from evo_agents.worker.hubapi import HubProblem, Unreachable, hub_retry
 from evo_agents.worker.runner import access, judge_knowledge, origin, verify
+from evo_agents.worker.runner import traits as run_kinds
 from evo_agents.worker.runner.common import RunFailed, cut
 from evo_agents.worker.runner.conversation import Conversation
 from evo_agents.worker.runner.directory import RunDirectory

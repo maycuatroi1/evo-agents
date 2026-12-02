@@ -60,7 +60,8 @@ from evo_agents.hub.server.app import create_app
 from evo_agents.hub.server.credentials.models.sealing import KEY_BYTES
 from evo_agents.hub.server.runs.service import reaper as run_reaper
 from evo_agents.hub.tables import core as tables
-from evo_agents.worker import doctor, worker_lines
+from evo_agents.worker import worker_lines
+from evo_agents.worker.doctor import core as doctor
 from tests.hub.live import ADMIN, bearer
 from tests.hub.test_plans import registration
 from tests.hub.test_runs import OWNER, PLAN, PROJECT, WRITER, plan_body

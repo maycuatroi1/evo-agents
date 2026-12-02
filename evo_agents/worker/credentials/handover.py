@@ -1,4 +1,4 @@
-"""How the daemon hands a run's leases over (``evo_agents.worker.credentials``, docs/credentials.md): the git
+"""How the daemon hands a run's leases over (``evo_agents.worker.credentials.core``, docs/credentials.md): the git
 configuration and environment the run's git and agent get, the masking of the values a run holds in logs and events
 (``remember``, ``forget``, ``scrub``), and the run's unix socket, both its path and binding for the daemon and ``ask``
 for the processes that talk to it. Standard library only, like ``credentials``, so git's helper starts without the

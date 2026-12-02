@@ -48,12 +48,13 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from evo_agents.worker import gitops, health, recovery, run_kinds, stacks
+from evo_agents.worker import gitops, health, recovery, stacks
 from evo_agents.worker.home import WorkerHome, disk_headroom
 from evo_agents.worker.hubapi import HubProblem, Refused
+from evo_agents.worker.runner import traits as run_kinds
 
 if TYPE_CHECKING:
-    from evo_agents.worker.daemon import Daemon
+    from evo_agents.worker.daemon.core import Daemon
 
 log = logging.getLogger("evo_agents.worker")
 

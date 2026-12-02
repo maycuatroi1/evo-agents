@@ -31,7 +31,7 @@ repo's last check): a repo whose check does not pass, or cannot be made now, get
 
 A release run gets its runtime's login alone of its owner's secrets (``credentials.RELEASE_ENV_VARS``), no git secret,
 and for its repo on GitHub a token of the workers' App without workflows (``credentials.github_workflows``), which its
-worker hands the daemon's git alone (``evo_agents.worker.credentials.RunCredentials.guarded``).
+worker hands the daemon's git alone (``evo_agents.worker.credentials.core.RunCredentials.guarded``).
 
 A command run (``evo_agents.hub.command_runs``) gets what any run of its owner over its repo gets, K7 of its principal
 narrowing it as any run's, less every model account: no env secret of MODEL_ENV_VARS, no account of a pool and no KG
