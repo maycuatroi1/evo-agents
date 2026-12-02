@@ -74,4 +74,50 @@ files and nodes of the same id from the latest version of the set (`carry_holdou
 Holdout questions whose stored answers are stale are not remapped: they are skipped as `stale_answers`. Only the
 tune questions are remapped in v3.
 
-The push of v3 waits for this change to be merged and deployed on the hub; a later run does the remap and the push.
+This change was merged as 17e0f5c13 (#919) and deployed on the hub before the v3 push below.
+
+### The v3 push
+
+Source: `evo-agents hub kg eval-set pull --project evo-agents --split all` returned set `evo-agents` version 2,
+907 questions: 652 tune and 255 holdout, with the holdout questions pulled without answers. Answer paths were
+checked against the evo-agents tree at 72124f72, after #922 moved modules into packages. That tree has 89 distinct
+tune answer paths that no longer exist. Paths in other repos were left as they were.
+
+How each absent path was remapped:
+
+- Renames: `git log --diff-filter=R -M --name-status` on HEAD, followed oldest first to a path that exists now. Of
+  the 89 paths, 78 resolve this way. The other 11 were deleted, or split with no single successor.
+- Identifier questions: the new path is the file that defines the identifier in the current tree (`git grep` for
+  `def`, `class`, an assignment, or a TS `const`, `function` or `type`), whether or not git saw a rename. The
+  question is dropped when nothing defines the identifier any more, or when several unrelated files define it.
+- Concept-code, plan-step and transcript questions: an absent file becomes its rename successor. An absent file with
+  no successor is removed from the question. A question is dropped only when it has no answers left.
+- Holdout questions were pushed exactly as pulled, with no answers. The hub copies over their stored files and nodes
+  from v2.
+
+Tune questions by type:
+
+| Type         | Unchanged | Remapped | Remapped, some files removed | Dropped | Holdout carried |
+|--------------|-----------|----------|------------------------------|---------|-----------------|
+| plan-step    | 325       | 30       | 15                           | 0       | 139             |
+| identifier   | 122       | 20       | 0                            | 5       | 53              |
+| concept-code | 31        | 21       | 0                            | 0       | 25              |
+| transcript   | 70        | 1        | 0                            | 0       | 31              |
+| chat         | 12        | 0        | 0                            | 0       | 7               |
+| all          | 560       | 72       | 15                           | 5       | 255             |
+
+Dropped identifier questions:
+
+- `RUNS_PARAM`, `WEBHOOK_SET`, `_cancelled` and `plugin_job`: nothing defines them now. The Telegram plugin left the
+  repo, and `plugin_job` is now only the job name `hub.plugin_job`.
+- `_repos`: the CLI helper is gone, and five unrelated server functions now share the name.
+
+`MAX_UPDATE_BYTES` now points at `tests/fixtures/core_plugins/northwind_chat/server.py`, the only file that still
+defines it.
+
+Push: `evo-agents hub kg eval-set push <file> --project evo-agents --json` answered version 3, 902 questions, 255
+holdout, `created: true` (digest d22ad54f6440). The first push attempt got HTTP 500 from the hub, and a pull failed
+the same way at the same moment. The latest set was still version 2 afterwards, and the retry succeeded. The hub
+rejects a question with no answers (`parse_set`, 422). All 255 holdout questions were sent without answers and the
+push was accepted, so the carry gave each of them its stored v2 answers. A pull cannot confirm this, because the hub
+never sends holdout answers off the hub.
