@@ -18,11 +18,11 @@ import pytest
 pytest.importorskip("aiohttp")
 pytest.importorskip(
     "sqlalchemy",
-    reason="the band of a worker's disk (evo_agents.hub.server.ops.repository.events) needs the hub-server extra, evo-ak[hub-server]",
+    reason="the band a heartbeat keeps (evo_agents.hub.server.ops.repository.events) needs the hub-server extra",
 )
 
-from evo_agents.hub import machines
-from evo_agents.hub.server.ops.repository import events as ops_events
+from evo_agents.hub import machines  # noqa: E402
+from evo_agents.hub.server.ops.repository import events as ops_events  # noqa: E402
 from evo_agents.worker import daemon_cleanup  # noqa: E402
 from evo_agents.worker.daemon import Daemon  # noqa: E402
 from evo_agents.worker.home import DISK_RESERVE_GB, WorkerConfig, WorkerHome  # noqa: E402
