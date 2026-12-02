@@ -79,6 +79,9 @@ OPS = {  # name: (default, lowest, highest); how its Orchestrator handles the op
     # a plan a system ran with a ready step and no run on it this long writes plan.stalled, and a chat run queued for
     # a slot this long run.queued_long (``ops_stalls``)
     "plan_stall_minutes": (30, 1, 1440),
+    # an active plan with a ready step that no run or trace ever took and no revision this long writes plan.stalled
+    # (ops on) or tells its writer plan_idle (ops off) (``ops_stalls.idle_candidates``)
+    "plan_idle_hours": (24, 1, 720),
 }
 QUIET_WORKERS = (
     "quiet_workers"  # ops key: ids of workers whose queued runs write no run.queued_long; a list, default []

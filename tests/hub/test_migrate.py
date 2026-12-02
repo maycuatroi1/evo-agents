@@ -6882,3 +6882,14 @@ def test_0279_keeps_machine_stops_and_lets_members_mute_machine_stopped_and_goin
     assert columns(hub_db, "machine_stops") == set()
     assert query(hub_db, select(mutes.c.notice_kind)) == [("run_outputs",)]
     assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0279") :]
+
+
+def test_0280_gives_runs_a_cancel_reason_and_who_cancelled_and_going_back_drops_them(hub_db):
+    """0280 adds the nullable columns cancel_reason and cancelled_by to runs; going back drops them."""
+    move_to(hub_db, "0279")
+    assert {"cancel_reason", "cancelled_by"}.isdisjoint(columns(hub_db, "runs"))
+    move_to(hub_db, "0280")
+    assert {"cancel_reason", "cancelled_by"} <= columns(hub_db, "runs")
+    move_to(hub_db, "0279", down=True)
+    assert {"cancel_reason", "cancelled_by"}.isdisjoint(columns(hub_db, "runs"))
+    assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0280") :]

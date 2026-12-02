@@ -460,6 +460,8 @@ runs = Table(
     Column("event_seq", Integer, nullable=False, server_default="0"),
     Column("events_acked", Integer, nullable=False, server_default="0"),
     when("cancel_requested_at"),
+    Column("cancel_reason", Text),  # why the run was cancelled (0280)
+    Column("cancelled_by", Text),  # who: a login, or reaper (0280)
     when("takeover_requested_at"),
     when("handback_requested_at"),
     stamp("queued_at"),

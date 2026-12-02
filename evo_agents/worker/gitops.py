@@ -25,6 +25,10 @@ step runs push to it too, so a branch that went on while the run worked gets the
 step's verify runs again, and only a real conflict (or a failed verify) ends in ``PushConflict``, with the work kept on
 the side branch as above.
 
+On a default branch, a conflict of the replay in Markdown files alone is no real conflict: the lines of both sides are
+kept there (``git_replay``), the push goes on, and ``Pushed.merged`` names the files for the run's notes and notice. A
+run whose changed files the remote's tip already holds with that very content pushes nothing.
+
 A branch the remote moved past HEAD (it has HEAD in its history) is left alone: there is nothing to push. A default
 branch the plan names that the remote moved on while HEAD has commits of its own (``push`` with a ``Replay``, as
 ``evo-agents worker step`` and the push at the end of a plan run call it) gets those commits on top of the remote's tip:
@@ -177,6 +181,9 @@ class Pushed:
     commits: tuple[str, ...] = ()  # the commits it added to the branch, newest first, at most MAX_NOTICE_COMMITS
     onto: str | None = None  # the remote's tip the run's commits were replayed on top of; None without a replay
     replayed_from: str | None = None  # HEAD before the replay, whose commits ``head`` holds again; None without one
+    merged: tuple[
+        str, ...
+    ] = ()  # Markdown files of a default branch whose conflict the replay merged keeping both sides
 
 
 def _env(base: Mapping[str, str] | None = None) -> dict[str, str]:
@@ -657,6 +664,8 @@ def push_notice(run_id: int, repo: str, pushed: Pushed) -> dict:
         lines.append(
             f"The remote had moved {pushed.branch} on to {pushed.onto}: the run's own commits were put on top of it."
         )
+    if pushed.merged:
+        lines.append(f"Merged keeping the lines of both sides (Markdown conflicts): {', '.join(pushed.merged)}.")
     if pushed.commits:
         lines += ["", "Commits, newest first:", *(f"- {sha}" for sha in pushed.commits)]
     return {

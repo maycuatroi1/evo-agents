@@ -215,7 +215,10 @@ async def done_step(hub, agent, key: str, step, body: dict, name: str, workspace
         return still_running(command, exc.record)
     if again is not None:
         record, how = again
-    return pushed, record.get("results") or [], verify_jobs.describe(record, how)
+    line = verify_jobs.describe(record, how)
+    if pushed.merged:
+        line += f"\nMarkdown conflicts merged keeping both sides' lines: {', '.join(pushed.merged)}."
+    return pushed, record.get("results") or [], line
 
 
 async def push_step(hub, agent, key: str, name: str, workspace, body: dict, title, commands, deadline):
@@ -284,10 +287,17 @@ async def push_step(hub, agent, key: str, name: str, workspace, body: dict, titl
         agent.home.note_push(agent.run_id, name, pushed.branch, pushed.head)
     if pushed.onto is None:
         return pushed, None
+    if pushed.head == pushed.onto and not pushed.changed:
+        print(
+            f"{pushed.branch} of {name} on origin had moved on to {pushed.onto[:12]}, which has the run's changes already."
+        )
+        return pushed, (tuple(again) if again else None)
     print(
         f"{pushed.branch} of {name} on origin had moved on to {pushed.onto[:12]}: the run's commits since then are on "
         f"top of it at {pushed.head[:12]}, and their verify passed there."
     )
+    if pushed.merged:
+        print(f"Markdown files that conflicted kept the lines of both sides: {', '.join(pushed.merged)}.")
     return pushed, (tuple(again) if again else None)
 
 

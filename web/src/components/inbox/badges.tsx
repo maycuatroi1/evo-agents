@@ -5,6 +5,7 @@ import {
   Boxes,
   CalendarClock,
   CalendarDays,
+  CalendarX,
   CircleCheck,
   CirclePause,
   CircleX,
@@ -38,6 +39,7 @@ import {
   Sunrise,
   Tags,
   Target,
+  TimerOff,
   Trash2,
   TriangleAlert,
   type LucideIcon,
@@ -137,6 +139,8 @@ export const NOTICE_LOOK: Record<NoticeKind, { icon: LucideIcon }> = {
   run_admin_action: { icon: ShieldCheck },
   kg_build_halted: { icon: DatabaseZap },
   machine_stopped: { icon: ServerOff },
+  run_stuck: { icon: TimerOff },
+  plan_idle: { icon: CalendarX },
 };
 
 /** Whether the web has a name and an icon for a kind of notice; a core plugin's own kind may have none. */

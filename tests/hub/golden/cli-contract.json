@@ -3735,6 +3735,8 @@
           "diff_sha256",
           "last_seq",
           "cancel_requested_at",
+          "cancel_reason",
+          "cancelled_by",
           "takeover_requested_at",
           "handback_requested_at",
           "queued_at",
@@ -22166,6 +22168,8 @@
           "diff_sha256",
           "last_seq",
           "cancel_requested_at",
+          "cancel_reason",
+          "cancelled_by",
           "takeover_requested_at",
           "handback_requested_at",
           "queued_at",
@@ -22289,6 +22293,8 @@
           "diff_sha256",
           "last_seq",
           "cancel_requested_at",
+          "cancel_reason",
+          "cancelled_by",
           "takeover_requested_at",
           "handback_requested_at",
           "queued_at",
@@ -22471,6 +22477,8 @@
           "diff_sha256",
           "last_seq",
           "cancel_requested_at",
+          "cancel_reason",
+          "cancelled_by",
           "takeover_requested_at",
           "handback_requested_at",
           "queued_at",
@@ -22542,6 +22550,22 @@
         },
         {
           "flags": [
+            "--reason"
+          ],
+          "value": "string",
+          "required": true,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--superseded-by"
+          ],
+          "value": "integer",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
             "--json"
           ],
           "value": null,
@@ -22594,6 +22618,8 @@
           "diff_sha256",
           "last_seq",
           "cancel_requested_at",
+          "cancel_reason",
+          "cancelled_by",
           "takeover_requested_at",
           "handback_requested_at",
           "queued_at",
@@ -22952,6 +22978,8 @@
           "diff_sha256",
           "last_seq",
           "cancel_requested_at",
+          "cancel_reason",
+          "cancelled_by",
           "takeover_requested_at",
           "handback_requested_at",
           "queued_at",
@@ -23075,6 +23103,8 @@
           "diff_sha256",
           "last_seq",
           "cancel_requested_at",
+          "cancel_reason",
+          "cancelled_by",
           "takeover_requested_at",
           "handback_requested_at",
           "queued_at",
@@ -23198,6 +23228,8 @@
           "diff_sha256",
           "last_seq",
           "cancel_requested_at",
+          "cancel_reason",
+          "cancelled_by",
           "takeover_requested_at",
           "handback_requested_at",
           "queued_at",
@@ -23705,6 +23737,8 @@
           "diff_sha256",
           "last_seq",
           "cancel_requested_at",
+          "cancel_reason",
+          "cancelled_by",
           "takeover_requested_at",
           "handback_requested_at",
           "queued_at",
@@ -23857,6 +23891,8 @@
           "diff_sha256",
           "last_seq",
           "cancel_requested_at",
+          "cancel_reason",
+          "cancelled_by",
           "takeover_requested_at",
           "handback_requested_at",
           "queued_at",
@@ -24004,6 +24040,8 @@
           "diff_sha256",
           "last_seq",
           "cancel_requested_at",
+          "cancel_reason",
+          "cancelled_by",
           "takeover_requested_at",
           "handback_requested_at",
           "queued_at",
@@ -24186,6 +24224,8 @@
           "diff_sha256",
           "last_seq",
           "cancel_requested_at",
+          "cancel_reason",
+          "cancelled_by",
           "takeover_requested_at",
           "handback_requested_at",
           "queued_at",
@@ -24309,6 +24349,8 @@
           "diff_sha256",
           "last_seq",
           "cancel_requested_at",
+          "cancel_reason",
+          "cancelled_by",
           "takeover_requested_at",
           "handback_requested_at",
           "queued_at",
@@ -30811,7 +30853,7 @@
     "openapi": "3.1.0",
     "info": {
       "title": "evo-agents hub",
-      "version": "0.77.6"
+      "version": "0.77.7"
     },
     "paths": {
       "/v1/health": {
@@ -48462,7 +48504,7 @@
             "runs"
           ],
           "summary": "Cancel",
-          "description": "Cancel a queued run or one in review at once; ask the worker holding a held run to stop it.",
+          "description": "Cancel a queued run or one in review at once; ask the worker holding a held run to stop it. ``reason`` and\n``superseded_by`` are optional; the run keeps them as cancel_reason, and the login as cancelled_by.",
           "operationId": "cancel_v1_projects__project__runs__run_id__cancel_post",
           "parameters": [
             {
@@ -48487,6 +48529,23 @@
               }
             }
           ],
+          "requestBody": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/CancelRequest"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Body"
+                }
+              }
+            }
+          },
           "responses": {
             "200": {
               "description": "Successful Response",
@@ -124540,6 +124599,40 @@
           ],
           "title": "BuyIn"
         },
+        "CancelRequest": {
+          "properties": {
+            "reason": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 1000
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Reason",
+              "description": "why the run is cancelled, kept as the run's cancel_reason"
+            },
+            "superseded_by": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1.0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Superseded By",
+              "description": "the id of the run that takes this one's place, when that is why it is cancelled"
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "title": "CancelRequest",
+          "description": "What POST /v1/projects/{p}/runs/{id}/cancel may carry; both fields are optional so an older worker or command\nline, which sends no body, still cancels."
+        },
         "CandidateIn": {
           "properties": {
             "parents": {
@@ -159836,7 +159929,7 @@
                 "$ref": "#/components/schemas/TierChoice"
               },
               "type": "array",
-              "maxItems": 46,
+              "maxItems": 48,
               "title": "Tiers",
               "description": "the kinds to set; the others stay"
             },
@@ -162108,6 +162201,12 @@
               "title": "Plan Stall Minutes",
               "description": "a plan a system ran stalls, and a chat run has queued too long, after this many quiet minutes",
               "default": 30
+            },
+            "plan_idle_hours": {
+              "type": "integer",
+              "title": "Plan Idle Hours",
+              "description": "an active plan with a ready step that nothing ever ran is idle after this many hours",
+              "default": 24
             },
             "quiet_workers": {
               "items": {
@@ -182407,6 +182506,30 @@
               ],
               "title": "Cancel Requested At"
             },
+            "cancel_reason": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cancel Reason",
+              "description": "why the run was cancelled or its cancel asked for: the reason of the owner's request, or the hub's own (no_worker, parked_too_long, timeout, or a sentence); null for a run not cancelled, or one cancelled before 0280"
+            },
+            "cancelled_by": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cancelled By",
+              "description": "who cancelled it: the login of the member, or reaper or hub for the hub's own; null as above"
+            },
             "takeover_requested_at": {
               "anyOf": [
                 {
@@ -199110,7 +199233,9 @@
                 "cron_paused",
                 "run_admin_action",
                 "kg_build_halted",
-                "machine_stopped"
+                "machine_stopped",
+                "run_stuck",
+                "plan_idle"
               ],
               "title": "Kind",
               "description": "a kind of notification: decision, proposal or a notice's"
@@ -199190,7 +199315,9 @@
                 "cron_paused",
                 "run_admin_action",
                 "kg_build_halted",
-                "machine_stopped"
+                "machine_stopped",
+                "run_stuck",
+                "plan_idle"
               ],
               "title": "Kind",
               "description": "a kind of notification: decision, proposal or a notice's"

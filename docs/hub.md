@@ -783,11 +783,12 @@ on a profile the hub creates for it, `@<project>-orchestrator`, with its ops off
 
 `ops` of the spec says how the Orchestrator of the default system handles the project's operations events (plan
 hub-steward): `enabled` (false), `debounce_minutes` (5, from 0 to 1440), `max_items` (20, from 1 to 1000) and
-`plan_stall_minutes` (30, from 1 to 1440; a spec without it reads 30) and `quiet_workers` (a list of worker ids, at
+`plan_stall_minutes` (30, from 1 to 1440; a spec without it reads 30), `plan_idle_hours` (24, from 1 to 720; a spec
+without it reads 24) and `quiet_workers` (a list of worker ids, at
 most 100, each a whole number from 1; empty when a spec lacks it, and a check does not fill it in, so a spec from before
 it reads back unchanged). A spec with no `ops` reads as ops off and is
 stored as it is. With ops on, the hub reads the project's operations events (`run.ended`, `decision.opened`,
-`curator.paused`, `worker.health`, `plan.stalled`, `run.queued_long`, `mention.refused`) after a cursor of its own,
+`curator.paused`, `worker.health`, `plan.stalled`, `run.queued_long`, `run.stuck`, `mention.refused`) after a cursor of its own,
 and puts each that no
 rule of tier 0 handled in the open batch of its cause key (kind, cause, then the worker for a cause of the
 environment, else the plan; a worker's `disk_low` alone keys by its machine, `host:<hostname>`, since the workers of
@@ -800,7 +801,10 @@ The same pass every minute writes two of those events, with no model (plan orche
 `plan.stalled` for an active plan a trace names (`system_traces.plan_id`) that has a ready step (pending or
 in_progress, every depends_on done), no plan run or step run active, no trace of it with a run queued, held, in
 review or parked, and neither a new revision nor a move of one of its traces for `plan_stall_minutes`; once a stall,
-again after a new revision or a new run. A plan of the Curator never stalls here. `run.queued_long` says a chat run
+again after a new revision or a new run. An active plan with a ready step that no plan run, step run or trace ever
+took, and with no revision for `plan_idle_hours`, writes `plan.stalled` too, with no `run_id`, once a revision; with
+ops off it sends the writer of its revision the action notice `plan_idle` instead (`runs.service.stuck`). The hub
+dispatches nothing for it. A plan of the Curator never stalls here. `run.queued_long` says a chat run
 still waits for a slot `plan_stall_minutes` after it was queued, once a run; none for a run pinned to a worker of
 `ops.quiet_workers` (a node kept at one slot on purpose; a run with no pin is told as any other, and
 `plan_stall_minutes` still sets `plan.stalled`). Set it with `evo-agents hub system export SLUG --project P`, an
@@ -2462,7 +2466,7 @@ evo-agents hub run send 41 "also run ruff before you commit"
 evo-agents hub run takeover 41                                # a person drives the agent in a terminal on the worker
 evo-agents hub run handback 41                                # the agent goes on headless in the same session
 evo-agents hub run approve 41                                 # a run in review: the run and its step are done
-evo-agents hub run cancel 41
+evo-agents hub run cancel 41 --reason "the plan changed"   # --reason is required; --superseded-by RUN names the run that replaces it
 evo-agents hub run rerun 41                                   # the step again, after a run that ended
 evo-agents hub run rerun 41 --account-by-rule                # the same, the rules picking the account
 evo-agents hub run candidates 41                              # after it failed: which worker or agent could run it again, and why

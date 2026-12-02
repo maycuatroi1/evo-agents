@@ -150,7 +150,16 @@ async def end_timed_out(engine: AsyncEngine, batch: int, ended: Counter) -> None
             state, timeout_s, cancel = row.state, row.timeout_s, row.cancel
             reason = f"it ran past its timeout of {timeout_s // 60} minutes"
             new = "cancelled" if cancel else "failed"
-            await move_run(conn, run_id, state, new, "reaper", reason=reason, error=None if cancel else reason)
+            await move_run(
+                conn,
+                run_id,
+                state,
+                new,
+                "reaper",
+                reason=reason,
+                error=None if cancel else reason,
+                columns={"cancel_reason": "timeout"} if cancel else None,
+            )
             ended[new] += 1
 
 
@@ -231,7 +240,16 @@ async def expire_parked(engine: AsyncEngine, batch: int, parked_for: timedelta, 
             if (await conn.execute(lock)).one_or_none() is None:
                 continue
             reason = f"it stayed parked for {_hours(parked_for)} without an answer"
-            await move_run(conn, run_id, "parked", "cancelled", "reaper", reason=reason, decisions="expired")
+            await move_run(
+                conn,
+                run_id,
+                "parked",
+                "cancelled",
+                "reaper",
+                reason=reason,
+                decisions="expired",
+                columns={"cancel_reason": "parked_too_long"},
+            )
             ended["cancelled"] += 1
 
 
@@ -348,7 +366,9 @@ async def recover_runs(
     dispatched with browser that no worker can take has the hub ask its owner's nearest worker that lacks only Chromium
     to install it (``browser_install.ask_for_queued``), a project never seeded gets its ``orchestrator`` system when it
     has none (``system_seed.seed_pass``), the operations events of each project with ops on are gathered by cause
-    (``ops_queue.ops_pass``), and a queued run pinned to a revoked worker fails. Last, the GitHub tokens of the leases given back, by these runs or earlier, are revoked at GitHub with
+    (``ops_queue.ops_pass``), a stuck run tells its dispatcher, one queued a week that no worker can take is
+    cancelled, and an idle plan of a project with ops off tells its writer (``runs.service.stuck.sweep``), and a queued
+    run pinned to a revoked worker fails. Last, the GitHub tokens of the leases given back, by these runs or earlier, are revoked at GitHub with
     ``github_app`` (``credentials.revoke_tokens``; nothing without the App or ``sealer``). Returns how many runs
     ended in each state, and how many were parked."""
     r, w = tables.runs, tables.workers
@@ -384,6 +404,9 @@ async def recover_runs(
 
     await system_seed.seed_pass(engine)  # a project with no system gets its default orchestrator system, once
     await ops_queue.ops_pass(engine)  # the operations events of each project with ops on, gathered by cause
+    from evo_agents.hub.server.runs.service import stuck  # it moves runs through this module
+
+    await stuck.sweep(engine)  # runs no worker can take or no decision resumes, and plans nothing ever ran: told
     from evo_agents.hub.server.runs.service import follow_ups  # it moves runs through this package
 
     async with engine.begin() as conn:  # before the pass below: a follow-up pinned to a revoked worker goes fresh

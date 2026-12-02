@@ -52,6 +52,13 @@ export function RunNotes({ run, controls }: { run: Run; controls: RunControls })
       </Note>,
     );
   }
+  if (run.state === "cancelled" && run.cancel_reason) {
+    notes.push(
+      <Note key="cancelled" tone="info" icon={Ban} testId="run-note-cancelled">
+        {t("cancelledBy", { by: run.cancelled_by ?? "-", reason: run.cancel_reason })}
+      </Note>,
+    );
+  }
   if (controls.takeover === "asked" && run.takeover_requested_at) {
     notes.push(
       <Note key="takeover" tone="info" icon={Hand} testId="run-note-takeover">

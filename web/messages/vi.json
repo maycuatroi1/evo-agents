@@ -7006,6 +7006,7 @@
       },
       "notes": {
         "cancelAsked": "Bạn đã yêu cầu huỷ run này lúc {time}. Worker dừng agent ở heartbeat kế tiếp, trong khoảng 15 giây.",
+        "cancelledBy": "Đã huỷ bởi {by}: {reason}",
         "takeoverAsked": "Bạn đã yêu cầu tiếp quản lúc {time}. {worker} dừng agent ở cuối lượt, rồi run chuyển sang Tương tác.",
         "handbackAsked": "Bạn đã yêu cầu trả lại cho agent lúc {time}. Worker để agent chạy headless tiếp trong cùng session.",
         "interactive": "Bạn đang giữ run này. Trên {worker}, attach bằng <code>{command}</code>, xong thì bấm Trả lại cho agent.",
@@ -8416,7 +8417,9 @@
       "cron_paused": "Một cron job tạm dừng: người tạo mất role hay seat, hoặc các run của nó hỏng",
       "run_admin_action": "Một admin của project đã thao tác trên run bạn dispatch",
       "kg_build_halted": "Build knowledge graph của một project liên tục bị dừng và không được xếp lại nữa",
-      "machine_stopped": "Một máy đã ngừng nhận run"
+      "machine_stopped": "Một máy đã ngừng nhận run",
+      "run_stuck": "Một run bị kẹt: không worker nào nhận, hoặc không decision nào mở để chạy tiếp",
+      "plan_idle": "Một plan có bước sẵn sàng nhưng chưa từng chạy"
     },
     "item": {
       "unread": "Chưa đọc",
@@ -8449,6 +8452,7 @@
       "openLogin": "Đăng nhập",
       "openThread": "Mở thread",
       "openMachine": "Mở trang máy",
+      "openPlan": "Mở plan",
       "machine": {
         "stopped": "{workers, plural, =0 {{host} không nhận run.} other {{host} và # worker của nó không nhận run.}}",
         "no_runs_disk": "Đĩa trống còn {free, number} GB, dưới mức dự trữ {reserve, number} GB.",
