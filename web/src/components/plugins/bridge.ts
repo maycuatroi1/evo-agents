@@ -12,11 +12,13 @@
  * A request is `{bridge: "evo-plugin/1", id, method, params}`; the answer `{bridge, id, result}` or
  * `{bridge, id, error: {code, message, status?}}`. The web also posts `{bridge, event: "theme", theme}` when the
  * viewer's theme changes, and `{bridge, event: "location", location}` when the page's sub path or query changes.
- * `navigate` and `toast` act on the page around the frame: the first only to a page of a project (/p/<project>/),
- * this one or another, the second with the hub's own toast, the plugin named under its text. `route` carries a file
- * both ways: a Blob (a File the page's input gave) as the body of a write, which goes to the plugin's route with its
- * type, and the answer of a route of an image as a Blob, which the page shows by a blob: URL.
+ * `navigate`, `toast` and `openLink` act on the page around the frame: the first only to a page of a project
+ * (/p/<project>/), this one or another, the second with the hub's own toast, the plugin named under its text, the third
+ * to an https URL in a new tab. `route` carries a file both ways: a Blob (a File the page's input gave) as the body of
+ * a write, which goes to the plugin's route with its type, and a route's image answer as a Blob (a blob: URL).
  */
+
+import { httpsLink } from "@/lib/https-link";
 
 export const BRIDGE = "evo-plugin/1";
 export const PLUGIN_HEADER = "X-Evo-Plugin"; // names the plugin of every call the bridge makes to the hub
@@ -105,6 +107,8 @@ export type Host = {
   navigate: (to: string) => void;
   /** Shows `text` as the hub's toast, naming the plugin. */
   toast: (text: string, tone: PluginToastTone) => void;
+  /** Opens `url`, an https URL that `httpsLink` checked, in a new tab with noopener and noreferrer. */
+  openLink: (url: string) => void;
 };
 
 export type BridgeRequest = { id: string | number; method: string; params: Record<string, unknown> };
@@ -116,6 +120,7 @@ export const METHODS = {
   route: null,
   navigate: null,
   toast: null,
+  openLink: null,
   "runs.list": "runs:read",
   "runs.get": "runs:read",
   "plans.list": "plans:read",
@@ -342,6 +347,12 @@ export async function answer(request: BridgeRequest, host: Host): Promise<unknow
       const { text, tone } = toastParams(params);
       host.toast(text, tone);
       return { shown: true };
+    }
+    case "openLink": {
+      const url = httpsLink(params.url);
+      if (url === null) throw new BridgeError("invalid_params", "url is an https URL, such as https://example.com/");
+      host.openLink(url);
+      return { opened: true };
     }
     case "runs.list":
       return host.hub.runs({

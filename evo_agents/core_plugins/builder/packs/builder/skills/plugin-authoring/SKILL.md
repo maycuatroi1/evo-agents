@@ -77,7 +77,9 @@ docs/rename.md                  how to rename the template's id, publisher and s
 - **Pages.** A page runs in `<iframe sandbox="allow-scripts allow-forms">` with no network of its own: it reaches the
   hub only through the bridge `evo-plugin/1` (`postMessage` to the parent, which calls the plugin's routes and tools
   for it). It loads the hub's UI kit, `/v1/plugin-ui/kit/1/evo-ui.css` and `/v1/plugin-ui/kit/1/evo-ui.js`, so it
-  looks like the hub in both themes, and keeps its strings in `pages/i18n`. It injects nothing into the hub's web.
+  looks like the hub in both themes, and keeps its strings in `pages/i18n`. It injects nothing into the hub's web. The
+  sandbox opens no popup, so a link with `target="_blank"` does nothing: open an https link out with
+  `evo.openLink(url)`, and a page of the hub with `evo.navigate(path)`.
 - **Agent packs.** A skill's directory name equals the `name` of its front matter, with a description of 1 to 1024
   characters. INSTRUCTIONS.md stays under 32 KiB.
 

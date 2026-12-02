@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
+import { MAX_LINK_CHARS } from "@/lib/https-link";
+
 import {
   allowedMethods,
   answer,
@@ -50,6 +52,7 @@ function host(): TestHost {
     resize: vi.fn(),
     navigate: vi.fn(),
     toast: vi.fn(),
+    openLink: vi.fn(),
     granted: async () => {
       page.reads += 1;
       return page.grant;
@@ -87,9 +90,9 @@ async function refusal(promise: Promise<unknown>): Promise<BridgeError> {
 
 describe("bridge evo-plugin/1", () => {
   it("opens a method only when the project granted the permission it needs", () => {
-    expect(allowedMethods([])).toEqual(["context", "resize", "route", "navigate", "toast"]);
+    expect(allowedMethods([])).toEqual(["context", "resize", "route", "navigate", "toast", "openLink"]);
     expect(allowedMethods(["runs:read", "chats:write"])).toEqual([
-      ...["context", "resize", "route", "navigate", "toast"],
+      ...["context", "resize", "route", "navigate", "toast", "openLink"],
       ...["runs.list", "runs.get"],
     ]);
     expect(allowedMethods(["plans:read", "memories:read"])).toContain("memories.list");
@@ -288,9 +291,37 @@ describe("bridge evo-plugin/1", () => {
     expect(page.reads).toBe(0);
   });
 
+  it("opens an https link in a new tab without asking for a grant, and refuses any other URL", async () => {
+    const page = host();
+    expect(await ask(page, request("openLink", { url: "https://lumenops.example/docs?q=1#a" }), [])).toEqual({ opened: true });
+    await ask(page, request("openLink", { url: "https://NORTHWIND.example" }), []);
+    expect(page.openLink).toHaveBeenNthCalledWith(1, "https://lumenops.example/docs?q=1#a");
+    expect(page.openLink).toHaveBeenNthCalledWith(2, "https://northwind.example/");
+    await ask(page, request("openLink", { url: "https://lumenops.example/" + "a".repeat(MAX_LINK_CHARS - 25) }), []);
+    const refused = [
+      "http://lumenops.example/",
+      "javascript:alert(1)",
+      "data:text/html,hi",
+      "/p/demo/runs",
+      "//lumenops.example/docs",
+      "lumenops.example",
+      "https://user:secret@lumenops.example/",
+      "https://lumenops.example/a b",
+      "https://lumenops.example/" + "a".repeat(MAX_LINK_CHARS - 24),
+      42,
+      undefined,
+    ];
+    for (const url of refused) {
+      const error = await refusal(ask(page, request("openLink", { url }), []));
+      expect(error.code).toBe("invalid_params");
+    }
+    expect(page.openLink).toHaveBeenCalledTimes(3);
+    expect(page.reads).toBe(0);
+  });
+
   it("opens the records methods with records:use and checks their names before the hub", async () => {
     expect(allowedMethods(["records:use"])).toEqual([
-      ...["context", "resize", "route", "navigate", "toast"],
+      ...["context", "resize", "route", "navigate", "toast", "openLink"],
       ...["records.list", "records.get", "records.put", "records.delete"],
     ]);
     const page = host();

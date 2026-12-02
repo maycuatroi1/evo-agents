@@ -43,7 +43,7 @@ const CONTEXT = {
   viewer: { login: "octo", role: "reader" },
   locale: "vi",
   theme: "dark",
-  methods: ["context", "resize", "route", "navigate", "toast"],
+  methods: ["context", "resize", "route", "navigate", "toast", "openLink"],
   location: { path: "", query: {} },
   kit: 1,
 };
@@ -97,6 +97,11 @@ describe("evo-ui.js", () => {
     expect(posted.at(-1)).toMatchObject({ method: "navigate", params: { to: "/p/northwind/x/lumen/board/items/3" } });
     deliver({ bridge: "evo-plugin/1", id: posted.at(-1).id, result: { to: "/p/northwind/x/lumen/board/items/3" } });
     expect(await navigated).toEqual({ to: "/p/northwind/x/lumen/board/items/3" });
+
+    const opened = evo.openLink(new URL("https://lumenops.example/docs"));
+    expect(posted.at(-1)).toMatchObject({ method: "openLink", params: { url: "https://lumenops.example/docs" } });
+    deliver({ bridge: "evo-plugin/1", id: posted.at(-1).id, result: { opened: true } });
+    expect(await opened).toEqual({ opened: true });
 
     const route = evo.route("items", { query: { q: "lumen" } });
     expect(posted.at(-1)).toMatchObject({ method: "route", params: { path: "items", query: { q: "lumen" } } });

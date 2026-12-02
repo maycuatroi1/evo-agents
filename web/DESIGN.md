@@ -2175,7 +2175,10 @@ Shared pieces built on them:
     again before such a call when its last read is over `GRANT_FRESH_MS`, 5 s, old), calls the hub with the viewer's
     session and `X-Evo-Plugin: <plugin>`, which the hub checks against the plugin's grant too, and refuses the rest with
     `not_granted` before the hub is asked; a read that finds the plugin off takes its page away. It posts the viewer's
-    theme, so a page can follow light and dark. A plugin's page draws itself: this file binds the frame around it, not what it holds.
+    theme, so a page can follow light and dark. The sandbox has no `allow-popups`, so a link of the page with
+    `target="_blank"` opens nothing; the page opens a link out with `openLink`, which the web opens in a new tab of the
+    hub's page (https only, `noopener,noreferrer`). A plugin's page draws itself: this file binds the frame around it,
+    not what it holds.
   - A **slot panel** (`slot-panels.tsx`) is a plugin's page whose manifest names a `slot` instead of a place in the
     menu. The Decisions page puts each enabled plugin's page of slot `decide` in its `extra`, in that plugin's frame
     in panel mode: no edge, no card, no floor of 240 px, and no room at all (hidden from the tab order and from a

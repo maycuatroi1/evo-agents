@@ -1533,7 +1533,9 @@ images and fonts from the bundle's `pages/` by relative URL, and may write them 
 
 - **The frame.** `<iframe sandbox="allow-scripts allow-forms">`, never `allow-same-origin`: the page's document has an
   opaque origin, so it reads no cookie or storage of the hub (`document.cookie` throws `SecurityError`), cannot reach
-  the page around it, and its own requests carry no session. It cannot open popups or navigate the hub's page.
+  the page around it, and its own requests carry no session. It cannot open popups or navigate the hub's page, so a
+  link with `target="_blank"` opens nothing: a link out goes through the bridge's `openLink`, a page of the hub through
+  `navigate`.
 - **The files.** `GET /v1/plugin-ui/<id>/<project>/<expires>.<mac>/<file>` serves the files of the installed version's
   `pages/` (HTML, JavaScript, CSS, JSON, text, SVG, PNG, JPEG, GIF, WebP, icons and web fonts; anything else is a 404).
   The frame sends no cookie, so the path's ticket is the credential: an HMAC of the plugin, the project, the SHA-256 of
@@ -1609,22 +1611,25 @@ A minimal page:
 The sample plugin of the tests (`tests/fixtures/plugins/sample/pages`) does the same and records what its sandbox
 refuses.
 
-**The bridge's sub path, navigation and toasts.** A page has a sub path: `/p/<project>/x/<id>/<page>/<sub>?<query>`
-frames the same page, and `context` gives it as `location` (`{path, query}`), with an event `{"bridge", "event":
-"location", "location"}` when it changes. Two methods need no permission: `navigate` (`to`: a path of a project's part
-of the hub, `/p/<project>/...`, this project's or another one's, which the web opens with its router; the page opened
-checks the viewer's access as any visit does, so a project the viewer cannot read shows its 403 or not-found page, and
-anything else, another origin, an absolute URL or a path outside `/p/<project>/`, is refused with `invalid_params`) and
-`toast` (`text`, 500 characters at most, and `tone` `info`, `success` or `error`, which the web shows).
+**The bridge's sub path, navigation, links and toasts.** A page has a sub path:
+`/p/<project>/x/<id>/<page>/<sub>?<query>` frames the same page, and `context` gives it as `location` (`{path, query}`),
+with an event `{"bridge", "event": "location", "location"}` when it changes. Three methods need no permission:
+`navigate` (`to`: a path of a project's part of the hub, `/p/<project>/...`, this project's or another one's, which the
+web opens with its router; the page opened checks the viewer's access as any visit does, so a project the viewer cannot
+read shows its 403 or not-found page, and anything else, another origin, an absolute URL or a path outside
+`/p/<project>/`, is refused with `invalid_params`), `toast` (`text`, 500 characters at most, and `tone` `info`,
+`success` or `error`, which the web shows) and `openLink` (`url`: an absolute `https:` URL of 2048 characters at most,
+without a user name or password, which the web opens in a new tab with `noopener` and `noreferrer` and answers `{opened:
+true}`; any other scheme, a relative URL or a longer one is refused with `invalid_params`).
 
 **The hub's UI kit.** `GET /v1/plugin-ui/kit/1/evo-ui.css` and `/v1/plugin-ui/kit/1/evo-ui.js` serve the kit 1 to any
 origin, cached for an hour, so a page looks like the hub without bringing a style of its own: the hub's tokens, light
 and dark, type and components (`evo-btn`, `evo-card`, `evo-table`, `evo-input`, `evo-badge`, `evo-empty`, `evo-row`,
 `evo-stack`), laid out for 375 px and up. `evo-ui.js` gives `window.evo`: `ready` (a promise of the context), `call`,
-`route(path, {method, query, body})`, `navigate`, `href`, `toast`, `resize`, `on("theme" | "location", listener)`,
-`t(key, vars)` and `messages(locale, words)`. It keeps the viewer's theme on `<html>` (class `dark`), the locale as
-`<html lang>` (`en` or `vi`), loads the page's words from `i18n/en.js` and `i18n/<locale>.js` beside it (each calls
-`evo.messages`: `connect-src 'none'` reads no JSON), and keeps the frame's height to the page's. The sample
+`route(path, {method, query, body})`, `navigate`, `href`, `toast`, `openLink(url)`, `resize`, `on("theme" | "location",
+listener)`, `t(key, vars)` and `messages(locale, words)`. It keeps the viewer's theme on `<html>` (class `dark`), the
+locale as `<html lang>` (`en` or `vi`), loads the page's words from `i18n/en.js` and `i18n/<locale>.js` beside it (each
+calls `evo.messages`: `connect-src 'none'` reads no JSON), and keeps the frame's height to the page's. The sample
 northwind-ledger's `ui/pages/ledger.html` uses it.
 
 ## Writing and checking a plugin
