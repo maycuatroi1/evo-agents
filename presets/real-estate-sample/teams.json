@@ -1,0 +1,38 @@
+[
+  {
+    "slug": "strategy",
+    "name": "Strategy"
+  },
+  {
+    "slug": "copywriting",
+    "name": "Copywriting"
+  },
+  {
+    "slug": "art-direction",
+    "name": "Art Direction"
+  },
+  {
+    "slug": "design",
+    "name": "Design"
+  },
+  {
+    "slug": "video-production",
+    "name": "Video Production"
+  },
+  {
+    "slug": "motion-graphics",
+    "name": "Motion Graphics"
+  },
+  {
+    "slug": "social-media",
+    "name": "Social Media"
+  },
+  {
+    "slug": "performance-marketing",
+    "name": "Performance Marketing"
+  },
+  {
+    "slug": "production-management",
+    "name": "Production Management"
+  }
+]

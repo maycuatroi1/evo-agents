@@ -1,0 +1,32 @@
+[
+  {
+    "slug": "integrated-campaign-strategy-brief",
+    "version": 1,
+    "sop": "integrated-campaign",
+    "team": "strategy",
+    "purpose": "Brief chiến dịch tích hợp cho dự án bất động sản",
+    "organizationContext": "Agency nội bộ phục vụ nhiều thương hiệu độc lập, mỗi thương hiệu có bộ não 5 tầng riêng.",
+    "promptDetail": "Từ yêu cầu chiến dịch, viết ba hướng. Mỗi hướng: angle trong một câu, insight của nhóm khách hàng, một bằng chứng công khai về dự án (pháp lý, tiến độ, vị trí). Không hứa lợi nhuận, không dùng từ cấm.",
+    "brand": "thien-lam-land"
+  },
+  {
+    "slug": "key-visual-design-concept",
+    "version": 1,
+    "sop": "key-visual",
+    "team": "design",
+    "purpose": "Hướng ý tưởng key visual cho dự án",
+    "organizationContext": "Agency nội bộ phục vụ nhiều thương hiệu độc lập, mỗi thương hiệu có bộ não 5 tầng riêng.",
+    "promptDetail": "Viết ba hướng key visual. Mỗi hướng: ý tưởng một dòng, căng thẳng khách hàng nó trả lời, và dòng pháp lý và chủ đầu tư đặt ở đâu trong khung.",
+    "brand": "thien-lam-land"
+  },
+  {
+    "slug": "article-pr-copywriting-draft",
+    "version": 1,
+    "sop": "article-pr",
+    "team": "copywriting",
+    "purpose": "Bản nháp bài PR cho dự án",
+    "organizationContext": "Agency nội bộ phục vụ nhiều thương hiệu độc lập, mỗi thương hiệu có bộ não 5 tầng riêng.",
+    "promptDetail": "Viết bài PR về mốc của dự án: tiêu đề, đoạn dẫn, ba ý chính có nguồn, dòng pháp lý và chủ đầu tư. Không hứa lợi nhuận hay tăng giá.",
+    "brand": "thien-lam-land"
+  }
+]

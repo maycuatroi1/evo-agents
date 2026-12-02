@@ -4,60 +4,76 @@
   "layers": [
     {
       "layer": 1,
-      "title": "Brand foundation",
-      "body": "ROX. Mission, positioning, personality. Voice: Premium lifestyle card, confident and refined."
+      "title": "Nền tảng thương hiệu",
+      "body": "ROX là dòng thẻ lối sống cao cấp trong hệ sinh thái MSB, dành cho khách hàng cần đặc quyền chi tiêu, du lịch và ẩm thực. Định vị: tinh tế, tự tin, đặc quyền có chọn lọc nhưng không phân biệt giàu nghèo. Tính cách: điềm đạm, sành sỏi, kiệm lời. Nguồn: các trang sản phẩm thẻ công khai trên msb.com.vn và thông cáo báo chí của MSB về dòng thẻ; chi tiết hạn mức, phí, ưu đãi lấy từ biểu phí đang áp dụng. Hiệu lực: kiểm lại mỗi quý; bản này áp dụng 2026-12-01 đến 2027-03-31."
     },
     {
       "layer": 2,
-      "title": "Voice and banned vocabulary",
-      "body": "ROX. Tone rules, forbidden terms. Voice: Premium lifestyle card, confident and refined."
+      "title": "Giọng điệu và từ vựng cấm",
+      "body": "Giọng: tự tin, tinh tế, ít chữ. Xưng hô: ROX và quý khách. Câu ngắn, tính từ tiết chế. Mọi ưu đãi đặc quyền ghi rõ điều kiện, đối tác, thời hạn. Từ cấm: ưu đãi dành cho người giàu, thẻ rẻ, đặc quyền không giới hạn, miễn phí trọn đời (nếu không đúng điều kiện), hoàn tiền không giới hạn, ngân hàng tốt nhất. Căn cứ pháp lý công khai: Luật Quảng cáo 2012 (16/2012/QH13) và Nghị định 181/2013/NĐ-CP; Luật Các tổ chức tín dụng 2024 (32/2024/QH15); Luật Bảo vệ quyền lợi người tiêu dùng 2023 (19/2023/QH15); Luật Cạnh tranh 2018 (23/2018/QH14) về so sánh và quảng cáo gây hiểu lầm. Hiệu lực: theo văn bản pháp luật hiện hành."
     },
     {
       "layer": 3,
-      "title": "Audience and insight library",
-      "body": "ROX. Segments, tensions, proof points. Voice: Premium lifestyle card, confident and refined."
+      "title": "Chân dung khách hàng và insight",
+      "body": "Nhóm 1: chuyên gia và chủ doanh nghiệp 30 đến 50 tuổi đi lại nhiều, quan tâm phòng chờ, bảo hiểm du lịch, ẩm thực. Căng thẳng: muốn đặc quyền thật, ngại ưu đãi rườm rà. Nhóm 2: người dùng thẻ nâng hạng từ thẻ phổ thông, muốn dấu hiệu ghi nhận. Chỉ nêu quy mô thị trường thẻ bằng số liệu công khai của Ngân hàng Nhà nước, kèm nguồn và năm. Hiệu lực: xem lại sau 6 tháng."
     },
     {
       "layer": 4,
-      "title": "Visual system",
-      "body": "ROX. Palette, typography, key visual rules. Voice: Premium lifestyle card, confident and refined."
+      "title": "Hệ thống hình ảnh",
+      "body": "Bảng màu tối giản, nền sẫm và một màu nhấn kim loại; chất liệu, ánh sáng và cận cảnh thay cho biểu tượng ồn ào. Chữ có chân hoặc không chân tinh gọn, khoảng trắng lớn. Không dùng ảnh khoe tài sản (tiền, xe, đồng hồ chồng lên nhau). Cần đối chiếu bộ nhận diện chính thức của thẻ ROX trước khi dựng bản cuối. Hiệu lực: theo bộ nhận diện hiện hành."
     },
     {
       "layer": 5,
-      "title": "Leadership approval standard",
-      "body": "ROX. What the creative director and cmo check on every output. Voice: Premium lifestyle card, confident and refined."
+      "title": "Tiêu chuẩn duyệt của lãnh đạo",
+      "body": "Giám đốc sáng tạo và CMO kiểm: một, có đúng một lời kêu gọi khám phá đặc quyền; hai, không gọi thẻ là rẻ, không có từ cấm; ba, ưu đãi nêu điều kiện và thời hạn; bốn, giọng tinh tế, không khoe giàu; năm, tiêu đề ngắn. Hiệu lực: áp dụng từ 2026-12-01."
     }
   ],
   "bannedTerms": [
     {
+      "term": "ưu đãi dành cho người giàu",
+      "reason": "phân biệt đối tượng, trái giọng thương hiệu"
+    },
+    {
+      "term": "thẻ rẻ",
+      "reason": "trái định vị cao cấp"
+    },
+    {
+      "term": "đặc quyền không giới hạn",
+      "reason": "lời hứa tuyệt đối"
+    },
+    {
+      "term": "hoàn tiền không giới hạn",
+      "reason": "lời hứa tuyệt đối"
+    },
+    {
+      "term": "ngân hàng tốt nhất",
+      "reason": "so sánh nhất không có căn cứ"
+    },
+    {
       "term": "exclusive offer for the rich",
-      "reason": "regulated financial claim"
+      "reason": "phân biệt đối tượng"
     },
     {
       "term": "best bank",
-      "reason": "unsubstantiated superlative"
-    },
-    {
-      "term": "100% safe",
-      "reason": "absolute promise"
+      "reason": "so sánh nhất"
     }
   ],
   "standards": [
     {
       "code": "call-to-action",
-      "label": "Every output names its call to action",
+      "label": "Mỗi sản phẩm có lời kêu gọi khám phá",
       "kind": "requires",
-      "value": "discover more"
+      "value": "khám phá"
     },
     {
       "code": "no-cheap",
-      "label": "The card is never called cheap",
+      "label": "Không gọi thẻ là rẻ",
       "kind": "forbids",
-      "value": "cheap"
+      "value": "rẻ"
     },
     {
       "code": "headline-length",
-      "label": "A headline set stays short",
+      "label": "Bộ tiêu đề giữ ngắn",
       "kind": "max_words",
       "value": "100"
     }

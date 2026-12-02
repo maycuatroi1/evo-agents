@@ -1,0 +1,9 @@
+{
+  "currency": "VND",
+  "perFormat": {
+    "kv": 20000000,
+    "social": 6000000,
+    "storyboard": 28000000,
+    "pr": 8000000
+  }
+}

@@ -21,7 +21,7 @@ person; laid out for 1440, 840 and 390 px. Colour tokens live in `src/lib/design
 - `src/lib/dam`, `src/app/api/dam`: S3/R2 presigned multipart uploads and presigned downloads; media goes between the
   browser and the bucket, never through the app or the hub, and a download honours HTTP `Range`.
 - `src/lib/presets`, `presets/`: the preset loader. `src/` holds no customer data; brands, banned terms, teams and P.O.P
-  prompts live in a preset directory. `presets/popplife-msb/` is the bundled sample. `pnpm seed popplife-msb` loads it.
+  prompts live in a preset directory. `presets/popplife-msb/` (three bank brands) and `presets/real-estate-sample/` (one fictional real-estate brand) are the bundled presets. `pnpm seed popplife-msb` or `pnpm seed real-estate-sample` loads one.
 
 Copy `.env.example` to `.env` and fill it. Check: `pnpm lint && pnpm typecheck && pnpm test -- --run`. Two parts
 of the run need more and are skipped without it: `TEST_DATABASE_URL` (a PostgreSQL server the test may create a

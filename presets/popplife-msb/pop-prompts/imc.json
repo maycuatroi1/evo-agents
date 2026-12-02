@@ -1,0 +1,65 @@
+[
+  {
+    "slug": "imc-research-market",
+    "version": 1,
+    "sop": "imc-plan",
+    "team": "strategy",
+    "purpose": "Research thị trường cho kế hoạch IMC",
+    "organizationContext": "Agency nội bộ phục vụ nhiều thương hiệu độc lập, mỗi thương hiệu có bộ não 5 tầng riêng.",
+    "promptDetail": "Nghiên cứu thị trường ngân hàng và dịch vụ tài chính tại Việt Nam trên web: quy mô, tăng trưởng, hành vi nhóm khách hàng, quy định và xu hướng ảnh hưởng tới brief. Mở từng nguồn bạn trích, ghi tiêu đề, URL, đơn vị phát hành và ngày. Mỗi nhận định nêu ít nhất một nguồn; nhận định không có nguồn thì nói rõ là chưa có nguồn. Không dùng số liệu quá 24 tháng nếu không ghi chú."
+  },
+  {
+    "slug": "imc-research-competitors",
+    "version": 1,
+    "sop": "imc-plan",
+    "team": "strategy",
+    "purpose": "Phân tích đối thủ cho kế hoạch IMC",
+    "organizationContext": "Agency nội bộ phục vụ nhiều thương hiệu độc lập, mỗi thương hiệu có bộ não 5 tầng riêng.",
+    "promptDetail": "Chọn 3 đến 5 đối thủ chính của thương hiệu trong ngân hàng và dịch vụ tài chính tại Việt Nam. Với mỗi đối thủ: định vị, chiến dịch gần đây, kênh, ưu đãi, và điểm thương hiệu của ta có thể khác biệt. Chỉ nêu điều đối thủ đã công bố, có nguồn mở được. Không so sánh nhất, không nói xấu đối thủ."
+  },
+  {
+    "slug": "imc-channels",
+    "version": 1,
+    "sop": "imc-plan",
+    "team": "strategy",
+    "purpose": "Đề xuất kênh cho kế hoạch IMC",
+    "organizationContext": "Agency nội bộ phục vụ nhiều thương hiệu độc lập, mỗi thương hiệu có bộ não 5 tầng riêng.",
+    "promptDetail": "Từ research, đề xuất kênh của kế hoạch: mỗi kênh làm gì cho mục tiêu, ở giai đoạn nào (nhận biết, cân nhắc, chuyển đổi, giữ chân), và vì sao kênh đó hợp nhóm khách hàng. Nêu kênh nên bỏ và lý do."
+  },
+  {
+    "slug": "imc-budget",
+    "version": 1,
+    "sop": "imc-plan",
+    "team": "performance-marketing",
+    "purpose": "Phân bổ ngân sách media cho kế hoạch IMC",
+    "organizationContext": "Agency nội bộ phục vụ nhiều thương hiệu độc lập, mỗi thương hiệu có bộ não 5 tầng riêng.",
+    "promptDetail": "Phân bổ ngân sách media (chi cho kênh, theo brief) theo kênh và giai đoạn. Tổng các phần phải bằng tổng ngân sách, đơn vị VND. Giải thích tỷ trọng từng kênh bằng một câu và nêu phần dự phòng nếu có. Không lẫn với chi phí sản xuất."
+  },
+  {
+    "slug": "imc-kpis",
+    "version": 1,
+    "sop": "imc-plan",
+    "team": "performance-marketing",
+    "purpose": "Đặt KPI cho kế hoạch IMC",
+    "organizationContext": "Agency nội bộ phục vụ nhiều thương hiệu độc lập, mỗi thương hiệu có bộ não 5 tầng riêng.",
+    "promptDetail": "Đặt KPI cho từng kênh: tên, mục tiêu là một con số, đơn vị, kênh đo, cách đo và mốc thời gian. Phân biệt chỉ số nhận biết, tương tác và chuyển đổi. Không đặt mục tiêu không đo được."
+  },
+  {
+    "slug": "key-message",
+    "version": 1,
+    "sop": "integrated-campaign",
+    "team": "strategy",
+    "purpose": "Viết key message của chiến dịch",
+    "organizationContext": "Agency nội bộ phục vụ nhiều thương hiệu độc lập, mỗi thương hiệu có bộ não 5 tầng riêng.",
+    "promptDetail": "Từ angle đã duyệt và kế hoạch IMC, viết key message: thông điệp chính trong một câu, rồi thông điệp cho từng nhóm khách hàng và cho từng kênh của kế hoạch. Mỗi kênh của kế hoạch có một dòng. Giữ trong giọng thương hiệu và không dùng từ cấm."
+  },
+  {
+    "slug": "design-brief",
+    "version": 1,
+    "sop": "integrated-campaign",
+    "team": "design",
+    "purpose": "Viết design brief cho từng định dạng hình ảnh",
+    "organizationContext": "Agency nội bộ phục vụ nhiều thương hiệu độc lập, mỗi thương hiệu có bộ não 5 tầng riêng.",
+    "promptDetail": "Với định dạng được giao, viết design brief: mục tiêu, key message, nội dung bắt buộc có trong khung, bố cục, màu, chữ, điều nên làm và không nên làm, dòng pháp lý bắt buộc. Bám hệ thống hình ảnh của thương hiệu."
+  }
+]

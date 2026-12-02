@@ -65,4 +65,23 @@ describe("preset loader", () => {
     for (const b of preset.brands) expect(b.standards.length).toBeGreaterThan(0);
     expect(Object.keys(preset.costs?.perFormat ?? {})).toEqual(expect.arrayContaining(["kv", "social", "storyboard", "pr"]));
   });
+  it("has real five-layer content, no placeholder text and the seven IMC templates in both bundled presets", async () => {
+    const imc = ["imc-research-market", "imc-research-competitors", "imc-channels", "imc-budget", "imc-kpis", "key-message", "design-brief"];
+    for (const name of ["popplife-msb", "real-estate-sample"]) {
+      const preset = await loadPreset(path.resolve("presets", name));
+      for (const b of preset.brands) {
+        expect(b.layers).toHaveLength(5);
+        expect(b.bannedTerms.length).toBeGreaterThan(0);
+        for (const l of b.layers) {
+          expect(l.body.length).toBeGreaterThan(200);
+          expect(l.body).not.toMatch(/Mission, positioning, personality|Tone rules, forbidden terms|Segments, tensions, proof points|Palette, typography, key visual rules/);
+        }
+        for (const slug of imc) expect(preset.prompts.some((p) => p.slug === slug && (!p.brand || p.brand === b.slug))).toBe(true);
+      }
+    }
+    const re = await loadPreset(path.resolve("presets/real-estate-sample"));
+    const terms = re.brands[0]!.bannedTerms.map((t) => t.term);
+    expect(terms).toEqual(expect.arrayContaining(["cam kết lợi nhuận"]));
+    expect(re.brands[0]!.standards.map((s) => s.code)).toContain("legal-status");
+  });
 });

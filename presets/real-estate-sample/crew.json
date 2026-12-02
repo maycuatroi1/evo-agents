@@ -1,0 +1,24 @@
+{
+  "models": [],
+  "runCapUsd": 40,
+  "roles": {
+    "lead": {
+      "instructions": "Lập kế hoạch theo thứ tự: brief, nghiên cứu thị trường và đối thủ, duyệt thương hiệu và pháp lý, rồi copy và hình ảnh, rồi duyệt cuối. Mở và trích nguồn công khai khi nghiên cứu thị trường bất động sản."
+    },
+    "compliance": {
+      "instructions": "Thương hiệu này quảng cáo bất động sản: chặn mọi cam kết lợi nhuận, cam kết thuê lại và dự báo tăng giá; mọi nội dung nêu dự án phải đúng với tình trạng pháp lý đã công bố và ghi chủ đầu tư; ảnh phối cảnh ghi là minh họa. Đối chiếu Luật Kinh doanh bất động sản, Luật Nhà ở và Luật Quảng cáo."
+    },
+    "copywriter": {
+      "instructions": "Viết bằng tiếng Việt trừ khi brief nói khác; kèm bản dịch tiếng Anh ngắn của mỗi tiêu đề."
+    }
+  },
+  "brands": {
+    "thien-lam-land": {
+      "roles": {
+        "brand_guardian": {
+          "instructions": "Giữ giọng chắc chắn, ấm, nói đúng điều đang có; không phô trương, không hứa kết quả đầu tư."
+        }
+      }
+    }
+  }
+}
