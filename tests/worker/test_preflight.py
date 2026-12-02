@@ -100,6 +100,9 @@ RUN_9 = "fatal: could not read Username for 'https://github.com': terminal promp
         ("diff <(sort a) <(sort b) && test $((1 + 2)) -eq 3", ["diff", "sort"]),
         ("python3 - <<'EOF'\nimport sys\nif sys.argv[0].startswith('---'): pass\nEOF\nrg -q x f", ["python3", "rg"]),
         ("pytest -q # it's fine\nruff check . \\\n  --fix", ["pytest", "ruff"]),
+        # The patterns of a case name no program: run #15621 of 2026-12-02 failed on "calls 302".
+        ('c=$(curl -s x); case "$c" in 200|302|303|307) ;; *) echo "$c"; exit 1;; esac && pnpm lint', ["pnpm", "curl"]),
+        ("case $1 in\n  (a|b) make a ;;\n  c) jq . f;&\n  *) rg x;;\nesac; ruff check", ["make", "jq", "rg", "ruff"]),
     ],
 )
 def test_preflight_reads_the_programs_a_verify_command_calls(command, found):
