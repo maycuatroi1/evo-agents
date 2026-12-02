@@ -76,7 +76,7 @@ TOOLS = [
     "canvas__signals",
     "canvas__undo",
 ]
-CARD = {"hypothesis": "Corner shops reorder weekly", "test": "Interview ten shop owners", "deadline": "2026-12-01"}
+CARD = {"hypothesis": "Corner shops reorder weekly", "test": "Interview ten shop owners", "deadline": "2099-12-01"}
 SIGNAL_KEY = "pantry.reorder.weekly_share"
 
 
