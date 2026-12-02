@@ -29,8 +29,9 @@ import yaml
 from evo_agents.cli import main
 from evo_agents.harness import plan_digest, validate_harness
 from evo_agents.hub import client as hub_client
-from evo_agents.hub import hooks, local_sync
+from evo_agents.hub import hooks
 from evo_agents.hub import memory as hub_memory
+from evo_agents.hub.local import sync as local_sync
 from evo_agents.hub.mcp_tools import TOOLS
 from evo_agents.hub.memory import MemorySync
 from evo_agents.hub.memory_files import INDEX, MAX_BODY

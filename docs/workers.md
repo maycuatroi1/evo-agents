@@ -1329,7 +1329,7 @@ you would let run commands as you, and set `dispatch_from` to `web` on a worker 
 
 ## Local runs
 
-A local run (kind `local`, `evo_agents.hub.server.local_runs`) is a Claude Code session on a member's own machine
+A local run (kind `local`, `evo_agents.hub.server.runs.routes.local`) is a Claude Code session on a member's own machine
 that the hub only watches. It is not part of the worker protocol: no worker claims it, and it has no lease, slot,
 attempt, retry or park. It is private to the member whose token registered it (every list, run page, log, stream,
 decision, notification and the Monitor answer 404 or leave it out for anyone else, an admin without it included), and

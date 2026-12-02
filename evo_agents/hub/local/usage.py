@@ -1,4 +1,4 @@
-"""What a local session spent, from Claude Code's transcript, for the run the hub keeps of it (``local_sync``).
+"""What a local session spent, from Claude Code's transcript, for the run the hub keeps of it (``local.sync``).
 
 Each hook that reads the agent's words reads the transcript's new lines for usage too, from where the last one stopped
 (``rec["usage_at"]``, a byte offset for the session's transcript and for each of its subagents' under

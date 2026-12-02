@@ -1,12 +1,12 @@
-"""The outputs of local sessions (``evo_agents.hub.local_outputs``) to their runs on the hub, for ``evo-agents hub send``
+"""The outputs of local sessions (``evo_agents.hub.local.outputs``) to their runs on the hub, for ``evo-agents hub send``
 (``evo_agents.hub.cli.send``).
 
 - ``hub send FILE... [--caption TEXT]``, for the agent of a Claude Code session of a hub project, a CLI session above
   all, which has no SendUserFile: each file becomes an output of source ``sent`` of the session's local run, at once
   when the hub answers, else it waits on this machine like the outputs of the hooks. The session is ``--session``, else
   the one of CLAUDE_CODE_SESSION_ID (Claude Code sets it for its tools), else the newest session of the working
-  directory, as a plan write finds its run (``local_sync.live_session``).
-- ``hub send --queued [--wait SECONDS]``, which the hooks start in the background (``local_outputs.kick``): it sends
+  directory, as a plan write finds its run (``local.sync.live_session``).
+- ``hub send --queued [--wait SECONDS]``, which the hooks start in the background (``local.outputs.kick``): it sends
   what every session of this machine queued, then looks again before it ends, so an output a hook queued meanwhile
   does not wait for the next hook. One sender runs at a time per machine.
 
@@ -17,7 +17,7 @@ off, the images taken are deleted unsent), then sends the outputs in batches of 
 the bytes the project lacks (``POST .../output-uploads``), the PUTs, and the outputs (``POST .../outputs``). A batch
 the hub refuses goes again output by output, and an output it still refuses (a limit, the switch, a name) is dropped
 and named in the log. A hub or blob store that does not answer, a 5xx or a refused token ends the run and keeps every
-output on this machine, and a hub that did not answer holds the hooks back for ``local_outputs.COOLDOWN`` seconds; a
+output on this machine, and a hub that did not answer holds the hooks back for ``local.outputs.COOLDOWN`` seconds; a
 session the hub does not know (404, 403), or of no hub project, loses its queue. Each run that did something writes
 one line to ``send.log`` (names and counts, never a file's content). The queues of sessions untouched for KEEP_DAYS
 are deleted. Standard library only.
@@ -35,7 +35,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 
-from evo_agents.hub import hooks, local_outputs, local_store, local_sync, outputs
+from evo_agents.hub import hooks, outputs
 from evo_agents.hub.api.project import LocalRuns
 from evo_agents.hub.client import (
     FILE_MODE,
@@ -47,7 +47,10 @@ from evo_agents.hub.client import (
     transient,
     write_atomic,
 )
-from evo_agents.hub.local_outputs import Queue
+from evo_agents.hub.local import outputs as local_outputs
+from evo_agents.hub.local import store as local_store
+from evo_agents.hub.local import sync as local_sync
+from evo_agents.hub.local.outputs import Queue
 from evo_agents.infra.retry import Exponential, RetryPolicy
 
 LOG_FILE = "send.log"

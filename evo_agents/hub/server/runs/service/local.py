@@ -1,4 +1,4 @@
-"""Local runs (``evo_agents.hub.server.local_runs``): the member's own run of a session, its registration, state,
+"""Local runs (``evo_agents.hub.server.runs.routes.local``): the member's own run of a session, its registration, state,
 events, decisions and inbox, each in one transaction, and the reaper that ends the silent ones."""
 
 from __future__ import annotations
@@ -23,19 +23,20 @@ from evo_agents.hub.server.plans import service as plan_service
 from evo_agents.hub.server.projects import ProjectAccess, project_access
 from evo_agents.hub.server.run_state import write_event, write_state
 from evo_agents.hub.server.runs.models import Run
-from evo_agents.hub.server.runs.models.local_runs import (
+from evo_agents.hub.server.runs.models.local import (
     MAX_TITLE_CHARS,
     POLL_SECONDS,
     LocalDecisionAsk,
     LocalRegister,
     LocalState,
 )
-from evo_agents.hub.server.runs.repository import local_runs as repository
+from evo_agents.hub.server.runs.repository import local as repository
+from evo_agents.hub.server.runs.repository.run_events import deliver, undelivered
 from evo_agents.hub.server.runs.service.dispatch import check_dispatcher
 from evo_agents.hub.server.runs.service.views import current_plan, run_view, visible_plans
 from evo_agents.hub.server.security import WEB, Principal
 
-log = logging.getLogger("evo_agents.hub.server.local_runs")
+log = logging.getLogger(__name__)
 
 
 # The run of the member's session
@@ -308,11 +309,8 @@ async def take_inbox(
     project: str,
     run_id: int,
     ack: int | None,
-    deliver: Callable[[int, int], object],
-    undelivered: Callable[[int], object],
 ) -> list:
-    """The inbox rows of the run that still wait, once the ones up to ``ack`` are delivered; ``deliver`` and
-    ``undelivered`` build those statements (``run_events``)."""
+    """The inbox rows of the run that still wait, once the ones up to ``ack`` are delivered."""
     async with UnitOfWork(engine) as conn:
         await owned_local_run(conn, user, project, run_id)
         await repository.touch(conn, run_id)

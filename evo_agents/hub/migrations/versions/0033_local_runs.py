@@ -4,7 +4,7 @@ Revision ID: 0033
 Revises: 0032
 Create Date: 2026-10-17
 
-``evo_agents.hub.server.local_runs`` describes the design; the lists and bounds below are copies of
+``evo_agents.hub.server.runs.routes.local`` describes the design; the lists and bounds below are copies of
 ``evo_agents.hub.runs`` as of this revision, never imports, so a later change to them takes a new revision. Every
 statement is an Alembic operation on SQLAlchemy Core expressions.
 

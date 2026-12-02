@@ -2,7 +2,7 @@
 the Claude Code hook entry points of the evo-hub plugin, as classes of ``evo_agents.clikit``.
 
 The work of each hook lives in its own module, which holds no command: ``evo_agents.hub.hooks`` (SessionStart, Stop,
-SessionEnd), ``evo_agents.hub.spool`` (PostToolUse), ``evo_agents.hub.local_sync`` (the local run's hooks) and
+SessionEnd), ``evo_agents.hub.spool`` (PostToolUse), ``evo_agents.hub.local.sync`` (the local run's hooks) and
 ``evo_agents.hub.guard_hook`` (PreToolUse of Bash). A :class:`Hook` runs that work within its budget, writes its own
 answer to Claude Code as it goes (JSON on stdout, one line on stderr) and always exits 0: a hook never fails the
 session. The modules other than ``hooks`` are imported when their hook runs, so the others load none of them.
@@ -119,12 +119,13 @@ class PostToolUse(Hook):
 
 
 class LocalHook(Hook):
-    """A hook of the session's local run on the hub (``evo_agents.hub.local_sync``), named ``hook`` there."""
+    """A hook of the session's local run on the hub (``evo_agents.hub.local.sync``), named ``hook`` there."""
 
     hook: ClassVar[str]
 
     def answer(self, out: TextIO) -> None:
-        from evo_agents.hub import local_outputs, local_sync
+        from evo_agents.hub.local import outputs as local_outputs
+        from evo_agents.hub.local import sync as local_sync
 
         try:
             with hooks.budget(local_sync.BUDGET[self.hook]):

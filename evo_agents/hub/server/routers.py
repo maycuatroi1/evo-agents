@@ -137,7 +137,7 @@ def runs() -> Routers:
 
 
 def run_reads() -> Routers:
-    from evo_agents.hub.server import dlp_policy, local_runs, overview, today
+    from evo_agents.hub.server import dlp_policy, overview, today
     from evo_agents.hub.server.attachments import routes as attachments
     from evo_agents.hub.server.curator.routes import charter as curator_routes
     from evo_agents.hub.server.decisions import routes as decisions
@@ -150,6 +150,7 @@ def run_reads() -> Routers:
     from evo_agents.hub.server.push import routes as push
     from evo_agents.hub.server.releases.routes import claims as release_claims
     from evo_agents.hub.server.releases.routes import releases
+    from evo_agents.hub.server.runs.routes import local as local_runs
     from evo_agents.hub.server.webhooks import routes as webhooks
 
     return (

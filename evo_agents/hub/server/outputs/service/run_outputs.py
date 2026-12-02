@@ -25,7 +25,6 @@ from evo_agents.hub.server import audit
 from evo_agents.hub.server.base.errors import Forbidden, NotFound
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.chats.repository.store import write_event as write_chat_event
-from evo_agents.hub.server.local_runs import owned_local_run
 from evo_agents.hub.server.outputs.models import (
     OutputSettings,
     OutputSettingsIn,
@@ -46,6 +45,7 @@ from evo_agents.hub.server.projects import project_access
 from evo_agents.hub.server.run_events import claimed_run
 from evo_agents.hub.server.run_state import write_event
 from evo_agents.hub.server.runs.service.audits import audit_run, run_target
+from evo_agents.hub.server.runs.service.local import owned_local_run
 from evo_agents.hub.server.runs.service.views import readable_run
 from evo_agents.hub.server.security import Principal, holds
 

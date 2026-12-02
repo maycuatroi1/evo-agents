@@ -202,13 +202,28 @@ more than they call the rest of the module. The sections a module marks with com
 
 1. Pick the module from the report. For each seam, list who imports its names (`kg_impact` of the evo-kg graph, or
    `grep -rn "from evo_agents.<module> import"`) and which tests patch them.
-2. Move the seam into a new module next to the old one. The old module imports back the names its callers use, so
-   callers do not change in the same commit.
+2. Turn the module into a package of the same name and move the seam into a module of it (`x.py` becomes `x/core.py`
+   and `x/<seam>.py`), never into a sibling `x_<seam>.py`. Point the callers at the module that now defines each
+   name in the same change (`scripts/move_modules.py`, section Grouping modules into a package); a re-export of the
+   old names is not left behind.
 3. Patch where a name is looked up: once the code that calls `name` lives in the new module, a test patches
    `new_module.name` (unittest.mock, "Where to patch").
 4. A private name that the other module now needs gets a public name.
-5. Run the tests, `tighten` and `tighten-types`, commit, and go on to the next seam. When no caller imports a name through the old
-   module any more, drop its re-export.
+5. Run the tests, `tighten` and `tighten-types`, commit, and go on to the next seam. A re-export an older split left
+   behind goes once its callers import the defining module.
+
+## Grouping modules into a package
+
+Sibling modules that share a prefix (`local_sync.py`, `local_store.py`, `local_send.py`) are one package waiting to
+be made: `local/sync.py`, `local/store.py`, `local/send.py`, with what the package holds in its `__init__.py`
+docstring and no re-exports there. A new module joins the package of its prefix; it does not start a new prefix.
+
+`scripts/move_modules.py OLD=NEW ...` moves modules by their dotted names with `git mv` and rewrites every reference
+in the tracked files: `from PARENT import LEAF` becomes `from NEW_PARENT import NEW_LEAF as LEAF`, so the code and the
+tests that patch the module object keep their name; the dotted name in `mock.patch` targets and docs, and the path in
+docs and `tests/type_baseline.json`, follow. Before you run it, point the callers of a re-export at the module that
+defines the name, so the move drops the re-export instead of carrying it. Then fix the docstrings that name a module
+by its short old name, and run `lint-imports` and the tests of the moved modules.
 
 ## Splitting a function
 

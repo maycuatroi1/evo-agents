@@ -17,7 +17,7 @@ use the indexes the runs, decisions and plans already have.
 - active_runs: at most MAX_ACTIVE runs in IN_FLIGHT, those whose agent works first, then waiting, idle, parked, queued,
   the newest first within each;
 - recent_runs: the MAX_RECENT runs that ended last, in any end state;
-- a local run (``local_runs``) shows in active_runs (also while it is idle), in recent_runs when it ended, in counts
+- a local run (``runs.routes.local``) shows in active_runs (also while it is idle), in recent_runs when it ended, in counts
   and in open_decisions, for its member alone, whatever its plan and with none: no other member sees it;
 - open_decisions: at most MAX_DECISIONS open decisions, of plan runs and author runs, those asked of the caller first,
   the oldest first, each with who it is asked of and when its run parks for want of an answer

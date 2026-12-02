@@ -1,4 +1,4 @@
-"""``evo-agents hub send FILE... | --queued``: the command over ``evo_agents.hub.local_send``, which sends the outputs
+"""``evo-agents hub send FILE... | --queued``: the command over ``evo_agents.hub.local.send``, which sends the outputs
 of local sessions to their runs on the hub. The evo-hub plugin's commands attach it after its hooks
 (``evo_agents.hub.cli.hook.HOOK``).
 
@@ -11,10 +11,11 @@ from __future__ import annotations
 import argparse
 
 from evo_agents.clikit import Arg, Result, Stderr, Text, Views, returns_object
-from evo_agents.hub import local_outputs, local_sync
 from evo_agents.hub.cli.base import HubCommand, HubContext
 from evo_agents.hub.client import HubError
-from evo_agents.hub.local_send import SEND_KEYS, files_to_send, send_files, send_json, send_queued, session_of
+from evo_agents.hub.local import outputs as local_outputs
+from evo_agents.hub.local import sync as local_sync
+from evo_agents.hub.local.send import SEND_KEYS, files_to_send, send_files, send_json, send_queued, session_of
 
 
 class Send(HubCommand):

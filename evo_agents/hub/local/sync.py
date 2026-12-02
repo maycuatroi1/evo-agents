@@ -1,25 +1,25 @@
 """The local session on the hub: what the evo-hub plugin tells the hub about a Claude Code session on this machine.
 
 A session of Claude Code (the CLI, or the Code tab of Claude Desktop) whose directory belongs to a hub project is
-registered as a run of kind ``local`` (``evo_agents.hub.server.local_runs``) at its first turn, and the hooks keep it
+registered as a run of kind ``local`` (``evo_agents.hub.server.runs.routes.local``) at its first turn, and the hooks keep it
 current:
 
 - ``user-prompt`` (UserPromptSubmit): registers the session (``PUT .../local-runs/<session id>``, which says again that
   it is there when it is) and reports ``running``; a Desktop session whose account now reads otherwise
-  (``local_account``) registers again with the new one;
+  (``local.account``) registers again with the new one;
 - ``local-tool`` (PostToolUse of every tool): the words the agent wrote since the last hook and the tool that ran, as
   the log of the run, redacted here as the digest is (``evo_agents.hub.redact``, this machine's hub token among the
   values replaced); the files the tool sent and the images of its result wait on this machine as the run's outputs,
   the event holding a reference to each image instead of its base64, and go to the hub from a sender in the
-  background (``evo_agents.hub.local_outputs``, ``evo_agents.hub.local_send``);
+  background (``evo_agents.hub.local.outputs``, ``evo_agents.hub.local.send``);
 - ``stop`` (the Stop hook of ``evo_agents.hub.hooks`` calls ``on_stop``): the last words, then ``idle``;
 - ``local-tool`` and ``stop`` also send what the session spent since the last hook, from the transcript's usage and
-  Claude Code's ``cost-state`` lines (``evo_agents.hub.local_usage``), so the run shows its tokens and cost by model;
+  Claude Code's ``cost-state`` lines (``evo_agents.hub.local.usage``), so the run shows its tokens and cost by model;
 - ``session-end`` (the SessionEnd hook of ``evo_agents.hub.hooks`` calls ``on_session_end`` once it pushed the
   session's digest): ``ended``;
 - ``local-ask`` (PreToolUse of AskUserQuestion): each question of the dialog is put to the hub as a decision of the
   run (category ``question``, its options keyed 1, 2, .., carrying the files the session sent since the person's last
-  message: ``local_outputs.for_question``), so the member can answer it on the web, in Telegram or
+  message: ``local.outputs.for_question``), so the member can answer it on the web, in Telegram or
   with ``hub decision answer`` too; the hook does not wait, so the dialog opens at once. When the person answers in
   the dialog, ``local-tool`` (PostToolUse of AskUserQuestion) reports it (``.../decisions/<id>/answered``): the first
   answer wins on the hub, and a later one gets 409, which is left alone. An answer the hook cannot report waits in the
@@ -33,10 +33,10 @@ sessions; a hub that never sees SessionEnd ends a run silent for 24 hours. The p
 to set: a plan write that names the run sets them (``run_for`` gives the id to ``evo_agents.hub.cli.plan`` and to the
 MCP proxy), whether it comes from ``hub plan step``, ``evo harness step`` through the hub, or the ``plan_step`` tool.
 
-What this machine keeps is ``~/.evo/hub/local/<session id>.json`` (``evo_agents.hub.local_store``): the run's id, the
+What this machine keeps is ``~/.evo/hub/local/<session id>.json`` (``evo_agents.hub.local.store``): the run's id, the
 project, the state last sent, the position in the transcript and the events that wait for the hub (at most
 MAX_PENDING; the oldest go first). Events are redacted before they are written there. The files of sessions untouched
-for KEEP_DAYS are deleted when a session registers. What one hook says to the hub is ``evo_agents.hub.local_delivery``.
+for KEEP_DAYS are deleted when a session registers. What one hook says to the hub is ``evo_agents.hub.local.delivery``.
 
 It never fails or holds a session, as every hook of the plugin: the exit status is 0 whatever happens; a hub that did
 not answer one hook of the machine, or answered with a failure that may pass (``client.transient``: a 502 or a 404 of
@@ -77,10 +77,12 @@ from collections.abc import Mapping
 from datetime import UTC, datetime
 from pathlib import Path
 
-from evo_agents.hub import digest, hooks, local_outputs, local_usage
+from evo_agents.hub import digest, hooks
 from evo_agents.hub.client import Hub, HubError, hub_dir, load_credentials, transient
-from evo_agents.hub.local_delivery import MAX_ASKS, Delivery, Late
-from evo_agents.hub.local_store import Store, cut, directory, locked, read_record
+from evo_agents.hub.local import outputs as local_outputs
+from evo_agents.hub.local import usage as local_usage
+from evo_agents.hub.local.delivery import MAX_ASKS, Delivery, Late
+from evo_agents.hub.local.store import Store, cut, directory, locked, read_record
 
 DISABLE_VARIABLE = "EVO_HUB_LOCAL_SYNC"
 SESSION_VARIABLE = "CLAUDE_CODE_SESSION_ID"  # set by Claude Code in the environment of its tools
@@ -227,7 +229,7 @@ def _text_of(response) -> str:
 
 def tool_events(payload: dict, found: local_outputs.Found | None = None) -> list[tuple[str, dict]]:
     """The call and its result of a PostToolUse payload, as the ACP events the run's trace shows: each image of the
-    result (``local_outputs.found_in``) as a reference to its output after the text, never its base64."""
+    result (``local.outputs.found_in``) as a reference to its output after the text, never its base64."""
     name = payload.get("tool_name")
     if not isinstance(name, str) or not name:
         return []
@@ -428,7 +430,7 @@ def sync(hook: str, payload: dict, hub: Hub, login: str, now: float | None = Non
 
 
 def _outputs(hook: str, session_id: str, hub: Hub, found: local_outputs.Found, payload: dict, now: float) -> None:
-    """The outputs' share of a hook (``evo_agents.hub.local_outputs``): a tool's images and files sent wait on this
+    """The outputs' share of a hook (``evo_agents.hub.local.outputs``): a tool's images and files sent wait on this
     machine, the person's message starts a turn, and the sender starts in the background while outputs wait."""
     if hook == "user-prompt":
         local_outputs.new_turn(session_id, hub.url)

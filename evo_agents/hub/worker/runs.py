@@ -171,7 +171,7 @@ class LocalSpend(Job):
     locked = True
 
     async def run(self, context: JobContext, timestamp: int) -> dict:
-        from evo_agents.hub.local_spend import local_spend as read
+        from evo_agents.hub.local.spend import local_spend as read
 
         found = hub(context)
         return await read(hub_engine(context), found.blobs, scratch=found.data_dir / "facets")

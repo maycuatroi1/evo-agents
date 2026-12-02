@@ -7,8 +7,8 @@ import json
 import time
 
 from evo_agents.hub import client as hub_client
-from evo_agents.hub import local_sync
 from evo_agents.hub.client import Unreachable
+from evo_agents.hub.local import sync as local_sync
 from tests.hub import test_local_sync as base_tests
 from tests.hub.test_local_sync import SECRET, URL, FakeHub, fire, payload, session_file
 

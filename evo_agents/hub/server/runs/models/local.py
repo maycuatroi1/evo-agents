@@ -1,4 +1,4 @@
-"""The shapes and bounds of local runs (``evo_agents.hub.server.local_runs``): what the machine registers and reports,
+"""The shapes and bounds of local runs (``evo_agents.hub.server.runs.routes.local``): what the machine registers and reports,
 and a decision its session asks."""
 
 from __future__ import annotations

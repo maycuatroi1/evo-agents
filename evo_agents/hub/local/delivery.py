@@ -1,4 +1,4 @@
-"""The talk of one hook of a local session with the hub (``evo_agents.hub.local_sync``): registering the session as
+"""The talk of one hook of a local session with the hub (``evo_agents.hub.local.sync``): registering the session as
 a local run, its state, its events, the questions of an AskUserQuestion dialog and their answers, and what the member
 answered on the hub for the agent. Standard library only.
 """
@@ -12,10 +12,12 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
-from evo_agents.hub import hooks, local_account, local_outputs
+from evo_agents.hub import hooks
 from evo_agents.hub.api.project import LocalRuns
 from evo_agents.hub.client import Hub, HubError, transient
-from evo_agents.hub.local_store import cut, prune
+from evo_agents.hub.local import account as local_account
+from evo_agents.hub.local import outputs as local_outputs
+from evo_agents.hub.local.store import cut, prune
 
 BATCH = 100  # events in one request
 BATCHES = 3  # requests of events one run sends at most
@@ -141,7 +143,7 @@ class Delivery:
 
     def ask(self) -> None:
         """Put the questions of the AskUserQuestion dialog about to open to the hub, as decisions of the run, each
-        carrying the files the session sent since the person's last message (``local_outputs.for_question``). Each
+        carrying the files the session sent since the person's last message (``local.outputs.for_question``). Each
         decision is kept in the session's file as soon as the hub made it, so a later question that fails (the hook's
         deadline, a hub that went silent) leaves the answers of the earlier ones a decision to go to."""
         rec = self.rec

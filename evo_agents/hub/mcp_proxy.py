@@ -197,7 +197,7 @@ class McpClient:
         return self._answer(status, raw)
 
     def _local_run(self, message) -> int | None:
-        """The local run of the session that calls plan_step or ask_member (``local_sync.run_for``), so the hub records
+        """The local run of the session that calls plan_step or ask_member (``local.sync.run_for``), so the hub records
         the step as that run's, or asks the question of that run; None for any other message, for a worker's run and
         when the session has no local run."""
         params = message.get("params") if isinstance(message, dict) else None
@@ -210,7 +210,7 @@ class McpClient:
         project = named if isinstance(named, str) else self.project
         if not project:
             return None
-        from evo_agents.hub import local_sync
+        from evo_agents.hub.local import sync as local_sync
 
         return local_sync.run_for(self.url, project)
 

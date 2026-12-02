@@ -13,7 +13,7 @@ What an archived project refuses or leaves out, until it is unarchived:
 - a new run of any kind: ``refuse_archived`` in ``runs.service.dispatch.insert_run``, which every dispatch, chat run,
   night shift, Loop and release goes through, raises ``Archived``, a 409 that is an ``autonomy_hold.Stopped``, so the
   places that answer such a refusal with words (a mention in a chat, the Loop) do so for an archived project too; the
-  local run of a Claude Code session (``local_runs``) is refused the same way;
+  local run of a Claude Code session (``runs.routes.local``) is refused the same way;
 - a kg push (POST /v1/kg/{project}/runs) and a build a member asks for (POST /v1/kg/{project}/builds), 409; every
   other build (a plugin's change, a stalled build, a graph of an older schema) is skipped by ``kg_build.queue_build``;
 - the Curator's night shift (``curator.repository.shift.due_schedules``), the Loop's ticks (``loop_jobs``) and the

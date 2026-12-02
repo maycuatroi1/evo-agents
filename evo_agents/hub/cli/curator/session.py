@@ -2,7 +2,7 @@
 a review run's agent records it (``worker finding|propose``), in the session's local run (the curator skill).
 
 The session is the Claude Code session the command runs in: ``--session``, else the one of CLAUDE_CODE_SESSION_ID,
-else the newest session of the working directory (``local_sync.live_session``); ``--run`` names its local run
+else the newest session of the working directory (``local.sync.live_session``); ``--run`` names its local run
 directly. The bodies are those of ``worker finding|propose``, read from the same flags and files
 (``evo_agents.worker.agent_input``); code evidence is checked against this machine's checkout of its repo when there is
 one (``kg.evaluate.project_checkouts``), which adds the commit it is at. POST /v1/projects/{p}/curator/findings and
@@ -51,7 +51,7 @@ def session_run(hub: Hub, project: str, session: str | None, run: int | None) ->
     """The local run of this machine's session of ``project`` the command runs in, or ``run`` when given."""
     if run is not None:
         return run
-    from evo_agents.hub import local_sync
+    from evo_agents.hub.local import sync as local_sync
 
     env = dict(os.environ)
     if session:

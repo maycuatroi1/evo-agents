@@ -1,13 +1,13 @@
 """The job hub.local_spend: what a local run spent, read from the transcripts the hub holds of its session.
 
 A local run (``runs.kind`` local, a Claude Code session on a member's machine) shows its spend from the usage reports
-its machine sends (``evo_agents.hub.local_usage``). One whose machine sent none, every session before the evo-hub
+its machine sends (``evo_agents.hub.local.usage``). One whose machine sent none, every session before the evo-hub
 plugin read the transcript's usage and any of a machine still on such a plugin, has its session's transcripts on the
 hub all the same (``session_transcripts``, their parts in the blob store). Each pass, every 5 minutes, takes up to
 PASS_ITEMS such runs, the latest first, for at most PASS_SECONDS: a local run with no ``usage_update`` event whose
 session's transcripts, quiet for SETTLE, have another fingerprint (``facet_job``'s) than the one it was read from
 (``runs.spend_transcripts``). It reads them as the hook does, the subagents' files before the session's own
-(``local_usage.UsageReader``), and writes the run's spend from those reports (``spend_store.write``): each model's
+(``local.usage.UsageReader``), and writes the run's spend from those reports (``spend_store.write``): each model's
 tokens, Claude Code's ``cost-state`` as reported, the calls after it at list prices. A blob the store cannot give is
 logged and the fingerprint kept, so the run is read again when its transcripts change. The job is queued once at a
 time and runs one at a time.
@@ -24,9 +24,10 @@ from pathlib import Path
 from sqlalchemy import and_, exists, func, select, update
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from evo_agents.hub import facet_job, local_usage, run_spend, spend_store, tables
+from evo_agents.hub import facet_job, run_spend, spend_store, tables
 from evo_agents.hub import transcripts as local
 from evo_agents.hub.blobs import BlobStore
+from evo_agents.hub.local import usage as local_usage
 
 log = logging.getLogger(__name__)
 
@@ -66,7 +67,7 @@ def _parts(project_id: int, session_id: str):
 
 
 def bodies_of(store, session_id: str, files: dict[str, list], scratch: Path | None) -> list[dict]:
-    """The usage_update bodies of a session's transcript ``files`` (file: its parts), as ``local_usage`` reads them."""
+    """The usage_update bodies of a session's transcript ``files`` (file: its parts), as ``local.usage`` reads them."""
     reader = local_usage.UsageReader(session_id)
     for file, parts in files.items():
         key = "main" if file == local.MAIN else Path(file).name

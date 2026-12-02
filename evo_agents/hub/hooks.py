@@ -71,11 +71,11 @@ last sync was an hour ago or more. The hook only writes the queue and starts the
 it waits for none of it.
 EVO_HUB_TRANSCRIPTS=0 (or ``off``) turns that off, and a worker run sends none, since its log is on the hub already.
 
-A session of a hub project is also a run of kind local on the hub (``evo_agents.hub.local_sync``): UserPromptSubmit
+A session of a hub project is also a run of kind local on the hub (``evo_agents.hub.local.sync``): UserPromptSubmit
 registers it and reports running, a second PostToolUse hook adds the agent's words and the tool that ran to its log,
 Stop (here) sends the last words and reports idle before it pushes memories, SessionEnd reports ended. The files the
 session sends (SendUserFile, the Artifact tool, ``hub send``) and the images of its tools' results become outputs of
-that run (``evo_agents.hub.local_outputs``): the hooks only queue them on this machine, and ``hub send --queued``,
+that run (``evo_agents.hub.local.outputs``): the hooks only queue them on this machine, and ``hub send --queued``,
 started in the background, uploads them. EVO_HUB_LOCAL_SYNC=0 turns that off and leaves everything above as it was; a
 worker run never registers one.
 
@@ -570,7 +570,7 @@ def stop(payload: dict, outcome: Outcome) -> None:
 
 def session_end(payload: dict, outcome: Outcome) -> None:
     """The SessionEnd hook's work: queue the session's transcript, push its digest and those that waited (Claude Code
-    ran no Stop for a turn the person interrupted), then report the session's local run ended (``local_sync``);
+    ran no Stop for a turn the person interrupted), then report the session's local run ended (``local.sync``);
     nothing in a worker run."""
     if worker_run() is not None:
         return
@@ -603,15 +603,15 @@ def _start_transcripts() -> None:
 
 
 def _local_stop(payload: dict) -> None:
-    """The session's share of Stop on the hub, as a local run: its last words, and idle (``local_sync``)."""
-    from evo_agents.hub import local_sync
+    """The session's share of Stop on the hub, as a local run: its last words, and idle (``local.sync``)."""
+    from evo_agents.hub.local import sync as local_sync
 
     local_sync.on_stop(payload)
 
 
 def _local_end(payload: dict) -> None:
-    """The session's share of SessionEnd on the hub, as a local run: ``ended`` (``local_sync``)."""
-    from evo_agents.hub import local_sync
+    """The session's share of SessionEnd on the hub, as a local run: ``ended`` (``local.sync``)."""
+    from evo_agents.hub.local import sync as local_sync
 
     local_sync.on_session_end(payload)
 
