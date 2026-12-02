@@ -114,7 +114,7 @@ def test_opportunity_window_list_closing_within_gives_the_open_ones_nearest_end_
 async def _today(hub) -> date:
     from sqlalchemy import select
 
-    from evo_agents.hub.server.opportunity_deadlines import today_utc
+    from evo_agents.hub.server.opportunities.repository import today_utc
 
     async with hub.client.app.state.engine.begin() as conn:
         return await conn.scalar(select(today_utc()))

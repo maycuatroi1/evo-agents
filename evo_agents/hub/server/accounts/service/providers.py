@@ -30,8 +30,8 @@ from evo_agents.hub.server.accounts.models.probe import Probe
 from evo_agents.hub.server.accounts.models.provider_accounts import ModelsFrom, ProviderProbe
 from evo_agents.hub.server.accounts.service.probe import probe
 from evo_agents.hub.server.base.errors import Unprocessable
+from evo_agents.hub.server.credentials.models.shares import CredentialShare
 from evo_agents.hub.server.public_endpoint import EndpointRefused, base_url, public_addresses
-from evo_agents.hub.server.share_views import CredentialShare
 
 # Reading
 

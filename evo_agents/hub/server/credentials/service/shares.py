@@ -42,12 +42,11 @@ from evo_agents.hub.server import audit, org_store
 from evo_agents.hub.server.base.errors import Conflict, NotFound, Unprocessable
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.credentials.models.secrets import NO_SECRET
-from evo_agents.hub.server.credentials.models.shares import NO_SHARE, ShareWrite
+from evo_agents.hub.server.credentials.models.shares import NO_SHARE, CredentialShare, ShareWrite
 from evo_agents.hub.server.credentials.repository import shares as repository
 from evo_agents.hub.server.credentials.service.secrets import audit_target
 from evo_agents.hub.server.security import Principal
 from evo_agents.hub.server.share_leases import end_share_leases
-from evo_agents.hub.server.share_views import CredentialShare
 
 log = logging.getLogger(__name__)
 

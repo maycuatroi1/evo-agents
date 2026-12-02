@@ -25,24 +25,20 @@ from __future__ import annotations
 
 import logging
 from collections import Counter
-from datetime import date, timedelta
+from datetime import date
 
-from sqlalchemy import Date, cast, func, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from evo_agents.hub import opportunities, tables
 from evo_agents.hub.server.notifications.service.notifier import NOTIFIER
+from evo_agents.hub.server.opportunities.repository import today_utc
 
 log = logging.getLogger(__name__)
 
 NOTICE = "opportunity_window"  # runs.NOTICE_KINDS
 FAR, NEAR = 14, 3  # days left at the first and the second milestone
 MILESTONES = ("due_14", "due_3", "past")
-
-
-def today_utc():
-    """The database's date in UTC, as an expression."""
-    return cast(func.timezone("UTC", func.now()), Date)
 
 
 def milestone(until: date, today: date) -> str | None:
@@ -159,12 +155,4 @@ async def remind(engine: AsyncEngine, *, today: date | None = None) -> dict:
     return dict(sorted(sent.items()))
 
 
-def closing_filter(query, days: int):
-    """``query`` (an opportunity at its revision, ``server.opportunities.repository._select``) narrowed to the open
-    ones whose window ends within ``days`` days of today, ordered nearest end first."""
-    r = tables.opportunity_revisions
-    until = today_utc() + timedelta(days=days)
-    return query.where(r.c.status == opportunities.OPEN, r.c.window_until.is_not(None), r.c.window_until <= until)
-
-
-__all__ = ["FAR", "MILESTONES", "NEAR", "NOTICE", "closing_filter", "milestone", "remind"]
+__all__ = ["FAR", "MILESTONES", "NEAR", "NOTICE", "milestone", "remind"]

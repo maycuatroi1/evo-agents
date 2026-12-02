@@ -38,7 +38,6 @@ from evo_agents.hub.server.org_models import (
     UnitEdit,
 )
 from evo_agents.hub.server.project_registry.service import org as service
-from evo_agents.hub.server.project_registry.service.org import actor as actor
 from evo_agents.hub.server.security import CurrentUser
 
 MAX_SEAT_ID = 2**63 - 1

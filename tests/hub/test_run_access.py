@@ -65,7 +65,7 @@ from evo_agents.hub.server.opportunities import service as opportunities
 from evo_agents.hub.server.probes.service import probes
 from evo_agents.hub.server.problems import service as problems
 from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
-from evo_agents.hub.server.project_registry.routes import org as org_routes
+from evo_agents.hub.server.project_registry.service import org as org_service
 from evo_agents.hub.server.runs.routes import run_events, task_dispatch
 from evo_agents.hub.server.runs.service import dispatch
 from evo_agents.hub.server.security import RUN, Principal
@@ -615,7 +615,7 @@ RAISING = (
     ("canvas decide", lambda user, access: canvas_routes._no_run(user, "decides an item of a baseline")),
     ("merge queue", lambda user, access: merge_access.admin_only(user, access)),
     ("loop breaker", lambda user, access: loop_breaker.resume(None, user, access)),
-    ("org chart", lambda user, access: org_routes.actor(user)),
+    ("org chart", lambda user, access: org_service.actor(user)),
     ("autonomy preference", lambda user, access: autonomy_store.write_pref(None, user, None)),
     ("autonomy stop", lambda user, access: autonomy_stops.subject(None, None, user)),
     ("worker shares", lambda user, access: worker_shares.writer(user)),
