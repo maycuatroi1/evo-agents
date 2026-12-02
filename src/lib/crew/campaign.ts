@@ -5,7 +5,8 @@ import { creativeSteps, skills, spaces } from "@/db/schema";
 import { claimSync, ensureThread, pgThreadStore } from "../agui/store";
 import { loadBrain } from "../brain/store";
 import { CREATE_STEPS } from "../create/flow";
-import { angleTotal, type Campaign } from "../create/store";
+import { IMC_SOP, IMC_TASKS, assembleImcPlan } from "../create/imc";
+import { angleTotal, saveImcPlan, type Campaign } from "../create/store";
 import type { HubCall } from "../dlp";
 import { loadPreset } from "../presets/loader";
 import { reviewOf } from "../review/store";
@@ -15,7 +16,7 @@ import type { CrewPreset } from "./roles";
 import { HUB_CONNECTOR } from "../budgets/model";
 import { pgBudgetGate, recordHubRun } from "../budgets/store";
 import { emitInto } from "../connectors/jobs";
-import { CrewRuntime, initialCrewInternal, initialCrewState, type CampaignFacts, type CrewBudget, type CrewInternal, type CrewState } from "./runtime";
+import { CrewRuntime, initialCrewInternal, initialCrewState, type CampaignFacts, type CrewBudget, type CrewDeps, type CrewInternal, type CrewState } from "./runtime";
 
 // The crew runtime of one campaign, wired to the app: its thread on Postgres, the campaign's facts from the
 // workspace's tables, and the hub as the signed-in person.
@@ -57,7 +58,9 @@ export async function briefOf(db: Db, campaign: Campaign): Promise<string> {
   for (const s of CREATE_STEPS) {
     const row = rows.find((r) => r.step === s.key);
     if (!row) continue;
+    // The IMC plan the crew made is in the Research step, but each task reads its own sources, not the plan again.
     const text = Object.entries(row.payload)
+      .filter(([k]) => k !== "imcPlan")
       .map(([k, v]) => (typeof v === "string" ? (v.trim() ? `${k}: ${v.trim()}` : "") : v && typeof v === "object" ? `${k}: ${JSON.stringify(v)}` : ""))
       .filter(Boolean)
       .join("\n");
@@ -94,6 +97,16 @@ export function crewBudget(db: Db, campaign: Campaign): CrewBudget {
   };
 }
 
+/** The hook of an IMC plan campaign: each answer of the plan's tasks assembles the plan again, into the Research step. */
+export function imcPlanHook(db: Db, campaign: Campaign): CrewDeps["onTaskDone"] {
+  if (campaign.sop !== IMC_SOP) return undefined;
+  return async (state, key) => {
+    if (!(IMC_TASKS as readonly string[]).includes(key)) return;
+    const outputs = Object.fromEntries(IMC_TASKS.map((k) => [k, state.tasks[k]?.status === "done" ? state.tasks[k]!.output : null]));
+    await saveImcPlan(db, campaign.id, assembleImcPlan(outputs));
+  };
+}
+
 /** The campaign's thread, made on first use, and its runtime as the caller. */
 export async function crewRuntimeFor(db: Db, campaign: Campaign, hub: HubCall) {
   const { crew, capUsd } = await crewOfSpace(db, campaign.spaceId);
@@ -104,7 +117,7 @@ export async function crewRuntimeFor(db: Db, campaign: Campaign, hub: HubCall) {
     initialCrewInternal,
   );
   const store = pgThreadStore<CrewState, CrewInternal>(db, thread.id);
-  const runtime = new CrewRuntime({ store, hub, project: campaign.hubProject ?? "", crew, capUsd, budget: crewBudget(db, campaign), facts: campaignFacts(db, campaign, hub) });
+  const runtime = new CrewRuntime({ store, hub, project: campaign.hubProject ?? "", crew, capUsd, budget: crewBudget(db, campaign), facts: campaignFacts(db, campaign, hub), onTaskDone: imcPlanHook(db, campaign) });
   return { threadId: thread.id, runtime, store };
 }
 

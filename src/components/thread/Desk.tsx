@@ -356,6 +356,7 @@ export function Desk({ campaign, mode, groups }: { campaign: string; mode: "desk
         <div className={`min-w-0 px-4 py-5 md:px-6 lg:min-h-0 lg:flex-1 lg:overflow-y-auto ${pane.collapsed ? "lg:hidden" : ""}`}>
         <ArtifactPane
           campaign={campaign}
+          title={data.campaign.title}
           formats={formats.length ? formats : FORMATS.map((f) => f.key)}
           steps={data.steps}
           versions={data.versions}
