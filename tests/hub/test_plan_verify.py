@@ -10,6 +10,8 @@ The pure checks run without Postgres; the routes skip without EVO_HUB_TEST_DSN.
 """
 
 import copy
+import json
+from pathlib import Path
 
 import pytest
 
@@ -188,3 +190,23 @@ def test_a_plan_stored_before_the_check_keeps_its_prose_until_its_verify_changes
 
     reworded["steps"][1]["verify"] = "grep -q 'Result: passed' reports/chats.md"
     assert put(alice, reworded, if_revision=3).status_code == 200
+
+
+def test_vietnamese_prose_verify_is_refused():
+    for prose in ("Ghi chú optimize có số liệu trước và sau", "Test thủ công trên trang Plans"):
+        found = unrunnable_verify(None, {"steps": [{"id": 1, "verify": prose}]})
+        assert [key for _, key, _ in found] == ["1"], prose
+
+
+@pytest.mark.parametrize("command", ["grep -q 'Kết quả' reports/x.md", "grep -q Đạt reports/x.md", "ruff check ."])
+def test_command_with_vietnamese_argument_passes(command):
+    assert unrunnable_verify(None, {"steps": [{"id": 1, "verify": command}]}) == []
+
+
+def test_verifies_of_done_steps_still_pass():
+    """Each verify of a done step in the project's plans on the hub that the check before this one let through (a copy
+    of ``hub plan export``, without hosts and names of other projects) still passes."""
+    verifies = json.loads((Path(__file__).parent / "fixtures" / "done_verifies.json").read_text(encoding="utf-8"))
+    assert verifies
+    refused = [verify for verify in verifies if shell_problem(verify) is not None]
+    assert refused == []

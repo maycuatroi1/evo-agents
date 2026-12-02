@@ -13,6 +13,7 @@ from __future__ import annotations
 import itertools
 import re
 import shlex
+import shutil
 
 from evo_agents.hub import tiers
 
@@ -389,6 +390,48 @@ def programs(command: str) -> list[str]:
     return list(dict.fromkeys(found))
 
 
+# Programs that are not on every hub's PATH but that a verify runs; a word of prose is never one of them.
+KNOWN_COMMANDS = frozenset(
+    {
+        "uv", "uvx", "pip", "pipx", "python", "python3", "pytest", "ruff", "mypy", "lint-imports", "evo", "evo-agents",
+        "evo-ak", "npm", "pnpm", "yarn", "bun", "npx", "node", "tsc", "eslint", "vitest", "playwright", "make", "just",
+        "cargo", "go", "git", "gh", "docker", "jq", "grep", "rg", "curl", "sed", "awk", "test", "cat", "ls", "diff",
+    }
+)  # fmt: skip
+OPERATOR_TOKENS = re.compile(r"[&|;()\n]+")
+
+
+def _non_ascii_letter(word: str) -> bool:
+    return any(char.isalpha() and not char.isascii() for char in word)
+
+
+def _prose_after_unknown_program(command: str) -> str | None:
+    """The first program of ``command`` when that is Vietnamese prose that opens with an ASCII word (``Test thủ công``,
+    ``Ghi chú ...``): no PATH has it, no list names it, and an argument outside quotes has a letter beyond ASCII. A
+    real command may take such an argument (``grep -q Đạt r.md``), but its program is a known one or on the PATH.
+    Only the opening command is read: a verify that starts with a real command and trails into prose after ``;`` is
+    left alone, as it was."""
+    try:
+        lexer = shlex.shlex(command, posix=False, punctuation_chars=True)
+        lexer.whitespace_split = True
+        tokens = list(lexer)
+    except ValueError:
+        return None
+    words: list[str] = []
+    for token in tokens:
+        if token and all(char in "&|;()<>" for char in token):
+            break
+        words.append(token)
+    if len(words) < 2 or ASSIGNMENT.match(words[0]) or words[0] in SHELL_LEADS or words[0] in SHELL_BUILTINS:
+        return None
+    head = words[0]
+    if "/" in head or "$" in head or not command_name(head) or head in KNOWN_COMMANDS or shutil.which(head):
+        return None
+    if any(_non_ascii_letter(word) and word[0] not in "'\"" for word in words[1:]):
+        return head
+    return None
+
+
 def shell_problem(command: str) -> str | None:
     """Why ``command`` cannot be one runnable shell command line, read by its shape alone, or None when it can be: the
     shell would not read it (a quote left open, as an apostrophe of prose leaves one), or a program it runs
@@ -399,6 +442,9 @@ def shell_problem(command: str) -> str | None:
         return "does not parse as shell: a quote is left open (an apostrophe in prose opens one)"
     bad = [program for program in programs(command) if not command_name(program)]
     if not bad:
+        prose = _prose_after_unknown_program(command)
+        if prose is not None:
+            return f"runs `{prose}` as a program, and that is the start of prose, not a command"
         return None
     named = ", ".join(f"`{program}`" for program in bad)
     if len(bad) == 1:
