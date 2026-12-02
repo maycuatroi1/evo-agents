@@ -11,14 +11,16 @@ from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from evo_agents.hub import chats
-from evo_agents.hub.server import audit, work_status
+from evo_agents.hub.server import audit
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.chats.repository.store import write_event
 from evo_agents.hub.server.chats.service.access import chat_access
 from evo_agents.hub.server.chats.service.agents import AgentRun, agent_run
 from evo_agents.hub.server.chats.service.runs import hub_reply
 from evo_agents.hub.server.security import Principal, holds
+from evo_agents.hub.server.systems.models.work_status import WorkCard
 from evo_agents.hub.server.systems.service import traces as system_traces
+from evo_agents.hub.server.systems.service import work_status
 from evo_agents.hub.server.work_cards.models import (
     CARD_TEXT,
     COLUMNS,
@@ -30,7 +32,6 @@ from evo_agents.hub.server.work_cards.models import (
 )
 from evo_agents.hub.server.work_cards.repository import STORE
 from evo_agents.hub.server.work_chats import service as work_chats
-from evo_agents.hub.server.work_status_models import WorkCard
 
 log = logging.getLogger("evo_agents.hub.server.work_cards")  # the name the module had before it was a package
 

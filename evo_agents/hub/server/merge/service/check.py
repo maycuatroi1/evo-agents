@@ -87,11 +87,11 @@ from evo_agents.hub.server.merge.repository.check import fresh_row, row_of, set_
 from evo_agents.hub.server.merge.service import gate as queue
 from evo_agents.hub.server.merge.service import holds as merge_holds
 from evo_agents.hub.server.merge.service import judging, pulls
-from evo_agents.hub.server.run_state import notify_queued, write_event
 from evo_agents.hub.server.runs.models.run_waits import OPTIONS, WaitAsk
 from evo_agents.hub.server.runs.service import run_events
 from evo_agents.hub.server.runs.service.plan_runs import held_plan_run
 from evo_agents.hub.server.runs.service.run_waits import wake
+from evo_agents.hub.server.runs.service.state import notify_queued, write_event
 from evo_agents.hub.server.security import Principal
 
 log = logging.getLogger(__name__)

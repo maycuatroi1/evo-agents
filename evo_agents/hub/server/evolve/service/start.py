@@ -72,7 +72,7 @@ async def _checked(conn: AsyncConnection, access: ProjectAccess, body: EvolveSta
 
 async def start(conn: AsyncConnection, user: Principal, project: str, body: EvolveStart) -> int:
     """Start an evolution (see the package's docstring); its id. Its run is queued now when the gate is open."""
-    from evo_agents.hub.server.night_duty import on_duty
+    from evo_agents.hub.server.curator.service.night_duty import on_duty
     from evo_agents.hub.server.runs.service.build_now import GATE_REFUSALS
 
     access = await project_access(conn, user, project)

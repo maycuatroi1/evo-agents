@@ -17,7 +17,7 @@ def next_attempt(run_id: int):
     provider its model goes through (a run of the hub runtime has no other way to its model); the schedule, night and
     caps of a run the night shift queued; the agent profile and version it went under; its plugin config; a task run's
     agent type and pull requests; its principal and autonomy snapshot; whether it gets a browser; whether it runs as
-    its owner (``run_access``), with a token of its own."""
+    its owner (``runs.service.access``), with a token of its own."""
     r = tables.runs
     copied = (
         "kind",

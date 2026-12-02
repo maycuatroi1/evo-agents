@@ -14,7 +14,7 @@ from sqlalchemy import exists, func, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub import runs, tables
-from evo_agents.hub.server import hub_settings
+from evo_agents.hub.server.hub_admin.service import settings as hub_settings
 from evo_agents.hub.server.runs.models import KgDuty
 
 NIGHT_SHIFT = "night_shift"

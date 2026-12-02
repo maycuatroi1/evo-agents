@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub import tables
 from evo_agents.hub.server.accounts.models.views import TAKEN_BY
-from evo_agents.hub.server.night_cost import usage_cost
+from evo_agents.hub.server.curator.repository.night_cost import usage_cost
 
 
 async def spent(conn: AsyncConnection, secret_id: int, since: datetime) -> float:

@@ -19,8 +19,8 @@ from evo_agents.hub.server.autonomy.service import runs as run_autonomy
 from evo_agents.hub.server.base.auditor import Auditor
 from evo_agents.hub.server.base.errors import Unprocessable
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
-from evo_agents.hub.server.run_state import write_event
 from evo_agents.hub.server.runs.service.run_events import claimed_run
+from evo_agents.hub.server.runs.service.state import write_event
 from evo_agents.hub.server.security import Principal
 
 

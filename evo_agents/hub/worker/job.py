@@ -54,7 +54,7 @@ class HubContext:
     # the server's finder of the key of a build's entities step (evo_agents.hub.server.kg.repository.entity_key.find), handed down
     # the same way; None finds no key, and a url model with a key_env stops before any call
     entity_key: Callable[..., Awaitable[tuple[dict, str | None]]] | None = None
-    # the server's turn of a chat run on the hub runtime (evo_agents.hub.server.hub_runtime.take_turn), handed down the
+    # the server's turn of a chat run on the hub runtime (evo_agents.hub.server.hub_runtime.core.take_turn), handed down the
     # same way; None takes no turn
     hub_turn: Callable[..., Awaitable[dict]] | None = None
     # the server's pass over the cron jobs of projects (evo_agents.hub.server.cron.service.fire.cron_pass), handed down the

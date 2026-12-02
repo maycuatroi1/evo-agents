@@ -10,7 +10,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from evo_agents.hub.server.autonomy.models.levels import Mode
-from evo_agents.hub.server.org_models import CLASSES_FIELD, Level
+from evo_agents.hub.server.orgs.models.chart import CLASSES_FIELD, Level
 
 FIGURE_DAYS = 30
 

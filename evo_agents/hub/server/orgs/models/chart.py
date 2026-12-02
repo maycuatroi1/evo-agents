@@ -1,4 +1,4 @@
-"""The shapes of the org chart's routes (``evo_agents.hub.server.project_registry.routes.org``): the chart as GET /v1/org answers it, and the
+"""The shapes of the org chart's routes (``evo_agents.hub.server.orgs.routes.org``): the chart as GET /v1/org answers it, and the
 bodies of the writes. The keys of ``OrgUnitView`` and ``OrgSeatView`` are those `evo-agents hub org show --json`
 prints (plan org-chart, criterion a4)."""
 

@@ -11,7 +11,7 @@ cancelled, or a later run already goes on from it. Like a dispatch, a follow-up 
 while the plan has an active plan run, or the step (or, for a plan run, any step) an active one, the answer is 409.
 
 A done step stays done: the follow-up of its run reports with ``worker step`` as any run, and the hub never sets a
-done step back (``run_state.step_updates``). The table of moves (``runs.TRANSITIONS``) is the same: the old run stays
+done step back (``runs.service.state.step_updates``). The table of moves (``runs.TRANSITIONS``) is the same: the old run stays
 in its terminal state, and the new one starts queued.
 """
 
@@ -21,9 +21,9 @@ from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub import runs
-from evo_agents.hub.server.run_state import notify_queued, write_event
 from evo_agents.hub.server.runs.models.run_events import FollowUp, FollowUpRefused
 from evo_agents.hub.server.runs.repository import follow_ups as repository
+from evo_agents.hub.server.runs.service.state import notify_queued, write_event
 from evo_agents.hub.server.runs.service.views import busy, cancel_first, lock_plan, plan_activity, plan_busy, trace_busy
 
 KEEP_DAYS = runs.FOLLOW_UP_KEEP.days

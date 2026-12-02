@@ -6,7 +6,7 @@ keeps only the agents it orchestrates.
 
 Each action posts a ``Decision:`` line in the thread, in the Orchestrator's name, writes the audit log, and marks the
 items of the batch it handled ``handled_by`` orchestrator. The routes (``ops.routes``) take the worker token of the worker that holds
-the chat run; the hub runtime's tools call the same code (``hub_tools``):
+the chat run; the hub runtime's tools call the same code (``hub_runtime.tools``):
 
 - POST /v1/worker/runs/{id}/ops/rerun: hand the work of a chat or task run of the batch that failed or was lost again,
   for a new session, to any worker that fits (``ops.service.rules.hand_again``).

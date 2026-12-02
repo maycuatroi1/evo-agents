@@ -8,7 +8,7 @@ from sqlalchemy import exists, func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub import releases, tables
-from evo_agents.hub.server.night_cost import usage_cost
+from evo_agents.hub.server.curator.repository.night_cost import usage_cost
 from evo_agents.hub.tables import RUN_ACTIVE
 
 

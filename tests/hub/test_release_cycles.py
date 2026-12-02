@@ -38,7 +38,7 @@ from evo_agents.hub.server.app import create_app
 from evo_agents.hub.server.releases.service.check import release_pass
 from evo_agents.hub.server.releases.service.settle import settle_releases
 from evo_agents.hub.server.releases.service.watch import watch_releases
-from evo_agents.hub.server.run_state import move_run
+from evo_agents.hub.server.runs.service.state import move_run
 from tests.hub.live import sql
 from tests.hub.test_credentials_api import MINE, OWNER, app_key, claimable, install  # noqa: F401 (app_key: a fixture)
 from tests.hub.test_credentials_api import hub_config as credentials_config

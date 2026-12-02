@@ -21,7 +21,6 @@ from evo_agents.hub.server.accounts.repository import pool_runs as pool_accounts
 from evo_agents.hub.server.agents.service.packs import tickets
 from evo_agents.hub.server.attachments import repository as attachment_store
 from evo_agents.hub.server.loop.runs_of import item_of_run
-from evo_agents.hub.server.run_state import move_run
 from evo_agents.hub.server.runs.models import (
     ClaimedBudget,
     CuratorSpec,
@@ -36,6 +35,7 @@ from evo_agents.hub.server.runs.models import (
 )
 from evo_agents.hub.server.runs.service import plugin_environments, plugin_runtimes
 from evo_agents.hub.server.runs.service.profiles import own_home, owner_setup, run_origin, run_profile
+from evo_agents.hub.server.runs.service.state import move_run
 from evo_agents.hub.server.runs.service.views import current_plan, run_view, text_or_none
 from evo_agents.plugins.run_environments import ContainerEnvironment
 from evo_agents.plugins.runtimes import AcpRuntime

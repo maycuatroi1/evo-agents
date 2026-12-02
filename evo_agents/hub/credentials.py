@@ -53,7 +53,7 @@ FORGE_KIND = (
 # leaves it out, and written through /v1/provider-accounts, never /v1/secrets
 PROVIDER_KIND = "provider"
 PROVIDERS = ("secret", "github-app")  # a member's secret, or an installation token the hub's GitHub App makes
-# A run its owner lets call the hub's API as them (schema 0166, ``evo_agents.hub.server.run_access``) is leased the
+# A run its owner lets call the hub's API as them (schema 0166, ``evo_agents.hub.server.runs.service.access``) is leased the
 # run's own token of the hub, ``evr_...``, as a lease of kind HUB_KIND and provider RUN_ACCESS that names the variable
 # HUB_TOKEN_ENV and carries the hub's URL as base_url. A daemon that knows no such kind keeps it and puts nothing of it
 # into the agent's environment, which takes kind env alone.
@@ -67,7 +67,7 @@ HUB_URL_ENV = "EVO_HUB_URL"
 # ``kg-run:<run id>``. A guarded run (the Curator's) takes that token, never one that runs as its owner.
 KG_RUN = "kg-run"
 # What a member may let the tokens of their runs reach besides what every run's token reaches (schema 0193,
-# ``users.run_reach``, ``evo_agents.hub.server.run_access_rules``): a project's agent profiles and agent types, workers
+# ``users.run_reach``, ``evo_agents.hub.server.runs.service.access_rules``): a project's agent profiles and agent types, workers
 # and their pools, the Curator's writes, a project's release schedule and checking it now (0208), asking an answer job
 # of a project's graph (0209), starting runs and handing agents work (0223); in the order the hub keeps them.
 RUN_REACH_GROUPS = ("agents", "workers", "curator", "releases", "answers", "runs")

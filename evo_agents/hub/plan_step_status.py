@@ -2,7 +2,7 @@
 
 Every write of a plan goes through one function (``evo_agents.hub.server.plans._store``): a member's PATCH of a step
 (``evo-agents hub plan step``, the MCP tool ``plan_step``), the hub's write of a run's step (``evo-agents worker
-step``, ``evo_agents.hub.server.run_state``), a PUT that creates or replaces the plan (an import, an edit, an author
+step``, ``evo_agents.hub.server.runs.service.state``), a PUT that creates or replaces the plan (an import, an edit, an author
 run's plan), and complete with ``mark_steps_done``. Once the revision is written, ``emit`` compares the steps of the
 revision before with those of the new one, and emits the event once for each step whose status differs, in the order
 of the steps, in the transaction that wrote the plan: for the plugins granted ``plans:read`` and into hub_events

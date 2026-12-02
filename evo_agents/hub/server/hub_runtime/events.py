@@ -1,10 +1,10 @@
-"""The events a turn of the hub runtime writes to its run's log (``hub_runtime``), of the ACP kinds a worker's run writes
+"""The events a turn of the hub runtime writes to its run's log (``hub_runtime.core``), of the ACP kinds a worker's run writes
 (docs/workers.md, section Event kinds), so GET .../runs/{id}/stream shows the turn as it goes.
 
 A round of the model writes one batch when its answer arrives: the answer's text as ``agent_message_chunk`` events, in
 parts of at most MESSAGE_PART characters cut at a paragraph or a line where one is near, then a ``tool_call`` for each
 call it asks (``status`` in_progress, ``rawInput`` its arguments), then one ``usage_update`` with the round's tokens.
-Each call's result is a ``tool_call_update`` as the call ends: ``completed``, or ``failed`` when ``hub_tools.call``
+Each call's result is a ``tool_call_update`` as the call ends: ``completed``, or ``failed`` when ``hub_runtime.tools.call``
 answered with an error or a refusal. A turn writes so a few events a round, never one a token.
 
 The bodies are the worker's: the ACP update without its ``sessionUpdate``. The hub numbers them as it numbers the
@@ -25,7 +25,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from evo_agents.hub import runs, tables
 from evo_agents.hub.server.agent_accounts.service.mask import masked, profile_values, run_values
 from evo_agents.hub.server.credentials.models.sealing import Sealer
-from evo_agents.hub.server.run_state import notify_events
+from evo_agents.hub.server.runs.service.state import notify_events
 
 log = logging.getLogger(__name__)
 
@@ -76,7 +76,7 @@ def tool_call(call: dict) -> tuple[str, dict]:
 
 
 def tool_result(call: dict, result: str) -> tuple[str, dict]:
-    """The ``tool_call_update`` event of a call's ``result``, as ``hub_tools.call`` answered it."""
+    """The ``tool_call_update`` event of a call's ``result``, as ``hub_runtime.tools.call`` answered it."""
     status = "failed" if result.startswith(FAILED_PREFIXES) else "completed"
     content = [{"type": "content", "content": {"type": "text", "text": result}}]
     return "tool_call_update", {"toolCallId": call.get("id") or "", "status": status, "content": content}

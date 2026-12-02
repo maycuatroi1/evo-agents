@@ -183,7 +183,7 @@ async def emit_run_state(
     inferred: bool = False,
 ) -> int:
     """Store the ``run.state`` event of run ``run_id``, which ``actor`` moved from ``old`` to ``new``: ``row`` is what
-    ``run_state.move_run`` got back from its UPDATE (project_id, kind, plan_id and step_key). A move to ``failed``
+    ``runs.service.state.move_run`` got back from its UPDATE (project_id, kind, plan_id and step_key). A move to ``failed``
     adds ``failure_cause``, the run's cause when it has one, and ``failure_cause_inferred``, true when the hub guessed
     it from the error (plugin API 1.6); every other move has neither key."""
     change = {"run_id": run_id, "run_kind": row.kind, "from": old, "to": new, "actor": actor}

@@ -9,7 +9,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 
 from evo_agents.hub.server.listen import Listener
-from evo_agents.hub.server.run_state import EVENTS_CHANNEL
+from evo_agents.hub.server.runs.service.state import EVENTS_CHANNEL
 
 
 class Wakeup:

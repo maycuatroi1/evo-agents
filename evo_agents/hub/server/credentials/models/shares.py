@@ -2,14 +2,22 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Annotated, Literal
 
 from fastapi import Path
-from pydantic import AwareDatetime, Field
+from pydantic import AwareDatetime, BaseModel, Field
 
 from evo_agents.hub import org
-from evo_agents.hub.credential_shares import GRANTEE_KINDS, MAX_BUDGET_USD, MAX_RUNNING, MAX_SHARE_PROJECTS
+from evo_agents.hub.credential_shares import (
+    CREDENTIAL_CLASSES,
+    GRANTEE_KINDS,
+    MAX_BUDGET_USD,
+    MAX_RUNNING,
+    MAX_SHARE_PROJECTS,
+)
 from evo_agents.hub.credentials import SECRET_NAME
+from evo_agents.hub.org import LEVELS
 from evo_agents.hub.server.base.models import LOGIN_NAME, PROJECT_NAME, StrictModel
 
 NO_SHARE = "there is no share {share_id} of yours on this hub: see GET /v1/secrets/{{name}}/shares"
@@ -43,4 +51,35 @@ class ShareWrite(StrictModel):
     terms_ack: bool = Field(
         False,
         description="the owner acknowledges the terms warning, which sharing a personal subscription token needs",
+    )
+
+
+class CredentialShare(BaseModel):
+    """A share of a secret or an account, as its owner sees it."""
+
+    id: int
+    secret: str = Field(description="the name of the secret or account shared")
+    credential: Literal[CREDENTIAL_CLASSES] = Field(  # pyright: ignore[reportInvalidTypeForm]
+        description="subscription (a personal Claude account, shared only after its owner acknowledged the terms "
+        "warning), api_key, git or env"
+    )
+    grantee_kind: Literal[GRANTEE_KINDS] = Field(description="user: one member; unit: a unit and below; all: everyone")  # pyright: ignore[reportInvalidTypeForm]
+    grantee: str | None = Field(description="the member's login or the unit's slug; null for all")
+    projects: list[str] = Field(description="the projects whose runs may use it")
+    level: Literal[LEVELS] | None = Field(description="the autonomy level a run using it is held to; null for none")  # pyright: ignore[reportInvalidTypeForm]
+    budget_usd: float | None = Field(description="the most the runs using it may cost a month, in USD; null for none")
+    usage_ceiling_pct: int | None = Field(
+        description="1 to 100: no run takes the account while its usage is at this percent or above; null for none"
+    )
+    max_running: int | None = Field(description="the most runs that may hold it at once; null for no limit")
+    expires_at: datetime | None = Field(description="when the share ends; null for no end")
+    terms_ack_at: datetime | None = Field(description="when its owner acknowledged the terms warning; null for none")
+    created_by: str
+    created_at: datetime
+    revoked_at: datetime | None
+    revoked_by: str | None
+    run_id: int | None = Field(
+        None,
+        description="the one run it lends to, and the runs that resume it: a value an admin of the project gave for "
+        "another member's run; null for every run of its grantee in its projects",
     )

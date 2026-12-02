@@ -119,7 +119,7 @@ def test_the_orchestrator_commands_parse():
 
 
 def test_the_hub_runtime_has_the_escalate_and_orchestrator_tools():
-    from evo_agents.hub.server import hub_tools
+    from evo_agents.hub.server.hub_runtime import tools as hub_tools
 
     for name in ("escalate", "orchestrator_answer", "orchestrator_reassign", "orchestrator_ask_owner"):
         assert name in hub_tools.NAMES

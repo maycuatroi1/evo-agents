@@ -9,9 +9,9 @@ from evo_agents.hub.server.chats.models.members import ChatId
 from evo_agents.hub.server.errors import ErrorBody
 from evo_agents.hub.server.runs.models import RunId
 from evo_agents.hub.server.security import CurrentUser
+from evo_agents.hub.server.systems.models.work_status import WorkCard
 from evo_agents.hub.server.work_cards import service
 from evo_agents.hub.server.work_cards.models import WorkSetIn
-from evo_agents.hub.server.work_status_models import WorkCard
 
 worker_router = APIRouter(prefix="/v1/worker", tags=["worker protocol"], responses={401: {"model": ErrorBody}})
 router = APIRouter(prefix="/v1/chats", tags=["chats"], responses={401: {"model": ErrorBody}})

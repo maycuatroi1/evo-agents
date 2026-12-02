@@ -1,5 +1,5 @@
 """A run's log, its live stream, the owner's messages to its agent, and the log and diff its worker uploads.
-``docs/workers.md`` is the protocol; ``runs`` holds the queue and ``run_state`` the moves, which write ``state``
+``docs/workers.md`` is the protocol; ``runs`` holds the queue and ``runs.service.state`` the moves, which write ``state``
 events of their own.
 
 POST /v1/worker/runs/{id}/events takes a batch of at most MAX_BATCH_EVENTS events and MAX_BATCH_BYTES of request
@@ -270,7 +270,7 @@ async def stream(
 ) -> AsyncIterable[ServerSentEvent]:
     """The run's events as server-sent events, each with its seq as id, then an ``end`` event once the run is final
     and every event was sent; a ``: ping`` comment keeps an idle stream open. The stream of a run's token
-    (``run_access``) stops once the token no longer holds, which each look checks (``security.still_live``), and the
+    (``runs.service.access``) stops once the token no longer holds, which each look checks (``security.still_live``), and the
     client that connects again is answered 401."""
     streams: RunStreams = request.app.state.run_streams
     streams.start()

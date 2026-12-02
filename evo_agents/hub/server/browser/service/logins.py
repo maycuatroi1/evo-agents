@@ -30,9 +30,9 @@ from evo_agents.hub.server.browser.service.identities import (
 from evo_agents.hub.server.notifications.service.notifier import NOTIFIER
 from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.project_registry.service.access import project_access
-from evo_agents.hub.server.run_state import notify_queued
 from evo_agents.hub.server.runs.models import Run
 from evo_agents.hub.server.runs.service import dispatch
+from evo_agents.hub.server.runs.service.state import notify_queued
 from evo_agents.hub.server.runs.service.views import run_view
 from evo_agents.hub.server.security import Principal
 

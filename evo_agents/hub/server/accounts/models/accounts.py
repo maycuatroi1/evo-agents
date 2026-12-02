@@ -29,8 +29,8 @@ from evo_agents.hub.accounts import (
 from evo_agents.hub.credentials import SECRET_NAME
 from evo_agents.hub.server.accounts.models.views import AccountUsage, HeldBy, PrincipalCost
 from evo_agents.hub.server.base.models import LOGIN_NAME, StrictModel
+from evo_agents.hub.server.credentials.models.shares import CredentialShare
 from evo_agents.hub.server.errors import ErrorBody
-from evo_agents.hub.server.share_views import CredentialShare
 
 NO_ACCOUNT = "you have no env secret named {name} on this hub: see GET /v1/accounts"
 AccountName = Annotated[str, Path(pattern=f"^{SECRET_NAME.pattern}$", description="one of the caller's env secrets")]

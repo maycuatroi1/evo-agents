@@ -9,8 +9,8 @@ A person whose primary seat ended is at A0 (``org.ended_primary``). The hub take
 they dispatched, on every project, as it does when a grant falls below writer (``credentials.end_leases``, one audit
 row credential.revoke per run), and their GitHub tokens are revoked at GitHub once the transaction commits
 (``revoke_taken``). ``take_back`` does it for the job and for the routes that end a seat or move an end date
-(``evo_agents.hub.server.project_registry.routes.org``). The worker of a run they dispatched then gets 403 when it asks for credentials, and so
-does every new run they would dispatch or ask of an agent in a chat (``org_store.ended_refusal``). What their grants
+(``evo_agents.hub.server.orgs.routes.org``). The worker of a run they dispatched then gets 403 when it asks for credentials, and so
+does every new run they would dispatch or ask of an agent in a chat (``orgs.repository.chart.ended_refusal``). What their grants
 let them read stays.
 """
 
@@ -23,7 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from evo_agents.hub import org, tables
 from evo_agents.hub.server import audit, lease_ending
-from evo_agents.hub.server.org_store import load, lock, today
+from evo_agents.hub.server.orgs.repository.chart import load, lock, today
 
 log = logging.getLogger(__name__)
 

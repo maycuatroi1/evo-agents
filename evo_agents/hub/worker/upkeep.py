@@ -98,7 +98,7 @@ class PruneRunEvents(Job):
     cron = "13 4 * * *"
 
     async def run(self, context: JobContext, timestamp: int | None = None) -> dict:
-        from evo_agents.hub.server.run_reaper import prune_run_events as prune
+        from evo_agents.hub.server.runs.service.reaper import prune_run_events as prune
 
         found = hub(context)
         return await prune(hub_engine(context), found.config.run_log_days, found.blobs)

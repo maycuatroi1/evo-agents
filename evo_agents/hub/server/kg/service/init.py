@@ -104,7 +104,7 @@ async def queue_repoless(
     (``night_duty.kg_duty``) under the charter's review cost cap, with no repo but those the node holds (none with
     ``repos`` False): (its id, its caps), or None with why in ``notes``."""
     from evo_agents.hub.server.collect import review_place
-    from evo_agents.hub.server.night_duty import kg_duty, pool_empty
+    from evo_agents.hub.server.curator.service.night_duty import kg_duty, pool_empty
     from evo_agents.hub.server.runs.service.dispatch import insert_run
 
     charter = await repo.charter_body(conn, project_id) or {}
@@ -160,7 +160,7 @@ async def queue_agent(
 ) -> int | None:
     """Queue the review run of ``ctx`` through ``lens`` (kg_init, or kg_questions for the run that writes its starter
     questions first); its id, or None with why in ``body["notes"]``."""
-    from evo_agents.hub.server.run_state import notify_queued, write_event
+    from evo_agents.hub.server.runs.service.state import notify_queued, write_event
 
     who = await asker_of(conn, ctx)
     if who is None:

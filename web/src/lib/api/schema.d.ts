@@ -3296,7 +3296,7 @@ export interface paths {
         /**
          * Access
          * @description Let a run of yours call the hub's API as you, secrets, tokens and workers aside, or stop it: its token ends at
-         *     once (``evo_agents.hub.server.run_access``). A run's own token never reaches this route.
+         *     once (``evo_agents.hub.server.runs.service.access``). A run's own token never reaches this route.
          */
         put: operations["access_v1_projects__project__runs__run_id__access_put"];
         post?: never;
@@ -3508,7 +3508,7 @@ export interface paths {
          * Stream
          * @description The run's events as server-sent events, each with its seq as id, then an ``end`` event once the run is final
          *     and every event was sent; a ``: ping`` comment keeps an idle stream open. The stream of a run's token
-         *     (``run_access``) stops once the token no longer holds, which each look checks (``security.still_live``), and the
+         *     (``runs.service.access``) stops once the token no longer holds, which each look checks (``security.still_live``), and the
          *     client that connects again is answered 401.
          */
         get: operations["stream_v1_projects__project__runs__run_id__stream_get"];
@@ -11837,7 +11837,7 @@ export interface paths {
          * @description The chat's events as server-sent events, each with its seq as id; an ``end`` event once the reader may no
          *     longer read the chat. A ``: ping`` comment keeps an idle stream open. With ``progress``, a ``progress`` event too
          *     (``ChatProgressNow``, no id): at once, then each time the progress of the agents' runs under their messages
-         *     changed. The stream of a run's token (``run_access``) ends once the token no longer holds, which each look checks
+         *     changed. The stream of a run's token (``runs.service.access``) ends once the token no longer holds, which each look checks
          *     (``security.still_live``).
          */
         get: operations["stream_v1_chats__chat_id__stream_get"];
@@ -15208,7 +15208,7 @@ export interface components {
         AccessChange: {
             /**
              * As Me
-             * @description true: the run's agent calls the hub's API as you, with your grants on every project and hub admin if you are one, but never your secrets, tokens or workers, through a token of the run's own that ends with the run (evo_agents.hub.server.run_access); a run's own token may not ask it; false: it stops, and its token ends at once, as a run that never ran as you
+             * @description true: the run's agent calls the hub's API as you, with your grants on every project and hub admin if you are one, but never your secrets, tokens or workers, through a token of the run's own that ends with the run (evo_agents.hub.server.runs.service.access); a run's own token may not ask it; false: it stops, and its token ends at once, as a run that never ran as you
              */
             as_me: boolean;
         };
@@ -15608,7 +15608,7 @@ export interface components {
             login: string;
             /**
              * Kind
-             * @description run: the token of a run that runs as its owner (evo_agents.hub.server.run_access)
+             * @description run: the token of a run that runs as its owner (evo_agents.hub.server.runs.service.access)
              * @enum {string}
              */
             kind: "machine" | "web" | "worker" | "run";
@@ -23973,7 +23973,7 @@ export interface components {
             identities: string[];
             /**
              * As Me
-             * @description true: the run's agent calls the hub's API as you, with your grants on every project and hub admin if you are one, but never your secrets, tokens or workers, through a token of the run's own that ends with the run (evo_agents.hub.server.run_access); a run's own token may not ask it
+             * @description true: the run's agent calls the hub's API as you, with your grants on every project and hub admin if you are one, but never your secrets, tokens or workers, through a token of the run's own that ends with the run (evo_agents.hub.server.runs.service.access); a run's own token may not ask it
              * @default false
              */
             as_me: boolean;
@@ -27840,7 +27840,7 @@ export interface components {
         };
         /**
          * HubLease
-         * @description The lease of a run its owner lets run as them (``evo_agents.hub.server.run_access``): the run's own token of the
+         * @description The lease of a run its owner lets run as them (``evo_agents.hub.server.runs.service.access``): the run's own token of the
          *     hub, which calls the hub's API as the owner, and the hub's URL. A worker that knows no kind hub leaves it unused.
          */
         HubLease: {
@@ -36374,7 +36374,7 @@ export interface components {
             identities: string[];
             /**
              * As Me
-             * @description true: the run's agent calls the hub's API as you, with your grants on every project and hub admin if you are one, but never your secrets, tokens or workers, through a token of the run's own that ends with the run (evo_agents.hub.server.run_access); a run's own token may not ask it
+             * @description true: the run's agent calls the hub's API as you, with your grants on every project and hub admin if you are one, but never your secrets, tokens or workers, through a token of the run's own that ends with the run (evo_agents.hub.server.runs.service.access); a run's own token may not ask it
              * @default false
              */
             as_me: boolean;
@@ -42783,7 +42783,7 @@ export interface components {
             browser?: boolean | null;
             /**
              * As Me
-             * @description true: the run's agent calls the hub's API as you, with your grants on every project and hub admin if you are one, but never your secrets, tokens or workers, through a token of the run's own that ends with the run (evo_agents.hub.server.run_access); a run's own token may not ask it; null keeps the choice of the run rerun
+             * @description true: the run's agent calls the hub's API as you, with your grants on every project and hub admin if you are one, but never your secrets, tokens or workers, through a token of the run's own that ends with the run (evo_agents.hub.server.runs.service.access); a run's own token may not ask it; null keeps the choice of the run rerun
              */
             as_me?: boolean | null;
         };
@@ -44294,7 +44294,7 @@ export interface components {
             name: string;
             /**
              * Provider
-             * @description secret: the owner's; github-app: a token the hub's App made; gateway: the model gateway's; run-access: the run's own token of the hub, as its owner (evo_agents.hub.server.run_access)
+             * @description secret: the owner's; github-app: a token the hub's App made; gateway: the model gateway's; run-access: the run's own token of the hub, as its owner (evo_agents.hub.server.runs.service.access)
              * @enum {string}
              */
             provider: "secret" | "github-app" | "gateway" | "run-access";
@@ -51030,7 +51030,7 @@ export interface components {
             id: number;
             /**
              * Kind
-             * @description run: the token of a run of yours that runs as you (evo_agents.hub.server.run_access)
+             * @description run: the token of a run of yours that runs as you (evo_agents.hub.server.runs.service.access)
              * @enum {string}
              */
             kind: "machine" | "web" | "worker" | "run";

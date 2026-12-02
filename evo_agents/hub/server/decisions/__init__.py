@@ -1,6 +1,6 @@
 """Decisions: the questions the agent of a plan run or an author run asks its owner, and the owner's answers.
 ``docs/notifications.md`` (Decisions) is the design, ``runs`` holds the categories, states and limits, and
-``run_state`` moves the runs.
+``runs.service.state`` moves the runs.
 
 POST /v1/worker/runs/{id}/decisions takes a decision from the worker holding a plan run, an author run or a chat run
 (404 for any other run: a run of one step, a review run, a judge run): a category of ``runs.DECISION_CATEGORIES`` (a
@@ -24,7 +24,7 @@ POST /v1/projects/{p}/decisions/{id}/answer is for the person it is asked of (th
 to, or an admin of the project or of the hub (``runs.service.admin_acts``), with a web session or a machine token of
 their own: an admin's answer to another member's run writes an event into the run's log naming the admin and the
 dispatcher, and tells the dispatcher with a notice; another member gets 403, as does a worker's token (the middleware keeps it under /v1/worker/) and the token
-of any run that runs as its owner (``run_access``), and someone without a grant on the project 404. A
+of any run that runs as its owner (``runs.service.access``), and someone without a grant on the project 404. A
 machine token also gets 403 when the run is on a worker set to take runs dispatched from the web only, held, pinned or
 parked there (``runs.web_only_steering``): its answer would steer that worker's agent, or resume the parked run on it.
 A decision that is no longer open gets 409. The answer names an option of the decision, gives text of the owner's own

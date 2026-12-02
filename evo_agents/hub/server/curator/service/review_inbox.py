@@ -3,7 +3,7 @@ when it failed, and its open tier 2 proposals as Inbox items of its owner (notif
 evidence first, as long as the day has room under the charter's ``max_decisions_per_day``: the proposals that became
 Inbox items on the same local day of the charter's time zone count against it; the others stay in the list alone. A
 review run that is done counts once on each playbook entry its prompt showed, and the playbook's maintenance runs
-(``playbook.service.exposed``). ``run_state`` calls ``review_ended`` in the transaction that ends the run.
+(``playbook.service.exposed``). ``runs.service.state`` calls ``review_ended`` in the transaction that ends the run.
 """
 
 from __future__ import annotations
@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub import curator, runs, tables
 from evo_agents.hub.server.notifications.service.notifier import NOTIFIER
-from evo_agents.hub.server.run_state import RunStep
+from evo_agents.hub.server.runs.service.state import RunStep
 
 log = logging.getLogger(__name__)
 

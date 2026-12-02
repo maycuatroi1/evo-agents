@@ -30,8 +30,8 @@ from evo_agents.hub.server.curator.models.settings import EvolveSettings
 from evo_agents.hub.server.evolve.models import EVOLVE_RUN, OPEN_STATES, key_digest, reason_text
 from evo_agents.hub.server.evolve.repository import candidates, evolutions, tasks
 from evo_agents.hub.server.evolve.repository.evolutions import set_row
-from evo_agents.hub.server.run_state import RunStep, notify_queued, write_event
 from evo_agents.hub.server.runs.service.dispatch import insert_run
+from evo_agents.hub.server.runs.service.state import RunStep, notify_queued, write_event
 
 log = logging.getLogger(__name__)
 

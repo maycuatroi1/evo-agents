@@ -13,8 +13,8 @@ from fastapi import HTTPException
 from evo_agents.hub.server.notifications.models import NoticeIn, Notification
 from evo_agents.hub.server.notifications.repository import listing
 from evo_agents.hub.server.notifications.service.notifier import NOTIFIER
-from evo_agents.hub.server.run_state import write_event
 from evo_agents.hub.server.runs.service.plan_runs import held_plan_run
+from evo_agents.hub.server.runs.service.state import write_event
 from evo_agents.hub.server.security import Principal
 
 log = logging.getLogger(__name__)

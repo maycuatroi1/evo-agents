@@ -851,7 +851,7 @@ leased its dispatcher's own secrets, so a secret shared with the dispatcher goes
 another member (a chat run that goes on as the member who answered its decision). The shared secret must not be the
 dispatcher's own, and must still be bound to the project,
 unless the share is for one run: the value an admin gave for that run, bound nowhere. A run of the Curator and a
-release run never take one (`evo_agents/hub/server/share_leases.py`).
+release run never take one (`evo_agents/hub/server/credentials/service/share_leases.py`).
 
 The principal's own secrets come first: a shared account is taken only when none of their own for the variable is
 ready (`run_accounts.how` is `shared`), except under a share for this run alone, whose secret comes first for its
@@ -921,7 +921,7 @@ Credentials card.
    revoked, revokes each GitHub token (`DELETE /installation/token`), drops its sealed value, audits
    `credential.revoke` and answers `{revoked}`, how many leases were still out.
 4. **Revoked anyway.** The hub does the same itself, as its own audited action, when a run leaves the held states (it
-   ends, waits in review, or is parked; `run_state.move_run`), when the reaper ends a run whose worker stopped
+   ends, waits in review, or is parked; `runs.service.state.move_run`), when the reaper ends a run whose worker stopped
    extending its lease, when the owner revokes the worker or its token, which takes every lease of the worker still
    out, and when an admin deletes a member's grant on a project or lowers it to reader, which takes every lease still
    out of the runs that member dispatched in the project (the audit row says `by=grant-deleted` or
@@ -1037,7 +1037,7 @@ on the run's project and the worker is not revoked: the run ending, being parked
 owner's `--revoke`, `hub token revoke` of that token, the lost grant or the revoked worker end it at once, and every
 later call gets 401. A run that resumes gets a new token at its first ask.
 
-**What it never reaches.** Each path of these groups answers 403 with the reason (`run_access_rules.py`), whatever
+**What it never reaches.** Each path of these groups answers 403 with the reason (`runs/service/access_rules.py`), whatever
 the method, and a route added later under one of their prefixes is refused with the group:
 
 - secrets and everything that holds a credential's value: `/v1/secrets`, `/v1/shares`, the accounts and provider
@@ -1103,7 +1103,7 @@ of a run on `/mcp` (`Principal.acts_for_run`): it writes no goal, opportunity or
 or returns no SRS version, decides no item of a canvas baseline, claims no post of a marketing channel's browser
 session, whose answer carries the session's cookies (`session_run` of the core plugin API), reads no probe's verify,
 uses no invite's right to register a project, and the K8 and K12 classes of its run's autonomy hold its writes
-(`autonomy.service.guards`). And no run starts while a request of its token is answered (`run_access_rules.ACTING_RUN`), whatever
+(`autonomy.service.guards`). And no run starts while a request of its token is answered (`runs.service.access_rules.ACTING_RUN`), whatever
 route it took, unless the owner's run reach holds `runs`: a message it posts in a chat stays, and its mention of an agent is refused in the thread, with no run
 and nothing in a run's inbox; a core plugin's task is not handed. The rerun the agent of a triage thread makes never
 runs as the owner, whatever the failed run did. A stream of a run's log or of a chat the token opened looks at each

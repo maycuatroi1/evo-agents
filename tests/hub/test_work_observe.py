@@ -1,4 +1,4 @@
-"""What the Observe of an agent system reads of its work (``evo_agents.hub.server.work_observe``; plan work-chats,
+"""What the Observe of an agent system reads of its work (``evo_agents.hub.server.systems.service.observe``; plan work-chats,
 step 4): ``work set`` moves the trace so its system's trace stream sends it again, a trace carries its timeline by
 agent (each run cut into queued, running, parked and waiting, and the decisions that ask a person), and the numbers of
 the system's work over a window count what is open, needs a person, failed and is done, the time to close and the

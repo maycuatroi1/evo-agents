@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from sqlalchemy.orm import aliased
 
 from evo_agents.hub import runs, tables
-from evo_agents.hub.server.night_cost import usage_cost
+from evo_agents.hub.server.curator.repository.night_cost import usage_cost
 
 
 async def costs(conn: AsyncConnection, job_ids: list[int], since: datetime) -> dict[int, float]:

@@ -1,17 +1,17 @@
 """The routes of the org chart (plan org-chart, criteria a3 and a4), under /v1/org.
 
 - GET /v1/org: the whole chart for any member signed in: every unit and seat with its ceiling, its effective level and
-  the source of it, and the viewer's own (``evo_agents.hub.server.org_store``).
+  the source of it, and the viewer's own (``evo_agents.hub.server.orgs.repository.chart``).
 - GET /v1/org/runs: each member's runs at work now, by project, counted over the projects the viewer holds a grant on
   and as Home counts them (``evo_agents.hub.server.runs.routes.overview.running_by_member``), for the seats of the web's /org.
 - POST /v1/org/units, PATCH /v1/org/units/{slug}, POST /v1/org/units/{slug}/archive: create, edit and archive a unit.
 - POST /v1/org/seats, PATCH /v1/org/seats/{seat_id}, POST /v1/org/seats/{seat_id}/end: add, edit and end a seat.
 - PUT /v1/org/ceilings: the next ceiling revision of a unit, of a person's primary seat or of a seat.
 
-Who may write what is ``evo_agents.hub.org`` (403 naming why); the writes are ``evo_agents.hub.server.org_writes``,
+Who may write what is ``evo_agents.hub.org`` (403 naming why); the writes are ``evo_agents.hub.server.orgs.service.writes``,
 each one transaction under the chart's lock with its audit row. The agent of a run never writes the chart. Ending a
 seat, editing one or editing a unit takes back the leases of the people whose primary seat that ended
-(``evo_agents.hub.server.org_expiry``), as the hourly job does for the seats past their end date.
+(``evo_agents.hub.server.orgs.service.expiry``), as the hourly job does for the seats past their end date.
 """
 
 from __future__ import annotations
@@ -21,11 +21,10 @@ from typing import Annotated
 from fastapi import APIRouter, Path, Request
 
 from evo_agents.hub import org
-from evo_agents.hub.server import org_expiry
 from evo_agents.hub.server.autonomy.service import guards as route_autonomy
 from evo_agents.hub.server.errors import ErrorBody
 from evo_agents.hub.server.lease_ending import revoker
-from evo_agents.hub.server.org_models import (
+from evo_agents.hub.server.orgs.models.chart import (
     CeilingSet,
     CeilingWritten,
     OrgChartView,
@@ -37,8 +36,8 @@ from evo_agents.hub.server.org_models import (
     UnitCreate,
     UnitEdit,
 )
-from evo_agents.hub.server.project_registry.service import org as service
-from evo_agents.hub.server.project_registry.service.org import actor as actor
+from evo_agents.hub.server.orgs.service import chart as service
+from evo_agents.hub.server.orgs.service import expiry as org_expiry
 from evo_agents.hub.server.security import CurrentUser
 
 MAX_SEAT_ID = 2**63 - 1

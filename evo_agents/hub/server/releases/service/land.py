@@ -55,7 +55,7 @@ from evo_agents.hub.server.releases.repository import tags as tags_repo
 from evo_agents.hub.server.releases.repository.cycles import cycle_of
 from evo_agents.hub.server.releases.service.cycles import notify_release, stop_cycle
 from evo_agents.hub.server.releases.service.github import read_refs
-from evo_agents.hub.server.run_state import write_event
+from evo_agents.hub.server.runs.service.state import write_event
 from evo_agents.hub.server.security import MACHINE, Principal, holds
 
 log = logging.getLogger(__name__)

@@ -1,5 +1,5 @@
 """What the token of a run that runs as its owner never reaches, what its owner may let it reach, what starts no run
-while it is answered, and the audit row of each write made with it (``evo_agents.hub.server.run_access``).
+while it is answered, and the audit row of each write made with it (``evo_agents.hub.server.runs.service.access``).
 
 A run's token (``security.RUN``, ``evr_...``) is its owner with the owner's grants on every project, and hub admin when
 the owner is one; ``Authenticate`` refuses it, with 403 and the reason, every path of the groups of REFUSED, whatever
@@ -31,7 +31,7 @@ reach (``acting``), and no run is queued whatever route the request took unless 
 ``refuse_new_run`` is the last word of every place that inserts a run (``runs.service.dispatch.insert_run``, the
 session of a chat run and a parked run's resumption), and ``new_run_refusal`` the reason a place that refuses with
 words (a mention in a chat, a core plugin's task) says. A run a token of such an owner starts never runs as the owner
-(``run_access.refuse_onward``, which no reach lifts), so its own agent has no run's token and the owner's account goes
+(``runs.service.access.refuse_onward``, which no reach lifts), so its own agent has no run's token and the owner's account goes
 no further than the run they let run as them; a mention it makes is a person's, hop 1 of its chain. The
 other exception is the release check now, which the middleware let through only when the owner opened ``releases``: it
 queues its cut inside ``release_dispatch``, as the schedule's owner, as the daily check would.

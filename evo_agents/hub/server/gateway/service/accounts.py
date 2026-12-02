@@ -28,11 +28,13 @@ from evo_agents.hub import gateway_runs, runs
 from evo_agents.hub.accounts import FIVE_HOUR, QUOTA_PACING, SEVEN_DAY, Candidate, pick, window_of
 from evo_agents.hub.credentials import PROVIDER_KIND
 from evo_agents.hub.gateway_runs import GATEWAY_RUNTIMES, PICK_PREFIX
-from evo_agents.hub.server import share_leases  # a module: it imports worker_placement, which reaches this one
 from evo_agents.hub.server.accounts.repository.choice import account_policy, pool_policy
 from evo_agents.hub.server.accounts.service.budgets import budget_windows, with_budgets
 from evo_agents.hub.server.accounts.service.choice import DEFAULT_POLICY, pacing_of
 from evo_agents.hub.server.base.errors import Conflict, Unprocessable
+
+# share_leases as a module: it imports worker_placement, which reaches this one
+from evo_agents.hub.server.credentials.service import share_leases
 from evo_agents.hub.server.gateway.models.accounts import NOTHING, Account, Asker, Usable
 from evo_agents.hub.server.gateway.repository import accounts as repo
 

@@ -23,7 +23,7 @@ release.resume.
 POST .../releases/run (admin) makes a check now, through the same gates as the job's, and answers it; audited as
 release.run. A member without the admin role gets 403 on each write, and a worker token 403 from the guard of /v1.
 A run's token that acts as an admin reaches the schedule, resume and run only when its owner opened the run reach
-``releases`` (``run_access_rules``); its check queues the cut as the daily check does, as the schedule's owner.
+``releases`` (``runs.service.access_rules``); its check queues the cut as the daily check does, as the schedule's owner.
 
 GET .../releases/cycles (reader) lists the cycles of the project that ended, published or closed, newest first, a page
 of ``limit`` from ``offset``, each as the status shows the cycle open now: its runs, its tags and their CI, its cost

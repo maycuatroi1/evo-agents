@@ -25,7 +25,7 @@ name of a provider account 409.
 
 GET /v1/secrets lists the caller's own secrets that are not deleted: name, kind, target, bindings and dates, never the
 value, sealed or not. A hub admin sees only their own too; /v1/admin/stats counts the rows of every table and shows
-none; each comes with its shares not revoked (``evo_agents.hub.server.share_views``). DELETE /v1/secrets/{name} deletes
+none; each comes with its shares not revoked (``evo_agents.hub.server.credentials.repository.share_views``). DELETE /v1/secrets/{name} deletes
 softly: the row stays, for the leases and the audit lines that name it, while its sealed value and its bindings go,
 and the leases and shares of it that are not given back or revoked yet are marked revoked. The name
 is free again at once.
@@ -87,9 +87,9 @@ from evo_agents.hub.server.credentials.models.secrets import (
     SecretWritten,
 )
 from evo_agents.hub.server.credentials.repository import secrets as repository
+from evo_agents.hub.server.credentials.repository.share_views import shares_of
 from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.security import Principal, holds
-from evo_agents.hub.server.share_views import shares_of
 
 log = logging.getLogger(__name__)
 

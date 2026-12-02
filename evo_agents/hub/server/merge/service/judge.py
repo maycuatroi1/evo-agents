@@ -44,7 +44,7 @@ from evo_agents.hub.server.merge.repository import judge as repository
 from evo_agents.hub.server.merge.service import check, judging
 from evo_agents.hub.server.merge.service import gate as queue
 from evo_agents.hub.server.merge.service import passes as merge_pass
-from evo_agents.hub.server.run_state import notify_queued, write_event
+from evo_agents.hub.server.runs.service.state import notify_queued, write_event
 from evo_agents.hub.server.security import Principal
 
 log = logging.getLogger(__name__)

@@ -10,7 +10,7 @@ from sqlalchemy import exists, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub import runs, tables
-from evo_agents.hub.server.night_cost import usage_cost
+from evo_agents.hub.server.curator.repository.night_cost import usage_cost
 from evo_agents.hub.server.probes.models.fixes import OPEN
 from evo_agents.hub.server.probes.models.report import MAX_UNPROBED, WEEK
 

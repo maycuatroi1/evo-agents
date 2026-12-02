@@ -694,7 +694,7 @@ async def apply_patch(
     the revision the hub holds. Returns the plan as held afterwards, whether it changed, and the warnings of
     ``plan_semantics``. Raises PlanError: 409 ``revision_conflict`` for another revision, 422 for an update the plan
     refuses; and HTTPException 404 for a plan ``user`` cannot see, 403 or 422 when its label refuses the push. The
-    hub's own writes of a run's step (``evo_agents.hub.server.run_state``) go through here as the dispatcher;
+    hub's own writes of a run's step (``evo_agents.hub.server.runs.service.state``) go through here as the dispatcher;
     ``run_id`` is the local run whose session writes it, recorded on the revision, and ``hub`` lets them set
     ``plans.HUB_UPDATABLE`` too (a step's proofs)."""
     found = await visible(conn, access, plan_id, None, lock=True)

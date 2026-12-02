@@ -48,7 +48,7 @@ the meet of the member's grant and the sink's clearance, holding the audience th
 call (``evo_agents.hub.server.kg.service.audience``). The sink defaults to Claude Code's; ``cli``, when the project
 declares no such sink, reads through the hub sink, as the local ``cli`` sink reads everything on the machine. The answer
 is the MCP tool result, an error included; a graph that cannot be fetched is 503, and one whose bytes are not those the
-build recorded is 502 and is never opened. The kg_* tools of /mcp (``evo_agents.hub.server.mcp``) answer through the
+build recorded is 502 and is never opened. The kg_* tools of /mcp (``evo_agents.hub.server.mcp.core``) answer through the
 same ``tool_result``, so the REST route and MCP read and filter alike; for the agent of a run, the audience a result
 reveals is noted as what the run was shown before the result goes back (``run_audience``). ``unknown_refs`` reads the
 same graph with the same rule for a plugin's tool that only needs to know which node ids and paths it lacks

@@ -55,7 +55,7 @@ from evo_agents.hub.server.command_dispatch import command_workers, queue_comman
 from evo_agents.hub.server.cron import repository as store
 from evo_agents.hub.server.cron.service.offers import NO_REPLY_HINT
 from evo_agents.hub.server.notifications.service.notifier import NOTIFIER
-from evo_agents.hub.server.org_store import ended_refusal
+from evo_agents.hub.server.orgs.repository.chart import ended_refusal
 from evo_agents.hub.server.profile_store import by_id
 from evo_agents.hub.server.runs.models import PlanRunDispatch
 from evo_agents.hub.server.runs.service.dispatch import NO_PENDING, queue_plan_run

@@ -15,7 +15,7 @@ member added or removed.
 Revision 0032 gives runs the columns of a chat run (``evo_agents.hub.chat_runs``): ``chat_id``, ``chat_message_id``
 (the message that started it) and ``hop``; ``chat_tables`` adds them, their foreign keys and the index of a chat's runs
 to the runs table it is given, so that ``evo_agents.hub.tables`` describes runs whole. Revision 0049 gives runs ``seen_audience``, the principals of what the
-hub returned to the run's agent with an audience (``evo_agents.hub.server.run_audience``), which ``chat_tables`` adds too.
+hub returned to the run's agent with an audience (``evo_agents.hub.server.runs.repository.audience``), which ``chat_tables`` adds too.
 Revision 0050 gives chats ``kind`` (``chats.CHAT_KINDS``: group, or direct) and, for a direct chat, its person
 (``direct_user_id``) and its agent (``direct_profile_id``), one direct chat per pair (chats_direct_key). Revision 0051
 gives a group chat its image: the SHA-256 and the size of a blob of the blob store (``image_sha256``, ``image_size``),

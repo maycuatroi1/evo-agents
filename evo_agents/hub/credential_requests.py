@@ -109,7 +109,7 @@ def binds_found(option: str | None) -> bool:
 
 
 def grants_account(option: str | None) -> bool:
-    """Whether choosing ``option`` lets the run run as its owner on the hub (``evo_agents.hub.server.run_access``)."""
+    """Whether choosing ``option`` lets the run run as its owner on the hub (``evo_agents.hub.server.runs.service.access``)."""
     return option in (AS_ME, BOTH)
 
 

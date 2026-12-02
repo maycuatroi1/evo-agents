@@ -19,7 +19,7 @@ from evo_agents.worker.cli.base import AgentCommand, AgentRunContext
 
 ROUTE = "work"
 FIELDS = ("title", "goal", "done_when", "outcome", "left")
-OUTCOMES = ("met", "not_met")  # evo_agents.hub.server.work_status.OUTCOMES
+OUTCOMES = ("met", "not_met")  # evo_agents.hub.server.systems.service.work_status.OUTCOMES
 
 
 def payload(args) -> dict:

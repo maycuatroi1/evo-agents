@@ -1,6 +1,6 @@
-"""The org chart's routes (``evo_agents.hub.server.project_registry.routes.org``), each request in one transaction: the chart and the runs at
-work as a member sees them, and the writes of ``evo_agents.hub.server.org_writes`` with the leases they take back
-(``evo_agents.hub.server.org_expiry``), which the route revokes once the transaction has committed."""
+"""The org chart's routes (``evo_agents.hub.server.orgs.routes.org``), each request in one transaction: the chart and the runs at
+work as a member sees them, and the writes of ``evo_agents.hub.server.orgs.service.writes`` with the leases they take back
+(``evo_agents.hub.server.orgs.service.expiry``), which the route revokes once the transaction has committed."""
 
 from __future__ import annotations
 
@@ -8,9 +8,8 @@ from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from evo_agents.hub import org
-from evo_agents.hub.server import org_expiry, org_writes
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
-from evo_agents.hub.server.org_models import (
+from evo_agents.hub.server.orgs.models.chart import (
     CeilingSet,
     CeilingWritten,
     OrgChartView,
@@ -23,7 +22,9 @@ from evo_agents.hub.server.org_models import (
     UnitCreate,
     UnitEdit,
 )
-from evo_agents.hub.server.org_store import chart_view, load, names, seat_view, today, unit_view
+from evo_agents.hub.server.orgs.repository.chart import chart_view, load, names, seat_view, today, unit_view
+from evo_agents.hub.server.orgs.service import expiry as org_expiry
+from evo_agents.hub.server.orgs.service import writes as org_writes
 from evo_agents.hub.server.runs.service.overview import running_by_member
 from evo_agents.hub.server.security import Principal
 
@@ -53,7 +54,7 @@ async def seat(conn: AsyncConnection, seat_id: int) -> OrgSeatView:
 
 async def take_back(conn: AsyncConnection, user: Principal) -> list[int]:
     """After a write that may end a person's primary seat (an end, an end date moved): the leases of the people at A0
-    given back in its transaction (``org_expiry.take_back``)."""
+    given back in its transaction (``orgs.service.expiry.take_back``)."""
     return await org_expiry.take_back_now(conn, actor_id=user.user_id, token_id=user.token_id, by=org_expiry.BY_WRITE)
 
 

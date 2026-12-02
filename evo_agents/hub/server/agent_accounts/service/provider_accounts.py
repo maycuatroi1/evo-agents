@@ -44,10 +44,10 @@ from evo_agents.hub.server.agent_accounts.service.shapes import AgentProviderAcc
 from evo_agents.hub.server.base.auditor import Auditor
 from evo_agents.hub.server.base.errors import Conflict, Forbidden, NotFound, Unprocessable
 from evo_agents.hub.server.credentials.models.sealing import Sealed, agent_provider_aad
+from evo_agents.hub.server.credentials.repository.share_views import shares_of
 from evo_agents.hub.server.credentials.service.secrets import sealer_of, unique_names
 from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.security import Principal
-from evo_agents.hub.server.share_views import shares_of
 
 # Reading
 

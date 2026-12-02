@@ -13,7 +13,7 @@ release_runs, and lands it once the run is done (``evo_agents.hub.server.release
 does not hold or that is no release run, 422 for another repo or a branch that is not release/<version>, 409 once the
 hub landed it.
 
-``release_run_moved`` is what a release run's move means for its cycle (``run_state.record_move``): one that fails, or
+``release_run_moved`` is what a release run's move means for its cycle (``runs.service.state.record_move``): one that fails, or
 is cancelled while its schedule is not paused, stops the open cycle with the reason (a pause closes it instead); one
 that ends done without a branch stops it too, its row refused; one done with its branch waits for the landing.
 ``service.cycles.stop_cycle`` is the one way a cycle stops, and asks the owner what next.
@@ -31,9 +31,9 @@ from evo_agents.hub.server.releases.models.claims import ReleaseBranch, ReleaseP
 from evo_agents.hub.server.releases.repository import runs as runs_repo
 from evo_agents.hub.server.releases.repository import tags as tags_repo
 from evo_agents.hub.server.releases.service.cycles import stop_cycle
-from evo_agents.hub.server.run_state import write_event
 from evo_agents.hub.server.runs.models import NOT_HELD, ReleaseSpec, Run
 from evo_agents.hub.server.runs.service.claims import worker_of
+from evo_agents.hub.server.runs.service.state import write_event
 
 log = logging.getLogger(__name__)
 

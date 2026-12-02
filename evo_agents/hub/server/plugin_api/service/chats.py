@@ -15,7 +15,6 @@ from fastapi import HTTPException, Request
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from evo_agents.hub import features, plugin_calls
-from evo_agents.hub.server import hub_settings
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.chats.models.access import ChatAccess
 from evo_agents.hub.server.chats.models.messages import ChatMessageIn
@@ -24,6 +23,7 @@ from evo_agents.hub.server.chats.service.access import chat_access, label_reader
 from evo_agents.hub.server.chats.service.messages import deliver_message, visible_message
 from evo_agents.hub.server.chats.service.progress import by_message, chat_progress
 from evo_agents.hub.server.chats.service.views import messages_view
+from evo_agents.hub.server.hub_admin.service import settings as hub_settings
 from evo_agents.hub.server.plugin_api.models.access import Acting
 from evo_agents.hub.server.plugin_api.models.chats import (
     FEATURE,

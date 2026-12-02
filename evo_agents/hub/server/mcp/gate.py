@@ -1,4 +1,4 @@
-"""The gate of the hub's /mcp (``evo_agents.hub.server.mcp``): ``McpGate`` takes every request for /mcp before the
+"""The gate of the hub's /mcp (``evo_agents.hub.server.mcp.core``): ``McpGate`` takes every request for /mcp before the
 router does:
 
 
@@ -44,7 +44,7 @@ from evo_agents.hub.mcp_tools import LOCAL_RUN_HEADER, PROJECT_HEADER, RUN_HEADE
 from evo_agents.hub.memory import AGENT_SINK
 from evo_agents.hub.server.base.models import PROJECT_NAME
 from evo_agents.hub.server.errors import error_response
-from evo_agents.hub.server.mcp_run import MOUNT, run_principal
+from evo_agents.hub.server.mcp.run import MOUNT, run_principal
 from evo_agents.hub.server.security import (
     JOIN_HINT,
     LOGIN_HINT,

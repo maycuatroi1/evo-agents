@@ -9,9 +9,9 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.project_registry.service.access import project_access
-from evo_agents.hub.server.run_state import write_event
 from evo_agents.hub.server.runs.models.run_cause import CAUSE_KEY, CLASSIFIED, RESTORED, CauseRestored
 from evo_agents.hub.server.runs.repository import run_cause as repository
+from evo_agents.hub.server.runs.service.state import write_event
 from evo_agents.hub.server.security import Principal, holds
 
 

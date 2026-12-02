@@ -10,7 +10,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub import probes, tables
-from evo_agents.hub.server.night_cost import usage_cost
+from evo_agents.hub.server.curator.repository.night_cost import usage_cost
 from evo_agents.hub.server.probes.models.runs import ProbeRun
 
 

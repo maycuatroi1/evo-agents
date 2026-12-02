@@ -3,7 +3,7 @@ lease"); moved out of ``credentials``, whose service (``credentials.service.leas
 from here.
 
 ``end_leases`` marks revoked, in the caller's transaction, the leases of a run, of a worker or of that worker's run, and
-adds one credential.revoke audit row per run; the token of a run that runs as its owner (``run_access``) is revoked in
+adds one credential.revoke audit row per run; the token of a run that runs as its owner (``runs.service.access``) is revoked in
 the same statement and its sealed value dropped, so it stops working with its lease; ``end_member_leases`` does it for
 every run a member dispatched in a project. ``revoke_tokens`` then revokes at GitHub, once that transaction commits,
 each token of the leases marked revoked that still holds its sealed value, and ``drop_expired`` drops the sealed values

@@ -13,7 +13,7 @@ session (#4573, going on as #4982) already waited on #4574 (wait #1118) and aske
 - ``upstream``: the agents whose runs wait, directly or through other runs, on a run's chain. The Orchestrator's
   reassign refuses them while the thread's escalation wait is open (``triage_rules.reassign_problem``): moving the
   wait to their run would close a cycle.
-- ``break_cycles``, on each pass of the reaper (``run_reaper.recover_runs``): each cycle of the graph is broken once,
+- ``break_cycles``, on each pass of the reaper (``runs.service.reaper.recover_runs``): each cycle of the graph is broken once,
   at the run below, the one whose hop is the deepest (``to_answer``): its wait is answered with the last message of
   the run it awaits (``agent_asks.last_reply``), which wakes it, and both runs get an event saying why.
 """
@@ -183,8 +183,8 @@ async def _break(conn: AsyncConnection, edge: Edge) -> int | None:
     from evo_agents.hub.server.agents.service import (
         asks as agent_asks,  # they hand work through the routes that import this
     )
-    from evo_agents.hub.server.run_state import write_event
     from evo_agents.hub.server.runs.service.run_waits import wake
+    from evo_agents.hub.server.runs.service.state import write_event
 
     edges, _ = await graph(conn)
     now = next((e for e in edges if e.wait_id == edge.wait_id), None)

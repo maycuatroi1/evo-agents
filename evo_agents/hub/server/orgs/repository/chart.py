@@ -3,7 +3,7 @@ GET /v1/org answers, a person's effective ceiling, and the seat every new users 
 
 Every user holds a seat from the moment their users row exists: schema 0099 gave each one a primary member seat at
 the root, and ``place_user`` gives one to each row made later (a first sign-in, a grant to a login that never signed
-in), in the transaction that makes the row. The writes of the chart are ``evo_agents.hub.server.org_writes``; they all
+in), in the transaction that makes the row. The writes of the chart are ``evo_agents.hub.server.orgs.service.writes``; they all
 hold ``lock`` until their transaction ends, so two writes never read the chart the other is changing.
 """
 
@@ -17,7 +17,7 @@ from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub import org, tables
-from evo_agents.hub.server.org_models import OrgChartView, OrgSeatView, OrgUnitView, OrgViewer
+from evo_agents.hub.server.orgs.models.chart import OrgChartView, OrgSeatView, OrgUnitView, OrgViewer
 
 LOCK_NAME = "org_chart"
 

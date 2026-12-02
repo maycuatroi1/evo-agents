@@ -16,7 +16,7 @@ def needs_pool(profile, project: str) -> str | None:
 
 def chat_needs_pool(profile, project: str) -> str | None:
     """``needs_pool`` for a chat turn: an agent that runs on the hub takes its model through the hub's gateway with the
-    project's provider account, not an account pool (``hub_runtime``), so it needs none."""
+    project's provider account, not an account pool (``hub_runtime.core``), so it needs none."""
     if profile.runs_on == "hub":
         return None
     return needs_pool(profile, project)
