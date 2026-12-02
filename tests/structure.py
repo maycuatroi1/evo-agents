@@ -9,12 +9,18 @@ the baseline was made (origin/main 9b1f399, 2026-10-10):
 - a module imports a private name of another module of evo_agents (``from x import _name``) only at the sites the
   baseline lists.
 
+Six rules of layout and Object design count sites the same way (SITE_RULES, frozen on 2026-12-03): flat modules that
+share a prefix in a package directory, checks of the operating system outside Platform, git run outside
+evo_agents/infra, os.replace outside infra/files.py, module-level re-exports (``from x import n as n``), and imports of
+a router module of the hub's server outside its routes package. The code adds no site past those the baseline lists.
+
 tests/test_structure.py fails when the code breaks a budget or a frozen number, when a baseline entry is looser than
 the code (``tighten`` lowers it), and when the baseline, or the ignore_imports of an import-linter contract in
 pyproject.toml, adds or raises an entry the main branch does not have. The comparison with main reads ``origin/main``,
 or the ref EVO_STRUCTURE_BASE names (CI sets it, so a missing ref fails there instead of skipping).
 
-    python -m tests.structure report [--json]   modules and functions over budget, by overage and recent commits
+    python -m tests.structure report [--json]   modules and functions over budget, by overage and recent commits,
+                                                then the sites of each rule
     python -m tests.structure tighten           lower the baseline to the code; never adds or raises an entry
     python -m tests.structure tighten-types     rewrite the basedpyright baseline after fixing errors; never adds one
 
@@ -36,7 +42,8 @@ import subprocess
 import sys
 import tomllib
 from collections import Counter
-from dataclasses import dataclass
+from collections.abc import Callable
+from dataclasses import dataclass, field
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -93,6 +100,7 @@ class Measures:
     modules: dict[str, int]  # every module of the package: its lines
     functions: dict[str, dict[str, int]]  # every function over a budget, "path::qualname": line and metrics over
     private_imports: dict[str, list[str]]  # importing module: "module._name" for each site, repeats kept
+    sites: dict[str, dict[str, list[str]]] = field(default_factory=dict)  # each rule of SITE_RULES: where: its sites
 
 
 def package_files(root: Path = ROOT) -> list[Path]:
@@ -194,17 +202,222 @@ def private_imports_in(path: str, source: str) -> list[str]:
     return sites
 
 
+OS_CHECKS = {("sys", "platform"): "sys.platform", ("os", "name"): "os.name", ("platform", "system"): "platform.system"}
+GIT_OPTIONS_WITH_VALUE = {"-C", "-c"}
+
+
+def os_checks_in(tree: ast.AST) -> list[str]:
+    """Each place the code asks which operating system it runs on: ``sys.platform``, ``os.name``,
+    ``platform.system``."""
+    return [
+        OS_CHECKS[node.value.id, node.attr]
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Attribute)
+        and isinstance(node.value, ast.Name)
+        and (node.value.id, node.attr) in OS_CHECKS
+    ]
+
+
+def git_commands_in(tree: ast.AST) -> list[str]:
+    """Each command line of git the code writes itself: a list of two words or more that starts with ``"git"``, or
+    ``create_subprocess_exec("git", ...)``. A site is ``git`` and its subcommand when the line names one (``git
+    rev-parse``)."""
+    found = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.List) and len(node.elts) > 1 and _text(node.elts[0]) == "git":
+            words = node.elts[1:]
+        elif isinstance(node, ast.Call) and _called(node) == "create_subprocess_exec" and node.args:
+            if _text(node.args[0]) != "git":
+                continue
+            words = node.args[1:]
+        else:
+            continue
+        command, skip = "git", False
+        for element in words:
+            word, skip_this = _text(element), skip
+            skip = False
+            if skip_this:
+                continue
+            if word is None:
+                break
+            if word.startswith("-"):
+                skip = word in GIT_OPTIONS_WITH_VALUE
+                continue
+            command = f"git {word}"
+            break
+        found.append(command)
+    return found
+
+
+def _called(node: ast.Call) -> str | None:
+    func = node.func
+    return func.attr if isinstance(func, ast.Attribute) else func.id if isinstance(func, ast.Name) else None
+
+
+def _text(node: ast.AST) -> str | None:
+    return node.value if isinstance(node, ast.Constant) and isinstance(node.value, str) else None
+
+
+def os_replaces_in(tree: ast.AST) -> list[str]:
+    """Each use of ``os.replace``, called or passed on."""
+    return [
+        "os.replace"
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Attribute)
+        and isinstance(node.value, ast.Name)
+        and (node.value.id, node.attr) == ("os", "replace")
+    ]
+
+
+def reexports_in(path: str, tree: ast.Module) -> list[str]:
+    """``module.name`` for each name the module at ``path`` imports at its top level as ``from module import name as
+    name``, the spelling that re-exports it."""
+    module, is_package = module_name(path), path.endswith("/__init__.py")
+    return [
+        f"{imported_module(module, is_package, node)}.{alias.name}"
+        for node in tree.body
+        if isinstance(node, ast.ImportFrom)
+        for alias in node.names
+        if alias.asname == alias.name
+    ]
+
+
+def prefix_of(name: str) -> str:
+    """The prefix of a module or package name: the part before its first underscore (``local`` of ``local_sync``)."""
+    return name.split("_", 1)[0]
+
+
+def prefix_groups(root: Path = ROOT) -> dict[str, list[str]]:
+    """The groups of flat modules in each package directory of the package, by directory: two modules or more that
+    share a prefix (``P.py`` and ``P_*.py``), or a module beside a package of its prefix (``P_x.py`` beside ``P/``).
+    Each member is a site, a module as ``name.py`` and a package as ``name/``; packages alone make no group."""
+    found = {}
+    for init in sorted((root / PACKAGE).rglob("__init__.py")):
+        directory = init.parent
+        if "__pycache__" in directory.parts:
+            continue
+        members: dict[str, list[str]] = {}
+        for child in sorted(directory.iterdir()):
+            if child.name.startswith("_"):
+                continue
+            if child.suffix == ".py" and child.is_file():
+                members.setdefault(prefix_of(child.stem), []).append(child.name)
+            elif child.is_dir() and (child / "__init__.py").exists():
+                members.setdefault(prefix_of(child.name), []).append(child.name + "/")
+        sites = [
+            site
+            for group in members.values()
+            if len(group) > 1 and any(site.endswith(".py") for site in group)
+            for site in group
+        ]
+        if sites:
+            found[directory.relative_to(root).as_posix()] = sorted(sites)
+    return found
+
+
+@dataclass(frozen=True)
+class SiteRule:
+    """A rule counted by site: its section of the baseline lists the sites the code had when the rule came in, by
+    module (or directory, or importing module), and the code may add none."""
+
+    section: str  # of the baseline and of Measures.sites
+    title: str  # what the report and a failure call the sites
+    noun: str  # one site, counted: "{n} {noun}"
+    says: Callable[[str, str, list[str]], str]  # a site found: where, the site, every site found there
+    fix: str
+    in_module: Callable[[str, ast.Module], list[str]] | None = None  # the sites of one module, by its path and tree
+    exempt: tuple[str, ...] = ()  # path prefixes the rule leaves out: the one home of what it forbids elsewhere
+
+
+def _shares_prefix(where: str, site: str, sites: list[str]) -> str:
+    prefix = prefix_of(site.removesuffix("/").removesuffix(".py"))
+    others = [s for s in sites if s != site and prefix_of(s.removesuffix("/").removesuffix(".py")) == prefix]
+    return f"{where}/{site} shares the prefix `{prefix}` with {', '.join(others)}"
+
+
+PREFIX_GROUPS = "prefix_groups"
+ROUTER_IMPORTS = "router_imports"
+SITE_RULES = (
+    SiteRule(
+        PREFIX_GROUPS,
+        "Flat modules that share a prefix in a package directory",
+        "modules of prefix groups",
+        _shares_prefix,
+        "a new module joins the package of its prefix (`P/x.py`, never `P_x.py`); make a group one package with "
+        f"`python scripts/move_modules.py OLD=NEW ...` (see {GUIDE}, section Grouping modules into a package)",
+    ),
+    SiteRule(
+        "os_checks",
+        "Checks of the operating system outside Platform",
+        "checks of the operating system",
+        lambda where, site, _: f"{where} checks the operating system with `{site}`",
+        "put the code that differs by system into a method of Platform, MacOS and Linux (evo_agents/worker/platform.py) "
+        f"and call it (see {GUIDE}, section Object design)",
+        lambda _, tree: os_checks_in(tree),
+        ("evo_agents/worker/platform.py",),
+    ),
+    SiteRule(
+        "git_commands",
+        "git run outside evo_agents/infra",
+        "git command lines",
+        lambda where, site, _: f"{where} runs `{site}` itself",
+        "run git through Git of evo_agents/infra/git.py, with a subclass when the package has errors of its own (see "
+        f"{GUIDE}, section Shared infrastructure)",
+        lambda _, tree: git_commands_in(tree),
+        ("evo_agents/infra/",),
+    ),
+    SiteRule(
+        "os_replace",
+        "os.replace outside evo_agents/infra/files.py",
+        "uses of os.replace",
+        lambda where, site, _: f"{where} uses `{site}`",
+        "write the file with write_atomic, write_private or JsonFile, or move it with replace, of "
+        f"evo_agents/infra/files.py, which tries again while Windows refuses (see {GUIDE}, section Shared infrastructure)",
+        lambda _, tree: os_replaces_in(tree),
+        ("evo_agents/infra/files.py",),
+    ),
+    SiteRule(
+        "reexports",
+        "Module-level re-exports (`from x import n as n`)",
+        "re-exports",
+        lambda where, site, _: f"{where} re-exports {site.rpartition('.')[2]} from {site.rpartition('.')[0]}",
+        "import the name from the module that defines it, in the module and in its callers, and drop the `as` (see "
+        f"{GUIDE}, section Re-exports)",
+        reexports_in,
+    ),
+    SiteRule(
+        ROUTER_IMPORTS,
+        "Imports of a router module of the hub's server outside its routes package",
+        "imports of router modules",
+        lambda where, site, _: f"{where} imports the router module {site}",
+        "only server/routers.py, server/app.py and the modules of its own routes package import a module that makes an "
+        "APIRouter: import what you need from the service, repository or models it calls, or move the name there (see "
+        f"{GUIDE}, section Package boundaries)",
+    ),
+)
+SITE_RULE = {rule.section: rule for rule in SITE_RULES}
+
+
 def measure(root: Path = ROOT) -> Measures:
     modules: dict[str, int] = {}
     private: dict[str, list[str]] = {}
+    sites: dict[str, dict[str, list[str]]] = {rule.section: {} for rule in SITE_RULES}
     for file in package_files(root):
         path = file.relative_to(root).as_posix()
         source = file.read_text(encoding="utf-8")
         modules[path] = len(source.splitlines())
-        sites = private_imports_in(path, source)
-        if sites:
-            private[path] = sorted(sites)
-    return Measures(modules, function_metrics(root), private)
+        private_sites = private_imports_in(path, source)
+        if private_sites:
+            private[path] = sorted(private_sites)
+        tree = ast.parse(source)
+        for rule in SITE_RULES:
+            if rule.in_module is not None and not path.startswith(rule.exempt):
+                found = rule.in_module(path, tree)
+                if found:
+                    sites[rule.section][path] = sorted(found)
+    sites[PREFIX_GROUPS] = prefix_groups(root)
+    sites[ROUTER_IMPORTS] = outside_routes(router_imports(root))
+    return Measures(modules, function_metrics(root), private, sites)
 
 
 # The baseline
@@ -216,13 +429,14 @@ def load_baseline(text: str) -> dict:
         "modules": dict(data.get("modules", {})),
         "functions": {key: dict(value) for key, value in data.get("functions", {}).items()},
         "private_imports": {key: list(value) for key, value in data.get("private_imports", {}).items()},
-    }
+    } | {rule.section: {key: list(value) for key, value in data.get(rule.section, {}).items()} for rule in SITE_RULES}
 
 
 ABOUT = (
     f"Frozen exceptions to the budgets of tests/structure.py ({MODULE_LINES} lines a module; {FUNCTION_STATEMENTS} "
-    f"statements and a complexity of {FUNCTION_COMPLEXITY} a function; no private name imported across modules). "
-    f"Entries only shrink: `{TIGHTEN}` lowers them; see {GUIDE}."
+    f"statements and a complexity of {FUNCTION_COMPLEXITY} a function; no private name imported across modules) and "
+    f"the sites of its rules ({', '.join(rule.section for rule in SITE_RULES)}). Entries only shrink: `{TIGHTEN}` "
+    f"lowers them; see {GUIDE}."
 )
 
 
@@ -246,17 +460,24 @@ def dump_baseline(baseline: dict) -> str:
         ),
         section("private_imports", [(k, sites(v)) for k, v in sorted(baseline["private_imports"].items())]),
     ]
+    sections += [
+        section(r.section, [(k, sites(v)) for k, v in sorted(baseline.get(r.section, {}).items())]) for r in SITE_RULES
+    ]
     return "{\n" + ",\n".join(sections) + "\n}\n"
 
 
 def snapshot(measures: Measures) -> dict:
-    """A baseline that freezes every module and function over budget, and every private import, as they are."""
+    """A baseline that freezes every module and function over budget, every private import and every site of a rule,
+    as they are."""
     return {
         "modules": {path: n for path, n in measures.modules.items() if n > MODULE_LINES},
         "functions": {
             key: {m: v for m, v in entry.items() if m in METRICS} for key, entry in measures.functions.items()
         },
         "private_imports": {path: list(sites) for path, sites in measures.private_imports.items()},
+    } | {
+        rule.section: {key: list(sites) for key, sites in measures.sites.get(rule.section, {}).items()}
+        for rule in SITE_RULES
     }
 
 
@@ -294,12 +515,20 @@ def tighten(baseline: dict, measures: Measures) -> dict:
         kept = {m: min(limit, entry[m]) for m, limit in limits.items() if m in entry}
         if kept:
             functions[current] = kept
-    private = {}
-    for path, sites in baseline["private_imports"].items():
-        kept = sorted((Counter(sites) & Counter(measures.private_imports.get(path, []))).elements())
-        if kept:
-            private[path] = kept
-    return {"modules": modules, "functions": functions, "private_imports": private}
+    private = _kept(baseline["private_imports"], measures.private_imports)
+    return {"modules": modules, "functions": functions, "private_imports": private} | {
+        rule.section: _kept(baseline.get(rule.section, {}), measures.sites.get(rule.section, {})) for rule in SITE_RULES
+    }
+
+
+def _kept(frozen: dict[str, list[str]], found: dict[str, list[str]]) -> dict[str, list[str]]:
+    """The sites of ``frozen`` the code still has, as many times as it has them."""
+    kept = {}
+    for where, sites in frozen.items():
+        still = sorted((Counter(sites) & Counter(found.get(where, []))).elements())
+        if still:
+            kept[where] = still
+    return kept
 
 
 # Checks: each returns the problems it finds, one message each, saying what is over, by how much, and how to fix it
@@ -403,9 +632,10 @@ def check_private_imports(found: dict[str, list[str]], frozen: dict[str, list[st
     return problems
 
 
-def compare_baselines(branch: dict, main: dict) -> list[str]:
+def compare_baselines(branch: dict, main: dict, ruled: set[str] | None = None) -> list[str]:
     """What ``branch``, a baseline, adds to or raises over ``main``'s. A function main lists under another module,
-    moved with no number raised, is not an addition."""
+    moved with no number raised, is not an addition. ``ruled`` names the sections of SITE_RULES main's baseline has
+    (all of them when None): a rule main has no section for comes in with the branch, which writes its first one."""
     problems = []
     for path, limit in sorted(branch["modules"].items()):
         before = main["modules"].get(path)
@@ -440,6 +670,36 @@ def compare_baselines(branch: dict, main: dict) -> list[str]:
             problems.append(
                 f"{BASELINE} adds the private import of {site} by {path}, which main does not list.\n"
                 f"  Do not add one: {PUBLIC_NAME}."
+            )
+    for rule in SITE_RULES:
+        if ruled is not None and rule.section not in ruled:
+            continue
+        for where, sites in sorted(branch.get(rule.section, {}).items()):
+            for site in sorted(Counter(sites) - Counter(main.get(rule.section, {}).get(where, []))):
+                problems.append(
+                    f"{BASELINE} adds {site} of {where} to {rule.section}, which main does not list.\n"
+                    f"  Do not add one: {rule.fix}."
+                )
+    return problems
+
+
+def check_sites(rule: SiteRule, found: dict[str, list[str]], frozen: dict[str, list[str]]) -> list[str]:
+    """The sites the code has past those ``frozen`` lists for ``rule``, and those it lists that the code no longer
+    has."""
+    total_found = sum(len(sites) for sites in found.values())
+    total_frozen = sum(len(sites) for sites in frozen.values())
+    problems = []
+    for where in sorted(set(found) | set(frozen)):
+        now, then = Counter(found.get(where, [])), Counter(frozen.get(where, []))
+        for site in sorted(now - then):
+            problems.append(
+                f"{rule.says(where, site, found[where])} ({total_found} {rule.noun}, {total_frozen} in {BASELINE}).\n"
+                f"  Do not add one: {rule.fix}."
+            )
+        for site in sorted(then - now):
+            problems.append(
+                f"{where} no longer has {site}, but {BASELINE} still lists it in {rule.section}.\n  Drop it, so the "
+                f"count stays down: run `{TIGHTEN}`."
             )
     return problems
 
@@ -575,20 +835,6 @@ def compare_contracts(
 
 ROUTER_HOME = "evo_agents/hub/server"
 ROUTER_REGISTRY = {"evo_agents.hub.server.routers", "evo_agents.hub.server.app"}  # they include every router
-# The imports of a router by a module outside its routes package that call its handlers, which nothing may add to: the
-# MCP tools and an agent's hub tools answer with the handlers of memories, plans and the kg's optimize, and the plugin
-# bridge matches the endpoint a page calls against the handlers it lets through.
-ROUTER_CALLERS = {
-    ("evo_agents.hub.server.hub_runtime.tools", "evo_agents.hub.server.memories.routes"),
-    ("evo_agents.hub.server.mcp.core", "evo_agents.hub.server.kg.routes.optimize"),
-    ("evo_agents.hub.server.mcp.core", "evo_agents.hub.server.memories.routes"),
-    ("evo_agents.hub.server.mcp.core", "evo_agents.hub.server.plans.routes"),
-    ("evo_agents.hub.server.plugins.routes.bridge", "evo_agents.hub.server.memories.routes"),
-    ("evo_agents.hub.server.plugins.routes.bridge", "evo_agents.hub.server.plans.routes"),
-    ("evo_agents.hub.server.plugins.routes.bridge", "evo_agents.hub.server.plugin_api.routes.records"),
-    ("evo_agents.hub.server.plugins.routes.bridge", "evo_agents.hub.server.runs.routes"),
-    ("evo_agents.hub.server.plugins.routes.bridge", "evo_agents.hub.server.runs.routes.listing"),
-}
 
 
 def makes_router(source: str) -> bool:
@@ -640,27 +886,28 @@ def router_imports(root: Path = ROOT) -> dict[str, list[str]]:
     return found
 
 
-def check_router_imports(found: dict[str, list[str]]) -> list[str]:
-    """An import of a router module by a module other than ``server/routers.py``, ``server/app.py``, a module of the
-    router's own ``routes`` package and the feature package that holds it (its ``__init__`` names its routers), past
-    the known ``ROUTER_CALLERS``."""
-    problems = []
+def outside_routes(found: dict[str, list[str]]) -> dict[str, list[str]]:
+    """The imports of router modules ``found`` (``router_imports``) by a module other than ``server/routers.py``,
+    ``server/app.py``, a module of the router's own ``routes`` package and the feature package that holds it (its
+    ``__init__`` names its routers)."""
+    outside = {}
     for importer, routers in sorted(found.items()):
         if importer in ROUTER_REGISTRY:
             continue
-        for router in routers:
-            own = routes_package(router)
-            if own is not None and (own == routes_package(importer) or own.rpartition(".")[0] == importer):
-                continue
-            if (importer, router) in ROUTER_CALLERS:
-                continue
-            problems.append(
-                f"{importer} imports the router module {router}.\n  Only server/routers.py, server/app.py and the "
-                f"modules of its own routes package import a module that makes an APIRouter: import what you need from "
-                f"the service, repository or models it calls, or move the name there (see {GUIDE}, section Package "
-                f"boundaries)."
-            )
-    return problems
+        others = [
+            router
+            for router in routers
+            if (own := routes_package(router)) is None
+            or (own != routes_package(importer) and own.rpartition(".")[0] != importer)
+        ]
+        if others:
+            outside[importer] = others
+    return outside
+
+
+def check_router_imports(found: dict[str, list[str]], frozen: dict[str, list[str]]) -> list[str]:
+    """The imports of a router module outside its routes package (``outside_routes``) past those ``frozen`` lists."""
+    return check_sites(SITE_RULE[ROUTER_IMPORTS], outside_routes(found), frozen)
 
 
 def problems_text(title: str, problems: list[str]) -> str:
@@ -771,7 +1018,13 @@ def report_rows(measures: Measures, commits: Counter) -> dict[str, list[dict]]:
     functions.sort(key=lambda r: (-r["over"], -r["commits"], r["path"], r["line"]))
     by_module = Counter(site.rsplit(".", 1)[0] for sites in measures.private_imports.values() for site in sites)
     private = [{"module": module, "imports": n} for module, n in sorted(by_module.items(), key=lambda i: (-i[1], i[0]))]
-    return {"modules": modules, "functions": functions, "private_imports": private}
+    rows = {"modules": modules, "functions": functions, "private_imports": private}
+    for rule in SITE_RULES:
+        found = measures.sites.get(rule.section, {})
+        rows[rule.section] = [
+            {"where": where, "sites": found[where]} for where in sorted(found, key=lambda w: (-len(found[w]), w))
+        ]
+    return rows
 
 
 def render_report(rows: dict[str, list[dict]], since: str = RECENT) -> str:
@@ -797,6 +1050,12 @@ def render_report(rows: dict[str, list[dict]], since: str = RECENT) -> str:
     total = sum(r["imports"] for r in rows["private_imports"])
     out += ["", f"Private names imported from another module ({total}), by the module that defines them:"]
     out += [f"  {r['imports']:>6}  {r['module']}" for r in rows["private_imports"]]
+    for rule in SITE_RULES:
+        total = sum(len(r["sites"]) for r in rows[rule.section])
+        out += ["", f"{rule.title} ({total} {rule.noun}), most first:"]
+        out += [
+            f"  {len(r['sites']):>6}  {r['where']}: {', '.join(dict.fromkeys(r['sites']))}" for r in rows[rule.section]
+        ]
     out += ["", f"How to split a module or a function along a seam: {GUIDE}."]
     return "\n".join(out)
 
@@ -827,7 +1086,7 @@ def main(argv: list[str] | None = None) -> int:
         ("modules", len(before["modules"]), len(after["modules"])),
         ("functions", len(before["functions"]), len(after["functions"])),
         ("private imports", *(sum(map(len, b["private_imports"].values())) for b in (before, after))),
-    ]
+    ] + [(rule.section, *(sum(map(len, b[rule.section].values())) for b in (before, after))) for rule in SITE_RULES]
     print(f"{BASELINE}: " + ", ".join(f"{name} {a} -> {b}" for name, a, b in sizes))
     return 0
 

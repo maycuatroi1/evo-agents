@@ -315,7 +315,7 @@ The tier is the highest of these rules, and the proposal lists in words which ru
   neither documentation nor a test makes it at least tier 1, knowledge.yaml included, except under `kg_source` (below).
 - **What those paths reach** in the project's knowledge graph, when it has one (`kg_impact`): a reached path that is
   protected, or one of `HARD_PATHS`, makes it tier 3 too. Once the pull request is open the hub reads what its diff
-  does to the API of each Python file it edits (`api_surface`: the top-level names and their signatures) and raises a
+  does to the API of each Python file it edits (`module_api`: the top-level names and their signatures) and raises a
   reached file to tier 3 only when the diff removes or changes a name that file uses; a reached file the diff breaks
   nothing of keeps the tier the other rules give, and one the hub could not read stays tier 3. A proposal, whose diff
   is not known yet, counts a reached protected file at tier 2, so the Builder still builds the branch whose diff

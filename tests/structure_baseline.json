@@ -1,6 +1,408 @@
 {
-  "about": "Frozen exceptions to the budgets of tests/structure.py (1000 lines a module; 50 statements and a complexity of 15 a function; no private name imported across modules). Entries only shrink: `python -m tests.structure tighten` lowers them; see docs/structure.md.",
+  "about": "Frozen exceptions to the budgets of tests/structure.py (1000 lines a module; 50 statements and a complexity of 15 a function; no private name imported across modules) and the sites of its rules (prefix_groups, os_checks, git_commands, os_replace, reexports, router_imports). Entries only shrink: `python -m tests.structure tighten` lowers them; see docs/structure.md.",
   "modules": {},
   "functions": {},
-  "private_imports": {}
+  "private_imports": {},
+  "prefix_groups": {
+    "evo_agents/hub/cli": [
+      "account/",
+      "account_pool.py",
+      "run/",
+      "run_cause.py"
+    ],
+    "evo_agents/hub/kg/build": [
+      "entity_maps.py",
+      "entity_relay.py",
+      "upload_extract.py",
+      "upload_prune.py"
+    ],
+    "evo_agents/hub/kg/runs": [
+      "entity_map.py",
+      "entity_map_db.py",
+      "init.py",
+      "init_db.py"
+    ],
+    "evo_agents/hub/server/curator/service": [
+      "review_inbox.py",
+      "review_trigger.py"
+    ],
+    "evo_agents/hub/server/forge/client": [
+      "github.py",
+      "github_app.py"
+    ],
+    "evo_agents/hub/server/hub_admin/models": [
+      "admin.py",
+      "admin_console.py"
+    ],
+    "evo_agents/hub/server/hub_admin/repository": [
+      "admin.py",
+      "admin_console.py"
+    ],
+    "evo_agents/hub/server/hub_admin/routes": [
+      "admin.py",
+      "admin_console.py"
+    ],
+    "evo_agents/hub/server/hub_admin/service": [
+      "admin.py",
+      "admin_console.py"
+    ],
+    "evo_agents/hub/server/kg/repository": [
+      "entity_key.py",
+      "entity_map_run.py",
+      "shared_pool.py",
+      "shared_pool_api.py"
+    ],
+    "evo_agents/hub/server/kg/routes": [
+      "entities.py",
+      "entities_setup.py",
+      "entity_map.py",
+      "entity_map_run.py"
+    ],
+    "evo_agents/hub/server/kg/service": [
+      "entities.py",
+      "entities_setup.py",
+      "entity_map.py",
+      "entity_map_run.py",
+      "upload_project.py",
+      "upload_relay.py"
+    ],
+    "evo_agents/hub/server/loop": [
+      "board.py",
+      "board_chain.py",
+      "board_gates.py",
+      "board_items.py",
+      "srs_ledger.py",
+      "srs_rules.py"
+    ],
+    "evo_agents/hub/server/merge/service": [
+      "gate.py",
+      "gate_pass.py"
+    ],
+    "evo_agents/hub/server/project_registry/repository": [
+      "project_admin.py",
+      "project_archive.py"
+    ],
+    "evo_agents/hub/server/project_registry/routes": [
+      "project_admin.py",
+      "project_archive.py"
+    ],
+    "evo_agents/hub/server/project_registry/service": [
+      "project_admin.py",
+      "project_archive.py"
+    ],
+    "evo_agents/hub/server/runs/models": [
+      "run_cause.py",
+      "run_events.py",
+      "run_leases.py",
+      "run_parts.py",
+      "run_waits.py"
+    ],
+    "evo_agents/hub/server/runs/repository": [
+      "run_cause.py",
+      "run_events.py",
+      "run_leases.py",
+      "run_waits.py"
+    ],
+    "evo_agents/hub/server/runs/routes": [
+      "run_cause.py",
+      "run_events.py",
+      "run_leases.py",
+      "run_waits.py"
+    ],
+    "evo_agents/hub/server/runs/service": [
+      "access.py",
+      "access_rules.py",
+      "plugin_environments.py",
+      "plugin_runtimes.py",
+      "run_cause.py",
+      "run_events.py",
+      "run_leases.py",
+      "run_specs.py",
+      "run_waits.py"
+    ],
+    "evo_agents/hub/server/srs/service": [
+      "auto_review.py",
+      "auto_tasks.py"
+    ],
+    "evo_agents/hub/tables/areas": [
+      "plugin_notices.py",
+      "plugin_records.py"
+    ],
+    "evo_agents/kg/cli": [
+      "eval.py",
+      "eval_questions.py"
+    ],
+    "evo_agents/kg/pipeline": [
+      "link.py",
+      "link_forms.py",
+      "link_index.py",
+      "link_paths.py",
+      "link_reads.py",
+      "link_refs.py"
+    ],
+    "evo_agents/plugins": [
+      "core.py",
+      "core_install.py"
+    ],
+    "evo_agents/worker/runner": [
+      "evolve.py",
+      "evolve_eval.py",
+      "evolve_loop.py",
+      "evolve_workspace.py",
+      "judge.py",
+      "judge_knowledge.py",
+      "replay.py",
+      "replay_files.py"
+    ],
+    "evo_agents/worker/runtimes": [
+      "claude_code.py",
+      "claude_events.py",
+      "claude_home.py"
+    ]
+  },
+  "os_checks": {
+    "evo_agents/cli.py": [
+      "os.name",
+      "os.name"
+    ],
+    "evo_agents/hub/claude/oauth.py": [
+      "sys.platform"
+    ],
+    "evo_agents/hub/local/outputs.py": [
+      "os.name"
+    ],
+    "evo_agents/hub/sessions/transcripts.py": [
+      "os.name"
+    ],
+    "evo_agents/hub/skills.py": [
+      "os.name"
+    ],
+    "evo_agents/infra/files.py": [
+      "sys.platform"
+    ],
+    "evo_agents/kg/grep/command.py": [
+      "os.name"
+    ],
+    "evo_agents/kg/post_search.py": [
+      "os.name"
+    ],
+    "evo_agents/kg/schedule.py": [
+      "sys.platform",
+      "sys.platform"
+    ],
+    "evo_agents/plugins/bundle.py": [
+      "os.name"
+    ],
+    "evo_agents/plugins/environment.py": [
+      "os.name",
+      "os.name",
+      "os.name",
+      "sys.platform"
+    ],
+    "evo_agents/worker/doctor/core.py": [
+      "sys.platform"
+    ],
+    "evo_agents/worker/health.py": [
+      "sys.platform"
+    ],
+    "evo_agents/worker/membership.py": [
+      "platform.system"
+    ],
+    "evo_agents/worker/power.py": [
+      "sys.platform"
+    ],
+    "evo_agents/worker/runtimes/claude_home.py": [
+      "platform.system"
+    ]
+  },
+  "git_commands": {
+    "evo_agents/kg/bench/datasets.py": [
+      "git rev-parse"
+    ],
+    "evo_agents/kg/bench/run.py": [
+      "git rev-parse"
+    ],
+    "evo_agents/kg/eval/core.py": [
+      "git grep",
+      "git rev-parse",
+      "git show"
+    ],
+    "evo_agents/kg/rank/filebm25.py": [
+      "git cat-file",
+      "git ls-tree"
+    ],
+    "evo_agents/worker/gitops.py": [
+      "git diff"
+    ],
+    "evo_agents/worker/guards/policy.py": [
+      "git remote"
+    ],
+    "evo_agents/worker/selftest.py": [
+      "git"
+    ]
+  },
+  "os_replace": {
+    "evo_agents/hub/cli/kg/answer.py": [
+      "os.replace"
+    ],
+    "evo_agents/hub/kg/build/build.py": [
+      "os.replace",
+      "os.replace"
+    ],
+    "evo_agents/hub/local/send.py": [
+      "os.replace"
+    ],
+    "evo_agents/kg/bench/corpus.py": [
+      "os.replace"
+    ],
+    "evo_agents/kg/bench/datasets.py": [
+      "os.replace",
+      "os.replace"
+    ],
+    "evo_agents/kg/bench/graphs.py": [
+      "os.replace"
+    ],
+    "evo_agents/kg/bench/memory.py": [
+      "os.replace"
+    ],
+    "evo_agents/kg/bench/rows_file.py": [
+      "os.replace"
+    ],
+    "evo_agents/kg/corpus.py": [
+      "os.replace",
+      "os.replace",
+      "os.replace"
+    ],
+    "evo_agents/kg/memo.py": [
+      "os.replace"
+    ],
+    "evo_agents/kg/schedule.py": [
+      "os.replace"
+    ],
+    "evo_agents/kg/sessions.py": [
+      "os.replace"
+    ],
+    "evo_agents/worker/attachments.py": [
+      "os.replace"
+    ],
+    "evo_agents/worker/browser/state.py": [
+      "os.replace"
+    ],
+    "evo_agents/worker/runtimes/claude_home.py": [
+      "os.replace",
+      "os.replace"
+    ]
+  },
+  "reexports": {
+    "evo_agents/harness/__init__.py": [
+      "evo_agents.plugins.connectors.CONNECTOR_GROUP"
+    ],
+    "evo_agents/hub/cli/base.py": [
+      "evo_agents.hub.api.HubRoutes",
+      "evo_agents.hub.api.ProjectResource",
+      "evo_agents.hub.client.EXIT_FAILED",
+      "evo_agents.hub.client.signed_in"
+    ],
+    "evo_agents/hub/cli/curator/__init__.py": [
+      "evo_agents.hub.cli.curator.resources.CHANGE_KEYS"
+    ],
+    "evo_agents/hub/curator/judge.py": [
+      "evo_agents.hub.curator.judges.codex_cleared",
+      "evo_agents.hub.verify_words.programs"
+    ],
+    "evo_agents/hub/handoff.py": [
+      "evo_agents.kg.budget.BYTES_PER_TOKEN"
+    ],
+    "evo_agents/hub/kg/serve/snapshots.py": [
+      "evo_agents.hub.kg.serve.collector.ONLY_YOUNG",
+      "evo_agents.hub.kg.serve.collector.SETTLE"
+    ],
+    "evo_agents/hub/server/app.py": [
+      "evo_agents.hub.server.cron.service.fire.cron_pass",
+      "evo_agents.hub.server.releases.service.check.release_pass"
+    ],
+    "evo_agents/hub/server/doc_versions/__init__.py": [
+      "evo_agents.hub.server.doc_versions.models.doc_key"
+    ],
+    "evo_agents/hub/server/identity/routes/app_sessions.py": [
+      "evo_agents.hub.server.identity.models.app_sessions.REFUSED",
+      "evo_agents.hub.server.identity.models.app_sessions.SIGNATURE_HEADER",
+      "evo_agents.hub.server.identity.models.app_sessions.TIMESTAMP_HEADER",
+      "evo_agents.hub.server.identity.models.app_sessions.WINDOW",
+      "evo_agents.hub.server.identity.service.app_sessions.signature"
+    ],
+    "evo_agents/hub/server/identity/routes/invites.py": [
+      "evo_agents.hub.server.identity.service.invites.register_right"
+    ],
+    "evo_agents/hub/server/kg/routes/context_answer_reuse.py": [
+      "evo_agents.hub.server.kg.service.answer_reuse.push"
+    ],
+    "evo_agents/hub/server/kg/routes/eval_sets.py": [
+      "evo_agents.hub.kg.runs.eval_starter.set_digest",
+      "evo_agents.hub.server.kg.service.eval_sets.holdout_questions",
+      "evo_agents.hub.server.kg.service.eval_sets.latest_set"
+    ],
+    "evo_agents/hub/server/kg/routes/uploads.py": [
+      "evo_agents.hub.server.kg.service.uploads.default_source",
+      "evo_agents.hub.server.kg.service.uploads.part_size",
+      "evo_agents.hub.server.kg.service.uploads.part_sizes"
+    ],
+    "evo_agents/hub/server/member_tasks/__init__.py": [
+      "evo_agents.hub.server.member_tasks.models.MAX_ASSETS",
+      "evo_agents.hub.server.member_tasks.models.MAX_INPUT_BYTES"
+    ],
+    "evo_agents/hub/server/notifications/service/deliveries.py": [
+      "evo_agents.hub.server.notifications.service.notifier.NOTIFIER"
+    ],
+    "evo_agents/hub/server/project_registry/routes/project_archive.py": [
+      "evo_agents.hub.server.project_registry.service.project_archive.Archived"
+    ],
+    "evo_agents/hub/server/work_cards/__init__.py": [
+      "evo_agents.hub.server.work_cards.models.FIELDS",
+      "evo_agents.hub.server.work_cards.models.WorkSetIn",
+      "evo_agents.hub.server.work_cards.service.decision_moved",
+      "evo_agents.hub.server.work_cards.service.post_card",
+      "evo_agents.hub.server.work_cards.service.refresh",
+      "evo_agents.hub.server.work_cards.service.run_moved",
+      "evo_agents.hub.server.work_cards.service.set_work"
+    ],
+    "evo_agents/hub/sessions/digest.py": [
+      "evo_agents.hub.sessions.friction.MAX_NAME",
+      "evo_agents.hub.sessions.friction.MAX_PROGRAMS",
+      "evo_agents.hub.sessions.friction.MAX_SKILLS",
+      "evo_agents.hub.sessions.friction.program"
+    ],
+    "evo_agents/hub/tables/areas/tasks.py": [
+      "evo_agents.hub.runs.core.PRIORITIES"
+    ],
+    "evo_agents/hub/worker/__init__.py": [
+      "evo_agents.hub.worker.job.HubContext",
+      "evo_agents.hub.worker.upkeep.remove_stale_uploads"
+    ],
+    "evo_agents/kg/protocol/__init__.py": [
+      "evo_agents.schema.canonical.PRINCIPAL",
+      "evo_agents.schema.canonical.canonical_json",
+      "evo_agents.schema.canonical.sha256"
+    ],
+    "evo_agents/worker/service.py": [
+      "evo_agents.worker.extra.missing_extra"
+    ]
+  },
+  "router_imports": {
+    "evo_agents.hub.server.hub_runtime.tools": [
+      "evo_agents.hub.server.memories.routes"
+    ],
+    "evo_agents.hub.server.mcp.core": [
+      "evo_agents.hub.server.kg.routes.optimize",
+      "evo_agents.hub.server.memories.routes",
+      "evo_agents.hub.server.plans.routes"
+    ],
+    "evo_agents.hub.server.plugins.routes.bridge": [
+      "evo_agents.hub.server.memories.routes",
+      "evo_agents.hub.server.plans.routes",
+      "evo_agents.hub.server.plugin_api.routes.records",
+      "evo_agents.hub.server.runs.routes",
+      "evo_agents.hub.server.runs.routes.listing"
+    ]
+  }
 }

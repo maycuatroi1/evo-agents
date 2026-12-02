@@ -42,9 +42,13 @@ from fastapi import APIRouter, Depends, Path, Request, Response
 
 from evo_agents.hub.server.errors import ErrorBody
 from evo_agents.hub.server.identity.models.auth import NO_STORE
-from evo_agents.hub.server.identity.models.invites import InviteAccept, InvitePreview, InviteRow
-from evo_agents.hub.server.identity.models.invites import InviteCreated as InviteCreated
-from evo_agents.hub.server.identity.models.invites import InviteRequest as InviteRequest
+from evo_agents.hub.server.identity.models.invites import (
+    InviteAccept,
+    InviteCreated,
+    InvitePreview,
+    InviteRequest,
+    InviteRow,
+)
 from evo_agents.hub.server.identity.service import invites as service
 from evo_agents.hub.server.identity.service.invites import register_right as register_right
 from evo_agents.hub.server.paging import PAGED, WHOLE, Paging

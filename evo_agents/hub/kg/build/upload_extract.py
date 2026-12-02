@@ -7,7 +7,7 @@ each, oldest first:
 1. it reads the archive from the blob store into a temporary file under the hub's data directory, its SHA-256
    counted on the way; an archive gone, or not the size and SHA-256 sent, fails the upload;
 2. it walks the archive entry by entry (``evo_agents.kg.archive``), never unpacking it, and turns each file into
-   items (``evo_agents.kg.extract_office``), written as gzipped JSON lines next to the archive (``blobs.items_key``);
+   items (``evo_agents.kg.extract.office``), written as gzipped JSON lines next to the archive (``blobs.items_key``);
 3. in one transaction, the upload becomes ``extracted`` with its report, and the uploads of the same source read
    before it are released: their report says which upload replaced them and loses its items, so the source holds the
    new snapshot only, and a file the new archive lacks leaves the graph with the next build. A build is queued when
@@ -45,7 +45,8 @@ from evo_agents.hub.jobs import JobQueue
 from evo_agents.hub.kg.build.queue import QueueBusy, queue_build
 from evo_agents.hub.kg.sources.uploads import graph_source
 from evo_agents.hub.tables import core as tables
-from evo_agents.kg import archive, extract_office
+from evo_agents.kg import archive
+from evo_agents.kg.extract import office as extract_office
 
 log = logging.getLogger(__name__)
 
