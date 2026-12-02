@@ -19,6 +19,7 @@ from evo_agents.hub.server.changes.service.shift import unready_steps
 from evo_agents.hub.server.forge.client.github_app import GitHubApp
 from evo_agents.hub.server.forge.models.forges import github_target
 from evo_agents.hub.server.forge.models.github import GitHubRefused, GitHubUnavailable, Target
+from evo_agents.infra.times import instant
 
 log = logging.getLogger(__name__)
 
@@ -33,10 +34,7 @@ async def _left_open(engine: AsyncEngine) -> list:
 
 
 def _github_time(text) -> datetime | None:
-    try:
-        return datetime.fromisoformat(str(text).replace("Z", "+00:00")) if text else None
-    except ValueError:
-        return None
+    return instant(str(text)) if text else None
 
 
 async def _watch(engine: AsyncEngine, app: GitHubApp, change) -> str:

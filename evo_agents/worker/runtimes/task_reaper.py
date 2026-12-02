@@ -37,6 +37,8 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from evo_agents.infra.process import ProcessGroup
+
 SNAPSHOT_EVERY = 15.0  # seconds between two readings of the commands that run
 REAP_AFTER = (2.0, 10.0)  # seconds after a command stopped when what is left of it is killed
 STOPPED = frozenset({"killed", "stopped"})  # task_updated says killed, task_notification stopped, for one stop
@@ -101,8 +103,7 @@ def under(table: Mapping[int, Process], roots) -> set[int]:
 
 
 def _signal_group(group: int) -> None:
-    with contextlib.suppress(OSError):
-        os.killpg(group, signal.SIGKILL)
+    ProcessGroup(group).signal(signal.SIGKILL)
 
 
 def _signal(pid: int) -> None:

@@ -36,9 +36,10 @@ from typing import TYPE_CHECKING
 from evo_agents.hub import author, skill_sync, skills
 from evo_agents.hub.client import HubError
 from evo_agents.hub.runs import core as runs
+from evo_agents.infra.text import shorten
 from evo_agents.worker.runner import access, transitions, verify
 from evo_agents.worker.runner import traits as run_kinds
-from evo_agents.worker.runner.common import Parked, ReportRefused, RunFailed, cut
+from evo_agents.worker.runner.common import Parked, ReportRefused, RunFailed
 from evo_agents.worker.runner.conversation import Conversation, post_last_message
 from evo_agents.worker.runner.directory import RunDirectory
 from evo_agents.worker.runner.kind import RunKind
@@ -118,7 +119,7 @@ class AuthorRun(RunKind):
         prompt, session_id = await self.conversation.first_turn(self.prompt())
         await self.conversation.turns(cls, prompt, session_id)
         run.summary = verify.read_summary(run, self.directory.path) or (
-            cut(self.last_said, MAX_SUMMARY_CHARS) if self.last_said else None
+            shorten(self.last_said, MAX_SUMMARY_CHARS) if self.last_said else None
         )
         await self.conversation.ensure_running()
         await run.reports.report("verifying")

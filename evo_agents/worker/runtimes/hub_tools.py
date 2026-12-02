@@ -24,13 +24,13 @@ The agent of a claude-code run with a config dir of its own (``claude_home``), o
 
 from __future__ import annotations
 
-import json
 import sys
 from collections.abc import Iterable, Mapping
 from pathlib import Path
 
 from evo_agents.hub.claude import plugins as claude_plugins
 from evo_agents.hub.mcp.tools import SERVER_NAME
+from evo_agents.infra.files import JsonFile
 from evo_agents.worker.adapter import RunContext
 from evo_agents.worker.environments import Container
 from evo_agents.worker.runner import traits as run_kinds
@@ -64,11 +64,7 @@ def _claude_configured(env: Mapping[str, str], cwd: Path) -> bool:
         return True
     configured = env.get("CLAUDE_CONFIG_DIR")
     path = Path(configured) / ".claude.json" if configured else Path(env.get("HOME") or Path.home()) / ".claude.json"
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return False
-    servers = data.get("mcpServers") if isinstance(data, dict) else None
+    servers = JsonFile(path).read_object().get("mcpServers")
     return isinstance(servers, dict) and SERVER in servers
 
 

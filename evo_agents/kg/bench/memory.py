@@ -46,6 +46,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 
+from evo_agents.infra.files import JsonFile
 from evo_agents.kg.bench import datasets, graphs
 from evo_agents.kg.bench.datasets import BenchError, Source
 from evo_agents.kg.bench.tasks import Task, repo_split
@@ -646,9 +647,10 @@ def ask_case_kept(cache: Path, case: dict, options: Options) -> dict:
         ]
     )
     shard = lay.base / "shards" / f"mem-{hashlib.sha256(key.encode()).hexdigest()[:20]}.json"
-    with contextlib.suppress(OSError, ValueError):
+    found = JsonFile(shard).read()
+    if found is not None:
         # answered before: its graph is reused, not built by this run
-        return {**json.loads(shard.read_text(encoding="utf-8")), "built": False, "reused": True, "seconds": 0.0}
+        return {**found, "built": False, "reused": True, "seconds": 0.0}
     out = ask_case(cache, case, options)
     if not out["failed"]:
         shard.parent.mkdir(parents=True, exist_ok=True)

@@ -52,6 +52,7 @@ from datetime import UTC, datetime
 from evo_agents.hub.curator import review
 from evo_agents.hub.sessions import digest
 from evo_agents.hub.sessions.digest import MAX_COUNT, TOOL_NAME, USAGE_KEYS
+from evo_agents.infra.times import instant
 from evo_agents.kg import refs
 from evo_agents.kg.budget import Budget
 from evo_agents.kg.rank import explore
@@ -121,13 +122,7 @@ def cut(text, limit: int) -> str:
 
 def timestamp(value) -> datetime | None:
     """A moment from an ISO 8601 text, in UTC when it names no zone; None for anything else."""
-    if not isinstance(value, str) or not value:
-        return None
-    try:
-        found = datetime.fromisoformat(value.replace("Z", "+00:00"))
-    except ValueError:
-        return None
-    return found if found.tzinfo else found.replace(tzinfo=UTC)
+    return instant(value, UTC) if isinstance(value, str) else None
 
 
 def count(value) -> int | None:

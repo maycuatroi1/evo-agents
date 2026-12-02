@@ -66,6 +66,7 @@ from evo_agents.hub.server.credentials.service.share_leases import grantee_claus
 from evo_agents.hub.server.orgs.repository import chart as org_store
 from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.security import Principal, holds
+from evo_agents.infra.times import instant
 
 # Accounts
 
@@ -94,11 +95,7 @@ def _gateway(row, seen: dict | None) -> GatewayAccount:
 
 def _until(when: str | None) -> datetime | None:
     """The moment a connection rests until (ISO 8601, UTC when it names no zone); None when there is none."""
-    try:
-        found = datetime.fromisoformat(when.replace("Z", "+00:00"))  # pyright: ignore[reportOptionalMemberAccess]
-    except (AttributeError, TypeError, ValueError):
-        return None
-    return found if found.tzinfo is not None else found.replace(tzinfo=UTC)
+    return instant(when, UTC) if isinstance(when, str) else None
 
 
 def _account(

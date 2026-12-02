@@ -26,6 +26,7 @@ import weakref
 from typing import TYPE_CHECKING
 
 from evo_agents.hub import bus
+from evo_agents.infra.retry import Exponential, RetryPolicy
 
 if TYPE_CHECKING:
     from sqlalchemy.engine import Connection
@@ -36,6 +37,7 @@ log = logging.getLogger(__name__)
 EXCHANGE = "hub.wake"  # direct exchange: routing key the channel, body the payload
 CONNECT_TIMEOUT = 5.0  # seconds for the broker to take the connection of the publisher or of a listener
 BACKOFF = (1.0, 60.0)  # seconds the publisher waits before connecting again after it failed
+RECONNECT = RetryPolicy(Exponential(*BACKOFF), tries=None)  # doubling from the first to the last of BACKOFF
 _KEPT = "hub_wake_kept"  # the connection's info: the wake-ups of its open transaction
 _DUE = "hub_wake_due"  # ...and those of a transaction that committed, to go out
 
@@ -150,7 +152,7 @@ class _Publisher:
     async def _run(self) -> None:
         import aio_pika
 
-        backoff = BACKOFF[0]
+        failures = 0
         while True:
             channel, payload = await self._queue.get()
             try:
@@ -160,18 +162,19 @@ class _Publisher:
                         EXCHANGE, aio_pika.ExchangeType.DIRECT, durable=True
                     )
                 await self._exchange.publish(aio_pika.Message(payload.encode()), routing_key=channel)
-                backoff = BACKOFF[0]
+                failures = 0
             except Exception as exc:  # the broker away: the waiting look again on their own
+                wait = RECONNECT.delay(failures)
+                failures += 1
                 dropped = 1 + self._queue.qsize()
                 while not self._queue.empty():
                     self._queue.get_nowait()
                 log.warning(
                     "cannot publish wake-ups; who waits looks again on their own",
-                    extra={"error": type(exc).__name__, "dropped": dropped, "retry_s": backoff},
+                    extra={"error": type(exc).__name__, "dropped": dropped, "retry_s": wait},
                 )
                 await self._drop_connection()
-                await asyncio.sleep(backoff)
-                backoff = min(backoff * 2, BACKOFF[1])
+                await asyncio.sleep(wait)
 
     async def _drop_connection(self) -> None:
         connection, self._connection = self._connection, None

@@ -13,22 +13,12 @@ from collections.abc import Iterator
 from pathlib import Path
 
 from evo_agents.hub.client import FILE_MODE, hub_dir
-from evo_agents.infra.files import write_atomic
-
-try:
-    import fcntl
-except ImportError:  # Windows: no lock, the writes stay atomic and the hooks of one session rarely meet
-    fcntl = None  # type: ignore[assignment]
+from evo_agents.infra.files import JsonFile, write_atomic
+from evo_agents.infra.lock import FileLock
 
 DIRECTORY = "local"  # under ~/.evo/hub
 VERSION = 1
 KEEP_DAYS = 7
-
-
-def cut(text, limit: int) -> str:
-    """``text`` as a string of at most ``limit`` characters."""
-    text = str(text)
-    return text if len(text) <= limit else text[: limit - 3] + "..."
 
 
 def directory() -> Path:
@@ -36,44 +26,23 @@ def directory() -> Path:
 
 
 def read_record(path: Path) -> dict | None:
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return None
+    data = JsonFile(path).read()
     return data if isinstance(data, dict) and data.get("version") == VERSION else None
 
 
 @contextlib.contextmanager
 def locked(path: Path, wait: float) -> Iterator[bool]:
     """True when this process holds the lock of ``path`` (waiting up to ``wait`` seconds for it); False when another
-    does, or when the file cannot be made. Without ``fcntl`` it is always True."""
-    if fcntl is None:
-        yield True
-        return
-    fd = None
+    does, or when the file cannot be made."""
+    lock = FileLock(path, mode=FILE_MODE)
     try:
-        path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-        fd = os.open(path, os.O_CREAT | os.O_RDWR, FILE_MODE)
+        fd = lock.open()
     except OSError:
         yield False
         return
-    got = False
-    try:
-        deadline = time.monotonic() + wait
-        while not got:
-            try:
-                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                got = True
-            except OSError:
-                if time.monotonic() >= deadline:
-                    break
-                time.sleep(0.02)
+    os.close(fd)
+    with lock.held(wait, 0.02) as got:
         yield got
-    finally:
-        if got:
-            with contextlib.suppress(OSError):
-                fcntl.flock(fd, fcntl.LOCK_UN)
-        os.close(fd)
 
 
 class Store:

@@ -40,7 +40,8 @@ import re
 import tempfile
 from pathlib import Path
 
-from evo_agents import filelock
+from evo_agents.infra import lock as file_lock
+from evo_agents.infra.files import JsonFile
 from evo_agents.kg.corpus import kg_home
 from evo_agents.kg.ids import utc_now
 from evo_agents.kg.project import resolve_project
@@ -85,11 +86,7 @@ def read_session(session_id, home: Path | None = None) -> dict | None:
     path = session_path(session_id, home)
     if path is None:
         return None
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return None
-    return data if isinstance(data, dict) else None
+    return JsonFile(path).read(accept=lambda data: isinstance(data, dict))
 
 
 def session_audience(session_id, home: Path | None = None) -> list[str]:
@@ -197,7 +194,7 @@ def _locked(path: Path):
     """Serialise read-join-write across hooks of parallel tool calls, so no join is lost."""
     fd = os.open(path, os.O_WRONLY | os.O_CREAT, 0o600)
     try:
-        filelock.lock(fd)
+        file_lock.lock(fd)
         yield
     finally:
         os.close(fd)  # closing releases the lock

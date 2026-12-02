@@ -49,6 +49,8 @@ from importlib import metadata
 from pathlib import Path
 
 from evo_agents.hub.curator import core as curator
+from evo_agents.infra.process import ProcessGroup
+from evo_agents.infra.text import one_line
 from evo_agents.worker.adapter import (  # noqa: F401 (AgentFinished: the adapters raise it from here)
     Adapter,
     AgentEvent,
@@ -223,12 +225,9 @@ def read_pid(pid_file: Path | None) -> int | None:
 
 def kill_group(pid: int | None, sig: int = KILL) -> None:
     """Signal the process group ``pid`` leads, unless it is the daemon's own."""
-    if pid is None or pid <= 1:
+    if pid is None or pid <= 1 or pid == os.getpgrp():
         return
-    with contextlib.suppress(OSError):
-        if pid == os.getpgrp():
-            return
-        os.killpg(pid, sig)
+    ProcessGroup(pid).signal(sig)
 
 
 def descendants(root: int | None) -> list[tuple[int, int]]:
@@ -407,9 +406,9 @@ def with_peak(usage: dict | None, peak: int | None, first: Mapping | None = None
     return {**(usage or {}), PEAK_CONTEXT: peak, **firsts, **known}
 
 
-def cut(text: str, limit: int = MAX_ERROR_CHARS) -> str:
-    text = " ".join(str(text).split())
-    return text if len(text) <= limit else text[: limit - 3] + "..."
+def error_line(text: object, limit: int = MAX_ERROR_CHARS) -> str:
+    """An error as a run reports it: on one line, at most ``limit`` characters."""
+    return one_line(text, limit)
 
 
 # The adapter
@@ -572,7 +571,7 @@ class QueueAdapter(Adapter):
             raise
         except Exception as exc:
             log.warning("the agent's driver failed", extra={"runtime": self.runtime}, exc_info=True)
-            error = cut(f"{self.runtime} failed: {type(exc).__name__}: {exc}")
+            error = error_line(f"{self.runtime} failed: {type(exc).__name__}: {exc}")
             self.outcome = Outcome(False, error, self.outcome.usage, self.outcome.summary)
         finally:
             self.finished = True

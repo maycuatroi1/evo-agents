@@ -50,7 +50,6 @@ import secrets
 import shutil
 import stat
 import tempfile
-import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -59,7 +58,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 
-from evo_agents import __version__, filelock
+from evo_agents import __version__
 from evo_agents.harness import MANIFEST
 from evo_agents.hub.access import ProjectRules, Refused
 from evo_agents.hub.api import paths
@@ -79,6 +78,7 @@ from evo_agents.hub.skills import (
     write_tree,
 )
 from evo_agents.infra.files import write_atomic
+from evo_agents.infra.lock import FileLock
 
 RUNTIMES = ("claude", "agents", "codex", "cursor", "gemini")
 PROJECT_RUNTIMES = ("claude", "agents")  # the runtimes reading skills from a repo
@@ -467,20 +467,13 @@ def _owns_cluster(cluster: Mapping, project: Mapping, hub_url: str) -> bool:
 @contextlib.contextmanager
 def sync_lock(directory: Path, timeout: float = LOCK_TIMEOUT):
     """Hold the skills sync lock of this machine; HubError after ``timeout`` seconds of waiting."""
-    directory.mkdir(mode=DIR_MODE, parents=True, exist_ok=True)
-    fd = os.open(directory / LOCK_FILE, os.O_RDWR | os.O_CREAT, 0o600)
-    try:
-        deadline = time.monotonic() + timeout
-        while not filelock.try_lock(fd):
-            if time.monotonic() >= deadline:
-                raise HubError(
-                    f"another `evo-agents hub skills sync` on this machine held {directory / LOCK_FILE} for "
-                    f"{timeout:g}s; try again when it is done"
-                ) from None
-            time.sleep(0.2)
+    with FileLock(directory / LOCK_FILE, dir_mode=DIR_MODE).held(timeout, 0.2) as got:
+        if not got:
+            raise HubError(
+                f"another `evo-agents hub skills sync` on this machine held {directory / LOCK_FILE} for "
+                f"{timeout:g}s; try again when it is done"
+            ) from None
         yield
-    finally:
-        os.close(fd)
 
 
 def _now() -> datetime:

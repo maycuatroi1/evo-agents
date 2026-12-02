@@ -29,14 +29,15 @@ import json
 import os
 import secrets
 import shutil
-import signal
 import subprocess
 import sys
 import time
 from datetime import UTC, datetime
 from pathlib import Path
 
-from evo_agents.infra.files import write_atomic
+from evo_agents.infra import lock as file_lock
+from evo_agents.infra.files import JsonFile, write_atomic
+from evo_agents.infra.process import ProcessGroup
 from evo_agents.worker import gitops
 
 JOBS_DIR = "verify"  # under the run's directory
@@ -92,11 +93,7 @@ async def tree_of(path: Path, scratch: Path) -> str:
 
 
 def read(path: Path) -> dict | None:
-    with contextlib.suppress(OSError, ValueError):
-        record = json.loads(path.read_text(encoding="utf-8"))
-        if isinstance(record, dict):
-            return record
-    return None
+    return JsonFile(path).read(accept=lambda record: isinstance(record, dict))
 
 
 def write(path: Path, record: dict) -> None:
@@ -115,15 +112,13 @@ def records(directory: Path) -> list[tuple[Path, dict]]:
 
 @contextlib.contextmanager
 def lock(directory: Path):
-    import fcntl  # POSIX: the worker runs there alone, while the CLI that imports this module runs on Windows too
-
     directory.mkdir(mode=DIR_MODE, parents=True, exist_ok=True)
     with open(directory / "lock", "a") as handle:
-        fcntl.flock(handle, fcntl.LOCK_EX)
+        file_lock.lock(handle.fileno())
         try:
             yield
         finally:
-            fcntl.flock(handle, fcntl.LOCK_UN)
+            file_lock.unlock(handle.fileno())
 
 
 def alive(record: dict) -> bool:
@@ -204,16 +199,18 @@ def stop(path: Path, record: dict, *, why: str) -> None:
     """Stop a running job's process group (SIGTERM, then SIGKILL after STOP_GRACE) and mark it stopped."""
     pgid = record.get("pgid")
     if isinstance(pgid, int) and pgid > 1 and alive(record):
-        with contextlib.suppress(OSError):
-            os.killpg(pgid, signal.SIGTERM)
-        deadline = time.monotonic() + STOP_GRACE
-        while time.monotonic() < deadline and alive(record):
-            time.sleep(0.1)
-        with contextlib.suppress(OSError):
-            os.killpg(pgid, signal.SIGKILL)
+        ProcessGroup(pgid).stop(STOP_GRACE, lambda seconds: _ended(record, seconds))
     current = read(path) or record
     if current.get("id") == record.get("id") and current.get("state") == RUNNING:
         write(path, {**current, "state": STOPPED, "error": why, "finished_at": now()})
+
+
+def _ended(record: dict, seconds: float) -> bool:
+    """Whether the job of ``record`` ended within ``seconds``, looking every tenth of a second."""
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline and alive(record):
+        time.sleep(0.1)
+    return not alive(record)
 
 
 def stop_all(directory: Path, why: str = "the run ended") -> int:

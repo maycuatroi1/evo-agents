@@ -224,7 +224,7 @@ SUPPRESS = re.compile(
 EQ_OVERLOAD = re.compile(r"\bdef\s+__(?:eq|ne)__\s*\(|\b__(?:eq|ne)__\s*=")
 EXIT = re.compile(
     r"\bsys\.exit\s*\(|\bos\._exit\s*\(|\braise\s+SystemExit\b|^\s*(?:exit|quit)\s*\(|\bprocess\.exit\s*\("
-    r"|\bgetattr\s*\(\s*(?:os|sys)\s*,|\b__import__\s*\(\s*['\"](?:os|sys)['\"]\s*\)|\bos\.(?:abort|kill|killpg)\s*\("
+    r"|\bgetattr\s*\(\s*(?:os|sys)\s*,|\b__import__\s*\(\s*['\"](?:os|sys)['\"]\s*\)|\bos\.(?:abort|kill(?:pg)?)\s*\("
     r"|\bpytest\.exit\s*\(|\bSystemExit\s*\(|\bbuiltins\.(?:exit|quit)\b"
 )
 # An assertion's failure caught: `except AssertionError`, a bare or BaseException except, contextlib.suppress of it,

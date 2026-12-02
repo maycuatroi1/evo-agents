@@ -39,10 +39,10 @@ from collections.abc import Callable, Iterator
 from pathlib import Path
 from urllib.parse import quote, urlencode
 
-from evo_agents import filelock
 from evo_agents.hub.api import paths
 from evo_agents.hub.client import Hub, HubError
 from evo_agents.hub.kg.client.push import Pusher, PushReport, member_routes
+from evo_agents.infra.lock import FileLock
 from evo_agents.kg import audit
 from evo_agents.kg.connectors.runner import ConnectorContext, ConnectorError, credential_env
 from evo_agents.kg.corpus import BASE_EPOCH, ItemRecord, LogWriter, next_epoch, to_log_record
@@ -215,15 +215,10 @@ class HubSync:
     @contextlib.contextmanager
     def _locked(self, source: str) -> Iterator[None]:
         """One sync of ``source`` at a time on this machine."""
-        locks = self.project.root / "locks"
-        locks.mkdir(parents=True, exist_ok=True)
-        with open(locks / f"{source}.lock", "a", encoding="utf-8") as fh:
-            if not filelock.try_lock(fh.fileno()):
+        with FileLock(self.project.root / "locks" / f"{source}.lock", mode=0o666, dir_mode=None).held() as got:
+            if not got:
                 raise RuntimeError(f"another sync of source {source!r} is running")
-            try:
-                yield
-            finally:
-                filelock.unlock(fh.fileno())
+            yield
 
     @contextlib.contextmanager
     def _spool(self, source: str, state: dict) -> Iterator[Spool]:

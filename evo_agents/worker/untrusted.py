@@ -30,6 +30,8 @@ import subprocess
 from collections.abc import Iterable, Mapping
 from pathlib import Path
 
+from evo_agents.infra.process import ProcessGroup
+
 SHELL = "/bin/sh"
 MARKER_VARIABLE = "EVO_UNTRUSTED_MARK"  # a random value per command: each process of it inherits it
 SECRET_NAME = re.compile(
@@ -142,8 +144,7 @@ def leftovers(session: int, marker: str) -> set[int]:
 
 def _kill_leftovers(session: int, marker: str) -> int:
     killed = 0
-    with contextlib.suppress(ProcessLookupError, PermissionError):
-        os.killpg(session, signal.SIGKILL)
+    ProcessGroup(session).signal(signal.SIGKILL)
     for _ in range(SWEEP_ROUNDS):
         found = leftovers(session, marker)
         if not found:

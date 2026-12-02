@@ -48,13 +48,11 @@ import contextlib
 import hashlib
 import json
 import os
-import time
 from collections import Counter
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from evo_agents import filelock
 from evo_agents.hub.api import paths
 from evo_agents.hub.api.memories import Memories
 from evo_agents.hub.client import Hub, HubError, hub_dir
@@ -80,6 +78,7 @@ from evo_agents.hub.memory.files import (
 from evo_agents.hub.memory.places import SLUG, Place, Places, claude_projects, slug
 from evo_agents.hub.registry import default_registry, read_registry
 from evo_agents.infra.files import write_atomic
+from evo_agents.infra.lock import FileLock
 from evo_agents.kg.project import read_bindings
 
 SCOPES = ("project", "personal")
@@ -174,20 +173,13 @@ class State:
 @contextlib.contextmanager
 def sync_lock(directory: Path, timeout: float = LOCK_TIMEOUT):
     """Hold the memory sync lock of this machine; HubError after ``timeout`` seconds of waiting."""
-    directory.mkdir(mode=DIR_MODE, parents=True, exist_ok=True)
-    fd = os.open(directory / LOCK_FILE, os.O_RDWR | os.O_CREAT, FILE_MODE)
-    try:
-        deadline = time.monotonic() + timeout
-        while not filelock.try_lock(fd):
-            if time.monotonic() >= deadline:
-                raise HubError(
-                    f"another `evo-agents hub memory` run on this machine held {directory / LOCK_FILE} for "
-                    f"{timeout:g}s; try again when it is done"
-                ) from None
-            time.sleep(0.2)
+    with FileLock(directory / LOCK_FILE, mode=FILE_MODE, dir_mode=DIR_MODE).held(timeout, 0.2) as got:
+        if not got:
+            raise HubError(
+                f"another `evo-agents hub memory` run on this machine held {directory / LOCK_FILE} for "
+                f"{timeout:g}s; try again when it is done"
+            ) from None
         yield
-    finally:
-        os.close(fd)  # releases the lock
 
 
 # Sync

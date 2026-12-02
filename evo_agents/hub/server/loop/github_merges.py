@@ -59,6 +59,7 @@ from evo_agents.hub.server.merge.service import pulls
 from evo_agents.hub.server.repo_origins import repo_origins
 from evo_agents.hub.server.security import holds
 from evo_agents.hub.tables import core as tables
+from evo_agents.infra.times import instant
 
 log = logging.getLogger(__name__)
 
@@ -108,10 +109,7 @@ class Merged:
 
 
 def _when(text) -> datetime | None:
-    try:
-        return datetime.fromisoformat(str(text).replace("Z", "+00:00")) if text else None
-    except ValueError:
-        return None
+    return instant(str(text)) if text else None
 
 
 def _released(body) -> set[str]:

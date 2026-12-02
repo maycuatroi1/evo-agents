@@ -62,6 +62,7 @@ from evo_agents.hub.browser import login as browser_login
 from evo_agents.hub.credentials.core import HUB_TOKEN_ENV, HUB_URL_ENV
 from evo_agents.hub.curator import core as curator
 from evo_agents.hub.runs import core as runs
+from evo_agents.infra.text import shorten
 from evo_agents.plugins.runtimes import AcpRuntime, is_plugin_runtime
 from evo_agents.worker import environments, model_router, oom, orphans, packs, stacks, venvs
 from evo_agents.worker.adapter import AgentEvent, Outcome, ProfileRefused, RunContext, runtime_can
@@ -73,7 +74,7 @@ from evo_agents.worker.guards import policy as guard
 from evo_agents.worker.guards import waits as wait_guard
 from evo_agents.worker.interactive import core as interactive
 from evo_agents.worker.runner import authorship
-from evo_agents.worker.runner.common import RunFailed, cut, log
+from evo_agents.worker.runner.common import RunFailed, log
 from evo_agents.worker.runner.limits import Limits
 from evo_agents.worker.runner.terminal import Terminal
 from evo_agents.worker.runner.transitions import running_from, why_stopped
@@ -656,7 +657,7 @@ class Agent:
                 log.warning("agent did not start", extra={"run_id": run.id, "attempt": attempt}, exc_info=True)
                 if attempt == START_TRIES or run.daemon.hard_stop.is_set():
                     raise RunFailed(f"{run.runtime} did not start: {said}", cause="runtime") from None
-                run.note(f"{run.runtime} did not start ({cut(said, 300)}); it starts again in {START_PAUSE:.0f} s.")
+                run.note(f"{run.runtime} did not start ({shorten(said, 300)}); it starts again in {START_PAUSE:.0f} s.")
                 await asyncio.sleep(START_PAUSE)
         raise AssertionError("unreachable")
 

@@ -34,11 +34,11 @@ Standard library only.
 from __future__ import annotations
 
 import fnmatch
-import json
 import os
 import re
 from pathlib import Path, PurePosixPath
 
+from evo_agents.infra.files import JsonFile
 from evo_agents.worker.guards.command_classes import SHELLS, shell_script, steps
 
 MAX_DEPTH = 6  # scripts, shells and runners read inside one another
@@ -260,7 +260,7 @@ def _package(here: Path | None) -> tuple[Path, dict] | None:
         path = directory / "package.json"
         try:
             if path.is_file() and path.stat().st_size <= MAX_PACKAGE_BYTES:
-                data = json.loads(path.read_text(encoding="utf-8"))
+                data = JsonFile(path).read()
                 return (directory, data) if isinstance(data, dict) else None
         except (OSError, ValueError):
             return None

@@ -19,6 +19,7 @@ from pathlib import Path
 
 import yaml
 
+from evo_agents.infra.files import JsonFile
 from evo_agents.plugins.connectors import CONNECTOR_GROUP as CONNECTOR_GROUP
 from evo_agents.plugins.connectors import REGISTRY as CONNECTORS
 from evo_agents.plugins.manifest import CHANNEL_KIND
@@ -166,9 +167,8 @@ def registered_harnesses() -> list[dict]:
         path = raw.expanduser()
         if not path.is_file():
             continue
-        try:
-            data = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
+        data = JsonFile(path).read()
+        if data is None:
             continue
         for entry in data.get("clusters", []):
             root = entry.get("root")
