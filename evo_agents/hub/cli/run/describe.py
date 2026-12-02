@@ -146,6 +146,10 @@ def _moves(run: dict) -> list[tuple[str, str]]:
     asked = [f"{name} at {when(value)} UTC" for name, value in asks if value]
     if asked:
         lines.append(("asked", ", ".join(asked)))
+    if run.get("cancel_reason") or run.get("cancelled_by"):
+        lines.append(
+            ("cancelled", f"by {run.get('cancelled_by') or 'unknown'}: {run.get('cancel_reason') or 'no reason'}")
+        )
     if run["parent_run_id"]:
         lines.append(("retries", f"run #{run['parent_run_id']}"))
     if run.get("steady_wait") and run["state"] == "queued":

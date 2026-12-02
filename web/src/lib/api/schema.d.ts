@@ -18429,6 +18429,23 @@ export interface components {
              */
             trust_publisher: boolean;
         };
+        /**
+         * CancelRequest
+         * @description What POST /v1/projects/{p}/runs/{id}/cancel may carry; both fields are optional so an older worker or command
+         *     line, which sends no body, still cancels.
+         */
+        CancelRequest: {
+            /**
+             * Reason
+             * @description why the run is cancelled, kept as the run's cancel_reason
+             */
+            reason?: string | null;
+            /**
+             * Superseded By
+             * @description the id of the run that takes this one's place, when that is why it is cancelled
+             */
+            superseded_by?: number | null;
+        };
         /** CandidateIn */
         CandidateIn: {
             /** Parents */
@@ -43495,6 +43512,16 @@ export interface components {
             /** Cancel Requested At */
             cancel_requested_at: string | null;
             /**
+             * Cancel Reason
+             * @description why the run was cancelled or its cancel asked for: the reason of the owner's request, or the hub's own (no_worker, parked_too_long, timeout, or a sentence); null for a run not cancelled, or one cancelled before 0280
+             */
+            cancel_reason?: string | null;
+            /**
+             * Cancelled By
+             * @description who cancelled it: the login of the member, or reaper or hub for the hub's own; null as above
+             */
+            cancelled_by?: string | null;
+            /**
              * Takeover Requested At
              * @description the owner asked to drive the agent in a terminal
              */
@@ -65892,7 +65919,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CancelRequest"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

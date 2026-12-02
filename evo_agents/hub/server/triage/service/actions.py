@@ -228,7 +228,7 @@ async def cancel(engine: AsyncEngine, user: Principal, run_id: int, body: Triage
             raise Conflict(f"run {failed.id} failed, which is final: only a stale run's thread stops a run")
         if failed.state not in runs.HELD_STATES:
             raise Conflict(f"run {failed.id} is {failed.state} now: its worker holds it no more")
-        if not await store.ask_cancel(conn, failed.id):
+        if not await store.ask_cancel(conn, failed.id, reason="stale run stopped by its triage thread", by=user.login):
             raise Conflict(f"the worker of run {failed.id} was asked to stop it already")
         text = (
             f"Decision: asked the worker of run #{failed.id} to stop it (cause {STALE_CAUSE}): {body.reason} "

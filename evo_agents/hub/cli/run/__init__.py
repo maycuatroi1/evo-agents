@@ -506,11 +506,18 @@ def control(ctx: HubContext, action: str, body: dict | None = None) -> dict:
 class RunCancel(HubCommand):
     name = "cancel"
     help = "cancel a run: a queued run or one in review at once, a held one once its worker hears of it (owner only)"
-    arguments = RUN_ARGS
+    arguments = (
+        *RUN_ARGS,
+        Arg("--reason", required=True, help="why the run is cancelled; the run keeps it (at most 1000 characters)"),
+        Arg("--superseded-by", type=int, metavar="RUN", help="the id of the run that takes this one's place"),
+    )
     output = RUN_OUTPUT
 
     def run(self, ctx: HubContext) -> Result:
-        run = control(ctx, self.name)
+        body = {"reason": ctx.args.reason}
+        if ctx.args.superseded_by is not None:
+            body["superseded_by"] = ctx.args.superseded_by
+        run = control(ctx, self.name, body)
         if run["state"] == "cancelled":
             return Result(run, Text(f"Cancelled run #{run['id']}, {step_text(run)}."))
         said = (

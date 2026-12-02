@@ -19,7 +19,7 @@ from evo_agents.hub.server.plugins.repository.configs import run_layer_of
 from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.run_retry import next_attempt
 from evo_agents.hub.server.run_state import move_run, notify_queued
-from evo_agents.hub.server.runs.models import AccessChange, Rerun, Run
+from evo_agents.hub.server.runs.models import AccessChange, CancelRequest, Rerun, Run
 from evo_agents.hub.server.runs.service import admin_acts, browsers
 from evo_agents.hub.server.runs.service.accounts import rerun_picks
 from evo_agents.hub.server.runs.service.audits import audit_run, run_target
@@ -146,8 +146,10 @@ async def web_only_steering(
         )
 
 
-async def cancel_run(engine, user: Principal, project: str, run_id: int) -> Run:
-    """Cancel a queued run or one in review at once; ask the worker holding a held run to stop it."""
+async def cancel_run(engine, user: Principal, project: str, run_id: int, body: CancelRequest | None = None) -> Run:
+    """Cancel a queued run or one in review at once; ask the worker holding a held run to stop it.
+    The run keeps the reason of ``body`` (or the one the run that supersedes it makes) and the login as who cancelled it."""
+    why = cancel_reason(body)
     async with engine.begin() as conn:
         access, row, behalf = await controlled_run(conn, user, project, run_id, "cancel")
         state, plan_id, key, cancel_requested_at = row[2], row[3], row[4], row[5]
@@ -157,11 +159,24 @@ async def cancel_run(engine, user: Principal, project: str, run_id: int) -> Run:
             if cancel_requested_at is not None:  # asked already: nothing changes, nothing is audited
                 return await run_view(conn, run_id)
             r = tables.runs
-            await conn.execute(update(r).values(cancel_requested_at=func.now()).where(r.c.id == run_id))
+            await conn.execute(
+                update(r)
+                .values(cancel_requested_at=func.now(), cancel_reason=why, cancelled_by=user.login)
+                .where(r.c.id == run_id)
+            )
             did = "asked its worker to stop it"
         else:
             reason = admin_acts.acted(user, behalf, "cancelled it")
-            await move_run(conn, run_id, state, "cancelled", "owner", reason=reason, token_id=user.token_id)
+            await move_run(
+                conn,
+                run_id,
+                state,
+                "cancelled",
+                "owner",
+                reason=reason,
+                token_id=user.token_id,
+                columns={"cancel_reason": why or reason, "cancelled_by": user.login},
+            )
             did = "cancelled it"
         await audit_run(conn, user, access, audit.RUN_CANCEL, run_target(project, plan_id, key, run_id) + _for(behalf))
         if behalf is not None:
@@ -169,6 +184,16 @@ async def cancel_run(engine, user: Principal, project: str, run_id: int) -> Run:
         view = await run_view(conn, run_id)
     log.info("run cancelled", extra={"run_id": run_id, "state": view.state, "login": user.login})
     return view
+
+
+def cancel_reason(body: CancelRequest | None) -> str | None:
+    """The reason a cancel gives: its ``reason``, with the run that supersedes it, or None when it gives neither."""
+    if body is None:
+        return None
+    if body.superseded_by is None:
+        return body.reason
+    by = f"superseded by run #{body.superseded_by}"
+    return f"{body.reason} ({by})" if body.reason else by
 
 
 async def ask_once(conn: AsyncConnection, run_id: int, asked_at) -> bool:

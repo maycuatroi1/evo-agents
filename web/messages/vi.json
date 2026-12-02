@@ -7006,6 +7006,7 @@
       },
       "notes": {
         "cancelAsked": "Bạn đã yêu cầu huỷ run này lúc {time}. Worker dừng agent ở heartbeat kế tiếp, trong khoảng 15 giây.",
+        "cancelledBy": "Đã huỷ bởi {by}: {reason}",
         "takeoverAsked": "Bạn đã yêu cầu tiếp quản lúc {time}. {worker} dừng agent ở cuối lượt, rồi run chuyển sang Tương tác.",
         "handbackAsked": "Bạn đã yêu cầu trả lại cho agent lúc {time}. Worker để agent chạy headless tiếp trong cùng session.",
         "interactive": "Bạn đang giữ run này. Trên {worker}, attach bằng <code>{command}</code>, xong thì bấm Trả lại cho agent.",

@@ -49,6 +49,8 @@ RUN_KEYS = (
     "diff_sha256",
     "last_seq",
     "cancel_requested_at",
+    "cancel_reason",
+    "cancelled_by",
     "takeover_requested_at",
     "handback_requested_at",
     "queued_at",

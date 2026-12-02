@@ -131,6 +131,8 @@ def run_select():
             r.c.diff_sha256,
             r.c.event_seq.label("last_seq"),
             r.c.cancel_requested_at,
+            r.c.cancel_reason,
+            r.c.cancelled_by,
             r.c.takeover_requested_at,
             r.c.handback_requested_at,
             r.c.queued_at,
