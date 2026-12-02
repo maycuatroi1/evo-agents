@@ -10,7 +10,7 @@ import type { HubCall } from "../dlp";
 import { loadPreset } from "../presets/loader";
 import { reviewOf } from "../review/store";
 import { skillsByRole } from "../skills/model";
-import { crewOf, type CrewMember } from "./profiles";
+import { crewOf, curatorOf, type CrewMember, type HubAgent } from "./profiles";
 import type { CrewPreset } from "./roles";
 import { HUB_CONNECTOR } from "../budgets/model";
 import { pgBudgetGate, recordHubRun } from "../budgets/store";
@@ -44,6 +44,15 @@ export async function crewOfSpace(
   const preset = await crewPreset(space.presetId);
   const assigned = await db.select({ name: skills.name, status: skills.status, liveVersionId: skills.liveVersionId, agents: skills.agents }).from(skills).where(eq(skills.spaceId, spaceId));
   return { crew: crewOf(space, preset ?? undefined, skillsByRole(assigned)), capUsd: preset?.runCapUsd ?? null, space };
+}
+
+/** The profiles `pnpm crew:sync` writes for a space: its six crew members and the Curator, from the space's preset and
+ * the skills assigned to it. */
+export async function hubProfilesOfSpace(db: Db, spaceId: string): Promise<HubAgent[]> {
+  const { crew, space } = await crewOfSpace(db, spaceId);
+  const [row] = await db.select({ presetId: spaces.presetId }).from(spaces).where(eq(spaces.id, spaceId));
+  const preset = await crewPreset(row?.presetId ?? null);
+  return [...crew, curatorOf(space, preset ?? undefined)];
 }
 
 /** The brief the prompts carry: the first steps of the C.R.E.A.T.E flow, as text. */
