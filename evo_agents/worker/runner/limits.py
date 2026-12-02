@@ -20,6 +20,14 @@ FAILOVER_PROMPT; else, or with no lease to move, an older hub, or one that did n
 ``rate_limit`` and the earliest time an account is ready again. Each note names an account by its secret's id, never its
 name or value. A run moves at most MAX_FAILOVERS times here, whatever the hub answers.
 
+When no other account is ready, the hub has a run of a kind that waits (plan, chat: ``run_kinds.Kind.waits``) wait
+for one, on a daemon whose heartbeat says ``limit_waits``: it answers ``wait`` instead of ``stop``, with the wait
+decision it opened, which wakes when an account is ready (``ready_at``). The run notes it in its file of decisions, as a wait the
+agent asked would be, and the agent's turn ends completed: the run waits on the decision, the hub parks it, and when
+the wait wakes the run resumes in the same session with the account ready then and a message saying why it stopped.
+A codex or opencode agent's limit comes from the error its turn ended with (``runtimes.usage_limits``), on the lease
+of the variable its adapter names (``Adapter.limit_vars``).
+
 A turn that ended because the account failed to authenticate (``claude_code.auth_failure_of``: the API refused its
 token, a 401; ``Outcome.auth``) is reported the same way with status ``unauthorized`` (AUTH_STATUS): the hub cools the
 account down and moves the run, and a new agent goes on with AUTH_FAILOVER_PROMPT; else the run fails with cause
@@ -36,6 +44,7 @@ from typing import TYPE_CHECKING
 from evo_agents.hub.accounts import MAX_FAILOVERS
 from evo_agents.hub.runs import core as runs
 from evo_agents.worker.adapter import AgentEvent, Outcome
+from evo_agents.worker.runner import traits as run_kinds
 from evo_agents.worker.runner.common import log
 from evo_agents.worker.runtimes.claude_code import OAUTH_TOKEN, unix_time
 
@@ -115,10 +124,18 @@ class Limits:
         self.reports: asyncio.Task | None = None  # the last usage report sent, which the next one waits for
         self.prompt = FAILOVER_PROMPT  # what the agent after the last move is told
 
+    def limit_vars(self) -> tuple[str, ...]:
+        """The variables of the model account whose limit the run's runtime reports (``Adapter.limit_vars``):
+        CLAUDE_CODE_OAUTH_TOKEN before its agent started, or for a runtime that names none."""
+        adapter = getattr(getattr(self.run, "agent", None), "adapter", None)
+        return getattr(adapter, "limit_vars", None) or (OAUTH_TOKEN,)
+
     def lease_id(self) -> int | None:
-        """The id of the run's lease of CLAUDE_CODE_OAUTH_TOKEN, the account the hub may move; None for none."""
+        """The id of the run's lease of the model account its runtime reports the limit of (``limit_vars``), the
+        account the hub may move; None for none."""
+        names = self.limit_vars()
         for lease in self.run.credentials.leases:
-            if lease.is_env and lease.provider == "secret" and lease.env_var == OAUTH_TOKEN:
+            if lease.is_env and lease.provider == "secret" and lease.env_var in names:
                 return lease.id
         return None
 
@@ -194,8 +211,30 @@ class Limits:
                 f"(failover {answer.get('failovers')}) in the same session."
             )
             return None
+        if answer.get("action") == "wait" and cause == "rate_limit":
+            waits = self._wait(outcome, answer, said)
+            if waits is not None:
+                return waits
         reason = answer.get("reason") or "the hub moved the run to no other account"
         return fail(f"{said}; {reason}", ready_at=answer.get("ready_at") or report.get("resets_at"))
+
+    def _wait(self, outcome: Outcome, answer: dict, said: str) -> Outcome | None:
+        """The hub's wait for an account (``runs.LIMIT_WAITS``): note its decision in the run's file of decisions, as
+        `evo-agents worker wait` does, and end the agent's turn completed, so the run waits on it, parks, and resumes
+        in the same session once an account is ready; None for a run whose agent does not wait, or an answer without
+        the decision's id."""
+        from evo_agents.worker.runner.decisions import note_decision  # it imports the hub client: imported when used
+
+        decision_id = answer.get("decision_id")
+        if not run_kinds.of(self.run.spec.get("kind")).waits or not isinstance(decision_id, int):
+            return None
+        note_decision(self.run.daemon.home, self.run.id, decision_id)
+        self.run.note(
+            f"{said[0].upper()}{said[1:]}; {answer.get('reason') or 'no other account is ready'}: the run waits "
+            f"until {answer.get('ready_at') or 'an account is ready'} (decision #{decision_id}), holding no worker "
+            "once it parks, and goes on in the same session."
+        )
+        return Outcome(True, None, outcome.usage, outcome.summary)
 
     def _failed(self, outcome: Outcome, why: str, *, cause: str, ready_at: str | None) -> Outcome:
         error = f"{why}; an account is ready again at {ready_at}" if ready_at else why

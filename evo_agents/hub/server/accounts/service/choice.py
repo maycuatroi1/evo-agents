@@ -10,7 +10,9 @@ variable:
    it in answer to its credential request, which comes before any other for its variable;
 1. the account the run took already (run_accounts), the one its owner picked when dispatching it among them, or the
    one the run it resumes took, while it is still one of those secrets: a run keeps its account on every ask for its
-   leases, whatever happened to the account since; else the secret of a lease the run holds for that variable. A
+   leases, whatever happened to the account since, except one it keeps from the run it resumes, not picked by hand,
+   that cools now (``left_cooling``: the run waited for an account, and takes the one ready); else the secret of a
+   lease the run holds for that variable. A
    shared account picked by hand is one of them only while its share lends it: meanwhile the next tiers choose;
 2. else among the accounts bound to this worker (for a run of the Curator: the accounts its charter lists), then
    among the others bound to the project, by the strategy of the owner's policy for the project
@@ -215,6 +217,8 @@ async def choose_accounts(
     ids = [secret.id for group in by_var.values() for secret in group]
     states = await _lock_accounts(conn, ids) if ids else {}
     kept = await repository.kept(conn, run.id)
+    for env_var in await repository.left_cooling(conn, run.id) if kept else ():
+        kept.pop(env_var, None)  # it waited for an account: the one ready now, not the one it left cooling
     member = await repository.account_policy(conn, run.owner_id, run.project_id)
     chosen: list[Secret] = []
     for env_var in sorted(set(by_var) | set(ended)):
@@ -293,7 +297,8 @@ async def fail_over(
                 return Failover(secret, failovers + 1, until)
         why = f"no other account for {env_var} is ready"
     cooling = [states[s.id].cooling_until for s in others if not states[s.id].paused and states[s.id].cooling_until]
-    return Failover(None, failovers, until, why, min([until, *cooling]))  # pyright: ignore[reportArgumentType]
+    ready_at = min([until, *cooling])  # pyright: ignore[reportArgumentType]
+    return Failover(None, failovers, until, why, ready_at, may_move=why.startswith("no other account"))
 
 
 # An OAuth account whose refresh token is dead

@@ -23,7 +23,8 @@ machine (0278) is the key of its machine its daemon last sent, which groups the 
 daemon that sends none, grouped by hostname (``evo_agents.hub.machines``). machine_samples holds one row a machine a
 minute and owner of what their heartbeats said (``evo_agents.hub.machine_samples``). machine_stops (0279) holds one row
 a machine and owner while the machine takes no run, the stop its owner got the notice machine_stopped of
-(``evo_agents.hub.server.workers.service.machine_notices``).
+(``evo_agents.hub.server.workers.service.machine_notices``). remote_outages (0281) holds one row an outage of a Git
+remote, by its host and kind (``REMOTE_OUTAGE_KINDS``), open while ended_at is NULL, one open outage a host at most.
 worker_projects lists the projects a worker takes runs of; worker_pairings holds the pairing codes a member creates
 for a machine to join with.
 """
@@ -33,6 +34,7 @@ from __future__ import annotations
 from sqlalchemy import (
     BigInteger,
     Boolean,
+    CheckConstraint,
     Column,
     DateTime,
     Float,
@@ -45,12 +47,15 @@ from sqlalchemy import (
     Table,
     Text,
     UniqueConstraint,
+    column,
     false,
     func,
 )
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 
 from evo_agents.hub.tables.columns import id_column, stamp, when
+
+REMOTE_OUTAGE_KINDS = ("tls", "dns", "route", "timeout", "refused", "other")  # what failed in an outage of a remote
 
 
 def workers_table(metadata: MetaData) -> Table:
@@ -210,3 +215,26 @@ def machine_stops_table(metadata: MetaData) -> Table:
         ForeignKeyConstraint(["owner_id"], ["users.id"], ondelete="CASCADE", name="machine_stops_owner_id_fkey"),
         PrimaryKeyConstraint("machine", "owner_id", name="machine_stops_pkey"),
     )
+
+
+def remote_outages_table(metadata: MetaData) -> Table:
+    """remote_outages (0281), added to ``metadata`` with its indexes: one row an outage of a Git remote, open while
+    ended_at is NULL, and one open outage a host at most (``remote_outages_open_key``)."""
+    outages = Table(
+        "remote_outages",
+        metadata,
+        id_column(),
+        Column("host", Text, nullable=False),  # the host of the remote, such as git.northwind.test
+        Column("kind", Text, nullable=False),  # one of REMOTE_OUTAGE_KINDS
+        Column("error", Text, nullable=False),  # the line of the failure, its secrets masked, at most 500 characters
+        stamp("since"),
+        when("last_probe_at"),
+        Column("probe_error", Text),  # what the last probe said, NULL before one or after one that passed
+        when("notified_at"),
+        when("ended_at"),
+        PrimaryKeyConstraint("id", name="remote_outages_pkey"),
+        CheckConstraint(column("kind").in_(REMOTE_OUTAGE_KINDS), name="remote_outages_kind_check"),
+    )
+    Index("remote_outages_open_key", outages.c.host, unique=True, postgresql_where=outages.c.ended_at.is_(None))
+    Index("remote_outages_ended_at_idx", outages.c.ended_at)
+    return outages

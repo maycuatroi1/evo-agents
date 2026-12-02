@@ -1,9 +1,10 @@
 # The structure of the code
 
 Two checks keep the structure of `evo_agents`: import-linter checks the boundaries between its packages, and the
-tests marked `structure` in `tests/test_structure.py` check size and complexity budgets. basedpyright checks its types
-against a baseline (section Type check). A plain `pytest` runs none of them (`addopts` deselects the marker); run them
-when a change moves code between packages or grows a large module. A failure says what is over, by how much, and how
+tests marked `structure` in `tests/test_structure.py` check size and complexity budgets and the rules counted by site
+(section Rules counted by site). basedpyright checks its types against a baseline (section Type check). A plain
+`pytest` runs none of them (`addopts` deselects the marker); run them when a change moves code between packages or
+grows a large module. A failure says what is over, by how much, and how
 to fix it. What broke a rule when the rules came in (2026-10-10) was frozen as an exception, and exceptions only
 shrink; since 2026-11-05 the baseline of the budgets holds none.
 
@@ -32,7 +33,8 @@ commands below when a change moves code between packages or grows a large module
 ```sh
 lint-imports                                  # package boundaries: [tool.importlinter] in pyproject.toml
 python -m pytest -q -m structure tests/test_structure.py   # budgets, and the baseline and exceptions against origin/main
-python -m tests.structure report              # modules and functions over budget, most over first, then most changed
+python -m tests.structure report              # modules and functions over budget, most over first, then most changed,
+                                              # then the sites of each rule counted by site
 python -m tests.structure report --json       # the same rows as JSON
 python -m tests.structure tighten             # lower the baseline to the code once you have shrunk something
 ```
@@ -147,9 +149,9 @@ to a public function of `service`, which checks, queries and moves runs with SQL
 The same holds across the hub's server: a module that makes an `APIRouter` lives in the `routes` of its package, and
 only `server/routers.py`, `server/app.py`, its feature package's `__init__` and the modules of the same `routes`
 package import it. Anything else imports the name from the service, repository or models the route took it from
-(`python -m pytest -m structure tests/test_structure.py -k router`). The test names the few existing callers of
-another package's route handlers (`ROUTER_CALLERS` in `tests/structure.py`: the MCP tools, an agent's hub tools and
-the plugin bridge), which only shrink.
+(`python -m pytest -m structure tests/test_structure.py -k router`). The few existing callers of another package's
+route handlers (the MCP tools, an agent's hub tools and the plugin bridge) are sites of the rule `router_imports`
+(section Rules counted by site), which only shrink.
 
 Each contract's `ignore_imports` only shrinks: the test fails a change that adds an entry main does not have. When
 you remove the import an entry names, remove the entry too (import-linter fails on an entry that matches nothing).
@@ -176,6 +178,38 @@ Only `evo_agents` is measured, not the tests. A frozen module or function may no
 shrinks, the test asks you to lower the number, and once it fits the budget, to drop the entry: `tighten` does both.
 Against main, the baseline may add no entry and raise no number. A function moved unchanged to another module is not
 an addition; `tighten` moves its entry. Never raise a number to make the test pass: split the code.
+
+## Rules counted by site
+
+Six rules of layout and Object design count sites, each in a section of `tests/structure_baseline.json` that lists, by
+module (or by directory, or by importing module), the sites the code had when the rule came in (2026-12-03, after the
+plan flat-module-packages). The code adds no site past those the baseline lists; a site gone must leave the baseline
+(`tighten` drops it); against main, a section adds none. A failure names where the site is, the count of the rule's
+sites against the baseline, and the fix.
+
+| Rule (section) | A site | Its one home | Fix |
+| --- | --- | --- | --- |
+| Prefix groups (`prefix_groups`) | in a package directory of `evo_agents`, each member of a group of flat modules: two modules or more that share a prefix (`P.py` and `P_*.py`, the prefix being the name up to its first `_`), or a module beside a package of its prefix (`P_x.py` beside `P/`) | none | A new module joins the package of its prefix (`P/x.py`, never `P_x.py`); a group becomes one package with `scripts/move_modules.py` (section Grouping modules into a package). |
+| OS checks (`os_checks`) | `sys.platform`, `os.name`, `platform.system` | `evo_agents/worker/platform.py` | A method of `Platform`, `MacOS` and `Linux` (section Object design). |
+| git (`git_commands`) | a list of words that starts with `"git"`, or `create_subprocess_exec("git", ...)` | `evo_agents/infra` | `Git` of `infra/git.py` (section Shared infrastructure). |
+| `os.replace` (`os_replace`) | `os.replace`, called or passed on | `evo_agents/infra/files.py` | `write_atomic`, `write_private`, `JsonFile` or `replace` of `infra/files.py`. |
+| Re-exports (`reexports`) | a top-level `from x import n as n` | none | Import the name from the module that defines it (section Re-exports). |
+| Router imports (`router_imports`) | an import of a module that makes an `APIRouter` outside its routes package | `server/routers.py`, `server/app.py`, its routes package and feature package | Import from the service, repository or models (section Package boundaries). |
+
+In the four directories the plan flat-module-packages emptied (`evo_agents/hub`, `evo_agents/hub/server`,
+`evo_agents/kg`, `evo_agents/worker`) no prefix group is left, and the baseline lists none there. The baseline still
+lists the groups inside feature packages and elsewhere (`runs/service`, `worker/runner`, `kg/pipeline`), to fold
+into subpackages one group at a time.
+
+### Re-exports
+
+A module imports a name from the module that defines it, never from one that imported it in turn; `from x import n
+as n`, the spelling that marks a re-export, is kept only for a public face on purpose, such as `kg/protocol`, which
+names the canonical JSON of `evo_agents.schema.canonical` for the graph's code, or `hub/cli/base.py`, the one place the
+commands and their tests take the signed-in client from. A package's `__init__.py` describes the package in its
+docstring and re-exports nothing new. When you drop a re-export, point its callers, and the tests that patch the name
+through the re-exporting module, at the defining module, then run `tighten`. The baseline held 49 re-exports when the
+rule came in (359 on 2026-12-02).
 
 ## Type check
 
@@ -226,7 +260,8 @@ more than they call the rest of the module. The sections a module marks with com
 
 Sibling modules that share a prefix (`local_sync.py`, `local_store.py`, `local_send.py`) are one package waiting to
 be made: `local/sync.py`, `local/store.py`, `local/send.py`, with what the package holds in its `__init__.py`
-docstring and no re-exports there. A new module joins the package of its prefix; it does not start a new prefix.
+docstring and no re-exports there. A new module joins the package of its prefix; it does not start a new prefix. The
+rule `prefix_groups` (section Rules counted by site) fails a module that starts or grows a prefix group.
 
 `scripts/move_modules.py OLD=NEW ...` moves modules by their dotted names with `git mv` and rewrites every reference
 in the tracked files: `from PARENT import LEAF` becomes `from NEW_PARENT import NEW_LEAF as LEAF`, so the code and the

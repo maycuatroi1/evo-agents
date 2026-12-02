@@ -1,6 +1,16 @@
 "use client";
 
-import { Activity, CircleDashed, Cpu, HardDrive, Hourglass, MemoryStick, TriangleAlert, WifiOff } from "lucide-react";
+import {
+  Activity,
+  CircleDashed,
+  Cpu,
+  HardDrive,
+  Hourglass,
+  MemoryStick,
+  ShieldAlert,
+  TriangleAlert,
+  WifiOff,
+} from "lucide-react";
 import { useTranslations } from "next-intl";
 
 import { useNow } from "@/hooks/use-now";
@@ -18,6 +28,7 @@ export const MACHINE_LOOKS = {
   offline: { tone: "danger", icon: WifiOff },
   no_runs_disk: { tone: "attention", icon: HardDrive },
   held_memory: { tone: "attention", icon: MemoryStick },
+  quarantined: { tone: "attention", icon: ShieldAlert },
   not_ready: { tone: "attention", icon: TriangleAlert },
   disk_low_soon: { tone: "attention", icon: HardDrive },
   cpu_saturated: { tone: "attention", icon: Cpu },

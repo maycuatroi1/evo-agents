@@ -180,4 +180,8 @@ class Heartbeat:
             body["browser"] = browser.report  # its Chromium, and how many browsers it holds at once (0119)
         if browser.asked is not None:  # where it stands with its owner's Install browser (0146)
             body["browser_install"] = {key: value for key, value in browser.asked.items() if value is not None}
+        probes = getattr(daemon, "remote_probes", None)
+        probed = probes.report() if probes is not None else []
+        if probed:  # how the probes of the remotes the hub named went (``daemon.probes``)
+            body["remote_probes"] = probed
         return body

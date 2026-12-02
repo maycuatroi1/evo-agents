@@ -3,7 +3,8 @@ tells the owner of the workers of a machine once when the machine stops taking r
 
 Each pass groups the live workers by their machine's key and their owner, and reads each group's states as GET
 /v1/machines does (``evo_agents.hub.machines.states``), without the samples: cpu_saturated tells no one. A stop opens
-when ``machines.stop`` names a state (no_runs_disk, offline past 15 minutes, held_memory for 10): the pass opens a row
+when ``machines.stop`` names a state (no_runs_disk, offline past 15 minutes, held_memory for 10, quarantined: a
+worker of it lost runs, docs/workers.md, Quarantine): the pass opens a row
 of machine_stops and sends the owner one notice, however many of their workers the machine runs, unless they turned
 the kind off (the row still opens, so turning it on again mid-stop sends nothing). The stop goes on while
 ``machines.stopping`` holds, and ends with no notice once it does not: the row is deleted, and the next stop is told
@@ -37,6 +38,7 @@ WHY = {
     "no_runs_disk": "its free disk is under the reserve",
     "offline": "none of its workers has sent a heartbeat for 15 minutes",
     "held_memory": "its daemon has held runs back for want of memory for 10 minutes",
+    "quarantined": "a worker of it lost runs, and claims no new run until its quarantine ends",
 }
 
 
@@ -64,6 +66,13 @@ def details(key: str, group: list[Worker], state: str) -> dict:
         found |= {"free_gb": _least(group, "disk", "free_gb"), "reserve_gb": _least(group, "disk", "reserve_gb")}
     if state == "held_memory":
         found |= {"room_mb": _least(group, "memory", "room_mb")}
+    if state == "quarantined":
+        held = [w for w in group if w.quarantined_until is not None]
+        until = [w.quarantined_until for w in held if w.quarantined_until is not None]
+        found |= {
+            "quarantined_until": max(until).isoformat() if until else None,
+            "lost_runs": sum(w.lost_runs for w in held),
+        }
     return found
 
 

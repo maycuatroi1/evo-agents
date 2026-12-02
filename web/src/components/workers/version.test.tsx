@@ -70,6 +70,8 @@ function worker(overrides: Partial<Worker> = {}): Worker {
     last_heartbeat_at: new Date().toISOString(),
     drained_at: null,
     revoked_at: null,
+    quarantined_until: null,
+    lost_runs: 0,
     ...overrides,
   };
 }

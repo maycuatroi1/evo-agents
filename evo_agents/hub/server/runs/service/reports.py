@@ -29,12 +29,13 @@ from evo_agents.hub.server.runs.models import (
     HeartbeatAnswer,
     HeartbeatRequest,
     PluginRuntime,
+    RemoteProbe,
     Run,
     RunControl,
     StateReport,
     WorkerSettings,
 )
-from evo_agents.hub.server.runs.service import plugin_runtimes, reroute
+from evo_agents.hub.server.runs.service import plugin_runtimes, remote_outages, reroute
 from evo_agents.hub.server.runs.service.claim_rules import resume_waits
 from evo_agents.hub.server.runs.service.claims import worker_of
 from evo_agents.hub.server.runs.service.kg_duties import kg_duties
@@ -104,12 +105,19 @@ def _browser(body: HeartbeatRequest):
 def _extend(worker_id: int, run_ids: list[int], lease: timedelta):
     """Extend the leases of the runs of ``run_ids`` the worker holds and settle their agent time; per run, its id,
     state, whether a cancel was asked, the new lease, whether a takeover and a handback were asked, and whether the
-    owner ended the chat of an author run."""
+    owner ended the chat of an author run.
+
+    The rows are locked first, in the order of their ids (``locked``), the worker's row already locked by the
+    heartbeat: every path that locks both takes ``workers`` before ``runs`` and runs in id order, so two heartbeats, or
+    a heartbeat and a record of spend (``spend_store``), never wait on each other in a ring. The locks are FOR NO KEY
+    UPDATE, which an INSERT of a row that points at the run (its events, its next attempt) does not wait for."""
     r = tables.runs
+    held = (r.c.worker_id == worker_id, r.c.id.in_(run_ids), r.c.state.in_(runs.HELD_STATES))
+    locked = select(r.c.id).where(*held).order_by(r.c.id).with_for_update(key_share=True).cte("locked")
     return (
         update(r)
         .values(lease_expires_at=func.now() + lease, **settle())
-        .where(r.c.worker_id == worker_id, r.c.id.in_(run_ids), r.c.state.in_(runs.HELD_STATES))
+        .where(r.c.id == locked.c.id, *held)
         .returning(
             r.c.id,
             r.c.state,
@@ -179,6 +187,21 @@ async def _extras(conn, worker_id: int, body: HeartbeatRequest, settings: Worker
     return nightly, asked, install, runtimes, duties
 
 
+async def _remote_probes(conn, worker_id: int, body: HeartbeatRequest) -> list[RemoteProbe] | None:
+    """For a daemon of feature remote_probes: take the probes it reports, then the outages it probes now
+    (``remote_outages``), inside a savepoint as ``_optional``; None for any other, and when there is none."""
+    if runs.REMOTE_PROBES not in (body.features or ()):
+        return None
+
+    async def read():
+        if body.remote_probes:
+            await remote_outages.probed(conn, worker_id, body.remote_probes)
+        due = await remote_outages.probes_for(conn, worker_id)
+        return [RemoteProbe(**probe) for probe in due] or None
+
+    return await _optional(conn, "remote_probes", worker_id, read, None)
+
+
 async def _reattached(
     conn, worker_id: int, name: str, body: HeartbeatRequest, reported: list[int], lease: timedelta
 ) -> set[int]:
@@ -206,7 +229,8 @@ async def record_heartbeat(
     async with engine.begin() as conn:
         worker_id, _, _, _, _, _, drained_at, *_ = await worker_of(conn, user)
         w = tables.workers
-        was = await conn.scalar(select(w.c.health).where(w.c.id == worker_id).with_for_update())  # one band at a time
+        # one band at a time; FOR NO KEY UPDATE, which the INSERT of a run pinned to the worker does not wait for
+        was = await conn.scalar(select(w.c.health).where(w.c.id == worker_id).with_for_update(key_share=True))
         health = ops_events.with_band(_health(body), was)  # the band it had holds while free disk is near the reserve
         held = await conn.execute(
             update(w)
@@ -251,6 +275,7 @@ async def record_heartbeat(
             **fields, projects=served_names, guard=guard.digest_of(await guard.cached_policy(conn, cache))
         )
         nightly, asked, install, declared, duties = await _extras(conn, worker_id, body, settings)
+        probes = await _remote_probes(conn, worker_id, body)
         await _optional(conn, "health", worker_id, lambda: ops_events.worker_health(conn, worker_id, was, health), [])
         # a drained worker claims the run that resumes one it parked, which no other worker can take
         resuming = drained_at is not None and await resume_waits(conn, worker_id)
@@ -316,6 +341,7 @@ async def record_heartbeat(
         nightly=nightly,
         update_now=asked,
         browser_install=install,
+        remote_probes=probes,
     )
 
 
@@ -373,13 +399,23 @@ async def apply_state_report(app_state, user: Principal, run_id: int, body: Stat
         await _check_move(conn, run_id, row, body)
         await _check_answer(conn, run_id, kind, body)
         error = await _moved_columns(conn, run_id, name, body, columns)
+        cause = body.failure_cause
+        if body.state == "failed":  # an older daemon's checkout of a remote no worker reaches, a refusal of the model
+            cause, error = remote_outages.reported(cause, error)
+            if cause is not None:
+                columns["failure_cause"] = cause
         reason = _move_reason(body, name, error, cancel_requested_at)
-        other = None
-        if body.state == "failed":
-            other = await reroute.next_worker(conn, run_id, state, body.failure_cause, error)
-        if other is not None:
+        other = held = None
+        if body.state == "failed" and error is not None:
+            held = await remote_outages.hold_failed(
+                conn, run_id, state, worker_id, cause=cause, error=error, columns=columns, token_id=user.token_id
+            )
+            if held is None:
+                other = await reroute.next_worker(conn, run_id, state, cause, error)
+        # a run ``held`` ended lost, its next attempt queued, held while the outage of its remote lasts
+        if held is None and other is not None:
             await reroute.move_on(conn, run_id, state, other, error=error, columns=columns, token_id=user.token_id)
-        else:
+        elif held is None:
             await move_run(
                 conn,
                 run_id,
@@ -414,12 +450,13 @@ async def apply_state_report(app_state, user: Principal, run_id: int, body: Stat
 
 async def _reported_run(conn, run_id: int, worker_id: int):
     """The row of run ``run_id``, locked, when worker ``worker_id`` claimed it: state, approval, worker_id,
-    cancel_requested_at, kind and finish_requested_at. 404 for a run the worker never claimed."""
+    cancel_requested_at, kind and finish_requested_at. 404 for a run the worker never claimed. The lock is FOR NO KEY
+    UPDATE: a run or an event that points at this one goes in meanwhile (``_extend`` says why)."""
     r = tables.runs
     reported_run = (
         select(r.c.state, r.c.approval, r.c.worker_id, r.c.cancel_requested_at, r.c.kind, r.c.finish_requested_at)
         .where(r.c.id == run_id)
-        .with_for_update()
+        .with_for_update(key_share=True)
     )
     row = (await conn.execute(reported_run)).one_or_none()
     if row is None or row.worker_id != worker_id:

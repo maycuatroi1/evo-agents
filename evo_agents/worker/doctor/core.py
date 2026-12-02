@@ -19,6 +19,10 @@ severity (high, medium, low), what was found and how to fix it:
 - ``path-not-owned``: a directory on the service's PATH, or the binary of a runtime or its directory, owned by an
   account other than the user and root, or writable by group or other. High, or medium when only administrators can
   write it, since ``other-admin`` names them already.
+- ``ssh-key-of-run`` (medium): a private key a run left under ``~/.ssh``, which the worker moved to
+  ``~/.evo/keys-of-runs/run-<id>`` when the run was over (``evo_agents.worker.runner.keys``); the finding names the run.
+- ``git-identity`` (medium): no global ``user.name`` or ``user.email`` of git. The worker's own commits do without
+  (they take ``gitops.WIP_IDENTITY``), but a commit the agent makes itself fails ("Please tell me who you are").
 
 The service's PATH is the one the installed LaunchAgent or systemd unit sets, or else PATH as ``service install``
 would keep it. ``evo-agents worker doctor`` (``evo_agents.worker.cli.doctor``) exits 0 when no finding is high and 2
@@ -54,7 +58,19 @@ GH_TOKEN = "gh-token-file"
 SSH_KEY = "ssh-private-key"
 RUNTIME_LOGIN = "runtime-login-stored"
 PATH_NOT_OWNED = "path-not-owned"
-CODES = (OTHER_ADMIN, HOME_READABLE, MACHINE_TOKEN, GH_TOKEN, SSH_KEY, RUNTIME_LOGIN, PATH_NOT_OWNED)
+SSH_KEY_OF_RUN = "ssh-key-of-run"
+GIT_IDENTITY = "git-identity"
+CODES = (
+    OTHER_ADMIN,
+    HOME_READABLE,
+    MACHINE_TOKEN,
+    GH_TOKEN,
+    SSH_KEY,
+    RUNTIME_LOGIN,
+    PATH_NOT_OWNED,
+    SSH_KEY_OF_RUN,
+    GIT_IDENTITY,
+)
 EXIT_CLEAN = 0
 EXIT_HIGH = 2
 TOOL_TIMEOUT = 10  # seconds for dscl, security and ssh-keygen
@@ -553,6 +569,53 @@ def check_ssh_keys(machine: Machine, report: Report, admin_list) -> None:
             )
 
 
+# ssh-key-of-run
+
+
+def check_keys_of_runs(machine: Machine, report: Report, admin_list) -> None:
+    from evo_agents.worker.runner import keys as run_keys
+
+    for left in run_keys.left_keys(machine.home / run_keys.KEYS_DIR):
+        shown = machine.shown(left.directory)
+        names = ", ".join(machine.shown(source) for source in left.sources)
+        report.add(
+            SSH_KEY_OF_RUN,
+            MEDIUM,
+            shown,
+            f"run {left.run_id} left the private key(s) {names} under ~/.ssh; the worker moved them to {shown} when "
+            "the run was over, out of the way of ssh and of the other workers' doctors.",
+            f"Read the run's log (`evo-agents hub run show {left.run_id}`) for what it made them for, then delete "
+            f"them (`rm -r {shown}`), and their public keys wherever the run authorized them.",
+        )
+
+
+# git-identity
+
+
+def check_git_identity(machine: Machine, report: Report, admin_list) -> None:
+    if shutil.which("git", path=machine.env.get("PATH", "")) is None:
+        return  # no git, no run: the daemon's own checks say so, and git-identity has nothing to read
+    missing = []
+    for key in ("user.name", "user.email"):
+        proc = machine.run("git", "config", "--global", "--get", key)
+        if proc.returncode not in (0, 1):
+            raise Unchecked(f"git config --global --get {key} exited {proc.returncode}: {_first_line(proc.stderr)}")
+        if not proc.stdout.strip():
+            missing.append(key)
+    if not missing:
+        return
+    report.add(
+        GIT_IDENTITY,
+        MEDIUM,
+        "git",
+        f"git has no global {' nor '.join(missing)}: the worker's own commits take its identity "
+        '(evo-agents worker <worker@evo-agents.invalid>), but a commit the agent makes itself fails with "Please tell '
+        'me who you are".',
+        'Set one for the worker\'s user: `git config --global user.name "<name>"` and `git config --global '
+        "user.email <email>`.",
+    )
+
+
 # runtime-login-stored
 
 
@@ -676,6 +739,8 @@ CHECKS = (
     (SSH_KEY, check_ssh_keys),
     (RUNTIME_LOGIN, check_runtime_logins),
     (PATH_NOT_OWNED, check_path),
+    (SSH_KEY_OF_RUN, check_keys_of_runs),
+    (GIT_IDENTITY, check_git_identity),
 )
 
 

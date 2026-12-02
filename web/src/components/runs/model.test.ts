@@ -125,6 +125,8 @@ function worker(overrides: Partial<Worker> = {}): Worker {
     last_heartbeat_at: "2026-10-05T07:10:00Z",
     drained_at: null,
     revoked_at: null,
+    quarantined_until: null,
+    lost_runs: 0,
     ...overrides,
   };
 }

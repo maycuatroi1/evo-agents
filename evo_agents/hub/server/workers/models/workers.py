@@ -243,6 +243,14 @@ class Worker(BaseModel):
     last_heartbeat_at: datetime | None
     drained_at: datetime | None
     revoked_at: datetime | None
+    quarantined_until: datetime | None = Field(
+        default=None,
+        description="when the quarantine of a worker that lost runs ends (docs/workers.md, Quarantine): it claims no "
+        "new run until then; null when it is in none",
+    )
+    lost_runs: int = Field(
+        default=0, description="the runs it lost in the window that opened its quarantine; 0 when it is in none"
+    )
 
 
 class DispatchFrom(BaseModel):

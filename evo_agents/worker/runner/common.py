@@ -9,6 +9,7 @@ import logging
 from collections.abc import Collection
 from datetime import UTC, datetime
 
+from evo_agents.hub.runs import remote_failures
 from evo_agents.worker import gitops
 
 log = logging.getLogger("evo_agents.worker")
@@ -55,15 +56,35 @@ def now() -> datetime:
     return datetime.now(UTC)
 
 
+def fetch_cause(exc: Exception) -> str:
+    """The failure_cause of a fetch or clone git failed: remote_unavailable when its remote could not be reached,
+    credentials when the remote refused its credential, else checkout."""
+    if isinstance(exc, gitops.GitRemoteUnavailable):
+        return remote_failures.REMOTE_UNAVAILABLE
+    return "credentials" if isinstance(exc, gitops.GitAuthError) else "checkout"
+
+
 def push_cause(exc: Exception) -> str | None:
-    """The failure_cause of a push git failed: credentials when the remote refused its credential, push_conflict when
+    """The failure_cause of a push git failed: remote_unavailable when its remote could not be reached, credentials
+    when the remote refused its credential, push_conflict when
     it refused a push that is no fast-forward (the branch moved on), push_declined when it declined it by a rule of its
-    own (a hook, a protected branch, a ruleset), else none."""
+    own (a hook, a protected branch, a ruleset), environment when git had no identity to commit with (never
+    push_conflict), else none."""
+    if isinstance(exc, gitops.GitRemoteUnavailable):
+        return remote_failures.REMOTE_UNAVAILABLE
     if isinstance(exc, gitops.GitAuthError):
         return "credentials"
+    if isinstance(exc, gitops.GitIdentityError):
+        return "environment"
     if gitops.rejected(exc):
         return "push_conflict"
     return "push_declined" if isinstance(exc, gitops.PushDeclined) else None
+
+
+def commit_cause(exc: Exception) -> str | None:
+    """The failure_cause of a commit git failed to make: environment when the machine has no git identity to make it
+    with, else none."""
+    return "environment" if isinstance(exc, gitops.GitIdentityError) else None
 
 
 def json_size(value) -> int:

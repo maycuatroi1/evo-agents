@@ -154,7 +154,7 @@ function MachineNeed({ item, workers }: { item: MachineNeedItem; workers: Worker
         ? t.rich("line.offline", { time })
         : state === "no_runs_disk" || state === "disk_low_soon"
           ? t(`line.${state}`, { reserve: reserve === null ? "-" : gb(reserve, 0), workers: item.workers })
-          : t(`line.${state as "held_memory" | "not_ready"}`);
+          : t(`line.${state as "held_memory" | "quarantined" | "not_ready"}`);
   const head = (
     <>
       <Link href={machineHref(machine.key)} className={cn(NAME_LINK, "font-mono")}>

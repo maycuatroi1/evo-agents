@@ -28,12 +28,13 @@ from collections import Counter
 from datetime import timedelta
 from typing import TYPE_CHECKING
 
-from sqlalchemy import and_, delete, exists, func, or_, select
+from sqlalchemy import and_, delete, exists, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.runs.repository.retry import next_attempt
 from evo_agents.hub.server.runs.service.state import move_run, notify_queued, past_timeout
+from evo_agents.hub.server.workers.repository import quarantine
 from evo_agents.hub.tables import core as tables
 
 if TYPE_CHECKING:
@@ -67,14 +68,64 @@ async def end_held(
     if cancel:
         await move_run(conn, run_id, state, "cancelled", "reaper", reason=reason)
         return "cancelled"
-    if pinned_here or attempt >= max_attempts:
+    stays = await _stays(conn, run_id)
+    if pinned_here or attempt >= max_attempts or stays == "twice":
         why = "the run was pinned to it" if pinned_here else f"it was attempt {attempt} of {max_attempts}"
+        why = TWICE if stays == "twice" and not pinned_here and attempt < max_attempts else why
         await move_run(conn, run_id, state, "failed", "reaper", reason=reason, error=f"{reason}, and {why}")
         return "failed"
     await move_run(conn, run_id, state, "lost", "reaper", reason=reason, error=reason)
     next_id = (await conn.execute(next_attempt(run_id))).scalar_one()
+    await _move_off(conn, next_id, stays)
     await notify_queued(conn, next_id)
     return "lost"
+
+
+TWICE = "it lost the run before too, and the next attempt could go to no other machine"
+
+
+async def _stays(conn: AsyncConnection, run_id: int) -> str | None:
+    """Where the next attempt of held run ``run_id``, about to be lost, goes when it is pinned to the worker that holds
+    the run (a chat session's turn): None when it is not pinned there, ``move`` when another ready node of its agent's
+    pool can take it (its session goes along: ``chats.service.runs._pooled``), ``twice`` when it cannot and the worker
+    lost the attempt before too (no dispatch loses three attempts on one worker in a row), and ``wait`` otherwise: it
+    waits there, for the quarantine to end when the worker is in one (``workers.repository.quarantine``). An attempt
+    not pinned goes to any worker but this one once this one lost two in a row (``claim_rules``, lost_twice_here)."""
+    r = tables.runs
+    query = select(r.c.worker_id, r.c.pinned_worker_id, r.c.profile_id, r.c.parent_run_id).where(r.c.id == run_id)
+    row = (await conn.execute(query)).one_or_none()
+    if row is None or row.worker_id is None or row.pinned_worker_id != row.worker_id:
+        return None
+    if await _other_node(conn, row.profile_id, row.worker_id):
+        return "move"
+    if row.parent_run_id is not None and await quarantine.lost_in_a_row(conn, row.parent_run_id, row.worker_id):
+        return "twice"
+    return "wait"
+
+
+async def _other_node(conn: AsyncConnection, profile_id: int | None, worker_id: int) -> bool:
+    """Whether worker ``worker_id`` is a node of the pool of agent ``profile_id`` with another node ready now."""
+    if profile_id is None:
+        return False
+    from evo_agents.hub.server.agents.repository import placement as homes  # they read the run modules: imported
+    from evo_agents.hub.server.agents.service import placement  # when used
+
+    home = await homes.home_of(conn, profile_id)
+    if home is None or not await homes.pinned_inside(conn, home, worker_id):
+        return False
+    return any(node.id != worker_id for node in await placement.ready_nodes(conn, home))
+
+
+async def _move_off(conn: AsyncConnection, next_id: int, stays: str | None) -> None:
+    """Unpin the next attempt ``next_id`` from the worker that lost the run before it when it is in quarantine or lost
+    the attempt before too, and another node of the pool can take it (``_stays``)."""
+    if stays != "move":
+        return
+    r = tables.runs
+    row = (await conn.execute(select(r.c.pinned_worker_id, r.c.parent_run_id).where(r.c.id == next_id))).one()
+    lost_before = await quarantine.lost_in_a_row(conn, row.parent_run_id, row.pinned_worker_id) >= 2
+    if lost_before or await quarantine.quarantine_of(conn, row.pinned_worker_id) is not None:
+        await conn.execute(update(r).where(r.c.id == next_id).values(pinned_worker_id=None))
 
 
 async def release_runs(conn: AsyncConnection, worker_id: int, reason: str) -> int:
@@ -132,35 +183,46 @@ async def release_runs(conn: AsyncConnection, worker_id: int, reason: str) -> in
 
 async def end_timed_out(engine: AsyncEngine, batch: int, ended: Counter) -> None:
     """Fail every held run whose agent time is past its timeout, or cancel it when its cancel was asked for, each in a
-    transaction of its own; count them in ``ended``."""
+    transaction of its own; count them in ``ended``. The heartbeats of its worker keep none of them: they extend its
+    lease, never its timeout, and the next heartbeat's answer stops its agent and its verify. A run whose move raises is
+    logged and left for the next pass, so one such run never keeps the others, or the rest of the pass, from ending."""
     r = tables.runs
     late_held = (r.c.state.in_(runs.HELD_STATES), r.c.kind != "local", past_timeout())
     async with engine.begin() as conn:
         late = (await conn.execute(select(r.c.id).where(*late_held).order_by(r.c.id).limit(batch))).scalars().all()
     for run_id in late:
-        async with engine.begin() as conn:
-            lock = (
-                select(r.c.state, r.c.timeout_s, r.c.cancel_requested_at.is_not(None).label("cancel"))
-                .where(r.c.id == run_id, *late_held)
-                .with_for_update(skip_locked=True)
-            )
-            row = (await conn.execute(lock)).one_or_none()
-            if row is None:  # it ended meanwhile, or another pass took it
-                continue
-            state, timeout_s, cancel = row.state, row.timeout_s, row.cancel
-            reason = f"it ran past its timeout of {timeout_s // 60} minutes"
-            new = "cancelled" if cancel else "failed"
-            await move_run(
-                conn,
-                run_id,
-                state,
-                new,
-                "reaper",
-                reason=reason,
-                error=None if cancel else reason,
-                columns={"cancel_reason": "timeout"} if cancel else None,
-            )
-            ended[new] += 1
+        try:
+            await _end_late(engine, run_id, late_held, ended)
+        except Exception:
+            log.exception("a run past its timeout was not ended", extra={"run_id": run_id})
+
+
+async def _end_late(engine: AsyncEngine, run_id: int, late_held: tuple, ended: Counter) -> None:
+    """End run ``run_id`` as ``end_timed_out`` says, when it is still held and past its timeout."""
+    r = tables.runs
+    async with engine.begin() as conn:
+        lock = (
+            select(r.c.state, r.c.timeout_s, r.c.cancel_requested_at.is_not(None).label("cancel"))
+            .where(r.c.id == run_id, *late_held)
+            .with_for_update(skip_locked=True)
+        )
+        row = (await conn.execute(lock)).one_or_none()
+        if row is None:  # it ended meanwhile, or another pass took it
+            return
+        state, timeout_s, cancel = row.state, row.timeout_s, row.cancel
+        reason = f"it ran past its timeout of {timeout_s // 60} minutes"
+        new = "cancelled" if cancel else "failed"
+        await move_run(
+            conn,
+            run_id,
+            state,
+            new,
+            "reaper",
+            reason=reason,
+            error=None if cancel else reason,
+            columns={"cancel_reason": "timeout"} if cancel else None,
+        )
+        ended[new] += 1
 
 
 async def park_waiting(engine: AsyncEngine, batch: int, wait: timedelta, ended: Counter) -> None:

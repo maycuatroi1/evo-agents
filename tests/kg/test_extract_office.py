@@ -1,4 +1,4 @@
-"""The kg/1 items of one file of an uploaded archive (evo_agents.kg.extract_office): markitdown's kinds, tables,
+"""The kg/1 items of one file of an uploaded archive (evo_agents.kg.extract.office): markitdown's kinds, tables,
 records, passages, and the assets with their reasons."""
 
 from __future__ import annotations
@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from evo_agents.kg import extract_office
+from evo_agents.kg.extract import office as extract_office
 from evo_agents.kg.protocol import finalize_item, validate_message
 
 ROOT = Path(__file__).resolve().parents[2]

@@ -2880,7 +2880,8 @@
         "hidden": "{count, plural, one {Runs of project {projects} are not shown: you hold no grant on it.} other {Runs of projects {projects} are not shown: you hold no grant on them.}}"
       },
       "notReady": "Not ready: it takes no run. {reason}",
-      "notReadyNoReason": "Not ready: it takes no run until its doctor reports again."
+      "notReadyNoReason": "Not ready: it takes no run until its doctor reports again.",
+      "quarantined": "Quarantined: it lost {lost, plural, one {# run} other {# runs}} within an hour and claims no new run until {time}."
     },
     "actions": {
       "drain": "Drain",
@@ -3299,6 +3300,7 @@
         "offline": "Offline",
         "no_runs_disk": "No runs: disk",
         "held_memory": "Held back: memory",
+        "quarantined": "Quarantined",
         "not_ready": "Not ready",
         "disk_low_soon": "Disk low soon",
         "cpu_saturated": "CPU saturated",
@@ -3367,6 +3369,7 @@
           "no_runs_disk": ", no runs: disk: ",
           "disk_low_soon": ", disk low soon: ",
           "held_memory": ", held back: memory: ",
+          "quarantined": ", quarantined: it lost runs.",
           "not_ready": ", not ready.",
           "worker": ", cannot update itself."
         },
@@ -3380,6 +3383,7 @@
           "no_runs_disk": "Under {reserve} GB its {workers, plural, one {# worker gets} other {# workers get}} no run. Free space on it.",
           "disk_low_soon": "Under {reserve} GB its {workers, plural, one {# worker gets} other {# workers get}} no run. Free space before runs stop.",
           "held_memory": "Its daemons hold new runs back. Lower its slots, or look at the run that takes the memory.",
+          "quarantined": "A worker on it lost runs and claims no new run for 30 minutes. Check its network, sleep settings and daemon log.",
           "not_ready": "Its doctor report has a finding or is too old. Run doctor and fix what it found.",
           "self_update_unsupported": "Daemon {version} cannot update itself. Reinstall it on {host}, or revoke it.",
           "self_update_failed": "Its last update failed. Reinstall it on {host}, or revoke it."
@@ -8458,7 +8462,8 @@
         "no_runs_disk": "Its free disk, {free, number} GB, is under the reserve of {reserve, number} GB.",
         "offline": "No worker on it has sent a heartbeat since {since}.",
         "offlineNever": "No worker on it has sent a heartbeat for 15 minutes.",
-        "held_memory": "Its daemon has held runs back for want of memory for 10 minutes; {room, number} MB is free for a run."
+        "held_memory": "Its daemon has held runs back for want of memory for 10 minutes; {room, number} MB is free for a run.",
+        "quarantined": "A worker on it lost {lost, plural, one {# run} other {# runs}} within an hour, so it claims no new run until {until}."
       }
     },
     "sheet": {

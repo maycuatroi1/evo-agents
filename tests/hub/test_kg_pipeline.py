@@ -161,7 +161,7 @@ if pg.DSN:
     from fastapi.testclient import TestClient
     from sqlalchemy import func, insert, select, update
 
-    from evo_agents.hub.kg.build import build as kg_build
+    from evo_agents.hub.kg.build import queue as kg_queue
     from evo_agents.hub.server.app import create_app
     from evo_agents.hub.server.kg.routes import pipeline as served
     from evo_agents.hub.tables import core as tables
@@ -310,7 +310,7 @@ def test_a_rebuild_its_worker_stopped_is_followed_by_the_build_queued_in_its_pla
     ((stopped,),) = live.sql(world.db, insert(b).values(project_id=world.project_id, status="queued").returning(b.c.id))
     decided = {"questions": {"state": "done", "version": 1}, "applied": {"change": {"build_id": stopped}}}
     init_run(world, state="done", build_id=world.build_id, body=decided)
-    set_build(world, stopped, status="failed", error=getattr(kg_build, replaced))
+    set_build(world, stopped, status="failed", error=getattr(kg_queue, replaced))
     ((again,),) = live.sql(world.db, insert(b).values(project_id=world.project_id, status="queued").returning(b.c.id))
     set_build(world, again, status="running")
     read = world.client.get(world.path, headers=world.sender).json()

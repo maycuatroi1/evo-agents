@@ -252,7 +252,7 @@ async def unoffered(conn: AsyncConnection, worker_id: int) -> set[str]:
     return {name for name in LEASE_VARS if not _offered(reported.get(name))}
 
 
-def _live(s):
+def live_secret(s):
     """A row of secrets ``s`` the hub leases: not deleted, and not past its end unless it signed in with OAuth, whose
     lease refreshes it first (``accounts.repository.pool_runs.usable_member``). Paused or cooling down it still counts: that is the
     account's state, no fault of the worker."""
@@ -267,7 +267,7 @@ def _live(s):
     )
 
 
-def _reaches(b, worker_id: int):
+def reaches(b, worker_id: int):
     """A row of secret_bindings ``b`` reaches worker ``worker_id``: bound to any worker of its owner, to this one, or
     to its pool (``server.workers.repository.placement.bound_on``, which this module does not import)."""
     w = tables.workers
@@ -300,11 +300,11 @@ async def leasable_runtimes(conn: AsyncConnection, worker_id: int, project_id: i
     rows = []
     if node.account_pool_id is not None:
         of_pool = exists().where(m.c.secret_id == s.c.id, m.c.pool_id == node.account_pool_id)
-        rows += (await conn.execute(select(s.c.kind, s.c.env_var).where(of_pool, _live(s), model))).all()
+        rows += (await conn.execute(select(s.c.kind, s.c.env_var).where(of_pool, live_secret(s), model))).all()
     if project_id is not None:
-        bound = exists().where(b.c.secret_id == s.c.id, b.c.project_id == project_id, _reaches(b, worker_id))
+        bound = exists().where(b.c.secret_id == s.c.id, b.c.project_id == project_id, reaches(b, worker_id))
         leases = or_(s.c.kind == PROVIDER_KIND, and_(s.c.kind == "env", s.c.env_var.in_(LEASE_ENV_VARS)))
-        query = select(s.c.kind, s.c.env_var).where(bound, _live(s), leases)
+        query = select(s.c.kind, s.c.env_var).where(bound, live_secret(s), leases)
         if node.agent_id is not None:
             query = query.where(~model)
         rows += (await conn.execute(query.distinct())).all()

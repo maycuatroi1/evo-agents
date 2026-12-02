@@ -1,7 +1,7 @@
 """The release check of a release schedule.
 
-Revision ID: 0281
-Revises: 0280
+Revision ID: 0282
+Revises: 0281
 Create Date: 2026-12-03
 
 Plan release-tags-green, step 2. release_schedules gains check_command: a command, one line of at most
@@ -15,8 +15,8 @@ Going back drops the column and its check.
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0281"
-down_revision = "0280"
+revision = "0282"
+down_revision = "0281"
 branch_labels = None
 depends_on = None
 

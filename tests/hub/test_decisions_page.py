@@ -293,7 +293,7 @@ def test_decisions_page_says_what_each_proposal_proposes_with_the_goal_and_run_i
         "text": "Shops reorder from a list of their last orders",
         "fields": ["cell", "confidence", "test_card", "text"],
         "status": None,
-        "test": f"{NUMBER_KEY} mean over 30 days >= 0.4, by 2026-12-01",
+        "test": f"{NUMBER_KEY} mean over 30 days >= 0.4, by 2099-12-01",
         "reason": "Moves the metric of G-1",
         "synthetic": False,
         "run": first_run,

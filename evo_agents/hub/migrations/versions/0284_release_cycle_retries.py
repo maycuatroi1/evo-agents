@@ -1,7 +1,7 @@
 """The retries a release cycle made on its own before it stops to ask its owner.
 
-Revision ID: 0283
-Revises: 0282
+Revision ID: 0284
+Revises: 0283
 Create Date: 2026-12-03
 
 Plan release-tags-green, step 4. release_cycles gains retries: a JSON object of how many times the hub queued a run
@@ -17,8 +17,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision = "0283"
-down_revision = "0282"
+revision = "0284"
+down_revision = "0283"
 branch_labels = None
 depends_on = None
 

@@ -62,3 +62,6 @@ class Failover:
     cooling_until: datetime  # until when the limited account cools down
     reason: str | None = None  # why the run cannot move
     ready_at: datetime | None = None  # when it cannot: the earliest end of a cooldown among its accounts
+    # it cannot move only because no other account is ready now: one that is ready at ready_at takes it then; else it
+    # stays on the limited account, ready at cooling_until
+    may_move: bool = False

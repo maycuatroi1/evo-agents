@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from evo_agents.hub import chat_runs, spend_store
 from evo_agents.hub.plans.core import step_key
 from evo_agents.hub.runs import core as runs
+from evo_agents.hub.runs import remote_failures
 from evo_agents.hub.server.plans.service import core as plan_service
 from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.project_registry.service.access import project_access
@@ -40,9 +41,15 @@ def steady(w):
 
 
 def lost_here(worker_id):
-    """Whether the run before a run (``parent_run_id``) was lost on worker ``worker_id``, a column or a value."""
+    """Whether the run before a run (``parent_run_id``) was lost on worker ``worker_id``, a column or a value; not one
+    the hub ended lost because its remote could not be reached, which was the remote's."""
     r, parent = tables.runs, tables.runs.alias("lost_parent")
-    return exists().where(parent.c.id == r.c.parent_run_id, parent.c.state == "lost", parent.c.worker_id == worker_id)
+    return exists().where(
+        parent.c.id == r.c.parent_run_id,
+        parent.c.state == "lost",
+        parent.c.worker_id == worker_id,
+        parent.c.failure_cause.is_distinct_from(remote_failures.REMOTE_UNAVAILABLE),
+    )
 
 
 def chat_session(r):

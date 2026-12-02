@@ -19,6 +19,9 @@
 - ``traits``: what each kind of run may do (``Kind``), read by name by the daemon and by the commands of a run's
   agent; ``host``: what a run sees of the daemon that holds it (``RunHost``); ``decisions``: the decisions a run's
   agent asks its owner, and their note in the run's file of decisions.
+- What a run leaves on its machine and how long it may take: ``scope`` (the systemd scope and memory limit of its
+  agent), ``keys`` (the private keys it leaves under ``~/.ssh``, moved out when it is over) and ``deadline`` (its end
+  on this worker past its timeout, with or without the hub).
 
 This package imports nothing on its own, so a part that needs only the core package (``transitions``) loads
 without the worker extra.

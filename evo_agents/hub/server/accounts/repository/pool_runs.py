@@ -38,11 +38,11 @@ def pool_env_accounts(pool_id: int, *, lock: bool):
     return statement.with_for_update(read=True, of=s) if lock else statement
 
 
-def usable_member():
+def usable_member(env_vars: tuple[str, ...] = MODEL_ENV_VARS, *, providers: bool = True):
     """A member of the account pool of the run being claimed (``tables.runs``, correlated) a run can take now: its
     secret live, not past its end (an OAuth account whose access token ended is, as the lease refreshes it first:
     ``refresh``; one whose refresh the endpoint refused is cooling), not paused and not cooling, an env account
-    of a model variable or a provider account."""
+    of a model variable (of ``env_vars`` when named) or, with ``providers``, a provider account."""
     m, s, a, ap, r = (
         tables.account_pool_members,
         tables.secrets,
@@ -50,6 +50,7 @@ def usable_member():
         tables.agent_profiles.alias("of_run"),
         tables.runs,
     )
+    kinds = [s.c.kind == PROVIDER_KIND] if providers else []
     return exists().where(
         ap.c.id == r.c.profile_id,
         m.c.pool_id == ap.c.account_pool_id,
@@ -60,7 +61,7 @@ def usable_member():
             s.c.expires_at > func.now(),
             exists().where(a.c.secret_id == s.c.id, a.c.oauth_sealed.is_not(None)),
         ),
-        or_(s.c.kind == PROVIDER_KIND, and_(s.c.kind == "env", s.c.env_var.in_(MODEL_ENV_VARS))),
+        or_(*kinds, and_(s.c.kind == "env", s.c.env_var.in_(env_vars))),
         ~exists().where(
             a.c.secret_id == s.c.id,
             or_(a.c.paused_at.is_not(None), a.c.cooldown_until > func.now()),
@@ -68,11 +69,24 @@ def usable_member():
     )
 
 
+def picked_cooling():
+    """The run being claimed (``tables.runs``, correlated) was given an account by hand that is paused or cools now: it
+    cannot fail over, so it would only hit the account's limit again."""
+    ra, a, r = tables.run_accounts, tables.accounts, tables.runs
+    return exists().where(
+        ra.c.run_id == r.c.id,
+        ra.c.how == "manual",
+        a.c.secret_id == ra.c.secret_id,
+        or_(a.c.paused_at.is_not(None), a.c.cooldown_until > func.now()),
+    )
+
+
 def claim_gate():
     """The condition on the run being claimed that account pools hold: a run of an agent in pool mode is taken only
     while the agent's account pool has an account the run can use, or when the run took an account already (a resumed
-    run, a run that failed over). The Curator's runs and a browser login take their accounts as before, and a command
-    run, whose shell calls no model, none."""
+    run, a run that failed over), and never while an account picked for it by hand is paused or cools down
+    (``picked_cooling``): it waits in the queue for the account rather than start and stop on its limit. The Curator's
+    runs and a browser login take their accounts as before, and a command run, whose shell calls no model, none."""
     from evo_agents.hub.server.agents.repository import (
         placement as agent_placement,  # it reads this module's neighbours: imported when used
     )
@@ -82,8 +96,7 @@ def claim_gate():
     return or_(
         ~agent_placement.pooled_run(),
         r.c.kind.in_((*runs.CURATOR_KINDS, "browser", "command")),
-        took,
-        usable_member(),
+        and_(~picked_cooling(), or_(took, usable_member())),
     )
 
 

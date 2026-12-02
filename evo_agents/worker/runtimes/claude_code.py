@@ -420,6 +420,7 @@ class ClaudeCodeAdapter(QueueAdapter):
     pack_kinds = packs.KINDS
     pack_transports = packs.TRANSPORTS
     lease_auth_vars = (OAUTH_TOKEN, API_KEY)  # a refused one ends the turn with Outcome.auth (``auth_failure_of``)
+    limit_vars = (OAUTH_TOKEN,)  # the subscription account the hub's pool moves on a usage limit
     background_wait = BACKGROUND_WAIT
     finished_wait = FINISHED_WAIT
     follow_up_after = FOLLOW_UP_AFTER

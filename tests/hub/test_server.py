@@ -63,6 +63,7 @@ def test_health_reports_version_schema_and_db(client, tmp_path):
         "broker": "off",  # without EVO_HUB_BROKER_URL; tests/hub/test_event_bus.py checks the broker
         "cache": "off",  # without EVO_HUB_REDIS_URL; tests/hub/test_cache.py checks Redis
         "failed": [],
+        "reaper_last_pass_at": None,  # no job hub.recover_runs in a test database
     }
     assert response.headers["cache-control"] == "no-store"
     assert (tmp_path / "cache").is_dir()
@@ -89,6 +90,7 @@ def test_health_is_503_with_a_json_body_while_postgres_is_down(client, hub_db):
             "broker": "off",
             "cache": "off",
             "failed": ["db", "heartbeat_db"],
+            "reaper_last_pass_at": None,  # no job hub.recover_runs in a test database
         }
         live = client.get("/v1/health/live")  # the container stays up while the database is away
         assert live.status_code == 200 and live.json() == {"status": "ok"}

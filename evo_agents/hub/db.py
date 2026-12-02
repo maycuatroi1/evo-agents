@@ -21,9 +21,10 @@ connection under it, in the same transaction: what procrastinate defers a job on
 nothing else; ``docs/hub.md`` (Data access) says how queries are written.
 
 The pool times each connection it hands out (``TimedPool``): one held ``HOLD_LOG_SECONDS`` or longer is logged as
-``pool connection held`` with its holder, the request path the api's middleware set in ``holder`` and the name of the
-task that took it, and a ``PoolTimeout`` is logged as ``pool timeout`` with the connections out at that moment, each
-with its holder and how long it has held it: what the log says of who emptied the pool.
+``pool connection held long`` with its holder, the request path the api's middleware set in ``holder`` and the name of
+the task that took it, the call site that took it (``call_site``, the first frame of the hub's code, not a library's)
+and ``held_ms``, and a ``PoolTimeout`` is logged as ``pool timeout`` with the connections out at that moment, each with
+its holder and how long it has held it: what the log says of who emptied the pool.
 
 The api opens a second, small pool beside it (``open_heartbeat_pool``, ``EVO_HUB_HEARTBEAT_POOL_SIZE`` connections)
 for the workers' heartbeats and claims alone (``HEARTBEAT_PATHS``), the check of their token included: whatever holds
@@ -36,6 +37,8 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import sys
+import sysconfig
 from contextlib import suppress
 from contextvars import ContextVar
 from time import monotonic
@@ -65,11 +68,35 @@ CONNECT_KWARGS = {
     "tcp_user_timeout": 30_000,
     **KEEPALIVES,
 }
-HOLD_LOG_SECONDS = 2.0  # a pooled connection held this long or longer is logged with its holder (``TimedPool``)
+HOLD_LOG_SECONDS = 1.0  # a pooled connection held this long or longer is logged with its holder (``TimedPool``)
 HOLDERS_LOGGED = 30  # of the connections out when the pool times out, the longest held ones logged
 
 # the request path, set by the api's middleware
 holder: ContextVar[str] = ContextVar("evo_hub_pool_holder", default="-")
+
+
+# the frames ``_call_site`` passes over: the standard library's, the installed packages' and this module's
+_LIBRARY = tuple({sysconfig.get_paths()[key] for key in ("stdlib", "platstdlib", "purelib", "platlib")} | {__file__})
+
+_WRAPPERS = frozenset({"__aenter__", "__aexit__"})  # a context manager that begins a transaction for its caller
+
+
+def _call_site() -> str:
+    """Where the code that takes a connection now is, as ``path:line in function``: the first frame up the stack of the
+    hub's code (``evo_agents``) but this module and a context manager's ``__aenter__`` (``UnitOfWork``), or else of
+    no library (the standard library, SQLAlchemy, psycopg). SQLAlchemy's async engine awaits ``getconn`` on the
+    caller's own stack (``greenlet_spawn``), so the frame is the code that began the transaction. "-" when every frame
+    is a library's."""
+    frame = sys._getframe(1)
+    while frame is not None:
+        path = frame.f_code.co_filename
+        ours = "evo_agents/" in path and path != __file__  # the hub's, installed in site-packages or not
+        wrapper = frame.f_code.co_name in _WRAPPERS
+        if not wrapper and (ours or not (path.startswith(_LIBRARY) or path.startswith("<"))):
+            short = path[path.rfind("evo_agents/") :] if ours else path.rsplit("/", 1)[-1]
+            return f"{short}:{frame.f_lineno} in {frame.f_code.co_name}"
+        frame = frame.f_back
+    return "-"
 
 
 def _holder() -> str:
@@ -104,6 +131,7 @@ class TimedPool(AsyncConnectionPool):
 
     def __init__(self, *args, **kwargs):
         self._out: dict[int, tuple[float, str]] = {}  # id of a connection out: (when it was taken, who took it)
+        self._sites: dict[int, str] = {}  # id of a connection out: the call site that took it (``_call_site``)
         super().__init__(*args, **kwargs)
 
     async def getconn(self, timeout: float | None = None):
@@ -117,12 +145,13 @@ class TimedPool(AsyncConnectionPool):
             )
             raise
         self._out[id(conn)] = (monotonic(), who)
+        self._sites[id(conn)] = _call_site()
         return conn
 
     async def putconn(self, conn) -> None:
-        taken = self._out.pop(id(conn), None)
+        taken, site = self._out.pop(id(conn), None), self._sites.pop(id(conn), "-")
         if taken is not None and (held := monotonic() - taken[0]) >= HOLD_LOG_SECONDS:
-            log.info("pool connection held", extra={"holder": taken[1], "held_ms": _ms(held)})
+            log.info("pool connection held long", extra={"holder": taken[1], "call_site": site, "held_ms": _ms(held)})
         await super().putconn(conn)
 
     def serving(self, within: float, but: str = "") -> bool:

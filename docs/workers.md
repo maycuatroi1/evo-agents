@@ -404,6 +404,7 @@ States, in the order a list sorts them; a machine in none is healthy, and one ma
 | `offline` | every worker offline (no heartbeat for 300 seconds) | after 15 minutes |
 | `no_runs_disk` | a worker's disk band is low: the hub gives it no run | yes |
 | `held_memory` | its daemon has held claims back for want of memory for 10 minutes | yes |
+| `quarantined` | a worker of it lost runs and claims no new run until its quarantine ends ([Quarantine](#quarantine)) | yes |
 | `not_ready` | a worker not drained is not ready (a pool node with a high doctor finding or an old report) | yes |
 | `disk_low_soon` | free disk under 1.5 times the reserve, not yet low | yes |
 | `cpu_saturated` | `pressure_pct` at 50 or more in every sample of the last 15 minutes | no |
@@ -435,8 +436,8 @@ also carries `headroom_gb`, and `engine_gb` and `engine_unused_gb` when the daem
 
 ### When a machine stops taking runs
 
-A machine stops taking runs when it is `no_runs_disk`, `offline` for more than 15 minutes, or `held_memory` (held back
-for 10 minutes or more): the states of `machines.STOPPED` once they are in `needs_you`. The job `hub.machine_notices`,
+A machine stops taking runs when it is `no_runs_disk`, `offline` for more than 15 minutes, `held_memory` (held back
+for 10 minutes or more) or `quarantined`: the states of `machines.STOPPED` once they are in `needs_you`. The job `hub.machine_notices`,
 every minute, reads the states of each machine and owner as `GET /v1/machines` does, without the samples, and tells
 the owner of the workers on a machine that just stopped with one notice `machine_stopped`, in the Inbox and pushed to
 their devices (`evo_agents/hub/server/workers/service/machine_notices.py`). A job and not the heartbeat opens a stop,
@@ -450,11 +451,69 @@ states and not `offline_long`: the row is deleted, and the machine's next stop i
 
 The notice carries ids and figures in `details`, and the web writes its words from them: `machine` (the key),
 `hostname`, `state`, `worker_ids`, `last_heartbeat_at`, and `free_gb` and `reserve_gb` (the lowest of its workers) for
-`no_runs_disk` or `room_mb` for `held_memory`. Its title and body are the English the hub's channels and push show,
+`no_runs_disk`, `room_mb` for `held_memory`, or `quarantined_until` (the latest end) and `lost_runs` for `quarantined`.
+Its title and body are the English the hub's channels and push show,
 and its link is the machine's page, `/workers/machines/{key}`. A member turns the kind off in the Inbox's settings
 (`runs.MUTABLE_NOTICE_KINDS`, `docs/notifications.md`): the stop still opens for them, with no notice, so turning it on
 again mid-stop sends nothing. The table starts empty: the first pass after the deploy tells the owners of the machines
 stopped at that time, except those already `offline_long`.
+
+### Logins a claim reads
+
+Each heartbeat carries the state of each runtime's login on the machine (`health.logins`: `ok`, `leased`,
+`unauthorized`, `missing` or `unknown`). A worker whose last heartbeat says a runtime's login is `unauthorized` or
+`missing` (`runs.BLOCKING_LOGINS`) claims no run that would run that runtime on the machine's own login, which would
+fail at its first model call. A run runs a runtime when it asks for it, or asks for `any` and gets it: the claim puts
+the runtimes whose login works first, so a run asking for `any` that its profile lets run on one of them goes there.
+
+A run still goes to that worker when the hub leases it an account of the runtime, as it then logs in with the account
+and not the machine's login:
+
+- it took one already (`run_accounts`: a resumed run, one that failed over);
+- it runs through the model gateway, on a runtime of the gateway;
+- it is a run of an agent whose account pool has an account of the runtime it can use now (an env account of one of
+  the runtime's variables, or a provider account for a runtime of the gateway);
+- it is a run of no agent and no Curator kind, and an env secret of one of the runtime's variables bound to its
+  project reaches the worker.
+
+A Curator run (review, judge and the other night kinds) takes the accounts its charter names, so it counts as running on
+the machine's login. A command run and a browser login run no model and are never held back. `unknown` never blocks:
+a daemon that cannot tell does not stop the queue. The variables of each runtime are `ops.repository.batches.LEASE_VARS`.
+
+Each blocked runtime is one condition of the claim, keyed `logins:<runtime>`
+(`evo_agents/hub/server/runs/service/login_gates.py`), read by the claim and by the reasons a queued run waits
+(`evo-agents hub run candidates`, the inbox's diagnosis) from the same `Claimer`, so both say the same. The reason
+names the runtime and the login state, and what to do: sign the runtime in again on the machine, or give the run an
+account of it.
+
+### Quarantine
+
+A worker that loses runs claims none for a while, so a machine that sleeps, drops off the network or kills its daemon
+does not take the queue's runs one after another. A loss is a run of the worker whose lease ran out: `lost`, or
+`failed` on its last attempt for that (`failure_cause` `lease_lost`). A worker that loses 2 runs within 60 minutes
+claims no new run for 30 minutes after the last of them. A loss counts for none when it was the hub's: at least two
+workers, and more than half of the workers that held runs then, lost runs within 10 minutes of it (a deploy of the hub,
+its network going down).
+
+The thresholds are constants of `server.workers.repository.quarantine` (`QUARANTINE_LOSSES`,
+`QUARANTINE_WINDOW_SECONDS`, `QUARANTINE_SECONDS`, `HUB_LOSS_WINDOW_SECONDS`). Nothing stores a quarantine: the hub
+reads it off the runs table each time, from the newest 200 runs of a worker
+(`evo_agents/hub/server/workers/repository/quarantine.py`).
+
+- The claim stops at `quarantine`, before the queue is read, and the reasons a queued run waits say the worker lost
+  runs and when it takes runs again (a wait, not a block).
+- `GET /v1/workers`, `GET /v1/workers/{id}` and `evo-agents worker list` show `quarantined_until` (null when in none)
+  and `lost_runs`; the worker's page shows a note with the end time.
+- Its machine is `quarantined`, a state of `machines.STOPPED`, so the owner gets one notice `machine_stopped` a
+  quarantine ([When a machine stops taking runs](#when-a-machine-stops-taking-runs)).
+
+The next attempt of a run lost on a worker goes to any other worker, as before; the worker that lost it takes it only
+once it is steady ([Re-attach](#re-attach)), and not while it is in quarantine. An attempt pinned to that worker (the
+next turn of a chat session) moves off it when the worker is in quarantine, or lost the attempt before too, and another
+ready node of the agent's pool can take it: the session goes along with the pool. Otherwise its session is on that
+machine alone, and the attempt waits out the quarantine there. No dispatch loses three attempts on one worker in a row:
+the claim passes over a run whose two attempts before it were lost on the worker (`lost_twice_here`), and a pinned
+attempt that could go nowhere else fails on its second loss there instead of queueing a third.
 
 ## Run states
 
@@ -525,6 +584,36 @@ an attempt pinned to that worker waits for it. Attempts still count: a run is tr
 (`runs.MAX_ATTEMPTS`), the first included. While an attempt waits, the run shows `steady_wait`: the worker, and
 `steady_at`, when it becomes steady if its heartbeats keep coming (null while it sends none). The run page says so
 above its timeline, and `evo-agents hub run show` in its `waits for` line.
+
+### A run past its timeout
+
+A run's timeout counts agent time: the time the run spends `leased`, `running`, `interactive` or `verifying`, from
+its agent's first start. A wait for its owner's answer does not count. Three things stop a run that passes it, so no
+single failure keeps it going:
+
+- The worker checks the timeout between its own steps. When the run passes it, the worker stops the agent and reports
+  `failed` with `failure_cause` `timeout`, or `cancelled` when the owner asked to cancel.
+- The reaper (`runs.service.reaper.end_timed_out`) ends every held run past its timeout at its next pass, once a minute. It
+  does this whatever the worker's heartbeats say: a heartbeat still extends the lease, but it does not keep a run
+  past its timeout alive. The run ends `failed` ("it ran past its timeout of N minutes"), or `cancelled` when a
+  cancel was asked. The next heartbeat answers `held: false, cancel: true`, and the worker stops the run's agent and
+  its verify commands, `worker step` verify jobs included. When ending one run raises an error, the reaper still ends
+  the others in the same pass, and tries that run again at the next pass.
+- The worker has a local deadline (`runner.deadline`): the run has ended on the worker by its timeout plus 10
+  minutes. This covers a worker that hangs after the agent's turn: a report resent to a hub that does not take it,
+  events that never drain, or a plan read again and again. About 7 minutes past the timeout, the worker stops all of
+  the run's work: the agent, the verify commands and verify jobs, the plan read and the result report. It ends the
+  run `failed` with cause `timeout` (or `cancelled`) without waiting for the hub. It writes the report that ends the
+  run to `spool/<run>.end`, next to the run's events, and tries to send it once. Each hub call on this path has its
+  own timeout, so the total wait is bounded. A report the hub does not take yet is sent after the run's events once
+  the hub answers, by this daemon or by the next one at its start. A run the hub already let go of ends with no
+  report.
+
+`/v1/health` reports `reaper_last_pass_at`: the time the newest `hub.recover_runs` job that succeeded ended. Its
+`status` is not `ok` (HTTP 503, with `reaper` in `failed`) when that pass is more than 5 minutes old, or when the
+hub's worker queued the reaper and no pass ever succeeded. A reaper that stopped, or fails on every pass, ends no run
+past its timeout and no lost run. A hub whose worker never queued the reaper (a new database) reports null and stays
+`ok`.
 
 ### Re-attach
 
@@ -3685,6 +3774,58 @@ starts, and a takeover is noted as unsupported while the run goes on headless.
   only to print that in the terminal, then closes: nothing is attached and nothing typed reaches the machine.
 - A daemon that starts closes the tmux sessions of the runs a previous daemon left unfinished.
 
+### Keys a run leaves
+
+An agent runs as the worker's user, so an `ssh-keygen` it runs (to test a deploy key, say) writes into the same
+`~/.ssh` every worker of that user reads. The doctor of each of them then finds a key that opens without a passphrase
+(`ssh-private-key`, high), and a worker with a high finding takes no run of a pool until its next clean report. The
+worker keeps a run's keys out of that directory (`evo_agents/worker/runner/keys.py`):
+
+- When a run starts, the daemon notes what `~/.ssh` holds: each file and its inode, and the time. The note is kept in
+  the run's directory (`ssh-before.json`), so a daemon that restarts reads the same one.
+- When the run is over on this worker (done, failed, cancelled, lost, or parked, since the run that resumes a parked
+  one has another number), the daemon moves each private key that came after the note into
+  `~/.evo/keys-of-runs/run-<run>` (mode 0700), with its `.pub` when that came after too. A `moved.json` there names
+  where each file was. A file `~/.ssh` held when the run started is never touched, whatever happened to it since.
+- The run gets one event, "run N left K private key(s) under ~/.ssh (...); the worker moved them to ...", with the
+  paths and never what a key holds, and worker.log says `moved the private keys a run left under ~/.ssh`.
+- No cleanup of the worker deletes `~/.evo/keys-of-runs`. The doctor names each run whose keys are still there
+  (`ssh-key-of-run`, medium: "run N left the private key(s) ..."). Delete the directory once you have looked at the
+  keys, or move a key you want back yourself.
+
+The daemon sends a new doctor report when one of its runs ends (runs that end within 10 seconds of the first make one
+report) and when the hub's heartbeat answer says `doctor_now`. It also looks at the private keys of `~/.ssh` every 2
+minutes and reports again as soon as they are not those of its last report. So when another worker's run leaves a key,
+and that worker moves it, every worker of the machine is ready again within 5 minutes rather than a day.
+
+Two runs of the machine at once share `~/.ssh`: a key that came while both ran goes with the run that is over first.
+
+### Run scope
+
+On Linux with a systemd user manager and cgroup v2, the agent of each run, and every process it starts, runs in a
+transient scope of its own, `evo-agents-run-<run>-<pid>.scope`, in the slice of the worker's service
+(`evo-agents-workers.slice` for an installed service, else `app.slice`) (`evo_agents/worker/runner/scope.py`). The daemon
+stays in its service. The scope's memory limit (`MemoryMax`, with no swap) is the worker's share of the room:
+
+    MemoryMax = max(1024 MB, ceiling / workers)
+
+where `ceiling` is the least `memory.high` or `memory.max` of the slice and its ancestors (the machine's `MemTotal`
+when none says), and `workers` the worker services in the slice (`evo-agents-worker[-<agent>].service`, at least 1).
+`EVO_WORKER_RUN_MEMORY_MB` in the daemon's environment sets another limit, in MB, for every run; 0 sets none. `EVO_WORKER_RUN_SCOPE=off` gives no run a scope. The
+run's log says "The agent runs in a scope of its own (...), memory N MB".
+
+- When a run's tests take more memory than that, the kernel kills in that scope alone, systemd stops the scope, and
+  the run ends `failed` with the cause `out_of_memory`, naming the limit. The daemon goes on sending heartbeats, and
+  the other runs of the machine go on.
+- The scope stops when the run is over on this worker (done, failed, cancelled, lost): nothing the agent started lives
+  on. A parked run keeps its scope, so the background jobs its wait is for go on; the updater's tidying stops those
+  scopes once no line needs them.
+- The agent joins the scope itself before it runs anything: the daemon puts the `busctl --user` call that makes the
+  scope in the agent's environment (`EVO_RUN_SCOPE`), and the launcher takes it out and makes the call with its own pid
+  before it starts the runtime. A call that fails leaves the agent where it was.
+- macOS, a daemon under no user manager, a machine without cgroup v2, `busctl` or `systemctl`, or a user manager
+  without the memory controller keep the process group of before, as do runs in a container and interactive runs.
+
 ### Sleep and wake
 
 A run needs the machine awake. While the daemon holds at least one run, on macOS, it holds two power assertions
@@ -3781,25 +3922,50 @@ The causes a failed run's report gives (`failure_cause`, `runs.FAILURE_CAUSES`):
 | `origin` | the project lists no origin for a repo it needs (preflight) |
 | `credentials` | git cannot read or push to a repo with what the run holds, or no token the agent of a plan run has can open the pull request of a repo on GitHub (preflight), or the remote refused the fetch or the push for its credential |
 | `missing_tool` | a program a verify command or a hidden check calls is not on PATH (preflight), a verify command exited 127, or a repo asks for a Python environment and uv is not on PATH |
-| `environment` | the run's claim names a plugin's environment, a container, that the worker cannot run its agent in: no container engine, one that does not answer, an image it cannot pull, a kind or mode of run a container does not take (preflight); or the Python environment a repo asks for was not made ([The Python environment of a worktree](#the-python-environment-of-a-worktree)) |
+| `environment` | the run's claim names a plugin's environment, a container, that the worker cannot run its agent in: no container engine, one that does not answer, an image it cannot pull, a kind or mode of run a container does not take (preflight); or the Python environment a repo asks for was not made ([The Python environment of a worktree](#the-python-environment-of-a-worktree)); or git found no identity to commit with ("Please tell me who you are"), never `push_conflict` |
 | `push_conflict` | the remote branch moved on and the run's own commits could not go on top of it: on a default branch the plan names, they did not rebase or their verify failed after the rebase, and are on `evo-run/<run>`; on another branch, the remote refused the push; a step run's replay onto the plan's branch that conflicts or fails its verify ends the same way, with the work on `evo-run/<run>` |
 | `push_declined` | origin declined the push of the run's branch by a rule of its own (a hook, a protected branch, a ruleset: git's `[remote rejected]`), neither for its credential nor because the branch moved on; the error ends with origin's reason, and the commits are still in the run's worktree. A chat run that failed so goes on in its session at the next message, whose run pushes again ([Chat runs](#chat-runs)); a triage agent asks the owner rather than rerun it |
 | `verify_failed` | a verify command the daemon ran again exited other than 0 |
 | `timeout` | it ran past its timeout |
 | `cost_cap`, `turn_cap`, `time_cap` | the agent stopped at that cap of the run's budget |
 | `checkout` | the fetch, or the worktree, went wrong for another reason |
+| `out_of_memory` | the kernel killed the agent, or a process of it, at the memory limit of the run's scope ([Run scope](#run-scope)) |
 | `runtime` | the worker has no adapter for the runtime, cannot run it interactive, has no login the run may use, or cannot apply the run's agent profile |
 | `worker_stopped` | the daemon was stopped, or failed, while it held the run |
 | `branch_mismatch` | the worktree is on another branch than the run's: the worker compares full refs (`refs/heads/<branch>`), so a tag with the branch's name is no mismatch, and the error names both refs |
 | `rate_limit` | the agent's account hit its usage limit and the run could not move to another account ([An account's usage limit](#an-accounts-usage-limit)) |
 | `account_auth` | the agent's account failed to authenticate (the API refused its token, a 401) and the run could not move to another account ([An account's usage limit](#an-accounts-usage-limit)) |
 | `steps_left` | a plan run's agent kept ending its turn with steps of the plan to do and no decision open after the worker sent it back to them `keep_going` times in a row; the run pushed what it did first, and the error carries the agent's summary |
+| `remote_unavailable` | a git fetch, clone, ls-remote or push could not reach the remote: its TLS certificate expired or does not match, DNS does not know the host, there is no route, the connection timed out or was refused. The error ends with `remote <host> unavailable (<kind>)`, and the hub holds the runs of that host instead of failing them ([Remote outages](#remote-outages)) |
+| `model_refusal` | the model refused the request ("safeguards flagged this message"). A triage agent never reruns it on the same model: it asks the owner for another model or a change of the step |
 
 Every run of kind step, plan, author or chat that ends `failed` carries a `failure_cause`: the worker's when it sent
 one; otherwise (the agent's own error, an older daemon, a failure the hub ended: a revoked worker, a lost lease on the
 last attempt) the hub reads it from the error the way the Curator's figures do (`evo_agents.hub.curator.review.run_cause`) and
 writes a `system` event in the run's log saying the cause is a guess (`failure_cause_inferred: true`). A review or judge
 run keeps the cause its worker sent, and the Curator's figures read the rest from the error as before.
+
+### Remote outages
+
+Sometimes a Git remote cannot be reached at all: its TLS certificate expired, its DNS name stopped resolving, or its
+network is down. Every run of its repos then fails the same way on every machine. The hub treats this as one outage
+of the remote, not as many failed runs.
+
+- The worker gives such a failure the cause `remote_unavailable`, and its error names the host and the kind:
+  `tls`, `dns`, `route`, `timeout`, `refused` or `other`. An older daemon reports it as `checkout` or `credentials`;
+  the hub reads the same line and changes the cause.
+- The hub opens an outage of the host (`remote_outages`). A TLS error opens it at once, since no retry fixes a
+  certificate. Any other kind opens it once runs on two different machines fail to reach the host within 10 minutes.
+- While the outage is open, no worker claims a queued run with a repo on that host. The queue says why, for example
+  "waits for the remote git.northwind.test of repo lumen-api, unavailable since 2026-12-02 08:14 UTC (outage #3)".
+- The run that failed does not fail: it ends `lost`, and its next attempt is queued and held like the others, up to
+  10 attempts in all. No triage thread opens, and the night shift's circuit breaker does not count it.
+- The owner of the project gets one notice `run_failed` for the outage, however many runs it holds.
+- The hub may not reach a remote inside its member's own network, so a worker probes it. Every 5 minutes, the
+  heartbeat answer of one worker that serves a project with a repo on that host names the outage in `remote_probes`
+  (feature `remote_probes`). The daemon runs `git ls-remote` of the repo's origin and says in its next heartbeat
+  whether the remote answered. A remote that answers, even to refuse the credential, is reachable: the outage ends and
+  the held runs are claimed at the next heartbeats.
 
 ### An account's usage limit
 

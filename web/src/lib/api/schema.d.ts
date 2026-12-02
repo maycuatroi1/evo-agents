@@ -27223,6 +27223,11 @@ export interface components {
                     [key: string]: number;
                 };
             };
+            /**
+             * Reaper Last Pass At
+             * @description when the newest pass of the reaper (job hub.recover_runs) that succeeded ended; older than 5 minutes fails the status as reaper
+             */
+            reaper_last_pass_at?: string | null;
         };
         /**
          * HealthReport
@@ -27272,6 +27277,11 @@ export interface components {
             update_now?: components["schemas"]["UpdateNowRequest"] | null;
             /** @description the owner asked the daemon to install Chromium, as `evo-agents worker browser install` does; once installed, its heartbeat lists the feature browser. Absent when no request is open; sent only to a daemon that says browser_install */
             browser_install?: components["schemas"]["BrowserInstallRequest"] | null;
+            /**
+             * Remote Probes
+             * @description for a daemon that says remote_probes: the outages of Git remotes it probes now, each with the origin to run `git ls-remote` on, reported in remote_probes of its next heartbeat. Absent when there is none
+             */
+            remote_probes?: components["schemas"]["RemoteProbe"][] | null;
         };
         /** HeartbeatRequest */
         HeartbeatRequest: {
@@ -27326,6 +27336,11 @@ export interface components {
             browser?: components["schemas"]["BrowserReport"] | null;
             /** @description for a daemon that says browser_install, where it stands with the owner's Install browser the answer carried; null when it carries none */
             browser_install?: components["schemas"]["BrowserInstallReport"] | null;
+            /**
+             * Remote Probes
+             * @description for a daemon that says remote_probes: how the probes of remote_probes in the last answers went; one that reached its remote ends the outage. None from an older daemon
+             */
+            remote_probes?: components["schemas"]["RemoteProbeReport"][] | null;
             /** @description the free disk of its worktrees' drive and each runtime's login, as the daemon last looked; each heartbeat sets what the hub shows, and none clears it, as from an older daemon */
             health?: components["schemas"]["HealthReport"] | null;
             /**
@@ -30767,7 +30782,7 @@ export interface components {
              * States
              * @description its states in the order of machines.STATES; none: healthy
              */
-            states: ("offline_long" | "offline" | "no_runs_disk" | "held_memory" | "not_ready" | "disk_low_soon" | "cpu_saturated" | "draining" | "busy" | "never_connected")[];
+            states: ("offline_long" | "offline" | "no_runs_disk" | "held_memory" | "quarantined" | "not_ready" | "disk_low_soon" | "cpu_saturated" | "draining" | "busy" | "never_connected")[];
             /**
              * Needs You
              * @description whether one of its states is one a person acts on
@@ -30839,7 +30854,7 @@ export interface components {
              * States
              * @description its states in the order of machines.STATES; none: healthy
              */
-            states: ("offline_long" | "offline" | "no_runs_disk" | "held_memory" | "not_ready" | "disk_low_soon" | "cpu_saturated" | "draining" | "busy" | "never_connected")[];
+            states: ("offline_long" | "offline" | "no_runs_disk" | "held_memory" | "quarantined" | "not_ready" | "disk_low_soon" | "cpu_saturated" | "draining" | "busy" | "never_connected")[];
             /**
              * Needs You
              * @description whether one of its states is one a person acts on
@@ -31010,7 +31025,7 @@ export interface components {
             /** Key */
             key: string;
             /** States */
-            states: ("offline_long" | "offline" | "no_runs_disk" | "held_memory" | "not_ready" | "disk_low_soon" | "cpu_saturated" | "draining" | "busy" | "never_connected")[];
+            states: ("offline_long" | "offline" | "no_runs_disk" | "held_memory" | "quarantined" | "not_ready" | "disk_low_soon" | "cpu_saturated" | "draining" | "busy" | "never_connected")[];
         };
         /** MachineNeedsYou */
         MachineNeedsYou: {
@@ -41709,10 +41724,10 @@ export interface components {
         RateLimitAnswer: {
             /**
              * Action
-             * @description none: usage kept, go on; failover: ask for the run's leases again, the new account's value is in them, and go on in the same session; stop: end the run failed with cause rate_limit, or account_auth for unauthorized
+             * @description none: usage kept, go on; failover: ask for the run's leases again, the new account's value is in them, and go on in the same session; stop: end the run failed with cause rate_limit, or account_auth for unauthorized; wait (only to a daemon whose heartbeat says limit_waits): end the agent's turn, the run's wait decision_id is open until ready_at, when the run resumes in the same session
              * @enum {string}
              */
-            action: "none" | "failover" | "stop";
+            action: "none" | "failover" | "stop" | "wait";
             /**
              * Secret Id
              * @description the account the run has now, by its secret's id
@@ -41730,14 +41745,19 @@ export interface components {
             cooldown_until?: string | null;
             /**
              * Ready At
-             * @description with stop: when an account is ready first
+             * @description with stop: when an account is ready first; with wait: when the run wakes
              */
             ready_at?: string | null;
             /**
              * Reason
-             * @description with stop: why the run cannot move
+             * @description with stop or wait: why the run cannot move
              */
             reason?: string | null;
+            /**
+             * Decision Id
+             * @description with wait: the wait decision the hub opened
+             */
+            decision_id?: number | null;
         };
         /** RateLimitReport */
         RateLimitReport: {
@@ -42619,6 +42639,48 @@ export interface components {
             watched_since: string;
             /** Checked At */
             checked_at: string | null;
+        };
+        /**
+         * RemoteProbe
+         * @description An outage of a Git remote the daemon probes: `git ls-remote` of ``origin``, a repo on ``host``.
+         */
+        RemoteProbe: {
+            /**
+             * Id
+             * @description the outage, which the report of the probe names
+             */
+            id: number;
+            /**
+             * Host
+             * @description the remote's host, such as git.northwind.test
+             */
+            host: string;
+            /**
+             * Origin
+             * @description the origin of a repo of a project the worker serves, on that host
+             */
+            origin: string;
+        };
+        /**
+         * RemoteProbeReport
+         * @description How the probe of an outage of remote_probes in the answer went.
+         */
+        RemoteProbeReport: {
+            /**
+             * Id
+             * @description the outage the answer named
+             */
+            id: number;
+            /**
+             * Ok
+             * @description whether the remote answered (a refused credential counts: it was reached)
+             */
+            ok: boolean;
+            /**
+             * Error
+             * @description what git said when it did not
+             */
+            error?: string | null;
         };
         /** Removal */
         Removal: {
@@ -53244,6 +53306,17 @@ export interface components {
             drained_at: string | null;
             /** Revoked At */
             revoked_at: string | null;
+            /**
+             * Quarantined Until
+             * @description when the quarantine of a worker that lost runs ends (docs/workers.md, Quarantine): it claims no new run until then; null when it is in none
+             */
+            quarantined_until?: string | null;
+            /**
+             * Lost Runs
+             * @description the runs it lost in the window that opened its quarantine; 0 when it is in none
+             * @default 0
+             */
+            lost_runs: number;
         };
         /**
          * WorkerBrowserInstall

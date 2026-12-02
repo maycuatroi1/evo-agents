@@ -1,7 +1,7 @@
 """The CI a release schedule runs on a release branch before the hub tags it.
 
-Revision ID: 0282
-Revises: 0281
+Revision ID: 0283
+Revises: 0282
 Create Date: 2026-12-03
 
 Plan release-tags-green, step 3. release_schedules gains pretag_workflow: the file name of a workflow the hub
@@ -22,8 +22,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision = "0282"
-down_revision = "0281"
+revision = "0283"
+down_revision = "0282"
 branch_labels = None
 depends_on = None
 
