@@ -62,3 +62,16 @@ when none of its answer files is in that tree.
 
 Over all splits, identifier: 96 of 200 all absent. Concept-code: 8 of 77 all absent, 12 some absent.
 The identifier finding of 20/71 does not match the pulled sets, and I cannot reproduce its denominator.
+
+## Refresh to v3
+
+Route chosen in decision #2301 (option "carry"): `evo-agents hub kg eval-set pull` strips the files and nodes of
+holdout questions, and push stores the file as the whole next version, so a v3 built from a pull would erase the
+holdout answers. Push now keeps, for a holdout question sent without answers (no files and no nodes), the stored
+files and nodes of the same id from the latest version of the set (`carry_holdout_answers` in
+`evo_agents/hub/server/kg/service/eval_sets.py`).
+
+Holdout questions whose stored answers are stale are not remapped: they are skipped as `stale_answers`. Only the
+tune questions are remapped in v3.
+
+The push of v3 waits for this change to be merged and deployed on the hub; a later run does the remap and the push.
