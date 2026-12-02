@@ -20,7 +20,7 @@ from datetime import datetime, timedelta
 from sqlalchemy import and_, func, or_, select, true
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import runs, tables
+from evo_agents.hub import remote_failures, runs, tables
 
 LOST_CAUSE = "lease_lost"
 REAPER_ERROR = "stopped extending the lease"  # what the reaper writes of a run whose lease ran out
@@ -49,9 +49,12 @@ class Held:
 
 
 def loss(r):
-    """Whether run ``r`` (the runs table or an alias of it) ended as a loss of its worker, as SQL."""
+    """Whether run ``r`` (the runs table or an alias of it) ended as a loss of its worker, as SQL. A run the hub ended
+    lost because its remote could not be reached (``remote_failures.REMOTE_UNAVAILABLE``) is the remote's, not the
+    worker's."""
     reaped = or_(r.c.failure_cause == LOST_CAUSE, r.c.error.contains(REAPER_ERROR, autoescape=True))
-    return or_(r.c.state == "lost", and_(r.c.state == "failed", reaped))
+    workers = r.c.failure_cause.is_distinct_from(remote_failures.REMOTE_UNAVAILABLE)
+    return or_(and_(r.c.state == "lost", workers), and_(r.c.state == "failed", reaped))
 
 
 def _newest(since: datetime, *, losses_only: bool):

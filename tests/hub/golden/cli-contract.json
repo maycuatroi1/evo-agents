@@ -144729,6 +144729,21 @@
                 }
               ],
               "description": "the owner asked the daemon to install Chromium, as `evo-agents worker browser install` does; once installed, its heartbeat lists the feature browser. Absent when no request is open; sent only to a daemon that says browser_install"
+            },
+            "remote_probes": {
+              "anyOf": [
+                {
+                  "items": {
+                    "$ref": "#/components/schemas/RemoteProbe"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Remote Probes",
+              "description": "for a daemon that says remote_probes: the outages of Git remotes it probes now, each with the origin to run `git ls-remote` on, reported in remote_probes of its next heartbeat. Absent when there is none"
             }
           },
           "type": "object",
@@ -144897,6 +144912,22 @@
                 }
               ],
               "description": "for a daemon that says browser_install, where it stands with the owner's Install browser the answer carried; null when it carries none"
+            },
+            "remote_probes": {
+              "anyOf": [
+                {
+                  "items": {
+                    "$ref": "#/components/schemas/RemoteProbeReport"
+                  },
+                  "type": "array",
+                  "maxItems": 64
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Remote Probes",
+              "description": "for a daemon that says remote_probes: how the probes of remote_probes in the last answers went; one that reached its remote ends the outage. None from an older daemon"
             },
             "health": {
               "anyOf": [
@@ -180002,6 +180033,71 @@
             "checked_at"
           ],
           "title": "ReleaseTag"
+        },
+        "RemoteProbe": {
+          "properties": {
+            "id": {
+              "type": "integer",
+              "maximum": 9.223372036854776e+18,
+              "minimum": 1.0,
+              "title": "Id",
+              "description": "the outage, which the report of the probe names"
+            },
+            "host": {
+              "type": "string",
+              "title": "Host",
+              "description": "the remote's host, such as git.northwind.test"
+            },
+            "origin": {
+              "type": "string",
+              "title": "Origin",
+              "description": "the origin of a repo of a project the worker serves, on that host"
+            }
+          },
+          "type": "object",
+          "required": [
+            "id",
+            "host",
+            "origin"
+          ],
+          "title": "RemoteProbe",
+          "description": "An outage of a Git remote the daemon probes: `git ls-remote` of ``origin``, a repo on ``host``."
+        },
+        "RemoteProbeReport": {
+          "properties": {
+            "id": {
+              "type": "integer",
+              "maximum": 9.223372036854776e+18,
+              "minimum": 1.0,
+              "title": "Id",
+              "description": "the outage the answer named"
+            },
+            "ok": {
+              "type": "boolean",
+              "title": "Ok",
+              "description": "whether the remote answered (a refused credential counts: it was reached)"
+            },
+            "error": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 500
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Error",
+              "description": "what git said when it did not"
+            }
+          },
+          "type": "object",
+          "required": [
+            "id",
+            "ok"
+          ],
+          "title": "RemoteProbeReport",
+          "description": "How the probe of an outage of remote_probes in the answer went."
         },
         "Removal": {
           "properties": {

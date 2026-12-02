@@ -3927,12 +3927,36 @@ The causes a failed run's report gives (`failure_cause`, `runs.FAILURE_CAUSES`):
 | `rate_limit` | the agent's account hit its usage limit and the run could not move to another account ([An account's usage limit](#an-accounts-usage-limit)) |
 | `account_auth` | the agent's account failed to authenticate (the API refused its token, a 401) and the run could not move to another account ([An account's usage limit](#an-accounts-usage-limit)) |
 | `steps_left` | a plan run's agent kept ending its turn with steps of the plan to do and no decision open after the worker sent it back to them `keep_going` times in a row; the run pushed what it did first, and the error carries the agent's summary |
+| `remote_unavailable` | a git fetch, clone, ls-remote or push could not reach the remote: its TLS certificate expired or does not match, DNS does not know the host, there is no route, the connection timed out or was refused. The error ends with `remote <host> unavailable (<kind>)`, and the hub holds the runs of that host instead of failing them ([Remote outages](#remote-outages)) |
+| `model_refusal` | the model refused the request ("safeguards flagged this message"). A triage agent never reruns it on the same model: it asks the owner for another model or a change of the step |
 
 Every run of kind step, plan, author or chat that ends `failed` carries a `failure_cause`: the worker's when it sent
 one; otherwise (the agent's own error, an older daemon, a failure the hub ended: a revoked worker, a lost lease on the
 last attempt) the hub reads it from the error the way the Curator's figures do (`evo_agents.hub.review.run_cause`) and
 writes a `system` event in the run's log saying the cause is a guess (`failure_cause_inferred: true`). A review or judge
 run keeps the cause its worker sent, and the Curator's figures read the rest from the error as before.
+
+### Remote outages
+
+Sometimes a Git remote cannot be reached at all: its TLS certificate expired, its DNS name stopped resolving, or its
+network is down. Every run of its repos then fails the same way on every machine. The hub treats this as one outage
+of the remote, not as many failed runs.
+
+- The worker gives such a failure the cause `remote_unavailable`, and its error names the host and the kind:
+  `tls`, `dns`, `route`, `timeout`, `refused` or `other`. An older daemon reports it as `checkout` or `credentials`;
+  the hub reads the same line and changes the cause.
+- The hub opens an outage of the host (`remote_outages`). A TLS error opens it at once, since no retry fixes a
+  certificate. Any other kind opens it once runs on two different machines fail to reach the host within 10 minutes.
+- While the outage is open, no worker claims a queued run with a repo on that host. The queue says why, for example
+  "waits for the remote git.northwind.test of repo lumen-api, unavailable since 2026-12-02 08:14 UTC (outage #3)".
+- The run that failed does not fail: it ends `lost`, and its next attempt is queued and held like the others, up to
+  10 attempts in all. No triage thread opens, and the night shift's circuit breaker does not count it.
+- The owner of the project gets one notice `run_failed` for the outage, however many runs it holds.
+- The hub may not reach a remote inside its member's own network, so a worker probes it. Every 5 minutes, the
+  heartbeat answer of one worker that serves a project with a repo on that host names the outage in `remote_probes`
+  (feature `remote_probes`). The daemon runs `git ls-remote` of the repo's origin and says in its next heartbeat
+  whether the remote answered. A remote that answers, even to refuse the credential, is reachable: the outage ends and
+  the held runs are claimed at the next heartbeats.
 
 ### An account's usage limit
 

@@ -20,7 +20,13 @@ from evo_agents.hub.server.agents.repository import placement as agent_placement
 from evo_agents.hub.server.gateway.repository.accounts import claim_gate
 from evo_agents.hub.server.kg.repository import shared_pool as kg_shared_pool
 from evo_agents.hub.server.runs.models import available
-from evo_agents.hub.server.runs.service import browsers, claim_logins, plugin_environments, plugin_runtimes
+from evo_agents.hub.server.runs.service import (
+    browsers,
+    claim_logins,
+    plugin_environments,
+    plugin_runtimes,
+    remote_outages,
+)
 from evo_agents.hub.server.runs.service.priority import claim_order
 from evo_agents.hub.server.runs.service.profiles import claim_clause, run_packs, runtime_rule
 from evo_agents.hub.server.runs.service.views import lost_here, steady
@@ -379,7 +385,7 @@ def _conditions(at: ClaimShape) -> tuple[Condition, ...]:
 def _gates(at: ClaimShape) -> list[Condition]:
     """What the run's agent profile (``profiles.claim_clause``, with the plugins' environments the worker takes), its
     browser, the model gateway, a judge of merge requests, a review with no repo, a probe run, the agent pools, the
-    account pools and the worker's labels and taints ask of the worker of ``at``, each by its key, then a condition for
+    account pools, the outages of the run's remotes (``remote_outages``) and the worker's labels and taints ask of the worker of ``at``, each by its key, then a condition for
     each runtime whose login blocks (``claim_logins``)."""
     clause = claim_clause(
         at.name,
@@ -399,6 +405,7 @@ def _gates(at: ClaimShape) -> list[Condition]:
         ("context_repos", context_repos_gate(at.features)),
         ("agent_pool", agent_placement.claim_gate(at.worker_id)),
         ("pool_accounts", pool_accounts.claim_gate()),
+        ("remote_outage", ~remote_outages.held(tables.runs)),  # a repo on a remote no worker reaches now
         ("placement", or_(agent_placement.home_run(at.worker_id), at.node.gate(at.worker_id))),
         *claim_logins.conditions(at.worker_id, list(at.runtimes), at.logins),
     ]

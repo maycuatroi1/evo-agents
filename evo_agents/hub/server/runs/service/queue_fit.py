@@ -31,7 +31,7 @@ from evo_agents.hub.server.browser.repository import install as browser_install_
 from evo_agents.hub.server.browser.service import install as browser_install
 from evo_agents.hub.server.kg.repository import shared_pool as kg_shared_pool
 from evo_agents.hub.server.profile_store import profile_of, profile_select
-from evo_agents.hub.server.runs.service import claim_logins, claim_rules, claims, overlap
+from evo_agents.hub.server.runs.service import claim_logins, claim_rules, claims, overlap, remote_outages
 from evo_agents.hub.server.runs.service.candidates import PoolCandidate, RerunCandidates, WorkerCandidate
 from evo_agents.hub.server.runs.service.worker_fit import OFFLINE, worker_problems
 from evo_agents.hub.server.workers.repository import placement as worker_placement
@@ -393,6 +393,10 @@ async def _verdict(conn: AsyncConnection, run, row, profile, home) -> Verdict:
         if key == "dispatcher":
             for reason in await _dispatcher_reasons(conn, row, run):
                 add(key, reason)
+            continue
+        if key == "remote_outage":  # waits: the first probe that reaches the remote ends the outage
+            for line in await remote_outages.held_reasons(conn, run.id):
+                add(key, (line, True))
             continue
         add(key, _condition_reason(key, row, run, profile, home))
     if not failed and run.id in await overlap.blocked(conn, list(claimer.served)):

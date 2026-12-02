@@ -254,6 +254,9 @@ RUN_FAILURE_CAUSES: tuple[tuple[str, re.Pattern], ...] = (
     ("cost_cap", re.compile(r"cost cap", re.I)),
     ("turn_cap", re.compile(r"turns? cap|max(?:imum)? turns", re.I)),
     ("time_cap", re.compile(r"time cap", re.I)),
+    # a remote no worker reached, as remote_failures.marked names it, before timeout, which its kind may read as
+    ("remote_unavailable", re.compile(r"remote \S+ unavailable \((?:tls|dns|route|timeout|refused|other)\)")),
+    ("model_refusal", re.compile(r"safeguards flagged|violates? our Usage Polic", re.I)),
     ("timeout", re.compile(r"past its timeout|timed? ?out", re.I)),
     ("lease_lost", re.compile(r"stopped extending the lease", re.I)),
     ("out_of_memory", re.compile(r"ran out of memory in its scope|\boom[- ]kill", re.I)),

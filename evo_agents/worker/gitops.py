@@ -66,6 +66,7 @@ from collections.abc import Awaitable, Callable, Collection, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
+from evo_agents.hub import remote_failures
 from evo_agents.hub.runs import MAX_NOTICE_BODY_BYTES, MAX_NOTICE_COMMITS, RESULT_DIR, WORKER_MADE, clip, worker_made
 from evo_agents.infra.git import Git, GitFailed, GitTimeout, GitUnavailable
 from evo_agents.infra.git import GitError as InfraGitError
@@ -126,6 +127,16 @@ class GitError(InfraGitError):
 
 class GitAuthError(GitError):
     """The remote refused the command for its credential: none was there, or the remote did not take it."""
+
+
+class GitRemoteUnavailable(GitError):
+    """The remote could not be reached (``remote_failures``: a TLS certificate, DNS, no route, a timeout, a refused
+    connection), not refused: cause ``remote_unavailable``, whose line names ``host`` and ``kind``."""
+
+    def __init__(self, message: str, *, host: str, kind: str) -> None:
+        super().__init__(remote_failures.marked(message, host, kind))
+        self.host = host
+        self.kind = kind
 
 
 class GitIdentityError(GitError):
@@ -216,14 +227,19 @@ class RunGit(Git):
 
 def _failure(command: str, code: int, stdout: str, stderr: str) -> GitError:
     """The error of ``git COMMAND`` that exited ``code``: GitAuthError when the remote refused its credential,
-    GitIdentityError when git had no identity for a commit."""
+    GitRemoteUnavailable when its remote could not be reached, GitIdentityError when git had no identity for a
+    commit."""
+    message = f"git {command} failed ({code}): {tail(stderr or stdout)}"
+    unreachable = None if AUTH_FAILURE.search(stderr) else remote_failures.remote_failure(stderr)
+    if unreachable is not None:
+        return GitRemoteUnavailable(message, host=unreachable[0], kind=unreachable[1])
     if AUTH_FAILURE.search(stderr):
         error: type[GitError] = GitAuthError
     elif NO_IDENTITY.search(stderr or stdout):
         error = GitIdentityError
     else:
         error = GitError
-    return error(f"git {command} failed ({code}): {tail(stderr or stdout)}")
+    return error(message)
 
 
 async def rev(cwd: Path, ref: str) -> str | None:

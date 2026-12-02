@@ -35,6 +35,9 @@ VERIFY_WITH_EDIT = "verify_failed"  # rerun only by an edit of the plan (``triag
 MISSING_TOOL = "missing_tool"
 OFF_PATH = re.compile(r"not on (?:this worker's|the run's) PATH", re.I)  # what the preflight says of a program
 NOT_A_COMMAND = "not runnable as a shell command"  # a verify in prose, which fails on every worker alike
+# the model refused the request (``remote_failures.MODEL_REFUSAL``): the same request on the same model meets the same
+# refusal, so the agent never reruns it; the owner chooses another model or changes the step
+REFUSAL = "model_refusal"
 
 # The causes a failed run is run again of by the agent, with what each needs of the rerun.
 RERUN_CAUSES = {
@@ -81,6 +84,11 @@ def clauses(verify: str) -> list[str]:
 
 def rerun_problem(cause: str | None, *, inferred: bool, confirmed: bool, edited: bool) -> str | None:
     """Why a run that failed of ``cause`` is not rerun by the agent, or None when it may be."""
+    if cause == REFUSAL:
+        return (
+            "the model refused the request (model_refusal), and a rerun on the same model meets the same refusal: ask "
+            "the owner with a decision whether to run the step with another model or to change the step"
+        )
     if cause is None or cause not in RERUN_CAUSES:
         return (
             f"cause {cause or 'unknown'} has no automatic rerun: ask the owner with a decision, one option per thing "

@@ -151,6 +151,11 @@ FAILURE_CAUSES = (
     "steps_left",  # a plan run's agent kept ending its turn with steps of the plan to do and no decision open
     "command_failed",  # the shell command of a command run exited other than 0
     "out_of_memory",  # the kernel killed the agent, or a process of it, at the memory limit of the run's scope
+    # a git fetch, clone, ls-remote or push could not reach its remote (TLS, DNS, no route, a timeout, a refused
+    # connection): the error names the host and the kind (``remote_failures``), and the hub holds the runs of that
+    # host while its outage lasts (``server.runs.service.remote_outages``)
+    "remote_unavailable",
+    "model_refusal",  # the model refused the request (its safeguards flagged it): no rerun on the same model
 )
 PREFLIGHT_CAUSES = ("origin", "credentials", "missing_tool", "environment")  # what a run checks before its agent starts
 FAILURE_CAUSE = r"^[a-z][a-z0-9_]{0,31}$"  # a cause a worker may send, known to this hub or not
@@ -282,6 +287,13 @@ SKILL_SYNC_EVERY_SECONDS = 6 * 3600  # how often a pool node syncs the skills, b
 # account is ready, the agent's turn ends there, the run parks and resumes in the same session
 # (evo_agents.hub.server.runs.service.rate_limits); the hub answers stop to any other daemon, as before
 LIMIT_WAITS = "limit_waits"
+# a daemon that probes the Git remotes the hub names in remote_probes of the heartbeat answer (`git ls-remote` of an
+# origin of a project it serves) and says in its next heartbeat whether each answered: the hub cannot reach a remote in
+# its member's network, so a probe that passed ends the remote's outage (``server.runs.service.remote_outages``)
+REMOTE_PROBES = "remote_probes"
+REMOTE_PROBE_SECONDS = 300  # how often an open outage of a remote is probed
+REMOTE_PAIR_SECONDS = 600  # two machines that fail to reach a remote within this open its outage (a TLS error at once)
+REMOTE_ATTEMPTS = 10  # the most attempts of a run its remote's outages queue again; past it, the run fails
 # what this package's daemon says it does besides its kinds of run (features of its heartbeat)
 WORKER_FEATURES = (
     SESSION_PER_STEP,
@@ -307,6 +319,7 @@ WORKER_FEATURES = (
     PROBE_CHANGE_ARMS,
     CONTEXT_REPOS,
     LIMIT_WAITS,
+    REMOTE_PROBES,
 )
 HUB_FEATURES = WORKER_FEATURES  # the features a heartbeat may name that the hub keeps
 Runtime = Literal["claude-code", "opencode", "codex"]

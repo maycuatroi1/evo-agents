@@ -51,7 +51,7 @@ import logging
 
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import chats, features, runs, triage_rules
+from evo_agents.hub import chats, features, remote_failures, runs, triage_rules
 from evo_agents.hub.server import hub_settings
 from evo_agents.hub.server.chats.models.runs import Hand
 from evo_agents.hub.server.chats.repository.store import insert_mentions
@@ -92,8 +92,11 @@ async def thread_of(conn: AsyncConnection, run_id: int) -> Thread | None:
 
 async def on_failed(conn: AsyncConnection, found: RunStep) -> Thread | None:
     """The thread failed run ``found`` has, opened now unless it is not due or cannot be opened; None then, and the
-    caller sends the notice a failure always had."""
+    caller sends the notice a failure always had. A run whose remote no worker reached opens none: the hub's outage of
+    the remote (``runs.service.remote_outages``) told the owner once, and its probes find when it is back."""
     if found.kind not in KINDS or found.project_id is None:
+        return None
+    if found.failure_cause == remote_failures.REMOTE_UNAVAILABLE:
         return None
     led = await orchestrated(conn, found, stale=False)
     if led is not None:

@@ -135,7 +135,11 @@ INFRA_CAUSES = (
     "lease_lost",
     "runtime",
     "missing_tool",
+    "remote_unavailable",
 )
+# Of them, those of a Git remote no worker reaches: the hub's outage of the remote holds the runs of its repos and
+# probes it (``server.runs.service.remote_outages``), so the night shift's breaker holds off nothing for them.
+REMOTE_CAUSES = ("remote_unavailable",)
 # The causes of a failed run whose agent never started because its worker could not make the checkout (a fetch or a
 # worktree that hung on a loaded machine). They point at that worker, not at a dependency the infra breaker holds
 # off, so they leave the circuit breaker as it is without holding off any kind of run.
@@ -378,8 +382,8 @@ def breaks_nothing(cause: str | None) -> bool:
 
 def dependency_of(cause: str | None, runtime: str) -> str | None:
     """The dependency a run on ``runtime`` that failed of ``cause`` points at: HUB, ``runtime:<runtime>`` (the runtime
-    and the account it ran with), or None for a cause of the agent's."""
-    if not is_infra(cause):
+    and the account it ran with), or None for a cause of the agent's and of a Git remote (``REMOTE_CAUSES``)."""
+    if not is_infra(cause) or cause in REMOTE_CAUSES:
         return None
     return HUB if cause in HUB_CAUSES else f"runtime:{runtime}"
 
@@ -449,6 +453,8 @@ def outages(ended: list[Ended], now: datetime, steps: tuple[int, ...], most: int
     the failures in a row of a dependency, each but the first is a probe; ``key`` (the schedule) seeds the jitter."""
     rows: dict[str, list[Ended]] = {}
     for run in sorted(ended, key=lambda r: (r.finished_at, r.run_id)):
+        if run.failed and run.cause in REMOTE_CAUSES:  # neither the agent's failure nor a dependency's success
+            continue
         dependency = dependency_of(run.cause, run.runtime) if run.failed else None
         if dependency is None:
             rows.pop(HUB, None)
