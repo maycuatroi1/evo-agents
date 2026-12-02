@@ -23,7 +23,7 @@ from datetime import datetime, time, timedelta
 from sqlalchemy import Text, column, func, literal, or_, select, table
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import curator, goals, tables
+from evo_agents.hub import curator, goals
 from evo_agents.hub.autonomy import AUTO, WEEKDAYS, repo_policy
 from evo_agents.hub.chats import chat_link as chats_link
 from evo_agents.hub.hub_events import BASELINE, SRS_APPROVED
@@ -59,7 +59,8 @@ from evo_agents.hub.server.loop.model import (
 )
 from evo_agents.hub.server.plugins.service.configs import stored_stacks
 from evo_agents.hub.srs_backlog import BACKLOG_METRIC
-from evo_agents.hub.tables_srs import PENDING_SPLIT
+from evo_agents.hub.tables import core as tables
+from evo_agents.hub.tables.areas.srs import PENDING_SPLIT
 from evo_agents.plugins import config as plugin_config
 
 TASKS = "tasks"  # the core plugin whose tasks a build waits on

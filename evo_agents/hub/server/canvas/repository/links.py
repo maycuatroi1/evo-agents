@@ -9,7 +9,7 @@ from typing import Any
 from sqlalchemy import and_, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
+from evo_agents.hub.tables import core as tables
 
 
 async def use_cases(conn: AsyncConnection, project_id: int, keys: list[str]) -> dict[str, Any]:

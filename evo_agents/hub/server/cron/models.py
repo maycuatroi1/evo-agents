@@ -8,7 +8,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from evo_agents.hub.server.errors import ErrorBody
-from evo_agents.hub.tables_cron import KINDS, NAME_PATTERN, OFFER_STATES
+from evo_agents.hub.tables.areas.cron import KINDS, NAME_PATTERN, OFFER_STATES
 
 REVISION_CONFLICT = "revision_conflict"
 Kind = Literal["agent", "plan", "command"]

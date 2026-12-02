@@ -24,10 +24,11 @@ from pathlib import Path
 from sqlalchemy import and_, exists, func, select, update
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from evo_agents.hub import facet_job, run_spend, spend_store, tables
+from evo_agents.hub import facet_job, run_spend, spend_store
 from evo_agents.hub import transcripts as local
 from evo_agents.hub.blobs import BlobStore
 from evo_agents.hub.local import usage as local_usage
+from evo_agents.hub.tables import core as tables
 
 log = logging.getLogger(__name__)
 

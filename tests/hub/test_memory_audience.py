@@ -34,11 +34,12 @@ if not pg.DSN:
 
 from sqlalchemy import func, insert, select, update
 
-from evo_agents.hub import hooks, tables
+from evo_agents.hub import hooks
 from evo_agents.hub.client import hub_dir
 from evo_agents.hub.mcp_proxy import note_read, with_session_audience
 from evo_agents.hub.server.runs.repository.audience import seen
 from evo_agents.hub.server.security import SESSION_COOKIE, WEB
+from evo_agents.hub.tables import core as tables
 from evo_agents.kg import sessions
 from evo_agents.kg.sessions import READ_META
 from tests.hub import live

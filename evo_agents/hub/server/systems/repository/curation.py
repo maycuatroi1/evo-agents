@@ -9,7 +9,7 @@ from datetime import datetime
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
+from evo_agents.hub.tables import core as tables
 
 
 async def span_system(conn: AsyncConnection, project_id: int, span_id: int) -> str | None:

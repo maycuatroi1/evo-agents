@@ -917,7 +917,7 @@ def install_graph(db, cache: Path, laptop) -> None:
     is not written."""
     from sqlalchemy import func, insert, literal, select
 
-    from evo_agents.hub import tables
+    from evo_agents.hub.tables import core as tables
 
     report, projects = laptop.report, tables.projects
     build = select(
@@ -1031,7 +1031,7 @@ def test_mcp_needs_a_live_machine_token_as_bearer(hub):
     assert basic.status_code == 401
     from sqlalchemy import func, update
 
-    from evo_agents.hub import tables
+    from evo_agents.hub.tables import core as tables
 
     token = hub.alice["Authorization"].removeprefix("Bearer ")
     tokens = tables.tokens
@@ -1284,7 +1284,7 @@ def test_memory_write_from_one_token_reaches_memory_search_of_another_only_as_th
     assert got["content"][0]["text"].endswith(f"kangaroo {SECRET}\n")
     from sqlalchemy import select
 
-    from evo_agents.hub import tables
+    from evo_agents.hub.tables import core as tables
 
     memories = tables.memories
     private_id = live.sql(hub.db, select(memories.c.id).where(memories.c.name == "private.md"))[0][0]
@@ -1297,7 +1297,7 @@ def test_memory_write_from_one_token_reaches_memory_search_of_another_only_as_th
 def test_memory_write_refuses_what_the_write_rule_and_revisions_refuse_and_writes_nothing(hub):
     from sqlalchemy import func, select
 
-    from evo_agents.hub import tables
+    from evo_agents.hub.tables import core as tables
 
     revisions = select(func.count()).select_from(tables.memory_revisions)
     before = live.sql(hub.db, revisions)[0][0]
@@ -1356,7 +1356,7 @@ def register_local_run(hub, member: str) -> int:
 def test_plan_step_with_the_local_run_header_records_the_revision_as_that_runs(hub):
     from sqlalchemy import select
 
-    from evo_agents.hub import tables
+    from evo_agents.hub.tables import core as tables
 
     put = hub.client.put(f"/v1/projects/{PROJECT}/plans/rollout", json={"body": plan_body()}, headers=hub.alice)
     assert put.status_code in (200, 201), put.text
@@ -1428,7 +1428,7 @@ def test_plan_tools_list_show_and_mark_steps_on_the_hub(hub, monkeypatch):
     assert "was already done" in again["content"][0]["text"] and not again["structuredContent"]["changed"]
     from sqlalchemy import select
 
-    from evo_agents.hub import tables
+    from evo_agents.hub.tables import core as tables
 
     trail, projects = tables.audit, tables.projects
     audit = live.sql(
@@ -1713,7 +1713,7 @@ def home_node(hub, worker) -> None:
     unless it has one: where a run of rollout goes."""
     from sqlalchemy import select, update
 
-    from evo_agents.hub import tables
+    from evo_agents.hub.tables import core as tables
     from tests.hub.account_pool_setup import give_account_pool
 
     ap, p, w, wp = tables.agent_profiles, tables.projects, tables.workers, tables.worker_pools
@@ -1865,7 +1865,7 @@ def test_a_run_scope_binds_the_session_to_the_run_s_project_and_every_tool_to_it
     assert not agent_tool(hub, worker, run_id, "kg_search", {"query": "guide"}).get("isError")
     from sqlalchemy import select
 
-    from evo_agents.hub import tables
+    from evo_agents.hub.tables import core as tables
 
     audit, tokens = tables.audit, tables.tokens
     kinds = live.sql(
@@ -1973,7 +1973,7 @@ def test_a_run_scope_holds_while_the_run_is_held_and_ends_with_it(hub):
     # waiting is a held state; review and parked are not. A run of one step reaches neither so: set in place.
     from sqlalchemy import func, update
 
-    from evo_agents.hub import tables
+    from evo_agents.hub.tables import core as tables
 
     runs = tables.runs
     for state, opens in (("waiting", True), ("review", False), ("parked", False), ("verifying", True)):
@@ -2147,7 +2147,7 @@ def test_printf_tools_list_into_evo_agents_hub_mcp_prints_the_forty_five_tools(h
         assert sorted(p.name for p in (home / ".evo" / "hub").iterdir()) == ["config.json", "token"]
         from sqlalchemy import select
 
-        from evo_agents.hub import tables
+        from evo_agents.hub.tables import core as tables
 
         assert live.sql(hub_db, select(tables.memories.c.name)) == [("cli.md",)]
 
@@ -2212,8 +2212,8 @@ def test_plan_step_whose_last_attempt_meets_a_run_the_hub_lacks_is_written_witho
 def test_ask_member_asks_the_local_run_s_member_and_returns_the_first_answer(hub, monkeypatch):
     from sqlalchemy import select
 
-    from evo_agents.hub import tables
     from evo_agents.hub.server.mcp import core as mcp
+    from evo_agents.hub.tables import core as tables
 
     monkeypatch.setattr(mcp, "ASK_WAIT_SECONDS", 0)
     header = {mcp_tools.LOCAL_RUN_HEADER: str(register_local_run(hub, "alice"))}

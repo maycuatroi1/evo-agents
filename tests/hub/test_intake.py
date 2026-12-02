@@ -46,7 +46,7 @@ RESULT = {"schema": "evo-intake/1", "candidates": [NEW], "promises": [], "questi
 if pg.DSN:
     from sqlalchemy import select
 
-    from evo_agents.hub import tables
+    from evo_agents.hub.tables import core as tables
     from tests.hub.live import sql
     from tests.hub.test_runs import PROJECT, audit_rows
     from tests.hub.test_tasks_plugin import (  # noqa: F401 (client, members and tasks_core are fixtures)

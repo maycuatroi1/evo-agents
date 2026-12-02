@@ -8,8 +8,8 @@ from datetime import timedelta
 from sqlalchemy import exists, func, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
 from evo_agents.hub.server.browser.models import view as models
+from evo_agents.hub.tables import core as tables
 
 
 async def fresh(conn: AsyncConnection, token_id: int, max_age: timedelta) -> bool:

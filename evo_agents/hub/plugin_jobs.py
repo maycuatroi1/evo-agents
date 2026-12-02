@@ -31,8 +31,9 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import jobs, tables
+from evo_agents.hub import jobs
 from evo_agents.hub.plugin_calls import CoreContext, PluginHostClient, call, enabled_query
+from evo_agents.hub.tables import core as tables
 
 log = logging.getLogger(__name__)
 

@@ -98,9 +98,9 @@ if not pg.DSN:
 
 from sqlalchemy import insert, select  # noqa: E402
 
-from evo_agents.hub import tables  # noqa: E402
 from evo_agents.hub.server.browser.models import view as browser_view  # noqa: E402
 from evo_agents.hub.server.security import SELF_CHECKED_WEBSOCKETS, SESSION_COOKIE  # noqa: E402
+from evo_agents.hub.tables import core as tables
 from tests.hub.live import sql  # noqa: E402
 from tests.hub.test_browser_claim import add_browser_worker  # noqa: E402
 from tests.hub.test_runs import (  # noqa: E402

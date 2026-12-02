@@ -17,7 +17,7 @@ import re
 from sqlalchemy import BigInteger, Insert, String, bindparam, insert, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
+from evo_agents.hub.tables import core as tables
 
 LOGIN = "auth.login"
 LOGOUT = "auth.logout"

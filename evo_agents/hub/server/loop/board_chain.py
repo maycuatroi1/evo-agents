@@ -24,7 +24,7 @@ from collections.abc import Sequence
 from sqlalchemy import Text, cast, func, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import goals, merge_gate, runs, tables
+from evo_agents.hub import goals, merge_gate, runs
 from evo_agents.hub.server.loop.board_items import (
     ADMIN,
     CHAT_MEMBER,
@@ -44,6 +44,7 @@ from evo_agents.hub.server.loop.board_items import (
 from evo_agents.hub.server.loop.model import KINDS, WAITING_HUMAN
 from evo_agents.hub.server.loop.view import run_chains
 from evo_agents.hub.server.notifications.service.notifier import NOTIFIER
+from evo_agents.hub.tables import core as tables
 
 OPEN = "open"  # runs.DECISION_STATES
 ASKING = ("run_decision", "author_question")  # the reasons of a work item whose run's agent asks its owner

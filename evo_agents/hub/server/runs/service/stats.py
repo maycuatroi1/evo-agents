@@ -9,11 +9,12 @@ from datetime import UTC, date, datetime, time, timedelta
 from sqlalchemy import Date, Numeric, case, cast, column, extract, func, or_, select, true
 from sqlalchemy.dialects.postgresql import DOUBLE_PRECISION, JSONB
 
-from evo_agents.hub import runs, tables
+from evo_agents.hub import runs
 from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.runs.models import RunDay, RunFigures, RunStats
 from evo_agents.hub.server.runs.service.views import visible_plans
 from evo_agents.hub.server.security import Principal
+from evo_agents.hub.tables import core as tables
 
 # The keys of a run's usage the usage card reads (web/src/components/runs/usage-model.ts), each runtime's own
 USAGE_KEYS = (

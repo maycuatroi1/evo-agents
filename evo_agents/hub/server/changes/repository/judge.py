@@ -6,8 +6,8 @@ from __future__ import annotations
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
 from evo_agents.hub.server.changes.repository.views import changes_query
+from evo_agents.hub.tables import core as tables
 
 
 async def locked_run(conn: AsyncConnection, run_id: int):

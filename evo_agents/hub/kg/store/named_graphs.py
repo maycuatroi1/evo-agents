@@ -14,8 +14,8 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
-from evo_agents.hub.tables_kg import GRAPH_NAME_PATTERN
+from evo_agents.hub.tables import core as tables
+from evo_agents.hub.tables.areas.kg import GRAPH_NAME_PATTERN
 from evo_agents.kg.graph_scope import DEFAULT_GRAPH
 
 MAX_GRAPHS = 50  # named graphs a project holds

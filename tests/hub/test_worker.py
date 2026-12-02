@@ -35,12 +35,12 @@ from sqlalchemy.dialects.postgresql import REGCLASS
 from sqlalchemy.types import UserDefinedType
 
 from evo_agents.hub import jobs, nightly
-from evo_agents.hub import tables as hub_tables
 from evo_agents.hub.config import HubConfig
 from evo_agents.hub.db import make_engine, open_pool
 from evo_agents.hub.jobs import JobQueue
 from evo_agents.hub.migrate import alembic_config, migrate
 from evo_agents.hub.server.app import create_app
+from evo_agents.hub.tables import core as hub_tables
 from evo_agents.hub.worker import queue
 
 ROOT = Path(__file__).parents[2]

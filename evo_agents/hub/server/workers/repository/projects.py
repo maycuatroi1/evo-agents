@@ -7,10 +7,11 @@ from sqlalchemy import BigInteger, any_, delete, func, insert, literal, or_, sel
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import runs, tables
+from evo_agents.hub import runs
 from evo_agents.hub.access import ROLES
 from evo_agents.hub.server.runs.service.kg_duties import kept_by
 from evo_agents.hub.server.security import holds
+from evo_agents.hub.tables import core as tables
 
 NIGHT_SHIFT = "night_shift"  # the kind of schedule the charter of a project's Curator keeps on one worker
 WRITER_ROLES = [role for role in ROLES if holds(role, "writer")]

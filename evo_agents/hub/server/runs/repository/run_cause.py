@@ -6,8 +6,8 @@ from __future__ import annotations
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
 from evo_agents.hub.server.runs.models.run_cause import CAUSE_KEY, CLASSIFIED, RESTORED
+from evo_agents.hub.tables import core as tables
 
 
 async def newest_cause_event(conn: AsyncConnection, run_id: int):

@@ -49,7 +49,7 @@ from evo_agents.hub.server.kg.service.eval_sets import latest_set
 from evo_agents.hub.server.kg.service.health import measure_review, owner_reads, snapshot_of
 from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.security import Principal, holds
-from evo_agents.hub.tables_kg import OPTIMIZE_ACTIVE
+from evo_agents.hub.tables.areas.kg import OPTIMIZE_ACTIVE
 from evo_agents.kg import rank, semantic
 from evo_agents.kg import search as text_search
 from evo_agents.kg.evaluate import TUNE

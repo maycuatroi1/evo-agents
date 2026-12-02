@@ -18,7 +18,7 @@ from datetime import timedelta
 from fastapi import HTTPException
 from sqlalchemy import and_, case, exists, func, null, or_, select, update
 
-from evo_agents.hub import guard, machine_samples, machines, ops_events, proofs, runs, spend_store, tables
+from evo_agents.hub import guard, machine_samples, machines, ops_events, proofs, runs, spend_store
 from evo_agents.hub.server import token_strategy, update_now
 from evo_agents.hub.server.browser.service import install as browser_install
 from evo_agents.hub.server.runs.models import (
@@ -40,6 +40,7 @@ from evo_agents.hub.server.runs.service.state import evidence, move_run, run_ste
 from evo_agents.hub.server.runs.service.views import beating, run_view
 from evo_agents.hub.server.security import Principal
 from evo_agents.hub.server.workers.repository import placement as worker_placement
+from evo_agents.hub.tables import core as tables
 
 log = logging.getLogger("evo_agents.hub.server.runs")  # the package's one logger, as before it was split
 

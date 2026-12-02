@@ -20,7 +20,7 @@ from evo_agents.hub.server.srs.models.diff import text_of
 from evo_agents.hub.server.srs.models.doc import Document, Item, SrsError
 from evo_agents.hub.server.srs.models.template import ROW_KINDS, code_key, tidy
 from evo_agents.hub.server.srs.repository.store import Snapshot
-from evo_agents.hub.tables_srs import ITEM_KINDS, REF_RELS
+from evo_agents.hub.tables.areas.srs import ITEM_KINDS, REF_RELS
 
 KEPT_FIELDS = {  # the fields an item's heading or place holds, which editing its body leaves
     "business_rule": ("steps", "step_label", "dash"),

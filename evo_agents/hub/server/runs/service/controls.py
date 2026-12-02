@@ -12,7 +12,7 @@ from fastapi import HTTPException
 from sqlalchemy import and_, case, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import runs, tables
+from evo_agents.hub import runs
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.plans import service as plan_service
 from evo_agents.hub.server.plugins.repository.configs import run_layer_of
@@ -36,6 +36,7 @@ from evo_agents.hub.server.runs.service.state import move_run, notify_queued
 from evo_agents.hub.server.runs.service.views import lock_plan, plan_activity, run_view, trace_busy
 from evo_agents.hub.server.runs.service.worker_fit import shared_in
 from evo_agents.hub.server.security import WEB, Principal
+from evo_agents.hub.tables import core as tables
 
 log = logging.getLogger("evo_agents.hub.server.runs")  # the package's one logger, as before it was split
 # How a run of each kind that is never rerun runs again.

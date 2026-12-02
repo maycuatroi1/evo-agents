@@ -94,8 +94,8 @@ def test_channel_sink_reads_the_chat_level_and_leaves_the_restricted_rule_to_the
 if pg.DSN:
     from sqlalchemy import select
 
-    from evo_agents.hub import tables
     from evo_agents.hub.server.chats.service.access import channel_cleared
+    from evo_agents.hub.tables import core as tables
     from tests.hub.live import sql
     from tests.hub.test_chats import (  # noqa: F401 (fixtures)
         OPEN_SINKS,

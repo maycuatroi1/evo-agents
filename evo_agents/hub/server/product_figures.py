@@ -23,11 +23,12 @@ from datetime import date, datetime
 from sqlalchemy import func, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import goals, signals, tables
+from evo_agents.hub import goals, signals
 from evo_agents.hub.plugin_calls import enabled_in
 from evo_agents.hub.server.goals import service as project_goals
 from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.signals.service import readable
+from evo_agents.hub.tables import core as tables
 
 CANVAS = "canvas"  # the plugin whose tables hold the canvases
 TOP = 30  # goals, signal keys and canvases a figure lists at most

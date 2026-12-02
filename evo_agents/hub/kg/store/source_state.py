@@ -39,9 +39,9 @@ from sqlalchemy import Text, cast, func, select, true, update
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import tables
 from evo_agents.hub.kg.protocol import LogProblem, RunFacts, run_facts
 from evo_agents.hub.kg.store.rows import MAIN
+from evo_agents.hub.tables import core as tables
 
 MAX_ITEMS = 200_000
 

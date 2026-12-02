@@ -9,8 +9,9 @@ from typing import Any
 from sqlalchemy import insert, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import signals, tables
+from evo_agents.hub import signals
 from evo_agents.hub.server.kg.models.answer_reuse import INGEST_KEY
+from evo_agents.hub.tables import core as tables
 
 
 async def projects(conn: AsyncConnection) -> Sequence[Any]:

@@ -35,7 +35,8 @@ from datetime import timedelta
 from sqlalchemy import insert, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import jobs, tables
+from evo_agents.hub import jobs
+from evo_agents.hub.tables import core as tables
 
 EVENTS = ("run.state", "task.result", "chat.message", "curator.proposal")  # project_webhooks.events (0263)
 STATES = ("pending", "delivered", "failed")  # webhook_deliveries.state (0263)

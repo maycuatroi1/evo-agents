@@ -6,7 +6,7 @@ from __future__ import annotations
 from sqlalchemy import Table, Text, cast, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
+from evo_agents.hub.tables import core as tables
 
 
 async def _run_ids(conn: AsyncConnection, runs: Table, project_id: int, source: str | None) -> list[str]:

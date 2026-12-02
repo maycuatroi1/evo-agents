@@ -6,7 +6,8 @@ from __future__ import annotations
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import browser_login, runs, tables
+from evo_agents.hub import browser_login, runs
+from evo_agents.hub.tables import core as tables
 
 
 async def open_session(conn: AsyncConnection, identity_id: int) -> int | None:

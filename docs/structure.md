@@ -141,7 +141,7 @@ other callers.
 
 Inside `evo_agents.hub.server.runs`, the run API, layers go one way too. A route handler passes the request's parts
 to a public function of `service`, which checks, queries and moves runs with SQLAlchemy Core on
-`evo_agents.hub.tables` and returns the models of `models`. Other modules import `service` and `models`, never
+`evo_agents.hub.tables.core` and returns the models of `models`. Other modules import `service` and `models`, never
 `routes`.
 
 The same holds across the hub's server: a module that makes an `APIRouter` lives in the `routes` of its package, and

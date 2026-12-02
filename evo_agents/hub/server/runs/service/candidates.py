@@ -28,7 +28,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import exists, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import profiles, runs, tables, triage_rules
+from evo_agents.hub import profiles, runs, triage_rules
 from evo_agents.hub.accounts import account_state
 from evo_agents.hub.chats import chat_link
 from evo_agents.hub.server.profile_store import Profile, profile_of, profile_select
@@ -36,6 +36,7 @@ from evo_agents.hub.server.runs.models import RunId
 from evo_agents.hub.server.runs.service.controls import controlled_run
 from evo_agents.hub.server.runs.service.worker_fit import usable_runtimes, worker_problems, workers_of
 from evo_agents.hub.server.security import Principal, holds
+from evo_agents.hub.tables import core as tables
 
 OLD_FIRST = ("missing_tool", "checkout", "branch_mismatch")  # the worker of the run first: what is wrong is there
 OLD_LAST = ("worker_stopped", "lease_lost", "runtime")  # the worker of the run last: it is what went wrong

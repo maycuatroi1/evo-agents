@@ -30,7 +30,6 @@ if not pg.DSN:
 
 from sqlalchemy import select, update
 
-from evo_agents.hub import tables
 from evo_agents.hub.cli import base
 from evo_agents.hub.cli.memory import MemoryRestore
 from evo_agents.hub.runs import MAX_PROMPT_BYTES
@@ -38,6 +37,7 @@ from evo_agents.hub.server.changes.service.tiers import GraphView
 from evo_agents.hub.server.memories.service import upkeep as memory_upkeep
 from evo_agents.hub.server.runs.repository import audience as run_audience
 from evo_agents.hub.server.runs.service import run_specs
+from evo_agents.hub.tables import core as tables
 from tests.hub import live
 from tests.hub.test_kg_audience import A, data, done, on_hub
 from tests.hub.test_kg_audience import agent as run_tool

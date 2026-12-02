@@ -12,7 +12,8 @@ from datetime import datetime
 from sqlalchemy import false, func, null, select, true
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import features, tables
+from evo_agents.hub import features
+from evo_agents.hub.tables import core as tables
 
 FEATURES = "features"  # hub_settings.kind of the features' layers (tables_settings.KINDS)
 

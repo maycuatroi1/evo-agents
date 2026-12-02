@@ -14,8 +14,9 @@ pytest.importorskip("sqlalchemy", reason="the hub tables need the hub-server ext
 
 from sqlalchemy import Text, cast, column, func, select, table
 
-from evo_agents.hub import jobs, plugin_calls, plugin_events, tables
+from evo_agents.hub import jobs, plugin_calls, plugin_events
 from evo_agents.hub.plugin_calls import PluginCallError, PluginHostUnavailable, retry_after_of
+from evo_agents.hub.tables import core as tables
 from evo_agents.plugins.protocol import INTERNAL_ERROR
 from tests.hub import live
 from tests.hub.test_plugin_points import (  # noqa: F401 (fixtures)

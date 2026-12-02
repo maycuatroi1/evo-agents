@@ -20,8 +20,9 @@ if not pg.DSN:
 
 from sqlalchemy import select
 
-from evo_agents.hub import hub_events, tables
+from evo_agents.hub import hub_events
 from evo_agents.hub.server import workflow_waits
+from evo_agents.hub.tables import core as tables
 from tests.hub.fake_github import FakePull
 from tests.hub.live import sql
 from tests.hub.test_credentials_api import (  # noqa: F401 (app_key, client, config, hub: fixtures)

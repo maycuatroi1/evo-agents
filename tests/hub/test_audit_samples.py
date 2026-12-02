@@ -19,7 +19,7 @@ if not pg.DSN:
 
 from sqlalchemy import func, select
 
-from evo_agents.hub import tables
+from evo_agents.hub.tables import core as tables
 from tests.hub.live import sql
 from tests.hub.test_merge_gate import PROJECT, REPO, gate_pass, green, put_policy, world  # noqa: F401 (world)
 from tests.hub.test_merge_queue import by_iid, kinds

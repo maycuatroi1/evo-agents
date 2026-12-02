@@ -23,10 +23,11 @@ from pydantic import BaseModel, Field
 from sqlalchemy import false, func, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import goals, opportunities, problems, tables
+from evo_agents.hub import goals, opportunities, problems
 from evo_agents.hub.server.loop.board_items import Reading
 from evo_agents.hub.server.loop.model import ALL_REASONS, CYCLES, FINISHED, KINDS, STATES
 from evo_agents.hub.server.loop.view import COMPARE, measure
+from evo_agents.hub.tables import core as tables
 
 MAX_ITEMS = 500  # the most work items one read lists
 DEFAULT_ITEMS = 200

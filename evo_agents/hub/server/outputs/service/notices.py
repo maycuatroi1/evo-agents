@@ -53,7 +53,7 @@ from evo_agents.hub.server.outputs.models.notices import (
 from evo_agents.hub.server.outputs.repository import notices as repository
 from evo_agents.hub.server.push.service import tiers as push_tiers
 from evo_agents.hub.server.security import Principal
-from evo_agents.hub.tables_push import DEFAULT_DIGEST_AT
+from evo_agents.hub.tables.areas.push import DEFAULT_DIGEST_AT
 
 log = logging.getLogger(__name__)
 

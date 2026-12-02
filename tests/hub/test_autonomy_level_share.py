@@ -35,7 +35,7 @@ if not pg.DSN:
 
 from sqlalchemy import select, update  # noqa: E402
 
-from evo_agents.hub import tables  # noqa: E402
+from evo_agents.hub.tables import core as tables
 from tests.hub.live import sql  # noqa: E402
 from tests.hub.test_credential_share_lease import (  # noqa: E402, F401 (app_key, client, config, hub, shared: fixtures)
     OTHER,

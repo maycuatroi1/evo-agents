@@ -18,7 +18,7 @@ from tests.hub.test_curator_system_lens import _system_curation
 if pg.DSN:
     from sqlalchemy import select
 
-    from evo_agents.hub import tables
+    from evo_agents.hub.tables import core as tables
     from tests.hub.live import sql
     from tests.hub.test_curator import (
         PROJECT,

@@ -18,7 +18,7 @@ from evo_agents.hub.server.plugins.models.configs import Place
 from evo_agents.hub.server.profile_store import Profile
 from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.security import Principal
-from evo_agents.hub.tables_settings import PROPOSAL_KINDS
+from evo_agents.hub.tables.areas.settings import PROPOSAL_KINDS
 
 (
     BRANDING,

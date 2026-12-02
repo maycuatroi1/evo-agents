@@ -6,8 +6,8 @@ from __future__ import annotations
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
 from evo_agents.hub.server.agents.models.tasking import HUB
+from evo_agents.hub.tables import core as tables
 
 
 async def takes_work(conn: AsyncConnection, profile_ids: list[int]) -> set[int]:

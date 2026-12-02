@@ -23,7 +23,7 @@ if pg.DSN:
     from sqlalchemy.dialects.postgresql import insert
     from sqlalchemy.ext.asyncio import create_async_engine
 
-    from evo_agents.hub import tables
+    from evo_agents.hub.tables import core as tables
     from tests.hub import test_credentials_api as credentials_api
     from tests.hub.live import sql
     from tests.hub.test_accounts_api import consecutive, set_policy, three

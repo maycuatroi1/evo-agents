@@ -8,8 +8,9 @@ import pytest
 
 pytest.importorskip("sqlalchemy", reason="the hub tables need the hub-server extra, evo-ak[hub-server]")
 
-from evo_agents.hub import chat_runs, system_context, system_spec, tables_traces
+from evo_agents.hub import chat_runs, system_context, system_spec
 from evo_agents.hub.chat_runs import MAX_PROMPT_BYTES
+from evo_agents.hub.tables.areas import traces as tables_traces
 
 SPEC = {
     "schema": system_spec.SCHEMA,

@@ -9,8 +9,8 @@ from datetime import datetime
 from sqlalchemy import func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
 from evo_agents.hub.server.credentials.models.leases import REFRESH
+from evo_agents.hub.tables import core as tables
 
 
 def _run_row(run_id: int, *, lock: bool):

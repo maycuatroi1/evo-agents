@@ -34,7 +34,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.asyncio import AsyncConnection
 from sqlalchemy.sql import literal
 
-from evo_agents.hub import loop_jobs, runs, tables
+from evo_agents.hub import loop_jobs, runs
 from evo_agents.hub.server.loop.model import (
     ASKED,
     CANCELLED,
@@ -49,6 +49,7 @@ from evo_agents.hub.server.loop.model import (
     View,
 )
 from evo_agents.hub.server.loop.view import run_chains
+from evo_agents.hub.tables import core as tables
 
 log = logging.getLogger(__name__)
 

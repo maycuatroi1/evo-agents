@@ -47,7 +47,7 @@ from evo_agents.hub.server.srs.service.convert import (
 )
 from evo_agents.hub.server.srs.service.reading import detail
 from evo_agents.hub.server.srs.service.writes import dropped, give_screen_codes, unheld_problems, write_version
-from evo_agents.hub.tables_srs import MAX_SUMMARY_CHARS
+from evo_agents.hub.tables.areas.srs import MAX_SUMMARY_CHARS
 
 
 async def import_document(

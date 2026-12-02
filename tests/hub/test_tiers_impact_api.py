@@ -13,9 +13,9 @@ needs_pg = pytest.mark.skipif(not pg.DSN, reason=pg.SKIP_REASON)
 if pg.DSN:
     from sqlalchemy import select, update
 
-    from evo_agents.hub import tables
     from evo_agents.hub.server.changes.service import job as changes
     from evo_agents.hub.server.changes.service import tiers as change_tiers
+    from evo_agents.hub.tables import core as tables
     from tests.hub.live import sql
     from tests.hub.test_change_tiers import MERGE_BASE, project_id
     from tests.hub.test_credentials_api import MINE, app_key  # noqa: F401 (a fixture)

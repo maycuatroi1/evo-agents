@@ -36,10 +36,10 @@ if pg.DSN:
     from fastapi.testclient import TestClient
     from sqlalchemy import func, select, update
 
-    from evo_agents.hub import tables
     from evo_agents.hub.server.app import create_app
     from evo_agents.hub.server.credentials.models.sealing import KEY_BYTES
     from evo_agents.hub.server.security import SESSION_COOKIE, hash_token
+    from evo_agents.hub.tables import core as tables
     from tests.hub.fake_github import Account
     from tests.hub.live import ADMIN, LEVELS, add_project, bearer, sql
     from tests.hub.test_migrate import ALL, migrate, move_to

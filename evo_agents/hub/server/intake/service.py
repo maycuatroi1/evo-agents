@@ -37,7 +37,7 @@ from evo_agents.hub.server.plugins.service.configs import stored_stacks
 from evo_agents.hub.server.problems import service as project_problems
 from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.security import Principal
-from evo_agents.hub.tables_tasks import MAX_CAUSE_CHARS, MAX_TITLE_CHARS
+from evo_agents.hub.tables.areas.tasks import MAX_CAUSE_CHARS, MAX_TITLE_CHARS
 from evo_agents.plugins import config as plugin_config
 
 log = logging.getLogger(__name__)

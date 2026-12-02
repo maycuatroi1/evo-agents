@@ -10,9 +10,10 @@ from sqlalchemy import and_, func, literal, select
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import access, tables
+from evo_agents.hub import access
 from evo_agents.hub.db import one_of
 from evo_agents.hub.server.chats.models.access import Grants, LabelProject
+from evo_agents.hub.tables import core as tables
 
 
 def _channels():

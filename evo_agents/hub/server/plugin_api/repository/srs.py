@@ -5,8 +5,8 @@ from __future__ import annotations
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
 from evo_agents.hub.server.plugin_api.models.srs import USE_CASE, ApprovedUseCase
+from evo_agents.hub.tables import core as tables
 
 
 async def use_cases(conn: AsyncConnection, version_id: int) -> list[ApprovedUseCase]:

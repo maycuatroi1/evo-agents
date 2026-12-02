@@ -45,7 +45,7 @@ from evo_agents.hub.server.push.models import (
     RELEASED,
     Facts,
 )
-from evo_agents.hub.tables_push import BRIEF, INTERRUPT, TIERS
+from evo_agents.hub.tables.areas.push import BRIEF, INTERRUPT, TIERS
 
 log = logging.getLogger(__name__)
 

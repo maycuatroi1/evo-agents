@@ -29,7 +29,7 @@ from evo_agents.hub.server.push.models import (
 )
 from evo_agents.hub.server.push.service.senders import PushSender, device_config, senders_on
 from evo_agents.hub.server.security import Principal
-from evo_agents.hub.tables_push import APNS, WEBPUSH
+from evo_agents.hub.tables.areas.push import APNS, WEBPUSH
 
 log = logging.getLogger(__name__)
 

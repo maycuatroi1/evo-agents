@@ -15,8 +15,9 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import access, tables
+from evo_agents.hub import access
 from evo_agents.hub.server.notifications.models import STATE, WEB_SESSION, Found
+from evo_agents.hub.tables import core as tables
 
 
 def live_session(row_of):

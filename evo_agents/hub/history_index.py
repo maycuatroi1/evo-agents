@@ -38,9 +38,10 @@ from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import excerpts, facet_job, facets, tables
+from evo_agents.hub import excerpts, facet_job, facets
 from evo_agents.hub import transcripts as local
 from evo_agents.hub.blobs import BlobStore
+from evo_agents.hub.tables import core as tables
 
 log = logging.getLogger(__name__)
 

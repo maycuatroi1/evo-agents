@@ -27,7 +27,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import chats, goals, tables
+from evo_agents.hub import chats, goals
 from evo_agents.hub.server.brainstorms import brainstorm_runs
 from evo_agents.hub.server.loop import adopt, baseline
 from evo_agents.hub.server.loop.board_items import (
@@ -44,7 +44,8 @@ from evo_agents.hub.server.loop.board_items import (
     project_path,
     self_approval,
 )
-from evo_agents.hub.tables_canvas import CELLS, STATUSES
+from evo_agents.hub.tables import core as tables
+from evo_agents.hub.tables.areas.canvas import CELLS, STATUSES
 
 GOAL_REVIEW = "goal_review"  # runs.NOTICE_KINDS: loop.notices sends it
 ACTIVE = "active"  # goals.STATUSES

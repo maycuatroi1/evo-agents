@@ -9,10 +9,10 @@ from __future__ import annotations
 from sqlalchemy import and_, delete, func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
 from evo_agents.hub.server.tasks.models.rows import MemberRow, People, TaskRow
 from evo_agents.hub.server.tasks.models.values import Filters
 from evo_agents.hub.server.tasks.repository.blockers import blocked
+from evo_agents.hub.tables import core as tables
 
 
 def _tasks_query(project_id: int):

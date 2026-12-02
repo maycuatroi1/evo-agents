@@ -25,7 +25,7 @@ import moto.s3.models
 from fastapi.testclient import TestClient
 from sqlalchemy import insert, select, update
 
-from evo_agents.hub import blobs, client, tables
+from evo_agents.hub import blobs, client
 from evo_agents.hub.api.kg import Uploads
 from evo_agents.hub.cli import base as cli_base
 from evo_agents.hub.cli.kg import upload as kg_upload_cli
@@ -36,6 +36,7 @@ from evo_agents.hub.kg.build import upload_prune as kg_upload_prune
 from evo_agents.hub.kg.client import routes as kg_routes
 from evo_agents.hub.server.app import create_app
 from evo_agents.hub.server.kg.routes import uploads as kg_uploads
+from evo_agents.hub.tables import core as tables
 from tests.hub.test_blobs import make_config, member
 
 PROJECT = "northwind"

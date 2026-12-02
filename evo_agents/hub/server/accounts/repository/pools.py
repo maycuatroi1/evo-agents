@@ -6,8 +6,8 @@ from __future__ import annotations
 from sqlalchemy import delete, exists, func, insert, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
 from evo_agents.hub.server.accounts.models.pools import MEMBER_KINDS
+from evo_agents.hub.tables import core as tables
 
 
 async def pools(conn: AsyncConnection, project_id: int) -> list:

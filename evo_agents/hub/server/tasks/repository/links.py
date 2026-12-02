@@ -9,9 +9,9 @@ from __future__ import annotations
 from sqlalchemy import delete, func, insert, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
 from evo_agents.hub.server.tasks.models.rows import Target
-from evo_agents.hub.tables_srs import code_key
+from evo_agents.hub.tables import core as tables
+from evo_agents.hub.tables.areas.srs import code_key
 
 STEP_RUNS = 3  # the latest runs of a linked step a link shows
 

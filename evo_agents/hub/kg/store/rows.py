@@ -35,7 +35,8 @@ from sqlalchemy import Text, cast, delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import cache, runs, tables, wake
+from evo_agents.hub import cache, runs, wake
+from evo_agents.hub.tables import core as tables
 from evo_agents.kg.pacing import paced
 from evo_agents.kg.search import PASSAGE_MARK
 from evo_agents.kg.snapshot import StoreRows, asked_order, cluster_order

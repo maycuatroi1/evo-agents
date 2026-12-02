@@ -16,8 +16,9 @@ from sqlalchemy import and_, func, insert, select, update
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import org, tables
+from evo_agents.hub import org
 from evo_agents.hub.server.orgs.models.chart import OrgChartView, OrgSeatView, OrgUnitView, OrgViewer
+from evo_agents.hub.tables import core as tables
 
 LOCK_NAME = "org_chart"
 

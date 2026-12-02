@@ -17,7 +17,7 @@ from evo_agents.hub.server.runs.models.limits import (
     ProfileHandle,
     RuntimeName,
 )
-from evo_agents.hub.tables_push import SYSTEM, WORKER
+from evo_agents.hub.tables.areas.push import SYSTEM, WORKER
 
 Target = Literal["worker", "system"]  # tables_push.TARGETS
 PLAN_TIMEOUTS = get_args(runs.PlanTimeout)

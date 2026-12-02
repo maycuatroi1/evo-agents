@@ -9,7 +9,6 @@ from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
 from evo_agents.hub.server.forge.models.forges import GITHUB
 from evo_agents.hub.server.forge.models.protection import (
     MAX_CHECKS,
@@ -17,6 +16,7 @@ from evo_agents.hub.server.forge.models.protection import (
     RECHECK_HOURS,
     WAITING_RECHECK,
 )
+from evo_agents.hub.tables import core as tables
 
 
 async def repo_origins(conn: AsyncConnection, project_id: int) -> dict[str, str | None]:

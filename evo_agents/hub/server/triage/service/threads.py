@@ -1,4 +1,4 @@
-"""The thread a failed run opens in the triage chat (``evo_agents.hub.tables_triage``), with no model call.
+"""The thread a failed run opens in the triage chat (``evo_agents.hub.tables.areas.triage``), with no model call.
 
 When a run of kind step, plan or author ends ``failed``, ``open_thread`` finds or makes the triage chat of its project
 ("Triage: <project>"), one for all its plans and its runs with no plan, with the run's owner and the project's default

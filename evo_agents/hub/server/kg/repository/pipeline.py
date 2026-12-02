@@ -6,8 +6,8 @@ from __future__ import annotations
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
-from evo_agents.hub.tables_kg import INIT_ACTIVE
+from evo_agents.hub.tables import core as tables
+from evo_agents.hub.tables.areas.kg import INIT_ACTIVE
 
 
 def upload_columns():

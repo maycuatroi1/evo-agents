@@ -7,8 +7,8 @@ from sqlalchemy import Text, func, insert, literal, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
 from evo_agents.hub.server.plugins.models.store import IMAGE, MAX_REASON_CHARS
+from evo_agents.hub.tables import core as tables
 from evo_agents.plugins import compat
 
 CLEARED = {"installed_version": None, "installed_by": None, "installed_at": None}

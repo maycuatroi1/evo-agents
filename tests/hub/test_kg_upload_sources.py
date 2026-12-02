@@ -16,9 +16,9 @@ if not pg.DSN:
 
 from sqlalchemy import select
 
-from evo_agents.hub import tables
 from evo_agents.hub.blobs import items_key
 from evo_agents.hub.kg.sources import uploads as kg_upload_sources
+from evo_agents.hub.tables import core as tables
 from evo_agents.kg import freshness
 from tests.hub.test_kg import PROJECT, call_tool, count, doc, latest, open_hub, push, query, run_jobs, tool_ok
 from tests.hub.test_kg_upload_extract import (

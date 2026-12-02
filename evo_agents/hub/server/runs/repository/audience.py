@@ -20,7 +20,7 @@ from sqlalchemy import BigInteger, Text, bindparam, func, select, update
 from sqlalchemy.dialects.postgresql import ARRAY, aggregate_order_by
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
+from evo_agents.hub.tables import core as tables
 from evo_agents.kg.sessions import READ_META
 from evo_agents.schema.policy import audience_of
 

@@ -60,7 +60,7 @@ from decimal import Decimal
 from sqlalchemy import and_, distinct, exists, func, literal, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import runs, tables
+from evo_agents.hub import runs
 from evo_agents.hub.account_providers import MODEL_ENV_VARS
 from evo_agents.hub.credential_shares import ALL, UNIT, USER
 from evo_agents.hub.credentials import LEASED_KINDS
@@ -69,6 +69,7 @@ from evo_agents.hub.server.accounts.repository import views as account_views
 from evo_agents.hub.server.kg.repository import shared_pool as kg_shared_pool
 from evo_agents.hub.server.orgs.repository import chart as org_store
 from evo_agents.hub.server.workers.repository import placement as worker_placement
+from evo_agents.hub.tables import core as tables
 
 ESTIMATE_USD = Decimal("1.00")  # what a run under a share is taken to cost before any of its runs reported a cost
 MIN_ESTIMATE_USD = Decimal("0.01")

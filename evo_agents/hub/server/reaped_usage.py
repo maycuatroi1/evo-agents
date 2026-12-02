@@ -25,7 +25,7 @@ from itertools import pairwise
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
+from evo_agents.hub.tables import core as tables
 
 ENDS = ("failed", "lost", "cancelled")  # the moves of the reaper that give a run the usage of its events
 CODEX, OPENCODE, CLAUDE_CODE = "codex", "opencode", "claude-code"

@@ -21,9 +21,10 @@ import logging
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import org, tables
+from evo_agents.hub import org
 from evo_agents.hub.server import audit, lease_ending
 from evo_agents.hub.server.orgs.repository.chart import load, lock, today
+from evo_agents.hub.tables import core as tables
 
 log = logging.getLogger(__name__)
 

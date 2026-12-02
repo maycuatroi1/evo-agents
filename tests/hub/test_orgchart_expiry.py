@@ -78,8 +78,8 @@ def test_orgchart_expiry_the_job_runs_hourly_and_queues_at_most_one():
 if pg.DSN:
     from sqlalchemy import func, select, update
 
-    from evo_agents.hub import tables
     from evo_agents.hub.server.orgs.service.expiry import expire_seats
+    from evo_agents.hub.tables import core as tables
     from tests.hub.live import sql
     from tests.hub.test_credentials_api import (  # noqa: F401 (app_key, client, config and hub are fixtures)
         ADMIN,

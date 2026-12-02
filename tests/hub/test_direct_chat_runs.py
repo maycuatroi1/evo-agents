@@ -21,8 +21,9 @@ if not pg.DSN:
 
 from sqlalchemy import select
 
-from evo_agents.hub import autonomy_card, chat_runs, tables
+from evo_agents.hub import autonomy_card, chat_runs
 from evo_agents.hub.server.chats.models.messages import NOT_IN_DIRECT
+from evo_agents.hub.tables import core as tables
 from tests.hub import test_chat_runs as group_runs
 from tests.hub.live import sql
 from tests.hub.test_chat_runs import (

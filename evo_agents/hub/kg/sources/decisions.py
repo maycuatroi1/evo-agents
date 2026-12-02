@@ -23,7 +23,7 @@ import yaml
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
+from evo_agents.hub.tables import core as tables
 from evo_agents.kg.graph_model import edge_id
 from evo_agents.kg.snapshot import SnapshotView
 from evo_agents.kg.visibility import Visibility

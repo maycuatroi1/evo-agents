@@ -20,13 +20,13 @@ from typing import TYPE_CHECKING, ClassVar, Protocol
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import tables
 from evo_agents.hub.heap import give_back
 from evo_agents.hub.kg.build import asked as kg_asked
 from evo_agents.hub.kg.runs import entity_map_db as kg_entity_map_db
 from evo_agents.hub.kg.runs import eval_starter as kg_eval_starter
 from evo_agents.hub.kg.runs import init_db as kg_init_db
 from evo_agents.hub.kg.store import semantic as kg_semantic
+from evo_agents.hub.tables import core as tables
 from evo_agents.kg.protocol import sha256 as sha256_of
 from evo_agents.kg.snapshot import StoreRows
 

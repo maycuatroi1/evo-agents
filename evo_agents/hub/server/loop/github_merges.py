@@ -43,7 +43,6 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import tables
 from evo_agents.hub.autonomy import AUTO
 from evo_agents.hub.plans import PlanProblem
 from evo_agents.hub.runs import work_repos
@@ -59,6 +58,7 @@ from evo_agents.hub.server.loop.view import RELEASED, run_chains
 from evo_agents.hub.server.merge.service import pulls
 from evo_agents.hub.server.repo_origins import repo_origins
 from evo_agents.hub.server.security import holds
+from evo_agents.hub.tables import core as tables
 
 log = logging.getLogger(__name__)
 

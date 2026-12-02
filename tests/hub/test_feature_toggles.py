@@ -99,9 +99,9 @@ if pg.DSN:
     from fastapi.testclient import TestClient
     from sqlalchemy import literal, select
 
-    from evo_agents.hub import tables
     from evo_agents.hub.server.app import create_app
     from evo_agents.hub.server.hub_admin.service.settings import feature_on
+    from evo_agents.hub.tables import core as tables
     from tests.hub.test_curator import NIGHT, charter_body, fire, night, written  # noqa: F401 (night: a fixture)
     from tests.hub.test_mcp import failed, hub, ok  # noqa: F401 (hub: a fixture)
     from tests.hub.test_plans import registration

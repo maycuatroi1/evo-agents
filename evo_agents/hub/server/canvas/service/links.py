@@ -6,7 +6,7 @@ project when a write adds a link (``resolved``), or kept to what the project hol
   holds them) while the project enables srs. The item must be a use case, not dropped from its document, in a
   document the member sees through the sink. The link keeps the code the SRS names the item by, so an alias the member
   typed reads as that code, which is the id of the use case's node in the knowledge graph (``kg``). The plugin reads
-  the SRS through the hub's tables (``evo_agents.hub.tables.srs``), never through the plugin srs.
+  the SRS through the hub's tables (``evo_agents.hub.tables.core.srs``), never through the plugin srs.
 - A signal key is a key of the project's registry (``signal_keys``) that is not archived.
 - A problem is one of the project's problems (``evo_agents.hub.problems``), by its code P-<number>, that is not
   dropped: open or solved.
@@ -38,7 +38,7 @@ from evo_agents.hub.server.canvas.models.content import (
 from evo_agents.hub.server.canvas.repository import links as link_rows
 from evo_agents.hub.server.canvas.service import reads
 from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
-from evo_agents.hub.tables_srs import code_key
+from evo_agents.hub.tables.areas.srs import code_key
 
 SRS = "srs"  # the plugin whose use cases a claim links
 USE_CASE = "use_case"  # srs_items.kind of a use case

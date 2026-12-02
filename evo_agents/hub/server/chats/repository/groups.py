@@ -6,7 +6,8 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import chats, tables
+from evo_agents.hub import chats
+from evo_agents.hub.tables import core as tables
 
 
 async def found(conn: AsyncConnection, root: int | None) -> tuple[int, str] | None:

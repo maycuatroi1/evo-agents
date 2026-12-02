@@ -181,9 +181,9 @@ def test_no_build_is_made_for_a_goal_without_a_confirmed_backlog_a_paused_goal_o
 if pg.DSN:
     from sqlalchemy import select
 
-    from evo_agents.hub import tables
     from evo_agents.hub.server.loop import backlog as hub_backlog
     from evo_agents.hub.server.loop import delivery, view
+    from evo_agents.hub.tables import core as tables
     from tests.hub.live import sql
     from tests.hub.test_ba_agent import (  # noqa: F401 (app_key, client, hub, members and srs_core are fixtures)
         PROJECT,

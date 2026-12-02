@@ -5,6 +5,6 @@ of a chat run's agent.
 
 The package has four layers, which import-linter keeps in order (contract ``hub-chats-layers``): ``routes`` and
 ``mcp`` (the HTTP routes and the read tool of the hub's /mcp), then ``service`` (who may do what, and what a chat
-shows), ``repository`` (every SQL statement, on ``evo_agents.hub.tables``) and ``models`` (the Pydantic bodies, the
+shows), ``repository`` (every SQL statement, on ``evo_agents.hub.tables.core``) and ``models`` (the Pydantic bodies, the
 values the layers pass and the texts of the refusals).
 """

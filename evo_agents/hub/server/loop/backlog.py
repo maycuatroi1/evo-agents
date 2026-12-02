@@ -24,7 +24,6 @@ from collections.abc import Sequence
 from sqlalchemy import Integer, Text, cast, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
 from evo_agents.hub.hub_events import SRS_USE_CASE_APPROVED
 from evo_agents.hub.server.loop import delivery
 from evo_agents.hub.srs_backlog import (
@@ -40,6 +39,7 @@ from evo_agents.hub.srs_backlog import (
     ref_key,
     under,
 )
+from evo_agents.hub.tables import core as tables
 
 USE_CASE = "use_case"
 PLAN_AREAS = ("active", "completed")  # plans.AREAS

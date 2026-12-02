@@ -8,7 +8,7 @@ counts the heartbeat, adds its worker to those that sent one, and sets each figu
 before where it gives none. ``prune`` (the job hub.prune_machine_samples, daily) deletes the rows older than
 EVO_HUB_WORKER_SAMPLE_DAYS days.
 
-SQLAlchemy Core on ``evo_agents.hub.tables``; nothing here imports ``evo_agents.hub.server``.
+SQLAlchemy Core on ``evo_agents.hub.tables.core``; nothing here imports ``evo_agents.hub.server``.
 """
 
 from __future__ import annotations
@@ -20,7 +20,8 @@ from sqlalchemy import BigInteger, any_, case, delete, func, literal
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import machines, tables
+from evo_agents.hub import machines
+from evo_agents.hub.tables import core as tables
 
 log = logging.getLogger(__name__)
 

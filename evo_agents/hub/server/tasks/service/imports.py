@@ -24,7 +24,7 @@ from evo_agents.hub.server.tasks.models.values import SLOTS, SprintInput, TaskIn
 from evo_agents.hub.server.tasks.repository import history, sprints
 from evo_agents.hub.server.tasks.repository import tasks as task_rows
 from evo_agents.hub.server.tasks.service import links, writes
-from evo_agents.hub.tables_tasks import MAX_EXTERNAL_KEY_CHARS
+from evo_agents.hub.tables.areas.tasks import MAX_EXTERNAL_KEY_CHARS
 
 
 def _repeated(names: list[str]) -> list[str]:

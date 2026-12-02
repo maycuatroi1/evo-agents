@@ -37,8 +37,8 @@ from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
 from evo_agents.hub.blobs import BlobStore, blob_key
+from evo_agents.hub.tables import core as tables
 
 log = logging.getLogger(__name__)
 

@@ -54,9 +54,9 @@ def test_the_thread_line_names_the_message_that_holds_the_whole_answer():
 if pg.DSN:
     from sqlalchemy import select
 
-    from evo_agents.hub import tables
     from evo_agents.hub.server.agents.models.asks import ANSWER_IN_THREAD
     from evo_agents.hub.server.agents.service import asks as agent_asks
+    from evo_agents.hub.tables import core as tables
     from tests.hub import test_credentials_api as credentials_api
     from tests.hub.live import sql
     from tests.hub.test_chat_runs import (  # noqa: F401

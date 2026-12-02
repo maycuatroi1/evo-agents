@@ -32,7 +32,7 @@ select split alone and no change's replays, and no replay run reads for it eithe
 
 The package has four layers, which import-linter keeps in order (contract ``hub-replays-layers``): ``routes`` and
 ``mcp`` (the HTTP routes and the MCP tool), then ``service`` (this module: queueing, the claim, the worker's report
-and the reads), ``repository`` (every SQL statement, on ``evo_agents.hub.tables``) and ``models`` (the Pydantic
+and the reads), ``repository`` (every SQL statement, on ``evo_agents.hub.tables.core``) and ``models`` (the Pydantic
 bodies, the audit action and the refusals).
 """
 

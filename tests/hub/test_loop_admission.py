@@ -25,11 +25,11 @@ if not pg.DSN:
 
 from sqlalchemy import func, insert, select, update
 
-from evo_agents.hub import tables
 from evo_agents.hub.server.loop.admit import Handed, open_repos
 from evo_agents.hub.server.loop.caps import AGENT_OF, hand_task, run_budget, timeout_s
 from evo_agents.hub.server.loop.tick import tick
 from evo_agents.hub.server.runs.service.dispatch import insert_run
+from evo_agents.hub.tables import core as tables
 from tests.hub import test_credentials_api as credentials_api
 from tests.hub.live import sql
 from tests.hub.test_ba_agent import members  # noqa: F401

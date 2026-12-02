@@ -1,4 +1,4 @@
-"""Traces of agent systems (``evo_agents.hub.tables_traces``; ``docs/hub.md``, Agent systems): which system a chat
+"""Traces of agent systems (``evo_agents.hub.tables.areas.traces``; ``docs/hub.md``, Agent systems): which system a chat
 run belongs to, the trace and spans its runs write, the brief of an ask, and the budget of a trace.
 
 A person's message to the entry agent of a system, in any chat (a direct chat on Home included), opens a trace: the

@@ -1,7 +1,7 @@
-"""The rows of a project's cron jobs and their fires (``evo_agents.hub.tables_cron``; ``docs/hub.md``, Cron jobs): one
+"""The rows of a project's cron jobs and their fires (``evo_agents.hub.tables.areas.cron``; ``docs/hub.md``, Cron jobs): one
 job as the hub holds it now, a project's jobs, writing a job by revision, its pause, its fires and the last fire of
 each job. The routes of ``evo_agents.hub.server.cron.service.jobs`` check who may; these only read and write, SQLAlchemy Core
-on ``evo_agents.hub.tables``.
+on ``evo_agents.hub.tables.core``.
 
 Outside ``evo_agents.hub.server``: the hub's job worker, which fires the jobs, imports it.
 """
@@ -17,7 +17,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 from sqlalchemy.orm import aliased
 
-from evo_agents.hub import tables
+from evo_agents.hub.tables import core as tables
 
 WORK = ("profile_id", "chat_id", "prompt", "plan_id", "command", "repo", "timeout_minutes")  # what a kind starts
 FIRE_KEYS = ("id", "scheduled_for", "manual", "outcome", "reason", "run_id", "created_at", "handled_at")

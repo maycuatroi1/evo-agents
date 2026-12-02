@@ -12,7 +12,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from evo_agents.hub.server.base.models import StrictModel
 from evo_agents.hub.server.project_registry.models.projects import LabelIn
-from evo_agents.hub.tables_docs import (
+from evo_agents.hub.tables.areas.docs import (
     IMAGE_NAME,
     IMAGE_TYPES,
     MAX_BODY_CHARS,

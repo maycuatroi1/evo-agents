@@ -9,9 +9,10 @@ from types import SimpleNamespace
 from sqlalchemy import Date, and_, cast, func, insert, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import opportunities, tables
+from evo_agents.hub import opportunities
 from evo_agents.hub.server.base.revisions import RevisionedStore
 from evo_agents.hub.server.opportunities.models import Answer
+from evo_agents.hub.tables import core as tables
 
 
 def today_utc():

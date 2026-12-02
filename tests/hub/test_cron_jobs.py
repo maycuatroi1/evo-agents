@@ -299,7 +299,7 @@ def made(client, hub, name: str, body: dict, created: datetime, headers: str = "
     """Job ``name`` of ``body``, made by ``headers``' member, as if made at ``created``; its id."""
     from sqlalchemy import update
 
-    from evo_agents.hub import tables
+    from evo_agents.hub.tables import core as tables
     from tests.hub import live
     from tests.hub.live import sql
 
@@ -314,7 +314,7 @@ def fires_of(client, job_id: int) -> list[tuple]:
     """(scheduled_for, manual, outcome, reason, run_id) of each fire of job ``job_id``, the oldest due first."""
     from sqlalchemy import select
 
-    from evo_agents.hub import tables
+    from evo_agents.hub.tables import core as tables
     from tests.hub import live
     from tests.hub.live import sql
 
@@ -327,7 +327,7 @@ def runs_of(client, job_id: int) -> list[tuple]:
     """(id, kind, state, dispatched_by login, dispatched_via) of each run job ``job_id`` queued."""
     from sqlalchemy import select
 
-    from evo_agents.hub import tables
+    from evo_agents.hub.tables import core as tables
     from tests.hub import live
     from tests.hub.live import sql
 
@@ -349,7 +349,7 @@ def paused_notices(client) -> list[tuple]:
     """(login, title, body) of each cron_paused notice."""
     from sqlalchemy import select
 
-    from evo_agents.hub import tables
+    from evo_agents.hub.tables import core as tables
     from tests.hub import live
     from tests.hub.live import sql
 
@@ -480,7 +480,7 @@ def messages_of(client, chat_id: int) -> list[tuple]:
     """(author user, author profile, thread root, body) of each message of chat ``chat_id``, the oldest first."""
     from sqlalchemy import select
 
-    from evo_agents.hub import tables
+    from evo_agents.hub.tables import core as tables
     from tests.hub import live
     from tests.hub.live import sql
 
@@ -495,7 +495,7 @@ def messages_of(client, chat_id: int) -> list[tuple]:
 def test_agent_job_writes_a_hub_thread_in_the_owners_direct_chat_that_starts_a_chat_run_as_the_owner(client, hub):
     from sqlalchemy import select
 
-    from evo_agents.hub import tables
+    from evo_agents.hub.tables import core as tables
     from tests.hub import live
     from tests.hub.live import sql
 
@@ -557,7 +557,7 @@ def test_agent_job_of_an_owner_whose_seat_ended_pauses_and_tells_them(client, hu
 def test_plan_job_dispatches_a_plan_run_as_its_owner(client, hub):
     from sqlalchemy import select
 
-    from evo_agents.hub import tables
+    from evo_agents.hub.tables import core as tables
     from tests.hub import live
     from tests.hub.live import sql
     from tests.hub.test_runs import PLAN
@@ -611,7 +611,7 @@ def test_plan_job_of_a_writer_who_is_now_a_reader_pauses_and_tells_them(client, 
 def test_breaker_pauses_a_job_whose_last_three_runs_failed_not_counting_infra_failures(client, hub):
     from sqlalchemy import select
 
-    from evo_agents.hub import tables
+    from evo_agents.hub.tables import core as tables
     from tests.hub import live
     from tests.hub.live import sql
     from tests.hub.test_runs import claim, moved
@@ -687,7 +687,7 @@ def fired_chat_run(client, hub) -> tuple[dict, int, int]:
     (the worker, the run's id, the chat's id)."""
     from sqlalchemy import select
 
-    from evo_agents.hub import tables
+    from evo_agents.hub.tables import core as tables
     from tests.hub import live
     from tests.hub.live import sql
     from tests.hub.test_runs import claim, moved
@@ -706,7 +706,7 @@ def fired_chat_run(client, hub) -> tuple[dict, int, int]:
 def reach_runs(client, login: str) -> None:
     from sqlalchemy import update
 
-    from evo_agents.hub import tables
+    from evo_agents.hub.tables import core as tables
     from tests.hub import live
     from tests.hub.live import sql
 

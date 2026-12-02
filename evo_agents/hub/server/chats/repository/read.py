@@ -5,8 +5,8 @@ from __future__ import annotations
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
 from evo_agents.hub.server.chats.repository.views import message_select
+from evo_agents.hub.tables import core as tables
 
 
 async def message_row(conn: AsyncConnection, message_id: int):

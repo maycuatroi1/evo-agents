@@ -515,8 +515,8 @@ def test_a_warm_kg_call_reads_nothing_from_postgres_and_a_grant_or_token_taken_b
     from sqlalchemy import Table, event, func, update
     from sqlalchemy.sql import util as sql_util
 
-    from evo_agents.hub import tables
     from evo_agents.hub.server import security
+    from evo_agents.hub.tables import core as tables
 
     _grant(hub.client, hub.admin, PROJECT, "nora", "reader", "internal")
     token = live.insert_token(hub.db, "nora")

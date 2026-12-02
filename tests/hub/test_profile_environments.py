@@ -20,7 +20,8 @@ if not pg.DSN:
 
 from sqlalchemy import insert, select, update
 
-from evo_agents.hub import profiles, runs, tables
+from evo_agents.hub import profiles, runs
+from evo_agents.hub.tables import core as tables
 from tests.hub.account_pool_setup import give_account_pool
 from tests.hub.test_plans import registration
 from tests.hub.test_plugin_runtimes import (

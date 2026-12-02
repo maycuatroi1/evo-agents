@@ -17,8 +17,8 @@ if not pg.DSN:
 
 from sqlalchemy import func, select, update
 
-from evo_agents.hub import tables
 from evo_agents.hub.server.merge.service import gate as queue
+from evo_agents.hub.tables import core as tables
 from tests.hub.fake_gitlab import FakeGitLab
 from tests.hub.live import sql
 from tests.hub.test_credentials_api import app_key  # noqa: F401 (a fixture)

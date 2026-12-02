@@ -8,7 +8,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 from sqlalchemy.sql import ColumnElement
 
-from evo_agents.hub import tables
+from evo_agents.hub.tables import core as tables
 
 
 async def live_app(conn: AsyncConnection, name: str):

@@ -20,12 +20,12 @@ if not pg.DSN:
 from fastapi import Request
 from sqlalchemy import select
 
-from evo_agents.hub import tables
 from evo_agents.hub.cli import stop as stop_command
 from evo_agents.hub.server import security
 from evo_agents.hub.server.autonomy.service import hold as autonomy_hold
 from evo_agents.hub.server.autonomy.service import runs as run_autonomy
 from evo_agents.hub.server.runs.service.dispatch import insert_run
+from evo_agents.hub.tables import core as tables
 from tests.hub.live import ADMIN, sql
 from tests.hub.test_autonomy_level_routing import COHORT, interns
 from tests.hub.test_autonomy_level_runs import on_db, user_id

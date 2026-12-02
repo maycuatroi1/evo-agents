@@ -23,8 +23,9 @@ if not pg.DSN:
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 
-from evo_agents.hub import author, runs, tables
+from evo_agents.hub import author, runs
 from evo_agents.hub.server.app import create_app
+from evo_agents.hub.tables import core as tables
 from tests.hub.contract_keys import assert_json_keys
 from tests.hub.live import sql
 from tests.hub.northwind_channel import (

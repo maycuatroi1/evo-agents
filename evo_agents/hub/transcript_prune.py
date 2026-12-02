@@ -24,9 +24,10 @@ from datetime import timedelta
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import blob_gc, history_index, tables
+from evo_agents.hub import blob_gc, history_index
 from evo_agents.hub import transcripts as local
 from evo_agents.hub.blobs import STALE_AFTER, BlobStore, BlobStoreUnavailable
+from evo_agents.hub.tables import core as tables
 
 log = logging.getLogger(__name__)
 

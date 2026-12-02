@@ -1,7 +1,7 @@
 """The MCP tools of the plugin canvas as its manifest declares them (``TOOLS``, a table of
 ``evo_agents.hub.server.base.tools.Tool``, each answered by a function of ``AGENT``), and the profile of @strategist,
 the agent type that calls them (``STRATEGIST_INSTRUCTIONS``). Plain data that imports only the table, so reading the
-manifest loads neither the hub nor SQLAlchemy; the names below are copies of ``evo_agents.hub.tables_canvas`` and
+manifest loads neither the hub nor SQLAlchemy; the names below are copies of ``evo_agents.hub.tables.areas.canvas`` and
 ``evo_agents.hub.server.canvas.models.content``, which ``tests.hub.test_strategist_agent`` holds them to.
 
 The schemas leave out what @strategist never does: no tool takes the status validated, a new claim takes no status
@@ -12,7 +12,7 @@ checks the same in code (``agent``, ``rules``), so a schema is a help to the age
 from evo_agents.hub.server.base.tools import Tool, Tools
 
 AGENT = "evo_agents.hub.server.canvas.agent"  # the module whose functions answer the tools
-CELLS = (  # evo_agents.hub.tables_canvas.CELLS
+CELLS = (  # evo_agents.hub.tables.areas.canvas.CELLS
     "problem",
     "customer_segments",
     "unique_value_proposition",

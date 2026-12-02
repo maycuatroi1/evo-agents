@@ -9,8 +9,8 @@ from datetime import datetime
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
 from evo_agents.hub.server.core_plugin_api.models.reads import MAX_ROWS
+from evo_agents.hub.tables import core as tables
 
 
 async def project(conn: AsyncConnection, project: str | int, *, by_id: bool):

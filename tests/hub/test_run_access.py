@@ -39,7 +39,7 @@ from evo_agents.core_plugins.builder import errors as builder_errors
 from evo_agents.core_plugins.builder import proposals as builder_proposals
 from evo_agents.core_plugins.builder import server as builder_server
 from evo_agents.hub import client as hub_client
-from evo_agents.hub import credential_requests, runs, tables
+from evo_agents.hub import credential_requests, runs
 from evo_agents.hub.credentials import (
     HUB_KIND,
     HUB_TOKEN_ENV,
@@ -74,6 +74,7 @@ from evo_agents.hub.server.security import RUN, Principal
 from evo_agents.hub.server.srs.models import doc as srs_doc
 from evo_agents.hub.server.srs.service import reviews as srs_reviews
 from evo_agents.hub.server.workers.service import shares as worker_shares
+from evo_agents.hub.tables import core as tables
 from evo_agents.worker.credentials import run_access_env
 from tests.hub import test_credentials_api as credentials_api
 from tests.hub.account_pool_setup import give_account_pool

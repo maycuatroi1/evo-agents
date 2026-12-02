@@ -21,8 +21,8 @@ import importlib
 
 from sqlalchemy import func, insert, select, update
 
-from evo_agents.hub import tables
 from evo_agents.hub.server.notifications.models import LABELLED_ANSWER
+from evo_agents.hub.tables import core as tables
 from tests.hub import live
 from tests.hub.conftest import github, hub_db, hub_template, pg_server  # noqa: F401 (fixtures)
 from tests.hub.live import sql

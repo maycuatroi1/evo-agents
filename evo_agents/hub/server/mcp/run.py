@@ -11,9 +11,10 @@ from fastapi import HTTPException
 from sqlalchemy import and_, case, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import question_runs, tables
+from evo_agents.hub import question_runs
 from evo_agents.hub.runs import HELD_STATES
 from evo_agents.hub.server.security import Principal, RunScope, admin_login, holds
+from evo_agents.hub.tables import core as tables
 
 MOUNT = "/mcp"  # where the hub mounts its MCP server (``evo_agents.hub.server.mcp.core``)
 NOT_HELD = (

@@ -44,7 +44,7 @@ from evo_agents.hub.server.core_plugin_api.service.handles import issue_session,
 from evo_agents.hub.server.core_plugin_api.service.reads import enabled_project
 from evo_agents.hub.server.plugins.service.configs import stored_stacks
 from evo_agents.hub.server.security import member_principal
-from evo_agents.hub.tables_srs import FRAME_TASK_PREFIX
+from evo_agents.hub.tables.areas.srs import FRAME_TASK_PREFIX
 from evo_agents.plugins import config as plugin_config
 
 NO_CHATS_WRITE = "project {project} does not grant plugin {plugin} chats:write"

@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from evo_agents.hub.tables_srs import code_key
+from evo_agents.hub.tables.areas.srs import code_key
 
 ERROR, WARNING = "error", "warning"
 # Problems that refuse a save or an import: nothing is written while one holds. Every other error blocks submitting.

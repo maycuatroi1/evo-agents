@@ -26,7 +26,7 @@ from fastapi import HTTPException
 from sqlalchemy import func, insert, null, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import plugin_calls, plugin_events, profiles, question_runs, tables
+from evo_agents.hub import plugin_calls, plugin_events, profiles, question_runs
 from evo_agents.hub.question_runs import MAX_ASKER_CHARS, MAX_REF_CHARS
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.agents.service import placement as agent_placement
@@ -39,6 +39,7 @@ from evo_agents.hub.server.profile_store import by_id
 from evo_agents.hub.server.runs.service.dispatch import insert_run
 from evo_agents.hub.server.runs.service.state import move_run, notify_queued
 from evo_agents.hub.server.runs.service.task_dispatch import type_refusal
+from evo_agents.hub.tables import core as tables
 
 log = logging.getLogger(__name__)
 

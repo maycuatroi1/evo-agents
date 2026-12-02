@@ -24,8 +24,9 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import replay, tables
+from evo_agents.hub import replay
 from evo_agents.hub.plans import step_key
+from evo_agents.hub.tables import core as tables
 
 log = logging.getLogger(__name__)
 

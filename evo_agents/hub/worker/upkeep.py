@@ -11,8 +11,9 @@ from typing import TYPE_CHECKING
 from procrastinate import JobContext
 from sqlalchemy import delete, func
 
-from evo_agents.hub import jobs, tables
+from evo_agents.hub import jobs
 from evo_agents.hub.blobs import STALE_AFTER, BlobStore
+from evo_agents.hub.tables import core as tables
 from evo_agents.hub.worker.job import Job, hub, hub_engine
 
 if TYPE_CHECKING:

@@ -95,7 +95,7 @@ from evo_agents.hub.server.loop.model import (
     View,
     WorkSpec,
 )
-from evo_agents.hub.tables_srs import code_key, frame_task_key
+from evo_agents.hub.tables.areas.srs import code_key, frame_task_key
 
 NOTED_RESULTS = (VALIDATED, *ENDED_CLAIMS)  # what a baseline writes into a claim's chain
 ENDED_COMMENT = "Claim {claim} of canvas {canvas} is {status} since baseline {baseline}: the Loop stops its work items."

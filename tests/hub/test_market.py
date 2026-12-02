@@ -155,7 +155,7 @@ def install(hub, source: int, plugin: str = "lumen-notes", login: str = live.ADM
 def actions(db) -> list[str]:
     from sqlalchemy import select
 
-    from evo_agents.hub import tables
+    from evo_agents.hub.tables import core as tables
 
     audit = tables.audit
     query = select(audit.c.action, audit.c.target).where(live.not_by_the_image()).order_by(audit.c.id)
@@ -165,7 +165,7 @@ def actions(db) -> list[str]:
 def publisher_rows(db) -> list[tuple]:
     from sqlalchemy import select
 
-    from evo_agents.hub import tables
+    from evo_agents.hub.tables import core as tables
 
     p = tables.plugin_publishers
     query = select(p.c.publisher, p.c.signer, p.c.removed_at.is_not(None)).order_by(p.c.id)
@@ -334,7 +334,7 @@ def test_market_private_source_token_is_sealed_and_sent_to_github_only(hub_db, t
     with started(hub_db, tmp_path, s3, secrets_key=secrets.token_bytes(32)) as hub:
         source = add_market(hub, token=token)
         assert source["private"] is True and token not in json.dumps(source)
-        from evo_agents.hub import tables
+        from evo_agents.hub.tables import core as tables
 
         (stored,) = live.sql(hub.db, tables.market_sources.select().with_only_columns(tables.market_sources.c.token))
         assert token not in json.dumps(stored[0]) and set(stored[0]) == {"ciphertext", "nonce", "key_id"}
@@ -444,7 +444,7 @@ def test_market_install_from_a_github_release(hub):
 def test_market_request_of_a_project_admin_notifies_the_hub_admins(hub):
     from sqlalchemy import select
 
-    from evo_agents.hub import tables
+    from evo_agents.hub.tables import core as tables
 
     live.add_project(hub.db, PROJECT)
     grant(hub, "alice", "admin")

@@ -5,8 +5,9 @@ from __future__ import annotations
 from sqlalchemy import exists, select
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from evo_agents.hub import runs, tables
+from evo_agents.hub import runs
 from evo_agents.hub.gateway_runs import GATEWAY
+from evo_agents.hub.tables import core as tables
 
 
 def _holder_query(digest: bytes):

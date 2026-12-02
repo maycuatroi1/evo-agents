@@ -17,9 +17,9 @@ from sqlalchemy import func, insert, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
 from evo_agents.hub.server.base.versions import VersionedStore
 from evo_agents.hub.server.docs.models import DocsError, DocumentRow, Draft, ImageRef, KgDocument, VersionRow
+from evo_agents.hub.tables import core as tables
 
 
 def _documents_query(project_id: int):

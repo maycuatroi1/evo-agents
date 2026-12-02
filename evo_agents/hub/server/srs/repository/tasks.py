@@ -8,9 +8,9 @@ from sqlalchemy import exists, func, insert, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
-from evo_agents.hub.tables_srs import FRAME_TASK_PREFIX
-from evo_agents.hub.tables_tasks import MAX_CAUSE_CHARS, MAX_VALUE_CHARS
+from evo_agents.hub.tables import core as tables
+from evo_agents.hub.tables.areas.srs import FRAME_TASK_PREFIX
+from evo_agents.hub.tables.areas.tasks import MAX_CAUSE_CHARS, MAX_VALUE_CHARS
 
 
 async def history(conn: AsyncConnection, task_id: int, name: str, old: str | None, new: str | None, cause: str):

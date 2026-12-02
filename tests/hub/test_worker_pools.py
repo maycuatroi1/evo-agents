@@ -18,9 +18,9 @@ if not pg.DSN:
 
 from sqlalchemy import select, update
 
-from evo_agents.hub import tables
 from evo_agents.hub.log import scrub
 from evo_agents.hub.server import audit
+from evo_agents.hub.tables import core as tables
 from tests.hub.live import sql
 from tests.hub.test_workers import (  # noqa: F401 - the fixtures of the worker tests
     HOST,

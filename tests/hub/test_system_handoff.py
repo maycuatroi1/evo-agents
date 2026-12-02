@@ -61,7 +61,7 @@ from tests.hub import pg  # noqa: E402
 if pg.DSN:
     from sqlalchemy import select
 
-    from evo_agents.hub import tables
+    from evo_agents.hub.tables import core as tables
     from tests.hub.live import sql
     from tests.hub.test_chat_runs import (  # noqa: F401
         app_key,

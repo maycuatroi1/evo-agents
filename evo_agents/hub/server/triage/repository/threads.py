@@ -9,8 +9,9 @@ from datetime import timedelta
 from sqlalchemy import case, exists, func, insert, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import runs, tables
+from evo_agents.hub import runs
 from evo_agents.hub.server.triage.models.threads import KINDS, STALE_MINUTES, STALE_STATES
+from evo_agents.hub.tables import core as tables
 
 
 async def triage_row(conn: AsyncConnection, run_id: int):

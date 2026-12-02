@@ -16,7 +16,8 @@ if not pg.DSN:
 from sqlalchemy import func, insert, select, update  # noqa: E402
 from sqlalchemy.dialects.postgresql import insert as pg_insert  # noqa: E402
 
-from evo_agents.hub import jobs, tables  # noqa: E402
+from evo_agents.hub import jobs
+from evo_agents.hub.tables import core as tables
 from evo_agents.hub.worker import queue  # noqa: E402
 from tests.hub.live import sql  # noqa: E402
 from tests.hub.test_machines import FIRST, SECOND, user_id  # noqa: E402

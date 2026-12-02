@@ -64,8 +64,8 @@ from evo_agents.hub.server.srs.models.doc import Document, Item
 from evo_agents.hub.server.srs.repository import revisions, store
 from evo_agents.hub.server.srs.repository import tasks as rows
 from evo_agents.hub.server.srs.repository.store import PLUGIN, DocumentRow, Snapshot
-from evo_agents.hub.tables_srs import PENDING_SPLIT, frame_task_key
-from evo_agents.hub.tables_tasks import MAX_TITLE_CHARS
+from evo_agents.hub.tables.areas.srs import PENDING_SPLIT, frame_task_key
+from evo_agents.hub.tables.areas.tasks import MAX_TITLE_CHARS
 from evo_agents.plugins import config as plugin_config
 
 log = logging.getLogger(__name__)

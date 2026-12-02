@@ -8,8 +8,8 @@ from sqlalchemy import exists, func, insert, select, true
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
 from evo_agents.hub.server.releases.models.skill_release import ACTION, MAX_RELEASES, NIGHT_SHIFT
+from evo_agents.hub.tables import core as tables
 
 
 def _latest_global(name: str):

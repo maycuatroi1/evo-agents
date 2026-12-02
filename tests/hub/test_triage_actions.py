@@ -15,7 +15,7 @@ if not pg.DSN:
 
 from sqlalchemy import select, update
 
-from evo_agents.hub import tables
+from evo_agents.hub.tables import core as tables
 from tests.hub.live import sql
 from tests.hub.test_chat_runs import chat_worker, thread
 from tests.hub.test_runs import PLAN, PROJECT, claim, client, dispatched, hub, moved, plan, report  # noqa: F401

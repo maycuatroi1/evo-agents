@@ -9308,7 +9308,7 @@
                 }
             }
         ],
-        "./evo_agents/hub/tables_sessions.py": [
+        "./evo_agents/hub/tables/areas/sessions.py": [
             {
                 "code": "reportArgumentType",
                 "range": {

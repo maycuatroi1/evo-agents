@@ -24,8 +24,9 @@ pytest.importorskip("sqlalchemy", reason="the hub tables need the hub-server ext
 from sqlalchemy import delete, insert, select, update
 from sqlalchemy.dialects import postgresql
 
-from evo_agents.hub import cache, tables
+from evo_agents.hub import cache
 from evo_agents.hub.cache import HUB, Cache, LocalWindow, Window
+from evo_agents.hub.tables import core as tables
 from tests.hub import pg
 
 if pg.DSN:  # the guard's fixtures; without Postgres, hub_db skips the hub's checks

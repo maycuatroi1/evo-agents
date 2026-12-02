@@ -21,11 +21,11 @@ pytest.importorskip("sqlalchemy", reason="the hub tables need the hub-server ext
 
 from sqlalchemy import update
 
-from evo_agents.hub import tables
 from evo_agents.hub.kg.sources.plugins import checked
 from evo_agents.hub.server.docs import typed
 from evo_agents.hub.server.docs.kg import document_item
 from evo_agents.hub.server.docs.models import KgDocument
+from evo_agents.hub.tables import core as tables
 from tests.hub import pg
 
 SOURCE = "plugin.docs"

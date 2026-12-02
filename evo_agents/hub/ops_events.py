@@ -16,7 +16,7 @@ when it says none, and ok again only over the reserve and its headroom, ``disk_h
 the reserve changes nothing) or the login of one of its runtimes. The percentage of free disk rides along but changes
 nothing by itself.
 
-SQLAlchemy Core on ``evo_agents.hub.tables``; nothing here imports ``evo_agents.hub.server``.
+SQLAlchemy Core on ``evo_agents.hub.tables.core``; nothing here imports ``evo_agents.hub.server``.
 """
 
 from __future__ import annotations
@@ -26,7 +26,8 @@ from collections import Counter
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import hub_events, tables
+from evo_agents.hub import hub_events
+from evo_agents.hub.tables import core as tables
 
 ENDED_STATES = ("failed", "lost")  # the moves of a run that write run.ended
 DISK_LOW_GB = 20.0  # below this much free disk on its worktrees' drive a worker's disk is low, when it says no reserve

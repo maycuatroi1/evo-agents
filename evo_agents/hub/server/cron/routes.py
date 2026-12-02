@@ -55,7 +55,7 @@ from evo_agents.hub.server.cron.service import offers
 from evo_agents.hub.server.errors import ErrorBody
 from evo_agents.hub.server.runs.models import MAX_ID, RunId
 from evo_agents.hub.server.security import CurrentUser
-from evo_agents.hub.tables_cron import NAME_PATTERN
+from evo_agents.hub.tables.areas.cron import NAME_PATTERN
 
 router = APIRouter(prefix="/v1/projects", tags=["cron-jobs"], responses={401: {"model": ErrorBody}})
 worker_router = APIRouter(prefix="/v1/worker", tags=["worker protocol"], responses={401: {"model": ErrorBody}})

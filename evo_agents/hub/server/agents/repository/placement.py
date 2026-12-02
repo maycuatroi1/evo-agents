@@ -7,9 +7,9 @@ from sqlalchemy import and_, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 import evo_agents.hub.server.kg.repository.shared_pool as kg_shared_pool  # first: it loads runs before the models
-from evo_agents.hub import tables
 from evo_agents.hub.server.agents.models.placement import Home
 from evo_agents.hub.server.workers.repository import placement as worker_placement
+from evo_agents.hub.tables import core as tables
 
 
 async def home_of(conn: AsyncConnection, profile_id: int) -> Home | None:

@@ -7,10 +7,10 @@ from sqlalchemy import Select, and_, func, insert, or_, select, true, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
 from evo_agents.hub.server.paging import Paging
 from evo_agents.hub.server.security import Principal
 from evo_agents.hub.server.skill_bundles.models.skills import Place
+from evo_agents.hub.tables import core as tables
 
 
 async def granted_project(conn: AsyncConnection, user_id: int, project: str) -> int | None:

@@ -6,7 +6,8 @@ from __future__ import annotations
 from sqlalchemy import and_, case, exists, func, or_, select, union, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import author, tables
+from evo_agents.hub import author
+from evo_agents.hub.tables import core as tables
 
 
 def _chain(run_id: int):

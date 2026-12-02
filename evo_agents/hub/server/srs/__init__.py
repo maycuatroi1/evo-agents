@@ -20,7 +20,7 @@ unarchive them. The hub's web shows them on the plugin's native pages (``PAGES``
 contents with each section read and edited in place, an item's page with the trace the knowledge graph holds, the
 versions, the comparison of two versions, the review and the comments.
 ``evo-agents hub srs list|show|import|export|submit|approve|withdraw|retire|archive|unarchive|findings|waive`` is
-their client. The tables are the hub's (``evo_agents.hub.tables_srs``, migrations 0046, 0064, 0069, 0070 and 0071),
+their client. The tables are the hub's (``evo_agents.hub.tables.areas.srs``, migrations 0046, 0064, 0069, 0070 and 0071),
 every row of a document carrying its label, the project's by default. The version of each document approved last, of the documents not archived, is a
 source of the project's knowledge graph (``kg``): its sections, and its use cases and requirements as nodes with the
 ids a mention of their codes gets.
@@ -77,7 +77,7 @@ KG = "evo_agents.hub.server.srs.kg"
 AGENT = "evo_agents.hub.server.srs.agent"
 HANDLERS = "evo_agents.hub.server.srs.handlers"
 TEMPLATES = ("srs-basic",)
-ROLES = ("ba", "qa", "dev")  # evo_agents.hub.tables_srs.REVIEW_ROLES
+ROLES = ("ba", "qa", "dev")  # evo_agents.hub.tables.areas.srs.REVIEW_ROLES
 CODED_KINDS = ("use_case", "business_rule", "screen", "nfr", "cbr")
 # The fields of a use case the templates name, in their order (markdown.ITEM_FIELDS reads them): the classic ones
 # (objective, pre- and post-condition), those of intent, context and expectation, or both.
@@ -93,7 +93,7 @@ USE_CASE_FIELDS = (
     "post_condition",
     "expectation",
 )
-DOCUMENT_KINDS = ("srs", "spec")  # evo_agents.hub.tables_srs.DOCUMENT_KINDS
+DOCUMENT_KINDS = ("srs", "spec")  # evo_agents.hub.tables.areas.srs.DOCUMENT_KINDS
 
 _LOGINS = {"type": "array", "items": {"type": "string", "minLength": 1, "maxLength": 100}}
 _ROLE_LIST = {"type": "array", "items": {"enum": list(ROLES)}}

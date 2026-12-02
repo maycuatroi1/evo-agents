@@ -26,8 +26,8 @@ if not pg.DSN:
 
 from sqlalchemy import select
 
-from evo_agents.hub import tables
 from evo_agents.hub.server import srs
+from evo_agents.hub.tables import core as tables
 from tests.hub.live import sql
 from tests.hub.test_ba_agent import (  # noqa: F401 (app_key, client, hub, members and srs_core are fixtures)
     CHI,

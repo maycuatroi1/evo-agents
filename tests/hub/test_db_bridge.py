@@ -31,11 +31,12 @@ from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 from sqlalchemy.schema import DropTable
 
-from evo_agents.hub import jobs, tables
+from evo_agents.hub import jobs
 from evo_agents.hub.config import HubConfig
 from evo_agents.hub.db import driver, make_engine, open_pool
 from evo_agents.hub.jobs import JobQueue
 from evo_agents.hub.migrate import migrate
+from evo_agents.hub.tables import core as tables
 
 # A table of this test's own, holding each type the hub keeps and the bridge must read the same either way.
 SAMPLES = Table(

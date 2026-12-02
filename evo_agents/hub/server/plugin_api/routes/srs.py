@@ -17,7 +17,7 @@ from evo_agents.hub.server.errors import ErrorBody, error_response
 from evo_agents.hub.server.plugin_api.models.srs import ApprovedUseCases
 from evo_agents.hub.server.plugin_api.service import srs
 from evo_agents.hub.server.srs.models.doc import SrsError
-from evo_agents.hub.tables_srs import SLUG
+from evo_agents.hub.tables.areas.srs import SLUG
 
 Slug = Annotated[str, Path(pattern=SLUG, description="the document's slug")]
 REFUSALS: dict[int | str, dict[str, Any]] = {code: {"model": ErrorBody} for code in (401, 403, 404)}

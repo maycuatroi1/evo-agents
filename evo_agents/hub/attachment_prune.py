@@ -17,9 +17,10 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import and_, delete, func, select
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import attachments, blob_gc, tables
+from evo_agents.hub import attachments, blob_gc
 from evo_agents.hub.blobs import BlobStore
 from evo_agents.hub.output_prune import delete_objects
+from evo_agents.hub.tables import core as tables
 
 log = logging.getLogger(__name__)
 

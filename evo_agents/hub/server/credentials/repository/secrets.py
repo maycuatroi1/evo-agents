@@ -8,9 +8,9 @@ from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
 from evo_agents.hub.credentials import PROVIDER_KIND
 from evo_agents.hub.server.accounts.repository.oauth import drop_tokens
+from evo_agents.hub.tables import core as tables
 
 
 def bound_names(target, key):

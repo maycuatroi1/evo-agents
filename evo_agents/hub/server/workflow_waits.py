@@ -64,12 +64,13 @@ from sqlalchemy import delete, exists, func, select, tuple_
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import hub_events, release_ci, runs, tables
+from evo_agents.hub import hub_events, release_ci, runs
 from evo_agents.hub.credentials import github_repo
 from evo_agents.hub.server.forge.client.github_app import GitHubApp
 from evo_agents.hub.server.forge.models.github import GitHubRefused, GitHubUnavailable
 from evo_agents.hub.server.merge.service import pulls
 from evo_agents.hub.server.releases.service.actions import recent_successes, run_by_id, run_jobs, with_actions
+from evo_agents.hub.tables import core as tables
 
 log = logging.getLogger(__name__)
 

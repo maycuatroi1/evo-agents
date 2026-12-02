@@ -9,9 +9,9 @@ from typing import Annotated, Any
 
 from pydantic import BaseModel, Field
 
-from evo_agents.hub import tables_seller
 from evo_agents.hub.server.errors import ErrorBody
 from evo_agents.hub.server.seller.models.api import Contact
+from evo_agents.hub.tables.areas import seller as tables_seller
 
 NOTICE = "market_license_expiring"  # evo_agents.hub.runs.NOTICE_KINDS
 ORDER_NUMBER = re.compile(tables_seller.ORDER_NUMBER)

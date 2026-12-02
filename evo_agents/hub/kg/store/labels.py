@@ -22,7 +22,8 @@ from sqlalchemy import and_, delete, insert, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import config, facets, signals, tables
+from evo_agents.hub import config, facets, signals
+from evo_agents.hub.tables import core as tables
 
 log = logging.getLogger(__name__)
 

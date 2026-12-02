@@ -66,7 +66,7 @@ from sqlalchemy import BigInteger, Text, cast, delete, func, insert, literal, se
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import blob_gc, tables
+from evo_agents.hub import blob_gc
 from evo_agents.hub.blobs import KIND_LIMITS, PARALLEL, BlobStore, BlobStoreUnavailable, blob_key
 from evo_agents.hub.heap import give_back
 from evo_agents.hub.jobs import JobQueue
@@ -85,6 +85,7 @@ from evo_agents.hub.kg.store import settings as kg_settings
 from evo_agents.hub.kg.store.branches import BranchStore
 from evo_agents.hub.kg.store.rows import GraphStore
 from evo_agents.hub.kg.store.source_state import fill_run_facts
+from evo_agents.hub.tables import core as tables
 from evo_agents.kg import graph_rows, settings
 from evo_agents.kg import health as graph_health
 from evo_agents.kg import strategy as kg_strategy

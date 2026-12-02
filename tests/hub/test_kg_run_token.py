@@ -24,7 +24,6 @@ if not pg.DSN:
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select, update
 
-from evo_agents.hub import tables
 from evo_agents.hub.cli import base as cli_base
 from evo_agents.hub.cli.kg import init as kg_init_cli
 from evo_agents.hub.client import env_credentials
@@ -32,6 +31,7 @@ from evo_agents.hub.kg.eval.health import AGENT_SINK
 from evo_agents.hub.server.app import create_app
 from evo_agents.hub.server.credentials.models.sealing import KEY_BYTES
 from evo_agents.hub.server.kg.repository import run_access as kg_run_access
+from evo_agents.hub.tables import core as tables
 from tests.hub.live import bearer, sql
 from tests.hub.test_credentials_api import leased
 from tests.hub.test_curator import PROJECT, night, set_run  # noqa: F401 (night is a fixture)

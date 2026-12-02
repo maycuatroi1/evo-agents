@@ -25,10 +25,11 @@ from fastapi import HTTPException
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import runs, tables
+from evo_agents.hub import runs
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.runs.models import HeartbeatRequest, NightlyRead, UpdateNowRequest
 from evo_agents.hub.server.security import Principal
+from evo_agents.hub.tables import core as tables
 
 log = logging.getLogger(__name__)
 

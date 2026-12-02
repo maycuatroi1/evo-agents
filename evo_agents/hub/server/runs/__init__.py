@@ -6,7 +6,7 @@ worker's side of the queue (claim, heartbeat, state) and the owner's cancel, app
 The package has three layers, which lint-imports keeps in this order (contract hub-runs-layers in pyproject.toml).
 ``routes`` has one APIRouter a section: reading, listing, stats, dispatching, the owner's controls, the worker's side
 and a plan run's plan. Each handler passes the request's parts to a public function of ``service``, which checks,
-queries and moves runs with SQLAlchemy Core on ``evo_agents.hub.tables``. Both use ``models``, the request and
+queries and moves runs with SQLAlchemy Core on ``evo_agents.hub.tables.core``. Both use ``models``, the request and
 response models and the limits. The modules around the run API import from ``service`` and ``models``, never from
 ``routes``.
 

@@ -21,9 +21,10 @@ if not pg.DSN:
 from fastapi.testclient import TestClient
 from sqlalchemy import insert, select
 
-from evo_agents.hub import profiles, tables
+from evo_agents.hub import profiles
 from evo_agents.hub.contract import commands
 from evo_agents.hub.server.app import create_app
+from evo_agents.hub.tables import core as tables
 from tests.hub import test_secrets_cli as secrets_cli
 from tests.hub.contract_keys import assert_json_keys
 from tests.hub.live import sql

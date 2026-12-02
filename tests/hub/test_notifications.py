@@ -19,11 +19,12 @@ if not pg.DSN:
 from fastapi.testclient import TestClient
 from sqlalchemy import Integer, extract, func, insert, literal, select, update
 
-from evo_agents.hub import jobs, tables
+from evo_agents.hub import jobs
 from evo_agents.hub.server.app import create_app
 from evo_agents.hub.server.notifications.service import channels as notice_channels
 from evo_agents.hub.server.notifications.service import deliveries as notice_deliveries
 from evo_agents.hub.server.notifications.service.notifier import NOTIFIER
+from evo_agents.hub.tables import core as tables
 from evo_agents.hub.worker import queue
 from tests.hub.live import sql
 from tests.hub.test_plan_runs import PLAN, dispatch_steps, fleet_worker, plan_body, push, reported, started

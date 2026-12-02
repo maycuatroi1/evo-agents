@@ -249,7 +249,7 @@ def test_reads_change_nothing(client, github, hub_db):
 def plan_trail(db, plan_id: str) -> list[str]:
     from sqlalchemy import select
 
-    from evo_agents.hub import tables
+    from evo_agents.hub.tables import core as tables
 
     audit = tables.audit
     query = select(audit.c.action).where(audit.c.target.like(f"{PROJECT}/{plan_id}@%")).order_by(audit.c.id)

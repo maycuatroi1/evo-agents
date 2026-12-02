@@ -1,4 +1,4 @@
-"""Agent systems in the database (``evo_agents.hub.tables_systems``): a system as the hub holds it, its revisions, what
+"""Agent systems in the database (``evo_agents.hub.tables.areas.systems``): a system as the hub holds it, its revisions, what
 of the project its spec names, and the version a system pins for its entry agent, for the routes of
 ``agent_systems`` and for the chat runs (``chats.service.runs``).
 
@@ -15,7 +15,8 @@ from datetime import datetime
 from sqlalchemy import delete, func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import system_spec, tables
+from evo_agents.hub import system_spec
+from evo_agents.hub.tables import core as tables
 
 
 @dataclass(frozen=True)

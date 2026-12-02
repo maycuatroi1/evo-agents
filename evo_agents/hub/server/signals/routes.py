@@ -35,7 +35,7 @@ from evo_agents.hub.server.signals.models import (
     SignalKeyIn,
     SignalRejection,
 )
-from evo_agents.hub.tables_signals import MAX_KEY_NAME_CHARS, MAX_TENANT_CHARS
+from evo_agents.hub.tables.areas.signals import MAX_KEY_NAME_CHARS, MAX_TENANT_CHARS
 
 PUSH_REFUSALS = refusals(401, 403, 404, 413, 422, 429)
 READ_REFUSALS = refusals(403, 404)

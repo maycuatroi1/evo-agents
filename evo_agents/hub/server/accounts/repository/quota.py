@@ -10,11 +10,11 @@ from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import tables
 from evo_agents.hub.credentials import PROVIDER_KIND
 from evo_agents.hub.quota import ZAI_PROVIDER
 from evo_agents.hub.server.accounts.models.quota import ZAI_REASON
 from evo_agents.hub.server.accounts.repository.choice import cool
+from evo_agents.hub.tables import core as tables
 
 
 def _rows(*where):

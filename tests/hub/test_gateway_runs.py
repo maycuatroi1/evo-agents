@@ -23,10 +23,10 @@ if not pg.DSN:
 from fastapi.testclient import TestClient
 from sqlalchemy import insert, select, update
 
-from evo_agents.hub import tables
 from evo_agents.hub.credentials import Lease
 from evo_agents.hub.gateway_runs import GATEWAY_RUN_AGENT
 from evo_agents.hub.server.gateway.models.leases import TOKEN_PREFIX
+from evo_agents.hub.tables import core as tables
 from tests.hub.live import database_of, sql, table_dump
 from tests.hub.test_credentials_api import audit_rows, leased, leases_of
 from tests.hub.test_gateway import FakeGateway, _app, poked, settled

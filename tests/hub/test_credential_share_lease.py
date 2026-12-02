@@ -70,8 +70,8 @@ if not pg.DSN:
 
 from sqlalchemy import delete, func, insert, select, update  # noqa: E402
 
-from evo_agents.hub import tables  # noqa: E402
 from evo_agents.hub.migrate import migrate  # noqa: E402
+from evo_agents.hub.tables import core as tables
 from tests.hub import test_credentials_api as credentials_api  # noqa: E402
 from tests.hub.live import sql  # noqa: E402
 from tests.hub.test_accounts_api import cool, events, taken_how  # noqa: E402

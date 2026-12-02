@@ -15,9 +15,9 @@ from tests.hub import pg
 if not pg.DSN:
     pytest.skip(pg.SKIP_REASON, allow_module_level=True)
 
-from evo_agents.hub import tables
 from evo_agents.hub.server.srs.repository import store
 from evo_agents.hub.server.srs.service import notices
+from evo_agents.hub.tables import core as tables
 from tests.hub.test_ba_agent import (  # noqa: F401
     CHI,
     DOC,

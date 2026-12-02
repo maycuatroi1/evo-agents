@@ -31,13 +31,13 @@ if not pg.DSN:
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
-from evo_agents.hub import tables
 from evo_agents.hub.cli import base as cli_base
 from evo_agents.hub.cli.kg import decisions as kg_decisions_cli
 from evo_agents.hub.kg.sources import decisions as kg_decisions
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.app import create_app
 from evo_agents.hub.server.kg_decisions.models import Kind, State, Step
+from evo_agents.hub.tables import core as tables
 from tests.hub.s3 import fake_s3
 from tests.hub.test_kg import InProcessHub, make_config, run_jobs, served
 from tests.hub.test_mcp import call as mcp_call
