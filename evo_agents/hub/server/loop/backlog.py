@@ -1,6 +1,6 @@
 """The backlog of a goal that aims at an SRS document, read from the hub (plan srs-backlog-loop, criterion a2): the
 approved use cases of the goal's document that the ledger does not keep out, in groups. The rules are pure
-(``evo_agents.hub.srs_backlog``); this reads what they need.
+(``evo_agents.hub.srs.backlog``); this reads what they need.
 
 A use case is approved when the document's approved version holds it, or when a review approved it in a version still
 in review and ``srs.use_case.approved`` told of it (the newest event of a use case wins: one that says it was removed
@@ -26,7 +26,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub.hub_events import SRS_USE_CASE_APPROVED
 from evo_agents.hub.server.loop import delivery
-from evo_agents.hub.srs_backlog import (
+from evo_agents.hub.srs.backlog import (
     ADMIN,
     Group,
     Held,

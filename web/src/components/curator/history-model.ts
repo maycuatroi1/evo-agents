@@ -6,7 +6,7 @@ export type ParamSource = Pick<URLSearchParams, "get" | "getAll">;
 /**
  * The History page's pure parts: its search and filters in the URL, the words of a hit with the matched ones marked,
  * what a piece of evidence names, and how far the hub holds the history the machines reported. Every vocabulary here
- * repeats the hub's (evo_agents.hub.history), so a filter in the URL is one the API takes.
+ * repeats the hub's (evo_agents.hub.curator.history), so a filter in the URL is one the API takes.
  */
 
 /** `history.OUTCOMES`: what the cheap model wrote of a session or a run. */

@@ -12,7 +12,8 @@ from fastapi import HTTPException
 from fastapi.sse import ServerSentEvent
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import chat_runs, runs, spend_store
+from evo_agents.hub import chat_runs, spend_store
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.agent_accounts.service.mask import masked, run_values
 from evo_agents.hub.server.attachments.service import messages as attachment_store

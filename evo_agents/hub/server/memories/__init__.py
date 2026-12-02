@@ -4,7 +4,7 @@ the same ones.
 A memory is one file of a memory directory, stored whole (frontmatter and all) with its type, a label and an integer
 revision. Its scope is ``project`` when the directory is the harness root (location ``harness``) or a repo (location:
 the repo's name) of a hub project, else ``personal``, where the location is what is left of the directory's slug
-(``evo_agents.hub.memory`` maps directories and places both ways).
+(``evo_agents.hub.memory.core`` maps directories and places both ways).
 
 Who sees a memory: in a project, project and reference memories go to the members the read rule lets through the
 sink the caller names, and user and feedback memories to their owner alone, under the same rule; personal memories go

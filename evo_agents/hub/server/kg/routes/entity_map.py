@@ -2,7 +2,7 @@
 
 - POST /v1/kg/{project}/entity-map {format: "evo-entity-map/1", model, entities, relations}: the agent of a run of
   this project (a run's token, ``Principal.acts_for_run``) with the writer role posts the map it made of the project
-  (``evo_agents.kg.entity_map``). The hub checks each entry against its latest build as the run's sink reads it
+  (``evo_agents.kg.entities.map``). The hub checks each entry against its latest build as the run's sink reads it
   (AGENT_SINK, the agents' sink, as ``kg_run_access.sink`` reads a KG run's): an entry that cites a node that build
   lacks, or one above that sink's clearance, alike, is rejected with its reason, and the rest is kept as a blob of kind
   kg-entity-map, stamped with the run, and a build is queued, which reads every map the project holds; the run's entity
@@ -20,9 +20,9 @@ from pathlib import Path
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
 
-from evo_agents.hub.blobs import BlobStoreUnavailable
+from evo_agents.hub.blobs.core import BlobStoreUnavailable
 from evo_agents.hub.kg.build import entity_maps as maps
-from evo_agents.hub.memory import AGENT_SINK
+from evo_agents.hub.memory.core import AGENT_SINK
 from evo_agents.hub.server.base.models import ProjectName
 from evo_agents.hub.server.blob_store.service.store import blob_store
 from evo_agents.hub.server.errors import ErrorBody
@@ -32,7 +32,7 @@ from evo_agents.hub.server.kg.routes.push import REFUSALS
 from evo_agents.hub.server.kg.service.entity_map import keep_map
 from evo_agents.hub.server.kg.service.graph import writer_access
 from evo_agents.hub.server.security import CurrentUser
-from evo_agents.kg import entity_map
+from evo_agents.kg.entities import map as entity_map
 
 log = logging.getLogger(__name__)
 
@@ -41,7 +41,7 @@ UNAVAILABLE = "the blob store did not answer; try again shortly"
 
 
 class EntityMap(BaseModel):
-    """A map of format evo-entity-map/1 (``evo_agents.kg.entity_map``); the hub stamps the run itself."""
+    """A map of format evo-entity-map/1 (``evo_agents.kg.entities.map``); the hub stamps the run itself."""
 
     model_config = ConfigDict(extra="allow")
 

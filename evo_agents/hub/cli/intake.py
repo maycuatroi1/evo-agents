@@ -36,6 +36,7 @@ from evo_agents.clikit import Arg, Group, Result, Stderr, Table, Text, UsageErro
 from evo_agents.hub import intakes
 from evo_agents.hub.api import FeatureResource
 from evo_agents.hub.cli.base import PROJECT, HubCommand, HubContext, ProjectResource, when
+from evo_agents.infra.text import one_line
 
 INTAKE_KEYS = (
     "project",
@@ -273,11 +274,6 @@ def makes(proposal: dict) -> str:
     return f"change of {code}"
 
 
-def clipped(text: str, most: int) -> str:
-    text = " ".join(text.split())
-    return text if len(text) <= most else text[: most - 3] + "..."
-
-
 def proposal_lines(found: dict) -> list[str]:
     lines = [
         f"Proposal {found['id']} of project {found['project']}: {makes(found)}, {found['state'].replace('_', ' ')}",
@@ -316,7 +312,7 @@ class ProposalList(HubCommand):
                 found, Text(f"No proposal of {' or '.join(kinds)} waits for your answer in project {ctx.project}.")
             )
         rows = [
-            (p["id"], makes(p), p["proposed_by"], when(p["proposed_at"]), clipped(p["summary"], SHOWN_SUMMARY_CHARS))
+            (p["id"], makes(p), p["proposed_by"], when(p["proposed_at"]), one_line(p["summary"], SHOWN_SUMMARY_CHARS))
             for p in found
         ]
         return Result(

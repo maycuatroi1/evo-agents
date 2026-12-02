@@ -8,7 +8,7 @@ import asyncio
 import os
 
 from evo_agents.clikit import Arg, Result, Stderr, Text
-from evo_agents.hub import runs
+from evo_agents.hub.runs import core as runs
 from evo_agents.worker import selftest
 from evo_agents.worker.adapter import load_adapters
 from evo_agents.worker.cli.base import WorkerCommand, WorkerContext

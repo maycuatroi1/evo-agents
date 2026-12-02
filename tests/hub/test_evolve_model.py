@@ -1,10 +1,10 @@
-"""The Pareto operators, the merge, the light tasks and the baseline cache key of ``evo_agents.hub.evolve``."""
+"""The Pareto operators, the merge, the light tasks and the baseline cache key of ``evo_agents.hub.curator.evolve``."""
 
 import random
 
 import pytest
 
-from evo_agents.hub import evolve
+from evo_agents.hub.curator import evolve
 
 # Three candidates on three tasks: s0 the seed, a specialist of t3 alone, b best in total.
 SCORES = {

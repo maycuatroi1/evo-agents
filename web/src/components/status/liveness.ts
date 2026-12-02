@@ -9,7 +9,7 @@ import { useClock } from "@/hooks/use-clock";
  * hub sends no notice, and the next event makes it live again.
  */
 
-/** As `QUIET_MINUTES` of evo_agents/hub/runs.py, which `evo-agents hub inbox` reads: change both together. */
+/** As `QUIET_MINUTES` of evo_agents/hub/runs/core.py, which `evo-agents hub inbox` reads: change both together. */
 export const QUIET_MINUTES = 30;
 const QUIET_MS = QUIET_MINUTES * 60_000;
 

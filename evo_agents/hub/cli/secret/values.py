@@ -13,7 +13,7 @@ import sys
 from datetime import UTC, datetime
 
 from evo_agents.clikit import UsageError
-from evo_agents.hub.credentials import FORGE_KIND, MAX_SECRET_BYTES, SECRET_NAME
+from evo_agents.hub.credentials.core import FORGE_KIND, MAX_SECRET_BYTES, SECRET_NAME
 
 DAY = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 

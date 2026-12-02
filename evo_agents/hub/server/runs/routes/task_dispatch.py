@@ -1,4 +1,4 @@
-"""The API of the hub for plugins, the task runs it dispatches, and their pull requests (``evo_agents.hub.task_runs``;
+"""The API of the hub for plugins, the task runs it dispatches, and their pull requests (``evo_agents.hub.tasks.runs``;
 ``docs/plugins.md``, section Agent types).
 
 A route under /v1/plugin-api/ takes the token of a plugin's backend (``Authorization: Bearer evp_...``,

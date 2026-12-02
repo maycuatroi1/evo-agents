@@ -26,8 +26,8 @@ from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
 from datetime import date, datetime
 
-from evo_agents.hub import autonomy_levels
-from evo_agents.hub.autonomy_levels import LEVELS, Source, rank
+from evo_agents.hub.autonomy import levels as autonomy_levels
+from evo_agents.hub.autonomy.levels import LEVELS, Source, rank
 
 LOWEST, HIGHEST = LEVELS[0], LEVELS[-1]
 COHORT_LEVEL = "A1"  # a cohort created without a level gets this ceiling (the member's answer 3 of 2026-10-22)

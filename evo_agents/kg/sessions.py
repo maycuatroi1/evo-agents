@@ -13,7 +13,7 @@ rather than start the record again from one result. Besides those chat ids it na
 text from the results. kg_status and the SessionStart note print it.
 
 In a session without the evo-kg plugin the same kg_* tools come from the hub, through ``evo-agents hub mcp``, which
-joins each result into the same record with ``record_read`` itself (``evo_agents.hub.mcp_proxy.note_read``), so a
+joins each result into the same record with ``record_read`` itself (``evo_agents.hub.mcp.proxy.note_read``), so a
 read of the graph counts whichever server answered it; so do the chat messages the hub's chat_message and chat_thread
 read. TOOL_PREFIXES therefore stays evo-kg's alone: a hook wired by hand to the hub's tools as well would count those
 reads twice.
@@ -40,7 +40,8 @@ import re
 import tempfile
 from pathlib import Path
 
-from evo_agents import filelock
+from evo_agents.infra import lock as file_lock
+from evo_agents.infra.files import JsonFile
 from evo_agents.kg.corpus import kg_home
 from evo_agents.kg.ids import utc_now
 from evo_agents.kg.project import resolve_project
@@ -85,11 +86,7 @@ def read_session(session_id, home: Path | None = None) -> dict | None:
     path = session_path(session_id, home)
     if path is None:
         return None
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return None
-    return data if isinstance(data, dict) else None
+    return JsonFile(path).read(accept=lambda data: isinstance(data, dict))
 
 
 def session_audience(session_id, home: Path | None = None) -> list[str]:
@@ -197,7 +194,7 @@ def _locked(path: Path):
     """Serialise read-join-write across hooks of parallel tool calls, so no join is lost."""
     fd = os.open(path, os.O_WRONLY | os.O_CREAT, 0o600)
     try:
-        filelock.lock(fd)
+        file_lock.lock(fd)
         yield
     finally:
         os.close(fd)  # closing releases the lock

@@ -38,8 +38,9 @@ import pytest
 
 pytest.importorskip("aiohttp", reason="the daemon needs the worker extra, evo-ak[worker]")
 
-from evo_agents.hub import author, runs
-from evo_agents.hub.judge import programs
+from evo_agents.hub import author
+from evo_agents.hub.curator.judge import programs
+from evo_agents.hub.runs import core as runs
 from evo_agents.worker import preflight
 from evo_agents.worker.runner import access, parallel
 from evo_agents.worker.runner.author import AuthorRun
@@ -826,7 +827,7 @@ class PullRun:
     7), the origin of its checkout of alpha, its agent's environment and its notes."""
 
     def __init__(self, tmp_path, origin: str = OWNER_GITHUB, *, env: dict, leases=(), missing=(), agent_vars=None):
-        from evo_agents.worker.credentials import RunCredentials
+        from evo_agents.worker.credentials.core import RunCredentials
         from evo_agents.worker.home import WorkerHome
 
         self.project = "demo"
@@ -852,7 +853,7 @@ class PullRun:
 @pytest.fixture
 def github(monkeypatch):
     """GitHub faked, with no answer until a test gives some; the leases of run 7 forgotten after the test."""
-    from evo_agents.worker import credentials
+    from evo_agents.worker.credentials import core as credentials
 
     fake = FakeGitHub({})
     monkeypatch.setattr(preflight, "github_call", fake)

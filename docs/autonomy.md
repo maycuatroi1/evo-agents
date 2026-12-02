@@ -5,7 +5,7 @@ six levels, A0 to A5. A person picks the level they prefer; the org chart's ceil
 project policy, the agent profile's seat and a shared credential bound it. The hub holds the classes at its gates
 (the lease, the merge, the deploy, the routes), the worker's hook catches the plain commands early, the card tells the
 agent where it stands, and five floors and a stop hold whatever the level. The catalog is
-`evo_agents.hub.autonomy_levels`, standard library only.
+`evo_agents.hub.autonomy.levels`, standard library only.
 
 ## Classes, modes and levels
 
@@ -147,8 +147,8 @@ Every refusal writes `autonomy.refused`.
 
 The claim gives the worker the run's card (`RunSpec.autonomy`: the mode and the source of each class, the categories of
 a decision). For every run of Claude Code that has one, the worker adds a `PreToolUse` hook next to the refusal of
-`claude` calls (`evo_agents/worker/autonomy_hook.py`). It reads each Bash command against a table of patterns
-(`evo_agents/worker/command_classes.py`): K9 (a forced push or a deleted remote branch, `DROP`, `TRUNCATE` or a
+`claude` calls (`evo_agents/worker/guards/autonomy.py`). It reads each Bash command against a table of patterns
+(`evo_agents/worker/guards/command_classes.py`): K9 (a forced push or a deleted remote branch, `DROP`, `TRUNCATE` or a
 `DELETE` without `WHERE` given to an SQL client, `rm -rf` outside the worktree and the temp dir, `terraform destroy`,
 `kubectl delete`, the recursive deletion of a bucket), K5 (`gh pr merge`, `gh api` of a pull request's merge, `glab mr merge`, a push to a default branch),
 K6 (a push of a tag `v*`, `gh release create`, `glab release create`), K8 (`evo-agents hub secret` and `hub account`
@@ -199,7 +199,7 @@ merge, the deploy, the routes) are what hold; the hook catches the plain cases e
 ## The file floor on the worker
 
 Every run of Claude Code on the worker gets a second `PreToolUse` hook, the file floor (`Floor` in
-`evo_agents/worker/autonomy_hook.py`). It is a floor like S2 and S3: it does not follow the level, and a run without a
+`evo_agents/worker/guards/autonomy.py`). It is a floor like S2 and S3: it does not follow the level, and a run without a
 snapshot gets it too.
 
 - **No write outside the run.** Edit, Write, MultiEdit and NotebookEdit write only into the run's worktree (with the
@@ -228,7 +228,7 @@ Like the hook of autonomy, the floor reads what a tool is given: a script the ag
 
 ## The card and the routing of decisions
 
-The hub builds the run's card from its snapshot when a worker claims it (`evo_agents/hub/autonomy_card.py`), and the
+The hub builds the run's card from its snapshot when a worker claims it (`evo_agents/hub/autonomy/card.py`), and the
 prompt of every run with an agent opens with it: the principal, their role and unit, the person they report to when
 they are an intern, the effective level, the classes in deny, those in ask with the category to ask each in, and those
 in notify. A run at A5 gets the floors S2 and S3 alone. Each class that takes ask has one category of decision: K5

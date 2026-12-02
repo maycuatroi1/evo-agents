@@ -27,8 +27,8 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import runs
 from evo_agents.hub.kg.serve import snapshots as kg_snapshots
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.agents.service import placement as agent_placement
 from evo_agents.hub.server.autonomy.service import runs as run_autonomy
 from evo_agents.hub.server.listen import Listener

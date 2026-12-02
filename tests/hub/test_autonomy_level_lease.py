@@ -14,7 +14,7 @@ from tests.hub import pg
 if not pg.DSN:
     pytest.skip(pg.SKIP_REASON, allow_module_level=True)
 
-from evo_agents.hub import runs
+from evo_agents.hub.runs import core as runs
 from tests.hub.fake_github import Account
 from tests.hub.test_credentials_api import (  # noqa: F401 (app_key, client, config and hub are fixtures)
     GITLAB_KB,

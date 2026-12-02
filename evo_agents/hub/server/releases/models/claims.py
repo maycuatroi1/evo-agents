@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pydantic import BaseModel, Field
 
-from evo_agents.hub import releases
+from evo_agents.hub.releases import core as releases
 from evo_agents.hub.server.runs.models import OBJECT_NAME
 
 

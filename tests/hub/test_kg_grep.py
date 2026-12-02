@@ -23,7 +23,7 @@ if not pg.DSN:
 from fastapi.testclient import TestClient
 from sqlalchemy import func, insert, literal, select
 
-from evo_agents.hub.config import HubConfig
+from evo_agents.hub.config.core import HubConfig
 from evo_agents.hub.kg.store import rows as kg_graph_rows
 from evo_agents.hub.server.app import create_app
 from evo_agents.hub.server.kg.repository import run_access as kg_run_access

@@ -258,7 +258,7 @@ def mcp_hub(hub_db, tmp_path):
     from fastapi.testclient import TestClient
     from sqlalchemy import insert, select
 
-    from evo_agents.hub.config import HubConfig
+    from evo_agents.hub.config.core import HubConfig
     from evo_agents.hub.server.app import create_app
     from evo_agents.hub.tables import core as tables
     from tests.hub.test_mcp import PROJECT, REGISTRATION

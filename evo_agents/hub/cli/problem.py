@@ -44,9 +44,9 @@ from evo_agents.hub.cli.ledger import (
     ListItems,
     SetItem,
     ShowItem,
-    clip,
     metric,
 )
+from evo_agents.infra.text import one_line
 
 # The keys of the hub's answers these commands print with --json (the contract, `evo-agents hub contract print`).
 PROBLEM_KEYS = (
@@ -127,7 +127,7 @@ class ProblemList(ProblemCommand, ListItems):
             item["rank"],
             item["owner"],
             problems.metric_text(item["metric"]),
-            clip(item["statement"], SHOWN_STATEMENT_CHARS),
+            one_line(item["statement"], SHOWN_STATEMENT_CHARS),
         )
 
 
@@ -172,19 +172,19 @@ class ProblemShow(ProblemCommand, ShowItem):
         answering = item.get("goals") or []
         lines = ["Goals:" if answering else "Goals: none answers it yet"]
         lines += [
-            f"  {goal['code']} ({goal['status']}): {clip(goal['statement'], SHOWN_STATEMENT_CHARS)}"
+            f"  {goal['code']} ({goal['status']}): {one_line(goal['statement'], SHOWN_STATEMENT_CHARS)}"
             for goal in answering
         ]
         claims = item.get("claims") or []
         lines.append("Claims:" if claims else "Claims: none links it yet")
         for claim in claims:
             where = f"{claim['canvas']}, {claim['cell']}, {claim['status']}"
-            lines.append(f"  {claim['code']} ({where}): {clip(claim['text'], SHOWN_STATEMENT_CHARS)}")
+            lines.append(f"  {claim['code']} ({where}): {one_line(claim['text'], SHOWN_STATEMENT_CHARS)}")
         plans = item.get("plans") or []
         lines.append("Plans:" if plans else "Plans: none names it yet")
         for plan in plans:
             done = f"{plan['area']}, {plan['steps_done']}/{plan['steps_total']} steps done"
-            title = f": {clip(plan['title'], SHOWN_STATEMENT_CHARS)}" if plan.get("title") else ""
+            title = f": {one_line(plan['title'], SHOWN_STATEMENT_CHARS)}" if plan.get("title") else ""
             lines.append(f"  {plan['plan_id']} ({done}){title}")
         return lines
 

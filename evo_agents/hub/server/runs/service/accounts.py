@@ -23,7 +23,7 @@ from sqlalchemy import exists, func, insert, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub import gateway_runs
-from evo_agents.hub.credentials import PROVIDER_KIND
+from evo_agents.hub.credentials.core import PROVIDER_KIND
 from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.runs.models.placement import POOL_KEY
 from evo_agents.hub.server.security import Principal

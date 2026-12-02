@@ -6,7 +6,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
-from evo_agents.hub import autonomy
+from evo_agents.hub.autonomy import core as autonomy
 
 OPEN_RETRY = timedelta(hours=1)  # a merge request GitLab would not open is asked for again after this
 MAX_REVISIONS = 500  # of a policy, read for when a repo went to mode auto

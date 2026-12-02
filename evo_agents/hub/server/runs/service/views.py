@@ -11,9 +11,10 @@ from fastapi import HTTPException
 from sqlalchemy import BigInteger, and_, bindparam, case, cast, exists, func, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import chat_runs, runs, spend_store
-from evo_agents.hub.plans import step_key
-from evo_agents.hub.server.plans import service as plan_service
+from evo_agents.hub import chat_runs, spend_store
+from evo_agents.hub.plans.core import step_key
+from evo_agents.hub.runs import core as runs
+from evo_agents.hub.server.plans.service import core as plan_service
 from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.runs.models import ActiveRun, PlanTrace, ReadySteps, Run, SteadyWait, StepReadiness

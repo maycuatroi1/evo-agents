@@ -5,7 +5,7 @@
 from __future__ import annotations
 
 from evo_agents.clikit import Arg, Result, Text
-from evo_agents.hub.review import LENSES, MAX_BODY_BYTES, SEVERITIES
+from evo_agents.hub.curator.review import LENSES, MAX_BODY_BYTES, SEVERITIES
 from evo_agents.worker.agent_input import attest, evidence_items, read_text
 from evo_agents.worker.cli.base import AgentCommand, AgentRunContext
 

@@ -20,7 +20,8 @@ if not pg.DSN:
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import create_async_engine
 
-from evo_agents.hub import autonomy_levels, runs
+from evo_agents.hub.autonomy import levels as autonomy_levels
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.autonomy.service import runs as run_autonomy
 from evo_agents.hub.tables import core as tables
 from tests.hub.live import sql

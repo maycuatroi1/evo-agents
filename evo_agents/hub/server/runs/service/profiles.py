@@ -38,7 +38,8 @@ from sqlalchemy import Text, and_, cast, exists, func, literal, or_, select
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB, JSONPATH
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import author, profiles, runs
+from evo_agents.hub import author, profiles
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.accounts.repository import pool_runs as pooled_runs
 from evo_agents.hub.server.accounts.service import pool_runs as pool_accounts
 from evo_agents.hub.server.autonomy.service import runs as run_autonomy

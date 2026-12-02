@@ -1,5 +1,5 @@
 """The probe runs of the Curator on the hub: each active probe of a merged change measured once an ISO week on each
-runtime and model of the charter (``evo_agents.hub.probes`` holds their shape, ``service.probes`` the probes
+runtime and model of the charter (``evo_agents.hub.curator.probes`` holds their shape, ``service.probes`` the probes
 themselves, ``repository.runs`` the queries on curator_probe_runs).
 
 The night shift (``curator_shift._fire``) queues a probe run last, inside its window, once the night has no plan to run
@@ -33,11 +33,13 @@ from datetime import date
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import curator, probes, runs
+from evo_agents.hub.curator import core as curator
+from evo_agents.hub.curator import probes
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.base.errors import Conflict, Forbidden, NotFound
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
-from evo_agents.hub.server.plans import service as plan_service
+from evo_agents.hub.server.plans.service import core as plan_service
 from evo_agents.hub.server.probes.models.runs import (
     PROBE_RUN,
     REQUEUED,

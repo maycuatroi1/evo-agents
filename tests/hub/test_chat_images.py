@@ -23,7 +23,7 @@ from fastapi.testclient import TestClient
 from psycopg import errors
 from sqlalchemy import insert, select
 
-from evo_agents.hub import blob_gc
+from evo_agents.hub.blobs import gc as blob_gc
 from evo_agents.hub.migrate import migrate
 from evo_agents.hub.server.app import create_app
 from evo_agents.hub.tables import core as tables

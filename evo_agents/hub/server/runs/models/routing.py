@@ -1,5 +1,5 @@
 """The routing of a run's model by its difficulty (plans super-board-parity-2, criterion a6, and
-token-and-quota-economy, ``evo_agents.hub.model_router``): what a claim hands the worker, and what the hub and the
+token-and-quota-economy, ``evo_agents.hub.model.router``): what a claim hands the worker, and what the hub and the
 worker did. Leaf shapes of the models layer of ``evo_agents.hub.server.runs``, which import nothing of the package;
 ``models`` imports them back. A key the hub's rating adds is left out of the record while it is null, so a record of a
 run the worker alone rated reads as it did before the hub rated runs."""
@@ -10,7 +10,8 @@ from typing import Annotated, Literal, get_args
 
 from pydantic import BaseModel, Field, SerializerFunctionWrapHandler, model_serializer
 
-from evo_agents.hub import model_router, runs
+from evo_agents.hub.model import router as model_router
+from evo_agents.hub.runs import core as runs
 
 Model = Annotated[str, Field(min_length=1, max_length=runs.MAX_MODEL_CHARS)]
 Level = Literal["easy", "medium", "hard"]

@@ -21,12 +21,14 @@ from collections.abc import Sequence
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import author, goals, opportunities, problems, runs, task_runs
-from evo_agents.hub.autonomy import AUTO, REPOS
+from evo_agents.hub import author, goals, opportunities, problems
+from evo_agents.hub.autonomy.core import AUTO, REPOS
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.autonomy.service.policies import effective_policy
 from evo_agents.hub.server.loop.model import ItemView
 from evo_agents.hub.tables import core as tables
 from evo_agents.hub.tables.areas.srs import code_key
+from evo_agents.hub.tasks import runs as task_runs
 
 MAX_PROPOSALS = 10  # what one brainstorm proposes at most, as the brainstorm of a canvas asks
 PART_BYTES = 3 * 1024  # a part members wrote (a use case's body, a task's description), clipped

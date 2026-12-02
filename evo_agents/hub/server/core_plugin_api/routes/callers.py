@@ -8,7 +8,7 @@ from contextlib import AbstractAsyncContextManager
 from fastapi import Request
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub.config import HubConfig
+from evo_agents.hub.config.core import HubConfig
 from evo_agents.hub.server.core_plugin_api.models.types import Refused, Session
 from evo_agents.hub.server.core_plugin_api.service.handles import issue_session
 from evo_agents.hub.server.notifications.models import FROM_SESSION

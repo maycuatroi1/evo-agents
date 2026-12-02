@@ -1,4 +1,4 @@
-"""`evo-agents kg rank`: train the learned order of kg_search's first results (evo_agents.kg.rank, docs/kg-bench.md)."""
+"""`evo-agents kg rank`: train the learned order of kg_search's first results (evo_agents.kg.rank.core, docs/kg-bench.md)."""
 
 from __future__ import annotations
 
@@ -71,13 +71,13 @@ class RankTrain(KgCommand):
         Arg("--project", help="project of --plan-questions and --clicks (default: from the cwd)"),
         Arg("--rounds", default="100,200,300,600", help="numbers of trees cross-validated (default %(default)s)"),
         Arg("--folds", type=int, default=5, help="folds over repos (default %(default)s)"),
-        Arg("--out", type=Path, help="where the model goes (default: the package's kg/rank_model.txt)"),
+        Arg("--out", type=Path, help="where the model goes (default: the package's kg/rank/rank_model.txt)"),
         Arg("--report", type=Path, help="also write the cross-validation and feature importance as JSON"),
     )
 
     def run(self, ctx: KgContext) -> Result:
-        from evo_agents.kg import rank
         from evo_agents.kg.bench import datasets, rank_train
+        from evo_agents.kg.rank import core as rank
 
         args = ctx.args
         try:

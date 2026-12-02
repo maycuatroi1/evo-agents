@@ -14,7 +14,8 @@ import pytest
 
 pytest.importorskip("sqlalchemy", reason="the hub tables need the hub-server extra, evo-ak[hub-server]")
 
-from evo_agents.hub import system_context, triage_rules
+from evo_agents.hub import triage_rules
+from evo_agents.hub.system import context as system_context
 from evo_agents.hub.tables.areas import orchestrator as tables_orchestrator
 from evo_agents.worker.cli import escalate
 from evo_agents.worker.cli.triage import TRIAGE, TriageAnswer, TriageAskOwner, TriageReassign

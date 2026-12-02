@@ -12,7 +12,7 @@ plugin builder, ``evo_agents.core_plugins.builder``): its kind, where it applies
 the setting it was proposed on, the run, chat and thread it came from, and what became of it: pending until an admin
 approves or rejects it, applied as the setting's next version, failed with why, or rolled back.
 
-autonomy_policies holds every revision of each project's autonomy policy (``evo_agents.hub.autonomy``), never
+autonomy_policies holds every revision of each project's autonomy policy (``evo_agents.hub.autonomy.core``), never
 changed: the project, the revision (1 and up), the keys it sets (an object), the writer's note, who wrote it and
 when. A project's policy is its highest revision (``evo_agents.hub.server.autonomy.service.policies``).
 """

@@ -37,7 +37,7 @@ raises it (``evo_agents.hub.server.changes.service.tiers``); a protected path st
 
 One rule lowers the tier a change merges with, never its proposal's (``replay_tier``): a change of a kind of
 REPLAY_KINDS whose pull request edits a harness alone (the files of one skill, AGENTS.md and CLAUDE.md files:
-``evo_agents.hub.replay.harness_only``) and whose replays on the project's holdout tasks won (``replay.verdict``) is
+``evo_agents.hub.curator.replay.harness_only``) and whose replays on the project's holdout tasks won (``replay.verdict``) is
 tier 0, whatever its kind, its code paths or the graph gave it, unless a rule made it tier 3 or it is a fix proposal.
 Without replays that won, or with any other file in its diff, it keeps the tier these rules give. A harness file the
 charter lists in ``evolve.evolvable_paths`` (``evolvable``) that is also protected or one of HARD_PATHS still makes the
@@ -316,7 +316,7 @@ def _path_raises(kind: str, repo: str, path: str, protected, unknown, knowledge)
 def path_raises(repo: str, path: str, protected=()) -> list[tuple[int, str]]:
     """(level, why) of each path rule of ``tier_of`` that ``repo:path`` raises a change by, whatever its kind: a
     protected path or one of HARD_PATHS 3, a schema or a migration 2, code 1; nothing for documentation or a test. The
-    risk score of the merge queue reads it (``evo_agents.hub.merge_gate``), as a merge request names no kind."""
+    risk score of the merge queue reads it (``evo_agents.hub.merge.gate``), as a merge request names no kind."""
     return _path_raises("", repo, path, protected, {}, None)
 
 

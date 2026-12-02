@@ -7,9 +7,9 @@ import pytest
 
 from evo_agents.cli import main
 from evo_agents.kg import search as text_search
-from evo_agents.kg import semantic
 from evo_agents.kg import settings as kg_settings
 from evo_agents.kg.build import build_inputs
+from evo_agents.kg.rank import semantic
 from tests.kg import built
 from tests.kg.built import sync_build
 from tests.kg.hub_graph import search_tuning, sign_in

@@ -6,7 +6,7 @@ Redelivery. A chat or task run that failed because of its machine, not its work 
 stopped, its lease lost, the network, a 5xx of the hub, its account's login), is handed again once, as a person did
 by hand before: a chat run's mention is said again, by the hub, in its thread (``chats.service.runs.hand_mentions``); a task
 run gets its next attempt for its plugin (``task_dispatch.hand_again``), the same task. It is handed when its worker
-is healthy again, a heartbeat after the failure saying enough free disk (``ops_events.disk_band``) and the login of
+is healthy again, a heartbeat after the failure saying enough free disk (``machines.disk_band``) and the login of
 its runtime ok, or when another online worker of the same member and pool that serves the project is. Its item
 then leaves its batch (``ops_queue.settle``), handled by ``REDELIVER``. Until then the item waits in its batch; once
 the batch closed, it is the Orchestrator's.
@@ -29,7 +29,7 @@ import logging
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import ops_queue, runs
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.chats.models.runs import Hand
 from evo_agents.hub.server.chats.repository.store import insert_mentions
 from evo_agents.hub.server.chats.service.access import chat_access
@@ -37,6 +37,7 @@ from evo_agents.hub.server.chats.service.messages import resolve_mentions
 from evo_agents.hub.server.chats.service.posting import insert_message
 from evo_agents.hub.server.chats.service.runs import chat_run, hand_mentions
 from evo_agents.hub.server.ops.models.rules import MAX_CHAIN, ORCHESTRATOR, REDELIVER, Failed, healthy
+from evo_agents.hub.server.ops.repository import batches as ops_queue
 from evo_agents.hub.server.ops.repository import rules as store
 from evo_agents.hub.server.orchestrator.service.threads import origin_of
 from evo_agents.hub.server.profile_store import by_id

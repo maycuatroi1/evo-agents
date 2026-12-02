@@ -8,9 +8,10 @@ from typing import Annotated, Any
 
 from pydantic import BaseModel, Field, model_validator
 
-from evo_agents.hub import author, runs, system_spec
-from evo_agents.hub.credentials import DispatchedVia
-from evo_agents.hub.plans import PLAN_ID
+from evo_agents.hub import author
+from evo_agents.hub.credentials.core import DispatchedVia
+from evo_agents.hub.plans.core import PLAN_ID
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.base.models import StrictModel
 from evo_agents.hub.server.plans.models import PlanTrace
 from evo_agents.hub.server.runs.models import browser as browser_help
@@ -34,6 +35,7 @@ from evo_agents.hub.server.runs.models.placement import HubPlaced, RunPlacement
 from evo_agents.hub.server.runs.models.routing import RoutingRecord
 from evo_agents.hub.server.runs.models.run_parts import RunAutonomy, RunBudget, RunRepo
 from evo_agents.hub.server.runs.models.spend import RunSpend
+from evo_agents.hub.system import spec as system_spec
 from evo_agents.plugins.config import MAX_LAYER_BYTES
 
 

@@ -1,5 +1,5 @@
 """What the check of a release schedule reads of GitHub, with the workers' App (evo-agents-workers): the tags and the
-target ref of the schedule's repo, then the files of the two commits it compares (``evo_agents.hub.releases``).
+target ref of the schedule's repo, then the files of the two commits it compares (``evo_agents.hub.releases.core``).
 
 One token of the App's installation on the repo, for that repo alone and with contents read (``pulls.with_token``, use
 ``tree``), serves every read of a check and is revoked after it. The refs come from one POST of the command ls-refs to
@@ -7,7 +7,7 @@ One token of the App's installation on the repo, for that repo alone and with co
 the tag nightly, with the token as the password of ``x-access-token`` so a private repo answers too: the tags under
 the pattern's prefix and the target ref, each as the commit an annotated tag peels to. The trees of the newest tag's
 commit and of the target's are read whole (``pulls.tree``); a tree GitHub cuts is never compared in part. When a
-packaging path changed, the range of the release is read too (``evo_agents.hub.release_runs.span_of``): the
+packaging path changed, the range of the release is read too (``evo_agents.hub.releases.runs.span_of``): the
 migrations the target's tree adds, and the commits GitHub's comparison lists from the tag's commit to the target's
 (``pulls.compare_commits``); a comparison GitHub refuses or fails leaves the range without its commits, saying why, and
 the check goes on.
@@ -19,8 +19,9 @@ from __future__ import annotations
 
 import base64
 
-from evo_agents.hub import release_runs, releases
 from evo_agents.hub.nightly import DELIM, FLUSH, pkt_line, pkt_lines
+from evo_agents.hub.releases import core as releases
+from evo_agents.hub.releases import runs as release_runs
 from evo_agents.hub.server.forge.client.github_app import GitHubApp
 from evo_agents.hub.server.forge.models.github import GitHubRefused, GitHubUnavailable
 from evo_agents.hub.server.merge.service import pulls

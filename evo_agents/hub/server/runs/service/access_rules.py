@@ -52,7 +52,7 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from evo_agents.hub.credentials import RUN_REACH_GROUPS
+from evo_agents.hub.credentials.core import RUN_REACH_GROUPS
 from evo_agents.hub.server import audit
 from evo_agents.hub.tables import core as tables
 

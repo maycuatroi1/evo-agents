@@ -16,7 +16,7 @@ autonomy_ceilings holds every revision of the ceiling of a unit or a seat, never
 id of the unit or the seat, the revision (1 and up within the scope), the level (A0 to A5), the writer's note, who
 wrote it (NULL for the root's first, which schema 0099 wrote) and when. A scope's ceiling is its highest revision.
 From schema 0112 on (plan autonomy-levels) a revision also holds its class overrides (an object of K1 to K12, each a
-mode as ``evo_agents.hub.autonomy_levels`` reads it), and the environments and the workers it allows (empty: no limit).
+mode as ``evo_agents.hub.autonomy.levels`` reads it), and the environments and the workers it allows (empty: no limit).
 
 autonomy_prefs (0112) holds every revision of a person's own autonomy preference, never changed: the user, the
 revision (1 and up), the level and the class overrides. A person without a row prefers A5.

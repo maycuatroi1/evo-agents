@@ -1,6 +1,6 @@
 """The health of a project's knowledge graph as the hub reads it beyond the files: what the facets of sessions and runs
 say agents got from the graph (``retrieval``), how long the graph lags the default branch (``lag_hours``), and the
-metrics ``evo_agents.hub.ledger`` reads (METRICS) from the night's figures (``kg_health``), among them the open items
+metrics ``evo_agents.hub.curator.ledger`` reads (METRICS) from the night's figures (``kg_health``), among them the open items
 of each rule of the review queue (``kg_review_<rule>``, ``evo_agents.kg.views.review``). What a build covers and its
 files against the default branch are computed on the files alone, in ``evo_agents.kg.health``; ``evo_agents.hub
 .server.kg.service.health`` measures the graph with both. Pure functions over JSON values, no database.
@@ -12,7 +12,8 @@ import math
 from collections.abc import Iterable, Mapping
 from datetime import datetime
 
-from evo_agents.hub.facets import KG_LOOKUPS
+from evo_agents.hub.sessions.facets.core import KG_LOOKUPS
+from evo_agents.infra.times import instant
 from evo_agents.kg.health import SAMPLES, positive_int, ratio
 from evo_agents.kg.review import ONTOLOGY_RULES
 
@@ -23,13 +24,8 @@ LABEL_KEYS = ("chains", "grep_after", "queries", "clicked")  # of the facets' kg
 def lag_hours(oldest_unread: str | None, now: datetime) -> float | None:
     """Hours from the oldest commit of the default branch the graph has not read (its committer time, ISO 8601) to
     ``now``; None when that time does not read."""
-    if not isinstance(oldest_unread, str):
-        return None
-    try:
-        when = datetime.fromisoformat(oldest_unread.replace("Z", "+00:00"))
-    except ValueError:
-        return None
-    if when.tzinfo is None:
+    when = instant(oldest_unread) if isinstance(oldest_unread, str) else None
+    if when is None or when.tzinfo is None:
         return None
     return round(max((now - when).total_seconds(), 0.0) / 3600, 2)
 
@@ -58,7 +54,7 @@ def _spread(values: list[int]) -> dict:
 
 
 def retrieval(bodies: Iterable[tuple[str, Mapping | None]]) -> dict:
-    """What the facets' ``kg`` (``evo_agents.hub.facets.KgTrail``) of sessions and runs add up to, each given with the
+    """What the facets' ``kg`` (``evo_agents.hub.sessions.facets.core.KgTrail``) of sessions and runs add up to, each given with the
     evidence that names it (``session:ID``, ``run:ID:SEQ``): those that called the graph, its calls and lookups, the
     lookups that came back empty, the searches after a call and the first after an empty one (a fall back to grep),
     the files edited after the first lookup, those a result named and those among its top 5; the shares of empty

@@ -43,8 +43,9 @@ import pytest
 pytest.importorskip("aiohttp", reason="the daemon needs the worker extra, evo-ak[worker]")
 
 from evo_agents.cli import main as cli_main
-from evo_agents.hub import author, chat_runs, runs
+from evo_agents.hub import author, chat_runs
 from evo_agents.hub.outputs import CDN_HOSTS
+from evo_agents.hub.runs import core as runs
 from evo_agents.worker import gitops
 from evo_agents.worker.runner.branch_work import BRANCH_BACK_PROMPT
 from tests.worker.test_plan_runs import (

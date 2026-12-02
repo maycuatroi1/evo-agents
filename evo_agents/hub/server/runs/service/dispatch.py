@@ -17,15 +17,16 @@ from sqlalchemy import exists, func, insert, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import author, runs
-from evo_agents.hub.credentials import dispatch_credential
-from evo_agents.hub.plans import PlanProblem, step_index, step_key
+from evo_agents.hub import author
+from evo_agents.hub.credentials.core import dispatch_credential
+from evo_agents.hub.plans.core import PlanProblem, step_index, step_key
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.agents.service import placement as agent_placement
 from evo_agents.hub.server.autonomy.service import hold as autonomy_hold
 from evo_agents.hub.server.autonomy.service import runs as run_autonomy
 from evo_agents.hub.server.orgs.repository.chart import ended_refusal
-from evo_agents.hub.server.plans import service as plan_service
+from evo_agents.hub.server.plans.service import core as plan_service
 from evo_agents.hub.server.plugins.service.configs import check_run_layer
 from evo_agents.hub.server.profile_store import ensure_default
 from evo_agents.hub.server.project_registry.models.projects import ProjectAccess

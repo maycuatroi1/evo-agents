@@ -1,11 +1,11 @@
 """``evo-agents worker doctor [--json]``: what this machine holds or allows that a worker should not, as the checks
-of ``evo_agents.worker.doctor`` find it; exit status 2 while a finding is high."""
+of ``evo_agents.worker.doctor.core`` find it; exit status 2 while a finding is high."""
 
 from __future__ import annotations
 
 from evo_agents.clikit import Arg, Result, Text
-from evo_agents.worker import doctor
 from evo_agents.worker.cli.base import WorkerCommand, WorkerContext
+from evo_agents.worker.doctor import core as doctor
 
 
 class Doctor(WorkerCommand):

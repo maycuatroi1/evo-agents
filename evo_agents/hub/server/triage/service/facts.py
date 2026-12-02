@@ -10,8 +10,9 @@ from datetime import UTC, datetime
 
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import runs, triage_rules
+from evo_agents.hub import triage_rules
 from evo_agents.hub.accounts import account_state
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.chats.service.members import label_problems
 from evo_agents.hub.server.profile_store import by_id
 from evo_agents.hub.server.runs.service.candidates import candidates_of

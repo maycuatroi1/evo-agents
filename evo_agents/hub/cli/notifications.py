@@ -20,7 +20,7 @@ from urllib.parse import urlencode
 from evo_agents.clikit import Arg, Result, Table, Text, UsageError, Views, returns_object
 from evo_agents.hub.cli.base import HubCommand, HubContext, HubRoutes, call_object, when
 from evo_agents.hub.cli.decision import MAX_LIST, one_line
-from evo_agents.hub.runs import NOTIFICATION_KINDS
+from evo_agents.hub.runs.core import NOTIFICATION_KINDS
 
 TITLE_CHARS = 60  # of a notification's title in the notification table
 NOTIFICATION_LIST_KEYS = ("notifications", "total", "limit", "offset")

@@ -3,7 +3,7 @@ caller's transaction, one notification for one member and one delivery of it for
 on: the web, which every member has without a row of notification_channels (a delivery without a channel), and each
 enabled row. The table is the outbox: nothing is sent while the transaction is open, and a hub that stops between the
 commit and the send loses nothing. A notification of a project also goes to the channels of the isolated plugins the
-project enabled and granted notifications:send, through the plugins' own outbox (``evo_agents.hub.plugin_events``). A
+project enabled and granted notifications:send, through the plugins' own outbox (``evo_agents.hub.plugin.events``). A
 notification of the interrupt tier for its member (``evo_agents.hub.server.push.service.tiers``) also gets one
 delivery on each push device of its member that reaches them (a delivery with a ``device_id``,
 ``evo_agents.hub.server.push.repository``).
@@ -16,7 +16,9 @@ from __future__ import annotations
 
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import bus, jobs, plugin_events, runs
+from evo_agents.hub import bus, jobs
+from evo_agents.hub.plugin import events as plugin_events
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.notifications.models import TITLE_CHARS
 from evo_agents.hub.server.notifications.repository import outbox
 from evo_agents.hub.server.push import repository as push_repository

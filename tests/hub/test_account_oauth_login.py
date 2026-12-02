@@ -24,8 +24,8 @@ from socketserver import ThreadingMixIn
 
 import pytest
 
-from evo_agents.hub import claude_oauth
-from evo_agents.hub.claude_oauth import OAuthError, parse_code, tokens_from
+from evo_agents.hub.claude import oauth as claude_oauth
+from evo_agents.hub.claude.oauth import OAuthError, parse_code, tokens_from
 from evo_agents.hub.contract import commands
 from tests.hub import pg
 from tests.hub.test_run_cli import as_json

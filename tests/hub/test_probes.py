@@ -18,7 +18,7 @@ pytest.importorskip("pydantic", reason="needs the hub-server extra, evo-ak[hub-s
 
 from pydantic import ValidationError
 
-from evo_agents.hub import probes
+from evo_agents.hub.curator import probes
 from tests.hub import pg
 
 if not pg.DSN:
@@ -26,8 +26,8 @@ if not pg.DSN:
 
 from sqlalchemy import func, insert, select, update
 
-from evo_agents.hub import curator as curator_shape
 from evo_agents.hub.cli.curator.probe import PROBE_KEYS, REQUEUE
+from evo_agents.hub.curator import core as curator_shape
 from evo_agents.hub.server.app import create_app
 from evo_agents.hub.server.curator.models.charter import CharterBody
 from evo_agents.hub.server.probes.models.probe import PROBE as ACTION

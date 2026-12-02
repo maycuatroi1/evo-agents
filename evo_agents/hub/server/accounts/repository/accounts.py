@@ -8,7 +8,7 @@ from sqlalchemy import Text, case, delete, func, select
 from sqlalchemy.dialects.postgresql import ARRAY, insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub.credentials import PROVIDER_KIND
+from evo_agents.hub.credentials.core import PROVIDER_KIND
 from evo_agents.hub.tables import core as tables
 
 # Accounts

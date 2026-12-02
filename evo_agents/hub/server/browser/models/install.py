@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 
-from evo_agents.hub import runs
+from evo_agents.hub.runs import core as runs
 
 NOT_SAID = f"its daemon does not say {runs.BROWSER_INSTALL} in its features"
 REASK_AFTER = timedelta(hours=24)  # a request that ended without Chromium: the hub does not open another before

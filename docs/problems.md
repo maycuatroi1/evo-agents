@@ -12,10 +12,10 @@ plan that names none reads, writes and runs on the Loop as it did.
 | the routes and the writes | `evo_agents/hub/server/problems/`, `evo_agents/hub/server/problem_evidence/` |
 | the tables | `evo_agents/hub/tables/areas/problems.py` (schema 0134) |
 | the commands | `evo_agents/hub/cli/problem.py` |
-| the MCP tools `problem_list` and `problem_show` | `evo_agents/hub/mcp_tools.py`, `evo_agents/hub/server/mcp/core.py` |
+| the MCP tools `problem_list` and `problem_show` | `evo_agents/hub/mcp/tools.py`, `evo_agents/hub/server/mcp/core.py` |
 | a goal's problem | `evo_agents/hub/goals.py`, `evo_agents/hub/server/goals/` |
 | a claim's problems | `evo_agents/hub/server/canvas/service/links.py`, `models/content.py` (schema 0135) |
-| a plan's problems | `evo_agents/harness/schemas/plan.schema.json`, `evo_agents/hub/server/plans/service.py` |
+| a plan's problems | `evo_agents/harness/schemas/plan.schema.json`, `evo_agents/hub/server/plans/service/core.py` |
 | the knowledge graph | `evo_agents/hub/kg/sources/problems.py`, `evo_agents/hub/kg/sources/plugins.py` |
 | the Loop | `evo_agents/hub/server/loop/rules2.py` (schema 0136, `docs/loop.md`) |
 | @builder's proposals of kind `problem` | `evo_agents/core_plugins/builder/proposals.py` |

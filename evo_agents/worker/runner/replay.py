@@ -1,6 +1,6 @@
 """A replay run (kind ``replay``, ``ReplayRun``): one step of the project's history done again, once with the harness
 of the default branch (arm ``a``) and once with the harness of a change of the Curator (arm ``b``), to measure the
-change (``evo_agents.hub.replay``).
+change (``evo_agents.hub.curator.replay``).
 
 The claim names the task (its plan and step, repo, what, verify, commits, and its base commit once a replay read it),
 the change (its repo, branch, head and default branch) and the run's own key, which only this object holds. Once it
@@ -29,13 +29,16 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from evo_agents.hub import curator, replay
-from evo_agents.worker import gitops, run_kinds, untrusted
+from evo_agents.hub.curator import core as curator
+from evo_agents.hub.curator import replay
+from evo_agents.infra.text import shorten
+from evo_agents.worker import gitops, untrusted
 from evo_agents.worker.checkouts import default_branch_of
 from evo_agents.worker.hubapi import HubProblem
 from evo_agents.worker.runner import access, origin, verify
 from evo_agents.worker.runner import replay_files as files
-from evo_agents.worker.runner.common import RunFailed, cut
+from evo_agents.worker.runner import traits as run_kinds
+from evo_agents.worker.runner.common import RunFailed
 from evo_agents.worker.runner.conversation import Conversation
 from evo_agents.worker.runner.directory import RunDirectory
 from evo_agents.worker.runner.kind import RunKind
@@ -122,7 +125,7 @@ class ReplayRun(RunKind):
         try:
             plan = await self.prepare()
         except Refused as exc:
-            await self.post({"refused": cut(exc.reason, replay.MAX_REASON_CHARS), "task_unusable": exc.unusable})
+            await self.post({"refused": shorten(exc.reason, replay.MAX_REASON_CHARS), "task_unusable": exc.unusable})
             await self.end(f"Nothing replayed: {exc.reason}.")
             return
         results = {}
@@ -315,7 +318,7 @@ class ReplayRun(RunKind):
             "tool_errors": len(figures.failed),
             "peak_context_tokens": _whole((usage or {}).get("peak_context_tokens")),
             "duration_ms": duration_ms,
-            "agent_error": cut(error, replay.MAX_REASON_CHARS) if error else None,
+            "agent_error": shorten(error, replay.MAX_REASON_CHARS) if error else None,
             "session_id": self.conversation.session_id,
         }
 
@@ -351,7 +354,7 @@ class ReplayRun(RunKind):
         await self.conversation.ensure_running()
         await run.reports.report("verifying")
         run.check()
-        await run.reports.end("done", summary=cut(summary, MAX_SUMMARY_CHARS), usage=usage)
+        await run.reports.end("done", summary=shorten(summary, MAX_SUMMARY_CHARS), usage=usage)
 
 
 def usage_cost(usage) -> float | None:

@@ -18,7 +18,7 @@ from collections import defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 
-from evo_agents.kg.graph_model import Graph, edge_id, key_conflicts
+from evo_agents.kg.graph.model import Graph, edge_id, key_conflicts
 from evo_agents.kg.id_bounds import MAX_ID_BYTES, oversized, sample
 from evo_agents.kg.pipeline import curation
 from evo_agents.schema.policy import Label, PolicyDNF, join_all
@@ -307,7 +307,7 @@ def _strongest(current: dict, new: dict) -> None:
     """Keep in ``current`` the status and confidence of the stronger of two facts, the greater ``strength`` in the
     order of pairs (rank first): the merge picks one fact's pair whole, never the status of one and the confidence of
     another, so a ``proposed`` guess does not lift the confidence of a weak ``resolved`` edge over ``CONF_FLOOR``
-    (``evo_agents.kg.locate``). A choice of the maximum, it is commutative, associative and idempotent, and the merged
+    (``evo_agents.kg.rank.locate``). A choice of the maximum, it is commutative, associative and idempotent, and the merged
     fact passes the floor exactly when the fact it took does."""
     if strength(new) > strength(current):
         current["status"], current["conf"] = new["status"], new["conf"]

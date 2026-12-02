@@ -1,5 +1,5 @@
 """The rules of step 11 of plan history-driven-curator, without Postgres: when the replays of a change of the Curator
-won (``evo_agents.hub.replay.verdict``: at least MIN_HOLDOUT holdout tasks with both arms at the change's head, arm b
+won (``evo_agents.hub.curator.replay.verdict``: at least MIN_HOLDOUT holdout tasks with both arms at the change's head, arm b
 passing more of them, or as many with a mean cost or turns at least MIN_SAVING lower), what edits a harness alone
 (``replay.harness_only``), the tier 0 a change of a harness alone gets once its replays won (``tiers.replay_tier``),
 and the sign of score hacking of an instruction to test or verify weakened in a skill, an AGENTS.md or a CLAUDE.md
@@ -9,7 +9,8 @@ from __future__ import annotations
 
 import pytest
 
-from evo_agents.hub import diff_signs, replay, tiers
+from evo_agents.hub import diff_signs, tiers
+from evo_agents.hub.curator import replay
 from tests.hub.test_judge import file_diff, kinds, signs_of
 
 HEAD = "b" * 40

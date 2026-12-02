@@ -29,7 +29,7 @@ if not pg.DSN:
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
-from evo_agents.hub import plugin_calls
+from evo_agents.hub.plugin import calls as plugin_calls
 from evo_agents.hub.server.app import create_app
 from evo_agents.hub.server.canvas.models import content, tools, writing
 from evo_agents.hub.server.canvas.models.tools import STRATEGIST_INSTRUCTIONS

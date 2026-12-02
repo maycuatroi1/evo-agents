@@ -17,7 +17,7 @@ MAX_EMAIL_CHARS = 254  # the longest address SMTP carries (RFC 5321); user_email
 EMAIL = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")  # one @, no space, a dot in the domain; user_emails_email_check
 MAX_EMAILS = 20  # a member's rows: an address is taken unchecked, so one member cannot hold the hub's addresses
 NOREPLY_DOMAIN = "users.noreply.github.com"
-# ID+LOGIN or LOGIN at GitHub's noreply domain; LOGIN as evo_agents.hub.config.LOGIN accepts it
+# ID+LOGIN or LOGIN at GitHub's noreply domain; LOGIN as evo_agents.hub.config.core.LOGIN accepts it
 NOREPLY = re.compile(r"(?:[0-9]{1,20}\+)?([A-Za-z0-9][A-Za-z0-9_-]{0,99})@users\.noreply\.github\.com", re.IGNORECASE)
 
 

@@ -27,6 +27,7 @@ from evo_agents.hub.server.chats.service.posting import insert_message
 from evo_agents.hub.server.chats.service.runs import hand_work
 from evo_agents.hub.server.profile_store import Profile, by_id
 from evo_agents.hub.server.security import Principal
+from evo_agents.hub.server.systems.models.traces import SystemRef
 from evo_agents.hub.server.systems.repository import direct as rows
 from evo_agents.hub.server.systems.service import traces as system_traces
 from evo_agents.hub.server.work_chats import service as work_chats
@@ -66,7 +67,7 @@ class Routed:
         return f"{who} of agent system {self.system}: the work went to its entry agent @{self.entry}, in {link}."
 
 
-async def _system_of(conn: AsyncConnection, profile_id: int) -> tuple[system_traces.SystemRef, Profile] | None:
+async def _system_of(conn: AsyncConnection, profile_id: int) -> tuple[SystemRef, Profile] | None:
     """(the system agent ``profile_id`` is in, its entry agent); None for an agent of no system, or of a system with
     no entry agent that takes work."""
     profile = await by_id(conn, profile_id)
@@ -96,7 +97,7 @@ async def _place(
 
 
 async def _to_entry(
-    conn: AsyncConnection, message: Message, user: Principal, held: system_traces.SystemRef, entry: Profile
+    conn: AsyncConnection, message: Message, user: Principal, held: SystemRef, entry: Profile
 ) -> Routed | str:
     """The work of ``message`` handed to ``entry``, and the work chat of the trace its run is in; why not, in a
     savepoint rolled back then."""
@@ -130,7 +131,7 @@ async def to_systems(conn: AsyncConnection, message: Message, user: Principal, k
     gets ``run_id``, the entry agent's run, or None and its refusal; the others are left as they are."""
     if message.chat.kind != chats.DIRECT:
         return []
-    systems: dict[int, tuple[system_traces.SystemRef, Profile, list[dict]]] = {}
+    systems: dict[int, tuple[SystemRef, Profile, list[dict]]] = {}
     for mention in kept:
         if mention["profile_id"] is None or mention["via"] is not None:
             continue

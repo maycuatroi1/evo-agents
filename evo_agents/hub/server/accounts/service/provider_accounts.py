@@ -39,7 +39,7 @@ from fastapi import Request
 from pydantic import SecretStr
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub.credentials import MAX_SECRETS_PER_OWNER, PROVIDER_KIND
+from evo_agents.hub.credentials.core import MAX_SECRETS_PER_OWNER, PROVIDER_KIND
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.accounts.models.probe import Probe
 from evo_agents.hub.server.accounts.models.provider_accounts import (

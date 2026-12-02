@@ -39,10 +39,11 @@ import contextlib
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from evo_agents.hub import runs
-from evo_agents.worker import gitops, run_kinds
+from evo_agents.hub.runs import core as runs
+from evo_agents.worker import gitops
 from evo_agents.worker.checkouts import default_branch_of
 from evo_agents.worker.runner import access, origin, push, venv, verify
+from evo_agents.worker.runner import traits as run_kinds
 from evo_agents.worker.runner.common import RunFailed, push_cause
 from evo_agents.worker.runner.conversation import fresh_follow_up, on_branch
 from evo_agents.worker.runner.kind import RunKind

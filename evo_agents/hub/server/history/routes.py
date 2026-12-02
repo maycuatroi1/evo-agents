@@ -9,8 +9,7 @@ from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Header, Query, Request
 
-from evo_agents.hub import history, review
-from evo_agents.hub import transcripts as local
+from evo_agents.hub.curator import history, review
 from evo_agents.hub.server.base.models import LOGIN_NAME, ProjectName
 from evo_agents.hub.server.base.scope import Scope
 from evo_agents.hub.server.digests.models.sessions import SessionId
@@ -36,6 +35,7 @@ from evo_agents.hub.server.history.models import (
 from evo_agents.hub.server.history.service import readers, runs, search
 from evo_agents.hub.server.runs.models import RunId
 from evo_agents.hub.server.security import CurrentUser
+from evo_agents.hub.sessions import transcripts as local
 
 SINK_HEADER = "X-Evo-Sink"  # evo_agents.hub.server.plans.SINK_HEADER
 

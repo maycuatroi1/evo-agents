@@ -13,7 +13,7 @@ from fastapi import HTTPException
 from sqlalchemy import and_, case, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import runs
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.runs.models import Run

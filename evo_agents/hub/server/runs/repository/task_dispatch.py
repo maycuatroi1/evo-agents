@@ -7,7 +7,8 @@ from __future__ import annotations
 from sqlalchemy import null, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import plugin_calls, runs
+from evo_agents.hub.plugin import calls as plugin_calls
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.runs.repository.retry import next_attempt
 from evo_agents.hub.tables import core as tables
 

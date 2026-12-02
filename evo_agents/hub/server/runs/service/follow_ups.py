@@ -20,7 +20,7 @@ from __future__ import annotations
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import runs
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.runs.models.run_events import FollowUp, FollowUpRefused
 from evo_agents.hub.server.runs.repository import follow_ups as repository
 from evo_agents.hub.server.runs.service.state import notify_queued, write_event

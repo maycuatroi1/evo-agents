@@ -1,5 +1,5 @@
 """Shares of secrets and accounts: GET and POST /v1/secrets/{name}/shares, DELETE /v1/shares/{id}
-(``docs/credentials.md``; the rules and the terms warning are ``evo_agents.hub.credential_shares``).
+(``docs/credentials.md``; the rules and the terms warning are ``evo_agents.hub.credentials.shares``).
 
 POST /v1/secrets/{name}/shares shares the caller's own secret ``name``, an account being an env secret, with one
 member (``grantee_kind`` user and ``login``), a unit of the org chart that is live, neither archived nor in a cohort
@@ -27,7 +27,8 @@ from datetime import UTC, datetime
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from evo_agents.hub import org
-from evo_agents.hub.credential_shares import (
+from evo_agents.hub.credentials.core import FORGE_KIND
+from evo_agents.hub.credentials.shares import (
     ALL,
     MAX_SHARES_PER_SECRET,
     TERMS_WARNING,
@@ -37,7 +38,6 @@ from evo_agents.hub.credential_shares import (
     needs_terms_ack,
     terms_refusal,
 )
-from evo_agents.hub.credentials import FORGE_KIND
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.base.errors import Conflict, NotFound, Unprocessable
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork

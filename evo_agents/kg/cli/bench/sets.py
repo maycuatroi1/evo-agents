@@ -7,11 +7,11 @@ import json
 from pathlib import Path
 
 from evo_agents.clikit import Arg, Result, Text
-from evo_agents.kg import evaluate as ev
 from evo_agents.kg.bench import run
 from evo_agents.kg.bench import selection as sel
 from evo_agents.kg.cli.base import Failed, Json, KgCommand, KgContext, done
 from evo_agents.kg.cli.bench.base import CACHE, SELECTION
+from evo_agents.kg.eval import core as ev
 
 
 class BenchFetch(KgCommand):

@@ -1,4 +1,4 @@
-"""The leases of a run on the worker (``evo_agents.worker.credentials``): held in the daemon's memory, handed to git
+"""The leases of a run on the worker (``evo_agents.worker.credentials.core``): held in the daemon's memory, handed to git
 through the run's socket and helper, to the agent through its environment, and given back.
 
 The checks step 8 of the worker-credentials plan names: ``git credential fill`` with the run's environment answers the
@@ -31,10 +31,12 @@ from pathlib import Path
 
 import pytest
 
-from evo_agents.hub.credentials import HUB_KIND, HUB_TOKEN_ENV, HUB_URL_ENV, KG_RUN, RUN_ACCESS, Lease
-from evo_agents.worker import credential_commands, credentials, interactive
-from evo_agents.worker.credentials import MISSING_NOTE, RunCredentials
+from evo_agents.hub.credentials.core import HUB_KIND, HUB_TOKEN_ENV, HUB_URL_ENV, KG_RUN, RUN_ACCESS, Lease
+from evo_agents.worker.credentials import commands as credential_commands
+from evo_agents.worker.credentials import core as credentials
+from evo_agents.worker.credentials.core import MISSING_NOTE, RunCredentials
 from evo_agents.worker.home import WorkerHome
+from evo_agents.worker.interactive import core as interactive
 from tests.worker.git_http import GitHttp
 
 ROOT = Path(__file__).parents[2]
@@ -1151,7 +1153,7 @@ def ask_args(**given) -> argparse.Namespace:
 
 def test_credential_request_of_worker_ask_is_the_hubs_body_and_refused_as_the_hub_refuses_it():
     from evo_agents.worker.home import WorkerStateError
-    from evo_agents.worker.run_decisions import credential_request
+    from evo_agents.worker.runner.decisions import credential_request
 
     assert credential_request(ask_args()) is None, "a decision of category credential without a request, as before"
     assert credential_request(ask_args(env_var="NORTHWIND_DEPLOY_KEY", hub_account=True)) == {

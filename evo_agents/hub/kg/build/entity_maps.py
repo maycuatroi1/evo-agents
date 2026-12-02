@@ -1,4 +1,4 @@
-"""The entity maps runs posted to the hub (``evo_agents.kg.entity_map``), kept for the builds of strategy
+"""The entity maps runs posted to the hub (``evo_agents.kg.entities.map``), kept for the builds of strategy
 entity-graph-agent.
 
 A run of the project posts a map (POST /v1/kg/P/entity-map, ``evo_agents.hub.server.kg.routes.entity_map``), whose entries
@@ -16,9 +16,9 @@ from pathlib import Path
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub.blobs import BlobStore, blob_key
+from evo_agents.hub.blobs.core import BlobStore, blob_key
 from evo_agents.hub.tables import core as tables
-from evo_agents.kg import entity_map
+from evo_agents.kg.entities import map as entity_map
 
 MAP_KIND = "kg-entity-map"
 MAX_MAP_BYTES = entity_map.MAX_BYTES  # one map kept

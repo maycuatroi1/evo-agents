@@ -36,7 +36,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
-from evo_agents import filelock
+from evo_agents.infra import lock as file_lock
+from evo_agents.infra.lock import FileLock
 from evo_agents.kg.ids import normalize_time, rev_key, utc_now
 from evo_agents.kg.protocol import canonical_json, sha256, source_of
 
@@ -217,7 +218,7 @@ class Corpus:
                 self.depth -= 1
             return
         fh = open(self.lock_dir / STATE_LOCK, "a", encoding="utf-8")
-        filelock.lock(fh.fileno())
+        file_lock.lock(fh.fileno())
         try:
             self._load(always=True)
             self.depth = 1
@@ -231,7 +232,7 @@ class Corpus:
             self._write()
         finally:
             self._load()
-            filelock.unlock(fh.fileno())
+            file_lock.unlock(fh.fileno())
             fh.close()
 
     def _write(self) -> None:
@@ -505,14 +506,10 @@ class Corpus:
 
     @contextlib.contextmanager
     def lock(self, source: str):
-        path = self.lock_dir / f"{source}.lock"
-        with open(path, "a", encoding="utf-8") as fh:
-            if not filelock.try_lock(fh.fileno()):
+        with FileLock(self.lock_dir / f"{source}.lock", mode=0o666, dir_mode=None).held() as got:
+            if not got:
                 raise RuntimeError(f"another sync of source {source!r} is running")
-            try:
-                yield
-            finally:
-                filelock.unlock(fh.fileno())
+            yield
 
 
 def _empty_state() -> dict:

@@ -9,7 +9,7 @@ writes the copies back into the harness (``evo_agents.hub.mirror``). ``list``,
 ``show`` and ``history`` read, and ``handoff`` prints what a new session needs to take a plan up, as the hub builds
 it within a token budget (``evo_agents.hub.handoff``), the same text as the MCP tool plan_handoff.
 
-The writes themselves, and their retry on a revision conflict, are in ``evo_agents.hub.plan_writes``; ``put`` never
+The writes themselves, and their retry on a revision conflict, are in ``evo_agents.hub.plans.writes``; ``put`` never
 retries, so a replaced plan has to be read again by the person who wrote it.
 
 Every command finds its project with ``--project``, or in the harness.yaml (``hub.project``) of the harness
@@ -33,7 +33,8 @@ from evo_agents.hub.cli.base import PROJECT, HubCommand, HubContext, ProjectReso
 from evo_agents.hub.client import HubError
 from evo_agents.hub.handoff import DEFAULT_BUDGET_TOKENS, MAX_BUDGET_TOKENS, MIN_BUDGET_TOKENS, routing_line
 from evo_agents.hub.mirror import export, render
-from evo_agents.hub.plan_writes import (
+from evo_agents.hub.plans.core import AREAS, SECTIONS, STEP_STATUSES, UPDATABLE
+from evo_agents.hub.plans.writes import (
     PLAN_KEYS,
     WRITTEN,
     abandon_plan,
@@ -44,7 +45,6 @@ from evo_agents.hub.plan_writes import (
     put_file,
     reopen_plan,
 )
-from evo_agents.hub.plans import AREAS, SECTIONS, STEP_STATUSES, UPDATABLE
 
 SHOWN_WARNINGS = 5
 
@@ -84,7 +84,7 @@ HANDOFF_KEYS = (
 
 class Plans(ProjectResource):
     """The plans of a project the commands read: GET /v1/projects/{p}/plans and the routes below it. The writes go
-    through ``evo_agents.hub.plan_writes``, which retries them on a revision conflict."""
+    through ``evo_agents.hub.plans.writes``, which retries them on a revision conflict."""
 
     collection = "plans"
 

@@ -1,4 +1,4 @@
-"""``evo-agents hub policy show|set|history|diff``: the autonomy policy of a project (``evo_agents.hub.autonomy``),
+"""``evo-agents hub policy show|set|history|diff``: the autonomy policy of a project (``evo_agents.hub.autonomy.core``),
 over GET and PUT /v1/projects/{p}/policy and the routes below it.
 
 ``show`` prints every key of the policy now, or of revision ``--revision``, each marked ``(default)`` when the

@@ -4,10 +4,10 @@ A plan is a row of ``plans`` (its area, label, body as jsonb, revision and diges
 ``plan_revisions`` per revision, only ever appended. Every write takes the plan's row lock, checks the body against
 plan.schema.json and ``plan_semantics`` (repos against the repos registered for the project; a schema error is a
 422, a semantic finding a warning in the answer), refuses with a 422 a verify new in the write that cannot be one shell
-command line on a step not done (``evo_agents.hub.plans.unrunnable_verify``), refuses with a 422 a problem the write
+command line on a step not done (``evo_agents.hub.plans.core.unrunnable_verify``), refuses with a 422 a problem the write
 names anew that the project does not have (``service.missing_problems``), writes the plan and its revision, and adds one audit
 row naming the plan and the revision, never its content, all in one transaction, with the event ``plan.step`` of each
-step whose status the write sets or changes (``evo_agents.hub.plan_step_status``). A PUT that writes a plan or a
+step whose status the write sets or changes (``evo_agents.hub.server.plans.service.step_status``). A PUT that writes a plan or a
 revision whose body names no problem says so in its warnings, and stores it all the same.
 
 - PUT creates a plan, or replaces it when ``if_revision`` is the revision the hub holds; anything else is a 409
@@ -30,7 +30,7 @@ revision whose body names no problem says so in its warnings, and stores it all 
 Reads go through a sink of the project (X-Evo-Sink, by default its hub sink) and follow ``ProjectAccess.visible``;
 a plan the caller cannot see answers the same 404 as one that does not exist. Reading needs a grant on the project:
 a hub admin without one is answered 403, as by the knowledge graph. GET .../diff compares two revisions line by line
-as their git copies read (``evo_agents.hub.plan_diff``), and GET .../handoff builds the handoff of the plan for a new
+as their git copies read (``evo_agents.hub.plans.diff``), and GET .../handoff builds the handoff of the plan for a new
 agent session within a token budget (``evo_agents.hub.handoff``). Writes need the writer role, and
 the plan's label must stay below the clearance of the project's hub sink (``ProjectAccess.push_label``).
 

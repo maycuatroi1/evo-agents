@@ -1,7 +1,7 @@
 import type { components } from "@/lib/api/schema";
 
 /**
- * Agent systems of a project (docs/hub.md, Agent systems; `evo_agents.hub.system_spec` of the API): nodes on a canvas
+ * Agent systems of a project (docs/hub.md, Agent systems; `evo_agents.hub.system.spec` of the API): nodes on a canvas
  * and typed edges between them, kept as spec `evo-agent-system/1` in revisions. A node is the `entry` (whoever writes
  * to the system), an `agent` (a profile of the project, pinned at a version), a `kg` (a named graph of the project), the
  * `curator` or the `orchestrator` (a profile, pinned like an agent). An edge's kind fixes the kinds of its two ends

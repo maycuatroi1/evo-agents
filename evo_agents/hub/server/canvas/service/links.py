@@ -26,7 +26,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub import opportunities as opportunity_model
 from evo_agents.hub import problems as problem_model
-from evo_agents.hub.plugin_calls import enabled_in
+from evo_agents.hub.plugin.calls import enabled_in
 from evo_agents.hub.server.canvas.models.content import (
     CanvasError,
     Content,

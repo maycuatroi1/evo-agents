@@ -16,7 +16,6 @@ from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import runs
 from evo_agents.hub.jobs import JobQueue
 from evo_agents.hub.kg.build import asked as kg_asked
 from evo_agents.hub.kg.build.queue import QueueBusy, queue_build
@@ -25,6 +24,7 @@ from evo_agents.hub.kg.runs import optimize as model
 from evo_agents.hub.kg.serve import snapshots as kg_snapshots
 from evo_agents.hub.kg.serve.graph import GraphUnavailable, HubSession, reading
 from evo_agents.hub.kg.store import semantic as kg_semantic
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.kg import built_graphs
@@ -50,9 +50,10 @@ from evo_agents.hub.server.kg.service.health import measure_review, owner_reads,
 from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.security import Principal, holds
 from evo_agents.hub.tables.areas.kg import OPTIMIZE_ACTIVE
-from evo_agents.kg import rank, semantic
 from evo_agents.kg import search as text_search
-from evo_agents.kg.evaluate import TUNE
+from evo_agents.kg.eval.core import TUNE
+from evo_agents.kg.rank import core as rank
+from evo_agents.kg.rank import semantic
 
 log = logging.getLogger(__name__)
 

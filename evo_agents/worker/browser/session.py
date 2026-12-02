@@ -43,7 +43,7 @@ from evo_agents.worker.runtimes.common import descendants, kill_tree
 
 if TYPE_CHECKING:
     from evo_agents.worker.home import WorkerHome
-    from evo_agents.worker.run_host import RunHost
+    from evo_agents.worker.runner.host import RunHost
 
 DIRECTORY = "browser"  # in the run's directory
 PROFILE = "profile"

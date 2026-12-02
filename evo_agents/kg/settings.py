@@ -2,7 +2,7 @@
 meaning in the fusion, the BM25 weights of the name, path and body columns, the length from which a body is also indexed
 as passages and the length of a passage, the characters of a row that are embedded, and the name of the strategy the
 project uses (``evo_agents.kg.strategies``), the entities step's mapping, and the walk that ranks kg_search and
-kg_context by Personalized PageRank (``walk``, ``evo_agents.kg.ppr``; off unless set).
+kg_context by Personalized PageRank (``walk``, ``evo_agents.kg.rank.ppr``; off unless set).
 
 A project that set nothing gets the constants the code has always used, so it ranks as before. ``Tuning`` holds the
 values in effect; a settings file holds only what differs from the default. Two kinds of key:
@@ -25,7 +25,7 @@ from dataclasses import dataclass, fields, replace
 from pathlib import Path
 
 from evo_agents.kg import search as text_search
-from evo_agents.kg import semantic
+from evo_agents.kg.rank import semantic
 
 SETTINGS_FILE = "settings.json"
 HISTORY_FILE = "settings-history.jsonl"
@@ -45,10 +45,10 @@ class Tuning:
     embed_chars: int = semantic.EMBED_CHARS
     strategy: str | None = None
     entities: dict | None = (
-        None  # the entities step's mapping (evo_agents.kg.entities); runs only under a strategy that enables it
+        None  # the entities step's mapping (evo_agents.kg.entities.core); runs only under a strategy that enables it
     )
     walk: dict | None = (
-        None  # the Personalized PageRank walk of kg_search and kg_context (evo_agents.kg.ppr); None: off
+        None  # the Personalized PageRank walk of kg_search and kg_context (evo_agents.kg.rank.ppr); None: off
     )
     entity_code: bool = False  # a matched entity also brings the code it points to, and the walk weighs implemented_by
     entity_words: bool = False  # an unranked source of a matched entity must hold a word of the query
@@ -95,7 +95,7 @@ def _semantic_model(value):
 
 
 def _entities(value):
-    from evo_agents.kg import entities
+    from evo_agents.kg.entities import core as entities
 
     try:
         return entities.check(value)
@@ -104,7 +104,7 @@ def _entities(value):
 
 
 def _walk(value):
-    from evo_agents.kg import ppr
+    from evo_agents.kg.rank import ppr
 
     try:
         return ppr.check(value)

@@ -55,10 +55,11 @@ from datetime import UTC, datetime
 from typing import TypeVar
 from urllib.parse import quote
 
-from evo_agents.hub.judge import JUDGE_CHECK_NAME, RULE_REQUIRED_CHECKS, RULE_UPDATE, required_checks
+from evo_agents.hub.curator.judge import JUDGE_CHECK_NAME, RULE_REQUIRED_CHECKS, RULE_UPDATE, required_checks
 from evo_agents.hub.server.forge.client.github_app import GitHubApp, not_installed
 from evo_agents.hub.server.forge.models.github import API_HEADERS, GitHubRefused, GitHubUnavailable
 from evo_agents.hub.server.merge.models.pulls import Refused, RulesetCheck, Truncated
+from evo_agents.infra.times import instant
 
 log = logging.getLogger(__name__)
 
@@ -476,10 +477,7 @@ async def updated_pulls(
 
 
 def _when(text) -> datetime | None:
-    try:
-        return datetime.fromisoformat(text.replace("Z", "+00:00")) if isinstance(text, str) and text else None
-    except ValueError:
-        return None
+    return instant(text) if isinstance(text, str) else None
 
 
 async def open_pull(

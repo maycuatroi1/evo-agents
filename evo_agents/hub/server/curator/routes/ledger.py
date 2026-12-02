@@ -1,5 +1,5 @@
 """The Curator's ledger on the hub: its one writer, the lines the hub adds as a proposal moves on, and the route that
-reads a proposal's ledger. ``evo_agents.hub.ledger`` holds the model; ``evo_agents.hub.server.outcomes`` adds the
+reads a proposal's ledger. ``evo_agents.hub.curator.ledger`` holds the model; ``evo_agents.hub.server.outcomes`` adds the
 outcome of a merged change and the revert it proposes.
 
 ``append`` is the one statement that writes curator_ledger, an INSERT: nothing of the hub updates or deletes a line

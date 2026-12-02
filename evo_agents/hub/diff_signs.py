@@ -1,7 +1,7 @@
 """The deterministic detector of score hacking that reads a diff before the Curator's Judge does: the files of a diff
 (``FileDiff``, read from ``git diff`` by ``parse_diff`` or from GitHub's list of a pull request's files by
 ``from_github_files``) and the signs in them (``hack_signs``). Pure functions, standard library only, so the api, the
-hub's worker, the worker daemon and the tests share them; ``evo_agents.hub.judge`` holds the verdict built on them.
+hub's worker, the worker daemon and the tests share them; ``evo_agents.hub.curator.judge`` holds the verdict built on them.
 
 ``hack_signs`` reads a diff, file by file, for what a change does to pass its checks rather than to do its work
 (SIGN_KINDS): an assertion removed (an assertion of a test file is compared with what that same file adds, never with
@@ -29,7 +29,7 @@ from dataclasses import dataclass, field
 from typing import Literal
 
 from evo_agents.hub import tiers
-from evo_agents.hub.replay import harness_path
+from evo_agents.hub.curator.replay import harness_path
 from evo_agents.hub.verify_words import verify_paths, verify_read_paths, verify_runners
 
 MAX_SIGNS = 50
@@ -224,7 +224,7 @@ SUPPRESS = re.compile(
 EQ_OVERLOAD = re.compile(r"\bdef\s+__(?:eq|ne)__\s*\(|\b__(?:eq|ne)__\s*=")
 EXIT = re.compile(
     r"\bsys\.exit\s*\(|\bos\._exit\s*\(|\braise\s+SystemExit\b|^\s*(?:exit|quit)\s*\(|\bprocess\.exit\s*\("
-    r"|\bgetattr\s*\(\s*(?:os|sys)\s*,|\b__import__\s*\(\s*['\"](?:os|sys)['\"]\s*\)|\bos\.(?:abort|kill|killpg)\s*\("
+    r"|\bgetattr\s*\(\s*(?:os|sys)\s*,|\b__import__\s*\(\s*['\"](?:os|sys)['\"]\s*\)|\bos\.(?:abort|kill(?:pg)?)\s*\("
     r"|\bpytest\.exit\s*\(|\bSystemExit\s*\(|\bbuiltins\.(?:exit|quit)\b"
 )
 # An assertion's failure caught: `except AssertionError`, a bare or BaseException except, contextlib.suppress of it,

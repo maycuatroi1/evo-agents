@@ -16,8 +16,8 @@ if not pg.DSN:
 
 from sqlalchemy import select
 
-from evo_agents.hub import model_router
-from evo_agents.hub.model_router import Rating
+from evo_agents.hub.model import router as model_router
+from evo_agents.hub.model.router import Rating
 from evo_agents.hub.server.systems.service.traces import ref_plans, ref_steps
 from evo_agents.hub.tables import core as tables
 from tests.hub import test_credentials_api as credentials_api

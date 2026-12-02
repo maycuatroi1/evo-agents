@@ -6,7 +6,7 @@ from __future__ import annotations
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from evo_agents.hub.credentials import HUB_KIND, KG_RUN, RUN_ACCESS, agent_lease_name, github_repo
+from evo_agents.hub.credentials.core import HUB_KIND, KG_RUN, RUN_ACCESS, agent_lease_name, github_repo
 from evo_agents.hub.gateway_runs import GATEWAY
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.kg.repository import run_access as kg_run_access

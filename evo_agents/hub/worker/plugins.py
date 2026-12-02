@@ -60,7 +60,7 @@ class PluginJobs(Job):
     cron = "* * * * *"
 
     async def run(self, context: JobContext, timestamp: int | None = None) -> dict:
-        from evo_agents.hub.plugin_jobs import fire
+        from evo_agents.hub.plugin.jobs import fire
 
         return await fire(hub_engine(context), context.app.job_manager, timestamp)
 
@@ -69,7 +69,7 @@ class PluginJob(Job):
     name = jobs.PLUGIN_JOB
 
     async def run(self, context: JobContext, plugin: str, job: str) -> dict:
-        from evo_agents.hub.plugin_jobs import run_job
+        from evo_agents.hub.plugin.jobs import run_job
 
         found = hub(context)
         return await run_job(hub_engine(context), found.config, plugin, job)
@@ -79,7 +79,7 @@ class ValueCheck(Job):
     name = jobs.VALUE_CHECK
 
     async def run(self, context: JobContext, project_id: int) -> dict:
-        from evo_agents.hub.plugin_jobs import run_on_signals
+        from evo_agents.hub.plugin.jobs import run_on_signals
 
         found = hub(context)
         return await run_on_signals(hub_engine(context), found.config, project_id)
@@ -92,7 +92,7 @@ class DeliverPluginEvents(Job):
 
     async def run(self, context: JobContext, timestamp: int | None = None) -> dict:
         from evo_agents.hub import bus
-        from evo_agents.hub.plugin_events import BUS_GRACE_SECONDS, deliver
+        from evo_agents.hub.plugin.events import BUS_GRACE_SECONDS, deliver
 
         found = hub(context)
         if not bus.on():

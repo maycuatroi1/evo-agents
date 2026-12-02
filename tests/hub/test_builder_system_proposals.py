@@ -15,7 +15,7 @@ from tests.hub import pg
 if not pg.DSN:
     pytest.skip(pg.SKIP_REASON, allow_module_level=True)
 
-from evo_agents.hub import system_spec
+from evo_agents.hub.system import spec as system_spec
 from tests.hub.test_builder import (  # noqa: F401 (fixtures)
     answer,
     app_key,

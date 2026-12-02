@@ -4,7 +4,7 @@
 Call reach: the Python functions and methods outside tests, and how many of them no live ``calls`` edge leads into. A
 method that nothing calls in the graph is one ``kg_impact`` finds no caller of, whether none exists or the extractor
 missed the call; the share of them is what the review of 2026-10-17 measured (59% of the methods, against 20% of the
-functions). The count itself is ``evo_agents.kg.graph_rows.call_reach``, over the rows of a build; this module holds
+functions). The count itself is ``evo_agents.kg.graph.rows.call_reach``, over the rows of a build; this module holds
 what it counts by.
 
 A build's coverage (``build_coverage``, what ``kg_builds.coverage`` keeps) holds, for each source of the build, its
@@ -54,7 +54,7 @@ MAX_OFF_PATHS = 2000  # paths missing, stale and deleted a measure keeps of one 
 GIT = "git"
 MENTION_KEYS = ("mentions", "resolved", "ambiguous", "dangling")
 READ_KEYS = ("commit", "ref", "base", "behind")
-MAP_COUNTS = (  # what kg_builds.coverage keeps of the entity_map step (``evo_agents.kg.entity_map``)
+MAP_COUNTS = (  # what kg_builds.coverage keeps of the entity_map step (``evo_agents.kg.entities.map``)
     "maps",
     "nodes",
     "merged",
@@ -114,7 +114,7 @@ def _mentions(entry: Mapping) -> dict:
 
 def build_coverage(coverage: Mapping | None, reach: Mapping | None, *, skipped: bool) -> dict:
     """What ``kg_builds.coverage`` keeps of a build's coverage (``evo_agents.kg.build``), with ``reach``, the call
-    reach of its graph (``evo_agents.kg.graph_rows.call_reach``)."""
+    reach of its graph (``evo_agents.kg.graph.rows.call_reach``)."""
     coverage = coverage if isinstance(coverage, Mapping) else {}
     sources = []
     for entry in coverage.get("sources") or []:

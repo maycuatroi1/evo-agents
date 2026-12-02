@@ -14,7 +14,8 @@ from typing import Annotated, Any, Literal
 from fastapi import Path
 from pydantic import BaseModel, Field, model_validator
 
-from evo_agents.hub import review, runs
+from evo_agents.hub.curator import review
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.ops.models.views import OpsHolding
 from evo_agents.hub.server.outputs.models import RunOutput
 from evo_agents.hub.server.runs.models import LINE, MAX_ID, OBJECT_NAME

@@ -4,7 +4,7 @@
 - ``post TEXT [--chat ID] [--reply-to MESSAGE] [--attach FILE]``: a message of the run's agent, in the thread of a
   chat run, else in a chat its agent is in (``--chat``), in the thread of ``--reply-to`` when given. An @ of an agent
   in it hands no work. Each ``--attach`` file goes to the run's outputs first and under the message
-  (``output_files.attached``); ``--interactive`` marks them interactive answers, HTML the web shows inside the message.
+  (``outputs.files.attached``); ``--interactive`` marks them interactive answers, HTML the web shows inside the message.
 - ``react MESSAGE EMOJI [--remove]``: an emoji of the run's agent on a message, or taken off.
 - ``create --title TEXT [--person LOGIN ...] [--agent HANDLE ...]``: a new chat of the run's agent and the person who
   dispatched the run, with the people and agents named; the hub tells each person.
@@ -65,7 +65,7 @@ class ChatPost(ChatCommand):
     )
 
     def run(self, ctx: AgentRunContext) -> Result:
-        from evo_agents.worker.output_files import attached
+        from evo_agents.worker.outputs.files import attached
 
         args = ctx.args
         ctx.check()

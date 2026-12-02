@@ -15,9 +15,11 @@ from pathlib import Path
 
 import pytest
 
-from evo_agents.hub.credentials import Lease
-from evo_agents.worker import credentials, interactive, selftest
+from evo_agents.hub.credentials.core import Lease
+from evo_agents.worker import selftest
 from evo_agents.worker.adapter import RunContext
+from evo_agents.worker.credentials import core as credentials
+from evo_agents.worker.interactive import core as interactive
 from evo_agents.worker.runtimes import claude_code as claude_module
 from evo_agents.worker.runtimes import claude_home, codex, gateway, opencode
 from tests.worker.test_claude_home import agent, owner

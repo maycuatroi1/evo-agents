@@ -9,14 +9,14 @@ from fastapi import Path
 from pydantic import AwareDatetime, BaseModel, Field
 
 from evo_agents.hub import org
-from evo_agents.hub.credential_shares import (
+from evo_agents.hub.credentials.core import SECRET_NAME
+from evo_agents.hub.credentials.shares import (
     CREDENTIAL_CLASSES,
     GRANTEE_KINDS,
     MAX_BUDGET_USD,
     MAX_RUNNING,
     MAX_SHARE_PROJECTS,
 )
-from evo_agents.hub.credentials import SECRET_NAME
 from evo_agents.hub.org import LEVELS
 from evo_agents.hub.server.base.models import LOGIN_NAME, PROJECT_NAME, StrictModel
 

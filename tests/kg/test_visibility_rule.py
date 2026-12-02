@@ -10,10 +10,12 @@ from dataclasses import dataclass
 
 import pytest
 
-from evo_agents.kg import branch_ops, clusters, entity_map_reads, snapshot_masks
-from evo_agents.kg.graph_model import guards_text, read_as
+from evo_agents.kg import branch_ops, clusters
+from evo_agents.kg.entities import reads as entity_map_reads
+from evo_agents.kg.graph.model import guards_text, read_as
 from evo_agents.kg.labelled import labelled_nodes
-from evo_agents.kg.snapshot import Snapshot, StoreRows
+from evo_agents.kg.snapshot import masks as snapshot_masks
+from evo_agents.kg.snapshot.core import Snapshot, StoreRows
 from evo_agents.kg.visibility import Visibility
 from evo_agents.schema.policy import Label
 

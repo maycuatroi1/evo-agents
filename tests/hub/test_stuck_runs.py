@@ -18,7 +18,8 @@ if not pg.DSN:
 
 from sqlalchemy import func, insert, select, update
 
-from evo_agents.hub import hub_events, inbox, runs
+from evo_agents.hub import hub_events, inbox
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.runs.service import stuck
 from evo_agents.hub.tables import core as tables
 from tests.hub.live import sql

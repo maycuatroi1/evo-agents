@@ -13,8 +13,9 @@ import asyncio
 import contextlib
 from typing import TYPE_CHECKING
 
-from evo_agents.worker import interactive
-from evo_agents.worker.runner.common import RunFailed, cut, log
+from evo_agents.infra.text import shorten
+from evo_agents.worker.interactive import core as interactive
+from evo_agents.worker.runner.common import RunFailed, log
 
 if TYPE_CHECKING:
     from evo_agents.worker.runner.agent import Agent
@@ -130,7 +131,7 @@ class Terminal:
             await tui.close()
         with contextlib.suppress(Exception):
             await run.daemon.tmux.kill(name)
-        reason = cut(f"{type(exc).__name__}: {exc}", 300)
+        reason = shorten(f"{type(exc).__name__}: {exc}", 300)
         log.warning("the terminal UI did not open", extra={"run_id": run.id, "error": reason})
         self.failed = reason
         if run.mode == "interactive" and not run.agent_started:

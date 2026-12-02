@@ -17,8 +17,9 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from evo_agents.worker import credentials, gitops, lease_leaks
-from evo_agents.worker.autonomy_hook import backups_path, fresh_backup
+from evo_agents.worker import gitops, lease_leaks
+from evo_agents.worker.credentials import core as credentials
+from evo_agents.worker.guards.autonomy import backups_path, fresh_backup
 from evo_agents.worker.home import WorkerHome
 
 pytest.importorskip("aiohttp", reason="the daemon needs the worker extra, evo-ak[worker]")

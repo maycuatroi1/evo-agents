@@ -8,7 +8,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from evo_agents.hub import runs
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.curator.models.charter import CuratorOverview
 
 DAYS = 7  # the days of done_by_day and of the *_7d counts, today in UTC the last of them

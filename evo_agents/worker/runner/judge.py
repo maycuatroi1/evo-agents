@@ -30,7 +30,7 @@ Judge's agent starts and weighs each sign against the plan (``judge.WEIGH_SIGNS`
 
 For a merge check, each check that failed on the merge result runs again on origin's base branch alone (``on_base``):
 its exit code there goes with its result (``base_exit_code``), and the Judge reads that a check the base fails too is
-not the change's. The hub then holds such a failure for its triage (``evo_agents.hub.merge_infra``) instead of handing
+not the change's. The hub then holds such a failure for its triage (``evo_agents.hub.merge.infra``) instead of handing
 it to the plan run, which cannot fix the base. A verify the base fails too runs once more on the pull request's head
 alone (``head_exit_code``): one that fails there as well is one the pull request does not change, which the hub skips.
 
@@ -51,12 +51,17 @@ from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from evo_agents.hub import diff_signs, judge, knowledge_diff, merge_gate, runs, security_pass
-from evo_agents.worker import gitops, run_kinds, untrusted, venvs
+from evo_agents.hub import diff_signs, knowledge_diff, security_pass
+from evo_agents.hub.curator import judge
+from evo_agents.hub.merge import gate as merge_gate
+from evo_agents.hub.runs import core as runs
+from evo_agents.infra.text import shorten
+from evo_agents.worker import gitops, untrusted, venvs
 from evo_agents.worker.checkouts import default_branch_of
 from evo_agents.worker.hubapi import HubProblem, Unreachable, hub_retry
 from evo_agents.worker.runner import access, judge_knowledge, origin, verify
-from evo_agents.worker.runner.common import RunFailed, cut
+from evo_agents.worker.runner import traits as run_kinds
+from evo_agents.worker.runner.common import RunFailed
 from evo_agents.worker.runner.conversation import Conversation
 from evo_agents.worker.runner.directory import RunDirectory
 from evo_agents.worker.runner.kind import RunKind
@@ -467,7 +472,7 @@ class JudgeRun(RunKind):
         await self.conversation.ensure_running()
         await run.reports.report("verifying")
         run.check()
-        await run.reports.end("done", summary=cut(run.summary, MAX_SUMMARY_CHARS), usage=self.usage)
+        await run.reports.end("done", summary=shorten(run.summary, MAX_SUMMARY_CHARS), usage=self.usage)
 
     async def restore(self, cwd: Path, at: str | None = None) -> None:
         """Put the worktree back at the commit judged, or at ``at``: what a command of the change wrote in it before

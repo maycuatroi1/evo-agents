@@ -3,7 +3,7 @@ JSON values, standard library only; the hub's claim (``evo_agents.hub.server.run
 
 A step names the paths it works on in its ``what`` and ``note`` (``step_paths``): a word with a known file extension, or
 a directory ending in a slash. The files a running run edited come from its ``tool_call`` events, read as
-``evo_agents.hub.facets`` reads them (``edited_paths``). A path of a step meets an edited file when the file ends with
+``evo_agents.hub.sessions.facets.core`` reads them (``edited_paths``). A path of a step meets an edited file when the file ends with
 it at a directory boundary (the events hold absolute paths of the worker's worktree) or, for a directory, lies in it.
 """
 
@@ -12,7 +12,7 @@ from __future__ import annotations
 import re
 from collections.abc import Iterable
 
-from evo_agents.hub import facet_readers
+from evo_agents.hub.sessions.facets import readers as facet_readers
 
 EXTENSIONS = (
     "py|pyi|ts|tsx|js|jsx|mjs|css|html|md|rst|txt|yaml|yml|json|toml|ini|cfg|sql|sh|rs|go|java|kt|rb|lock|ipynb"

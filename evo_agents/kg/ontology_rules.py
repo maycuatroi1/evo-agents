@@ -1,4 +1,4 @@
-"""The rules a project's ontology.yaml states about its graph, and a check of a snapshot (``evo_agents.kg.snapshot``)
+"""The rules a project's ontology.yaml states about its graph, and a check of a snapshot (``evo_agents.kg.snapshot.core``)
 against them. A relation entry may give ``domain`` and ``range`` (the kinds of its source and its target),
 ``cardinality`` (one_to_one, many_to_one, one_to_many, many_to_many) and ``acyclic: true``; a node kind entry may
 give ``keys`` (properties, or lists of them, whose values no two nodes of the kind share) and ``required_props``. A

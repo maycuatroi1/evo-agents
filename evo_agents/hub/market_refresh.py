@@ -33,7 +33,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from evo_agents import __version__
-from evo_agents.hub.config import HubConfig
+from evo_agents.hub.config.core import HubConfig
 from evo_agents.hub.tables import core as tables
 from evo_agents.plugins.bundle import MAX_BUNDLE, BundleError, read_bundle
 from evo_agents.plugins.market import MAX_MARKET, MarketError, ReleaseError, read_market, release_assets

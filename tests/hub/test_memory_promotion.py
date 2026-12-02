@@ -23,7 +23,7 @@ if not pg.DSN:
 
 from sqlalchemy import func, insert, select, update
 
-from evo_agents.hub import review as review_model
+from evo_agents.hub.curator import review as review_model
 from evo_agents.hub.server.memories import models, repository
 from evo_agents.hub.tables import core as tables
 from tests.hub.live import sql

@@ -106,13 +106,13 @@ here.
   out of the agent's: the launcher unsets it (the SDK hands the CLI its own process's environment under
   ``options.env``), and the daemon notes it in the run's log (``environment_notes``). Such a token only calls the
   model and cannot open a Remote Control session, so the terminal UI then starts without ``--remote-control``
-  (``evo_agents.worker.interactive``).
+  (``evo_agents.worker.interactive.core``).
 - A run of the Curator (``context.run["curator"]``) uses the Claude subscription login alone, never an API key (plan
   decision 14 of the curator-agent plan): ANTHROPIC_API_KEY is left out of its agent's environment and unset by the
   launcher whatever leases it, and ``login_refusal`` refuses to start it on a machine where Claude Code has no
   subscription login for it (``subscription_login``: CLAUDE_CODE_OAUTH_TOKEN in the run's environment, the
   credentials file of Claude Code's configuration directory, or on macOS its keychain item).
-- A run the night shift queued has a budget (``evo_agents.hub.curator``): ``max_budget_usd`` is what is left of its
+- A run the night shift queued has a budget (``evo_agents.hub.curator.core``): ``max_budget_usd`` is what is left of its
   ``max_usd`` once the session it goes on in has cost ``context.spent_usd`` (the CLI counts only the spend of its own
   process against it, while its ``total_cost_usd`` goes on from the total the session's transcript saved), and
   ``max_turns`` its ``max_turns``. A ``result`` of ``error_max_budget_usd`` or ``error_max_turns`` ends the run with
@@ -145,10 +145,10 @@ here.
   and ``availableModels`` in ``settings``, a PreToolUse hook, the model, and the instructions after SYSTEM_NOTE. With a
   tool allowlist, the adapter asks the CLI for its MCP servers once it is connected, before the prompt, and raises
   ``ProfileRefused`` on one the profile leaves out (the owner's own settings may allow more).
-- A run with a snapshot of autonomy gets the PreToolUse hook of ``evo_agents.worker.autonomy_hook`` on its Bash
+- A run with a snapshot of autonomy gets the PreToolUse hook of ``evo_agents.worker.guards.autonomy`` on its Bash
   commands, with a profile or without one (``RunContext.autonomy``); every run of the daemon gets its file floor on
   Edit, Write, MultiEdit, NotebookEdit, Read, Grep, Glob and Bash (``RunContext.floor``).
-- A plan or chat run (``run_kinds.Kind.waits``) gets the PreToolUse hook of ``evo_agents.worker.wait_guard`` (``RunContext.waits``), which refuses Monitor
+- A plan or chat run (``runner.traits.Kind.waits``) gets the PreToolUse hook of ``evo_agents.worker.guards.waits`` (``RunContext.waits``), which refuses Monitor
   and the Bash commands that wait for something elsewhere (a long sleep, a loop that sleeps, ``gh run watch``) and
   names ``evo-agents worker wait``, and PLAN_WAIT_NOTE after SYSTEM_NOTE: a wait in the session parks nothing, since
   the session stays open while a background command runs, up to the run's time cap (run #1537 held a slot that way
@@ -177,8 +177,10 @@ import uuid
 from collections.abc import Callable, Mapping
 from pathlib import Path
 
-from evo_agents.hub import author, curator, runs
-from evo_agents.worker import packs, run_kinds
+from evo_agents.hub import author
+from evo_agents.hub.curator import core as curator
+from evo_agents.hub.runs import core as runs
+from evo_agents.worker import packs
 from evo_agents.worker import platform as platforms
 from evo_agents.worker.adapter import (
     Outcome,
@@ -186,6 +188,7 @@ from evo_agents.worker.adapter import (
     RunContext,
     command_output,
 )
+from evo_agents.worker.runner import traits as run_kinds
 from evo_agents.worker.runtimes import claude_home, gateway, hub_tools, profiles
 from evo_agents.worker.runtimes.claude_events import (  # noqa: F401 (callers import some through this module)
     TOOL_KINDS,
@@ -206,8 +209,8 @@ from evo_agents.worker.runtimes.common import (
     SUBAGENT_NOTE,
     QueueAdapter,
     add_numbers,
-    cut,
     descendants,
+    error_line,
     kill_group,
     kill_tree,
     larger,
@@ -276,7 +279,7 @@ BACKGROUND_NOTE = (
 _CLAUDE_FORK = "With the Task tool, start a fresh subagent, not a resumed or forked one."
 SUBAGENT = SUBAGENT_NOTE.format(fork=_CLAUDE_FORK)
 SYSTEM_NOTE = f"{HEADLESS_NOTE}\n\n{BACKGROUND_NOTE}\n\n{SUBAGENT}"
-# Appended for a plan or chat run, whose waits for something elsewhere park it (``evo_agents.worker.wait_guard``).
+# Appended for a plan or chat run, whose waits for something elsewhere park it (``evo_agents.worker.guards.waits``).
 PLAN_WAIT_NOTE = (
     "In this run, a command in the background is for work on this machine, such as tests or a build. Never wait "
     "in this session for something elsewhere (the CI of a commit or a tag, a package on an index, a build or a run on "
@@ -430,14 +433,14 @@ class ClaudeCodeAdapter(QueueAdapter):
 
     @classmethod
     def tui(cls, context: RunContext, session_id: str | None):
-        from evo_agents.worker.interactive import ClaudeCodeTui
+        from evo_agents.worker.interactive.core import ClaudeCodeTui
 
         return ClaudeCodeTui(context, session_id)
 
     @classmethod
     def has_session(cls, env: Mapping[str, str], session_id: str) -> bool:
         """Whether Claude Code's transcript of the session is in the config dir of ``env``, which ``--resume`` loads."""
-        from evo_agents.worker.interactive import claude_transcript
+        from evo_agents.worker.interactive.core import claude_transcript
 
         return claude_transcript(env, session_id) is not None
 
@@ -644,18 +647,18 @@ class ClaudeCodeAdapter(QueueAdapter):
                 why += f" (stderr: {tail})"
             if self.interrupted:
                 return Outcome(False, "interrupted", usage)
-            return Outcome(False, cut(f"claude-code: {why}"), usage, auth=auth_failure_of(why))
+            return Outcome(False, error_line(f"claude-code: {why}"), usage, auth=auth_failure_of(why))
         last = self._results[-1]
         summary = last.result.strip() if isinstance(last.result, str) and last.result.strip() else None
         if self.interrupted:
             return Outcome(False, "interrupted", usage, summary)
         cap = CAP_RESULTS.get(last.subtype)
         if cap is not None:
-            return Outcome(False, cut(self._cap_error(cap, last)), usage, summary, cap=cap)
+            return Outcome(False, error_line(self._cap_error(cap, last)), usage, summary, cap=cap)
         if last.is_error or last.subtype != "success":
             detail = str(last.result or ", ".join(str(error) for error in last.errors or []) or last.stop_reason or "")
             ended = "an error" if last.subtype == "success" else last.subtype  # is_error on a result of success
-            error = cut(f"claude-code ended its turn with {ended}: {detail}")
+            error = error_line(f"claude-code ended its turn with {ended}: {detail}")
             return Outcome(False, error, usage, summary, limit=limit_of_text(detail), auth=auth_failure_of(detail))
         return Outcome(True, None, usage, summary)
 

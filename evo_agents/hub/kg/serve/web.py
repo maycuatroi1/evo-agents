@@ -6,7 +6,7 @@ cluster and the compact whole graph (``evo_agents.kg.views.map``), and the revie
 
 Each read opens the project's latest successful build the way the kg_* tools do (``evo_agents.hub.kg.serve.graph``: the
 snapshot of the hub's tables) and answers with the
-code of those tools: kg_search and kg_node of ``evo_agents.kg.serve.Session`` as they are (``Session.answer``), and a
+code of those tools: kg_search and kg_node of ``evo_agents.kg.serve.core.Session`` as they are (``Session.answer``), and a
 neighbourhood that walks like kg_context. Every node and edge goes through the session's ``Visibility``
 (``evo_agents.kg.visibility``), the one filter the tools use too; only the ceiling differs. The tools read with the meet of the member's grant and a sink's
 clearance, the web with the grant alone (``ProjectRules.grant_label`` of ``evo_agents.hub.access``, the label
@@ -36,11 +36,11 @@ from typing import TypeVar
 from evo_agents.hub.kg.serve.graph import BuiltGraph, HubSession, Snapshotted, reading
 from evo_agents.hub.kg.sources import decisions as kg_decisions
 from evo_agents.kg import freshness
-from evo_agents.kg.graph_scope import GraphScope
-from evo_agents.kg.serve_text import NodeText
-from evo_agents.kg.serve_view import ToolError
-from evo_agents.kg.serve_walk import HUB_DEGREE, SEED_EDGES, STATUS_RANK
-from evo_agents.kg.snapshot import SnapshotView
+from evo_agents.kg.graph.scope import GraphScope
+from evo_agents.kg.serve.text import NodeText
+from evo_agents.kg.serve.view import ToolError
+from evo_agents.kg.serve.walk import HUB_DEGREE, SEED_EDGES, STATUS_RANK
+from evo_agents.kg.snapshot.core import SnapshotView
 from evo_agents.kg.views import entities as kg_entity_graph
 from evo_agents.kg.views import map as kg_map
 from evo_agents.kg.views import review as kg_review
@@ -86,7 +86,7 @@ class WebSession(HubSession):
         self, query: str, kinds: list[str] | None = None, limit: int = 10, scope: GraphScope | None = None
     ) -> dict:
         """kg_search: visible nodes matching ``query``, ``kinds`` only when given, of the named graph ``scope`` only
-        when given (``evo_agents.kg.graph_scope``)."""
+        when given (``evo_agents.kg.graph.scope``)."""
         if self.error:
             return {"results": []}
         self.visibility = self.visibility.asking(scope=scope)

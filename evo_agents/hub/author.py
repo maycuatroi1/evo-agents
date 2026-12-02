@@ -50,7 +50,7 @@ from __future__ import annotations
 
 from typing import Literal, get_args
 
-from evo_agents.hub.runs import MAX_PROMPT_BYTES, RESULT_DIR, RESULT_FILE, SHORT_BYTES, clip
+from evo_agents.hub.runs.core import MAX_PROMPT_BYTES, RESULT_DIR, RESULT_FILE, SHORT_BYTES, clip
 
 AUTHOR_SKILL = "create-exec-plan"  # the global skill the agent writes the plan with
 AUTHOR_RUNTIMES = ("claude-code",)  # opencode and codex take no author run yet

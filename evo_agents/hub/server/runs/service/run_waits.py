@@ -10,7 +10,8 @@ from datetime import UTC, datetime
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import chat_runs, hub_events, runs
+from evo_agents.hub import chat_runs, hub_events
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server import workflow_waits
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.decisions.models import Decision, OptionIn
@@ -72,7 +73,7 @@ def _ask(project: str, wake_at: datetime, body: WaitIn) -> WaitAsk:
     )
 
 
-WAIT_KINDS = ("plan", "chat")  # the kinds of run whose agent waits (``run_kinds.Kind.waits`` of the worker)
+WAIT_KINDS = ("plan", "chat")  # the kinds of run whose agent waits (``runner.traits.Kind.waits`` of the worker)
 CHECKS = {  # the event kinds the hub reads from GitHub, and what checks a wait on one in the route
     hub_events.WORKFLOW_RUN: workflow_waits.checked,
     hub_events.PULL_REQUEST: workflow_waits.checked_pull,

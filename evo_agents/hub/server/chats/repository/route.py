@@ -5,7 +5,7 @@ from __future__ import annotations
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub.plugin_calls import enabled_query
+from evo_agents.hub.plugin.calls import enabled_query
 from evo_agents.hub.tables import core as tables
 
 

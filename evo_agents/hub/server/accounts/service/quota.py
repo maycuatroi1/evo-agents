@@ -25,7 +25,7 @@ import httpx
 from fastapi import Request
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from evo_agents.hub.credentials import PROVIDER_KIND
+from evo_agents.hub.credentials.core import PROVIDER_KIND
 from evo_agents.hub.log import register_secret
 from evo_agents.hub.quota import ZAI_QUOTA_PATH, zai_usage
 from evo_agents.hub.server.accounts.models.probe import MAX_BODY_BYTES, TIMEOUT_S

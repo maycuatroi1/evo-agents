@@ -12,7 +12,8 @@ from datetime import date
 from sqlalchemy import Numeric, Text, case, cast, func, literal, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import curator, runs
+from evo_agents.hub.curator import core as curator
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.tables import core as tables
 
 QUEUED_OR_HELD = ("queued", *runs.HELD_STATES)  # a schedule queues its next run once none of its runs is in these

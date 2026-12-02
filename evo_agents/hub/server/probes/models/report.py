@@ -10,7 +10,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from evo_agents.hub import probes
+from evo_agents.hub.curator import probes
 
 WEEK = timedelta(days=7)
 DEFAULT_WEEKS = 2

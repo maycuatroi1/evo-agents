@@ -1,4 +1,4 @@
-"""Interactive runs on the worker (``evo_agents.worker.interactive``): takeover, handback, the tmux session and the web
+"""Interactive runs on the worker (``evo_agents.worker.interactive.core``): takeover, handback, the tmux session and the web
 terminal.
 
 The checks step 10 of the worker-fleet plan names, with real tmux (skipped when the machine has none) and the fake
@@ -30,8 +30,8 @@ from pathlib import Path
 import pytest
 
 from evo_agents.hub import terminal as frames
-from evo_agents.worker import interactive
 from evo_agents.worker.adapter import RunContext
+from evo_agents.worker.interactive import core as interactive
 from evo_agents.worker.runtimes import claude_code, opencode
 from tests.hub import pg
 from tests.hub.test_digest import signature

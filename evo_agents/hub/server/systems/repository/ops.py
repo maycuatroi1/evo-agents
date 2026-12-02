@@ -1,4 +1,4 @@
-"""The ops queue of a project as the routes of the ops read it (``evo_agents.hub.ops_queue``): its batches by state,
+"""The ops queue of a project as the routes of the ops read it (``evo_agents.hub.server.ops.repository.batches``): its batches by state,
 and its batches with their items and threads."""
 
 from __future__ import annotations
@@ -6,7 +6,7 @@ from __future__ import annotations
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import ops_queue
+from evo_agents.hub.server.ops.repository import batches as ops_queue
 from evo_agents.hub.tables import core as tables
 
 

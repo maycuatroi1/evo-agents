@@ -45,9 +45,9 @@ import psycopg
 from fastapi import APIRouter, WebSocket
 from sqlalchemy import exc as sa_exc
 
-from evo_agents.hub import runs
 from evo_agents.hub import terminal as frames
-from evo_agents.hub.runs import PROTOCOL_HEADER, PROTOCOL_VERSION
+from evo_agents.hub.runs import core as runs
+from evo_agents.hub.runs.core import PROTOCOL_HEADER, PROTOCOL_VERSION
 from evo_agents.hub.server.base.models import ProjectName
 from evo_agents.hub.server.runs.models import NOT_HELD, RunId
 from evo_agents.hub.server.runs.models.terminal import WORKER_STATES, Refusal

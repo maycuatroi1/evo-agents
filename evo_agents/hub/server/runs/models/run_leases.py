@@ -7,7 +7,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from evo_agents.hub.credentials import HUB_KIND, LEASED_KINDS, PROVIDERS, RUN_ACCESS
+from evo_agents.hub.credentials.core import HUB_KIND, LEASED_KINDS, PROVIDERS, RUN_ACCESS
 from evo_agents.hub.gateway_runs import GATEWAY
 
 

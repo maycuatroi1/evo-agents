@@ -39,7 +39,7 @@ from datetime import UTC, datetime, timedelta
 
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import runs
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.forge.models.github import GitHubRefused, GitHubUnavailable
 from evo_agents.hub.server.merge.models.draft_pulls import CHECK_MINUTES, MAX_LINKED, SETTLE_BATCH, Draft, Made, Verdict
 from evo_agents.hub.server.merge.repository import draft_pulls as repository

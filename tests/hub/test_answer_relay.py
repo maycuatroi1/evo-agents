@@ -13,7 +13,8 @@ from __future__ import annotations
 
 import pytest
 
-from evo_agents.hub import chat_runs, runs
+from evo_agents.hub import chat_runs
+from evo_agents.hub.runs import core as runs
 from tests.hub import pg
 
 

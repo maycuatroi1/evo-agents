@@ -10,7 +10,7 @@ SessionStart (startup, resume, clear) does in one process what three commands do
   reported rather than overwritten (``mirror.export`` with ``keep_edited``);
 - ``hub skills sync --check``: how many skills differ from the hub's, writing nothing;
 - the guard's policy of private names (core plugin guard): kept in the login directory for the PreToolUse hook of Bash
-  (``evo_agents.hub.guard_hook``), which denies a command that would put one in a repo the hub's projects publish.
+  (``evo_agents.hub.guard.hook``), which denies a command that would put one in a repo the hub's projects publish.
 
 It prints one line for the session as ``additionalContext``: the hub, the project, the memories pulled, what the export
 did and the skills to sync. Stop does ``hub memory push`` for the directory, so another machine sees a new memory at its
@@ -20,7 +20,7 @@ carries the audience of the session's label (``evo_agents.kg.sessions``), the ch
 which the hub adds to the memory's, whether or not that file came from them; when the label cannot be read, nothing is
 pushed and the files wait here.
 
-Stop also sends the hub the digest of the session (``evo_agents.hub.digest``) once its transcript holds 6 messages,
+Stop also sends the hub the digest of the session (``evo_agents.hub.sessions.digest``) once its transcript holds 6 messages,
 and again after each turn that changed it: built from the transcript Claude Code names in the hook's input, redacted on
 this machine (``evo_agents.hub.redact``, with this machine's hub token among the values replaced), and put to the
 project the session's directory belongs to, as memory push decides it (``MemorySync.project_of``, asked once per
@@ -65,7 +65,7 @@ any other failure is one line on stderr, the first one met, which Claude Code sh
 that is down does not interrupt every turn. Standard library and PyYAML only, like the rest of the client.
 
 Stop and SessionEnd also queue the session's transcript and start ``evo-agents hub sessions sync`` in the background
-(``evo_agents.hub.transcripts.on_turn``), which sends the transcript's new lines, the subagents' with them, to the hub
+(``evo_agents.hub.sessions.transcripts.on_turn``), which sends the transcript's new lines, the subagents' with them, to the hub
 in parts, whatever the number of messages; SessionStart starts one when sessions wait in the queue or the machine's
 last sync was an hour ago or more. The hook only writes the queue and starts the process, detached from its output, so
 it waits for none of it.
@@ -99,7 +99,6 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from evo_agents.hub import digest
 from evo_agents.hub.api.project import Digests
 from evo_agents.hub.client import (
     FILE_MODE,
@@ -111,7 +110,8 @@ from evo_agents.hub.client import (
     load_credentials,
     transient,
 )
-from evo_agents.infra.files import write_atomic
+from evo_agents.hub.sessions import digest
+from evo_agents.infra.files import JsonFile, write_atomic
 
 REQUEST_TIMEOUT = 5.0  # seconds for one request to the hub
 # Seconds for a whole run; hooks.json gives Claude Code's limit. SessionEnd holds the session's exit while it runs.
@@ -231,9 +231,8 @@ class HookState:
         self.path = directory / STATE_FILE
 
     def _read(self) -> dict:
-        try:
-            data = json.loads(self.path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
+        data = JsonFile(self.path).read()
+        if data is None:
             return {}
         down = data.get("down") if isinstance(data, dict) and data.get("version") == STATE_VERSION else None
         return {url: at for url, at in (down or {}).items() if isinstance(at, (int, float))}
@@ -306,7 +305,7 @@ def _memory_place(sync, where: Path) -> str | None:
 
 def _pull_memories(hub: Hub, login: str, where: Path, line: Line):
     """Pull the memories of ``where``; the MemorySync that did it, whose ``places`` the sweep of digests reuses."""
-    from evo_agents.hub.memory import MemorySync
+    from evo_agents.hub.memory.core import MemorySync
 
     sync = MemorySync(hub, login, prune=True, keep_changed=True, lock_timeout=LOCK_WAIT)
     try:
@@ -423,7 +422,7 @@ def session_start(payload: dict, line: Line) -> None:
             _export_plans(hub, *harness, line)
         _check_skills(hub, line)
         if run_id is None:  # a run's agent is guarded by its worker's git hooks and gh shim
-            from evo_agents.hub import guard_hook
+            from evo_agents.hub.guard import hook as guard_hook
 
             trouble = guard_hook.take(hub)
             if trouble:
@@ -466,8 +465,8 @@ def _unpushed(places, known: dict, swept: dict, skip, since: float, settled: flo
     """``(mtime, session id, transcript, project, [size, mtime])`` of each session's own transcript under the
     projects directories of Claude Code changed in [since, settled), in a directory of a hub project that is not a
     worker's run, with no entry in ``known`` and not noted in ``swept`` as it is now; the newest first."""
-    from evo_agents.hub.memory_places import SLUG, slug
-    from evo_agents.hub.transcripts import claude_roots
+    from evo_agents.hub.memory.places import SLUG, slug
+    from evo_agents.hub.sessions.transcripts import claude_roots
 
     runs = slug(worker_worktrees())
     found, taken = [], set()
@@ -589,14 +588,14 @@ def session_end(payload: dict, outcome: Outcome) -> None:
 
 def queue_transcript(payload: dict, ended: bool = False) -> None:
     """Queue the session's transcript and start a sync in the background (``transcripts.on_turn``); never raises."""
-    from evo_agents.hub import transcripts
+    from evo_agents.hub.sessions import transcripts
 
     with contextlib.suppress(Exception):
         transcripts.on_turn(payload, ended=ended)
 
 
 def _start_transcripts() -> None:
-    from evo_agents.hub import transcripts
+    from evo_agents.hub.sessions import transcripts
 
     with contextlib.suppress(Exception):
         transcripts.on_session_start()
@@ -617,7 +616,7 @@ def _local_end(payload: dict) -> None:
 
 
 def _push_memories(hub: Hub, login: str, where: Path, state: HookState, outcome: Outcome, payload: dict) -> None:
-    from evo_agents.hub.memory import MemorySync
+    from evo_agents.hub.memory.core import MemorySync
     from evo_agents.kg.sessions import current_session_id, session_audience
 
     sync = MemorySync(hub, login, lock_timeout=LOCK_WAIT)
@@ -690,7 +689,7 @@ def _push_digest(
 ) -> bool:
     """Push the digest of session ``session_id`` unless the hub has it already; False when the hub did not answer or
     refused this machine's token, so nothing more is sent in this Stop."""
-    from evo_agents.hub.memory import MemorySync
+    from evo_agents.hub.memory.core import MemorySync
     from evo_agents.hub.redact import redact_data
 
     entry = digests.get(session_id) or {}

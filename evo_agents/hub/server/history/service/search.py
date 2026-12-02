@@ -11,8 +11,7 @@ from datetime import UTC, date, datetime, time
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import excerpts, facet_job, history, history_index, review
-from evo_agents.hub import transcripts as local
+from evo_agents.hub.curator import history, review
 from evo_agents.hub.server import rankers
 from evo_agents.hub.server.base.errors import Forbidden, NotFound, Unprocessable
 from evo_agents.hub.server.chats.service.access import chat_access, label_reader
@@ -31,6 +30,10 @@ from evo_agents.hub.server.history.service.readers import RunReader, run_reader,
 from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.runs.service.views import agent_reads_chats
 from evo_agents.hub.server.security import Principal
+from evo_agents.hub.sessions import excerpts
+from evo_agents.hub.sessions import index as history_index
+from evo_agents.hub.sessions import transcripts as local
+from evo_agents.hub.sessions.facets import job as facet_job
 
 NO_CHAT = (
     "the agent of this run searches no group chat (the Reviewer of a review run alone does): what it reads lands in its "

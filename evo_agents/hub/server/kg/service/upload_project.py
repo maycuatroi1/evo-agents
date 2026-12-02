@@ -6,7 +6,7 @@ The project gets what ``evo-agents harness init`` writes for a new harness, with
 (``evo_agents.schema.policy``), one hub sink HUB_SINK that clears L, one Claude Code sink AGENT_SINK that clears only
 AGENT_CLEARANCE, so an agent reads what is labelled above it only once an admin raised that clearance on purpose,
 one llm-backend sink LLM_SINK with that same clearance, through which the entities step of a strategy such as
-multi-hop-api sends prose to a model's endpoint (an item labelled above it is not sent, ``evo_agents.kg.entities``),
+multi-hop-api sends prose to a model's endpoint (an item labelled above it is not sent, ``evo_agents.kg.entities.core``),
 the default label L for its memories, plans and uploads, and a minimal knowledge config naming that ladder and those
 sinks with no source of its own, so the build the upload's extraction queues runs, and its first success queues a
 kg_init run (``first_build``) as for any project with a config. L is DEFAULT_LEVEL without ``--label``.

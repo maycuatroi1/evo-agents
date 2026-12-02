@@ -22141,7 +22141,7 @@ export interface components {
         };
         /**
          * CredentialLease
-         * @description One credential a run holds, as ``evo_agents.hub.credentials.Lease`` reads it.
+         * @description One credential a run holds, as ``evo_agents.hub.credentials.core.Lease`` reads it.
          */
         CredentialLease: {
             /**
@@ -26026,7 +26026,7 @@ export interface components {
         };
         /**
          * EvolveSettings
-         * @description Whether and how the Curator evolves a harness or an agent's configuration (``evo_agents.hub.evolve``): the
+         * @description Whether and how the Curator evolves a harness or an agent's configuration (``evo_agents.hub.curator.evolve``): the
          *     paths it may rewrite, what one evolution spends, how many light tasks of the select split and probes it measures
          *     on, and how many review runs show an entry of the playbook never found helpful before it is retired.
          */
@@ -27750,7 +27750,7 @@ export interface components {
         /**
          * HistorySettings
          * @description How the night's history run reads the project's sessions and runs with a cheap model
-         *     (``evo_agents.hub.history``).
+         *     (``evo_agents.hub.curator.history``).
          */
         HistorySettings: {
             /**
@@ -30896,7 +30896,7 @@ export interface components {
             engine_unused_gb?: number | null;
             /**
              * Band
-             * @description ok or low (ops_events.disk_band); low: the hub gives its worker no run
+             * @description ok or low (machines.disk_band); low: the hub gives its worker no run
              */
             band?: string | null;
         };
@@ -35716,7 +35716,7 @@ export interface components {
         };
         /**
          * PartIn
-         * @description One part of a transcript, as ``evo_agents.hub.transcripts.Part.wire`` sends it.
+         * @description One part of a transcript, as ``evo_agents.hub.sessions.transcripts.Part.wire`` sends it.
          */
         PartIn: {
             /** Session Id */
@@ -36519,7 +36519,7 @@ export interface components {
         };
         /**
          * PlaybookDelta
-         * @description One delta of the playbook (``evo_agents.hub.playbook.OPS``).
+         * @description One delta of the playbook (``evo_agents.hub.curator.playbook.OPS``).
          */
         PlaybookDelta: {
             /**
@@ -38635,7 +38635,7 @@ export interface components {
         };
         /**
          * ProbeSettings
-         * @description How the probes of the Curator's changes run (``evo_agents.hub.probes``): how many arms of each probe, on which
+         * @description How the probes of the Curator's changes run (``evo_agents.hub.curator.probes``): how many arms of each probe, on which
          *     models, and the most they cost in an ISO week of the charter's time zone.
          */
         ProbeSettings: {
@@ -42628,7 +42628,7 @@ export interface components {
         /**
          * ReplaySettings
          * @description How the night shift replays the Curator's changes of a skill, an AGENTS.md or a CLAUDE.md on tasks of the
-         *     project's own history (``evo_agents.hub.replay``).
+         *     project's own history (``evo_agents.hub.curator.replay``).
          */
         ReplaySettings: {
             /**
@@ -43040,7 +43040,7 @@ export interface components {
         };
         /**
          * ReviewSettings
-         * @description How the night's review run of the Curator looks (``evo_agents.hub.review``).
+         * @description How the night's review run of the Curator looks (``evo_agents.hub.curator.review``).
          */
         ReviewSettings: {
             /**
@@ -43878,7 +43878,7 @@ export interface components {
         };
         /**
          * RunBudget
-         * @description The caps of a run the night shift queued (``evo_agents.hub.curator``).
+         * @description The caps of a run the night shift queued (``evo_agents.hub.curator.core``).
          */
         RunBudget: {
             /**
@@ -45951,7 +45951,7 @@ export interface components {
         };
         /**
          * SessionDigest
-         * @description The digest of one session, as ``evo_agents.hub.digest.build`` makes it.
+         * @description The digest of one session, as ``evo_agents.hub.sessions.digest.build`` makes it.
          */
         SessionDigest: {
             /**
@@ -51531,7 +51531,7 @@ export interface components {
             raw_size: number;
             /**
              * Sha256
-             * @description the chain of its parts' hashes (evo_agents.hub.transcripts.chain)
+             * @description the chain of its parts' hashes (evo_agents.hub.sessions.transcripts.chain)
              */
             sha256: string | null;
             /** Started At */
@@ -51696,7 +51696,7 @@ export interface components {
             raw_size: number;
             /**
              * Sha256
-             * @description the chain of its parts' hashes (evo_agents.hub.transcripts.chain)
+             * @description the chain of its parts' hashes (evo_agents.hub.sessions.transcripts.chain)
              */
             sha256: string | null;
             /** Started At */
@@ -53829,7 +53829,7 @@ export interface components {
         };
         /**
          * ReplayTask
-         * @description The task a replay run does again (``evo_agents.hub.replay``): a step of a plan done before, in its repo, from its
+         * @description The task a replay run does again (``evo_agents.hub.curator.replay``): a step of a plan done before, in its repo, from its
          *     base commit (null until a replay of it read it from its commits).
          */
         evo_agents__hub__server__runs__models__ReplayTask: {
@@ -95804,7 +95804,7 @@ export interface operations {
             };
             cookie?: never;
         };
-        /** @description the archive of the profile, as `evo_agents.hub.browser_archive.pack` makes it */
+        /** @description the archive of the profile, as `evo_agents.hub.browser.archive.pack` makes it */
         requestBody: {
             content: {
                 "application/octet-stream": string;
@@ -95960,7 +95960,7 @@ export interface operations {
             };
             cookie?: never;
         };
-        /** @description the archive of the profile, as `evo_agents.hub.browser_archive.pack` makes it */
+        /** @description the archive of the profile, as `evo_agents.hub.browser.archive.pack` makes it */
         requestBody: {
             content: {
                 "application/octet-stream": string;

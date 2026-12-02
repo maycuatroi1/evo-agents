@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from evo_agents.hub import release_ci
+from evo_agents.hub.releases import ci as release_ci
 from evo_agents.hub.server.forge.models.github import GitHubRefused
 
 RUNS_PAGE = 20  # runs of the workflow for one commit the hub lists

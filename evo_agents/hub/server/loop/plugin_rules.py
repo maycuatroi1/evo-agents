@@ -43,8 +43,8 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import plugin_calls
-from evo_agents.hub.plugin_calls import CoreContext
+from evo_agents.hub.plugin import calls as plugin_calls
+from evo_agents.hub.plugin.calls import CoreContext
 from evo_agents.hub.server.loop.admit import TYPE_REFUSED, Handed
 from evo_agents.hub.server.loop.model import (
     CANCELLED,

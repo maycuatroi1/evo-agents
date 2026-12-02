@@ -27,7 +27,6 @@ if not pg.DSN:
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
-from evo_agents.hub import plugin_calls
 from evo_agents.hub.cli.extensions import (
     CACHE_FILE,
     Extensions,
@@ -36,6 +35,7 @@ from evo_agents.hub.cli.extensions import (
     wants_refresh,
 )
 from evo_agents.hub.migrate import migrate
+from evo_agents.hub.plugin import calls as plugin_calls
 from evo_agents.hub.server import core_plugin_api as hub
 from evo_agents.hub.server.app import create_app
 from evo_agents.hub.server.credentials.models.sealing import KEY_BYTES

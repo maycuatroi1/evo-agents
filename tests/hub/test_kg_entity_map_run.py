@@ -9,7 +9,7 @@ import pytest
 
 pytest.importorskip("sqlalchemy")
 
-from evo_agents.hub import review as review_model
+from evo_agents.hub.curator import review as review_model
 from evo_agents.hub.kg.runs import entity_map as model
 from evo_agents.kg import clusters as kg_clusters
 from tests.hub import pg

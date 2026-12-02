@@ -11,7 +11,7 @@ from typing import Any
 from sqlalchemy import exists, func, insert, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub.runs import TERMINAL_STATES
+from evo_agents.hub.runs.core import TERMINAL_STATES
 from evo_agents.hub.server.canvas.models.judged import MAX_TRIES, JudgingRow
 from evo_agents.hub.tables import core as tables
 from evo_agents.hub.tables.areas.canvas import JUDGED_EVIDENCE_KINDS

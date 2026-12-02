@@ -4,7 +4,7 @@ autonomy-levels, criterion a9, the floor S2).
 
 It sends the backup to the hub with the worker's token (``POST /v1/worker/runs/{id}/backups``), which writes it to the
 run's log and to the audit (``autonomy.backup``), then keeps it in the run's ``backups.jsonl`` on this worker, where the
-hook of autonomy reads it (``autonomy_hook.fresh_backup``): a command of K9 runs only after a backup made within the
+hook of autonomy reads it (``guards.autonomy.fresh_backup``): a command of K9 runs only after a backup made within the
 last 24 hours. ``--made-at`` is when the backup was made, with its time zone (now when absent); a time in the future is
 refused. A failure is one ``error:`` line on stderr and exit status 1, and nothing is kept.
 """
@@ -15,8 +15,9 @@ import asyncio
 from datetime import UTC, datetime
 
 from evo_agents.clikit import Arg, Result, Text
-from evo_agents.worker import autonomy_hook
+from evo_agents.infra.times import instant
 from evo_agents.worker.cli.base import EXIT_FAILED, AgentCommand, AgentRunContext
+from evo_agents.worker.guards import autonomy as autonomy_hook
 from evo_agents.worker.home import WorkerStateError
 
 
@@ -24,12 +25,9 @@ def made_at(raw: str | None) -> datetime:
     """``--made-at`` as a time with its zone; now when absent; WorkerStateError for one that does not read."""
     if raw is None:
         return datetime.now(UTC)
-    try:
-        found = datetime.fromisoformat(raw.strip().replace("Z", "+00:00"))
-    except ValueError:
-        raise WorkerStateError(
-            f"--made-at {raw!r} is not an ISO 8601 time, such as 2026-10-23T09:30:00+00:00"
-        ) from None
+    found = instant(raw.strip())
+    if found is None:
+        raise WorkerStateError(f"--made-at {raw!r} is not an ISO 8601 time, such as 2026-10-23T09:30:00+00:00")
     if found.tzinfo is None:
         raise WorkerStateError(f"--made-at {raw!r} needs its time zone, such as +00:00 or Z")
     if found > datetime.now(UTC) + autonomy_hook.SKEW:

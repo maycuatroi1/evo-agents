@@ -9,7 +9,7 @@ from fastapi import Path
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from evo_agents.hub import goals, problems
-from evo_agents.hub.plans import AREAS
+from evo_agents.hub.plans.core import AREAS
 from evo_agents.hub.server.base.models import LOGIN_NAME, StrictModel
 from evo_agents.hub.tables.areas.signals import KEY_NAME, MAX_KEY_NAME_CHARS
 

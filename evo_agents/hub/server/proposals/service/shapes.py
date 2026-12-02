@@ -9,7 +9,8 @@ from typing import Annotated
 
 from pydantic import BaseModel, Field, model_validator
 
-from evo_agents.hub import review, tiers
+from evo_agents.hub import tiers
+from evo_agents.hub.curator import review
 from evo_agents.hub.server.changes.models.views import Change
 from evo_agents.hub.server.memories.models import PromotionIn
 from evo_agents.hub.server.probes.service import probes as stored_probes

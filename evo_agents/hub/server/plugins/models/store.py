@@ -16,7 +16,7 @@ from evo_agents.plugins.manifest import PLUGIN_ID, TIERS, Manifest
 from evo_agents.plugins.signing import MAX_SIGNATURE, SIGNATURE_KINDS
 
 STATES = ("available", "installed", "disabled")
-NOTICE = "plugin_disabled"  # evo_agents.hub.runs.NOTICE_KINDS
+NOTICE = "plugin_disabled"  # evo_agents.hub.runs.core.NOTICE_KINDS
 ADMIN_PAGE = "/admin/plugins"
 MAX_REASON_CHARS = 2000  # plugins.disabled_reason (0034)
 PLUGIN_NAME = PLUGIN_ID  # a manifest's id

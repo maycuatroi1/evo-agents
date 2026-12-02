@@ -18,7 +18,7 @@ import shutil
 import tempfile
 from pathlib import Path
 
-from evo_agents.hub import browser_archive
+from evo_agents.hub.browser import archive as browser_archive
 from evo_agents.worker import platform as platforms
 from evo_agents.worker.browser import chromium, install, profiles
 from evo_agents.worker.home import WorkerHome, WorkerStateError

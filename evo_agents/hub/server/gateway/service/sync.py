@@ -30,10 +30,10 @@ from dataclasses import dataclass
 from fastapi import FastAPI
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from evo_agents.hub import model_catalog
-from evo_agents.hub.config import HubConfig
-from evo_agents.hub.credentials import PROVIDER_KIND
+from evo_agents.hub.config.core import HubConfig
+from evo_agents.hub.credentials.core import PROVIDER_KIND
 from evo_agents.hub.log import register_secret
+from evo_agents.hub.model import catalog as model_catalog
 from evo_agents.hub.server.credentials.models.sealing import Sealed, Sealer, agent_provider_aad, secret_aad
 from evo_agents.hub.server.gateway.client.omniroute import (
     Connection,

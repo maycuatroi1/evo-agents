@@ -28,7 +28,7 @@ import logging
 
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub.plugin_calls import asked_for
+from evo_agents.hub.plugin.calls import asked_for
 from evo_agents.hub.server.credentials.models.sealing import Sealer, Unsealable
 from evo_agents.hub.server.plugins.models.configs import Place
 from evo_agents.hub.server.plugins.models.tokens import PLUGIN_PREFIX, TOKEN_BYTES

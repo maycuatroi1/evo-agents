@@ -19,7 +19,8 @@ from fastapi import HTTPException
 from sqlalchemy import and_, any_, exists, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import browser_login, runs
+from evo_agents.hub.browser import login as browser_login
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.runs.models import Rerun
 from evo_agents.hub.server.security import Principal

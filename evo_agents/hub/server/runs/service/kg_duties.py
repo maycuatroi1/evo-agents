@@ -13,7 +13,7 @@ from datetime import timedelta
 from sqlalchemy import exists, func, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import runs
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.hub_admin.service import settings as hub_settings
 from evo_agents.hub.server.runs.models import KgDuty
 from evo_agents.hub.tables import core as tables

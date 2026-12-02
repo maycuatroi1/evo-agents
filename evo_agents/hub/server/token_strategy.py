@@ -1,5 +1,5 @@
 """The Token strategy at a run's claim (plan token-and-quota-economy, criterion a3): the hub rates the run's difficulty
-and gives it the model of the strategy before its credentials are leased (``evo_agents.hub.model_router`` has the
+and gives it the model of the strategy before its credentials are leased (``evo_agents.hub.model.router`` has the
 rules), and keeps what it did on the run (``runs.routing``).
 
 ``decide`` runs in the claim's transaction, once the run is leased, for a run of a routed kind and runtime that names no
@@ -34,11 +34,12 @@ from datetime import UTC, datetime
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import gateway_runs, model_router, profiles
+from evo_agents.hub import gateway_runs, profiles
 from evo_agents.hub.account_providers import MODEL_ENV_VARS
 from evo_agents.hub.accounts import FIVE_HOUR, SEVEN_DAY, used_now, window_of
-from evo_agents.hub.model_router import NATIVE_RUNTIME, Choice, Quota, Rating
-from evo_agents.hub.plans import CLOSED_STEP_STATUSES, PlanProblem, step_index, step_key
+from evo_agents.hub.model import router as model_router
+from evo_agents.hub.model.router import NATIVE_RUNTIME, Choice, Quota, Rating
+from evo_agents.hub.plans.core import CLOSED_STEP_STATUSES, PlanProblem, step_index, step_key
 from evo_agents.hub.server.accounts.service.budgets import budget_windows, with_budgets
 from evo_agents.hub.server.gateway.models.accounts import Asker
 from evo_agents.hub.server.gateway.service import accounts as gateway_accounts

@@ -1,6 +1,6 @@
 """The archives a writer uploads as sources of a project's graph (``evo_agents.hub.server.kg.routes.uploads``): the checks
 before any byte, the parts and their sizes, and the one transaction of each call, which also talks to the blob store
-(``evo_agents.hub.blobs``) in a thread. The routes pass in the store and the hub's size limit."""
+(``evo_agents.hub.blobs.core``) in a thread. The routes pass in the store and the hub's size limit."""
 
 from __future__ import annotations
 
@@ -10,8 +10,8 @@ from fastapi import HTTPException
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import blobs as blob_store_module
-from evo_agents.hub.blobs import MAX_PARTS, BlobStore, BlobStoreUnavailable, archive_key, new_upload_id
+from evo_agents.hub.blobs import core as blob_store_module
+from evo_agents.hub.blobs.core import MAX_PARTS, BlobStore, BlobStoreUnavailable, archive_key, new_upload_id
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.kg.models.uploads import (

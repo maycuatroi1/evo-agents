@@ -28,7 +28,7 @@ from evo_agents.hub.kg.runs import init_db as kg_init_db
 from evo_agents.hub.kg.store import semantic as kg_semantic
 from evo_agents.hub.tables import core as tables
 from evo_agents.kg.protocol import sha256 as sha256_of
-from evo_agents.kg.snapshot import StoreRows
+from evo_agents.kg.snapshot.core import StoreRows
 
 if TYPE_CHECKING:
     from evo_agents.hub.kg.build.build import BuildInputs, Built

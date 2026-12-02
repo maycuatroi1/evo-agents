@@ -23,8 +23,8 @@ import logging
 
 from fastapi import HTTPException
 
-from evo_agents.hub.mcp_tools import RUN_TOOLS
-from evo_agents.hub.plugin_calls import (
+from evo_agents.hub.mcp.tools import RUN_TOOLS
+from evo_agents.hub.plugin.calls import (
     NAMESPACE,
     CoreContext,
     PluginCallError,

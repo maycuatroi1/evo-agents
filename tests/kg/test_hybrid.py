@@ -1,4 +1,4 @@
-"""Search by meaning next to BM25 (``evo_agents.kg.semantic``): the vectors a build puts into its rows, the fusion of the two
+"""Search by meaning next to BM25 (``evo_agents.kg.rank.semantic``): the vectors a build puts into its rows, the fusion of the two
 rankings, and every way it falls back to the search by words. The model is a stand-in that reads words through a
 table of synonyms, so a query can match a text by meaning and by no word."""
 
@@ -14,7 +14,8 @@ np = pytest.importorskip("numpy", reason="the semantic vectors need the semantic
 
 from evo_agents.cli import main  # noqa: E402
 from evo_agents.hub.kg.store import semantic as kg_semantic  # noqa: E402
-from evo_agents.kg import graph_rows, semantic  # noqa: E402
+from evo_agents.kg.graph import rows as graph_rows  # noqa: E402
+from evo_agents.kg.rank import semantic  # noqa: E402
 from tests.kg import built  # noqa: E402
 from tests.kg.built import rows_of, sync_build, view_of  # noqa: E402
 from tests.kg.hub_graph import hub_session  # noqa: E402
@@ -251,7 +252,7 @@ def test_kg_semantic_sets_the_mode_on_the_hub_whose_next_build_embeds(tmp_path, 
 
 
 def test_openrouter_backend_is_opt_in_unit_length_and_keeps_a_ledger(tmp_path, monkeypatch):
-    from evo_agents.kg import semantic
+    from evo_agents.kg.rank import semantic
 
     ledger = tmp_path / "spend.jsonl"
     monkeypatch.setenv("EVO_KG_EMBED_LEDGER", str(ledger))

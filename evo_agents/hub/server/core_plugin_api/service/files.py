@@ -1,5 +1,5 @@
 """The files of a core plugin (API 1.9): images it keeps for a project in its own folder of the hub's blob store,
-``plugin-files/<plugin>/<project>/<name>`` (``evo_agents.hub.blobs.plugin_file_key``), never in a database.
+``plugin-files/<plugin>/<project>/<name>`` (``evo_agents.hub.blobs.core.plugin_file_key``), never in a database.
 
 Each function takes where the hub is (the ``Request`` of the plugin's route, or the ``Context`` the hub gave its job,
 event or tool), the plugin's handle, which alone names the folder, and the project, which must enable the plugin now
@@ -25,14 +25,14 @@ from pathlib import Path
 from fastapi import Request
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from evo_agents.hub.blobs import (
+from evo_agents.hub.blobs.core import (
     PLUGIN_FILE_PART,
     BlobStore,
     BlobStoreUnavailable,
     plugin_file_key,
     plugin_folder,
 )
-from evo_agents.hub.plugin_calls import enabled_in
+from evo_agents.hub.plugin.calls import enabled_in
 from evo_agents.hub.server.blob_store.service.store import blob_store
 from evo_agents.hub.server.core_plugin_api.models.files import (
     FILE_TYPES,

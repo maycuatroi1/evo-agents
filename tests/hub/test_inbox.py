@@ -11,7 +11,7 @@ import pytest
 from evo_agents.hub import inbox
 from evo_agents.hub.cli import inbox as inbox_command
 from evo_agents.hub.client import HubError
-from evo_agents.hub.runs import QUIET_MINUTES
+from evo_agents.hub.runs.core import QUIET_MINUTES
 
 NOW = datetime(2026, 10, 28, 10, 0, tzinfo=UTC)
 

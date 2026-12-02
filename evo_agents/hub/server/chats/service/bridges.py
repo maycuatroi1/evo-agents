@@ -25,7 +25,7 @@ from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from evo_agents.hub import chats, telegram
-from evo_agents.hub.plugin_calls import core_registry, effective_grant, enabled_in
+from evo_agents.hub.plugin.calls import core_registry, effective_grant, enabled_in
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.chats.models.access import ChatAccess

@@ -9,8 +9,8 @@ from __future__ import annotations
 
 import pytest
 
-from evo_agents.hub import autonomy_levels
-from evo_agents.hub.autonomy_levels import CREDENTIAL_SHARE
+from evo_agents.hub.autonomy import levels as autonomy_levels
+from evo_agents.hub.autonomy.levels import CREDENTIAL_SHARE
 
 
 def test_autonomy_level_share_source_6_is_the_lowest_level_of_the_shares_and_empty_without_one():

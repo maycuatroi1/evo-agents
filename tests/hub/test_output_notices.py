@@ -22,7 +22,7 @@ if not pg.DSN:
 from fastapi.testclient import TestClient
 from sqlalchemy import extract, func, select, update
 
-from evo_agents.hub import runs
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server import core_plugin_api as hub_api
 from evo_agents.hub.server.app import create_app
 from evo_agents.hub.server.notifications import models as notice_models

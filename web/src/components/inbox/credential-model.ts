@@ -1,7 +1,7 @@
 import type { Decision } from "./queries";
 
 /**
- * The pure parts of a credential request (`evo_agents.hub.credential_requests`, docs/credentials.md "A run that asks
+ * The pure parts of a credential request (`evo_agents.hub.credentials.requests`, docs/credentials.md "A run that asks
  * for a credential"): a decision of category credential that asks the run's owner for a variable's value, their hub
  * account, or both. The hub gives it its own options, whose keys these are.
  */
@@ -17,7 +17,7 @@ export const BOTH = "both";
 /** Nothing: the agent goes on without it. */
 export const REFUSE = "refuse";
 
-/** `evo_agents.hub.credentials.MAX_SECRET_BYTES`: one secret's value, as UTF-8. */
+/** `evo_agents.hub.credentials.core.MAX_SECRET_BYTES`: one secret's value, as UTF-8. */
 export const MAX_SECRET_BYTES = 16 * 1024;
 
 /** What the decision asks for, or null for a decision that is no credential request. */

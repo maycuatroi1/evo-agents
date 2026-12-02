@@ -1,5 +1,5 @@
 """A delivery to a plugin tried again when the plugin asks (``retry_after``), the pass that runs it scheduled for then,
-and what a commit stores for a channel queued at once (``evo_agents.hub.plugin_events``, ``evo_agents.hub.jobs``)."""
+and what a commit stores for a channel queued at once (``evo_agents.hub.plugin.events``, ``evo_agents.hub.jobs``)."""
 
 from __future__ import annotations
 
@@ -14,8 +14,10 @@ pytest.importorskip("sqlalchemy", reason="the hub tables need the hub-server ext
 
 from sqlalchemy import Text, cast, column, func, select, table
 
-from evo_agents.hub import jobs, plugin_calls, plugin_events
-from evo_agents.hub.plugin_calls import PluginCallError, PluginHostUnavailable, retry_after_of
+from evo_agents.hub import jobs
+from evo_agents.hub.plugin import calls as plugin_calls
+from evo_agents.hub.plugin import events as plugin_events
+from evo_agents.hub.plugin.calls import PluginCallError, PluginHostUnavailable, retry_after_of
 from evo_agents.hub.tables import core as tables
 from evo_agents.plugins.protocol import INTERNAL_ERROR
 from tests.hub import live

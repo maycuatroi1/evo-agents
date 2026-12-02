@@ -37,7 +37,8 @@ from datetime import timedelta
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import merge_gate, post_merge
+from evo_agents.hub import post_merge
+from evo_agents.hub.merge import gate as merge_gate
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.autonomy.service import gates as autonomy_gates
 from evo_agents.hub.server.forge.models.gitlab import GitLabRefused, MergeRequest, RevertRefused

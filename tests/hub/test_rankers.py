@@ -20,7 +20,8 @@ if not pg.DSN:
 
 from sqlalchemy import insert, select, update
 
-from evo_agents.hub import mcp_tools, plugin_calls
+from evo_agents.hub.mcp import tools as mcp_tools
+from evo_agents.hub.plugin import calls as plugin_calls
 from evo_agents.hub.server import rankers
 from evo_agents.hub.tables import core as tables
 from evo_agents.plugins import core

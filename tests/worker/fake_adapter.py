@@ -80,7 +80,7 @@ from pathlib import Path
 
 from evo_agents.worker import packs
 from evo_agents.worker.adapter import Adapter, AgentEvent, AgentFinished, Detection, Outcome
-from evo_agents.worker.interactive import Tui
+from evo_agents.worker.interactive.core import Tui
 
 FAKE_TUI = Path(__file__).with_name("fake_tui.py")
 

@@ -20,20 +20,18 @@ import pytest
 
 np = pytest.importorskip("numpy")
 
-from evo_agents.kg import (  # noqa: E402
-    ppr,
-    snapshot_carry,
-    snapshot_csr,
-    snapshot_delta,
-    snapshot_fts,
-    snapshot_masks,
-    snapshot_text_update,
-    snapshot_walk,
-)
-from evo_agents.kg.snapshot import Snapshot, StoreRows  # noqa: E402
-from evo_agents.kg.snapshot_delta import Delta  # noqa: E402
-from evo_agents.kg.snapshot_fts import Table, trigrams, wand_top_k, words  # noqa: E402
-from evo_agents.kg.snapshot_search import SnapshotSearch  # noqa: E402
+from evo_agents.kg.rank import ppr  # noqa: E402
+from evo_agents.kg.snapshot import csr as snapshot_csr  # noqa: E402
+from evo_agents.kg.snapshot import fts as snapshot_fts  # noqa: E402
+from evo_agents.kg.snapshot import masks as snapshot_masks  # noqa: E402
+from evo_agents.kg.snapshot import walk as snapshot_walk  # noqa: E402
+from evo_agents.kg.snapshot.core import Snapshot, StoreRows  # noqa: E402
+from evo_agents.kg.snapshot.delta import carry as snapshot_carry  # noqa: E402
+from evo_agents.kg.snapshot.delta import core as snapshot_delta  # noqa: E402
+from evo_agents.kg.snapshot.delta import text as snapshot_text_update  # noqa: E402
+from evo_agents.kg.snapshot.delta.core import Delta  # noqa: E402
+from evo_agents.kg.snapshot.fts import Table, trigrams, wand_top_k, words  # noqa: E402
+from evo_agents.kg.snapshot.search import SnapshotSearch  # noqa: E402
 
 WORDS = (
     "northwind",

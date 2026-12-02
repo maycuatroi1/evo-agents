@@ -1,7 +1,7 @@
 """The tables of a project's cron jobs (0243, plan hub-cron-jobs), which ``evo_agents.hub.tables.core`` adds to its metadata
 and exposes as its own attributes (``tables.cron_jobs``, ``tables.cron_fires``, ``tables.cron_offers``): queries name
 them there.
-``evo_agents.hub.cron_store`` reads and writes them; ``docs/hub.md``, section Cron jobs, describes the model.
+``evo_agents.hub.server.cron.repository.store`` reads and writes them; ``docs/hub.md``, section Cron jobs, describes the model.
 
 - cron_jobs: each cron job of a project: its name (unique in the project), five cron fields and IANA time zone, the
   kind of work it starts (``agent``: an agent profile, the chat its threads go in, NULL for the owner's direct chat

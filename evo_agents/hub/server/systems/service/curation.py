@@ -44,12 +44,13 @@ from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import func
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import evolve, profiles, review, system_context, system_spec
+from evo_agents.hub import profiles
+from evo_agents.hub.curator import evolve, review
 from evo_agents.hub.jobs import JobQueue
 from evo_agents.hub.kg.build.queue import queue_if_configured
 from evo_agents.hub.kg.sources.decisions import MAX_REASON_CHARS, MAX_REF_CHARS
 from evo_agents.hub.kg.store import named_graphs as kg_named_graphs
-from evo_agents.hub.runs import clip
+from evo_agents.hub.runs.core import clip
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.agents.models.profiles import AgentAxis
 from evo_agents.hub.server.agents.service.profiles import new_version
@@ -61,6 +62,8 @@ from evo_agents.hub.server.security import Principal
 from evo_agents.hub.server.systems.repository import curation as rows
 from evo_agents.hub.server.systems.repository import store as system_store
 from evo_agents.hub.server.systems.service import traces as system_traces
+from evo_agents.hub.system import context as system_context
+from evo_agents.hub.system import spec as system_spec
 from evo_agents.schema.ontology import known_relations
 
 LENS = "agent_system"

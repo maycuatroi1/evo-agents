@@ -3,9 +3,9 @@
 runner they call runs and the package.json scripts they run
 (``verify_runners``), the programs they call from PATH (``programs``), and whether a line can be a shell command at all
 (``shell_problem``). Pure functions, standard library only, so the hub, the worker daemon and the tests share them;
-``evo_agents.hub.judge`` reads a diff with the first two, the worker's preflight (``evo_agents.worker.preflight``) looks
+``evo_agents.hub.curator.judge`` reads a diff with the first two, the worker's preflight (``evo_agents.worker.preflight``) looks
 for the programs on a run's PATH, and the hub refuses a plan whose new verify ``shell_problem`` finds fault with
-(``evo_agents.hub.plans.unrunnable_verify``). The judge module names them too, as it did before they moved here.
+(``evo_agents.hub.plans.core.unrunnable_verify``). The judge module names them too, as it did before they moved here.
 """
 
 from __future__ import annotations

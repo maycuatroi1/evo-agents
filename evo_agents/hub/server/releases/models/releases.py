@@ -8,7 +8,9 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
 
-from evo_agents.hub import release_ci, release_runs, releases
+from evo_agents.hub.releases import ci as release_ci
+from evo_agents.hub.releases import core as releases
+from evo_agents.hub.releases import runs as release_runs
 from evo_agents.hub.server.base.models import StrictModel
 
 SET = "release.set"  # an admin set the schedule: "<project> repo=<repo> at=<HH:MM> <time zone>"

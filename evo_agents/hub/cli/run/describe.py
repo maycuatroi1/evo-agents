@@ -12,7 +12,7 @@ from evo_agents.hub.cli.run.events import RAW_CHARS, clip, clock
 from evo_agents.hub.cli.run.options import kind_text
 from evo_agents.hub.cli.run.spend import spend_lines
 from evo_agents.hub.client import origin
-from evo_agents.hub.runs import STEADY_GAP_SECONDS, STEADY_SECONDS, TERMINAL_STATES
+from evo_agents.hub.runs.core import STEADY_GAP_SECONDS, STEADY_SECONDS, TERMINAL_STATES
 
 
 def step_text(run: dict) -> str:

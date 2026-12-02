@@ -13,7 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from urllib.parse import urlsplit
 
-from evo_agents.hub.credentials import normalize_origin
+from evo_agents.hub.credentials.core import normalize_origin
 
 API_PATH = "/api/v4"
 

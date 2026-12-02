@@ -1,4 +1,4 @@
-"""The job hub.analyze_facets (``evo_agents.hub.facet_job``), the night's figures it feeds
+"""The job hub.analyze_facets (``evo_agents.hub.sessions.facets.job``), the night's figures it feeds
 (``evo_agents.hub.server.collect``, ``evo_agents.hub.server.facet_figures``) and schema 0054.
 
 Step 3 of plan history-driven-curator, criterion a3 (its deterministic part): each new transcript and each run that
@@ -23,12 +23,13 @@ if not pg.DSN:
 from psycopg import errors
 from sqlalchemy import delete, func, select, update
 
-from evo_agents.hub import facets, jobs
-from evo_agents.hub import review as review_model
-from evo_agents.hub.blobs import BlobStoreUnavailable
-from evo_agents.hub.facet_job import analyze_facets, fingerprint
+from evo_agents.hub import jobs
+from evo_agents.hub.blobs.core import BlobStoreUnavailable
+from evo_agents.hub.curator import review as review_model
 from evo_agents.hub.server.collect import compute_figures
 from evo_agents.hub.server.curator.service.shift import owner_access
+from evo_agents.hub.sessions.facets import core as facets
+from evo_agents.hub.sessions.facets.job import analyze_facets, fingerprint
 from evo_agents.hub.tables import core as tables
 from evo_agents.hub.worker import queue
 from tests.hub.live import sql
@@ -389,7 +390,7 @@ def test_session_evidence_resolves_in_the_facet_and_a_local_run_of_the_owner_is_
 
 
 def test_skills_evidence_resolves_in_the_digest_even_when_the_session_has_a_facet(review, tmp_path):
-    from evo_agents.hub.digest import build
+    from evo_agents.hub.sessions.digest import build
     from tests.hub.test_digest import skill_session, write_transcript
     from tests.hub.test_review_runs import SKILLED, push_digest
 

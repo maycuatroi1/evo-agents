@@ -13,7 +13,7 @@ from evo_agents.hub.accounts import RENEW_WITHIN_DAYS
 from evo_agents.hub.cli.base import when
 from evo_agents.hub.cli.provider_account import provider_text
 from evo_agents.hub.cli.secret.bindings import where_cell
-from evo_agents.hub.curator import money
+from evo_agents.hub.curator.core import money
 
 # The keys of an account in `hub account list --json` and `set|pause|resume --json` (`evo-agents hub contract print`).
 ACCOUNT_KEYS = (

@@ -21,7 +21,8 @@ from datetime import datetime
 from sqlalchemy import exists, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import curator, triage_rules
+from evo_agents.hub import triage_rules
+from evo_agents.hub.curator import core as curator
 from evo_agents.hub.tables import core as tables
 
 log = logging.getLogger(__name__)

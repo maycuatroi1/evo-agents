@@ -37,11 +37,11 @@ from dataclasses import dataclass
 from typing import TextIO
 
 from evo_agents.clikit import Arg, Group, Result, Stderr, Text, returns_object
-from evo_agents.hub.runs import PRIORITIES
-from evo_agents.worker import run_kinds
+from evo_agents.hub.runs.core import PRIORITIES
 from evo_agents.worker.cli.base import EXIT_FAILED, AgentCommand, AgentRunContext, failure, text_of
 from evo_agents.worker.home import WorkerStateError
-from evo_agents.worker.run_decisions import note_decision
+from evo_agents.worker.runner import traits as run_kinds
+from evo_agents.worker.runner.decisions import note_decision
 
 ROUTE = "agent/asks"
 ANSWER_ROUTE = "agent/answer"

@@ -9,9 +9,9 @@ from typing import Annotated, Literal
 
 from pydantic import UUID4, AwareDatetime, BaseModel, Field, model_validator
 
-from evo_agents.hub import digest
-from evo_agents.hub import transcripts as local
-from evo_agents.hub.blobs import KIND_LIMITS
+from evo_agents.hub.blobs.core import KIND_LIMITS
+from evo_agents.hub.sessions import digest
+from evo_agents.hub.sessions import transcripts as local
 
 MAX_PARTS = 100  # parts in one request
 MAX_LOOKUP = 1000  # session ids one held request names
@@ -36,7 +36,7 @@ Runtime = Literal[local.RUNTIMES]
 
 
 class PartIn(BaseModel):
-    """One part of a transcript, as ``evo_agents.hub.transcripts.Part.wire`` sends it."""
+    """One part of a transcript, as ``evo_agents.hub.sessions.transcripts.Part.wire`` sends it."""
 
     session_id: SessionField
     file: FileKey
@@ -114,7 +114,7 @@ class TranscriptSummary(BaseModel):
     parts: int
     size: int = Field(description="bytes of its parts in the blob store, gzipped")
     raw_size: int = Field(description="bytes of its redacted lines")
-    sha256: str | None = Field(description="the chain of its parts' hashes (evo_agents.hub.transcripts.chain)")
+    sha256: str | None = Field(description="the chain of its parts' hashes (evo_agents.hub.sessions.transcripts.chain)")
     started_at: datetime | None
     ended_at: datetime | None
     created_at: datetime = Field(description="its first part")

@@ -20,9 +20,9 @@ from fastapi import HTTPException
 from sqlalchemy import exc as sa_exc
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub.memory import AGENT_SINK
-from evo_agents.hub.memory_files import SHARED_TYPES
-from evo_agents.hub.memory_places import HARNESS
+from evo_agents.hub.memory.core import AGENT_SINK
+from evo_agents.hub.memory.files import SHARED_TYPES
+from evo_agents.hub.memory.places import HARNESS
 from evo_agents.hub.server.base.auditor import Auditor
 from evo_agents.hub.server.base.errors import Conflict, Forbidden, NotFound, Unprocessable
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork

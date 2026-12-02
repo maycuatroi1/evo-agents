@@ -23,7 +23,7 @@ from types import SimpleNamespace
 import pytest
 from sqlalchemy import insert, select, update
 
-from evo_agents.hub import plugin_calls
+from evo_agents.hub.plugin import calls as plugin_calls
 from evo_agents.hub.server.credentials.models.sealing import KEY_BYTES
 from evo_agents.hub.server.notifications.service import deliveries as notice_deliveries
 from evo_agents.hub.tables import core as tables

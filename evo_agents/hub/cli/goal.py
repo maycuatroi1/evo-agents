@@ -34,6 +34,7 @@ from evo_agents.clikit import Arg, Group, Result, Table, Text, UsageError, Views
 from evo_agents.hub import goals
 from evo_agents.hub.cli.base import PROJECT, HubCommand, HubContext, ProjectResource, when
 from evo_agents.hub.client import HubError
+from evo_agents.infra.text import one_line
 
 SHOWN_STATEMENT_CHARS = 60  # of a goal's statement in a row of list
 # The keys of the hub's answers these commands print with --json (the contract, `evo-agents hub contract print`).
@@ -139,11 +140,6 @@ class Goals(ProjectResource):
         return self.call("POST", ref, "close", body=body)
 
 
-def clip(text: str, most: int) -> str:
-    text = " ".join(text.split())
-    return text if len(text) <= most else text[: most - 3] + "..."
-
-
 def status_text(goal: dict) -> str:
     return goal["status"] + (f" ({goal['close_reason']})" if goal.get("close_reason") else "")
 
@@ -173,7 +169,7 @@ class GoalList(HubCommand):
             goal["owner"],
             goal["deadline"] or "-",
             goals.metric_text(goal["metric"]),
-            clip(goal["statement"], SHOWN_STATEMENT_CHARS),
+            one_line(goal["statement"], SHOWN_STATEMENT_CHARS),
         )
 
 

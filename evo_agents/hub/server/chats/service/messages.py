@@ -26,7 +26,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub import chat_runs as rules
 from evo_agents.hub import chats
-from evo_agents.hub.credentials import dispatch_credential
+from evo_agents.hub.credentials.core import dispatch_credential
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.attachments.service import messages as attachment_store
 from evo_agents.hub.server.chats.models.access import ChatAccess

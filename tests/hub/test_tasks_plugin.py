@@ -25,7 +25,8 @@ import psycopg
 from fastapi.testclient import TestClient
 from sqlalchemy import select, update
 
-from evo_agents.hub import plugin_calls, plugin_events
+from evo_agents.hub.plugin import calls as plugin_calls
+from evo_agents.hub.plugin import events as plugin_events
 from evo_agents.hub.server.app import create_app
 from evo_agents.hub.server.tasks.service.steps import steps_done
 from evo_agents.hub.tables import core as tables

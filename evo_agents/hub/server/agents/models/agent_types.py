@@ -9,10 +9,11 @@ from typing import Annotated, Any
 from fastapi import Path
 from pydantic import BaseModel, Field
 
-from evo_agents.hub import profiles, task_runs
+from evo_agents.hub import profiles
 from evo_agents.hub.server.base.models import StrictModel
 from evo_agents.hub.server.chats.models.members import LOGIN_PATTERN
 from evo_agents.hub.server.errors import ErrorBody
+from evo_agents.hub.tasks import runs as task_runs
 from evo_agents.plugins.manifest import PLUGIN_ID
 from evo_agents.plugins.names import CONTRIBUTION
 

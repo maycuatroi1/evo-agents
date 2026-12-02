@@ -8,7 +8,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from evo_agents.hub import ledger
+from evo_agents.hub.curator import ledger
 
 SHA = re.compile(r"^[0-9a-f]{40}([0-9a-f]{24})?$")
 

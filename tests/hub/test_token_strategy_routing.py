@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import pytest
 
-from evo_agents.hub import autonomy
+from evo_agents.hub.autonomy import core as autonomy
 from tests.hub import pg
 
 if not pg.DSN:

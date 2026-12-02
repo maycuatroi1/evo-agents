@@ -31,7 +31,7 @@ from evo_agents.hub import chat_runs, chats
 from evo_agents.hub.client import HubError, exit_status
 from evo_agents.worker.extra import EXTRA_HINT
 from evo_agents.worker.home import WorkerConfig, WorkerHome, WorkerStateError
-from evo_agents.worker.run_kinds import kind_refusal, kinds_of
+from evo_agents.worker.runner.traits import kind_refusal, kinds_of
 
 EXIT_FAILED = 1
 EXIT_USAGE = 2

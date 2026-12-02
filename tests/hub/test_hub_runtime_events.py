@@ -14,7 +14,7 @@ from tests.hub import pg
 if not pg.DSN:
     pytest.skip(pg.SKIP_REASON, allow_module_level=True)
 
-from evo_agents.hub import runs
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.hub_runtime import events as hub_run_events
 from tests.hub.test_chat_runs import created, sent
 from tests.hub.test_hub_runtime import chat_runs_of, tool_call, turn

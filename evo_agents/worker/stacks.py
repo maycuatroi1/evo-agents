@@ -1,5 +1,5 @@
 """The container stacks runs leave on a worker's container engine, and the engine's caches: what the daemon's cleanup
-(``daemon_cleanup``) stops and removes so the drive of its worktrees keeps its reserve.
+(``daemon.cleanup``) stops and removes so the drive of its worktrees keeps its reserve.
 
 An agent that brings up a stack with Docker Compose in its worktree leaves containers the engine labels with the
 directory it ran from (``com.docker.compose.project.working_dir``), and images Compose built labelled with the project

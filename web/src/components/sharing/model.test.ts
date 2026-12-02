@@ -48,7 +48,7 @@ function share(patch: Partial<CredentialShare> = {}): CredentialShare {
 describe("TERMS_WARNING", () => {
   it("is the hub's text word for word", () => {
     const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../..");
-    const source = readFileSync(path.join(root, "evo_agents/hub/credential_shares.py"), "utf8");
+    const source = readFileSync(path.join(root, "evo_agents/hub/credentials/shares.py"), "utf8");
     const block = /^TERMS_WARNING = \(\n((?:\s+".*"\n)+)\)/m.exec(source);
     expect(block).not.toBeNull();
     const text = [...(block?.[1] ?? "").matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((match) => match[1]).join("");

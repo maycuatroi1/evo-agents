@@ -18,7 +18,7 @@ from __future__ import annotations
 
 from fastapi import Depends, Request
 
-from evo_agents.hub.autonomy_levels import ACTING, ASK, refusal
+from evo_agents.hub.autonomy.levels import ACTING, ASK, refusal
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.autonomy.service import ledger as autonomy_ledger
 from evo_agents.hub.server.autonomy.service import runs as run_autonomy

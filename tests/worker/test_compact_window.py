@@ -56,7 +56,7 @@ def run(tmp_path: Path, runtime: str, env: dict[str, str]) -> SimpleNamespace:
     [({}, "200000"), ({AUTO_COMPACT_SETTING: "300000"}, "300000"), ({AUTO_COMPACT: "900000"}, "900000")],
 )
 def test_the_agent_of_a_claude_code_run_gets_the_window_headless_and_in_its_terminal_ui(tmp_path, daemon_env, window):
-    from evo_agents.worker.interactive import ClaudeCodeTui
+    from evo_agents.worker.interactive.core import ClaudeCodeTui
 
     env = Agent(run(tmp_path, "claude-code", daemon_env)).env()
     assert env[AUTO_COMPACT] == window and env["EVO_RUN_ID"] == "7"

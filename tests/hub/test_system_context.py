@@ -1,4 +1,4 @@
-"""What an agent of an agent system knows of it (``evo_agents.hub.system_context``): the System section of its prompt,
+"""What an agent of an agent system knows of it (``evo_agents.hub.system.context``): the System section of its prompt,
 the brief of an ask, the refusal off its interacts edges, the budget of a trace, the metrics of a trace, and the prompt
 budget that holds them all (criterion a4 of plan multi-agent-systems)."""
 
@@ -8,8 +8,10 @@ import pytest
 
 pytest.importorskip("sqlalchemy", reason="the hub tables need the hub-server extra, evo-ak[hub-server]")
 
-from evo_agents.hub import chat_runs, system_context, system_spec
+from evo_agents.hub import chat_runs
 from evo_agents.hub.chat_runs import MAX_PROMPT_BYTES
+from evo_agents.hub.system import context as system_context
+from evo_agents.hub.system import spec as system_spec
 from evo_agents.hub.tables.areas import traces as tables_traces
 
 SPEC = {

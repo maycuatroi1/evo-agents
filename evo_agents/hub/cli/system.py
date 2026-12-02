@@ -1,5 +1,5 @@
 """``evo-agents hub system list|show|put|export|validate|delete|metrics|default|ops``: the agent systems of a project
-(``docs/hub.md``, Agent systems; ``evo_agents.hub.system_spec``), over /v1/projects/{p}/systems.
+(``docs/hub.md``, Agent systems; ``evo_agents.hub.system.spec``), over /v1/projects/{p}/systems.
 
 A system is a YAML file of spec ``evo-agent-system/1``: its entry, agents, named graphs, curator and orchestrator on a
 canvas, and the typed edges between them. ``export`` writes a system as such a file, with the revision it is at in a
@@ -42,9 +42,9 @@ from evo_agents.clikit import (
     returns_array,
     returns_object,
 )
-from evo_agents.hub import system_spec
 from evo_agents.hub.cli.base import PROJECT, HubCommand, HubContext, ProjectResource, call_object, when
 from evo_agents.hub.client import EXIT_FAILED, HubError
+from evo_agents.hub.system import spec as system_spec
 
 # The keys of the hub's answers in --json (the contract, `evo-agents hub contract print`).
 SUMMARY_KEYS = ("slug", "name", "revision", "entry_agent", "nodes", "edges", "updated_by", "updated_at", "default")

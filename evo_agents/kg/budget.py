@@ -1,6 +1,6 @@
 """Budgets in tokens, estimated as UTF-8 bytes divided by BYTES_PER_TOKEN (``Budget``): the text of kg_context, the
-hub's handoff of a plan step (``evo_agents.hub.handoff``), its facets (``evo_agents.hub.facets``) and the answers the
-evaluation compares (``evo_agents.kg.evaluate``). kg_context's whole text, nodes and edges, stays within
+hub's handoff of a plan step (``evo_agents.hub.handoff``), its facets (``evo_agents.hub.sessions.facets.core``) and the answers the
+evaluation compares (``evo_agents.kg.eval.core``). kg_context's whole text, nodes and edges, stays within
 ``budget_tokens``; ``Room`` counts the bytes of the lines it takes and what it reached that did not fit.
 """
 

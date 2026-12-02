@@ -9,8 +9,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from evo_agents.hub import runs
-from evo_agents.hub.digest import TOOL_NAME
+from evo_agents.hub.runs import core as runs
+from evo_agents.hub.sessions.digest import TOOL_NAME
 
 TOOL_EVENTS = ("tool_call", "tool_call_update")
 ENDED = ("completed", "failed")  # the statuses that end a call

@@ -20,7 +20,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Protocol
 
-from evo_agents.hub import evolve, probes, replay
+from evo_agents.hub.curator import evolve, probes, replay
 from evo_agents.worker import gitops
 from evo_agents.worker.runner import replay_files
 

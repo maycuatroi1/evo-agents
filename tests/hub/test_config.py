@@ -20,7 +20,7 @@ if not pg.DSN:
     pytest.skip(pg.SKIP_REASON, allow_module_level=True)
 
 from evo_agents.hub import log as hub_log
-from evo_agents.hub.config import ConfigError, HubConfig, load_config, load_dsn, load_log_level
+from evo_agents.hub.config.core import ConfigError, HubConfig, load_config, load_dsn, load_log_level
 from evo_agents.hub.log import JsonFormatter, dsn_password, redact_dsn, register_secret, scrub, unregister_secret
 
 SERVER_MODULES = (

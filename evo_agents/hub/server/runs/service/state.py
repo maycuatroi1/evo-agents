@@ -71,13 +71,17 @@ from sqlalchemy import Integer, case, cast, extract, func, insert, null, or_, se
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import bus, jobs, ops_events, plugin_events, review, runs, wake
-from evo_agents.hub.plans import PlanProblem, step_index
-from evo_agents.hub.runs import MAX_EVIDENCE_BYTES
+from evo_agents.hub import bus, jobs, wake
+from evo_agents.hub.curator import review
+from evo_agents.hub.plans.core import PlanProblem, step_index
+from evo_agents.hub.plugin import events as plugin_events
+from evo_agents.hub.runs import core as runs
+from evo_agents.hub.runs.core import MAX_EVIDENCE_BYTES
 from evo_agents.hub.server import reaped_usage
 from evo_agents.hub.server.browser.service import holds as browser_holds
+from evo_agents.hub.server.ops.repository import events as ops_events
 from evo_agents.hub.server.plans import models as plan_models
-from evo_agents.hub.server.plans import service as plan_service
+from evo_agents.hub.server.plans.service import core as plan_service
 from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.security import MACHINE, Principal, holds
 from evo_agents.hub.tables import core as tables

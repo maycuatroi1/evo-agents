@@ -35,8 +35,9 @@ from datetime import timedelta
 from fastapi import Request
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import outputs, runs
-from evo_agents.hub.config import DEFAULT_WEB_TIME_ZONE
+from evo_agents.hub import outputs
+from evo_agents.hub.config.core import DEFAULT_WEB_TIME_ZONE
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.base.errors import Unprocessable
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork

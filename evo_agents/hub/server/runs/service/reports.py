@@ -18,9 +18,12 @@ from datetime import timedelta
 from fastapi import HTTPException
 from sqlalchemy import and_, case, exists, func, null, or_, select, update
 
-from evo_agents.hub import guard, machine_samples, machines, ops_events, proofs, runs, spend_store
+from evo_agents.hub import machine_samples, machines, proofs, spend_store
+from evo_agents.hub.guard import core as guard
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server import token_strategy, update_now
 from evo_agents.hub.server.browser.service import install as browser_install
+from evo_agents.hub.server.ops.repository import events as ops_events
 from evo_agents.hub.server.runs.models import (
     NOT_HELD,
     HeartbeatAnswer,

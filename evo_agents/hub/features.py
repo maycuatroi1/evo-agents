@@ -10,7 +10,7 @@ project; a feature set for the whole hub only
 the layers as versioned settings and answers 404 to the routes and tools of a feature that is off; the web leaves it
 out of its menus and answers 404 to its pages.
 
-canvas, srs, tasks and docs run on the extension points of the plugins (``evo_agents.hub.plugin_calls.BUILTIN``): their
+canvas, srs, tasks and docs run on the extension points of the plugins (``evo_agents.hub.plugin.calls.BUILTIN``): their
 routes stay under /v1/x/<feature>/<project>/ and their tools on /mcp keep the names ``<feature>__<tool>``
 (``tool_prefixes``), so turning one off answers 404 to both, and the hub reaches its jobs, events and knowledge graph
 source in the projects it is on in only.
@@ -30,7 +30,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 
 from evo_agents.hub.api import V1
-from evo_agents.kg.serve import TOOLS as KG_TOOLS
+from evo_agents.kg.serve.core import TOOLS as KG_TOOLS
 
 INSTANCE = "instance"
 PROJECT = "project"

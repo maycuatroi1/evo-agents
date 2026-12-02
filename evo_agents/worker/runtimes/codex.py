@@ -77,7 +77,7 @@ from evo_agents.worker.runtimes.common import (
     INTERRUPT_TIMEOUT,
     SUBAGENT_NOTE,
     QueueAdapter,
-    cut,
+    error_line,
     first_request,
     larger,
     message_chunk,
@@ -403,14 +403,14 @@ class CodexAdapter(QueueAdapter):
 
     @classmethod
     def tui(cls, context: RunContext, session_id: str | None):
-        from evo_agents.worker.interactive import CodexTui
+        from evo_agents.worker.interactive.core import CodexTui
 
         return CodexTui(context, session_id)
 
     @classmethod
     def has_session(cls, env: Mapping[str, str], session_id: str) -> bool:
         """Whether Codex's rollout of the thread is in the codex home of ``env``, which ``thread/resume`` loads."""
-        from evo_agents.worker.interactive import codex_rollout
+        from evo_agents.worker.interactive.core import codex_rollout
 
         return codex_rollout(env, session_id) is not None
 
@@ -571,13 +571,13 @@ class CodexAdapter(QueueAdapter):
         if self.interrupted:
             return Outcome(False, "interrupted", usage, summary)
         if self._error:
-            return Outcome(False, cut(f"codex: {self._error}"), usage, summary, cause=self._cause(self._error))
+            return Outcome(False, error_line(f"codex: {self._error}"), usage, summary, cause=self._cause(self._error))
         if self._status == "completed":
             return Outcome(True, None, usage, summary)
         detail = f": {self._turn_error}" if self._turn_error else ""
         return Outcome(
             False,
-            cut(f"codex ended its turn {self._status or 'without a status'}{detail}"),
+            error_line(f"codex ended its turn {self._status or 'without a status'}{detail}"),
             usage,
             summary,
             cause=self._cause(self._turn_error),

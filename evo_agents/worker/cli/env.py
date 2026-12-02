@@ -1,5 +1,5 @@
 """``evo-agents worker env --run N``: the variables run N's leases add to its agent's environment, as export lines,
-for the script of an interactive pane to evaluate (``credential_commands``). It prints nothing of a run that holds no
+for the script of an interactive pane to evaluate (``credentials.commands``). It prints nothing of a run that holds no
 socket here, and needs the core package only."""
 
 from __future__ import annotations
@@ -17,7 +17,7 @@ class Env(WorkerCommand):
     arguments = (RUN,)
 
     def run(self, ctx: WorkerContext) -> Result:
-        from evo_agents.worker import credential_commands
+        from evo_agents.worker.credentials import commands as credential_commands
 
         return Result(None, status=credential_commands.print_env(ctx.args.run, ctx.out, sys.stderr))
 

@@ -33,7 +33,7 @@ import httpx
 import uvicorn
 from sqlalchemy import column, func, select, table, update
 
-from evo_agents.hub import runs
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server import listen
 from evo_agents.hub.server.app import create_app
 from evo_agents.hub.server.runs.routes import run_events

@@ -7,8 +7,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-from evo_agents.hub import runs
-from evo_agents.hub.plans import PLAN_ID
+from evo_agents.hub.plans.core import PLAN_ID
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.decisions.models import DecisionAsk
 from evo_agents.hub.server.runs.models.limits import LINE
 
