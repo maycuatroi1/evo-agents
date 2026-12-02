@@ -15,6 +15,10 @@ and fails the status as ``db`` does: workers that cannot reach it hold no run. `
 (``api``) and the heartbeat pool (``heartbeat``), its largest size, the connections it holds, those free and the
 requests waiting for one: a main pool with none free and requests waiting beside a heartbeat pool that serves is a
 heavy request holding the main one.
+``reaper_last_pass_at`` is when the newest pass of the reaper (the job hub.recover_runs, every minute) that succeeded
+ended (``repository.reaper_pass``): one older than REAPER_STALE, or none while the hub's worker has queued the job,
+fails the status as ``reaper``, since a hub whose reaper stopped ends no run past its timeout and no run whose lease
+ran out. A hub whose worker never queued it (a new database) reports null and stays healthy.
 ``/v1/health/live``
 only says the process serves requests: it is the container healthcheck, and a database or R2 outage must not
 get the container restarted.
@@ -24,6 +28,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from datetime import UTC, datetime, timedelta
 from typing import Literal, cast
 
 import psycopg
@@ -35,11 +40,13 @@ from sqlalchemy import exc as sa_exc
 from evo_agents import __version__
 from evo_agents.hub import bus
 from evo_agents.hub.db import schema_revision
+from evo_agents.hub.server.hub_admin.repository import reaper_pass
 
 log = logging.getLogger(__name__)
 
 HEALTH_TIMEOUT = 3.0  # seconds for the database to hand out a connection and answer
 NO_STORE = {"Cache-Control": "no-store"}
+REAPER_STALE = timedelta(minutes=5)  # a reaper whose newest pass is older than this has stopped: the status fails
 
 router = APIRouter(prefix="/v1", tags=["health"])
 
@@ -65,6 +72,11 @@ class Health(BaseModel):
         default_factory=dict,
         description="per pool (api, heartbeat): max, size (connections held), available, waiting (requests)",
     )
+    reaper_last_pass_at: datetime | None = Field(
+        default=None,
+        description="when the newest pass of the reaper (job hub.recover_runs) that succeeded ended; older than 5 "
+        "minutes fails the status as reaper",
+    )
 
 
 class Live(BaseModel):
@@ -89,6 +101,7 @@ async def health(request: Request, response: Response):
     state = request.app.state
     heartbeat_engine = getattr(state, "heartbeat_engine", None)
     beats = asyncio.ensure_future(_revision(heartbeat_engine, "heartbeat pool")) if heartbeat_engine else None
+    reaped = asyncio.ensure_future(_reaper(state.engine))
     schema, db = await _revision(state.engine, "database")
     heartbeat_db = db if beats is None else (await beats)[1]
     r2_status = "unconfigured" if r2 is None else await r2
@@ -99,8 +112,11 @@ async def health(request: Request, response: Response):
         log.warning("health check failed: model gateway unavailable", extra={"url": gateway.url})
     broker_status = "off" if broker is None else await broker  # an error is logged, and fails nothing
     cache_status = "off" if cached is None else await cached  # ...and so is the cache's
+    last_pass, reaper_stale = await reaped
     statuses = (("db", db), ("heartbeat_db", heartbeat_db), ("r2", r2_status), ("gateway", gateway_status))
     failed = [name for name, status in statuses if status in ("unavailable", "error")]
+    if reaper_stale and db == "ok":
+        failed.append("reaper")
     body = Health(
         status="unavailable" if failed else "ok",
         version=__version__,
@@ -113,9 +129,10 @@ async def health(request: Request, response: Response):
         cache=cache_status,
         failed=failed,
         pools=_pools(state),
+        reaper_last_pass_at=last_pass,
     )
     if failed:
-        return JSONResponse(body.model_dump(by_alias=True), status_code=503, headers=NO_STORE)
+        return JSONResponse(body.model_dump(mode="json", by_alias=True), status_code=503, headers=NO_STORE)
     response.headers.update(NO_STORE)
     return body
 
@@ -128,6 +145,23 @@ async def _revision(engine, what: str) -> tuple[str | None, Literal["ok", "unava
     except (psycopg.Error, sa_exc.DBAPIError, OSError, TimeoutError) as exc:  # PoolTimeout arrives as a DBAPIError
         log.warning(f"health check failed: {what} unavailable", extra={"error": type(exc).__name__})
         return None, "unavailable"
+
+
+async def _reaper(engine) -> tuple[datetime | None, bool]:
+    """(when the reaper's newest pass ended, whether it is stale): stale when that pass is older than REAPER_STALE,
+    or when there is none while the hub's worker has queued the job. A read that fails is logged and fails nothing,
+    as the database's own check says whether Postgres answers."""
+    try:
+        at, queued = await reaper_pass.last_pass(engine, HEALTH_TIMEOUT)
+    except (psycopg.Error, sa_exc.DBAPIError, OSError, TimeoutError) as exc:
+        log.warning("health check: the reaper's last pass was not read", extra={"error": type(exc).__name__})
+        return None, False
+    stale = at is None if queued else False
+    if at is not None:
+        stale = datetime.now(UTC) - at > REAPER_STALE
+    if stale:
+        log.warning("health check failed: the reaper has not passed lately", extra={"last_pass_at": str(at)})
+    return at, stale
 
 
 def _pools(state) -> dict[str, dict[str, int]]:
