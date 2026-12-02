@@ -27205,6 +27205,11 @@ export interface components {
                     [key: string]: number;
                 };
             };
+            /**
+             * Reaper Last Pass At
+             * @description when the newest pass of the reaper (job hub.recover_runs) that succeeded ended; older than 5 minutes fails the status as reaper
+             */
+            reaper_last_pass_at?: string | null;
         };
         /**
          * HealthReport

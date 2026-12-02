@@ -27,6 +27,7 @@ from evo_agents.hub import curator
 from evo_agents.worker import credentials, run_kinds, verify_jobs
 from evo_agents.worker.adapter import AgentEvent, Outcome
 from evo_agents.worker.credentials import RunCredentials
+from evo_agents.worker.runner import deadline
 from evo_agents.worker.runner.agent import Agent
 from evo_agents.worker.runner.common import RunFailed, RunGone, Stopped, log, now
 from evo_agents.worker.runner.inbox import Inbox
@@ -84,6 +85,7 @@ class Run:
         self.title = ""  # its kind names it
         self.state = "leased"
         self.ended = False
+        self.end_pending = False  # ended here on its own deadline: the report that ends it waits in the spool
         self.stop_reason: str | None = None
         self.stop_event = asyncio.Event()
         self.loop = asyncio.get_running_loop()
@@ -179,7 +181,13 @@ class Run:
         if self.stop_reason is None:
             self.stop_reason = reason
             log.info("run asked to stop", extra={"run_id": self.id, "reason": reason})
+            if reason in deadline.STOP_REASONS:  # the hub let go of it or cancelled it: its `worker step` verify too
+                self.spawn(self._stop_verify_jobs())
         self.stop_event.set()
+
+    async def _stop_verify_jobs(self) -> None:
+        with contextlib.suppress(OSError):
+            await asyncio.to_thread(verify_jobs.stop_all, self.daemon.home.run_dir(self.id) / verify_jobs.JOBS_DIR)
 
     def check(self) -> None:
         """Stopped when the run was asked to stop or ran out of time."""
@@ -283,6 +291,13 @@ class Run:
         sender = asyncio.create_task(self.sender.run())
         self.outputs.start()
         try:
+            await deadline.bounded(self, self._work)
+        finally:
+            await self._wind_down(sender)
+
+    async def _work(self) -> None:
+        """The run's steps, its last report and its uploads; bounded by its local deadline (``deadline.bounded``)."""
+        try:
             await self._go()
             if self.ended:
                 await self.reports.upload(await self.kind.diff())
@@ -297,8 +312,6 @@ class Run:
             with contextlib.suppress(RunGone):
                 error = f"the worker on {self.daemon.config.name} failed while running"
                 await self.reports.end("failed", error=error, failure_cause="worker_stopped")
-        finally:
-            await self._wind_down(sender)
 
     async def _go(self) -> None:
         try:
@@ -337,19 +350,23 @@ class Run:
             "the run's outputs were not closed",
             functools.partial(self.outputs.close, 0 if self.daemon.hard_stop.is_set() else CLOSE_GRACE),
         )
+        # A run ended on its local deadline tries the hub once: what it did not take goes with deliver_later.
+        tries = {"tries": 1} if self.end_pending else {}
         await self._part(
             "the run's leases were not given back",
-            functools.partial(self.credentials.release, stop=self.daemon.hard_stop),
+            functools.partial(self.credentials.release, stop=self.daemon.hard_stop, **tries),
         )
         self.sender.close()
-        if not self.daemon.hard_stop.is_set():
+        if not self.daemon.hard_stop.is_set() and not self.end_pending:
             with contextlib.suppress(asyncio.TimeoutError):
                 await asyncio.wait_for(asyncio.shield(sender), SENDER_GRACE)
         if not sender.done():
             sender.cancel()
             with contextlib.suppress(asyncio.CancelledError):
                 await sender
-        if self.sender.settled:
+        if self.end_pending:
+            deadline.deliver_later(self.daemon, self.spool)
+        elif self.sender.settled:
             with contextlib.suppress(OSError):
                 self.spool.remove()
         # A verify job of `worker step` that still runs goes with the run (verify_jobs).

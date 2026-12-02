@@ -528,6 +528,7 @@ def test_health_is_503_naming_r2_while_the_moto_server_is_stopped(hub):
         "cache": "off",
         "broker": "off",
         "failed": [],
+        "reaper_last_pass_at": None,  # no job hub.recover_runs in a test database
     }
     alpha = live.add_project(hub.db, "alpha")
     writer = member(hub.db, alpha, "writer-1", "writer")
@@ -551,6 +552,7 @@ def test_health_is_503_naming_r2_while_the_moto_server_is_stopped(hub):
         "cache": "off",
         "broker": "off",
         "failed": ["r2"],
+        "reaper_last_pass_at": None,  # no job hub.recover_runs in a test database
     }
     assert hub.client.get("/v1/health/live").status_code == 200
     failed = commit(hub, writer, "alpha", found["upload_id"])

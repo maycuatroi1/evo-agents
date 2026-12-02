@@ -1,6 +1,7 @@
 """What a daemon before this one left (``daemon``), dealt with before any claim.
 
-At the start, the events a previous daemon left in the spool are sent, and runs it left unfinished are marked ended,
+At the start, the events a previous daemon left in the spool are sent, then the report that ends a run it ended on
+its local deadline (``runner.deadline``), and runs it left unfinished are marked ended,
 their tmux sessions closed and their credential sockets removed. A previous daemon that died with an agent started
 (``runs/<run>/agent.json``, ``orphans``) left it running: the first heartbeat that gets an answer also names those
 runs, and before any claim the daemon stops the process group of each one's agent, SIGTERM then SIGKILL. The run's
@@ -21,6 +22,7 @@ from evo_agents.worker import interactive, orphans, verify_jobs
 from evo_agents.worker.browser import session as browser_session
 from evo_agents.worker.credentials import socket_path
 from evo_agents.worker.run import Sender
+from evo_agents.worker.runner import deadline
 from evo_agents.worker.spool import Spool, leftover_runs
 
 if TYPE_CHECKING:
@@ -123,13 +125,18 @@ class Leftovers:
                     tmux.kill_sync(str(record["tmux_session"]))
 
     async def send_events(self) -> None:
-        """Send the events a previous daemon left in the spool, of each run this daemon does not hold."""
+        """Send the events a previous daemon left in the spool, of each run this daemon does not hold, and then the
+        report that ended a run on its local deadline (``deadline.send_end``) when one waits there."""
         home = self.daemon.home
         for run_id in leftover_runs(home.spool_dir):
             if run_id in self.daemon.runs:
                 continue
             spool = Spool(home.spool_dir, run_id, self.daemon.budget)
-            if spool.pending:
+            if spool.load_end() is not None:
+                log.info("sending the end of a run a previous daemon left", extra={"run_id": run_id})
+                if not await deadline.send_end(self.daemon, spool):
+                    continue
+            elif spool.pending:
                 log.info("sending events a previous daemon left", extra={"run_id": run_id, "events": spool.pending})
                 sender = Sender(self.daemon, spool)
                 sender.close()

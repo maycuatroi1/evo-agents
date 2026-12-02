@@ -526,6 +526,36 @@ an attempt pinned to that worker waits for it. Attempts still count: a run is tr
 `steady_at`, when it becomes steady if its heartbeats keep coming (null while it sends none). The run page says so
 above its timeline, and `evo-agents hub run show` in its `waits for` line.
 
+### A run past its timeout
+
+A run's timeout counts agent time: the time the run spends `leased`, `running`, `interactive` or `verifying`, from
+its agent's first start. A wait for its owner's answer does not count. Three things stop a run that passes it, so no
+single failure keeps it going:
+
+- The worker checks the timeout between its own steps. When the run passes it, the worker stops the agent and reports
+  `failed` with `failure_cause` `timeout`, or `cancelled` when the owner asked to cancel.
+- The reaper (`run_reaper.end_timed_out`) ends every held run past its timeout at its next pass, once a minute. It
+  does this whatever the worker's heartbeats say: a heartbeat still extends the lease, but it does not keep a run
+  past its timeout alive. The run ends `failed` ("it ran past its timeout of N minutes"), or `cancelled` when a
+  cancel was asked. The next heartbeat answers `held: false, cancel: true`, and the worker stops the run's agent and
+  its verify commands, `worker step` verify jobs included. When ending one run raises an error, the reaper still ends
+  the others in the same pass, and tries that run again at the next pass.
+- The worker has a local deadline (`runner.deadline`): the run has ended on the worker by its timeout plus 10
+  minutes. This covers a worker that hangs after the agent's turn: a report resent to a hub that does not take it,
+  events that never drain, or a plan read again and again. About 7 minutes past the timeout, the worker stops all of
+  the run's work: the agent, the verify commands and verify jobs, the plan read and the result report. It ends the
+  run `failed` with cause `timeout` (or `cancelled`) without waiting for the hub. It writes the report that ends the
+  run to `spool/<run>.end`, next to the run's events, and tries to send it once. Each hub call on this path has its
+  own timeout, so the total wait is bounded. A report the hub does not take yet is sent after the run's events once
+  the hub answers, by this daemon or by the next one at its start. A run the hub already let go of ends with no
+  report.
+
+`/v1/health` reports `reaper_last_pass_at`: the time the newest `hub.recover_runs` job that succeeded ended. Its
+`status` is not `ok` (HTTP 503, with `reaper` in `failed`) when that pass is more than 5 minutes old, or when the
+hub's worker queued the reaper and no pass ever succeeded. A reaper that stopped, or fails on every pass, ends no run
+past its timeout and no lost run. A hub whose worker never queued the reaper (a new database) reports null and stays
+`ok`.
+
 ### Re-attach
 
 A host that stalls past the lease (every daemon of the machine silent at once, as a VPS short of CPU or memory does)

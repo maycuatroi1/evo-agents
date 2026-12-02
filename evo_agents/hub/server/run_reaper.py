@@ -131,26 +131,37 @@ async def release_runs(conn: AsyncConnection, worker_id: int, reason: str) -> in
 
 async def end_timed_out(engine: AsyncEngine, batch: int, ended: Counter) -> None:
     """Fail every held run whose agent time is past its timeout, or cancel it when its cancel was asked for, each in a
-    transaction of its own; count them in ``ended``."""
+    transaction of its own; count them in ``ended``. The heartbeats of its worker keep none of them: they extend its
+    lease, never its timeout, and the next heartbeat's answer stops its agent and its verify. A run whose move raises is
+    logged and left for the next pass, so one such run never keeps the others, or the rest of the pass, from ending."""
     r = tables.runs
     late_held = (r.c.state.in_(runs.HELD_STATES), r.c.kind != "local", past_timeout())
     async with engine.begin() as conn:
         late = (await conn.execute(select(r.c.id).where(*late_held).order_by(r.c.id).limit(batch))).scalars().all()
     for run_id in late:
-        async with engine.begin() as conn:
-            lock = (
-                select(r.c.state, r.c.timeout_s, r.c.cancel_requested_at.is_not(None).label("cancel"))
-                .where(r.c.id == run_id, *late_held)
-                .with_for_update(skip_locked=True)
-            )
-            row = (await conn.execute(lock)).one_or_none()
-            if row is None:  # it ended meanwhile, or another pass took it
-                continue
-            state, timeout_s, cancel = row.state, row.timeout_s, row.cancel
-            reason = f"it ran past its timeout of {timeout_s // 60} minutes"
-            new = "cancelled" if cancel else "failed"
-            await move_run(conn, run_id, state, new, "reaper", reason=reason, error=None if cancel else reason)
-            ended[new] += 1
+        try:
+            await _end_late(engine, run_id, late_held, ended)
+        except Exception:
+            log.exception("a run past its timeout was not ended", extra={"run_id": run_id})
+
+
+async def _end_late(engine: AsyncEngine, run_id: int, late_held: tuple, ended: Counter) -> None:
+    """End run ``run_id`` as ``end_timed_out`` says, when it is still held and past its timeout."""
+    r = tables.runs
+    async with engine.begin() as conn:
+        lock = (
+            select(r.c.state, r.c.timeout_s, r.c.cancel_requested_at.is_not(None).label("cancel"))
+            .where(r.c.id == run_id, *late_held)
+            .with_for_update(skip_locked=True)
+        )
+        row = (await conn.execute(lock)).one_or_none()
+        if row is None:  # it ended meanwhile, or another pass took it
+            return
+        state, timeout_s, cancel = row.state, row.timeout_s, row.cancel
+        reason = f"it ran past its timeout of {timeout_s // 60} minutes"
+        new = "cancelled" if cancel else "failed"
+        await move_run(conn, run_id, state, new, "reaper", reason=reason, error=None if cancel else reason)
+        ended[new] += 1
 
 
 async def park_waiting(engine: AsyncEngine, batch: int, wait: timedelta, ended: Counter) -> None:
