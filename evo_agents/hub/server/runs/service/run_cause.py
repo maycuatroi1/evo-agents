@@ -1,4 +1,4 @@
-"""Taking back the cause a core plugin gave a failed run (``evo_agents.hub.server.run_cause``): who may, the
+"""Taking back the cause a core plugin gave a failed run (``evo_agents.hub.server.runs.routes.run_cause``): who may, the
 classification still in force, and the restore with its run event and audit record, in one transaction."""
 
 from __future__ import annotations
@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
-from evo_agents.hub.server.projects import project_access
+from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.run_state import write_event
 from evo_agents.hub.server.runs.models.run_cause import CAUSE_KEY, CLASSIFIED, RESTORED, CauseRestored
 from evo_agents.hub.server.runs.repository import run_cause as repository

@@ -48,7 +48,6 @@ from datetime import timedelta
 from fastapi import APIRouter, Request
 
 from evo_agents.hub.server.errors import ErrorBody
-from evo_agents.hub.server.runs.models.today import MAX_ITEMS as MAX_ITEMS
 from evo_agents.hub.server.runs.models.today import Today, TodaySeen, TodaySeenIn
 from evo_agents.hub.server.runs.service import today as service
 from evo_agents.hub.server.runs.service.today import compute, summary  # noqa: F401 (digests.service.today, tests)

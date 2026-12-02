@@ -15,12 +15,12 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Request, Response
 
-from evo_agents.hub.server.auth import NO_STORE
 from evo_agents.hub.server.base.models import ProjectName
 from evo_agents.hub.server.browser.models.identities import REFUSALS, BrowserIdentity, IdentityId
 from evo_agents.hub.server.browser.service import identities as service
 from evo_agents.hub.server.browser.service.shapes import BrowserIdentityCreate
 from evo_agents.hub.server.errors import ErrorBody
+from evo_agents.hub.server.identity.models.auth import NO_STORE
 from evo_agents.hub.server.security import CurrentUser
 
 router = APIRouter(prefix="/v1/projects", tags=["browser"], responses={401: {"model": ErrorBody}})

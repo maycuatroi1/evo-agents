@@ -27,7 +27,6 @@ from pydantic import BaseModel, Field, SecretStr
 from evo_agents.hub import claude_oauth
 from evo_agents.hub.credentials import MAX_SECRETS_PER_OWNER, SECRET_NAME
 from evo_agents.hub.server.accounts.models.oauth import OAUTH_ENV_VAR
-from evo_agents.hub.server.auth import NO_STORE
 from evo_agents.hub.server.autonomy.service import guards as route_autonomy
 from evo_agents.hub.server.base.models import PROJECT_NAME, StrictModel
 from evo_agents.hub.server.credentials.models.sealing import Sealer, Unsealable
@@ -50,6 +49,7 @@ from evo_agents.hub.server.credentials.service.secrets import (
     writable_projects,
 )
 from evo_agents.hub.server.errors import ErrorBody
+from evo_agents.hub.server.identity.models.auth import NO_STORE
 from evo_agents.hub.server.runs.models.placement import PoolName
 from evo_agents.hub.server.security import CurrentUser
 from evo_agents.hub.server.workers.models.workers import WORKER_NAME

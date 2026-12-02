@@ -1,4 +1,4 @@
-"""The SQL of the caller's own tokens (``evo_agents.hub.server.tokens``)."""
+"""The SQL of the caller's own tokens (``evo_agents.hub.server.identity.routes.tokens``)."""
 
 from __future__ import annotations
 

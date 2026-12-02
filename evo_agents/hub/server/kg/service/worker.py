@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.kg.repository import worker as repository
-from evo_agents.hub.server.projects import project_access
+from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.runs.service.claims import worker_of
 from evo_agents.hub.server.runs.service.kg_duties import duty_refusal
 

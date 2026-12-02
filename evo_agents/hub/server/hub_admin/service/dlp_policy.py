@@ -1,4 +1,4 @@
-"""A project's data loss prevention policy (``evo_agents.hub.server.dlp_policy``): its enforcement before a model call
+"""A project's data loss prevention policy (``evo_agents.hub.server.hub_admin.routes.dlp_policy``): its enforcement before a model call
 leaves the hub, and what its routes read, set and inspect."""
 
 from __future__ import annotations
@@ -20,10 +20,11 @@ from evo_agents.hub.server.hub_admin.models.dlp_policy import (
     DlpPolicyWrite,
 )
 from evo_agents.hub.server.hub_admin.repository import dlp_policy as repository
-from evo_agents.hub.server.projects import ProjectAccess, project_access
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.security import holds
 
-log = logging.getLogger("evo_agents.hub.server.dlp_policy")  # the name its log lines had
+log = logging.getLogger("evo_agents.hub.server.hub_admin.routes.dlp_policy")  # the name its log lines had
 
 
 async def policy_of(conn: AsyncConnection, project_id: int) -> dlp.Policy:

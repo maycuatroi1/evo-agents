@@ -1,4 +1,4 @@
-"""A lease a run got, as its owner sees it (``evo_agents.hub.server.run_leases``): everything but the value."""
+"""A lease a run got, as its owner sees it (``evo_agents.hub.server.runs.routes.run_leases``): everything but the value."""
 
 from __future__ import annotations
 

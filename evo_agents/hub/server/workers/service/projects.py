@@ -18,7 +18,7 @@ from __future__ import annotations
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub.server.base.errors import Conflict, Forbidden
-from evo_agents.hub.server.projects import project_access
+from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.security import Principal, holds
 from evo_agents.hub.server.workers.repository import projects as store
 

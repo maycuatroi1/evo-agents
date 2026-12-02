@@ -1,4 +1,4 @@
-"""The web terminal's wire format, shared by the api's relay (``evo_agents.hub.server.terminal``) and the worker
+"""The web terminal's wire format, shared by the api's relay (``evo_agents.hub.server.runs.routes.terminal``) and the worker
 daemon. Standard library only. ``docs/workers.md`` describes the relay.
 
 A frame is one binary websocket message of at most MAX_FRAME_BYTES, whose first byte is its type, as in ttyd: INPUT

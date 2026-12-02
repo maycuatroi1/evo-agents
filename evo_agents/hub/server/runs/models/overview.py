@@ -1,4 +1,4 @@
-"""The shapes and limits of the caller's overview, GET /v1/me/overview (``evo_agents.hub.server.overview``): what
+"""The shapes and limits of the caller's overview, GET /v1/me/overview (``evo_agents.hub.server.runs.routes.overview``): what
 the web's Home shows of the runs, decisions and projects the caller holds a grant on."""
 
 from __future__ import annotations

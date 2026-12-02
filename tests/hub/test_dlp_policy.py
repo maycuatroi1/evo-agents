@@ -1,5 +1,5 @@
 """Data loss prevention of a project (plan evo-creative-workspace, step 2, criterion a3; ``evo_agents.hub.dlp`` and
-``evo_agents.hub.server.dlp_policy``).
+``evo_agents.hub.server.hub_admin.routes.dlp_policy``).
 
 The checks the step names: the rules find a CIF code, a national ID (CCCD), an account number, a confidential
 financial figure and a confidential-contract keyword, and leave years, ports and phone numbers alone; a project's admin

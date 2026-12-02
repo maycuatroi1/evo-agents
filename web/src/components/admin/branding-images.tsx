@@ -13,7 +13,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { type ImageAsset, putBrandingImage, type SettingsLayer, writeBranding } from "./settings-data";
 import { useSettingsWrite } from "./use-settings-write";
 
-/** evo_agents.hub.server.branding: MAX_IMAGE_BYTES, and the types its first bytes may be. */
+/** evo_agents.hub.server.hub_admin.models.branding: MAX_IMAGE_BYTES, and the types its first bytes may be. */
 export const MAX_IMAGE_BYTES = 256 * 1024;
 const TYPES: Record<ImageAsset, string> = {
   logo: "image/png,image/jpeg,image/webp",

@@ -20,7 +20,7 @@ from evo_agents.core_plugins.builder.records import EvidenceKind
 from evo_agents.hub import opportunities as model
 from evo_agents.hub.server import opportunity_evidence as lines_of
 from evo_agents.hub.server.opportunities import service as routes
-from evo_agents.hub.server.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 
 
 def target_problems(target: Mapping) -> list[str]:

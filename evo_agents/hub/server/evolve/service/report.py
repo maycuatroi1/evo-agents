@@ -23,7 +23,7 @@ from evo_agents.hub.server.evolve.models import ReportIn, reason_text
 from evo_agents.hub.server.evolve.repository import candidates, evolutions, tasks
 from evo_agents.hub.server.evolve.repository.evolutions import set_row
 from evo_agents.hub.server.forge.models.forges import built_state_of
-from evo_agents.hub.server.projects import access_of
+from evo_agents.hub.server.project_registry.service.access import access_of
 from evo_agents.hub.server.security import Principal
 from evo_agents.hub.server.systems.service import curation as system_curation
 

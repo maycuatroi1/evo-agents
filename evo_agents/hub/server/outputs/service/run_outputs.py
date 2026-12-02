@@ -41,11 +41,11 @@ from evo_agents.hub.server.outputs.repository import views as views_repository
 from evo_agents.hub.server.outputs.service import views
 from evo_agents.hub.server.outputs.service.store import Reach, target_of, tool_images, usage
 from evo_agents.hub.server.plans import service as plan_service
-from evo_agents.hub.server.projects import project_access
-from evo_agents.hub.server.run_events import claimed_run
+from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.run_state import write_event
 from evo_agents.hub.server.runs.service.audits import audit_run, run_target
 from evo_agents.hub.server.runs.service.local import owned_local_run
+from evo_agents.hub.server.runs.service.run_events import claimed_run
 from evo_agents.hub.server.runs.service.views import readable_run
 from evo_agents.hub.server.security import Principal, holds
 

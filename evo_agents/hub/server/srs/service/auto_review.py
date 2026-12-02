@@ -34,13 +34,13 @@ from collections.abc import Sequence
 
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub.server.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
+from evo_agents.hub.server.runs.service.task_dispatch import hand_own_task
 from evo_agents.hub.server.srs import BA
 from evo_agents.hub.server.srs.repository import revisions, store
 from evo_agents.hub.server.srs.repository.store import PLUGIN, DocumentRow, VersionRow
 from evo_agents.hub.server.srs.service import findings
 from evo_agents.hub.server.srs.service.use_case_reviews import CaseState, case_name
-from evo_agents.hub.server.task_dispatch import hand_own_task
 
 log = logging.getLogger(__name__)
 

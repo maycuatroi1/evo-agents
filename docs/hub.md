@@ -3498,7 +3498,7 @@ evo-agents hub curator history lines SESSION 120 --before 5 --after 5           
 
 ## The Curator's memory
 
-What the review runs of a project remember of it (schema 0060, `evo_agents/hub/server/earlier.py`,
+What the review runs of a project remember of it (schema 0060, `evo_agents/hub/server/runs/routes/earlier.py`,
 `evo_agents/hub/playbook.py`, `evo_agents/hub/server/playbook/`).
 
 **Earlier nights.** A finding's status comes from the proposals that name it whose label the reader reads through the
@@ -3542,7 +3542,7 @@ evo-agents hub curator earlier --project demo --status rejected  # earlier findi
 ## The Curator's ledger, outcomes and circuit breaker
 
 Each proposal has a ledger the hub only adds to (schema 0018, `evo_agents/hub/ledger.py`,
-`evo_agents/hub/server/ledger.py`): one line for each thing that happened to it, never changed or deleted, each naming
+`evo_agents/hub/server/curator/routes/ledger.py`): one line for each thing that happened to it, never changed or deleted, each naming
 who acted (`curator`, the hub's own code; `agent`, an agent of a run of the Curator, with its run; `user`, a member),
 what happened, and when it applies the commit, the default branch before and after (`before_sha`, `after_sha`), the
 figures, the Judge's verdict, the pull request and when it merged. Its first line (`proposed`, or `dropped` as a

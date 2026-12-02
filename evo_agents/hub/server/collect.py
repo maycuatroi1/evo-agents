@@ -94,7 +94,7 @@ from evo_agents.hub.server.kg.service import passes as kg_passes
 from evo_agents.hub.server.kg.service import pipeline as kg_pipeline
 from evo_agents.hub.server.memories.service import promotion as memory_promotion
 from evo_agents.hub.server.night_duty import Duty
-from evo_agents.hub.server.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.run_state import notify_queued, write_event
 from evo_agents.hub.server.runs.service.dispatch import Pinned, insert_run, unfit
 from evo_agents.hub.server.runs.service.kg_duties import keeper_of
@@ -774,9 +774,9 @@ async def queue_optimize_review(conn: AsyncConnection, due, gate: Gate, optimize
 
 async def _remembered(conn: AsyncConnection, row, run_id: int, lenses: list[str]) -> tuple[dict, list]:
     """Earlier nights' findings through ``lenses`` and the playbook's lines (``run_id`` logs which), as its owner reads."""
-    from evo_agents.hub.server import earlier
     from evo_agents.hub.server.history.service import readers  # it reads the proposals and runs of these routes
     from evo_agents.hub.server.playbook import service as playbook  # they read the proposals and runs of these routes
+    from evo_agents.hub.server.runs.service import earlier
 
     access = await readers.owner_access(conn, row.dispatched_by, row.project_id)
     if access is None:

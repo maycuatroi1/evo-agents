@@ -1,4 +1,4 @@
-"""The shapes of the projects' routes (``evo_agents.hub.server.projects``): a registration as a harness sends it, a
+"""The shapes of the projects' routes (``evo_agents.hub.server.project_registry.routes.projects``): a registration as a harness sends it, a
 project as a caller sees it, and ``ProjectAccess``, one caller's access to one project."""
 
 from __future__ import annotations

@@ -23,7 +23,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Depends, Request
 
-from evo_agents.hub.server.blobs import blob_store
+from evo_agents.hub.server.blob_store.service.store import blob_store
 from evo_agents.hub.server.errors import ErrorBody
 from evo_agents.hub.server.plugins.models.configs import PluginConfigLayer, PluginConfigRollback, PluginConfigWrite
 from evo_agents.hub.server.plugins.models.host import BackendStatus

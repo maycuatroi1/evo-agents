@@ -27,7 +27,7 @@ from evo_agents.hub.server.kg_decisions.models import (
     KgDecisionStep,
     NewKgDecision,
 )
-from evo_agents.hub.server.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.security import Principal, holds
 from evo_agents.schema.ontology import known_relations
 

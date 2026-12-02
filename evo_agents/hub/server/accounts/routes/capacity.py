@@ -7,7 +7,7 @@ from fastapi import APIRouter, Request, Response
 
 from evo_agents.hub.server.accounts.models.capacity import REFUSALS, Capacity
 from evo_agents.hub.server.accounts.service import capacity as service
-from evo_agents.hub.server.auth import NO_STORE
+from evo_agents.hub.server.identity.models.auth import NO_STORE
 from evo_agents.hub.server.security import CurrentUser
 
 router = APIRouter(prefix="/v1/me", tags=["accounts"], responses=REFUSALS)

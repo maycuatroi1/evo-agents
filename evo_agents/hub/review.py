@@ -30,7 +30,7 @@ find; a file of a repo of the project that the knowledge graph does not hold yet
 The Reviewer reads the history in two tiers: the numbers first (the night's figures, the sessions and runs with the
 numbers of their facets, the clusters), then the words of a transcript or a run's log only where the numbers point
 (``evo_agents.hub.server.history.service.search``). Its prompt also holds what earlier nights found through the night's lenses,
-with what became of it, and the proposals the owner rejected lately (``evo_agents.hub.server.earlier``), and the
+with what became of it, and the proposals the owner rejected lately (``evo_agents.hub.server.runs.routes.earlier``), and the
 project's playbook of the Curator (``evo_agents.hub.playbook``), which the run changes by deltas alone.
 
 The prompt also holds the memories the project's agents wrote or changed since the last review run that ended done,
@@ -580,7 +580,7 @@ def skill_tiers(figures: dict) -> list[str]:
 
 def _earlier_text(earlier: dict) -> list[str]:
     """What earlier nights found through the night's lenses, and the proposals the owner rejected lately, as the
-    prompt shows them (``evo_agents.hub.server.earlier.for_prompt``)."""
+    prompt shows them (``evo_agents.hub.server.runs.routes.earlier.for_prompt``)."""
     lines = []
     for lens, found in (earlier.get("findings") or {}).items():
         for item in found:

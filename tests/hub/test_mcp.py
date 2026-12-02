@@ -1887,7 +1887,8 @@ def test_a_run_scope_is_never_a_hub_admin_and_at_most_a_writer(hub):
     from fastapi import HTTPException
     from starlette.requests import Request
 
-    from evo_agents.hub.server import projects, skills
+    from evo_agents.hub.server.project_registry.routes import projects
+    from evo_agents.hub.server.skill_bundles.routes import skills
 
     push_plan(hub)
     register_beta(hub)  # where the hub admin holds no grant

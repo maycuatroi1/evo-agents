@@ -1,4 +1,4 @@
-"""What a worker reports of an account's usage limit and what the hub answers (``evo_agents.hub.server.rate_limits``)."""
+"""What a worker reports of an account's usage limit and what the hub answers (``evo_agents.hub.server.runs.routes.rate_limits``)."""
 
 from __future__ import annotations
 

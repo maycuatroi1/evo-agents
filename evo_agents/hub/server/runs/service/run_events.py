@@ -1,5 +1,5 @@
 """A run's log, its live stream, the owner's messages to its agent, and the log and diff its worker uploads
-(``evo_agents.hub.server.run_events`` has the protocol): who may do what, and the transactions, opened with
+(``evo_agents.hub.server.runs.routes.run_events`` has the protocol): who may do what, and the transactions, opened with
 UnitOfWork."""
 
 from __future__ import annotations
@@ -44,7 +44,7 @@ from evo_agents.hub.server.runs.service.controls import owned_run, web_only_stee
 from evo_agents.hub.server.runs.service.views import readable_run
 from evo_agents.hub.server.security import Principal, still_live
 
-log = logging.getLogger("evo_agents.hub.server.run_events")
+log = logging.getLogger("evo_agents.hub.server.runs.routes.run_events")
 
 RecordTools = Callable[[AsyncConnection, int], Awaitable[object]]  # tool_stats.record, which the route passes
 

@@ -43,7 +43,8 @@ from evo_agents.hub.server.kg.service.audience import agent_audience
 from evo_agents.hub.server.kg.service.eval_sets import latest_set
 from evo_agents.hub.server.merge.service import pulls
 from evo_agents.hub.server.plans import service as plan_service
-from evo_agents.hub.server.projects import ProjectAccess, project_access
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.runs.service.views import visible_plans
 from evo_agents.hub.server.security import MACHINE, Principal
 from evo_agents.kg import health as graph_health

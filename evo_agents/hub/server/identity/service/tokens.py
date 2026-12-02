@@ -1,4 +1,4 @@
-"""The caller's own tokens (``evo_agents.hub.server.tokens``): list them, and revoke one with the worker it belongs
+"""The caller's own tokens (``evo_agents.hub.server.identity.routes.tokens``): list them, and revoke one with the worker it belongs
 to, in one transaction."""
 
 from __future__ import annotations
@@ -16,7 +16,7 @@ from evo_agents.hub.server.security import Principal, revoke_token
 from evo_agents.hub.server.workers.repository.workers import lock_worker_of_token
 from evo_agents.hub.server.workers.service import workers
 
-log = logging.getLogger("evo_agents.hub.server.tokens")
+log = logging.getLogger("evo_agents.hub.server.identity.routes.tokens")
 
 
 async def list_tokens(engine: AsyncEngine, user: Principal, include_inactive: bool) -> list[TokenRow]:

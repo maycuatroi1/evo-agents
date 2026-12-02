@@ -1,4 +1,4 @@
-"""The shapes and limits of invite links (``evo_agents.hub.server.invites``)."""
+"""The shapes and limits of invite links (``evo_agents.hub.server.identity.routes.invites``)."""
 
 from __future__ import annotations
 

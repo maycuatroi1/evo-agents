@@ -1,6 +1,6 @@
 """The knowledge graph routes of the worker on duty for a project's night shift (feature kg_sync of its daemon,
 ``evo_agents.worker.kg_sync``): the push of ``evo_agents.hub.server.kg`` and the uploads of
-``evo_agents.hub.server.blobs`` under /v1/worker/kg/{project}, with the worker's own token, and what its sync reads of
+``evo_agents.hub.server.blob_store.routes.blobs`` under /v1/worker/kg/{project}, with the worker's own token, and what its sync reads of
 the runs the hub holds before it reads a source itself.
 
 Every route takes only a worker on duty for the project (``kg_duties.duty_refusal``): one that serves the project and
@@ -30,8 +30,9 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
 from evo_agents.hub.kg.store.source_state import SourceState
-from evo_agents.hub.server import blobs
 from evo_agents.hub.server.base.models import ProjectName
+from evo_agents.hub.server.blob_store.models.uploads import CommitRequest, Committed, Mismatch, UploadRequest, Uploads
+from evo_agents.hub.server.blob_store.service.store import blob_store, commit_uploads, issue_uploads
 from evo_agents.hub.server.errors import ErrorBody, error_response
 from evo_agents.hub.server.kg.routes import push as kg
 from evo_agents.hub.server.kg.service import worker as service
@@ -74,7 +75,7 @@ async def list_runs(request: Request, project: ProjectName, user: CurrentUser, s
 async def run_log(request: Request, project: ProjectName, run_id: kg.RunId, user: CurrentUser) -> RunLog:
     """Where to fetch the log of an ingested run of the project."""
     await on_duty(request, user, project)
-    store = blobs.blob_store(request)
+    store = blob_store(request)
     row = await service.run_log(request.app.state.engine, user, project, run_id)
     url = await asyncio.to_thread(store.presign_get, row.log_sha256)
     return RunLog(run_id=str(run_id), source=row.source, log_sha256=row.log_sha256, log_size=row.log_size, url=url)
@@ -115,26 +116,26 @@ async def check_blobs(request: Request, project: ProjectName, body: kg.BlobCheck
     return await kg.check_blobs(request, project, body, user)
 
 
-@worker_router.post("/{project}/blobs/uploads", response_model=blobs.Uploads, responses=REFUSALS | {413: {}})
-async def request_uploads(request: Request, project: ProjectName, body: blobs.UploadRequest, user: CurrentUser):
+@worker_router.post("/{project}/blobs/uploads", response_model=Uploads, responses=REFUSALS | {413: {}})
+async def request_uploads(request: Request, project: ProjectName, body: UploadRequest, user: CurrentUser):
     """Presigned PUT URLs for the blobs of a run of the worker's that the project does not hold yet."""
     _same_project(project, body.project)
     others = sorted({item.kind for item in body.items} - WORKER_KINDS)
     if others:
         raise HTTPException(422, f"a worker uploads blobs of kind kg-blob and kg-log only, not {', '.join(others)}")
     await on_duty(request, user, project)
-    return await blobs.issue_uploads(request, user, project, body.items)
+    return await issue_uploads(request, user, project, body.items)
 
 
-@worker_router.post("/{project}/blobs/commit", response_model=blobs.Committed, responses=REFUSALS)
-async def commit_blobs(request: Request, project: ProjectName, body: blobs.CommitRequest, user: CurrentUser):
+@worker_router.post("/{project}/blobs/commit", response_model=Committed, responses=REFUSALS)
+async def commit_blobs(request: Request, project: ProjectName, body: CommitRequest, user: CurrentUser):
     """Check the uploads of the items of a run of the worker's and record the blobs in the project."""
     _same_project(project, body.project)
     await on_duty(request, user, project)
     ids = [str(upload_id) for upload_id in body.upload_ids]
     try:
-        return await blobs.commit_uploads(request, user, project, ids, kinds=frozenset({"kg-blob"}))
-    except blobs.Mismatch as exc:
+        return await commit_uploads(request, user, project, ids, kinds=frozenset({"kg-blob"}))
+    except Mismatch as exc:
         message = (
             f"{len(exc.problems)} upload(s) do not match what was declared, such as {exc.problems[0]['upload_id']}: "
             f"{exc.problems[0]['problem']}. Nothing was committed and every upload of the request was discarded; "

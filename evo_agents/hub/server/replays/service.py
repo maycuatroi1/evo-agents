@@ -55,7 +55,8 @@ from evo_agents.hub.server.forge.models.forges import forge_named
 from evo_agents.hub.server.forge.service.protection import need_reader
 from evo_agents.hub.server.night_cost import kind_cost
 from evo_agents.hub.server.plans import service as plan_service
-from evo_agents.hub.server.projects import ProjectAccess, project_access
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.replays import repository as store
 from evo_agents.hub.server.replays.models import (
     HARNESS_KINDS,

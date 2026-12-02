@@ -47,7 +47,7 @@ from evo_agents.hub.server.kg.repository import optimize as repo
 from evo_agents.hub.server.kg.service.audience import agent_audience
 from evo_agents.hub.server.kg.service.eval_sets import latest_set
 from evo_agents.hub.server.kg.service.health import measure_review, owner_reads, snapshot_of
-from evo_agents.hub.server.projects import project_access
+from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.security import Principal, holds
 from evo_agents.hub.tables_kg import OPTIMIZE_ACTIVE
 from evo_agents.kg import rank, semantic
@@ -259,8 +259,8 @@ async def _gate(conn: AsyncConnection, ctx):
 
 async def _queue_agent(conn: AsyncConnection, ctx, body: dict) -> int | None:
     """Queue the review run of an asked-for KG optimize run; its id, or None with why in ``body["notes"]``."""
-    from evo_agents.hub.server.build_now import GATE_REFUSALS
     from evo_agents.hub.server.collect import queue_optimize_review
+    from evo_agents.hub.server.runs.service.build_now import GATE_REFUSALS
 
     due, word, gate = await _gate(conn, ctx)
     if gate is None:

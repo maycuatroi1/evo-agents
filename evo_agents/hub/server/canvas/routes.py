@@ -88,7 +88,8 @@ from evo_agents.hub.server.canvas.service import (
 )
 from evo_agents.hub.server.canvas.service.brainstorm import hand_brainstorm
 from evo_agents.hub.server.errors import ErrorBody, error_response
-from evo_agents.hub.server.projects import ProjectAccess, project_access
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.security import CurrentUser, holds
 from evo_agents.hub.tables_canvas import PROPOSAL_STATUSES, SLUG
 

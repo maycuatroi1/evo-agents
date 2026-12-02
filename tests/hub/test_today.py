@@ -29,7 +29,8 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from evo_agents.hub import jobs, push_payload, tables
 from evo_agents.hub.server.app import create_app
 from evo_agents.hub.server.brief import send_today_digests
-from evo_agents.hub.server.today import MAX_ITEMS, summary
+from evo_agents.hub.server.runs.models.today import MAX_ITEMS
+from evo_agents.hub.server.runs.service.today import summary
 from evo_agents.hub.worker import queue
 from tests.hub.live import sql
 from tests.hub.test_overview import (

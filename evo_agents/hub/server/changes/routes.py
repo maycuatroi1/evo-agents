@@ -9,7 +9,6 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Path, Request, Response
 
-from evo_agents.hub.server.auth import NO_STORE
 from evo_agents.hub.server.base.models import ProjectName
 from evo_agents.hub.server.changes.models.views import (
     Change,
@@ -22,6 +21,7 @@ from evo_agents.hub.server.changes.models.views import (
 )
 from evo_agents.hub.server.changes.service import judge, manage
 from evo_agents.hub.server.errors import ErrorBody
+from evo_agents.hub.server.identity.models.auth import NO_STORE
 from evo_agents.hub.server.runs.models import MAX_ID, RunId
 from evo_agents.hub.server.security import CurrentUser
 

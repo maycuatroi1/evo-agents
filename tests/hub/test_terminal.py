@@ -31,8 +31,8 @@ from starlette.websockets import WebSocketDisconnect
 
 from evo_agents.hub import tables
 from evo_agents.hub import terminal as frames
-from evo_agents.hub.server import terminal
 from evo_agents.hub.server.app import create_app
+from evo_agents.hub.server.runs.routes import terminal
 from evo_agents.hub.server.security import SESSION_COOKIE, WEB, csrf_token, hash_token, new_token
 from tests.hub.live import bearer, sql
 from tests.hub.test_credentials_api import claimable

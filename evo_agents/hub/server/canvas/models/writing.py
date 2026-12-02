@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from datetime import date
 
 from evo_agents.hub.server.canvas.models.content import Content
-from evo_agents.hub.server.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 
 SINK_HEADER = "X-Evo-Sink"  # evo_agents.hub.server.plans.SINK_HEADER
 MAX_CLAIMS = 500  # of a canvas, archived ones included

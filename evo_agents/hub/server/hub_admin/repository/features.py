@@ -1,4 +1,4 @@
-"""The SQL of which features of the hub are on (``evo_agents.hub.server.features``): the layers of the projects a
+"""The SQL of which features of the hub are on (``evo_agents.hub.server.hub_admin.routes.features``): the layers of the projects a
 caller may see."""
 
 from __future__ import annotations

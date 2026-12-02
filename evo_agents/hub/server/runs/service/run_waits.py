@@ -1,4 +1,4 @@
-"""The waits of plan and chat runs' agents (``evo_agents.hub.server.run_waits`` has the protocol): asking one, and the hub's
+"""The waits of plan and chat runs' agents (``evo_agents.hub.server.runs.routes.run_waits`` has the protocol): asking one, and the hub's
 answer when its time or its event comes, each transaction opened with UnitOfWork."""
 
 from __future__ import annotations
@@ -24,7 +24,7 @@ from evo_agents.hub.server.runs.service.plan_runs import held_plan_run
 from evo_agents.hub.server.runs.service.views import lock_plan
 from evo_agents.hub.server.security import Principal
 
-log = logging.getLogger("evo_agents.hub.server.run_waits")
+log = logging.getLogger("evo_agents.hub.server.runs.routes.run_waits")
 
 
 def wake_time(body: WaitIn, now: datetime) -> datetime:

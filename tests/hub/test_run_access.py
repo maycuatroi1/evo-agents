@@ -49,15 +49,7 @@ from evo_agents.hub.credentials import (
     Lease,
     env_name_refusal,
 )
-from evo_agents.hub.server import (
-    core_plugin_api,
-    invites,
-    run_access,
-    run_access_rules,
-    run_events,
-    task_dispatch,
-)
-from evo_agents.hub.server import org as org_routes
+from evo_agents.hub.server import core_plugin_api, run_access, run_access_rules
 from evo_agents.hub.server.autonomy.service import guards as route_autonomy
 from evo_agents.hub.server.autonomy.service import levels as autonomy_store
 from evo_agents.hub.server.autonomy.service import policies as autonomy_policies
@@ -66,12 +58,15 @@ from evo_agents.hub.server.canvas import routes as canvas_routes
 from evo_agents.hub.server.canvas.models import content as canvas_content
 from evo_agents.hub.server.chats.routes import events as chat_events
 from evo_agents.hub.server.goals import service as goals
+from evo_agents.hub.server.identity.routes import invites
 from evo_agents.hub.server.loop import breaker as loop_breaker
 from evo_agents.hub.server.merge.service import access as merge_access
 from evo_agents.hub.server.opportunities import service as opportunities
 from evo_agents.hub.server.probes.service import probes
 from evo_agents.hub.server.problems import service as problems
-from evo_agents.hub.server.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.routes import org as org_routes
+from evo_agents.hub.server.runs.routes import run_events, task_dispatch
 from evo_agents.hub.server.runs.service import dispatch
 from evo_agents.hub.server.security import RUN, Principal
 from evo_agents.hub.server.srs.models import doc as srs_doc

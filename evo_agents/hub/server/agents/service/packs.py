@@ -34,7 +34,7 @@ from evo_agents.hub.server.agents.models.packs import IMAGE_KEY, NOTHING, POINT,
 from evo_agents.hub.server.agents.repository import packs as repository
 from evo_agents.hub.server.base.errors import Forbidden, Unprocessable
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
-from evo_agents.hub.server.projects import project_access
+from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.runs.models import RunPack
 from evo_agents.hub.server.security import Principal
 from evo_agents.plugins import compat, core

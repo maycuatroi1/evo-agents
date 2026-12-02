@@ -42,7 +42,7 @@ from evo_agents.hub.server.memories.models import (
 )
 from evo_agents.hub.server.memories.service import core, upkeep
 from evo_agents.hub.server.memories.service.inputs import MemoryIn
-from evo_agents.hub.server.projects import PRINTABLE
+from evo_agents.hub.server.project_registry.models.projects import PRINTABLE
 from evo_agents.hub.server.security import CurrentUser
 
 Sink = Annotated[

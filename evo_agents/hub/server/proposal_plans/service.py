@@ -10,7 +10,6 @@ from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from evo_agents.hub import judge
-from evo_agents.hub.server import ledger as ledger_lines
 from evo_agents.hub.server.base.auditor import Auditor
 from evo_agents.hub.server.base.errors import Conflict
 from evo_agents.hub.server.base.scope import Noun, ProjectScope
@@ -19,13 +18,14 @@ from evo_agents.hub.server.changes.models.views import Change
 from evo_agents.hub.server.changes.repository.repos import record_repos
 from evo_agents.hub.server.changes.repository.views import change_view
 from evo_agents.hub.server.changes.service import repos as change_repos
+from evo_agents.hub.server.curator.service import ledger as ledger_lines
 from evo_agents.hub.server.forge.models.forges import GITHUB
 from evo_agents.hub.server.forge.models.protection import reason_line
 from evo_agents.hub.server.forge.repository.protection import repo_origins
 from evo_agents.hub.server.plans.models import PLAN_CREATE, PlanError
 from evo_agents.hub.server.plans.service import schema_checked, store
 from evo_agents.hub.server.probes.service import probes
-from evo_agents.hub.server.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.proposal_plans.repository import STORE
 from evo_agents.hub.server.proposals.service.reads import readable_proposal
 from evo_agents.hub.server.proposals.service.record import planned_tiers_of

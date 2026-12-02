@@ -1,1 +1,2 @@
-"""The routes of identity stay in their flat modules (auth, web_auth, app_sessions, tokens, user_emails, invites)."""
+"""The routes of identity: signing in from the CLI (``auth``) and the web (``web_auth``), the sessions of an app
+(``app_sessions``), API tokens (``tokens``), a member's emails (``user_emails``) and invite links (``invites``)."""

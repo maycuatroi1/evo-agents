@@ -36,7 +36,7 @@ from collections.abc import Awaitable, Callable
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from evo_agents.hub import hub_events, runs, triage_rules
-from evo_agents.hub.server import audit, run_waits
+from evo_agents.hub.server import audit
 from evo_agents.hub.server.base.auditor import Auditor
 from evo_agents.hub.server.base.errors import Conflict, NotFound
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
@@ -59,6 +59,7 @@ from evo_agents.hub.server.orchestrator.service import actions as orchestrator_a
 from evo_agents.hub.server.orchestrator.service import threads as orchestrator
 from evo_agents.hub.server.orchestrator.service.actions import Frame
 from evo_agents.hub.server.plan_systems.service import dispatch_to_system
+from evo_agents.hub.server.runs.service import run_waits
 from evo_agents.hub.server.runs.service.plan_runs import held_plan_run
 from evo_agents.hub.server.runs.service.priority import set_priority
 

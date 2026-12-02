@@ -31,7 +31,7 @@ use the indexes the runs, decisions and plans already have.
   decisions of those plans, and where its Curator stands when it has a charter
   (``curator.service.status.curator_overview``).
 
-``evo_agents.hub.server.today`` builds Today on the same checks (``runs.service.overview.scope``,
+``evo_agents.hub.server.runs.routes.today`` builds Today on the same checks (``runs.service.overview.scope``,
 ``runs.repository.overview.parameters`` and the statements' helpers). The route passes the engine to
 ``runs.service.overview``, which reads in one ``UnitOfWork``; the queries are in ``runs.repository.overview`` and the
 models in ``runs.models.overview``.
@@ -44,11 +44,6 @@ from datetime import timedelta
 from fastapi import APIRouter, Request
 
 from evo_agents.hub.server.errors import ErrorBody
-from evo_agents.hub.server.runs.models.overview import DAYS as DAYS
-from evo_agents.hub.server.runs.models.overview import MAX_ACTIVE as MAX_ACTIVE
-from evo_agents.hub.server.runs.models.overview import MAX_DECISIONS as MAX_DECISIONS
-from evo_agents.hub.server.runs.models.overview import MAX_RECENT as MAX_RECENT
-from evo_agents.hub.server.runs.models.overview import RUNNING_STATES as RUNNING_STATES
 from evo_agents.hub.server.runs.models.overview import Overview
 from evo_agents.hub.server.runs.service import overview as service
 from evo_agents.hub.server.runs.service.overview import running_by_member  # noqa: F401 (org)

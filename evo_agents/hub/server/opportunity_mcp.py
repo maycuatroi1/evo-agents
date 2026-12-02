@@ -13,7 +13,7 @@ from evo_agents.hub import problems
 from evo_agents.hub.server import opportunity_evidence
 from evo_agents.hub.server.mcp_text import EXCERPT, one_line
 from evo_agents.hub.server.opportunities import service as opportunities
-from evo_agents.hub.server.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.security import Principal
 
 

@@ -1,5 +1,5 @@
 """The Curator's ledger: its one writer (``append``), the lines the hub adds as a proposal moves on, and what GET
-.../proposals/{id}/ledger answers; ``evo_agents.hub.server.ledger`` describes them and re-exports them."""
+.../proposals/{id}/ledger answers; ``evo_agents.hub.server.curator.routes.ledger`` describes them and re-exports them."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from evo_agents.hub import ledger, review
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.curator.models.ledger import SHA, Ledger, LedgerLine
 from evo_agents.hub.server.curator.repository import ledger as repo
-from evo_agents.hub.server.projects import project_access
+from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.security import Principal
 
 # Writing

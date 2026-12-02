@@ -17,7 +17,7 @@ from evo_agents.hub.server.outputs.service.store import usage
 from evo_agents.hub.server.plugin_api.models.runs import TaskRunOutputs, TaskRunSummary, content_url
 from evo_agents.hub.server.plugin_api.repository import runs as store
 from evo_agents.hub.server.plugin_api.service.access import granted
-from evo_agents.hub.server.task_dispatch import plugin_of_request, task_view
+from evo_agents.hub.server.runs.service.task_dispatch import plugin_of_request, task_view
 
 
 async def own_run(conn: AsyncConnection, plugin_id: int, project: str, run_id: int):

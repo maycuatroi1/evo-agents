@@ -20,7 +20,7 @@ from sqlalchemy import and_, any_, exists, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub import browser_login, runs, tables
-from evo_agents.hub.server.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.runs.models import Rerun
 from evo_agents.hub.server.security import Principal
 

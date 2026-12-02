@@ -112,7 +112,7 @@ Jobs (names in ``evo_agents.hub.jobs``), each a class of ``evo_agents.hub.worker
 - ``hub.prune_transcripts``, daily: the content of the session transcripts that got no part for
   EVO_HUB_TRANSCRIPT_DAYS days, and the blobs of kind transcript no part names (``evo_agents.hub.transcript_prune``).
 - ``hub.context_answer_reuse``, daily at 00:09: the answers loaded into prompts the day before, posted as the signal
-  ``context.answer_reuse`` of each project whose policy sets ``context.answers`` (``server.context_answer_reuse``).
+  ``context.answer_reuse`` of each project whose policy sets ``context.answers`` (``server.kg.routes.context_answer_reuse``).
 - ``hub.memory_upkeep``, daily: the memories of agent profiles nobody opened for 30 days archived, and those citing
   code the project's knowledge graph no longer has marked stale (``evo_agents.hub.server.memories.service.upkeep``), handed
   down by the ``hub worker`` command (``HubContext.memory_upkeep``), as the release pass is.

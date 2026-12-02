@@ -1,4 +1,4 @@
-"""The shapes of a self-managed project's routes (``evo_agents.hub.server.project_admin``): the view of its state and
+"""The shapes of a self-managed project's routes (``evo_agents.hub.server.project_registry.routes.project_admin``): the view of its state and
 grants, turning the state on or off, an install from a trusted owner's release, and an invite link to the project."""
 
 from __future__ import annotations

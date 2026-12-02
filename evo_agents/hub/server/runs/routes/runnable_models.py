@@ -12,10 +12,10 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Request, Response
 
-from evo_agents.hub.server.auth import NO_STORE
 from evo_agents.hub.server.autonomy.service import guards as route_autonomy
 from evo_agents.hub.server.base.models import ProjectName
 from evo_agents.hub.server.errors import ErrorBody
+from evo_agents.hub.server.identity.models.auth import NO_STORE
 from evo_agents.hub.server.runs.models.runnable_models import RunnableModel
 from evo_agents.hub.server.runs.service import runnable_models as service
 from evo_agents.hub.server.security import CurrentUser

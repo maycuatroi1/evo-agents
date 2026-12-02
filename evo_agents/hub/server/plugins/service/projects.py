@@ -37,7 +37,8 @@ from evo_agents.hub.server.plugins.service.grants import (
     list_project_plugins,
     project_plugin,
 )
-from evo_agents.hub.server.projects import ProjectAccess, project_access
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.runs.service.views import readable_run
 from evo_agents.hub.server.security import Principal
 

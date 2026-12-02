@@ -1,4 +1,4 @@
-"""The shapes and limits of a member's emails (``evo_agents.hub.server.user_emails``)."""
+"""The shapes and limits of a member's emails (``evo_agents.hub.server.identity.routes.user_emails``)."""
 
 from __future__ import annotations
 

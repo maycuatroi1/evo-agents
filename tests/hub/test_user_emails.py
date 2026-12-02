@@ -1,4 +1,4 @@
-"""A member's emails on the hub (schema 0068, ``evo_agents.hub.server.user_emails``) and ``evo-agents hub email
+"""A member's emails on the hub (schema 0068, ``evo_agents.hub.server.identity.routes.user_emails``) and ``evo-agents hub email
 list|add|remove``.
 
 An address belongs to one member, whatever its case: another member adding it gets 409, the same member adding it
@@ -118,7 +118,7 @@ def test_add_and_remove_check_the_address_before_asking_the_hub(monkeypatch, cap
 
 def test_sign_in_still_asks_github_for_read_user_alone():
     pytest.importorskip("fastapi")
-    from evo_agents.hub.server import web_auth
+    from evo_agents.hub.server.identity.routes import web_auth
 
     assert web_auth.SCOPE == hub_client.DEVICE_SCOPE == "read:user"
 
@@ -133,7 +133,7 @@ if pg.DSN:
 
     from evo_agents.hub import tables
     from evo_agents.hub.server.app import create_app
-    from evo_agents.hub.server.user_emails import logins_of_emails
+    from evo_agents.hub.server.identity.service.user_emails import logins_of_emails
     from tests.hub.test_run_stream import serving
 
 MEMBERS = {"octo": ("octo", 101), "other": ("lumen-dev", 102), "admin": (live.ADMIN, 7)}

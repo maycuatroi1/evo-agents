@@ -24,7 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub import gateway_runs, tables
 from evo_agents.hub.credentials import PROVIDER_KIND
-from evo_agents.hub.server.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.runs.models.placement import POOL_KEY
 from evo_agents.hub.server.security import Principal
 

@@ -1,4 +1,4 @@
-"""The SQL of a self-managed project (``evo_agents.hub.server.project_admin``): its grants, the grant one login holds,
+"""The SQL of a self-managed project (``evo_agents.hub.server.project_registry.routes.project_admin``): its grants, the grant one login holds,
 and its self-managed state."""
 
 from __future__ import annotations

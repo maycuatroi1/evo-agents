@@ -1,6 +1,6 @@
 """Invite links: a hub admin makes a one-time link that gives a grant on a project, or the right to register one new
 project, and a signed-in member accepts it. (In a self-managed project its admin makes a join link too, up to their
-own role and max level: ``evo_agents.hub.server.project_admin``.)
+own role and max level: ``evo_agents.hub.server.project_registry.routes.project_admin``.)
 
 POST /v1/admin/invites makes a link of kind ``join``, naming a project, a role and a max level of the project's ladder
 as ``PUT /v1/admin/projects/{project}/grants/{login}`` takes them, or of kind ``register``, naming none. It lasts
@@ -24,7 +24,7 @@ locked first, so of two accepts at once one gives what the link gives and the ot
 does not know is 404; a link accepted, revoked or expired is 410, and one bound to another login 403, each saying why
 and giving nothing. A join link gives its grant as a hub admin's grant does, except that it never lowers one the
 member holds: the role and the max level are the higher of the held and the invited. A register link records the
-right, which the member's next registration of a new project spends (``evo_agents.hub.server.projects``): in that
+right, which the member's next registration of a new project spends (``evo_agents.hub.server.project_registry.routes.projects``): in that
 transaction the project is created, the member gets the admin role at the project's highest level
 (``spend_register_right``), and the right is marked used. The right does not expire with the link; a hub admin revokes
 it.
@@ -42,19 +42,11 @@ from fastapi import APIRouter, Depends, Path, Request, Response
 
 from evo_agents.hub.server.errors import ErrorBody
 from evo_agents.hub.server.identity.models.auth import NO_STORE
-from evo_agents.hub.server.identity.models.invites import DEFAULT_DAYS as DEFAULT_DAYS
-from evo_agents.hub.server.identity.models.invites import JOIN as JOIN
-from evo_agents.hub.server.identity.models.invites import PAGE as PAGE
-from evo_agents.hub.server.identity.models.invites import PREFIX as PREFIX
-from evo_agents.hub.server.identity.models.invites import TOKEN_BYTES as TOKEN_BYTES
 from evo_agents.hub.server.identity.models.invites import InviteAccept, InvitePreview, InviteRow
 from evo_agents.hub.server.identity.models.invites import InviteCreated as InviteCreated
 from evo_agents.hub.server.identity.models.invites import InviteRequest as InviteRequest
 from evo_agents.hub.server.identity.service import invites as service
-from evo_agents.hub.server.identity.service.invites import created as created
-from evo_agents.hub.server.identity.service.invites import make_invite as make_invite
 from evo_agents.hub.server.identity.service.invites import register_right as register_right
-from evo_agents.hub.server.identity.service.invites import spend_register_right as spend_register_right
 from evo_agents.hub.server.paging import PAGED, WHOLE, Paging
 from evo_agents.hub.server.security import SESSION_COOKIE, WEB, AdminUser, CurrentUser, Principal, admin, authenticate
 

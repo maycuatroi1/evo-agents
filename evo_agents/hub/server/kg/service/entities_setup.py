@@ -8,7 +8,7 @@ from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from evo_agents.hub.kg.store import settings as store
-from evo_agents.hub.server import audit, project_archive
+from evo_agents.hub.server import audit
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.kg.models.entities_setup import (
     DEFAULT_REASON,
@@ -21,7 +21,8 @@ from evo_agents.hub.server.kg.repository.graph import find_builds, knowledge
 from evo_agents.hub.server.kg.service.graph import queue
 from evo_agents.hub.server.kg.service.settings import may_change
 from evo_agents.hub.server.kg.service.web import require_reader
-from evo_agents.hub.server.projects import project_access
+from evo_agents.hub.server.project_registry.service import project_archive
+from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.security import holds
 from evo_agents.kg import strategy as kg_strategy
 from evo_agents.kg.entities import sink_problem

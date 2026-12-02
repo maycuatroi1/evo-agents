@@ -338,7 +338,7 @@ async def mark(conn: AsyncConnection, want: Wanted, pull: Merged) -> bool:
     whether the plan changed. A write the plan refuses is logged and skipped."""
     from evo_agents.hub.server.plans import service as plan_service
     from evo_agents.hub.server.plans.models import PlanError
-    from evo_agents.hub.server.projects import project_access
+    from evo_agents.hub.server.project_registry.service.access import project_access
     from evo_agents.hub.server.security import MACHINE, Principal
 
     actor = Principal(want.dispatcher_id, want.dispatcher, False, None, MACHINE, "")

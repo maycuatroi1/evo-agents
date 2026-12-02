@@ -16,7 +16,8 @@ from evo_agents.hub.server.base.errors import Conflict, Forbidden, NotFound, Unp
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.curator.models.charter import CHARTER, Charter, CharterRevision, CharterWrite
 from evo_agents.hub.server.curator.repository import charter as store
-from evo_agents.hub.server.projects import ProjectAccess, project_access
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.security import Principal, holds
 
 

@@ -353,7 +353,8 @@ async def recover_runs(
     ended: Counter[str] = Counter()
     await end_timed_out(engine, batch, ended)
     expired = await end_lease_expired(engine, batch, ended)
-    from evo_agents.hub.server import run_waits, workflow_waits  # it moves runs through this module
+    from evo_agents.hub.server import workflow_waits  # it moves runs through this module
+    from evo_agents.hub.server.runs.service import run_waits
 
     await workflow_waits.poll(engine, github_app, batch)  # the workflow runs waits name, read at GitHub: their events
     await workflow_waits.poll_pulls(engine, github_app, batch)  # and the pull requests waits name
@@ -417,7 +418,8 @@ async def prune_run_events(engine: AsyncEngine, days: int, store=None) -> dict:
     from ``store`` now when it is given), and the files of the messages to those runs (``attachment_prune``); and drop
     the sealed values of the GitHub tokens leased to runs that are past their end (``credentials.drop_expired``)."""
     from evo_agents.hub import attachment_prune, output_prune
-    from evo_agents.hub.server import lease_ending, tool_stats
+    from evo_agents.hub.server import lease_ending
+    from evo_agents.hub.server.runs.service import tool_stats
 
     r, e = tables.runs, tables.run_events
     old = [r.c.finished_at.is_not(None), r.c.finished_at < func.now() - timedelta(days=days)]

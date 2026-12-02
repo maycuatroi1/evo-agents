@@ -1,6 +1,6 @@
 """Hub administration, for the logins listed in EVO_HUB_ADMINS only: users, grants, what needs an admin, row counts,
 and the retention of built graphs. (The admins of a self-managed project give grants on it through
-``evo_agents.hub.server.project_admin``.)
+``evo_agents.hub.server.project_registry.routes.project_admin``.)
 
 GET /v1/admin/overview answers what an admin may have to act on, in one read: members and how many were seen lately,
 tokens about to expire or long unused, the grants of each project, the bytes the blob store holds and the objects
@@ -40,11 +40,7 @@ from evo_agents.hub.server.hub_admin.models.admin import MISSING as MISSING
 from evo_agents.hub.server.hub_admin.models.admin import SHA256, AdminOverview, KgPruned, PruneRequest, UserRow
 from evo_agents.hub.server.hub_admin.models.admin import Grant as Grant
 from evo_agents.hub.server.hub_admin.models.admin import GrantRequest as GrantRequest
-from evo_agents.hub.server.hub_admin.repository.admin import upsert_grant as upsert_grant
 from evo_agents.hub.server.hub_admin.service import admin as service
-from evo_agents.hub.server.hub_admin.service.admin import give_grant as give_grant
-from evo_agents.hub.server.hub_admin.service.admin import project_ladder as project_ladder
-from evo_agents.hub.server.hub_admin.service.admin import take_grant as take_grant
 from evo_agents.hub.server.kg.repository import scrub as kg_scrub
 from evo_agents.hub.server.paging import PAGED, WHOLE, Paging
 from evo_agents.hub.server.security import AdminUser, admin

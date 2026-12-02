@@ -1,4 +1,4 @@
-"""The SQL of app sessions (``evo_agents.hub.server.app_sessions``): the apps, the members their subjects are, and the
+"""The SQL of app sessions (``evo_agents.hub.server.identity.routes.app_sessions``): the apps, the members their subjects are, and the
 sessions an app opened."""
 
 from __future__ import annotations

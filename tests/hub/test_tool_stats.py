@@ -1,4 +1,4 @@
-"""The tool figures of runs on the hub (``evo_agents.hub.server.tool_stats``): written when a run ends, kept after the
+"""The tool figures of runs on the hub (``evo_agents.hub.server.runs.routes.tool_stats``): written when a run ends, kept after the
 daily pruning deletes its events, read through the REST API and the MCP tool run_tool_stats.
 
 The checks step 2 of the curator-agent plan names for criterion a3: when a run ends the hub writes, per tool, the

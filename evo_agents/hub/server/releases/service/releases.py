@@ -12,7 +12,8 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 from evo_agents.hub import chats, releases
 from evo_agents.hub.credentials import github_repo
 from evo_agents.hub.server import audit, run_access_rules
-from evo_agents.hub.server.projects import ProjectAccess, project_access
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.releases.models.releases import (
     PAUSE,
     RESUME,

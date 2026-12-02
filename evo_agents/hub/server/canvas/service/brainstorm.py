@@ -17,8 +17,8 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from evo_agents.hub.server.canvas.models.rows import CanvasRow
 from evo_agents.hub.server.canvas.models.writing import MAX_PROPOSALS
 from evo_agents.hub.server.canvas.service.acting import PLUGIN, STRATEGIST
-from evo_agents.hub.server.projects import ProjectAccess
-from evo_agents.hub.server.task_dispatch import hand_own_task
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
+from evo_agents.hub.server.runs.service.task_dispatch import hand_own_task
 
 log = logging.getLogger("evo_agents.hub.server.canvas.brainstorm")  # the name it logged under before the layers
 

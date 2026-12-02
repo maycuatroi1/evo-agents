@@ -1,4 +1,4 @@
-"""Hub administration (``evo_agents.hub.server.admin``): the users with their grants, a project and its label ladder,
+"""Hub administration (``evo_agents.hub.server.hub_admin.routes.admin``): the users with their grants, a project and its label ladder,
 giving and taking a grant with its audit row and the credential leases it takes back, the row counts of every table,
 and the overview of what may need an admin."""
 

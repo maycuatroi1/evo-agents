@@ -1,4 +1,4 @@
-"""The response model of GET /v1/projects/{project}/runnable-models (``evo_agents.hub.server.runnable_models``)."""
+"""The response model of GET /v1/projects/{project}/runnable-models (``evo_agents.hub.server.runs.routes.runnable_models``)."""
 
 from __future__ import annotations
 

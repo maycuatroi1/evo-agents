@@ -14,7 +14,7 @@ from evo_agents.hub.kg.runs import pipeline as model
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.kg.models.pipeline import MAX_EARLIER_INITS, MAX_REQUEUED, MAX_TOLD, KgPipeline
 from evo_agents.hub.server.kg.repository import pipeline as repository
-from evo_agents.hub.server.projects import project_access
+from evo_agents.hub.server.project_registry.service.access import project_access
 
 log = logging.getLogger(__name__)
 

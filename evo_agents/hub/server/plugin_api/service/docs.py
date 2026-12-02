@@ -17,7 +17,7 @@ from evo_agents.hub.server.docs.models import DocsError, DocsSave, DocsSaved, su
 from evo_agents.hub.server.plugin_api.models.access import Acting
 from evo_agents.hub.server.plugin_api.models.docs import FEATURE, PERMISSION, slug_prefix
 from evo_agents.hub.server.plugin_api.service.access import acting, feature_on, granted
-from evo_agents.hub.server.task_dispatch import plugin_of_request
+from evo_agents.hub.server.runs.service.task_dispatch import plugin_of_request
 
 log = logging.getLogger(__name__)
 

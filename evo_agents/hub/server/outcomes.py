@@ -1,5 +1,5 @@
 """The outcome of the Curator's merged changes, the revert the hub proposes, and the circuit breaker of the night shift.
-``evo_agents.hub.ledger`` holds the model, ``evo_agents.hub.server.ledger`` the ledger's one writer.
+``evo_agents.hub.ledger`` holds the model, ``evo_agents.hub.server.curator.routes.ledger`` the ledger's one writer.
 
 ``measure_outcomes`` is the job ``curator.outcomes``, every ten minutes: for each change of the Curator merged at least
 the charter's ``outcome_days`` (7 by default) ago and not measured yet, in a transaction of its own under the change's
@@ -41,8 +41,8 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from evo_agents.hub import curator, ledger, ops_events, review, tables, tiers
 from evo_agents.hub.server import audit
-from evo_agents.hub.server import ledger as ledger_lines
 from evo_agents.hub.server.changes.service import tiers as change_tiers
+from evo_agents.hub.server.curator.service import ledger as ledger_lines
 from evo_agents.hub.server.releases.service import skill_release
 from evo_agents.hub.server.shift_hours import cancel_queued
 

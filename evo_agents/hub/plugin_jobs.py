@@ -17,7 +17,7 @@ which calls each such job of the plugins the project enables with that project a
 their cron. Its lock and queueing lock are the project's (``jobs.value_check_lock``): one runs at a time, at most one
 waits, and the batches that come meanwhile join it.
 
-An archived project (``evo_agents.hub.server.project_archive``) counts as enabling no plugin here: no job runs for it.
+An archived project (``evo_agents.hub.server.project_registry.routes.project_archive``) counts as enabling no plugin here: no job runs for it.
 
 Outside ``evo_agents.hub.server``: the job worker imports it.
 """

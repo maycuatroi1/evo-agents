@@ -20,10 +20,10 @@ from evo_agents.hub.server.accounts.models.quota import ProviderQuota
 from evo_agents.hub.server.accounts.service import provider_accounts as service
 from evo_agents.hub.server.accounts.service.providers import as_probe
 from evo_agents.hub.server.accounts.service.shapes import ProviderAccountChange, ProviderAccountWrite
-from evo_agents.hub.server.auth import NO_STORE
 from evo_agents.hub.server.autonomy.service import guards as route_autonomy
 from evo_agents.hub.server.errors import ErrorBody
 from evo_agents.hub.server.gateway.service import sync as gateway_sync
+from evo_agents.hub.server.identity.models.auth import NO_STORE
 from evo_agents.hub.server.security import CurrentUser
 
 log = logging.getLogger(__name__)

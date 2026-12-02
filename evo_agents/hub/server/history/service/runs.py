@@ -38,7 +38,7 @@ from evo_agents.hub.server.history.models import (
     NameReport,
 )
 from evo_agents.hub.server.history.service.readers import Reader, owner_access, reader_of
-from evo_agents.hub.server.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.run_state import RunStep, notify_queued, write_event
 from evo_agents.hub.server.runs.models import NOT_HELD
 from evo_agents.hub.server.runs.service.claims import worker_of

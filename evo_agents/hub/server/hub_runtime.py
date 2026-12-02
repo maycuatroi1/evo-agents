@@ -57,11 +57,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from evo_agents.hub import runs, system_context, system_spec, tables, task_runs
-from evo_agents.hub.server import (
-    dlp_policy,
-    hub_run_events,
-    hub_tools,
-)
+from evo_agents.hub.server import hub_run_events, hub_tools
 from evo_agents.hub.server.agent_accounts.service.mask import mask_run, mask_values
 from evo_agents.hub.server.chats.service.prompts import chat_prompt
 from evo_agents.hub.server.chats.service.runs import agent_reply, chat_run
@@ -70,6 +66,8 @@ from evo_agents.hub.server.gateway.models.accounts import Asker
 from evo_agents.hub.server.gateway.models.sync import NAME as GATEWAY_CONNECTION
 from evo_agents.hub.server.gateway.service import accounts as gateway_accounts
 from evo_agents.hub.server.gateway.service.leases import used_with
+from evo_agents.hub.server.hub_admin.models.dlp_policy import Blocked
+from evo_agents.hub.server.hub_admin.service.dlp_policy import enforce_json
 from evo_agents.hub.server.notifications.service.notifier import NOTIFIER
 from evo_agents.hub.server.orchestrator.service import threads as orchestrator
 from evo_agents.hub.server.profile_store import by_id, version_rules
@@ -483,9 +481,7 @@ async def _rounds(
     while found.rounds < MAX_ROUNDS and time.monotonic() < deadline:
         found.rounds += 1
         sent = {"messages": messages}  # the hub's own tools are no data of the project's
-        sent = await dlp_policy.enforce_json(
-            turn.engine, held.project_id, "hub_runtime", sent, run_id=held.run_id, fresh=fresh
-        )
+        sent = await enforce_json(turn.engine, held.project_id, "hub_runtime", sent, run_id=held.run_id, fresh=fresh)
         messages[:] = sent["messages"]  # redacted once: a later round counts what is new alone
         fresh = None
         body = {"model": held.model, "messages": messages, "tools": hub_tools.offered(turn.names)}
@@ -621,7 +617,7 @@ async def take_turn(engine: AsyncEngine, config, blobs, sealer, run_id: int, *, 
     except (GatewayOff, GatewayError, TimeoutError) as exc:
         await _fail(engine, run_id, f"the hub runtime failed: {exc or type(exc).__name__}")
         return {"run_id": run_id, "state": "failed"}
-    except dlp_policy.Blocked as exc:  # kinds and counts, never a value
+    except Blocked as exc:  # kinds and counts, never a value
         await _fail(engine, run_id, f"the hub runtime failed: {exc}")
         return {"run_id": run_id, "state": "failed"}
     except Exception as exc:

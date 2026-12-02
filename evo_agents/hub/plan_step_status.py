@@ -7,7 +7,7 @@ run's plan), and complete with ``mark_steps_done``. Once the revision is written
 revision before with those of the new one, and emits the event once for each step whose status differs, in the order
 of the steps, in the transaction that wrote the plan: for the plugins granted ``plans:read`` and into hub_events
 (``evo_agents.hub.plugin_events``), where the Loop reads it by cursor and the wait of a plan run wakes on it
-(``evo-agents worker wait --on plan.step``, ``evo_agents.hub.server.run_waits``). So a run that waits on another plan's
+(``evo-agents worker wait --on plan.step``, ``evo_agents.hub.server.runs.routes.run_waits``). So a run that waits on another plan's
 step wakes once that step is done, not when a timer runs out.
 
 A step is named as plans name it (``plans.step_key``: its id, else its order, else its position), which is what

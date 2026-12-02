@@ -1,4 +1,4 @@
-"""A run's account hits its usage limit: POST /v1/worker/runs/{id}/rate-limit (``evo_agents.hub.server.rate_limits``)
+"""A run's account hits its usage limit: POST /v1/worker/runs/{id}/rate-limit (``evo_agents.hub.server.runs.routes.rate_limits``)
 and ``account_choice.fail_over``.
 
 The checks the claude-account-rotation plan names for its third step, on the hub's side, for the accounts of the

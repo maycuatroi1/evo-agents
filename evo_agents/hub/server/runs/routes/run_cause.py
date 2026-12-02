@@ -11,8 +11,6 @@ from fastapi import APIRouter, HTTPException, Request
 from evo_agents.hub.server.base.models import ProjectName
 from evo_agents.hub.server.errors import ErrorBody
 from evo_agents.hub.server.runs.models import MAX_ID
-from evo_agents.hub.server.runs.models.run_cause import CAUSE_KEY as CAUSE_KEY
-from evo_agents.hub.server.runs.models.run_cause import CLASSIFIED as CLASSIFIED
 from evo_agents.hub.server.runs.models.run_cause import CauseRestored
 from evo_agents.hub.server.runs.service import run_cause as service
 from evo_agents.hub.server.runs.service.run_cause import classified  # noqa: F401 (core_plugin_api reads it here)

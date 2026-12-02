@@ -37,7 +37,6 @@ from evo_agents.hub.server.errors import ErrorBody
 from evo_agents.hub.server.project_registry.models.projects import Project
 from evo_agents.hub.server.project_registry.service import project_archive as service
 from evo_agents.hub.server.project_registry.service.project_archive import Archived as Archived
-from evo_agents.hub.server.project_registry.service.project_archive import refuse_archived as refuse_archived
 from evo_agents.hub.server.security import CurrentUser
 
 log = logging.getLogger(__name__)

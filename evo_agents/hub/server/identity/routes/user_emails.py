@@ -23,7 +23,6 @@ from evo_agents.hub.server.base.models import LOGIN_NAME
 from evo_agents.hub.server.errors import ErrorBody
 from evo_agents.hub.server.identity.models.user_emails import MAX_ID, EmailAdd, UserEmail
 from evo_agents.hub.server.identity.service import user_emails as service
-from evo_agents.hub.server.identity.service.user_emails import logins_of_emails as logins_of_emails
 from evo_agents.hub.server.security import CurrentUser
 
 router = APIRouter(prefix="/v1/emails", tags=["emails"], responses={401: {"model": ErrorBody}})

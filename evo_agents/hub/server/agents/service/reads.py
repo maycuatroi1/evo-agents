@@ -30,7 +30,8 @@ from evo_agents.hub.server.chats.service.agents import agent_run
 from evo_agents.hub.server.mcp_text import memory_about, memory_line
 from evo_agents.hub.server.memories.service import core as memories
 from evo_agents.hub.server.memories.service.audience import label_audience
-from evo_agents.hub.server.projects import ProjectAccess, access_of, not_found, project_access
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess, not_found
+from evo_agents.hub.server.project_registry.service.access import access_of, project_access
 from evo_agents.hub.server.security import Principal
 
 log = logging.getLogger(__name__)

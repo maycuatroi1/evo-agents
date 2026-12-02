@@ -52,7 +52,8 @@ from evo_agents.hub.server.errors import ErrorBody
 from evo_agents.hub.server.market.models.install import GitHubInstallIn
 from evo_agents.hub.server.market.service.install import Installing, install_github
 from evo_agents.hub.server.notifications.service.notifier import NOTIFIER
-from evo_agents.hub.server.projects import ProjectAccess, project_access
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.security import CurrentUser, Principal, member_principal
 from evo_agents.hub.tables_settings import PROPOSAL_KINDS, PROPOSAL_STATES
 from evo_agents.plugins.signing import default_sigstore

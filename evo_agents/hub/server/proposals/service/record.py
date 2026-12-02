@@ -57,7 +57,7 @@ has passed (the job curator.collect). With the charter's ``answer_by`` agent, a 
 again, gets a thread in the project's triage chat whose agent answers it for the review run's owner
 (``evo_agents.hub.server.curator.service.threads``). A proposal of kind memory may promote agents' memories in place of a plan
 (``evo_agents.hub.server.memories.service.promotion``): accepting it writes a shared memory, and makes no plan. Recording a
-proposal and answering it each add a line to its ledger (``evo_agents.hub.server.ledger``), the first with the figures that set it off. A proposal of kind ``revert`` with
+proposal and answering it each add a line to its ledger (``evo_agents.hub.server.curator.routes.ledger``), the first with the figures that set it off. A proposal of kind ``revert`` with
 ``revert_of`` is the hub's own, made when the figures of a merged change got worse (``evo_agents.hub.server.outcomes``).
 The routes live in ``evo_agents.hub.server.proposals.routes`` (``record``, and ``reads``, which read findings and
 proposals and answer a proposal through ``service.reads``), the SQL in ``proposals.repository``, the models in
@@ -86,28 +86,28 @@ from evo_agents.harness import load_schema
 from evo_agents.hub import judge, review, runs, tiers, webhook_events
 from evo_agents.hub.plans import PLAN_ID, VERIFY_RULE, PlanProblem, check_body, check_json
 from evo_agents.hub.probes import probe_paths
-from evo_agents.hub.server import (
-    earlier,
-    facet_figures,
-)
-from evo_agents.hub.server import ledger as ledger_lines
+from evo_agents.hub.server import facet_figures
 from evo_agents.hub.server.changes.models.views import Change
 from evo_agents.hub.server.changes.service import tiers as change_tiers
 from evo_agents.hub.server.changes.service.tiers import graph_view
+from evo_agents.hub.server.curator.service import ledger as ledger_lines
 from evo_agents.hub.server.history.service import search as history_search
 from evo_agents.hub.server.kg.service.audience import person_audience
 from evo_agents.hub.server.memories.service import promotion as memory_promotion
 from evo_agents.hub.server.plans import service as plan_service
 from evo_agents.hub.server.probes.service import fixes as probe_fixes
 from evo_agents.hub.server.probes.service import probes as stored_probes
-from evo_agents.hub.server.projects import ProjectAccess, project_access
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.proposals.models import EvidenceIn, Finding, FindingIn, NightFiguresView
 from evo_agents.hub.server.proposals.repository import record as store
 from evo_agents.hub.server.proposals.repository.record import project_repos
 from evo_agents.hub.server.proposals.service.shapes import Proposal, ProposalIn
 from evo_agents.hub.server.run_state import write_event
 from evo_agents.hub.server.runs.models import NOT_HELD
+from evo_agents.hub.server.runs.models.earlier import REPEATED
 from evo_agents.hub.server.runs.service.claims import worker_of
+from evo_agents.hub.server.runs.service.earlier import closed_like
 from evo_agents.hub.server.runs.service.views import visible_plans
 from evo_agents.hub.server.security import MACHINE, WEB, Principal, holds
 from evo_agents.hub.server.systems.service import curation as system_curation
@@ -284,9 +284,9 @@ async def record_finding(request: Request, body: FindingIn, held) -> Finding:
         evidence = await resolve(conn, request, run, access, body.evidence)
         if body.fix_of is not None:
             evidence += (await _fix_assigned(conn, run, access, body.fix_of)).results
-        closed = await earlier.closed_like(conn, access, body.lens, body.title, evidence)
+        closed = await closed_like(conn, access, body.lens, body.title, evidence)
         if closed is not None:
-            raise HTTPException(409, earlier.REPEATED.format(id=closed.id, lens=closed.lens, status=closed.status))
+            raise HTTPException(409, REPEATED.format(id=closed.id, lens=closed.lens, status=closed.status))
         values = {
             "project_id": run.project_id,
             "run_id": run_id,

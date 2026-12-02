@@ -20,7 +20,7 @@ from fastapi.responses import StreamingResponse
 from evo_agents.hub import outputs
 from evo_agents.hub.blobs import BlobStoreUnavailable
 from evo_agents.hub.server.base.errors import NotFound
-from evo_agents.hub.server.blobs import blob_store
+from evo_agents.hub.server.blob_store.service.store import blob_store
 
 CACHE = "private, max-age=3600"
 NO_CACHE = "private, no-cache"  # an interactive answer's policy follows the chat's restriction as it is now

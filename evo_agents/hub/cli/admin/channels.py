@@ -1,5 +1,5 @@
 """``evo-agents hub admin telegram|telegram-unlink|channel-link|channel-unlink``: the hub's Telegram bot and the
-channels members are linked by (``evo_agents.hub.server.admin``).
+channels members are linked by (``evo_agents.hub.server.hub_admin.routes.admin``).
 
 ``telegram`` prints the bot and where its webhook points, and ``--set-webhook`` points it at this hub.
 ``telegram-unlink LOGIN`` unlinks a member's Telegram chat. ``channel-link LOGIN KIND KEY=VALUE...`` links a member's

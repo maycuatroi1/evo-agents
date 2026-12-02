@@ -1,4 +1,4 @@
-"""The task runs of plugins (``evo_agents.hub.server.task_dispatch``): the plugin a token names, the checks of a
+"""The task runs of plugins (``evo_agents.hub.server.runs.routes.task_dispatch``): the plugin a token names, the checks of a
 dispatch, queueing a task run and its next attempt, a task as its latest run has it, its prompt at the claim, its
 result at the end, and the draft pull request of a branch it pushed."""
 
@@ -39,7 +39,7 @@ from evo_agents.hub.server.runs.service.claims import worker_of
 from evo_agents.hub.server.runs.service.dispatch import insert_run
 from evo_agents.hub.server.security import holds
 
-log = logging.getLogger("evo_agents.hub.server.task_dispatch")
+log = logging.getLogger("evo_agents.hub.server.runs.routes.task_dispatch")
 
 TOKEN_HINT = "a live plugin token is required: Authorization: Bearer evp_..., the token the plugin host hands a backend"
 

@@ -26,8 +26,8 @@ from sqlalchemy import func, select, update
 from evo_agents.hub import log as hub_log
 from evo_agents.hub import tables
 from evo_agents.hub.server.app import create_app
+from evo_agents.hub.server.identity.routes.web_auth import LOGIN_COOKIE, LOGIN_PURPOSE
 from evo_agents.hub.server.security import SESSION_COOKIE, TOKEN_TTL, hash_token, sign
-from evo_agents.hub.server.web_auth import LOGIN_COOKIE, LOGIN_PURPOSE
 from tests.hub.fake_github import Account
 from tests.hub.live import bearer, sql
 

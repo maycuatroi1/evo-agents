@@ -53,7 +53,8 @@ from evo_agents.hub.server.orchestrator.service import threads as orchestrator
 from evo_agents.hub.server.plans import models as plan_models
 from evo_agents.hub.server.plans import service as plan_service
 from evo_agents.hub.server.profile_store import by_handle
-from evo_agents.hub.server.projects import ProjectAccess, project_access
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.runs.models import Rerun
 from evo_agents.hub.server.runs.service.candidates import candidates_of
 from evo_agents.hub.server.runs.service.controls import rerun_in, rerun_plan_in

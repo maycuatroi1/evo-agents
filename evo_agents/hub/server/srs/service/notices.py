@@ -44,7 +44,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from evo_agents.hub import signals
 from evo_agents.hub.runs import ACTIVE_STATES
 from evo_agents.hub.server.notifications.service.notifier import NOTIFIER
-from evo_agents.hub.server.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.security import holds
 from evo_agents.hub.server.srs.repository import people, store
 from evo_agents.hub.server.srs.repository.store import DocumentRow, Settings, VersionRow

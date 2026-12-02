@@ -1,4 +1,4 @@
-"""The shape of one of the caller's tokens (``evo_agents.hub.server.tokens``)."""
+"""The shape of one of the caller's tokens (``evo_agents.hub.server.identity.routes.tokens``)."""
 
 from __future__ import annotations
 

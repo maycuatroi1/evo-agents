@@ -1,4 +1,4 @@
-"""The caller's overview, for the web's Home (``evo_agents.hub.server.overview``): what the caller sees
+"""The caller's overview, for the web's Home (``evo_agents.hub.server.runs.routes.overview``): what the caller sees
 (``scope``), the runs whose agent works by member (``running_by_member``), and the overview itself (``overview``), in
 one transaction of a ``UnitOfWork``."""
 
@@ -13,7 +13,8 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.curator.service.status import curator_overview
-from evo_agents.hub.server.projects import ProjectAccess, project_access
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.runs.models.overview import (
     DAYS,
     RUNNING_STATES,
@@ -28,7 +29,7 @@ from evo_agents.hub.server.runs.models.overview import (
 from evo_agents.hub.server.runs.repository import overview as repository
 from evo_agents.hub.server.runs.service.views import sees_unplanned, visible_plans
 
-log = logging.getLogger("evo_agents.hub.server.overview")
+log = logging.getLogger("evo_agents.hub.server.runs.routes.overview")
 
 
 async def granted_access(conn: AsyncConnection, user) -> list[ProjectAccess]:

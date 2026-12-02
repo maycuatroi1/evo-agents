@@ -15,7 +15,8 @@ from evo_agents.hub.server.base.auditor import Auditor
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.ops.models import views as ops_views
 from evo_agents.hub.server.ops.repository import threads as ops_threads
-from evo_agents.hub.server.projects import ProjectAccess, project_access
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.security import Principal, holds
 from evo_agents.hub.server.systems.models.ops import DefaultSystem, OpsBatch, OpsSettings, SystemOps
 from evo_agents.hub.server.systems.repository import ops as ops_rows

@@ -1,4 +1,4 @@
-"""The SQL of what earlier review nights found (``evo_agents.hub.server.earlier``): a project's findings, the
+"""The SQL of what earlier review nights found (``evo_agents.hub.server.runs.routes.earlier``): a project's findings, the
 proposals that name them with their changes and ledgers, and the proposals rejected lately."""
 
 from __future__ import annotations

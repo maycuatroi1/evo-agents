@@ -58,7 +58,8 @@ def moved_to(hub_db, run_id: int, state: str, cost: float) -> None:
 
 def own_task(client, hub_db, task: str = "Fix it"):
     """hand_own_task of the plugin for its agent type triager, in a transaction of its own."""
-    from evo_agents.hub.server import task_dispatch  # imported late: the hub modules import in a fixed order
+    # imported late: the hub modules import in a fixed order
+    from evo_agents.hub.server.runs.routes import task_dispatch
 
     pid = project_id(hub_db)
 
@@ -70,7 +71,7 @@ def own_task(client, hub_db, task: str = "Fix it"):
 
 
 def again(client, run_id: int):
-    from evo_agents.hub.server import task_dispatch
+    from evo_agents.hub.server.runs.routes import task_dispatch
 
     async def call():
         async with client.app.state.engine.begin() as conn:

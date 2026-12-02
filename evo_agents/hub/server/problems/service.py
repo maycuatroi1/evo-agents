@@ -27,7 +27,7 @@ from evo_agents.hub.server.problems.models import (  # noqa: F401 (ProblemRef: t
     ProjectProblemWrite,
 )
 from evo_agents.hub.server.problems.repository import STORE
-from evo_agents.hub.server.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.security import Principal
 
 log = logging.getLogger(__name__)

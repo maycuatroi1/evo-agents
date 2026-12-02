@@ -14,11 +14,13 @@ from evo_agents.hub.access import Refused
 from evo_agents.hub.kg.build.queue import QueueBusy, queue_build
 from evo_agents.hub.kg.protocol import RunLog
 from evo_agents.hub.kg.store.source_state import SourceState, source_state
-from evo_agents.hub.server import audit, project_archive
+from evo_agents.hub.server import audit
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.kg.models.graph import Build, Builds, MissingBlobs, Queued, RunCommitted, Runs, RunState
 from evo_agents.hub.server.kg.repository import graph as repository
-from evo_agents.hub.server.projects import ProjectAccess, project_access
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.service import project_archive
+from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.security import holds
 from evo_agents.schema.policy import Label
 

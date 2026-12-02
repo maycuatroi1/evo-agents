@@ -384,7 +384,7 @@ class WorkerHub:
         return await self.call("POST", self.run(run_id, "decisions"), body)
 
     async def wait(self, run_id: int, body: dict) -> dict:
-        """Wait, in plan run ``run_id``, for a time or an event of the hub (``evo_agents.hub.server.run_waits``)."""
+        """Wait, in plan run ``run_id``, for a time or an event of the hub (``evo_agents.hub.server.runs.routes.run_waits``)."""
         return await self.call("POST", self.run(run_id, "waits"), body)
 
     async def merge_check(self, run_id: int, body: dict) -> dict:

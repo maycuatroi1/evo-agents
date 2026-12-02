@@ -23,11 +23,11 @@ LOGIN = "auth.login"
 LOGOUT = "auth.logout"
 TOKEN_REVOKE = "token.revoke"
 # A hub admin registered a first-party app that signs members in, or revoked it with its sessions
-# (evo_agents.hub.server.app_sessions); the target is "app:<name>", never its secret. Its sign-ins are LOGIN rows of
+# (evo_agents.hub.server.identity.routes.app_sessions); the target is "app:<name>", never its secret. Its sign-ins are LOGIN rows of
 # target "app:<name>".
 AUTH_APP_CREATE = "auth_app.create"
 AUTH_APP_REVOKE = "auth_app.revoke"
-# A project's admin set its DLP policy (evo_agents.hub.server.dlp_policy): "<project> mode=<m> kinds=<n> keywords=<n>",
+# A project's admin set its DLP policy (evo_agents.hub.server.hub_admin.routes.dlp_policy): "<project> mode=<m> kinds=<n> keywords=<n>",
 # never a keyword.
 DLP_POLICY = "dlp.policy"
 # A project's admin added, changed or deleted an outbound webhook (evo_agents.hub.server.webhooks):
@@ -36,18 +36,18 @@ WEBHOOK_CREATE = "webhook.create"
 WEBHOOK_UPDATE = "webhook.update"
 WEBHOOK_DELETE = "webhook.delete"
 # A member's emails belong to no project; a target names the row and the member, "email:<id> user=<login>", never the
-# address (evo_agents.hub.server.user_emails).
+# address (evo_agents.hub.server.identity.routes.user_emails).
 EMAIL_ADD = "user_email.add"
 EMAIL_REMOVE = "user_email.remove"
 GRANT_PUT = "grant.put"
 GRANT_DELETE = "grant.delete"
 PROJECT_REGISTER = "project.register"
 PROJECT_UPDATE = "project.update"
-# An admin of the project or a hub admin archived it or made it live again (evo_agents.hub.server.project_archive); the
+# An admin of the project or a hub admin archived it or made it live again (evo_agents.hub.server.project_registry.routes.project_archive); the
 # target is the project.
 PROJECT_ARCHIVE = "project.archive"
 PROJECT_UNARCHIVE = "project.unarchive"
-# An invite link (evo_agents.hub.server.invites) was made, accepted or revoked; the target names the link and what it
+# An invite link (evo_agents.hub.server.identity.routes.invites) was made, accepted or revoked; the target names the link and what it
 # gives, "invite:<id> kind=<kind> [project=<p> role=<r> max_level=<l>] [for=<login>]", never its token. A join link's
 # rows are in its project.
 INVITE_CREATE = "invite.create"
@@ -306,7 +306,7 @@ PLUGIN_DISABLE = "plugin.disable"  # the hub turned off an installed version tha
 # publisher a hub admin trusted or stopped trusting, "market:<OWNER/REPO>" for a market source added or removed.
 PLUGIN_PUBLISHER_ADD = "plugin.publisher.add"
 PLUGIN_PUBLISHER_REMOVE = "plugin.publisher.remove"
-# A hub admin turned a project's self-managed state on or off (evo_agents.hub.server.project_admin), in the project:
+# A hub admin turned a project's self-managed state on or off (evo_agents.hub.server.project_registry.routes.project_admin), in the project:
 # "<project> self_managed=true owners=<the trusted GitHub owners>" or "<project> self_managed=false"; the admins of such a
 # project then install plugins (plugin.install|upgrade|remove with the project), give grants (grant.put, grant.delete)
 # and make invite links (invite.create) themselves.

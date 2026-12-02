@@ -1,4 +1,4 @@
-"""The shape of a cause restored (``evo_agents.hub.server.run_cause``) and the keys of the run events that a plugin's
+"""The shape of a cause restored (``evo_agents.hub.server.runs.routes.run_cause``) and the keys of the run events that a plugin's
 classification of a failed run's cause, or its undoing, writes."""
 
 from __future__ import annotations

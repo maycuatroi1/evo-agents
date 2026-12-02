@@ -44,7 +44,7 @@ from evo_agents.hub.feature_rule import feature_on  # noqa: F401 (where the jobs
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.base.models import StrictModel
 from evo_agents.hub.server.errors import error_response
-from evo_agents.hub.server.projects import project_access
+from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.security import Principal
 from evo_agents.hub.tables_settings import KINDS
 

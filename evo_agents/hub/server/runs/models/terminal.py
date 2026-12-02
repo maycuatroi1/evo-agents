@@ -1,4 +1,4 @@
-"""The limits and the refusal of the web terminal (``evo_agents.hub.server.terminal``), and what of a terminal session
+"""The limits and the refusal of the web terminal (``evo_agents.hub.server.runs.routes.terminal``), and what of a terminal session
 the service reads and sets when it opens one."""
 
 from __future__ import annotations

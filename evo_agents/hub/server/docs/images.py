@@ -25,7 +25,7 @@ from fastapi.responses import StreamingResponse
 from evo_agents.hub import blob_gc
 from evo_agents.hub.blobs import BlobStoreUnavailable
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
-from evo_agents.hub.server.blobs import blob_store
+from evo_agents.hub.server.blob_store.service.store import blob_store
 from evo_agents.hub.server.docs import repository
 from evo_agents.hub.tables_docs import MAX_IMAGE_BYTES
 

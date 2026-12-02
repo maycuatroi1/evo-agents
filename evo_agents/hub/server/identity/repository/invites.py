@@ -1,4 +1,4 @@
-"""The SQL of invite links (``evo_agents.hub.server.invites``): the links with their status, a link locked, and what
+"""The SQL of invite links (``evo_agents.hub.server.identity.routes.invites``): the links with their status, a link locked, and what
 accepting a link and spending its right write."""
 
 from __future__ import annotations

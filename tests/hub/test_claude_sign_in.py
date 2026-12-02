@@ -1,4 +1,4 @@
-"""Signing a Claude account in from the web page (``evo_agents.hub.server.claude_sign_in``): the hub starts a PKCE
+"""Signing a Claude account in from the web page (``evo_agents.hub.server.credentials.routes.claude_sign_in``): the hub starts a PKCE
 sign-in whose verifier only it can open, the member pastes the code claude.ai shows, and the hub trades it for the
 token `claude setup-token` makes and keeps it as an account, new or renewed, with no terminal.
 
@@ -19,8 +19,8 @@ pytest.importorskip("sqlalchemy", reason="the hub tables need the hub-server ext
 from fastapi import HTTPException
 
 from evo_agents.hub import claude_oauth
-from evo_agents.hub.server.claude_sign_in import FLOW_TTL, open_flow, seal_flow
 from evo_agents.hub.server.credentials.models.sealing import Sealer, new_key
+from evo_agents.hub.server.credentials.routes.claude_sign_in import FLOW_TTL, open_flow, seal_flow
 from tests.hub import pg
 from tests.hub.test_account_oauth_login import VAR, account_row, anthropic, sample  # noqa: F401 (a fixture)
 from tests.hub.test_secrets_cli import needs_pg
@@ -98,7 +98,9 @@ def start(hub, who: str = "owner") -> tuple[str, str]:
 
 @needs_pg
 def test_a_pasted_code_adds_an_account_and_a_second_sign_in_renews_it(hub, anthropic, caplog):
-    caplog.set_level(logging.INFO, logger="evo_agents.hub.server.claude_sign_in")  # its log line is written
+    caplog.set_level(
+        logging.INFO, logger="evo_agents.hub.server.credentials.routes.claude_sign_in"
+    )  # its log line is written
     token = give_setup_token(anthropic, "code-one")
     flow, state = start(hub)
     before = datetime.now(UTC)

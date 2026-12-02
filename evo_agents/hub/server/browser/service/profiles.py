@@ -30,7 +30,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub.blobs import KIND_LIMITS, BlobStore
 from evo_agents.hub.server import audit
-from evo_agents.hub.server.blobs import fetch_bytes, put_bytes
+from evo_agents.hub.server.blob_store.service.store import fetch_bytes, put_bytes
 from evo_agents.hub.server.browser.models.profiles import (
     FORMAT,
     KIND,

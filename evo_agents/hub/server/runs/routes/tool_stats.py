@@ -38,7 +38,6 @@ from evo_agents.hub.server.errors import ErrorBody
 from evo_agents.hub.server.plans import models as plan_models
 from evo_agents.hub.server.runs.models import RunId
 from evo_agents.hub.server.runs.models.tool_stats import MAX_STATS_DAYS, STATS_DAYS, ProjectToolStats, RunToolStats
-from evo_agents.hub.server.runs.models.tool_stats import ToolFigures as ToolFigures
 from evo_agents.hub.server.runs.service import tool_stats as service
 from evo_agents.hub.server.runs.service.tool_stats import (  # noqa: F401 (run_state, run_events, run_reaper, tests)
     record,

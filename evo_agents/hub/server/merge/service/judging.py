@@ -15,7 +15,7 @@ from evo_agents.hub import findings, judge, judges, merge_gate, merge_infra, run
 from evo_agents.hub.server.changes.models.views import security_dimension, security_findings
 from evo_agents.hub.server.merge.models.judge import MergeVerdictIn
 from evo_agents.hub.server.merge.repository import judge as repository
-from evo_agents.hub.server.projects import project_access
+from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.runs.models import NOT_HELD
 from evo_agents.hub.server.runs.service.claims import worker_of
 from evo_agents.hub.server.runs.service.dispatch import insert_run

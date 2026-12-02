@@ -61,7 +61,8 @@ from evo_agents.hub.server.chats.service.access import chat_access, label_reader
 from evo_agents.hub.server.chats.service.agents import agent_run
 from evo_agents.hub.server.chats.service.prompts import run_clearers
 from evo_agents.hub.server.chats.service.runs import chat_run
-from evo_agents.hub.server.projects import ProjectAccess, project_access
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.run_audience import note
 from evo_agents.hub.server.security import MACHINE, Principal
 from evo_agents.schema.policy import DEFAULT_LEVELS

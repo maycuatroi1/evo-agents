@@ -16,7 +16,7 @@ from evo_agents.hub.server.chats.repository.views import message_select
 from evo_agents.hub.server.chats.service.access import chat_access, label_reader
 from evo_agents.hub.server.chats.service.read import readable, run_readers
 from evo_agents.hub.server.outputs.service.serving import serve
-from evo_agents.hub.server.run_events import claimed_run
+from evo_agents.hub.server.runs.service.run_events import claimed_run
 from evo_agents.hub.server.runs.service.views import readable_run
 from evo_agents.hub.server.security import Principal
 

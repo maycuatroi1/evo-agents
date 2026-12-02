@@ -106,7 +106,7 @@ if pg.DSN:
     from sqlalchemy import func, select
 
     from evo_agents.hub.server.problems import service as problem_routes
-    from evo_agents.hub.server.projects import ProjectAccess
+    from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
     from evo_agents.hub.server.security import Principal, RunScope
     from tests.hub.test_autonomy_policy import GRANTS, _registered, hub  # noqa: F401 (hub is a fixture)
     from tests.hub.test_plans import PROJECT

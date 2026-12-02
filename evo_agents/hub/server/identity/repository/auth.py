@@ -1,4 +1,4 @@
-"""The SQL of signing in and of who the caller is (``evo_agents.hub.server.auth``): the users row of a GitHub account,
+"""The SQL of signing in and of who the caller is (``evo_agents.hub.server.identity.routes.auth``): the users row of a GitHub account,
 the grants it holds and the token a request came with."""
 
 from __future__ import annotations

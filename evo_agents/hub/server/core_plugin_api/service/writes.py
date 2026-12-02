@@ -16,7 +16,6 @@ from evo_agents.hub.jobs import JobQueue
 from evo_agents.hub.kg.build.queue import queue_if_configured
 from evo_agents.hub.plugin_calls import enabled_in, manifest_of
 from evo_agents.hub.server import audit as audit_log
-from evo_agents.hub.server.admin import project_ladder
 from evo_agents.hub.server.core_plugin_api.models.types import Invite, Plugin, Refused, SignalPushed
 from evo_agents.hub.server.core_plugin_api.repository.writes import (
     add_ingest_key,
@@ -28,7 +27,8 @@ from evo_agents.hub.server.core_plugin_api.repository.writes import (
 from evo_agents.hub.server.core_plugin_api.service.access import ROLES
 from evo_agents.hub.server.core_plugin_api.service.handles import own_plugin, refusing
 from evo_agents.hub.server.core_plugin_api.service.reads import enabled_project
-from evo_agents.hub.server.invites import DEFAULT_DAYS, JOIN, PAGE, PREFIX, TOKEN_BYTES
+from evo_agents.hub.server.hub_admin.service.admin import project_ladder
+from evo_agents.hub.server.identity.models.invites import DEFAULT_DAYS, JOIN, PAGE, PREFIX, TOKEN_BYTES
 from evo_agents.hub.server.notifications.service.notifier import NOTIFIER
 from evo_agents.hub.server.security import hash_token
 from evo_agents.hub.server.signals.models import SignalIn

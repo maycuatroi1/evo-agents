@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub import curator, review, tables
 from evo_agents.hub.server import facet_figures
-from evo_agents.hub.server.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.runs.service.views import visible_plans
 from evo_agents.hub.server.systems.service import curation as system_curation
 

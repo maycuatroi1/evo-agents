@@ -47,7 +47,7 @@ from evo_agents.hub.server.forge.client.github_app import GitHubApp
 from evo_agents.hub.server.forge.models.github import GitHubRefused, GitHubUnavailable
 from evo_agents.hub.server.merge.service import pulls
 from evo_agents.hub.server.merge.service import trailers as pull_trailers
-from evo_agents.hub.server.projects import project_access
+from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.releases.models.github import TAGS, ReadFailed
 from evo_agents.hub.server.releases.models.land import TAG, Hacking, Landing, Refusal
 from evo_agents.hub.server.releases.repository import runs as runs_repo

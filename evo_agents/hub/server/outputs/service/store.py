@@ -2,8 +2,8 @@
 are ``outputs.routes``'s, the bytes ``content``'s.
 
 A machine sends outputs in two calls, as the run's log goes (``run_events``): ``issue`` hands out the presigned PUTs
-of the blobs of kind run-output the project does not hold yet (``blobs.issue_uploads``), ``record`` commits those
-uploads (``blobs.commit_uploads``) and records the outputs, those whose bytes the project held already (an item with
+of the blobs of kind run-output the project does not hold yet (``blob_store.service.store.issue_uploads``), ``record`` commits those
+uploads (``store.commit_uploads``) and records the outputs, those whose bytes the project held already (an item with
 no ``upload_id``) included. Both hold the run's limits against what it holds (MAX_RUN_OUTPUTS outputs and
 MAX_RUN_BYTES, a SHA-256 the run holds counting once; 413 naming the limit) and refuse an output of source tool when
 the project's switch is off (409). ``record`` writes the rows holding the run's row lock and the blob lock shared, so a
@@ -36,7 +36,8 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from evo_agents.hub import blob_gc, chats, outputs, runs
 from evo_agents.hub.server.base.errors import Conflict, Unprocessable
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
-from evo_agents.hub.server.blobs import Mismatch, UploadItem, Uploads, commit_uploads, issue_uploads, put_bytes
+from evo_agents.hub.server.blob_store.models.uploads import Mismatch, UploadItem, Uploads
+from evo_agents.hub.server.blob_store.service.store import commit_uploads, issue_uploads, put_bytes
 from evo_agents.hub.server.chats.repository.store import write_event as write_chat_event
 from evo_agents.hub.server.errors import error_response
 from evo_agents.hub.server.outputs.models import OutputBatch, OutputIn, OutputUploadItem, RecordedOutputs, Target

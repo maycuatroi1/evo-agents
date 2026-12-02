@@ -192,7 +192,7 @@ RELAY_RULE = (
 )
 
 
-# How the agent of a plan run waits for a time or an event of the hub (``server.run_waits``) instead of asking.
+# How the agent of a plan run waits for a time or an event of the hub (``server.runs.routes.run_waits``) instead of asking.
 WAIT_RULE = (
     "- When the work waits for a time, or for something that happens on the hub (a step of another plan done, a "
     "baseline of a canvas approved, a claim or a task changing, signals posted), wait for it rather than ask the owner "

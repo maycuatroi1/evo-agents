@@ -64,7 +64,7 @@ from evo_agents.hub.server.curator.repository import threads as store
 from evo_agents.hub.server.forge.models.forges import forge_named, github_target
 from evo_agents.hub.server.forge.models.github import GitHubRefused, GitHubUnavailable
 from evo_agents.hub.server.merge.repository import gate as merge_gate
-from evo_agents.hub.server.projects import project_access
+from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.proposals.models import ProposalAnswer
 from evo_agents.hub.server.proposals.service.reads import answer_proposal_as
 from evo_agents.hub.server.proposals.service.record import planned_tiers_of

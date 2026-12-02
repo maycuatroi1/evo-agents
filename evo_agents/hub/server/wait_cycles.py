@@ -180,11 +180,11 @@ def _why(edge: Edge, cycle: list[Edge], nodes: dict[int, Node]) -> str:
 
 async def _break(conn: AsyncConnection, edge: Edge) -> int | None:
     """Answer wait ``edge.wait_id`` when it still closes a cycle, in the caller's transaction; the run it woke."""
-    from evo_agents.hub.server import run_waits
     from evo_agents.hub.server.agents.service import (
         asks as agent_asks,  # they hand work through the routes that import this
     )
     from evo_agents.hub.server.run_state import write_event
+    from evo_agents.hub.server.runs.service.run_waits import wake
 
     edges, _ = await graph(conn)
     now = next((e for e in edges if e.wait_id == edge.wait_id), None)
@@ -201,7 +201,7 @@ async def _break(conn: AsyncConnection, edge: Edge) -> int | None:
     )
     d = tables.decisions
     row = (await conn.execute(select(d.c.project_id, d.c.plan_id).where(d.c.id == now.wait_id))).one()
-    woke = await run_waits.wake(conn, now.wait_id, row.project_id, row.plan_id, runs.clip(text, runs.MAX_ANSWER_BYTES))
+    woke = await wake(conn, now.wait_id, row.project_id, row.plan_id, runs.clip(text, runs.MAX_ANSWER_BYTES))
     if woke is None:
         return None
     event = {

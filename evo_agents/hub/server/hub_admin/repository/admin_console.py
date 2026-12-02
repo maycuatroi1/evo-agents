@@ -1,4 +1,4 @@
-"""The SQL of the audit trail and every user's tokens (``evo_agents.hub.server.admin_console``): a page of the
+"""The SQL of the audit trail and every user's tokens (``evo_agents.hub.server.hub_admin.routes.admin_console``): a page of the
 trail, its distinct actions, a page of the tokens, and revoking one."""
 
 from __future__ import annotations

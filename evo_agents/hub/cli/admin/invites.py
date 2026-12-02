@@ -1,5 +1,5 @@
 """``evo-agents hub admin invite create|list|revoke``: the one-time invite links of the hub
-(``evo_agents.hub.server.invites``).
+(``evo_agents.hub.server.identity.routes.invites``).
 
 ``invite create --project P --role R --max-level L`` makes a link that gives whoever accepts it a grant on project P, as
 ``hub admin grant`` does; ``invite create --register`` makes one that gives the right to register one new project.

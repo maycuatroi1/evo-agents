@@ -5,8 +5,8 @@ from __future__ import annotations
 
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub.server import ledger as ledger_lines
 from evo_agents.hub.server.changes.repository.views import update_change
+from evo_agents.hub.server.curator.service import ledger as ledger_lines
 
 
 async def set_change(conn: AsyncConnection, change_id: int, *, ledger_extra: dict | None = None, **values) -> None:

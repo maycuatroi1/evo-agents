@@ -59,10 +59,11 @@ from evo_agents.hub.server.agents.service.packs import pinned
 from evo_agents.hub.server.base.auditor import Auditor
 from evo_agents.hub.server.base.errors import Conflict, Forbidden, NotFound, Unprocessable
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
-from evo_agents.hub.server.blobs import blob_store, fetch_bytes, put_bytes
+from evo_agents.hub.server.blob_store.service.store import blob_store, fetch_bytes, put_bytes
 from evo_agents.hub.server.browser.service.identities import retire_profile_identities
 from evo_agents.hub.server.profile_store import Profile, create_pool, icon_url, write_version
-from evo_agents.hub.server.projects import ProjectAccess, project_access
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.security import Principal, holds
 
 # Reading

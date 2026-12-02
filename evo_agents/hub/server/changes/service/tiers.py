@@ -58,7 +58,7 @@ from evo_agents.hub import api_surface, knowledge_diff, replay, tiers
 from evo_agents.hub.kg.serve.graph import GraphUnavailable, Handles, ReadScope
 from evo_agents.hub.server.changes.repository import tiers as store
 from evo_agents.hub.server.forge.models.github import GitHubRefused
-from evo_agents.hub.server.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.security import Principal
 
 log = logging.getLogger(__name__)

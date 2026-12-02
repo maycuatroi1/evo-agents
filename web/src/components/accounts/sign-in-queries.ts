@@ -12,7 +12,7 @@ import { SECRETS_PAGE_KEY } from "./login-queries";
 import { accountKeys } from "./queries";
 
 /**
- * Claude's sign-in from the page (`evo_agents/hub/server/claude_sign_in.py`): the hub gives the page of claude.ai to
+ * Claude's sign-in from the page (`evo_agents/hub/server/credentials/routes/claude_sign_in.py`): the hub gives the page of claude.ai to
  * approve on and a sealed flow; claude.ai then shows a code, and the hub trades the code and the flow for the token of
  * `claude setup-token`, which it keeps as the account. The page holds the flow and the pasted code, never a token.
  */

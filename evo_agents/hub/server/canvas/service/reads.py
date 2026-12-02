@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from evo_agents.hub.server.canvas.models.content import CanvasError, code
 from evo_agents.hub.server.canvas.models.rows import CanvasRow, ClaimRow
 from evo_agents.hub.server.canvas.repository import store
-from evo_agents.hub.server.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.security import holds
 
 # Who may do what

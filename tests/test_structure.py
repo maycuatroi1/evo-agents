@@ -114,7 +114,8 @@ def test_the_import_exceptions_add_nothing_against_main():
     if main is None:
         pytest.skip("main declares no import-linter contracts yet")
     branch = structure.contract_exceptions((ROOT / PYPROJECT).read_text(encoding="utf-8"))
-    problems = structure.compare_contracts(branch or {}, main, structure.renamed_files(structure.base_ref()[0]))
+    renamed = structure.renamed_files(structure.base_ref()[0])
+    problems = structure.compare_contracts(branch or {}, main, renamed, structure.router_modules())
     assert not problems, structure.problems_text(f"{PYPROJECT} against main", problems)
 
 
@@ -126,6 +127,12 @@ def test_the_package_boundaries_are_declared():
         f"{PYPROJECT} no longer declares the import-linter contracts {', '.join(missing)}; the package boundaries of "
         f"{GUIDE} (section Package boundaries) need them"
     )
+
+
+@pytest.mark.structure
+def test_a_router_module_is_imported_only_by_the_registry_the_app_and_its_own_routes_package():
+    problems = structure.check_router_imports(structure.router_imports())
+    assert not problems, structure.problems_text("router imports", problems)
 
 
 # The checks themselves
@@ -491,3 +498,49 @@ def test_the_report_runs_from_the_command_line():
     rows = json.loads(done.stdout)
     assert {"modules", "functions", "private_imports"} <= set(rows)
     assert all(r["lines"] > MODULE_LINES for r in rows["modules"])
+
+
+def test_a_router_module_imported_outside_its_routes_package_is_named_with_the_fix():
+    found = {
+        "evo_agents.hub.server.mcp": ["evo_agents.hub.server.identity.routes.auth"],
+        "evo_agents.hub.server.identity.routes.tokens": ["evo_agents.hub.server.identity.routes.auth"],
+        "evo_agents.hub.server.identity": ["evo_agents.hub.server.identity.routes"],
+        "evo_agents.hub.server.routers": ["evo_agents.hub.server.identity.routes.auth"],
+        "evo_agents.hub.server.runs.routes.local": ["evo_agents.hub.server.identity.routes.auth"],
+    }
+    problems = structure.check_router_imports(found)
+    assert [problem.split(".\n")[0] for problem in problems] == [
+        "evo_agents.hub.server.mcp imports the router module evo_agents.hub.server.identity.routes.auth",
+        "evo_agents.hub.server.runs.routes.local imports the router module evo_agents.hub.server.identity.routes.auth",
+    ]
+    assert "service, repository or models" in problems[0] and GUIDE in problems[0]
+
+
+def test_a_router_module_is_found_by_its_apirouter_call_and_any_import_of_it(tmp_path):
+    server = tmp_path / "evo_agents" / "hub" / "server"
+    (server / "feature" / "routes").mkdir(parents=True)
+    for package in (tmp_path / "evo_agents", tmp_path / "evo_agents" / "hub", server, server / "feature"):
+        (package / "__init__.py").write_text("")
+    (server / "feature" / "routes" / "__init__.py").write_text("")
+    (server / "feature" / "routes" / "pages.py").write_text("from fastapi import APIRouter\n\nrouter = APIRouter()\n")
+    (server / "caller.py").write_text("def later():\n    from evo_agents.hub.server.feature.routes import pages\n")
+    (server / "relative.py").write_text("from .feature.routes.pages import router\n")
+    assert structure.router_imports(tmp_path) == {
+        "evo_agents.hub.server.caller": ["evo_agents.hub.server.feature.routes.pages"],
+        "evo_agents.hub.server.relative": ["evo_agents.hub.server.feature.routes.pages"],
+    }
+
+
+def test_an_ignored_import_of_a_router_module_may_move_to_the_module_the_route_took_the_name_from():
+    main = {"c": {"w.** -> s.feature", "w.** -> s.other"}}
+    branch = {"c": {"w.** -> s.feature_service", "w.** -> s.other"}}
+    assert structure.compare_contracts(branch, main, routers={"s.feature"}) == []
+    [problem] = structure.compare_contracts(branch, main)
+    assert "`w.** -> s.feature_service`" in problem
+    two = {"c": {"w.** -> s.feature_service", "w.** -> s.feature_models", "w.** -> s.other"}}
+    [extra] = structure.compare_contracts(two, main, routers={"s.feature"})
+    assert "`w.** -> s.feature_service`" in extra
+    [elsewhere] = structure.compare_contracts(
+        {"c": {"x -> s.feature_service", "w.** -> s.other"}}, main, routers={"s.feature"}
+    )
+    assert "`x -> s.feature_service`" in elsewhere

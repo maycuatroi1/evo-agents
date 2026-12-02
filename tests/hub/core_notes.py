@@ -19,7 +19,7 @@ from sqlalchemy import BigInteger, Column, DateTime, Identity, MetaData, Table, 
 
 from evo_agents.hub.server.notifications.models import Outgoing
 from evo_agents.hub.server.notifications.service.channels import Channel
-from evo_agents.hub.server.projects import project_access
+from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.security import CurrentUser
 
 MIGRATIONS = Path(__file__).resolve().parent / "core_notes_migrations"

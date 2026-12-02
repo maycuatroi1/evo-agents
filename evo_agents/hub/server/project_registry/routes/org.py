@@ -3,7 +3,7 @@
 - GET /v1/org: the whole chart for any member signed in: every unit and seat with its ceiling, its effective level and
   the source of it, and the viewer's own (``evo_agents.hub.server.org_store``).
 - GET /v1/org/runs: each member's runs at work now, by project, counted over the projects the viewer holds a grant on
-  and as Home counts them (``evo_agents.hub.server.overview.running_by_member``), for the seats of the web's /org.
+  and as Home counts them (``evo_agents.hub.server.runs.routes.overview.running_by_member``), for the seats of the web's /org.
 - POST /v1/org/units, PATCH /v1/org/units/{slug}, POST /v1/org/units/{slug}/archive: create, edit and archive a unit.
 - POST /v1/org/seats, PATCH /v1/org/seats/{seat_id}, POST /v1/org/seats/{seat_id}/end: add, edit and end a seat.
 - PUT /v1/org/ceilings: the next ceiling revision of a unit, of a person's primary seat or of a seat.

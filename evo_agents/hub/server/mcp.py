@@ -73,10 +73,6 @@ from evo_agents.hub.server import (
     kg,
     opportunity_mcp,
     problem_evidence,
-    projects,
-    run_events,
-    skills,
-    tool_stats,
 )
 from evo_agents.hub.server.chats import mcp as chat_read
 from evo_agents.hub.server.decisions.service import reads as decision_reads
@@ -107,19 +103,26 @@ from evo_agents.hub.server.mcp_text import (
 )
 from evo_agents.hub.server.memories import routes as memories
 from evo_agents.hub.server.memories.service.inputs import MemoryIn
+from evo_agents.hub.server.paging import WHOLE
 from evo_agents.hub.server.plans import routes as plans
 from evo_agents.hub.server.plugins.service import tools as plugin_tools
 from evo_agents.hub.server.probes import mcp as probe_report
 from evo_agents.hub.server.problems import service as problems
-from evo_agents.hub.server.projects import ProjectAccess, project_access
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.service import projects as project_service
+from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.proposals.service import record as proposal_service
 from evo_agents.hub.server.replays import mcp as replays
 from evo_agents.hub.server.runs.models.local import LocalDecisionAsk
+from evo_agents.hub.server.runs.models.tool_stats import STATS_DAYS
 from evo_agents.hub.server.runs.service import local as local_runs
+from evo_agents.hub.server.runs.service import run_events, tool_stats
 from evo_agents.hub.server.security import (
     LOGIN_HINT,
     Principal,
 )
+from evo_agents.hub.server.skill_bundles.models.skills import ADMINS
+from evo_agents.hub.server.skill_bundles.service import skills as skill_service
 from evo_agents.kg import call_timing
 from evo_agents.kg.serve import Session, error_result, for_model, wants_data
 from evo_agents.kg.serve_tool import Answered
@@ -697,19 +700,20 @@ class HubMcp(MCPServer):
     # Skills and projects
 
     async def _skill_list(self, caller: Caller, arguments: dict) -> tuple[str, dict]:
-        found = await skills.list_skills(
-            caller.request, caller.user, scope=arguments.get("scope"), project=arguments.get("project")
+        state = caller.request.app.state
+        found = await skill_service.list_skills(
+            state.engine, state.config, caller.user, arguments.get("scope"), arguments.get("project"), WHOLE
         )
         lines = [
             f"{s.name} ({'global' if s.project is None else f'project {s.project}'}, version {s.version}"
-            f"{', hub admins only' if s.audience == skills.ADMINS else ''}): {one_line(s.description, EXCERPT)}"
+            f"{', hub admins only' if s.audience == ADMINS else ''}): {one_line(s.description, EXCERPT)}"
             for s in found
         ]
         data = {"skills": [s.model_dump(mode="json") for s in found], "summary": f"{len(found)} skills"}
         return "\n".join(lines) or "no skill you can see on the hub", data
 
     async def _hub_projects(self, caller: Caller, arguments: dict) -> tuple[str, dict]:
-        found = await projects.list_projects(caller.request, caller.user)
+        found = await project_service.list_projects(caller.request.app.state.engine, caller.user, WHOLE, False)
         lines, listed = [], []
         for p in found:
             sinks = ", ".join(f"{s.id} ({s.kind}, {s.clearance.level})" for s in p.sinks) or "none"
@@ -740,20 +744,21 @@ class HubMcp(MCPServer):
         if run_id is not None:
             if any(key in arguments for key in ("days", "plan_id", "runtime")):
                 raise Refusal("days, plan_id and runtime choose the runs to add up: leave them out with run_id")
-            found = await tool_stats.run_tool_stats(caller.request, project, run_id, caller.user, sink=caller.sink)
+            engine = caller.request.app.state.engine
+            found = await tool_stats.run_tool_stats(engine, caller.user, project, run_id, caller.sink)
             head = f"run #{run_id} ({found.runtime}, {found.state})"
             lines = [_tool_line(tool) for tool in found.tools] or [f"{head}: no tool call recorded"]
             lines += [_skill_line(item) for item in found.skills]
             data = {"project": project, **found.model_dump(mode="json", by_alias=True), "summary": head}
             return "\n".join([f"{head}:", *lines] if found.tools else lines), data
         stats = await tool_stats.project_tool_stats(
-            caller.request,
-            project,
+            caller.request.app.state.engine,
             caller.user,
-            days=arguments.get("days", tool_stats.STATS_DAYS),
-            plan_id=arguments.get("plan_id"),
-            runtime=arguments.get("runtime"),
-            sink=caller.sink,
+            project,
+            arguments.get("days", STATS_DAYS),
+            arguments.get("plan_id"),
+            arguments.get("runtime"),
+            caller.sink,
         )
         span = f"{stats.first_day} to {stats.last_day}"
         head = f"{stats.runs} runs of project {project} ended from {span} (UTC)"
@@ -833,13 +838,13 @@ class HubMcp(MCPServer):
         await self._readable(caller, project)
         run_id = arguments["run_id"]
         found = await run_events.list_events(
-            caller.request,
+            caller.request.app.state.engine,
+            caller.user,
             project,
             run_id,
-            caller.user,
             after=arguments.get("after", 0),
+            kinds=list(dict.fromkeys(arguments.get("kinds") or [])),
             limit=arguments.get("limit", 100),
-            kind=list(dict.fromkeys(arguments.get("kinds") or [])),
             sink=caller.sink,
         )
         lines = event_lines(found.events)

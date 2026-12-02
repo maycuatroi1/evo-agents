@@ -24,7 +24,7 @@ from evo_agents.hub.blobs import BlobStoreUnavailable
 from evo_agents.hub.kg.build import entity_maps as maps
 from evo_agents.hub.memory import AGENT_SINK
 from evo_agents.hub.server.base.models import ProjectName
-from evo_agents.hub.server.blobs import blob_store
+from evo_agents.hub.server.blob_store.service.store import blob_store
 from evo_agents.hub.server.errors import ErrorBody
 from evo_agents.hub.server.kg import visible_nodes
 from evo_agents.hub.server.kg.repository import run_access as kg_run_access

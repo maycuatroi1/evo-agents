@@ -43,7 +43,7 @@ from evo_agents.hub.server.kg.repository import entity_map_run as repo
 from evo_agents.hub.server.kg.repository import run_access as kg_run_access
 from evo_agents.hub.server.kg.repository.init import asker_of
 from evo_agents.hub.server.kg.service.init import queue_repoless
-from evo_agents.hub.server.projects import project_access
+from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.security import Principal
 from evo_agents.hub.tables_kg import ENTITY_MAP_ACTIVE
 

@@ -1,5 +1,5 @@
 """What the Curator's review runs remember of a project, on the hub: the playbook of the Curator, changed by deltas alone
-(``evo_agents.hub.server.playbook``), what earlier nights found with what became of it (``evo_agents.hub.server.earlier``),
+(``evo_agents.hub.server.playbook``), what earlier nights found with what became of it (``evo_agents.hub.server.runs.routes.earlier``),
 both in the prompt of the next review run, a closed finding not recorded again without new evidence, and evidence that
 points at a line of a transcript. On test_history_runs' lab: the owner an admin with a charter, two sessions of theirs
 with transcripts, and the night's review run.

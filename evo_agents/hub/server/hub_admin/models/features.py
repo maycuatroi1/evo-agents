@@ -1,4 +1,4 @@
-"""The shapes of which features of the hub are on (``evo_agents.hub.server.features``)."""
+"""The shapes of which features of the hub are on (``evo_agents.hub.server.hub_admin.routes.features``)."""
 
 from __future__ import annotations
 

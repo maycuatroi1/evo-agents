@@ -38,7 +38,8 @@ from evo_agents.hub.server.docs.models import (
     summary_model,
     version_model,
 )
-from evo_agents.hub.server.projects import ProjectAccess, project_access
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.security import Principal, holds
 
 

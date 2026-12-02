@@ -20,7 +20,7 @@ from evo_agents.hub.server.autonomy.service.policies import effective_policy
 from evo_agents.hub.server.loop import board_chain, board_gates
 from evo_agents.hub.server.loop.board_items import GROUPS, DecisionBoard, Reading, ordered, people, sink_of
 from evo_agents.hub.server.loop.view import loop_zone
-from evo_agents.hub.server.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.runs.service.views import sees_unplanned, visible_plans
 
 

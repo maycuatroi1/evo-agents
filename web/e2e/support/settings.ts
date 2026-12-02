@@ -4,7 +4,7 @@ import type { components } from "../../src/lib/api/schema";
 import { ADMIN_ACCOUNT, bearerClient, machineToken } from "./hub";
 
 /**
- * The hub's own settings through the real API as its hub admin (evo_agents.hub.server.branding and .features): the
+ * The hub's own settings through the real API as its hub admin (evo_agents.hub.server.hub_admin.routes.branding and .features): the
  * branding and the layers of features, the hub's and a project's, each written at the version it holds now.
  */
 type SettingsWrite = components["schemas"]["SettingsWrite"];

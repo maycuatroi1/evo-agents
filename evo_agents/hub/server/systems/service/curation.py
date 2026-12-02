@@ -56,7 +56,7 @@ from evo_agents.hub.server.agents.service.profiles import new_version
 from evo_agents.hub.server.base.auditor import Auditor
 from evo_agents.hub.server.base.errors import Conflict, Unprocessable
 from evo_agents.hub.server.profile_store import by_handle
-from evo_agents.hub.server.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.security import Principal
 from evo_agents.hub.server.systems.repository import curation as rows
 from evo_agents.hub.server.systems.repository import store as system_store

@@ -32,7 +32,7 @@ from evo_agents.hub.server.chats.models.views import ChatProgress
 from evo_agents.hub.server.chats.repository import progress as store
 from evo_agents.hub.server.chats.repository.views import message_rows
 from evo_agents.hub.server.chats.service.access import label_reader
-from evo_agents.hub.server.projects import project_access
+from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.runs.service.views import sees_unplanned
 from evo_agents.hub.server.security import Principal
 

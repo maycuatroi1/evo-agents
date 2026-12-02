@@ -1,4 +1,4 @@
-"""The shapes and limits of hub administration (``evo_agents.hub.server.admin``): users and their grants, a grant
+"""The shapes and limits of hub administration (``evo_agents.hub.server.hub_admin.routes.admin``): users and their grants, a grant
 given, the retention of built graphs, the scrub of secrets, and the overview of what needs an admin."""
 
 from __future__ import annotations

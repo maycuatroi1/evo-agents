@@ -28,7 +28,7 @@ from evo_agents.hub.server.base.models import ProjectName
 from evo_agents.hub.server.errors import ErrorBody
 from evo_agents.hub.server.plugins.models.notify import PluginNoticeIn, PluginNoticeSent
 from evo_agents.hub.server.plugins.service.notify import check_body, send_as
-from evo_agents.hub.server.task_dispatch import plugin_of_request
+from evo_agents.hub.server.runs.service.task_dispatch import plugin_of_request
 
 REFUSALS = {code: {"model": ErrorBody} for code in (401, 403, 422)}
 

@@ -22,7 +22,7 @@ import logging
 
 from fastapi import APIRouter, Depends, Request, Response
 
-from evo_agents.hub.server.blobs import blob_store
+from evo_agents.hub.server.blob_store.service.store import blob_store
 from evo_agents.hub.server.errors import ErrorBody
 from evo_agents.hub.server.hub_admin.models.branding import (
     IMAGE_REFUSALS,

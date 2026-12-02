@@ -2,7 +2,7 @@
 
 Both find transcripts (``evo_agents.hub.transcripts``), decide the project of each from its directory as memories do
 (``load_places``, one request), leave out those of no project, and send each file's bytes the hub does not
-hold yet as parts (``evo_agents.hub.server.transcripts``): per project, batches of at most BATCH_PARTS parts and
+hold yet as parts (``evo_agents.hub.server.runs.routes.transcripts``): per project, batches of at most BATCH_PARTS parts and
 BATCH_BYTES bytes, each asked for (POST /v1/blobs/uploads, kind transcript), PUT to its presigned URL and recorded with
 the commit of its uploads (POST /v1/projects/{p}/transcripts/parts). The hub answers each part's status and what it
 holds of the file then; a part sent twice is stored once, and a client that lost its place starts again where the hub

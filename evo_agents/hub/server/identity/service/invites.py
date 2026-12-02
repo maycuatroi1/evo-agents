@@ -1,4 +1,4 @@
-"""Invite links (``evo_agents.hub.server.invites``): making, listing, revoking, previewing and accepting a link, and
+"""Invite links (``evo_agents.hub.server.identity.routes.invites``): making, listing, revoking, previewing and accepting a link, and
 the right to register a project a register link gives, each change with its audit row in one transaction."""
 
 from __future__ import annotations
@@ -13,8 +13,9 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 from evo_agents.hub.access import ROLES
 from evo_agents.hub.config import HubConfig
 from evo_agents.hub.server import audit
-from evo_agents.hub.server.admin import project_ladder, upsert_grant
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
+from evo_agents.hub.server.hub_admin.repository.admin import upsert_grant
+from evo_agents.hub.server.hub_admin.service.admin import project_ladder
 from evo_agents.hub.server.identity.models.invites import (
     ACCEPTED,
     ASK_AGAIN,
@@ -35,7 +36,7 @@ from evo_agents.hub.server.identity.repository import invites as repository
 from evo_agents.hub.server.paging import Paging
 from evo_agents.hub.server.security import Principal, hash_token
 
-log = logging.getLogger("evo_agents.hub.server.invites")
+log = logging.getLogger("evo_agents.hub.server.identity.routes.invites")
 
 
 def target(invite: InviteRow) -> str:

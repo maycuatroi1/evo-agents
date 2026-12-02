@@ -19,7 +19,7 @@ from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.opportunities import service as project_opportunities
 from evo_agents.hub.server.opportunity_evidence.models import OpportunityEvidence, OpportunityEvidenceWrite
 from evo_agents.hub.server.opportunity_evidence.repository import STORE
-from evo_agents.hub.server.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.security import Principal
 
 log = logging.getLogger(__name__)

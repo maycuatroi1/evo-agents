@@ -1,4 +1,4 @@
-"""The SQL of restoring a failed run's cause (``evo_agents.hub.server.run_cause``): the run's cause, locked, and the
+"""The SQL of restoring a failed run's cause (``evo_agents.hub.server.runs.routes.run_cause``): the run's cause, locked, and the
 newest of its cause events."""
 
 from __future__ import annotations

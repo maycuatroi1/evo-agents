@@ -1,4 +1,4 @@
-"""The rows a usage report of a run's account reads and writes (``evo_agents.hub.server.rate_limits``): the run's lease,
+"""The rows a usage report of a run's account reads and writes (``evo_agents.hub.server.runs.routes.rate_limits``): the run's lease,
 the account's last usage, and the lease's revocation."""
 
 from __future__ import annotations

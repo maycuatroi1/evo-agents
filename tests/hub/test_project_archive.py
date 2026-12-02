@@ -1,4 +1,4 @@
-"""An archived project (``evo_agents.hub.server.project_archive``): an admin of the project or a hub admin archives it
+"""An archived project (``evo_agents.hub.server.project_registry.routes.project_archive``): an admin of the project or a hub admin archives it
 once its active runs are cancelled, never the agent of a run; it then takes no new run, local run, kg push or build,
 the night shift, the Loop and the plugins' jobs leave it out, and the project list hides it unless asked; unarchiving
 makes it live again. Each change is audited once."""
@@ -20,9 +20,9 @@ from evo_agents.hub import loop_jobs, plugin_jobs, tables
 from evo_agents.hub.cli.project import archive_lines
 from evo_agents.hub.jobs import JobQueue
 from evo_agents.hub.kg.build.queue import queue_build
-from evo_agents.hub.server import project_archive
 from evo_agents.hub.server.autonomy.service import hold as autonomy_hold
 from evo_agents.hub.server.curator.repository.shift import due_schedules
+from evo_agents.hub.server.project_registry.routes import project_archive
 from evo_agents.hub.server.runs.service.dispatch import insert_run
 from tests.hub.live import ADMIN, sql
 from tests.hub.test_autonomy_level_runs import on_db, user_id

@@ -61,7 +61,7 @@ from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from evo_agents.hub import autonomy, findings, judge, merge_gate, merge_infra, runs
-from evo_agents.hub.server import audit, run_events, run_waits
+from evo_agents.hub.server import audit
 from evo_agents.hub.server.changes.service import tiers as change_tiers
 from evo_agents.hub.server.decisions.models import OptionIn
 from evo_agents.hub.server.decisions.service.asks import store_decision
@@ -88,7 +88,10 @@ from evo_agents.hub.server.merge.service import gate as queue
 from evo_agents.hub.server.merge.service import holds as merge_holds
 from evo_agents.hub.server.merge.service import judging, pulls
 from evo_agents.hub.server.run_state import notify_queued, write_event
+from evo_agents.hub.server.runs.models.run_waits import OPTIONS, WaitAsk
+from evo_agents.hub.server.runs.service import run_events
 from evo_agents.hub.server.runs.service.plan_runs import held_plan_run
+from evo_agents.hub.server.runs.service.run_waits import wake
 from evo_agents.hub.server.security import Principal
 
 log = logging.getLogger(__name__)
@@ -199,7 +202,7 @@ async def _open_wait(conn: AsyncConnection, run_id: int, run, row, project: str)
             return row.decision_id, found.wake_at
     wake_at = datetime.now(UTC) + timedelta(hours=WAIT_HOURS)
     what = f"pull request #{row.number} of {row.repo} at {row.head_sha[:12]}"
-    ask = run_waits.WaitAsk(
+    ask = WaitAsk(
         category=runs.WAIT_DECISION_CATEGORY,
         question=f"The hub's merge check of {what}: the Judges' verdict before the run merges it.",
         context="\n".join(
@@ -213,7 +216,7 @@ async def _open_wait(conn: AsyncConnection, run_id: int, run, row, project: str)
                 "needs to answer it; Go on now wakes the run sooner, and Stop waiting has it go on without the verdict.",
             ]
         ),
-        options=[OptionIn(key=key, label=label, description=text) for key, label, text in run_waits.OPTIONS],
+        options=[OptionIn(key=key, label=label, description=text) for key, label, text in OPTIONS],
     )
     view = await store_decision(conn, run_id, run, ask, wake={"wake_at": wake_at, "wake_on": None})
     await set_row(conn, row.id, decision_id=view.id)
@@ -356,7 +359,7 @@ async def settle(conn: AsyncConnection, row, state: str, reason: str, causes: li
         return
     plan_id = await rows.decision_plan(conn, row.decision_id)
     settled = await row_of(conn, row.id)
-    await run_waits.wake(conn, row.decision_id, row.project_id, plan_id, woke_text(row.decision_id, settled))
+    await wake(conn, row.decision_id, row.project_id, plan_id, woke_text(row.decision_id, settled))
 
 
 async def _failed(conn: AsyncConnection, row, reason: str, causes: list[str], judge_run: int | None) -> str:

@@ -30,7 +30,7 @@ EVO_HUB_RUN_LOG_DAYS is how many days the events of a finished run are kept befo
 deletes them (``evo_agents.hub.server.run_state``). EVO_HUB_AUDIT_DAYS is how many days an audit row is kept before
 the daily hub.prune_audit deletes it (``evo_agents.hub.worker``): 365 by default, from 30 to 3650, so a month of the
 trail always stays. EVO_HUB_TRANSCRIPT_DAYS is how many days the hub keeps a session's transcript after its last part
-came before the daily hub.prune_transcripts deletes its content (``evo_agents.hub.server.transcripts``): 365 by
+came before the daily hub.prune_transcripts deletes its content (``evo_agents.hub.server.runs.routes.transcripts``): 365 by
 default, from 30 to 3650. EVO_HUB_SIGNAL_DAYS is how many days the hub keeps a signal after it was measured before
 the daily hub.prune_signals deletes it (``evo_agents.hub.signals``): 400 by default, from 30 to 3650.
 EVO_HUB_WORKER_SAMPLE_DAYS is how many days the hub keeps the samples of machines before the daily
@@ -180,7 +180,7 @@ MAX_RUN_LOG_DAYS = 3650
 DEFAULT_AUDIT_DAYS = 365
 MIN_AUDIT_DAYS = 30
 MAX_AUDIT_DAYS = 3650
-# Days a session's transcript stays after its last part came (evo_agents.hub.server.transcripts.prune_transcripts).
+# Days a session's transcript stays after its last part came (evo_agents.hub.server.runs.routes.transcripts.prune_transcripts).
 DEFAULT_TRANSCRIPT_DAYS = 365
 MIN_TRANSCRIPT_DAYS = 30
 MAX_TRANSCRIPT_DAYS = 3650

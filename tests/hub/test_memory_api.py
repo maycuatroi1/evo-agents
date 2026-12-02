@@ -355,7 +355,7 @@ def test_a_run_scope_reads_and_writes_the_memories_of_its_project_alone(client, 
 
     from evo_agents.hub.server.memories import routes as memories
     from evo_agents.hub.server.memories.service.inputs import MemoryIn
-    from evo_agents.hub.server.projects import project_access
+    from evo_agents.hub.server.project_registry.service.access import project_access
     from evo_agents.hub.server.security import WORKER, Principal, RunScope
 
     other = {**PROJECT, "harness": {"name": "other", "workspace": "~/ws", "path": "other-harness"}}

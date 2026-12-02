@@ -28,10 +28,11 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from evo_agents.hub import bus, curator, jobs, runs
 from evo_agents.hub.config import DEFAULT_WEB_TIME_ZONE
-from evo_agents.hub.server import today
 from evo_agents.hub.server.digests.repository import today as repository
 from evo_agents.hub.server.push.models import FALLBACK_ZONE
 from evo_agents.hub.server.push.service import tiers as push_tiers
+from evo_agents.hub.server.runs.models.today import Today
+from evo_agents.hub.server.runs.service.today import compute
 from evo_agents.hub.server.security import MACHINE, Principal
 
 log = logging.getLogger(__name__)
@@ -50,7 +51,7 @@ async def _local_now(conn: AsyncConnection, zone: str | None, now: datetime, con
     return zones[name]
 
 
-async def _push(conn: AsyncConnection, user_id: int, found: today.Today) -> int:
+async def _push(conn: AsyncConnection, user_id: int, found: Today) -> int:
     """The summary push of ``found`` to member ``user_id``: its notification, read already, and a delivery on each of
     their devices that reaches them; its id."""
     details = {"items": len(found.items), "needs_you": found.needs_you_count, "caught_up": found.caught_up}
@@ -69,7 +70,7 @@ async def _digest(conn: AsyncConnection, row, now: datetime, config, zones: dict
         return "sent"
     member = Principal(user_id=row.id, login=row.login, admin=False, token_id=0, kind=MACHINE, token_hash="")
     wait = timedelta(seconds=getattr(config, "decision_wait_seconds", None) or runs.DECISION_WAIT_SECONDS)
-    found = await today.compute(conn, member, wait, now=now)
+    found = await compute(conn, member, wait, now=now)
     if not found.items:
         return "caught_up"
     notification_id = await _push(conn, row.id, found)

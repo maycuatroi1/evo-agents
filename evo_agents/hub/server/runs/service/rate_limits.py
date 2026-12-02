@@ -1,5 +1,5 @@
 """A worker's report of the usage of a run's account, and the failover of a run whose account hit its limit
-(``evo_agents.hub.server.rate_limits``), in one transaction."""
+(``evo_agents.hub.server.runs.routes.rate_limits``), in one transaction."""
 
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ from evo_agents.hub.server.runs.models.rate_limits import LIMITS, RateLimitAnswe
 from evo_agents.hub.server.runs.repository import rate_limits as repository
 from evo_agents.hub.server.security import Principal
 
-log = logging.getLogger("evo_agents.hub.server.rate_limits")
+log = logging.getLogger("evo_agents.hub.server.runs.routes.rate_limits")
 
 
 def _usage(report: RateLimitReport) -> dict:

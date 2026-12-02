@@ -40,7 +40,7 @@ from dataclasses import dataclass, field
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub.runs import ACTIVE_STATES
-from evo_agents.hub.server.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.srs import BA
 from evo_agents.hub.server.srs.models.doc import Document, SrsError
 from evo_agents.hub.server.srs.models.template import code_key

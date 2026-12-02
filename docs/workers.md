@@ -16,8 +16,8 @@ direct registration, list, drain, undrain, revoke). The package `evo_agents/hub/
 steps, dispatch, claim, heartbeat, state reports, the list of runs, and the owner's cancel, approve, rerun, takeover
 and handback, as routes over a service over models (docs/structure.md); `evo_agents/hub/server/run_state.py` moves
 runs, records each move in the plan, and holds the reaper and the pruning of events;
-`evo_agents/hub/server/run_events.py` holds a run's events, their stream, the owner's messages and
-the log and diff the worker uploads; `evo_agents/hub/server/terminal.py` relays the web terminal, whose frames and
+`evo_agents/hub/server/runs/routes/run_events.py` holds a run's events, their stream, the owner's messages and
+the log and diff the worker uploads; `evo_agents/hub/server/runs/routes/terminal.py` relays the web terminal, whose frames and
 close codes `evo_agents/hub/terminal.py` holds for the api and the daemon alike. `evo_agents/worker` is the daemon,
 `evo-agents worker` (see [The daemon](#the-daemon)), with an adapter for each of the three runtimes in
 `evo_agents/worker/runtimes` and its end of the web terminal. `evo_agents/worker/runner` holds a run on the machine:
@@ -2140,7 +2140,7 @@ The hub refuses `user_message` and `state` from a worker.
 ## Terminal
 
 The web terminal joins two websockets in the api's memory, the browser's and the worker's
-(`evo_agents/hub/server/terminal.py`). `evo_agents/hub/terminal.py` holds the frames and the close codes, with the
+(`evo_agents/hub/server/runs/routes/terminal.py`). `evo_agents/hub/terminal.py` holds the frames and the close codes, with the
 standard library only, so the daemon uses them too.
 
 The HTTP middleware reads no credential of a websocket. It closes every websocket under `/v1` during the handshake,

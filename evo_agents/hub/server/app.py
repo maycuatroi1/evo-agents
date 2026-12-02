@@ -10,7 +10,7 @@ ticket of their own (``security.PUBLIC_PREFIXES``), and the routes of a feature 
 answer 404 (``FeatureGate``, ``evo_agents.hub.server.hub_settings``). The OpenAPI document is served at /v1/openapi.json
 for the web client's generated types. /mcp is the MCP endpoint (``evo_agents.hub.server.mcp``): its SDK app is mounted,
 so the lifespan runs its session manager. The only websockets are the two ends of a run's web terminal
-(``evo_agents.hub.server.terminal``) and of the live view of its browser (``evo_agents.hub.server.browser.service.view``),
+(``evo_agents.hub.server.runs.routes.terminal``) and of the live view of its browser (``evo_agents.hub.server.browser.service.view``),
 which check their own credential. ``app.state.sealer`` seals the members' secrets
 (``evo_agents.hub.server.credentials.models.sealing``); it is None without EVO_HUB_SECRETS_KEY, and the routes that write secrets answer
 503. As it starts, the hub records the core plugins of its image that projects enable, and turns off an installed plugin
@@ -315,8 +315,9 @@ def _include(app: FastAPI, groups) -> None:
 def _run_state(app: FastAPI, config: HubConfig) -> None:
     """The listener of the process and what waits on it: the claims of runs, the event streams, the snapshots of
     graphs, the cache, and the limits on pairing codes."""
-    from evo_agents.hub.server import listen, run_events, runs
+    from evo_agents.hub.server import listen, runs
     from evo_agents.hub.server.chats.service.events import ChatStreams
+    from evo_agents.hub.server.runs.service.streams import RunStreams
     from evo_agents.hub.server.workers.service.codes import RefusalLimit
 
     # the process's one LISTEN, or queue on the event bus, opened by the first claim or stream
@@ -324,7 +325,7 @@ def _run_state(app: FastAPI, config: HubConfig) -> None:
     app.state.run_wakeups = runs.RunWakeups(app.state.listener)  # the claims waiting for a queued run
     # the event streams of runs, and of group chats
     app.state.run_streams, app.state.chat_streams = (
-        run_events.RunStreams(app.state.listener),
+        RunStreams(app.state.listener),
         ChatStreams(app.state.listener),
     )
     app.state.trace_streams = system_trace_views.TraceStreams(app.state.listener)  # the live traces of systems
@@ -340,8 +341,8 @@ def _run_state(app: FastAPI, config: HubConfig) -> None:
 
 def _websocket_state(app: FastAPI) -> None:
     """The registry of what each websocket has open in this process."""
-    from evo_agents.hub.server import terminal
     from evo_agents.hub.server.browser.service.view import BrowserViews
+    from evo_agents.hub.server.runs.routes import terminal
 
     app.state.terminals = terminal.Terminals()  # the web terminals open in this process, one per run
     app.state.browser_views = BrowserViews()  # the live views of runs' browsers, one channel per run

@@ -143,12 +143,21 @@ to a public function of `service`, which checks, queries and moves runs with SQL
 `evo_agents.hub.tables` and returns the models of `models`. Other modules import `service` and `models`, never
 `routes`.
 
+The same holds across the hub's server: a module that makes an `APIRouter` lives in the `routes` of its package, and
+only `server/routers.py`, `server/app.py`, its feature package's `__init__` and the modules of the same `routes`
+package import it. Anything else imports the name from the service, repository or models the route took it from
+(`python -m pytest -m structure tests/test_structure.py -k router`). The test names the few existing callers of
+another package's route handlers (`ROUTER_CALLERS` in `tests/structure.py`: the MCP tools, an agent's hub tools and
+the plugin bridge), which only shrink.
+
 Each contract's `ignore_imports` only shrinks: the test fails a change that adds an entry main does not have. When
 you remove the import an entry names, remove the entry too (import-linter fails on an entry that matches nothing).
 An entry that names a module git sees renamed from main (`git mv`: a module of main gone and one of nearly the same
 content in its place, or a rename a commit of the branch made) counts under the module's new name, so renaming the
 module and its entry adds nothing. An entry `P.** -> X` counts as held when main holds `P -> X` for the same
-package P, after renaming: it gathers the entries of the modules the package was split into.
+package P, after renaming: it gathers the entries of the modules the package was split into. An entry of main's
+into a route module that the branch drops holds one new entry from the same importer: the import moved from the
+route module to the module that defines the name.
 
 ## Budgets
 

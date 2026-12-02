@@ -1,4 +1,4 @@
-"""How often the confirmed answers are loaded (``evo_agents.hub.server.context_answer_reuse`` has the route and the
+"""How often the confirmed answers are loaded (``evo_agents.hub.server.kg.routes.context_answer_reuse`` has the route and the
 plan): the weeks a member reads, and the daily signal ``context.answer_reuse`` of each project with them on."""
 
 from __future__ import annotations
@@ -21,11 +21,13 @@ from evo_agents.hub.server.kg.models.answer_reuse import (
     ContextAnswerWeeks,
 )
 from evo_agents.hub.server.kg.repository import answer_reuse as repository
-from evo_agents.hub.server.projects import project_access
+from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.security import Principal, holds
 from evo_agents.hub.server.signals.models import SignalIn
 
-log = logging.getLogger("evo_agents.hub.server.context_answer_reuse")  # the name its log lines had before the layers
+log = logging.getLogger(
+    "evo_agents.hub.server.kg.routes.context_answer_reuse"
+)  # the name its log lines had before the layers
 
 
 def week_start(moment: datetime) -> datetime:

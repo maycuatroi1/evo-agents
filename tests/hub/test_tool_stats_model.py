@@ -1,4 +1,4 @@
-"""How the hub adds up the tool calls of a run (``evo_agents.hub.server.tool_stats.summarize``), without Postgres: the
+"""How the hub adds up the tool calls of a run (``evo_agents.hub.server.runs.routes.tool_stats.summarize``), without Postgres: the
 name each runtime's calls go under, what counts as a failure, and the time from a call to its result."""
 
 from datetime import UTC, datetime, timedelta
@@ -9,7 +9,8 @@ import pytest
 pytest.importorskip("fastapi")
 pytest.importorskip("sqlalchemy", reason="needs the hub-server extra, evo-ak[hub-server]")
 
-from evo_agents.hub.server.tool_stats import ToolFigures, summarize, tool_name
+from evo_agents.hub.server.runs.models.tool_stats import ToolFigures
+from evo_agents.hub.server.runs.service.tool_stats import summarize, tool_name
 
 START = datetime(2026, 10, 8, 1, 0, tzinfo=UTC)
 

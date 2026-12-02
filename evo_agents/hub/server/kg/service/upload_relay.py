@@ -14,7 +14,7 @@ from evo_agents.hub.blobs import BlobStore, BlobStoreUnavailable
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.kg.repository import uploads as repository
 from evo_agents.hub.server.kg.service.uploads import part_sizes
-from evo_agents.hub.server.projects import project_access
+from evo_agents.hub.server.project_registry.service.access import project_access
 
 
 async def claim(engine: AsyncEngine, user, project: str, upload_id: int, number: int) -> tuple:

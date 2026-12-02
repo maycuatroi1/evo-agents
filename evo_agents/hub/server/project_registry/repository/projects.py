@@ -1,4 +1,4 @@
-"""The SQL of the projects (``evo_agents.hub.server.projects``): a caller's access to one project in one round trip,
+"""The SQL of the projects (``evo_agents.hub.server.project_registry.routes.projects``): a caller's access to one project in one round trip,
 the projects a caller sees with their sinks and repos, and registering a project with its sinks and repos."""
 
 from __future__ import annotations

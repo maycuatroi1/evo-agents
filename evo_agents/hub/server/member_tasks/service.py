@@ -17,7 +17,8 @@ from evo_agents.hub.server.gateway.models.accounts import Asker
 from evo_agents.hub.server.gateway.service import accounts as gateway_accounts
 from evo_agents.hub.server.member_tasks.models import NO_TASK, MemberTask, MemberTaskIn
 from evo_agents.hub.server.member_tasks.repository import STORE
-from evo_agents.hub.server.projects import ProjectAccess, project_access
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.run_state import notify_queued
 from evo_agents.hub.server.runs.service.audits import audit_run
 from evo_agents.hub.server.runs.service.dispatch import check_dispatcher, check_seat, insert_run, warned

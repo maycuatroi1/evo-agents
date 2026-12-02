@@ -1,4 +1,4 @@
-"""Deleting the content of session transcripts, for an admin of the project (``evo_agents.hub.server.transcripts``)
+"""Deleting the content of session transcripts, for an admin of the project (``evo_agents.hub.server.runs.routes.transcripts``)
 and for the retention (the job hub.prune_transcripts of ``evo_agents.hub.worker``).
 
 ``drop`` deletes the parts of the transcripts a condition selects and marks their rows deleted, keeping the rows, so a

@@ -19,7 +19,7 @@ from evo_agents.hub.blobs import BlobStore, BlobStoreUnavailable
 from evo_agents.hub.redact import redact
 from evo_agents.hub.server import audit, hub_settings
 from evo_agents.hub.server.attachments import repository as attachment_store
-from evo_agents.hub.server.blobs import blob_store, fetch_bytes, put_bytes
+from evo_agents.hub.server.blob_store.service.store import blob_store, fetch_bytes, put_bytes
 from evo_agents.hub.server.chats.models.bridges import external_id as bridge_external_id
 from evo_agents.hub.server.chats.models.messages import ChatMessageIn
 from evo_agents.hub.server.chats.repository import bridges as bridge_store

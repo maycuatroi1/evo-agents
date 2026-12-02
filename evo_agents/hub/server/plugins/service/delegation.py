@@ -41,7 +41,8 @@ from evo_agents.hub.server.plugins.models.delegation import (
 )
 from evo_agents.hub.server.plugins.repository import delegation as repository
 from evo_agents.hub.server.plugins.repository.enabled import enabled_in
-from evo_agents.hub.server.projects import ProjectAccess, access_of
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.service.access import access_of
 from evo_agents.hub.server.security import WEB, Principal, hash_token, holds
 
 

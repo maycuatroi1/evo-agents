@@ -1,5 +1,5 @@
 """A plan run waits for a time or an event of the hub instead of asking its owner when it came, and a decision stays
-open on an option that says not yet (``evo_agents.hub.server.run_waits``, ``decisions._hold``).
+open on an option that says not yet (``evo_agents.hub.server.runs.routes.run_waits``, ``decisions._hold``).
 
 The checks: a wait is an open decision of category wait that notifies nobody and lets the run wait; the reaper wakes it
 when its time comes, or sooner on an event of its project of its kind whose payload contains what it names, written

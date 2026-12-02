@@ -1,4 +1,4 @@
-"""A member's emails (``evo_agents.hub.server.user_emails``): who may see and change them, the checks of an address,
+"""A member's emails (``evo_agents.hub.server.identity.routes.user_emails``): who may see and change them, the checks of an address,
 and each change with its audit row, in one transaction."""
 
 from __future__ import annotations

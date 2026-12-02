@@ -9,8 +9,8 @@ import logging
 from fastapi import APIRouter, HTTPException, Request, Response
 
 from evo_agents.hub import cache
-from evo_agents.hub.server.auth import NO_STORE
 from evo_agents.hub.server.errors import ErrorBody
+from evo_agents.hub.server.identity.models.auth import NO_STORE
 from evo_agents.hub.server.workers.models.workers import JoinRequest, WorkerCredential
 from evo_agents.hub.server.workers.service import join as joins
 from evo_agents.hub.server.workers.service.codes import client_address, pairing_secret

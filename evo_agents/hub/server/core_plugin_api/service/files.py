@@ -33,7 +33,7 @@ from evo_agents.hub.blobs import (
     plugin_folder,
 )
 from evo_agents.hub.plugin_calls import enabled_in
-from evo_agents.hub.server.blobs import blob_store
+from evo_agents.hub.server.blob_store.service.store import blob_store
 from evo_agents.hub.server.core_plugin_api.models.files import (
     FILE_TYPES,
     MAX_FILE_BYTES,

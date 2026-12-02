@@ -8,7 +8,7 @@ value copied between the two kinds of row does not open) and ``lease:{id}`` for 
 secret field of a plugin's config, and ``browser-identity:{id}:{version}`` for the data key of one version of a browser
 identity's profile (``evo_agents.hub.server.browser.service.profiles``), and ``market-source:{id}`` for the GitHub token of a
 market source (``evo_agents.hub.market_refresh``), and ``auth-app:{name}`` for the secret of a first-party app that
-signs members in (``evo_agents.hub.server.app_sessions``), so a sealed value copied into another row, or to
+signs members in (``evo_agents.hub.server.identity.routes.app_sessions``), so a sealed value copied into another row, or to
 another version, does not open there. The key is 32 bytes in base64url, read by ``evo_agents.hub.config``; it never
 reaches the database, a log line or an error. ``Sealer.seal`` and ``Sealer.open`` take text; ``seal_bytes`` and
 ``open_bytes`` take bytes, such as a data key, in the same form.

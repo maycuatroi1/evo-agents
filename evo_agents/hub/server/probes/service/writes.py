@@ -22,7 +22,8 @@ from evo_agents.hub.server.probes.repository import probes as repository
 from evo_agents.hub.server.probes.service import fixes, runs
 from evo_agents.hub.server.probes.service.probes import held_row, shown, store
 from evo_agents.hub.server.probes.service.report import local_today
-from evo_agents.hub.server.projects import ProjectAccess, project_access
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.proposals.repository.record import project_repos
 from evo_agents.hub.server.proposals.service.record import held_review_run, writer_of
 from evo_agents.hub.server.run_state import write_event

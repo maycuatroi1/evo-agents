@@ -37,8 +37,8 @@ from evo_agents.hub.server.plugin_api.models.chats import (
 )
 from evo_agents.hub.server.plugin_api.repository import chats as store
 from evo_agents.hub.server.plugin_api.service.access import acting, granted
+from evo_agents.hub.server.runs.service.task_dispatch import plugin_of_request
 from evo_agents.hub.server.security import MACHINE, Principal
-from evo_agents.hub.server.task_dispatch import plugin_of_request
 
 # Who acts, and in which chat
 

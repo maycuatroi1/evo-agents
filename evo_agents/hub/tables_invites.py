@@ -1,6 +1,6 @@
 """The invite links of the hub (0110), which ``evo_agents.hub.tables`` adds to its metadata as ``tables.invites``.
 
-A hub admin makes an invite link (``evo_agents.hub.server.invites``); a signed-in member accepts it once. Kind ``join``
+A hub admin makes an invite link (``evo_agents.hub.server.identity.routes.invites``); a signed-in member accepts it once. Kind ``join``
 names a project, a role and a max level, and accepting it gives that grant. Kind ``register`` names none: accepting
 it gives the right to register one new project, which the registration that uses it marks with used_at and the new
 project's id. for_login, when set, is the one GitHub login that may accept the link. token_hash is the hex SHA-256

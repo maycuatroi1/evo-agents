@@ -10,7 +10,7 @@ from evo_agents.hub import browser_login
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.base.auditor import Auditor
 from evo_agents.hub.server.base.errors import Conflict, Forbidden, NotFound, Unprocessable
-from evo_agents.hub.server.blobs import blob_store
+from evo_agents.hub.server.blob_store.service.store import blob_store
 from evo_agents.hub.server.browser.models.leases import BrowserProfileSaved
 from evo_agents.hub.server.browser.models.local import LocalLogin, LocalLoginAsk
 from evo_agents.hub.server.browser.repository import identities as identities_repository
@@ -23,7 +23,8 @@ from evo_agents.hub.server.browser.service.identities import (
 )
 from evo_agents.hub.server.browser.service.leases import lease_sealer, opened_profile, save_archive
 from evo_agents.hub.server.browser.service.shapes import BrowserIdentityCreate
-from evo_agents.hub.server.projects import ProjectAccess, project_access
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.runs.service.claims import worker_of
 from evo_agents.hub.server.security import Principal, holds
 

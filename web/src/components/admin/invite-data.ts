@@ -9,7 +9,7 @@ import type { ApiSource } from "@/lib/queries";
 import { adminKeys, type Role } from "./data";
 
 /**
- * Invite links, as the admin area makes, lists and revokes them (`hub.server.invites`). A link is shown in full only
+ * Invite links, as the admin area makes, lists and revokes them (`hub.server.identity.routes.invites`). A link is shown in full only
  * in the answer that makes it; the list never holds a token.
  */
 

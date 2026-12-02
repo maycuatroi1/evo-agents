@@ -13,14 +13,16 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from evo_agents.hub import runs
 from evo_agents.hub.plans import PlanProblem, step_index
-from evo_agents.hub.server import audit, project_archive
+from evo_agents.hub.server import audit
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.decisions.models import AnswerIn, Decision
 from evo_agents.hub.server.decisions.service.answers import answer_target
 from evo_agents.hub.server.decisions.service.asks import store_decision
 from evo_agents.hub.server.decisions.service.reads import decision_view
 from evo_agents.hub.server.plans import service as plan_service
-from evo_agents.hub.server.projects import ProjectAccess, project_access
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.service import project_archive
+from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.run_state import write_event, write_state
 from evo_agents.hub.server.runs.models import Run
 from evo_agents.hub.server.runs.models.local import (
@@ -241,7 +243,7 @@ async def take_decision(
     engine: AsyncEngine, streams, user: Principal, project: str, run_id: int, decision_id: int, wait_s: int
 ) -> Decision:
     """The decision as it is now, taken by the machine once it is answered; with ``wait_s`` it waits for the answer,
-    woken by ``streams`` (``run_events.RunStreams``), holding no connection meanwhile."""
+    woken by ``streams`` (``streams.RunStreams``), holding no connection meanwhile."""
     streams.start()
     deadline = time.monotonic() + wait_s
     with streams.subscribe(run_id) as wakeup:

@@ -34,7 +34,8 @@ from evo_agents.hub.server.plugins.models.extension import (
     SANDBOX,
 )
 from evo_agents.hub.server.plugins.service.delegation import mint
-from evo_agents.hub.server.projects import ProjectAccess, not_found, project_access
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess, not_found
+from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.security import HOOKS_PREFIX, Principal
 
 log = logging.getLogger(__name__)

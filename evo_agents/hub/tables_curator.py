@@ -4,7 +4,7 @@ attributes (``tables.curator_changes``, ``tables.curator_repo_checks``, ``tables
 
 curator_changes (0017, 0019, 0057) holds what each accepted proposal became, curator_repo_checks (0017) the last
 check of each repo's ruleset, and curator_ledger (0018) what happened to each proposal, never changed or deleted
-(``evo_agents.hub.server.changes``, ``evo_agents.hub.server.ledger``). replay_tasks (0056) holds each project's suite
+(``evo_agents.hub.server.changes``, ``evo_agents.hub.server.curator.routes.ledger``). replay_tasks (0056) holds each project's suite
 of replay tasks, made from its own history and only ever added to, and curator_replays (0056) each replay of one task
 for one change, with what its two arms found (``evo_agents.hub.replay``, ``evo_agents.hub.server.replays``).
 curator_playbook (0060) holds the entries of each project's playbook of the Curator, and curator_playbook_deltas (0060)

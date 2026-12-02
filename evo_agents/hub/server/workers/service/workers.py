@@ -1,7 +1,7 @@
 """What the routes of ``/v1/workers`` check and decide: the worker a caller owns (404 for any other, as for an id the
 hub never gave out), making a worker and its token, listing and showing workers, drain, Update now, Install
 browser, who may dispatch to a worker, its settings, and its revocation (``end_worker``), which a token's revocation
-does too (``evo_agents.hub.server.tokens``)."""
+does too (``evo_agents.hub.server.identity.routes.tokens``)."""
 
 from __future__ import annotations
 

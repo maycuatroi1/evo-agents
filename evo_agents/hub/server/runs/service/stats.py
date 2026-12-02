@@ -10,7 +10,7 @@ from sqlalchemy import Date, Numeric, case, cast, column, extract, func, or_, se
 from sqlalchemy.dialects.postgresql import DOUBLE_PRECISION, JSONB
 
 from evo_agents.hub import runs, tables
-from evo_agents.hub.server.projects import project_access
+from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.runs.models import RunDay, RunFigures, RunStats
 from evo_agents.hub.server.runs.service.views import visible_plans
 from evo_agents.hub.server.security import Principal

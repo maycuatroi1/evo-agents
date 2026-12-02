@@ -38,7 +38,7 @@ from evo_agents.hub.server.base.auditor import Auditor
 from evo_agents.hub.server.base.errors import Conflict, Forbidden, NotFound, Unprocessable
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.profile_store import POOL_PREFIX
-from evo_agents.hub.server.projects import project_access
+from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.security import Principal, holds
 from evo_agents.hub.server.workers.models.pools import SETTINGS, Pool, PoolNode, PoolRequest, PoolUpdate, no_pool
 from evo_agents.hub.server.workers.repository import pools as store

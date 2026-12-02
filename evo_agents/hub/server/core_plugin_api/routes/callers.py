@@ -12,8 +12,8 @@ from evo_agents.hub.config import HubConfig
 from evo_agents.hub.server.core_plugin_api.models.types import Refused, Session
 from evo_agents.hub.server.core_plugin_api.service.handles import issue_session
 from evo_agents.hub.server.notifications.models import FROM_SESSION
+from evo_agents.hub.server.runs.service.sockets import origin_of
 from evo_agents.hub.server.security import UNSAFE_METHODS, WEB, AdminUser, CurrentUser
-from evo_agents.hub.server.terminal import origin_of
 
 NOT_FROM_THIS_HUB = (
     "a write made with a web session comes from a page of this hub: its Origin header must be {origin}, the origin of "

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from evo_agents.hub.server import audit
-from evo_agents.hub.server.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.security import Principal
 
 

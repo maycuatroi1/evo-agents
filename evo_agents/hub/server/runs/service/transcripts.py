@@ -1,4 +1,4 @@
-"""Session transcripts on the hub (``evo_agents.hub.server.transcripts``): who may send, read and delete them, how a
+"""Session transcripts on the hub (``evo_agents.hub.server.runs.routes.transcripts``): who may send, read and delete them, how a
 part continues its transcript, and the reads of the list, a session and the usage."""
 
 from __future__ import annotations
@@ -14,7 +14,8 @@ from evo_agents.hub import transcripts as local
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.plans import service as plan_service
-from evo_agents.hub.server.projects import ProjectAccess, project_access
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.runs.models.transcripts import (
     STATUSES,
     TRANSCRIPT_DELETE,
@@ -35,7 +36,7 @@ from evo_agents.hub.server.runs.models.transcripts import (
 from evo_agents.hub.server.runs.repository import transcripts as repository
 from evo_agents.hub.server.security import Principal, holds
 
-log = logging.getLogger("evo_agents.hub.server.transcripts")
+log = logging.getLogger("evo_agents.hub.server.runs.routes.transcripts")
 
 
 def need_writer(access: ProjectAccess) -> None:
@@ -110,7 +111,7 @@ def _totals(row, part: PartIn) -> dict:
 
 
 async def _store(conn, access, user, label, part: PartIn, sizes: dict[str, int]) -> PartOutcome:
-    """Record ``part`` when it continues its transcript (see ``evo_agents.hub.server.transcripts``); its outcome
+    """Record ``part`` when it continues its transcript (see ``evo_agents.hub.server.runs.routes.transcripts``); its outcome
     either way."""
     row = await _row(conn, access, user, label, part, sizes)
 

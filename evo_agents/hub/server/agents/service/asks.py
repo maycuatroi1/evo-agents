@@ -58,7 +58,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 from evo_agents.hub import chat_runs as rules
 from evo_agents.hub import chats, runs, system_context
 from evo_agents.hub.kg.store import labels as kg_labels
-from evo_agents.hub.server import audit, cross_labels, run_waits
+from evo_agents.hub.server import audit, cross_labels
 from evo_agents.hub.server.agent_accounts.service.mask import mask_run, mask_values
 from evo_agents.hub.server.agents.models.asks import (
     ANSWER_IN_THREAD,
@@ -85,8 +85,10 @@ from evo_agents.hub.server.decisions.models import OptionIn
 from evo_agents.hub.server.decisions.service.asks import store_decision
 from evo_agents.hub.server.outputs.service import store as output_store
 from evo_agents.hub.server.profile_store import Profile, by_handle
-from evo_agents.hub.server.projects import access_of
+from evo_agents.hub.server.project_registry.service.access import access_of
+from evo_agents.hub.server.runs.models.run_waits import MAX_WAIT, OPTIONS, WaitAsk
 from evo_agents.hub.server.runs.service.plan_runs import held_plan_run
+from evo_agents.hub.server.runs.service.run_waits import wake
 from evo_agents.hub.server.systems.service import traces as system_traces
 from evo_agents.hub.server.work_chats import service as work_chats
 
@@ -162,9 +164,9 @@ async def _hand(
 async def open_wait(conn: AsyncConnection, row, run: AgentRun, target: Profile, child: int) -> int:
     """The wait of the asking run (``row``, as ``held_plan_run`` reads it) that the end of run ``child`` answers; its
     id."""
-    wake_at = datetime.now(UTC) + run_waits.MAX_WAIT
+    wake_at = datetime.now(UTC) + MAX_WAIT
     what = f"@{target.handle} of project {target.project} (run #{child})"
-    ask = run_waits.WaitAsk(
+    ask = WaitAsk(
         category=runs.WAIT_DECISION_CATEGORY,
         question=f"The answer of {what}, which the agent asked.",
         context="\n".join(
@@ -178,7 +180,7 @@ async def open_wait(conn: AsyncConnection, row, run: AgentRun, target: Profile, 
                 "answer it; Go on now wakes the run sooner, and Stop waiting has it go on without the answer.",
             ]
         ),
-        options=[OptionIn(key=key, label=label, description=text) for key, label, text in run_waits.OPTIONS],
+        options=[OptionIn(key=key, label=label, description=text) for key, label, text in OPTIONS],
     )
     view = await store_decision(conn, run.run_id, row, ask, wake={"wake_at": wake_at, "wake_on": None})
     await repository.mark_asked(conn, child, run.run_id, view.id)
@@ -373,7 +375,7 @@ async def answer_asker(conn: AsyncConnection, run_id: int, state: str, handle: s
     woke: list[int] = []
     for wait in await repository.open_waits(conn, run_id):
         answer = await delegated_answer(conn, run_id, state, wait.id, handle)
-        asker = await run_waits.wake(conn, wait.id, wait.project_id, wait.plan_id, answer.agent)
+        asker = await wake(conn, wait.id, wait.project_id, wait.plan_id, answer.agent)
         if asker is None:
             continue
         found = await chat_run(conn, asker)

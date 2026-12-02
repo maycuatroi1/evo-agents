@@ -1,5 +1,5 @@
 """The request and response models of the plugin API's task runs and their pull requests
-(``evo_agents.hub.server.task_dispatch``)."""
+(``evo_agents.hub.server.runs.routes.task_dispatch``)."""
 
 from __future__ import annotations
 

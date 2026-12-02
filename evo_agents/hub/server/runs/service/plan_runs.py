@@ -19,7 +19,8 @@ from evo_agents.hub.server import audit
 from evo_agents.hub.server.plans import Written
 from evo_agents.hub.server.plans import models as plan_models
 from evo_agents.hub.server.plans import service as plan_service
-from evo_agents.hub.server.projects import ProjectAccess, project_access
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.run_state import StepNotWritten, report_updates, run_step, write_event, write_step
 from evo_agents.hub.server.runs.models import NOT_HELD, AuthoredPlan, StepReport, StepWritten
 from evo_agents.hub.server.runs.service.audits import run_target

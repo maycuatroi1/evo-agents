@@ -1,4 +1,4 @@
-"""The shapes and limits of the branding of the hub (``evo_agents.hub.server.branding``)."""
+"""The shapes and limits of the branding of the hub (``evo_agents.hub.server.hub_admin.routes.branding``)."""
 
 from __future__ import annotations
 

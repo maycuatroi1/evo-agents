@@ -10,7 +10,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from evo_agents.hub.server.base.models import StrictModel
-from evo_agents.hub.server.projects import LabelIn
+from evo_agents.hub.server.project_registry.models.projects import LabelIn
 from evo_agents.hub.server.tasks import GROUPS
 from evo_agents.hub.server.tasks.models.files import Plan, TasksFile
 from evo_agents.hub.server.tasks.models.rows import (

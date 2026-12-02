@@ -18,7 +18,8 @@ from evo_agents.hub.server.plan_run_choice.models import (
 )
 from evo_agents.hub.server.plan_run_choice.repository import STORE
 from evo_agents.hub.server.profile_store import by_id
-from evo_agents.hub.server.projects import ProjectAccess, project_access
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.runs.service import plugin_runtimes
 from evo_agents.hub.server.runs.service.dispatch import check_dispatcher
 from evo_agents.hub.server.runs.service.profiles import profile_named

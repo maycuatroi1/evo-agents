@@ -487,7 +487,7 @@ def add_probe(app) -> None:
     from sqlalchemy import insert, select
 
     from evo_agents.hub import tables
-    from evo_agents.hub.server.projects import project_access
+    from evo_agents.hub.server.project_registry.service.access import project_access
     from evo_agents.hub.server.security import CurrentUser
 
     memories = tables.memories

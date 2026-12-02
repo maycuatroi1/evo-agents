@@ -1,4 +1,4 @@
-"""Run plan on a Curator's plan (``evo_agents.hub.server.build_now``): the checks, the night shift's gate, and the
+"""Run plan on a Curator's plan (``evo_agents.hub.server.runs.routes.build_now``): the checks, the night shift's gate, and the
 Builder of its change queued now, in one transaction."""
 
 from __future__ import annotations
@@ -16,14 +16,14 @@ from evo_agents.hub.server.changes.service.shift import queue_builder
 from evo_agents.hub.server.curator.service.shift import project_gate
 from evo_agents.hub.server.night_duty import on_duty
 from evo_agents.hub.server.plans import service as plan_service
-from evo_agents.hub.server.projects import project_access
+from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.run_state import write_event
 from evo_agents.hub.server.runs.models import Run
 from evo_agents.hub.server.runs.service.dispatch import check_dispatcher, check_seat
 from evo_agents.hub.server.runs.service.views import run_view
 from evo_agents.hub.server.security import Principal
 
-log = logging.getLogger("evo_agents.hub.server.build_now")
+log = logging.getLogger("evo_agents.hub.server.runs.routes.build_now")
 
 BUILD_NOW = "curator.build_now"  # a member asked for a change's Builder now: "<project>/<plan> run:<id> change:<id>"
 

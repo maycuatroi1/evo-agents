@@ -6,7 +6,7 @@ output of a run (``run_outputs.sha256``), a file attached to a message (``attach
 versions of a browser identity's profile it keeps (``browser_identities.sha256`` and ``previous_sha256``), or an image
 of a project's documents (``docs_images.sha256``, never dropped). Whoever drops
 references (the retention of built graphs, ``evo_agents.hub.kg.build.prune``; the deletion of transcripts,
-``evo_agents.hub.server.transcripts``; a chat's image replaced or taken off,
+``evo_agents.hub.server.runs.routes.transcripts``; a chat's image replaced or taken off,
 ``evo_agents.hub.server.chats.service.images``; an output deleted, or dropped with its run's events,
 ``evo_agents.hub.output_prune``; an attachment deleted, gone stale or dropped with its run's events,
 ``evo_agents.hub.attachment_prune``; a profile saved over or deleted, ``evo_agents.hub.server.browser.service.profiles``) does

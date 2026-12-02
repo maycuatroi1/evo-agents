@@ -148,7 +148,7 @@ class ContextAnswerReuse(Job):
     cron = "9 0 * * *"
 
     async def run(self, context: JobContext, timestamp: int | None = None) -> dict:
-        from evo_agents.hub.server.context_answer_reuse import push
+        from evo_agents.hub.server.kg.service.answer_reuse import push
 
         found = hub(context)
         return await push(hub_engine(context), found.config)

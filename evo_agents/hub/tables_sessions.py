@@ -8,7 +8,7 @@ session_transcripts (0052) holds one row per transcript file of a session in a p
 and each subagent's (``subagents/...``): who uploaded it first, from which machine and runtime, the label it carries,
 how far into the file on the machine the hub holds it (``source_bytes``, ``lines``), its parts and their bytes, the
 chain of their hashes, and ``deleted_at`` once its content was deleted. transcript_parts holds the parts in order,
-each the blob of kind transcript that holds its lines (``evo_agents.hub.server.transcripts``). session_facets (0054)
+each the blob of kind transcript that holds its lines (``evo_agents.hub.server.runs.routes.transcripts``). session_facets (0054)
 holds the deterministic facet of each session and of each run that ended (``evo_agents.hub.facet_job``), and since 0059
 the facet a cheap model wrote of it (``llm``, ``evo_agents.hub.history``). history_runs (0059) holds one row per
 history run of the night shift, and facet_clusters (0059) the groups of a project's facets

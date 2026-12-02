@@ -1,4 +1,4 @@
-"""The tool figures of runs (``evo_agents.hub.server.tool_stats``): how the tool calls of a run add up, writing them
+"""The tool figures of runs (``evo_agents.hub.server.runs.routes.tool_stats``): how the tool calls of a run add up, writing them
 when it ends (``record``), and reading them for one run or summed over a project's runs that ended lately."""
 
 from __future__ import annotations
@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from evo_agents.hub.digest import MAX_NAME, SKILL_TOOL
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
-from evo_agents.hub.server.projects import project_access
+from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.runs.models.tool_stats import (
     ENDED,
     NAMED_BY_TITLE,
@@ -29,7 +29,7 @@ from evo_agents.hub.server.runs.service.views import readable_run, visible_plans
 
 
 def tool_name(runtime: str, title: str | None, kind: str | None) -> str:
-    """The name the figures of a call go under: see ``evo_agents.hub.server.tool_stats``."""
+    """The name the figures of a call go under: see ``evo_agents.hub.server.runs.routes.tool_stats``."""
     title, kind = (title or "").strip(), (kind or "").strip()
     if runtime == NAMED_BY_TITLE and title:
         name = title

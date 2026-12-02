@@ -1,6 +1,6 @@
 """The worker's PreToolUse hook of waits: what the agent of a claude-code plan or chat run may not use to wait.
 
-A plan or chat run waits for a time or an event with ``evo-agents worker wait`` (``evo_agents.hub.server.run_waits``): its turn
+A plan or chat run waits for a time or an event with ``evo-agents worker wait`` (``evo_agents.hub.server.runs.routes.run_waits``): its turn
 ends, the hub parks the run at once when the wait wakes later than ``runs.DECISION_WAIT_SECONDS``, the run holds no
 worker slot, and the session goes on, on the same worker, when the wait wakes. A wait inside the session parks
 nothing: the adapter keeps the session open while a command the agent started in the background runs, up to the run's
