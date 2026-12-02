@@ -3,6 +3,10 @@ most room speaks for its pool, paused accounts are left out, cooling ones are co
 
 from datetime import UTC, datetime, timedelta
 
+import pytest
+
+pytest.importorskip("sqlalchemy")  # macOS and Windows install no hub-server extra
+
 from evo_agents.hub.server.accounts.service.capacity import Seat, pools_of
 
 NOW = datetime(2026, 11, 30, 12, 0, tzinfo=UTC)
