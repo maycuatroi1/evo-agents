@@ -39,10 +39,10 @@ from collections.abc import Callable, Iterator
 from pathlib import Path
 from urllib.parse import quote, urlencode
 
-from evo_agents import filelock
 from evo_agents.hub.api import paths
 from evo_agents.hub.client import Hub, HubError
 from evo_agents.hub.kg.client.push import Pusher, PushReport, member_routes
+from evo_agents.infra import lock as filelock
 from evo_agents.kg import audit
 from evo_agents.kg.connectors.runner import ConnectorContext, ConnectorError, credential_env
 from evo_agents.kg.corpus import BASE_EPOCH, ItemRecord, LogWriter, next_epoch, to_log_record

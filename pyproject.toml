@@ -1333,7 +1333,7 @@ forbidden_modules = [
     "evo_agents.cli",
     "evo_agents.clikit",
     "evo_agents.core_plugins",
-    "evo_agents.filelock",
+    "evo_agents.infra.lock",
     "evo_agents.guard_check",
     "evo_agents.harness",
     "evo_agents.hub",

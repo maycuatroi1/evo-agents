@@ -19,7 +19,6 @@ from types import SimpleNamespace
 
 import pytest
 
-from evo_agents import filelock
 from evo_agents.hub import client as hub_client
 from evo_agents.hub.client import Hub, HubError
 from evo_agents.hub.hooks import _memory_place
@@ -36,6 +35,7 @@ from evo_agents.hub.memory.files import (
     pointer_line,
 )
 from evo_agents.hub.memory.places import HARNESS, SLUG, Place, Places, personal_location, personal_slug, slug
+from evo_agents.infra import lock as filelock
 from tests.hub import live, pg
 from tests.hub.contract_keys import assert_json_keys
 

@@ -7,7 +7,6 @@ import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from evo_agents import filelock
 from evo_agents.harness import (
     Harness,
     find_manifest,
@@ -17,6 +16,7 @@ from evo_agents.harness import (
     ontology_path,
     registered_harnesses,
 )
+from evo_agents.infra import lock as filelock
 from evo_agents.infra.files import JsonFile
 from evo_agents.kg.corpus import Corpus, kg_home
 from evo_agents.schema import errors

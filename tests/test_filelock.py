@@ -2,7 +2,7 @@ import os
 import threading
 import time
 
-from evo_agents import filelock
+from evo_agents.infra import lock as filelock
 
 
 def test_a_lock_is_held_against_every_other_descriptor_until_it_is_released(tmp_path):

@@ -59,7 +59,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 
-from evo_agents import __version__, filelock
+from evo_agents import __version__
 from evo_agents.harness import MANIFEST
 from evo_agents.hub.access import ProjectRules, Refused
 from evo_agents.hub.api import paths
@@ -78,6 +78,7 @@ from evo_agents.hub.skills import (
     tree_digest,
     write_tree,
 )
+from evo_agents.infra import lock as filelock
 from evo_agents.infra.files import write_atomic
 
 RUNTIMES = ("claude", "agents", "codex", "cursor", "gemini")

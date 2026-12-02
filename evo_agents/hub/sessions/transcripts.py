@@ -51,11 +51,11 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
-from evo_agents import filelock
 from evo_agents.hub.client import FILE_MODE, HubError, hub_dir, load_credentials
 from evo_agents.hub.memory.places import SLUG, claude_projects, slug
 from evo_agents.hub.redact import redact, redact_data
 from evo_agents.hub.sessions.digest import SESSION_ID, is_codex
+from evo_agents.infra import lock as filelock
 from evo_agents.infra.files import JsonFile, write_atomic
 
 MiB = 1024 * 1024

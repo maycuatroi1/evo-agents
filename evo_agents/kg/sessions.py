@@ -40,7 +40,7 @@ import re
 import tempfile
 from pathlib import Path
 
-from evo_agents import filelock
+from evo_agents.infra import lock as filelock
 from evo_agents.kg.corpus import kg_home
 from evo_agents.kg.ids import utc_now
 from evo_agents.kg.project import resolve_project

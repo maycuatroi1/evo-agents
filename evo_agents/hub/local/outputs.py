@@ -53,9 +53,9 @@ from collections.abc import Iterator
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 
-from evo_agents import filelock
 from evo_agents.hub import hooks, outputs
 from evo_agents.hub.client import FILE_MODE, hub_dir
+from evo_agents.infra import lock as filelock
 from evo_agents.infra.files import write_atomic
 
 DIRECTORY = "local-outputs"  # under ~/.evo/hub
