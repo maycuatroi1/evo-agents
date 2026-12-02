@@ -3205,6 +3205,15 @@ that branch while the run worked. What the worker does depends on what the run's
   the step it reports), and the result is pushed as a fast-forward. A remote that moved on again before the push lands
   gets the same, three times in all (`REPLAY_TRIES`). The step's report names the rebased commit, which the default
   branch has, and the notice `push_default_branch` says the remote had moved the branch on.
+- **Markdown conflicts.** On a default branch, a rebase that stops on a conflict whose every path is a Markdown file
+  (`.md`, `.markdown`) keeps the lines of both sides there, the remote's first (`git merge-file --union`, as the
+  attribute `merge=union` does), and goes on; the verify still runs again at the result. The run's notes, the notice
+  `push_default_branch` and the evidence of the step `evo-agents worker step` reports name those files. A conflict
+  in any other file, even beside a Markdown one, is not rebased, as below; a branch that is not a default branch
+  merges nothing this way.
+- **Already there.** When the remote's tip holds every file the run's commits change with the content they give it
+  (the same work, pushed as other commits), the worktree moves to that tip and nothing is pushed: the run goes on, or
+  ends done, as one whose branch had HEAD already.
 - **Not rebased.** When a commit does not apply (the error names the paths in conflict), the commits hold a merge,
   the worktree has changes the remote's commits touch, the verify run again exits other than 0, or the remote keeps
   moving, the worktree goes back to its HEAD as it was, and the worker pushes that HEAD to the side branch

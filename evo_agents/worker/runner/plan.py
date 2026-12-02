@@ -469,7 +469,15 @@ class PlanRun(RunKind):
     async def note_push(self, name: str, workspace: gitops.Workspace, pushed: gitops.Pushed) -> None:
         """Say in the run's log what the push of ``name`` did, and tell the owner of a push to a default branch."""
         run = self.run
-        if pushed.onto is not None:
+        if pushed.onto is not None and pushed.head == pushed.onto and not pushed.changed:
+            run.note(
+                f"{workspace.branch} of {name} on origin had moved on to {pushed.onto[:12]}, which has the run's "
+                "changes already.",
+                repo=name,
+                onto=pushed.onto,
+                replayed_from=pushed.replayed_from,
+            )
+        elif pushed.onto is not None:
             was = (pushed.replayed_from or "?")[:12]
             run.note(
                 f"{workspace.branch} of {name} on origin had moved on to {pushed.onto[:12]}: the run's commits "
@@ -477,6 +485,13 @@ class PlanRun(RunKind):
                 repo=name,
                 onto=pushed.onto,
                 replayed_from=pushed.replayed_from,
+            )
+        if pushed.merged:
+            run.note(
+                f"The replay onto {workspace.branch} of {name} kept the lines of both sides in Markdown files that "
+                f"conflicted: {', '.join(pushed.merged)}.",
+                repo=name,
+                merged=list(pushed.merged),
             )
         if pushed.changed:
             run.note(
