@@ -1,5 +1,6 @@
 import { checkBrain, fold, occurrences, type BannedTerm, type Standard } from "../brain/check";
 import { ROLE_DEFAULTS, type CrewRole } from "../crew/roles";
+import type { AnsweredBy } from "../model/answered";
 import type { LibraryEntry } from "../pop/library";
 
 // The Curator's four steps in a brand space: capture the review pins, the return reasons and the thread history of
@@ -79,6 +80,8 @@ export interface Proposal {
   /** Lines added to the instructions of the crew's agent profiles on the hub. */
   agents?: AgentLine[];
   strategy?: Strategy;
+  /** Who grouped the notes it fixes: the Curator's model through the hub, or clusterSignals (./model.ts). */
+  groupedBy?: AnsweredBy;
 }
 
 export interface Verdict {

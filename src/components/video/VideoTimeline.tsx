@@ -1,20 +1,55 @@
 "use client";
 
-import { useId } from "react";
+import { useEffect, useId, useState } from "react";
+import { api } from "@/components/create/api";
 import { useT } from "@/components/ui/PrefsProvider";
-import { captions, currentVersion, layout, musicEnvelope, pinPercent, placedVoice, timecode, totalMs, type Timeline } from "@/lib/video/timeline";
+import { captions, currentVersion, layout, musicEnvelope, pinPercent, placedVoice, timecode, totalMs, type Media, type Timeline } from "@/lib/video/timeline";
+import { audioUrlOf, barHeights, browserDecode, decodePeaks } from "@/lib/video/waveform";
 import type { VideoPin } from "./types";
 
 const pct = (ms: number, end: number) => (end ? (ms / end) * 100 : 0);
 
-/** Bars of a voice block's waveform, the same for the same line every time (a stand-in: the app holds no audio). */
-function bars(seed: string, n: number): number[] {
-  let h = 2166136261;
-  for (let i = 0; i < seed.length; i++) h = Math.imul(h ^ seed.charCodeAt(i), 16777619);
-  return Array.from({ length: n }, () => {
-    h = Math.imul(h ^ (h >>> 13), 1274126177);
-    return 25 + ((h >>> 0) % 75);
-  });
+const BARS = 24;
+/** Decoded peaks by media, kept for the page's life: a line's audio is fetched and decoded once. */
+const decoded = new Map<string, Promise<number[] | null>>();
+const mediaKey = (m: Media) => (m.kind === "url" ? m.url : m.kind === "asset" ? m.assetId : null);
+
+function peaksOf(media: Media): Promise<number[] | null> {
+  const key = mediaKey(media);
+  if (!key) return Promise.resolve(null);
+  let p = decoded.get(key);
+  if (!p) {
+    p = audioUrlOf(media, (id) => api<{ url: string }>(`/api/dam/assets/${id}/url`).then((r) => r.url, () => null)).then((url) =>
+      url ? decodePeaks(url, BARS, { fetch: (u) => fetch(u as string), decode: browserDecode }) : null,
+    );
+    decoded.set(key, p);
+  }
+  return p;
+}
+
+/** A voice line's waveform from its decoded audio; a line with no audio yet draws a flat line, never made-up bars. */
+function VoiceWave({ media }: { media: Media }) {
+  const key = mediaKey(media);
+  const [shown, setShown] = useState<{ key: string; bars: number[] | null } | null>(null);
+  useEffect(() => {
+    if (!key) return;
+    let live = true;
+    void peaksOf(media).then((p) => {
+      if (live) setShown({ key, bars: p });
+    });
+    return () => {
+      live = false;
+    };
+  }, [key, media]);
+  const bars = shown && shown.key === key ? shown.bars : null;
+  if (!bars) return <span aria-hidden="true" className="h-px flex-1 bg-signal/60" />;
+  return (
+    <>
+      {barHeights(bars).map((b, i) => (
+        <span key={i} aria-hidden="true" className="w-[2px] shrink-0 rounded-sm bg-signal" style={{ height: `${b}%` }} />
+      ))}
+    </>
+  );
 }
 
 function Track({ label, children, id }: { label: string; children: React.ReactNode; id: string }) {
@@ -140,9 +175,7 @@ export function VideoTimeline({
               <span className="sr-only">
                 {timecode(v.startMs)}: {v.text}
               </span>
-              {bars(v.id, 24).map((b, i) => (
-                <span key={i} aria-hidden="true" className="w-[2px] shrink-0 rounded-sm bg-signal" style={{ height: `${b}%` }} />
-              ))}
+              <VoiceWave media={v.media} />
             </span>
           ))}
         </Track>

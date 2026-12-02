@@ -37,6 +37,8 @@ export async function POST(req: Request) {
     t,
     spaceNames: new Map(ctx.shown.map((s) => [s.slug, s.name])),
     runId: randomUUID(),
+    // The Curator of the project's first space writes the answer from the kg results; the rule reader when it cannot.
+    model: { hub: hubAs(session.token), project: ctx.project, spaceSlug: ctx.shown[0]?.slug ?? "" },
   });
   return new Response(stream, { headers: SSE_HEADERS });
 }

@@ -1,13 +1,15 @@
 import { z } from "zod";
 import type { Translate } from "../i18n";
 import type { MessageKey } from "../i18n/vi";
+import type { AnsweredBy } from "../model/answered";
 import type { BrandRule } from "../rules/model";
 import { FlowEdge, FlowError, FlowNode, NodeConfig, edgeId, inputsOf, modelChoices, newNode, validGraph, type FlowGraph, type NodeKind } from "./graph";
 
 // The crew's proposals on the canvas: Lead, Visual, Producer and Brand Guardian answer what the person asks with
 // nodes and edges to add, edges to take out and settings to change. A proposal shows dashed on the canvas until the
-// person adds it or drops it; nothing of it runs before. The requests are read deterministically, in Vietnamese or in
-// English, the way the Video screen reads its commands, so a proposal never depends on a model being reachable.
+// person adds it or drops it; nothing of it runs before. A space with a hub project asks the model (./model.ts); the
+// requests are read here deterministically, in Vietnamese or in English, when it has none or the model's call fails,
+// so a proposal never depends on a model being reachable.
 
 export const PROPOSAL_AGENTS = ["lead", "visual", "producer", "brand"] as const;
 export type ProposalAgent = (typeof PROPOSAL_AGENTS)[number];
@@ -23,6 +25,8 @@ export interface Proposal {
   agent: ProposalAgent;
   message: string;
   ops: ProposalOps;
+  /** Who answered: the model through the hub, or this file's rule reader (src/lib/model/answer.ts). */
+  by?: AnsweredBy;
 }
 
 export interface ProposeContext {
@@ -34,8 +38,8 @@ export interface ProposeContext {
   newId: () => string;
 }
 
-const STEP_X = 260;
-const STEP_Y = 150;
+export const STEP_X = 260;
+export const STEP_Y = 150;
 
 const has = (text: string, re: RegExp) => re.test(text.normalize("NFC").toLowerCase());
 
@@ -82,11 +86,11 @@ class Builder {
   }
 }
 
-const activeLocks = (rules: BrandRule[]) => rules.filter((r) => r.status === "active" && r.kind === "lock" && r.assetIds.length > 0);
-const activeRules = (rules: BrandRule[]) => rules.filter((r) => r.status === "active" && r.kind !== "lock" && r.onViolation === "block");
+export const activeLocks = (rules: BrandRule[]) => rules.filter((r) => r.status === "active" && r.kind === "lock" && r.assetIds.length > 0);
+export const activeRules = (rules: BrandRule[]) => rules.filter((r) => r.status === "active" && r.kind !== "lock" && r.onViolation === "block");
 const onCanvas = (g: FlowGraph, ruleId: string) => g.nodes.some((n) => (n.kind === "rule" || n.kind === "lock") && n.config.ruleId === ruleId);
 
-function rightOf(g: FlowGraph): { x: number; y: number } {
+export function rightOf(g: FlowGraph): { x: number; y: number } {
   if (!g.nodes.length) return { x: 0, y: 0 };
   return { x: Math.max(...g.nodes.map((n) => n.x)) + STEP_X, y: Math.min(...g.nodes.map((n) => n.y)) };
 }

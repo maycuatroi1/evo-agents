@@ -1,11 +1,16 @@
 import { EventType, type AGUIEvent } from "@ag-ui/core";
 import type { Translate } from "../i18n";
+import type { AnsweredBy } from "../model/answered";
 import type { KgClient } from "./client";
-import { answerText, explore, type GraphView, type KgEvent } from "./explore";
+import { explore, type GraphView, type KgEvent } from "./explore";
+import { graphAnswer, type GraphAsk } from "./model";
 
 // One question to the Graph agent as an AG-UI run, streamed over SSE: a tool call per kg call (its line in the kg
 // event line comes with its result), the neighbourhood as a STATE_SNAPSHOT, then the answer as a text message. A
-// kg_search can take about two seconds, so the events go out as each call ends rather than all at the end.
+// kg_search can take about two seconds, so the events go out as each call ends rather than all at the end. With a hub
+// project the model writes the answer from the kg results (./model.ts): a CUSTOM "answer.asking" event says the
+// Curator's task run started, and "answer.path" (also in the snapshot) says whether the model or the rule reader
+// answered.
 
 export const GRAPH_AGENT = "graph";
 
@@ -18,6 +23,8 @@ export interface AskInput {
   spaceNames: Map<string, string>;
   runId: string;
   threadId?: string;
+  /** The hub, the project and the space whose Curator answers; without it the rule reader answers. */
+  model?: GraphAsk;
 }
 
 export function askRun(input: AskInput, emit: (event: AGUIEvent) => void): Promise<GraphView | null> {
@@ -29,7 +36,9 @@ export function askRun(input: AskInput, emit: (event: AGUIEvent) => void): Promi
     emit({ type: EventType.TOOL_CALL_START, toolCallId: `${runId}-${id}`, toolCallName: tool, timestamp: now() });
     emit({ type: EventType.TOOL_CALL_ARGS, toolCallId: `${runId}-${id}`, delta: JSON.stringify(args), timestamp: now() });
   };
+  const events: KgEvent[] = [];
   const onEvent = (e: KgEvent) => {
+    events.push(e);
     const toolCallId = `${runId}-${e.id}`;
     if (e.tool === "access.filter") {
       emit({ type: EventType.CUSTOM, name: "kg.event", value: e, timestamp: now() });
@@ -46,14 +55,22 @@ export function askRun(input: AskInput, emit: (event: AGUIEvent) => void): Promi
     });
   };
   return explore(input.client, input.question, input.index, { onStart, onEvent }, input.focus).then(
-    (view) => {
-      emit({ type: EventType.STATE_SNAPSHOT, snapshot: { graph: view }, timestamp: now() });
+    async (view) => {
+      const ask: GraphAsk = input.model ?? { hub: null, project: null, spaceSlug: "" };
+      const said = await graphAnswer(input.question || input.focus || "", view, events, input.t, input.spaceNames, {
+        ...ask,
+        onStart: (task) => emit({ type: EventType.CUSTOM, name: "answer.asking", value: { task }, timestamp: now() }),
+      });
+      const answeredBy: AnsweredBy = said.by;
+      const shown: GraphView = { ...view, cites: said.cites };
+      emit({ type: EventType.STATE_SNAPSHOT, snapshot: { graph: shown, answeredBy }, timestamp: now() });
+      emit({ type: EventType.CUSTOM, name: "answer.path", value: answeredBy, timestamp: now() });
       const messageId = `${runId}-answer`;
       emit({ type: EventType.TEXT_MESSAGE_START, messageId, role: "assistant", name: GRAPH_AGENT, timestamp: now() });
-      emit({ type: EventType.TEXT_MESSAGE_CONTENT, messageId, delta: answerText(view, input.t, input.spaceNames), timestamp: now() });
+      emit({ type: EventType.TEXT_MESSAGE_CONTENT, messageId, delta: said.answer, timestamp: now() });
       emit({ type: EventType.TEXT_MESSAGE_END, messageId, timestamp: now() });
       emit({ type: EventType.RUN_FINISHED, threadId, runId, timestamp: now() });
-      return view;
+      return shown;
     },
     (e: unknown) => {
       emit({ type: EventType.RUN_ERROR, message: e instanceof Error ? e.message : "the graph did not answer", timestamp: now() });
