@@ -5,7 +5,7 @@ question or a message carry them (:func:`attached`).
 :func:`checked_files` checks each file here (a regular file, a name the hub takes, at most the hub's limit of a file),
 and :func:`check_room` asks the hub, with the worker's token, how much the run may still take (GET
 /v1/worker/runs/{id}/output-settings): a file past a limit is a WorkerStateError naming it. A hub that does not answer
-then is no refusal: the worker sends the files once it does. The files go to the run's queue (``output_queue``), which
+then is no refusal: the worker sends the files once it does. The files go to the run's queue (``outputs.queue``), which
 the daemon sends in the background, a file of text redacted as the run's events are (``runner.outputs``);
 :func:`attached` waits, at most ATTACH_WAIT seconds, for the outputs the hub recorded, whose ids the question or the
 message names (``output_ids``). :func:`request_scan` has the daemon look at the run's .evo-run/outputs/ (``worker

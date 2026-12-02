@@ -2,7 +2,7 @@
 
 It carries the runtimes, the checkouts, the free slots, the runs the daemon holds, its version and the machine's
 health: the free disk of its worktrees and each runtime's login (``health``). The answer says
-whether to drain (``daemon_state``), and for each run whether to cancel it, whether the hub still holds it for this
+whether to drain (``daemon.state``), and for each run whether to cancel it, whether the hub still holds it for this
 worker, how many messages of the owner wait, and the controls of a person (takeover, handback, terminal_open, inbox,
 park, finish). The orphans a previous daemon left are named apart (``orphans``), so the hub re-attaches none of them; a
 run the hub lost while this daemon was silent and gave back comes with ``renew``, and its leases are taken again. A call the hub does not answer is sent again with a backoff from 1 to 60 seconds; a token the hub no

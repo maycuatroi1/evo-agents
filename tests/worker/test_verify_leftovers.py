@@ -1,6 +1,6 @@
 """A verify command that starts a server in the background (``cmd &``) leaves nothing running once it exited: what it
 left is killed, so no port stays taken and the output ends, both for the verify of ``evo-agents worker step``
-(``step_verify.verify``) and for the one the daemon runs again at the end of a run (``runner.verify.shell``)."""
+(``step.verify.verify``) and for the one the daemon runs again at the end of a run (``runner.verify.shell``)."""
 
 import asyncio
 import os

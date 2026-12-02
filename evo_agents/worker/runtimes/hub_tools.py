@@ -6,7 +6,7 @@ task names the plugin's tools (``canvas__*``, ``srs__*``), which a run on Codex 
 
 A run whose claim names a Curator role in ROLES (``context.run["curator"]["role"]``: the Reviewer, the Builder, the
 Judge; a replay run and a history run call none of the hub's tools, ``mcp_tools.RUN_TOOLS``), or a run of a kind
-whose agent calls the hub's tools (``run_kinds.Kind.hub_server``: a task run, always of an agent type, and a question
+whose agent calls the hub's tools (``runner.traits.Kind.hub_server``: a task run, always of an agent type, and a question
 run, whose prompt names the hub's tools), and whose
 agent runs on this machine (not in a container of a plugin's environment) gets SERVER, the stdio proxy ``evo-agents hub
 mcp`` of this install (``COMMAND``: this interpreter, isolated, so a checkout of evo_agents in the worktree is never imported). Inside

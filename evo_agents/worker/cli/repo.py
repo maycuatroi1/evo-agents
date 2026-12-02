@@ -1,6 +1,6 @@
 """``evo-agents worker repo open REPO`` (``chat_runs.OPEN_COMMAND``), which only a chat run's agent uses.
 
-It asks the daemon, on the run's socket (``credential_commands.ask_open``), to open repo REPO of the project in a chat
+It asks the daemon, on the run's socket (``credentials.commands.ask_open``), to open repo REPO of the project in a chat
 run of this worker: the daemon asks the hub to add it to the run, takes the leases that cover it, fetches its checkout
 and makes its worktree on the run's branch in the run's directory (``runner.chat``). It prints the worktree's path
 alone, the same path for a repo open already. It holds no token and calls no hub itself, so it needs the core package

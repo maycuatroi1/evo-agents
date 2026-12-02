@@ -4,7 +4,7 @@ autonomy-levels, criterion a9, the floor S2).
 
 It sends the backup to the hub with the worker's token (``POST /v1/worker/runs/{id}/backups``), which writes it to the
 run's log and to the audit (``autonomy.backup``), then keeps it in the run's ``backups.jsonl`` on this worker, where the
-hook of autonomy reads it (``autonomy_hook.fresh_backup``): a command of K9 runs only after a backup made within the
+hook of autonomy reads it (``guards.autonomy.fresh_backup``): a command of K9 runs only after a backup made within the
 last 24 hours. ``--made-at`` is when the backup was made, with its time zone (now when absent); a time in the future is
 refused. A failure is one ``error:`` line on stderr and exit status 1, and nothing is kept.
 """

@@ -9,7 +9,7 @@ held a slot of worker #23 for more than seven hours, four to five of them waitin
 the knowledge graph on the hub and kg_init runs, with Monitor watches, loops that slept and a ``sleep 590``, and the
 worker could not self-update while it was held.
 
-``WaitGuard`` refuses, in a run of a kind the hub takes a wait of (``run_kinds.Kind.waits``: plan and chat):
+``WaitGuard`` refuses, in a run of a kind the hub takes a wait of (``runner.traits.Kind.waits``: plan and chat):
 
 - the Monitor tool, a watch of a command's output, whatever it watches;
 - a Bash command, in the foreground or the background, that sleeps SLEEP_LIMIT seconds or more at once, holds a loop
@@ -18,7 +18,7 @@ worker could not self-update while it was held.
   ``evo-agents hub run watch``).
 
 It refuses too, through ``evo_agents.worker.guards.test_runs``, a Bash command that runs a broad test selection (the whole
-suite, a directory, more than ``broad_tests.MAX_FILES`` files, or a ``timeout`` over ``broad_tests.MAX_SECONDS``), and
+suite, a directory, more than ``guards.test_runs.MAX_FILES`` files, or a ``timeout`` over ``guards.test_runs.MAX_SECONDS``), and
 through ``evo_agents.worker.guards.workspace_checks`` one that runs the checks of every package of a JavaScript workspace
 (``pnpm check`` of a root whose script runs ``turbo run typecheck``, ``turbo run`` or ``pnpm -r`` without a filter),
 read from the directory the hook says the session is in. Both read the command less the bodies of its heredocs.
@@ -163,8 +163,8 @@ class WaitGuard:
         return None
 
     def too_broad(self, tool_name: str, tool_input, cwd=None) -> tuple[str, str, str] | None:
-        """What in the call of ``tool_name``, made from directory ``cwd``, is a broad test run (``broad_tests.broad``)
-        or a check of a whole JavaScript workspace (``broad_checks.whole_workspace``): its rule, what it is and the
+        """What in the call of ``tool_name``, made from directory ``cwd``, is a broad test run (``guards.test_runs.broad``)
+        or a check of a whole JavaScript workspace (``guards.workspace_checks.whole_workspace``): its rule, what it is and the
         refusal's text; None otherwise."""
         given = tool_input if isinstance(tool_input, Mapping) else {}
         if tool_name != "Bash" or not isinstance(given.get("command"), str):

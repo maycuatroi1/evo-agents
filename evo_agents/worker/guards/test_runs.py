@@ -9,7 +9,7 @@ for 28 minutes to guess what two hidden checks wanted.
 ``broad`` reads a Bash command and names the first pytest run in it that is broad: one that names no test file or node
 (the whole suite, or the suite less what ``--ignore`` leaves out), a directory or a glob, more than MAX_FILES files, or
 one ``timeout`` lets run longer than MAX_SECONDS. ``--collect-only``, ``--last-failed`` and the like name nothing and
-pass. A word that is a shell variable is not read. As ``wait_guard``, this is a second layer, not a boundary: a suite
+pass. A word that is a shell variable is not read. As ``guards.waits``, this is a second layer, not a boundary: a suite
 run from a script gets past it, so the plan run's prompt (``record_rule``) says the same.
 
 Standard library only.

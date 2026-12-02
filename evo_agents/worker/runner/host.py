@@ -1,6 +1,6 @@
 """What a run sees of the daemon that holds it: the worker's home, config and environment, the hub, the checkouts and
 their locks, the tmux and the browsers it shares, and the stop. ``daemon.Daemon`` is one; a run reaches no other part
-of it, so the heartbeat, the claims and the cleanup stay the daemon's own (``daemon_*``)."""
+of it, so the heartbeat, the claims and the cleanup stay the daemon's own (``daemon.*``)."""
 
 from __future__ import annotations
 

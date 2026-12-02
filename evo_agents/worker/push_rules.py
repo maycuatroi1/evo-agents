@@ -1,4 +1,4 @@
-"""What a kind of run may push (``gitops.check_push``), each kind's rule a class of its own (``run_kinds.Kind.pushes``).
+"""What a kind of run may push (``gitops.check_push``), each kind's rule a class of its own (``runner.traits.Kind.pushes``).
 
 - ``PushesNothing``: a review run, a judge run, an author run, a replay run, a history run, a probe run, a question run
   read and push nothing at all.

@@ -1,5 +1,5 @@
 """The worker's end of the web terminal (``evo_agents.hub.terminal`` holds the frames): a websocket to the hub's
-relay joined to ``tmux attach`` of the run's session on a PTY (``interactive_pty``)."""
+relay joined to ``tmux attach`` of the run's session on a PTY (``interactive.pty``)."""
 
 from __future__ import annotations
 

@@ -1,6 +1,6 @@
 """What ``evo-agents worker step`` checks and finds before it reports a step (``evo_agents.worker.cli.step``): the
 verify commands it was given, the step of the plan and its repo, the proofs of the criteria the step names, and the
-notice of a push to a default branch. ``step_verify`` runs the verify, commits and pushes.
+notice of a push to a default branch. ``step.verify`` runs the verify, commits and pushes.
 
 ``agent`` is the command's ``AgentRunContext`` (``evo_agents.worker.cli.base``): the run's id, the worker's home and
 the run's record and worktrees. A problem is a WorkerStateError, which the command prints as one ``error:`` line.

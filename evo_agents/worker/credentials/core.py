@@ -62,10 +62,10 @@ DAEMON_GIT_CONFIG). Its socket answers ``op env`` likewise only for a ticket of 
 (``pane_command``: ENV_TICKET_VARIABLE on that pane's one ``evo-agents worker env``, good for one answer within
 PANE_TICKET_SECONDS), so code the run does not trust, such as a verify command or a hidden check of a judge run, cannot
 read the env leases (a subscription token among them) from the socket. A Builder's agent that reports a step done asks
-the daemon to push instead (``{"op": "push", "repo", "title"}``, ``credential_commands.ask_push``): the daemon pushes
+the daemon to push instead (``{"op": "push", "repo", "title"}``, ``credentials.commands.ask_push``): the daemon pushes
 that repo's own branch, curator/..., from its worktree, with the run's credential, and answers what it pushed.
 
-A chat run's agent opens a repo of its project the same way (``{"op": "open", "repo"}``, ``credential_commands.ask_open``, ``evo-agents
+A chat run's agent opens a repo of its project the same way (``{"op": "open", "repo"}``, ``credentials.commands.ask_open``, ``evo-agents
 worker repo open``): the daemon asks the hub to add the repo to the run, takes the run's leases again so they cover it
 (``RunCredentials.add``), fetches its checkout with them and makes its worktree (``runner.chat``), and answers the
 worktree's path. The agent gets that path and nothing else: no lease value, and a guarded run's agent no credential

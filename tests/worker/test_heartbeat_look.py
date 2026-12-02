@@ -1,4 +1,4 @@
-"""The look at the machine before a heartbeat (``daemon_heartbeat.Heartbeat._look``): a look that takes longer than
+"""The look at the machine before a heartbeat (``daemon.heartbeat.Heartbeat._look``): a look that takes longer than
 LOOK_WAIT goes on in the background and the heartbeat goes without it, so the leases of the runs held never wait for a
 runtime's --version that hangs or for threads busy with the runs' git."""
 

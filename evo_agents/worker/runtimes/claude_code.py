@@ -148,7 +148,7 @@ here.
 - A run with a snapshot of autonomy gets the PreToolUse hook of ``evo_agents.worker.guards.autonomy`` on its Bash
   commands, with a profile or without one (``RunContext.autonomy``); every run of the daemon gets its file floor on
   Edit, Write, MultiEdit, NotebookEdit, Read, Grep, Glob and Bash (``RunContext.floor``).
-- A plan or chat run (``run_kinds.Kind.waits``) gets the PreToolUse hook of ``evo_agents.worker.guards.waits`` (``RunContext.waits``), which refuses Monitor
+- A plan or chat run (``runner.traits.Kind.waits``) gets the PreToolUse hook of ``evo_agents.worker.guards.waits`` (``RunContext.waits``), which refuses Monitor
   and the Bash commands that wait for something elsewhere (a long sleep, a loop that sleeps, ``gh run watch``) and
   names ``evo-agents worker wait``, and PLAN_WAIT_NOTE after SYSTEM_NOTE: a wait in the session parks nothing, since
   the session stays open while a background command runs, up to the run's time cap (run #1537 held a slot that way

@@ -1,4 +1,4 @@
-"""What a heartbeat answer says of the worker itself (``daemon``, ``daemon_heartbeat``).
+"""What a heartbeat answer says of the worker itself (``daemon``, ``daemon.heartbeat``).
 
 - Whether to drain: no new claims while it does.
 - The worker's settings as the hub holds them (slots, name, labels, plugins), which its owner may change from the web.
@@ -10,7 +10,7 @@
   config.json's plugins, gets its adapter of ACP (``acp.adapter_class``), and the next heartbeat looks for their
   programs and reports them beside the core's runtimes.
 - For the self-update, the hub's read of nightly and its owner's Update now; the owner's Install browser
-  (``daemon_browser``) and the graphs to keep fresh (``daemon_kg``).
+  (``daemon.browser``) and the graphs to keep fresh (``daemon.kg``).
 """
 
 from __future__ import annotations

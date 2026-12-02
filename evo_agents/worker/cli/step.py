@@ -1,6 +1,6 @@
 """``evo-agents worker step KEY STATUS``: the agent of a plan run reports a step of the run's plan to the hub
 (POST /v1/worker/runs/{id}/steps/{key}). ``done`` runs the step's verify commands again in the repo's worktree, commits
-what is left and pushes the run's branch before it reports (``step_verify``); ``verify`` runs the verify alone, as a
+what is left and pushes the run's branch before it reports (``step.verify``); ``verify`` runs the verify alone, as a
 job of the worker. What it checks first is in ``evo_agents.worker.step.report``.
 """
 

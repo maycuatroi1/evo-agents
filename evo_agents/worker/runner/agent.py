@@ -120,7 +120,7 @@ class Agent:
         self.browser: browser_session.BrowserSession | None = None  # the run's Chromium, for a run with browser
         self.logins_seen: set[int] = set()  # the login decisions whose answer was handled
         self.credentials_seen: set[int] = set()  # the credential requests whose answer took the leases again
-        self._gate: list = []  # the run's hook of autonomy (``autonomy_hook.for_run``), built for its first agent
+        self._gate: list = []  # the run's hook of autonomy (``guards.autonomy.for_run``), built for its first agent
         self.routed = False  # the run's model was chosen by its difficulty, or is not to be (``route_model``)
         self.routing: dict | None = None  # what the routing did (``model_router.record``); None: it did not run
         self.model_asked: str | None = None  # the model the worker started the last agent on; None: the runtime's own

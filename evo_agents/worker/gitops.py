@@ -509,7 +509,7 @@ def check_push(
     """Whether a push to ``branch`` goes to a default branch of the repo (one of ``protected``): False when it does
     not; True when it does and the rule of ``kind`` lets it (``push_rules``: a plan run whose plan names exactly that
     branch for the repo, ``plan_branch``); PushRefused otherwise. ``named_branch`` is the branch a task names for the
-    repo, which a task run may push; ``kind`` curator is a run of the Curator's (``run_kinds.CURATOR``)."""
+    repo, which a task run may push; ``kind`` curator is a run of the Curator's (``runner.traits.CURATOR``)."""
     from evo_agents.worker.runner.traits import push_rule  # it names the rules of push_rules, which import this module
 
     return push_rule(kind).check(kind, branch, protected, plan_branch, named_branch)

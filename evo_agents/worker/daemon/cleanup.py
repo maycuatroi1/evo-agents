@@ -13,7 +13,7 @@ ref first, until the drive is back over the reserve and its headroom (``WorkerCo
 ``home.disk_headroom`` of the reserve by default), so the free disk does not hover at the reserve (``make_room``); it
 does so whenever the drive is under that target, so what the hub's band remembers of a dip (a heartbeat under the
 reserve, a daemon restarted since) needs no memory of the daemon. The claims take no run while it stays below the
-reserve (``daemon_claims``), and the hub gives the worker none either (``Claimer.stops``) until the drive is back over
+reserve (``daemon.claims``), and the hub gives the worker none either (``Claimer.stops``) until the drive is back over
 the reserve and the headroom the heartbeat says, so a run waits or goes to another worker instead of failing at its
 checkout; over the reserve with nothing more it may remove, the heartbeat says a headroom of 0 so the band turns ok.
 

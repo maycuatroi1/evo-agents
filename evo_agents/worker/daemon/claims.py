@@ -3,7 +3,7 @@ stopping, one long poll of up to 25 seconds at a time; each run it gets (``run.R
 
 It claims no new run for a while after the machine slept (``power.WakeWatch``), nor while another daemon of its
 install updates it, nor once it changed under it (``selfupdate``), nor while the drive of its worktrees stays under
-``disk_reserve_gb`` once the cleanup made what room it may (``daemon_cleanup``), nor while the memory of its cgroup
+``disk_reserve_gb`` once the cleanup made what room it may (``daemon.cleanup``), nor while the memory of its cgroup
 chain or machine stalls or has no room for a run (``memory_room``; its heartbeat says no free slot then). A claimed
 run it cannot even start is failed at once, so it does not wait for its lease to run out.
 """

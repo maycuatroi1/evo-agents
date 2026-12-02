@@ -73,7 +73,7 @@ def _ask(project: str, wake_at: datetime, body: WaitIn) -> WaitAsk:
     )
 
 
-WAIT_KINDS = ("plan", "chat")  # the kinds of run whose agent waits (``run_kinds.Kind.waits`` of the worker)
+WAIT_KINDS = ("plan", "chat")  # the kinds of run whose agent waits (``runner.traits.Kind.waits`` of the worker)
 CHECKS = {  # the event kinds the hub reads from GitHub, and what checks a wait on one in the route
     hub_events.WORKFLOW_RUN: workflow_waits.checked,
     hub_events.PULL_REQUEST: workflow_waits.checked_pull,

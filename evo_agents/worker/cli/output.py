@@ -5,7 +5,7 @@ and ``worker chat post``, the files a question or a message of the agent carries
 (``evo_agents.worker.outputs.files``).
 
 It reads the run from EVO_RUN_ID, EVO_WORKER_HOME and the run's record there, and refuses outside a run of this
-worker. It checks the files and the room the hub leaves the run (``output_files.checked_files`` and ``check_room``):
+worker. It checks the files and the room the hub leaves the run (``outputs.files.checked_files`` and ``check_room``):
 a file past a limit is one ``error:`` line naming it and exit status 1, and nothing is sent. Then it puts a copy of
 each in the run's queue, which the daemon sends in the background, and returns at once. A failure is one ``error:``
 line on stderr and exit status 1; the check with the hub needs the worker extra, and without it the files go

@@ -62,7 +62,7 @@
   the last look at each project found (``kg_sync``). EVO_WORKER_KG_SYNC=off turns it off: the daemon then neither says
   the feature nor sends the report.
 - When it starts and every 24 hours it runs the checks of ``worker doctor`` in a thread and sends the findings, each
-  detail redacted, to the hub (``doctor_report``, feature doctor_report): a worker narrowed to units of the org chart
+  detail redacted, to the hub (``doctor.report``, feature doctor_report): a worker narrowed to units of the org chart
   needs a fresh report with no high finding.
 - A daemon of a worker pool node (labels with ``pool=<name>``) writes the hub's global skills its owner reads into the
   skills directories of its runtimes when it starts and every 6 hours, with its worker token and no ``hub login``
@@ -135,10 +135,10 @@ LEFTOVER_GRACE = 30.0  # seconds the daemon waits at its end for leftover events
 
 class Daemon:
     """The daemon of a worker: the state its parts and its runs share, and the loop that runs those parts. Each part
-    is a component of its own: the heartbeat (``daemon_heartbeat``) and what its answers say of the worker
-    (``daemon_state``), the claims (``daemon_claims``), what an earlier daemon left (``daemon_leftovers``), the cleanup
-    (``daemon_cleanup``), the night shift (``daemon_kg``), the browser install (``daemon_browser``) and the
-    self-update (``daemon_updates``). A run sees the daemon through ``run_host.RunHost``."""
+    is a component of its own: the heartbeat (``daemon.heartbeat``) and what its answers say of the worker
+    (``daemon.state``), the claims (``daemon.claims``), what an earlier daemon left (``daemon.leftovers``), the cleanup
+    (``daemon.cleanup``), the night shift (``daemon.kg``), the browser install (``daemon.browser``) and the
+    self-update (``daemon.updates``). A run sees the daemon through ``runner.host.RunHost``."""
 
     def __init__(
         self,
@@ -412,7 +412,7 @@ class Daemon:
         self.keep_awake.close()
 
     async def cleanup(self, now: datetime | None = None) -> list[int]:
-        """The cleanup's sweep (``daemon_cleanup``): the ids of the runs whose worktrees and records went."""
+        """The cleanup's sweep (``daemon.cleanup``): the ids of the runs whose worktrees and records went."""
         return await self.cleaner.sweep(now)
 
     def _log_start(self) -> None:

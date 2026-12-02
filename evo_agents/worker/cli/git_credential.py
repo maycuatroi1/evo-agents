@@ -1,5 +1,5 @@
 """``evo-agents worker git-credential --run N get|store|erase``: git's credential helper for run N, which the run's
-git configuration names; ``get`` answers from the run's leases through its socket (``credential_commands``),
+git configuration names; ``get`` answers from the run's leases through its socket (``credentials.commands``),
 ``store`` and ``erase`` do nothing. It needs the core package only."""
 
 from __future__ import annotations

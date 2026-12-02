@@ -25,7 +25,7 @@ changed; the whole workspace is the CI's.
   typecheck``) pass.
 
 The bodies of heredocs are text, not commands (``command_classes.without_heredocs``). A word that is a shell variable
-is not read, and a script the guard cannot find, or a directory it cannot tell, passes: like ``broad_tests``, this is
+is not read, and a script the guard cannot find, or a directory it cannot tell, passes: like ``guards.test_runs``, this is
 a second layer, not a boundary, and the plan run's prompt (``record_rule``) says the same.
 
 Standard library only.

@@ -339,9 +339,9 @@ def claude_call_refusal(profile: Profile, name: str, tool_input) -> str | None:
 
 def claude_hooks(profile: Profile | None, autonomy=None, floor=None, waits=None) -> dict | None:
     """The ``hooks`` of the session: a PreToolUse hook that refuses what ``claude_call_refusal`` refuses, and beside it
-    the hook of autonomy of a run with a snapshot, ``autonomy`` (``autonomy_hook.Gate``, ``RunContext.autonomy``), the
-    hook of waits of a plan run, ``waits`` (``wait_guard.WaitGuard``, ``RunContext.waits``), and the file floor of the
-    run, ``floor`` (``autonomy_hook.Floor``, ``RunContext.floor``), first; None when the profile limits no tool, skill
+    the hook of autonomy of a run with a snapshot, ``autonomy`` (``guards.autonomy.Gate``, ``RunContext.autonomy``), the
+    hook of waits of a plan run, ``waits`` (``guards.waits.WaitGuard``, ``RunContext.waits``), and the file floor of the
+    run, ``floor`` (``guards.autonomy.Floor``, ``RunContext.floor``), first; None when the profile limits no tool, skill
     or model and the run has none of them."""
     hooks = []
     if floor is not None:
