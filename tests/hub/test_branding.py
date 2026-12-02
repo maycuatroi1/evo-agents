@@ -1,5 +1,5 @@
 """The branding of the hub, as criterion a11 of plan hub-agent-plugins names it (``evo_agents.hub.branding``,
-``evo_agents.hub.server.branding``): with nothing set, GET /v1/branding leaves the web as 0.16.1 had it, with no name,
+``evo_agents.hub.server.hub_admin.routes.branding``): with nothing set, GET /v1/branding leaves the web as 0.16.1 had it, with no name,
 no image and no colour; a hub admin sets the product's name and the colours of the four tokens of web/DESIGN.md a hub
 may set, which must keep the contrast web/DESIGN.md asks for in both themes or are refused with nothing changed;
 uploads a logo and a favicon to the blob store; and rolls back to an older version, each version an audit row. Anyone

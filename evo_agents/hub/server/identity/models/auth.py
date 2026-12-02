@@ -1,4 +1,4 @@
-"""The shapes of signing in from the CLI and of who the caller is (``evo_agents.hub.server.auth``)."""
+"""The shapes of signing in from the CLI and of who the caller is (``evo_agents.hub.server.identity.routes.auth``)."""
 
 from __future__ import annotations
 

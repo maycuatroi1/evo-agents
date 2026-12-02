@@ -1,5 +1,5 @@
 """Turning the features of the hub on and off, as criterion a11 of plan hub-agent-plugins names it
-(``evo_agents.hub.features``, ``evo_agents.hub.server.features``, ``evo_agents.hub.server.hub_settings``): core
+(``evo_agents.hub.features``, ``evo_agents.hub.server.hub_admin.routes.features``, ``evo_agents.hub.server.hub_settings``): core
 declares chats, curator, kg, market and the rest; with nothing set every feature is on and no route is turned away, as on
 0.16.1; a hub admin turns a feature off for the whole hub or for one project, a project's layer over the hub's, and the
 routes and /mcp tools of a feature that is off answer 404 for that project (the 404 of an unknown project to someone

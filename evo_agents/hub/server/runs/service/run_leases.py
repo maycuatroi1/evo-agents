@@ -1,4 +1,4 @@
-"""The owner's view of a run's leases (``evo_agents.hub.server.run_leases``): who may see them, and the name and kind
+"""The owner's view of a run's leases (``evo_agents.hub.server.runs.routes.run_leases``): who may see them, and the name and kind
 each lease shows."""
 
 from __future__ import annotations

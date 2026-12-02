@@ -1,5 +1,5 @@
 """The outcome of the Curator's merged changes, the revert the hub proposes, and the circuit breaker of the night shift.
-``evo_agents.hub.ledger`` holds the model, ``evo_agents.hub.server.ledger`` the ledger's one writer.
+``evo_agents.hub.ledger`` holds the model, ``evo_agents.hub.server.curator.routes.ledger`` the ledger's one writer.
 
 ``measure_outcomes`` is the job ``curator.outcomes``, every ten minutes: for each change of the Curator merged at least
 the charter's ``outcome_days`` (7 by default) ago and not measured yet, in a transaction of its own under the change's

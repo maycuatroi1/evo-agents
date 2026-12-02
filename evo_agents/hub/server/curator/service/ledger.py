@@ -1,5 +1,5 @@
 """The Curator's ledger: its one writer (``append``), the lines the hub adds as a proposal moves on, and what GET
-.../proposals/{id}/ledger answers; ``evo_agents.hub.server.ledger`` describes them and re-exports them."""
+.../proposals/{id}/ledger answers; ``evo_agents.hub.server.curator.routes.ledger`` describes them and re-exports them."""
 
 from __future__ import annotations
 

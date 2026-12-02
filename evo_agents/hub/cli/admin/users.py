@@ -1,5 +1,5 @@
 """``evo-agents hub admin grant|revoke|users|stats``: a hub admin's grants, the users of the hub and the rows of its
-tables (``evo_agents.hub.server.admin``).
+tables (``evo_agents.hub.server.hub_admin.routes.admin``).
 
 ``grant LOGIN PROJECT --role R --max-level L`` gives a login a role on a project, or changes it, and ``revoke LOGIN
 PROJECT`` takes it away. ``users`` lists every user with the admin flag, the last sign-in, the tokens and the grants;

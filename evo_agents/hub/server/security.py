@@ -13,7 +13,7 @@ request. Revoked, expired and unknown credentials all get the same 401, which na
 closed: a route added later needs a credential unless it is listed there. Each public prefix checks a credential of
 its own. One serves the files of plugins' pages to their sandboxed frames, whose requests carry no cookie: a ticket in
 the path is their credential (``evo_agents.hub.server.plugins.service.pages``). Another is the API of the hub for plugins,
-whose credential is a plugin token, ``Authorization: Bearer evp_...`` (``evo_agents.hub.server.task_dispatch``). The
+whose credential is a plugin token, ``Authorization: Bearer evp_...`` (``evo_agents.hub.server.runs.routes.task_dispatch``). The
 third, HOOKS_PREFIX, holds the webhooks of core plugins, each under ``/v1/hooks/<its id>/``
 (``evo_agents.hub.server.plugins.service.extension``): a service outside the hub calls them with a secret of the plugin's, which
 the route compares itself; the request has no principal, so a route there that asks for the caller gets 401. The
@@ -26,7 +26,7 @@ with the cookie must also carry X-Evo-CSRF, an HMAC of the session under the ses
 Every comparison of a secret value is constant-time.
 
 An app session, ``eva_``, is a web session of one member that a first-party app signed in for them
-(``evo_agents.hub.server.app_sessions``): the hub keeps it as a ``tokens`` row of kind web whose host names the app,
+(``evo_agents.hub.server.identity.routes.app_sessions``): the hub keeps it as a ``tokens`` row of kind web whose host names the app,
 and its principal is of kind WEB, so every rule of a person at their keyboard holds for it as for the cookie
 (``web_only_steering``, a worker's ``dispatch_from`` web, their own grants and autonomy). It arrives only as
 ``Authorization: Bearer``, never as the cookie, and needs no X-Evo-CSRF, as any Bearer request; ``Principal.app_session``
@@ -62,7 +62,7 @@ it is unknown.
 
 The middleware reads credentials of HTTP requests only. A websocket under /v1 reaches the app only when its path is
 one of SELF_CHECKED_WEBSOCKETS, whose routes check their own credential (the two ends of the web terminal, see
-``evo_agents.hub.server.terminal``, and of the live view of a run's browser, ``evo_agents.hub.server.browser.service.view``);
+``evo_agents.hub.server.runs.routes.terminal``, and of the live view of a run's browser, ``evo_agents.hub.server.browser.service.view``);
 any other is closed during its handshake, which the client sees as a 403, so a websocket route added later is
 refused until it checks a credential and is listed there.
 """
@@ -123,13 +123,13 @@ PUBLIC_PATHS = frozenset(
         "/v1/auth/github",
         "/v1/auth/web/login",
         "/v1/auth/web/callback",
-        "/v1/auth/app-session",  # the app's signature is the credential (evo_agents.hub.server.app_sessions)
+        "/v1/auth/app-session",  # the app's signature is the credential (evo_agents.hub.server.identity.routes.app_sessions)
         "/v1/worker/join",  # a pairing code or a pool's join token is the credential
         "/v1/invites/preview",  # an invite link's token is the credential; it shows what the link gives, never more
         # the secret token Telegram sends is the credential: the named exception of the core plugin telegram, whose
         # webhook kept its path when the other core plugins' went under HOOKS_PREFIX
         "/v1/telegram/webhook",
-        "/v1/branding",  # the sign-in page shows the hub's branding (evo_agents.hub.server.branding)
+        "/v1/branding",  # the sign-in page shows the hub's branding (evo_agents.hub.server.hub_admin.routes.branding)
         "/v1/branding/logo",
         "/v1/branding/favicon",
         "/v1/push/config",  # the public VAPID key a browser subscribes with, and which push senders are on
@@ -143,7 +143,7 @@ PUBLIC_PATHS = frozenset(
 HOOKS_PREFIX = "/v1/hooks/"  # the webhooks of core plugins, /v1/hooks/<plugin id>/... (plugin_routes)
 SELLER_PREFIX = "/v1/seller-api/"  # what a seller's hub serves buying hubs (seller_api)
 # Paths under these prefixes check their own credential: a ticket in the path (evo_agents.hub.server.plugins.service.pages), a
-# plugin token (evo_agents.hub.server.task_dispatch), a core plugin's own secret (HOOKS_PREFIX), or an order's secret
+# plugin token (evo_agents.hub.server.runs.routes.task_dispatch), a core plugin's own secret (HOOKS_PREFIX), or an order's secret
 # or a licence (SELLER_PREFIX).
 PUBLIC_PREFIXES = ("/v1/plugin-ui/", "/v1/plugin-api/", HOOKS_PREFIX, SELLER_PREFIX)
 # Websockets under /v1 whose routes check their own credential; every other one is closed before the app sees it.

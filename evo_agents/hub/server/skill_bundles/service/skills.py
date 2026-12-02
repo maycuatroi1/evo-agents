@@ -1,5 +1,5 @@
 """Reading, publishing and handing out skills: who may, what the blob store is asked, and what the routes of
-``evo_agents.hub.server.skills`` answer."""
+``evo_agents.hub.server.skill_bundles.routes.skills`` answer."""
 
 from __future__ import annotations
 
@@ -39,7 +39,7 @@ from evo_agents.hub.server.skill_bundles.models.skills import (
 from evo_agents.hub.server.skill_bundles.repository import skills as repo
 from evo_agents.hub.skills import MAX_BUNDLE, MAX_DESCRIPTION, BundleError, name_problem, read_bundle
 
-log = logging.getLogger("evo_agents.hub.server.skills")
+log = logging.getLogger("evo_agents.hub.server.skill_bundles.routes.skills")
 
 
 def audiences(config, user: Principal) -> tuple[str, ...]:

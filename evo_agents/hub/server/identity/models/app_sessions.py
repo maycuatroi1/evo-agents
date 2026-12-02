@@ -1,4 +1,4 @@
-"""The shapes and limits of app sessions and the apps that open them (``evo_agents.hub.server.app_sessions``)."""
+"""The shapes and limits of app sessions and the apps that open them (``evo_agents.hub.server.identity.routes.app_sessions``)."""
 
 from __future__ import annotations
 

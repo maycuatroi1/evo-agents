@@ -1,4 +1,4 @@
-"""How the hub adds up the tool calls of a run (``evo_agents.hub.server.tool_stats.summarize``), without Postgres: the
+"""How the hub adds up the tool calls of a run (``evo_agents.hub.server.runs.routes.tool_stats.summarize``), without Postgres: the
 name each runtime's calls go under, what counts as a failure, and the time from a call to its result."""
 
 from datetime import UTC, datetime, timedelta

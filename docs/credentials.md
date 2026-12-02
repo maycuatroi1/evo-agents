@@ -553,7 +553,7 @@ table lists each one with a Renew token link; an account past its end shows "End
 
 #### Signing in on the web
 
-`POST /v1/accounts/claude-sign-in` starts a sign-in (`evo_agents/hub/server/claude_sign_in.py`): the hub draws a PKCE
+`POST /v1/accounts/claude-sign-in` starts a sign-in (`evo_agents/hub/server/credentials/routes/claude_sign_in.py`): the hub draws a PKCE
 verifier and a state, and answers the page of claude.ai to approve on and the flow, the verifier, the state and the time
 sealed for the caller (associated data `claude-sign-in:{user id}`), which the page keeps and sends back. The page of
 claude.ai asks for Claude Code's client, the scope `user:inference` alone and the redirect Claude Code uses when it

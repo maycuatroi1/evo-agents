@@ -1,4 +1,4 @@
-"""The shapes and limits of a wait of a plan or chat run's agent (``evo_agents.hub.server.run_waits``)."""
+"""The shapes and limits of a wait of a plan or chat run's agent (``evo_agents.hub.server.runs.routes.run_waits``)."""
 
 from __future__ import annotations
 

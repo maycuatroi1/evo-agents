@@ -1,4 +1,4 @@
-"""App sessions (``evo_agents.hub.server.app_sessions``): the app's signature, the member its subject is, the session
+"""App sessions (``evo_agents.hub.server.identity.routes.app_sessions``): the app's signature, the member its subject is, the session
 with its audit row, and registering and revoking the apps, each in one transaction."""
 
 from __future__ import annotations
@@ -31,7 +31,7 @@ from evo_agents.hub.server.identity.models.auth import SignedIn
 from evo_agents.hub.server.identity.repository import app_sessions as repository
 from evo_agents.hub.server.security import APP, WEB, WWW_AUTHENTICATE, Principal, admin_login, issue_token
 
-log = logging.getLogger("evo_agents.hub.server.app_sessions")
+log = logging.getLogger("evo_agents.hub.server.identity.routes.app_sessions")
 
 _SIGNATURE = re.compile(r"sha256=([0-9a-f]{64})")
 

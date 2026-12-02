@@ -146,7 +146,9 @@ MAX_RISK_REASONS = 20
 MAX_DESCRIPTION_BYTES = 8 * 1024  # of a merge request's description in a Judge's prompt
 MAX_KEPT_DESCRIPTION_BYTES = 64 * 1024  # of a merge request's description the queue keeps (merge_queue.description)
 STEPS_BYTES = 16 * 1024
-TASK_BRANCH = "task/{run}"  # the branch a task run pushes in each repo (evo_agents.hub.server.task_dispatch)
+TASK_BRANCH = (
+    "task/{run}"  # the branch a task run pushes in each repo (evo_agents.hub.server.runs.routes.task_dispatch)
+)
 
 # Paths the code knows as risky; the policy's merge.risk_paths adds to them, never takes away.
 RISK_PATHS = (

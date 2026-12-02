@@ -1,4 +1,4 @@
-"""The org chart's routes (``evo_agents.hub.server.org``), each request in one transaction: the chart and the runs at
+"""The org chart's routes (``evo_agents.hub.server.project_registry.routes.org``), each request in one transaction: the chart and the runs at
 work as a member sees them, and the writes of ``evo_agents.hub.server.org_writes`` with the leases they take back
 (``evo_agents.hub.server.org_expiry``), which the route revokes once the transaction has committed."""
 

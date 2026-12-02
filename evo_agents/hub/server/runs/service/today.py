@@ -1,4 +1,4 @@
-"""Today, what waits for the caller and what changed since they last looked (``evo_agents.hub.server.today`` is
+"""Today, what waits for the caller and what changed since they last looked (``evo_agents.hub.server.runs.routes.today`` is
 the API and its rules): the items of the window, the summary sentence, and Today itself (``compute``), in the
 caller's transaction or in one ``UnitOfWork`` of its own (``today``, ``today_seen``)."""
 
@@ -39,7 +39,7 @@ from evo_agents.hub.server.runs.repository.overview import parameters
 from evo_agents.hub.server.runs.service.overview import parks_at, scope
 from evo_agents.hub.server.security import holds
 
-log = logging.getLogger("evo_agents.hub.server.today")
+log = logging.getLogger("evo_agents.hub.server.runs.routes.today")
 
 
 # The items

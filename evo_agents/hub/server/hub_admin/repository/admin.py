@@ -1,4 +1,4 @@
-"""The SQL of hub administration (``evo_agents.hub.server.admin``): users with their live tokens and grants, a
+"""The SQL of hub administration (``evo_agents.hub.server.hub_admin.routes.admin``): users with their live tokens and grants, a
 registered project, giving and taking a grant, the row counts of every table, and the counts of the overview."""
 
 from __future__ import annotations

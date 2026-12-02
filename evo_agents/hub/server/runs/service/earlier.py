@@ -1,4 +1,4 @@
-"""What earlier review nights found and what became of it (``evo_agents.hub.server.earlier``): the rules that give a
+"""What earlier review nights found and what became of it (``evo_agents.hub.server.runs.routes.earlier``): the rules that give a
 finding its status from its proposals, the reads through a sink, what a review run's prompt shows, and the check that
 refuses a closed finding recorded again."""
 
@@ -162,7 +162,7 @@ async def for_prompt(conn: AsyncConnection, access: ProjectAccess, lenses: list[
 
 
 async def closed_like(conn: AsyncConnection, access: ProjectAccess, lens: str, title: str, evidence: list[dict]):
-    """The closed finding of ``lens`` the new one repeats (see ``evo_agents.hub.server.earlier``): its view, or
+    """The closed finding of ``lens`` the new one repeats (see ``evo_agents.hub.server.runs.routes.earlier``): its view, or
     None."""
     texts = set(texts_of(evidence))
     for found in await findings_of(conn, access, _hub_sink(access), lenses=[lens], status=None, limit=SCAN):

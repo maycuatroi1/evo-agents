@@ -11,30 +11,22 @@ from __future__ import annotations
 
 from fastapi import APIRouter
 
-from evo_agents.hub.server import (
-    admin,
-    app_sessions,
-    auth,
-    blobs,
-    health,
-    invites,
-    projects,
-    tokens,
-    user_emails,
-    web_auth,
-)
+from evo_agents.hub.server.blob_store.routes import blobs
+from evo_agents.hub.server.hub_admin.routes import admin, health
+from evo_agents.hub.server.identity.routes import app_sessions, auth, invites, tokens, user_emails, web_auth
 from evo_agents.hub.server.loop import routes as loop_routes  # GET .../loop, POST .../loop/resume
 from evo_agents.hub.server.memories.routes import restore_router as restore_routes
 from evo_agents.hub.server.notifications import routes as notifications
+from evo_agents.hub.server.project_registry.routes import projects
 from evo_agents.hub.server.systems.routes import traces as system_trace_views
 
 Routers = tuple[APIRouter, ...]
 
 
 def accounts() -> Routers:
-    from evo_agents.hub.server import skills
     from evo_agents.hub.server.memories import routes as memory_routes
     from evo_agents.hub.server.plans import routes as plans
+    from evo_agents.hub.server.skill_bundles.routes import skills
 
     return (
         health.router,
@@ -59,7 +51,7 @@ def accounts() -> Routers:
 
 
 def kg() -> Routers:
-    from evo_agents.hub.server import admin_console, run_cause
+    from evo_agents.hub.server.hub_admin.routes import admin_console
     from evo_agents.hub.server.kg.routes import answers as kg_answers
     from evo_agents.hub.server.kg.routes import branches as kg_branches
     from evo_agents.hub.server.kg.routes import config as kg_config
@@ -82,6 +74,7 @@ def kg() -> Routers:
     from evo_agents.hub.server.kg.routes import uploads as kg_uploads
     from evo_agents.hub.server.kg.routes import web as kg_web
     from evo_agents.hub.server.kg_decisions import routes as kg_decisions
+    from evo_agents.hub.server.runs.routes import run_cause
 
     return (
         kg_routes.router,
@@ -113,9 +106,9 @@ def kg() -> Routers:
 
 
 def runs() -> Routers:
-    from evo_agents.hub.server import run_events, tool_stats
     from evo_agents.hub.server import runs as run_routes
     from evo_agents.hub.server.chats.routes import author as author_chat
+    from evo_agents.hub.server.runs.routes import run_events, tool_stats
     from evo_agents.hub.server.workers.routes import join as worker_join
     from evo_agents.hub.server.workers.routes import machines, workers
     from evo_agents.hub.server.workers.routes import pools as worker_pools
@@ -137,11 +130,11 @@ def runs() -> Routers:
 
 
 def run_reads() -> Routers:
-    from evo_agents.hub.server import dlp_policy, overview, today
     from evo_agents.hub.server.attachments import routes as attachments
     from evo_agents.hub.server.curator.routes import charter as curator_routes
     from evo_agents.hub.server.decisions import routes as decisions
     from evo_agents.hub.server.doc_versions import routes as doc_versions
+    from evo_agents.hub.server.hub_admin.routes import dlp_policy
     from evo_agents.hub.server.kg.routes import worker as kg_worker
     from evo_agents.hub.server.member_tasks import routes as member_tasks
     from evo_agents.hub.server.outputs import routes as outputs
@@ -151,6 +144,7 @@ def run_reads() -> Routers:
     from evo_agents.hub.server.releases.routes import claims as release_claims
     from evo_agents.hub.server.releases.routes import releases
     from evo_agents.hub.server.runs.routes import local as local_runs
+    from evo_agents.hub.server.runs.routes import overview, today
     from evo_agents.hub.server.webhooks import routes as webhooks
 
     return (
@@ -188,11 +182,11 @@ def run_reads() -> Routers:
 
 
 def curator() -> Routers:
-    from evo_agents.hub.server import build_now, earlier, ledger, org, transcripts
     from evo_agents.hub.server.autonomy.routes import levels as autonomy_routes
     from evo_agents.hub.server.autonomy.routes import page as autonomy_page
     from evo_agents.hub.server.autonomy.routes import stops as autonomy_stops
     from evo_agents.hub.server.changes import routes as change_routes
+    from evo_agents.hub.server.curator.routes import ledger
     from evo_agents.hub.server.digests import routes as digests
     from evo_agents.hub.server.evolve import routes as evolve
     from evo_agents.hub.server.forge.routes import protection
@@ -203,8 +197,10 @@ def curator() -> Routers:
     from evo_agents.hub.server.probes.routes import probes as probe_routes
     from evo_agents.hub.server.probes.routes import report as probe_report
     from evo_agents.hub.server.probes.routes import runs as probe_runs
+    from evo_agents.hub.server.project_registry.routes import org
     from evo_agents.hub.server.proposal_plans import routes as proposal_plans
     from evo_agents.hub.server.replays import routes as replay_routes
+    from evo_agents.hub.server.runs.routes import build_now, earlier, transcripts
     from evo_agents.hub.server.workers.routes import doctor as worker_doctor
     from evo_agents.hub.server.workers.routes import shares as worker_shares
 
@@ -244,20 +240,13 @@ def curator() -> Routers:
 
 def websockets() -> Routers:
     """The two ends of a run's web terminal and of the live view of its browser."""
-    from evo_agents.hub.server import terminal
     from evo_agents.hub.server.browser.routes import view as browser_view
+    from evo_agents.hub.server.runs.routes import terminal
 
     return (terminal.router, terminal.worker_router, browser_view.router, browser_view.worker_router)
 
 
 def members() -> Routers:
-    from evo_agents.hub.server import (
-        claude_sign_in,
-        rate_limits,
-        run_leases,
-        run_waits,
-        task_dispatch,
-    )
     from evo_agents.hub.server.accounts.routes import accounts as account_routes
     from evo_agents.hub.server.accounts.routes import capacity as account_capacity
     from evo_agents.hub.server.accounts.routes import pools as account_pools
@@ -288,6 +277,7 @@ def members() -> Routers:
     from evo_agents.hub.server.chats.routes import members as chat_members
     from evo_agents.hub.server.chats.routes import people as chat_people
     from evo_agents.hub.server.chats.routes import read as chat_read
+    from evo_agents.hub.server.credentials.routes import claude_sign_in
     from evo_agents.hub.server.credentials.routes import leases as credential_leases
     from evo_agents.hub.server.credentials.routes import secrets as secret_routes
     from evo_agents.hub.server.credentials.routes import shares as credential_shares
@@ -297,6 +287,7 @@ def members() -> Routers:
     from evo_agents.hub.server.orchestrator import routes as orchestrator_routes
     from evo_agents.hub.server.plan_run_choice import routes as plan_run_choice
     from evo_agents.hub.server.plan_systems import routes as plan_systems
+    from evo_agents.hub.server.runs.routes import rate_limits, run_leases, run_waits, task_dispatch
 
     plugin_api = _plugin_api()  # read here, so its modules import where create_app imported them
     from evo_agents.hub.server.plugins.routes import notify as plugin_notify
@@ -391,20 +382,13 @@ def _plugin_api() -> Routers:
 def store() -> Routers:
     """The plugin store, the markets and sellers, a project's admin and plugins, the hub's branding and features, the
     model catalog and gateway, signals, goals, problems, opportunities, intake and merges."""
-    from evo_agents.hub.server import (
-        branding,
-        context_answer_reuse,
-        features,
-        model_catalog,
-        project_admin,
-        project_archive,
-        runnable_models,
-    )
     from evo_agents.hub.server.accounts.routes import provider_accounts
     from evo_agents.hub.server.autonomy.routes import policies as autonomy_policies
     from evo_agents.hub.server.gateway.routes import proxy as gateway_proxy
     from evo_agents.hub.server.goals import routes as goals
+    from evo_agents.hub.server.hub_admin.routes import branding, features, model_catalog
     from evo_agents.hub.server.intake import routes as intake
+    from evo_agents.hub.server.kg.routes import context_answer_reuse
     from evo_agents.hub.server.kg.routes import shared_pool_api as kg_shared_pool_api
     from evo_agents.hub.server.market.routes import install as market_install
     from evo_agents.hub.server.market.routes import licenses as market_licenses
@@ -422,6 +406,8 @@ def store() -> Routers:
     from evo_agents.hub.server.plugins.routes import ui as plugin_ui
     from evo_agents.hub.server.problem_evidence import routes as problem_evidence
     from evo_agents.hub.server.problems import routes as problems
+    from evo_agents.hub.server.project_registry.routes import project_admin, project_archive
+    from evo_agents.hub.server.runs.routes import runnable_models
     from evo_agents.hub.server.seller.routes import api as seller_api
     from evo_agents.hub.server.seller.routes import seller
     from evo_agents.hub.server.signals import routes as signals

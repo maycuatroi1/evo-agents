@@ -1,4 +1,4 @@
-"""The queries of Today (``evo_agents.hub.server.today``), on SQLAlchemy Core: what waits for the caller, each
+"""The queries of Today (``evo_agents.hub.server.runs.routes.today``), on SQLAlchemy Core: what waits for the caller, each
 source of the window's items, and the caller's seen mark. The statements are built once with bind parameters, as the
 overview's (``runs.repository.overview``); each takes ``overview.parameters`` and :now."""
 

@@ -72,7 +72,7 @@ and every WATCH_EVERY for a planned change whose plan has no step ready to run, 
 looks for a pull request of the change's branch in any state, and a merged one, else a closed one, settles the change,
 which names it from then on. It also checks rulesets (``protection.check_rulesets``): the one of a repo a planned
 change waits for at its next pass, and every RECHECK_HOURS each one checked before. Each move of a change adds its
-lines to its proposal's ledger (``evo_agents.hub.server.ledger``), and the job curator.outcomes counts the figures of
+lines to its proposal's ledger (``evo_agents.hub.server.curator.routes.ledger``), and the job curator.outcomes counts the figures of
 a merged change again after the charter's outcome_days (``evo_agents.hub.server.outcomes``).
 
 GET /v1/projects/{p}/curator/changes (reader) lists the project's changes the caller may read (its proposal, and its

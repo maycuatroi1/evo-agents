@@ -57,7 +57,7 @@ has passed (the job curator.collect). With the charter's ``answer_by`` agent, a 
 again, gets a thread in the project's triage chat whose agent answers it for the review run's owner
 (``evo_agents.hub.server.curator.service.threads``). A proposal of kind memory may promote agents' memories in place of a plan
 (``evo_agents.hub.server.memories.service.promotion``): accepting it writes a shared memory, and makes no plan. Recording a
-proposal and answering it each add a line to its ledger (``evo_agents.hub.server.ledger``), the first with the figures that set it off. A proposal of kind ``revert`` with
+proposal and answering it each add a line to its ledger (``evo_agents.hub.server.curator.routes.ledger``), the first with the figures that set it off. A proposal of kind ``revert`` with
 ``revert_of`` is the hub's own, made when the figures of a merged change got worse (``evo_agents.hub.server.outcomes``).
 The routes live in ``evo_agents.hub.server.proposals.routes`` (``record``, and ``reads``, which read findings and
 proposals and answer a proposal through ``service.reads``), the SQL in ``proposals.repository``, the models in

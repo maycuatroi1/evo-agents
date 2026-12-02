@@ -1,5 +1,5 @@
 """Issuing and committing blob uploads: who may, what the blob store is asked, and what the routes of
-``evo_agents.hub.server.blobs`` answer."""
+``evo_agents.hub.server.blob_store.routes.blobs`` answer."""
 
 from __future__ import annotations
 
@@ -33,7 +33,7 @@ from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.security import Principal, holds
 
-log = logging.getLogger("evo_agents.hub.server.blobs")
+log = logging.getLogger("evo_agents.hub.server.blob_store.routes.blobs")
 T = TypeVar("T")
 
 
@@ -143,7 +143,7 @@ async def commit_uploads(
     inspect: Callable[[list[Upload]], Awaitable[None]] | None = None,
 ) -> Committed:
     """Verify and commit ``upload_ids`` of ``project`` (None: of the hub itself) as ``user``, as
-    ``evo_agents.hub.server.blobs.commit_uploads`` says."""
+    ``evo_agents.hub.server.blob_store.routes.blobs.commit_uploads`` says."""
     ids = sorted(set(upload_ids))
     access, uploads = await _pending_uploads(engine, user, project, ids, kinds)
     await _sealed(store, engine, access, user, ids, uploads)

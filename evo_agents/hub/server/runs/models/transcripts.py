@@ -1,4 +1,4 @@
-"""The shapes and limits of session transcripts on the hub (``evo_agents.hub.server.transcripts``): a part as the
+"""The shapes and limits of session transcripts on the hub (``evo_agents.hub.server.runs.routes.transcripts``): a part as the
 client sends it, what became of it, how far the hub holds a transcript, and the answers of the reads, the usage and
 the deletions."""
 

@@ -1,6 +1,6 @@
 """Hub administration, for the logins listed in EVO_HUB_ADMINS only: users, grants, what needs an admin, row counts,
 and the retention of built graphs. (The admins of a self-managed project give grants on it through
-``evo_agents.hub.server.project_admin``.)
+``evo_agents.hub.server.project_registry.routes.project_admin``.)
 
 GET /v1/admin/overview answers what an admin may have to act on, in one read: members and how many were seen lately,
 tokens about to expire or long unused, the grants of each project, the bytes the blob store holds and the objects

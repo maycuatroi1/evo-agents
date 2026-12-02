@@ -359,7 +359,7 @@ def session_facet(files: Iterable[tuple[str, Iterable[tuple[int, object]]]], run
 
 
 def tool_name(runtime: str | None, title, kind) -> str:
-    """The name a run's call goes under, as its tool figures name it (``evo_agents.hub.server.tool_stats``): the title
+    """The name a run's call goes under, as its tool figures name it (``evo_agents.hub.server.runs.routes.tool_stats``): the title
     for Claude Code, else the call's kind unless it is ``other``, else the title."""
     title, kind = str(title or "").strip(), str(kind or "").strip()
     if runtime == NAMED_BY_TITLE and title:

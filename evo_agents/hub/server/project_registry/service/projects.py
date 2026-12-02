@@ -1,4 +1,4 @@
-"""Registering a harness's project and the projects a caller sees (``evo_agents.hub.server.projects``): the checks of
+"""Registering a harness's project and the projects a caller sees (``evo_agents.hub.server.project_registry.routes.projects``): the checks of
 a registration, who may register or update a project, and the projects as a caller sees them, each request in one
 transaction."""
 

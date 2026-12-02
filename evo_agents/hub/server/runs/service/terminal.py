@@ -1,4 +1,4 @@
-"""The checks and audits of the web terminal (``evo_agents.hub.server.terminal`` is the relay and its protocol): open
+"""The checks and audits of the web terminal (``evo_agents.hub.server.runs.routes.terminal`` is the relay and its protocol): open
 a browser's session on a run, audit a session that closed, and read what a worker's end needs checked, each in one
 ``UnitOfWork``."""
 

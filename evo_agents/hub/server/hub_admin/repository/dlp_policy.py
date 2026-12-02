@@ -1,4 +1,4 @@
-"""The SQL of a project's data loss prevention policy (``evo_agents.hub.server.dlp_policy``): the policy, its counts,
+"""The SQL of a project's data loss prevention policy (``evo_agents.hub.server.hub_admin.routes.dlp_policy``): the policy, its counts,
 and setting it."""
 
 from __future__ import annotations

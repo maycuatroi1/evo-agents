@@ -1,4 +1,4 @@
-"""The shapes of a project's data loss prevention policy (``evo_agents.hub.server.dlp_policy``), and ``Blocked``, a
+"""The shapes of a project's data loss prevention policy (``evo_agents.hub.server.hub_admin.routes.dlp_policy``), and ``Blocked``, a
 model call the policy blocked."""
 
 from __future__ import annotations

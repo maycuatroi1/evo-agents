@@ -1,4 +1,4 @@
-"""The rows of the plugin API's task runs (``evo_agents.hub.server.task_dispatch``): the plugin enabled in a project,
+"""The rows of the plugin API's task runs (``evo_agents.hub.server.runs.routes.task_dispatch``): the plugin enabled in a project,
 the grant of a type's run_as, the branches task runs work on, a task run with its names, its next attempt, its prompt's
 parts, and the repo a push names."""
 

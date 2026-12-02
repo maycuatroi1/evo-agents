@@ -1,4 +1,4 @@
-"""The SQL of session transcripts on the hub (``evo_agents.hub.server.transcripts``): the blobs a project holds for
+"""The SQL of session transcripts on the hub (``evo_agents.hub.server.runs.routes.transcripts``): the blobs a project holds for
 them, a transcript locked to take a part, its parts, and the reads of the list, a session, the usage and the
 deletions."""
 

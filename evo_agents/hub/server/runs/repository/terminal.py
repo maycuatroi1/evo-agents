@@ -1,4 +1,4 @@
-"""The reads of the web terminal (``evo_agents.hub.server.terminal``), on SQLAlchemy Core: the age of a web session,
+"""The reads of the web terminal (``evo_agents.hub.server.runs.routes.terminal``), on SQLAlchemy Core: the age of a web session,
 the run a browser opens, locked, and the worker of a token with the run it holds."""
 
 from __future__ import annotations

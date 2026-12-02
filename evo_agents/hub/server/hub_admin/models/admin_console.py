@@ -1,4 +1,4 @@
-"""The shapes and limits of the audit trail and every user's tokens (``evo_agents.hub.server.admin_console``)."""
+"""The shapes and limits of the audit trail and every user's tokens (``evo_agents.hub.server.hub_admin.routes.admin_console``)."""
 
 from __future__ import annotations
 

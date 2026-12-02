@@ -1,5 +1,5 @@
 """``evo-agents hub org show|unit|seat|worker``: the org chart of the hub (plan org-chart, criterion a4), over the
-routes under /v1/org (``evo_agents.hub.server.org``).
+routes under /v1/org (``evo_agents.hub.server.project_registry.routes.org``).
 
 ``org show`` prints the tree of units, indented below the root, each with its kind, its ceiling and the effective
 level with the unit that sets it, and below each unit its seats: the person (or the agent profile and its project),

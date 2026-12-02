@@ -1,5 +1,5 @@
 """The pure parts of what the Curator's Reviewer remembers and cites (``evo_agents.hub.playbook``, the evidence of a line
-of a transcript in ``evo_agents.hub.review``, the status of earlier findings in ``evo_agents.hub.server.earlier``, the
+of a transcript in ``evo_agents.hub.review``, the status of earlier findings in ``evo_agents.hub.server.runs.routes.earlier``, the
 ledger's reading of that evidence in ``evo_agents.hub.ledger``), without Postgres. Step 5 of plan
 history-driven-curator, criteria a4 and a11."""
 
@@ -13,7 +13,7 @@ pytest.importorskip("sqlalchemy", reason="the Reviewer's playbook needs the hub-
 
 from evo_agents.hub import ledger, playbook, review
 from evo_agents.hub.runs import MAX_PROMPT_BYTES
-from evo_agents.hub.server import earlier
+from evo_agents.hub.server.runs.routes import earlier
 
 SESSION = "0199b1c2-7d3e-7a10-9c41-00000000a001"
 

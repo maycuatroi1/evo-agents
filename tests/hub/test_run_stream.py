@@ -34,8 +34,9 @@ import uvicorn
 from sqlalchemy import column, func, select, table, update
 
 from evo_agents.hub import runs, tables
-from evo_agents.hub.server import listen, run_events
+from evo_agents.hub.server import listen
 from evo_agents.hub.server.app import create_app
+from evo_agents.hub.server.runs.routes import run_events
 from evo_agents.hub.server.runs.service import claims as run_claims
 from tests.hub.account_pool_setup import give_account_pool
 from tests.hub.live import ADMIN, bearer, sql

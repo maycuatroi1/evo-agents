@@ -1,4 +1,4 @@
-"""A caller's access to one project (``evo_agents.hub.server.projects``), where the routes for memories, plans, skills
+"""A caller's access to one project (``evo_agents.hub.server.project_registry.routes.projects``), where the routes for memories, plans, skills
 and the knowledge graph start: the project's rules and the caller's grant, capped for the agent of a run by its scope
 (``scoped_grant``). It imports nothing that reaches ``evo_agents.hub.server.base.scope``, which imports it."""
 

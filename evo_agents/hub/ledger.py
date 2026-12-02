@@ -1,7 +1,7 @@
 """The Curator's ledger as the hub models it: the lines it keeps of each proposal, the figures that set a proposal off,
 how the hub judges a merged change once its figures are counted again, and the revert it proposes when they got worse.
 Pure functions over JSON values, standard library only, so the api, the hub's worker and the tests share them.
-``evo_agents.hub.server.ledger`` holds the table's one writer and its route, ``evo_agents.hub.server.outcomes`` the
+``evo_agents.hub.server.curator.routes.ledger`` holds the table's one writer and its route, ``evo_agents.hub.server.outcomes`` the
 job that counts the figures again and the circuit breaker of the night shift.
 
 Each proposal has its lines in the ledger, which the hub only ever adds to: none is changed or deleted. A line says who

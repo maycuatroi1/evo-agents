@@ -1,4 +1,4 @@
-"""The branding of the hub (``evo_agents.hub.server.branding``): the branding as the web applies it, its images kept
+"""The branding of the hub (``evo_agents.hub.server.hub_admin.routes.branding``): the branding as the web applies it, its images kept
 in this process, and the layer of fields, read, written, rolled back and given an image in a transaction each."""
 
 from __future__ import annotations

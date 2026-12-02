@@ -31,7 +31,7 @@ use the indexes the runs, decisions and plans already have.
   decisions of those plans, and where its Curator stands when it has a charter
   (``curator.service.status.curator_overview``).
 
-``evo_agents.hub.server.today`` builds Today on the same checks (``runs.service.overview.scope``,
+``evo_agents.hub.server.runs.routes.today`` builds Today on the same checks (``runs.service.overview.scope``,
 ``runs.repository.overview.parameters`` and the statements' helpers). The route passes the engine to
 ``runs.service.overview``, which reads in one ``UnitOfWork``; the queries are in ``runs.repository.overview`` and the
 models in ``runs.models.overview``.

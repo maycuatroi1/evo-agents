@@ -1,5 +1,5 @@
 """``evo-agents hub admin project show|self-managed|grant|revoke|invite``: a self-managed project
-(``evo_agents.hub.server.project_admin``, plan company-ops-on-hub).
+(``evo_agents.hub.server.project_registry.routes.project_admin``, plan company-ops-on-hub).
 
 ``show PROJECT`` prints whether the project is self-managed, the GitHub owners its admins install plugins from, its
 ladder and every grant; a hub admin or an admin of the project reads it. ``self-managed PROJECT --on --owner OWNER`` (a

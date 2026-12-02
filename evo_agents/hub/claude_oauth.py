@@ -41,7 +41,7 @@ TIMEOUT_S = 30
 WAIT_S = 300.0  # how long the member has to approve in the browser
 RESTART = "start `oauth-login` again"
 
-# The sign-in of the hub's web page (``evo_agents.hub.server.claude_sign_in``): the hub cannot listen on the member's
+# The sign-in of the hub's web page (``evo_agents.hub.server.credentials.routes.claude_sign_in``): the hub cannot listen on the member's
 # localhost, so claude.ai sends the browser to the page of Anthropic's that shows the code, the redirect Claude Code
 # itself uses then, and the member pastes the code on the hub. What it buys is the token of `claude setup-token`: the
 # scope of inference alone, for a year. The addresses are those of Claude Code 2.1; the same variables name others.

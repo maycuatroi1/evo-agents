@@ -1,4 +1,4 @@
-"""Session transcripts on the hub (``evo_agents.hub.server.transcripts``) and the commands that send them
+"""Session transcripts on the hub (``evo_agents.hub.server.runs.routes.transcripts``) and the commands that send them
 (``evo_agents.hub.transcript_sync``, ``evo-agents hub sessions``).
 
 Step 2 of plan history-driven-curator. Criterion a1: every transcript of a session of a hub project, subagents'

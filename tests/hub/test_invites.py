@@ -1,4 +1,4 @@
-"""Invite links (``evo_agents.hub.server.invites``, plan autonomous-oss-growth, criterion a1): a hub admin makes a
+"""Invite links (``evo_agents.hub.server.identity.routes.invites``, plan autonomous-oss-growth, criterion a1): a hub admin makes a
 one-time link to join a project or to register one, lists and revokes it, and nobody else may; a signed-in member
 accepts it once, the second of two accepts at once finding it accepted; a link accepted, revoked, expired, unknown or
 bound to another login gives nothing; a register link's right makes its holder the admin of the one project they
@@ -113,7 +113,7 @@ def test_hub_admin_invite_create_checks_its_kind_before_asking_the_hub(monkeypat
 )
 def test_the_invite_return_path_is_one_relative_path_of_the_hub(value, taken):
     pytest.importorskip("fastapi")
-    from evo_agents.hub.server.web_auth import return_path
+    from evo_agents.hub.server.identity.routes.web_auth import return_path
 
     assert return_path(value) == (value if taken else None)
 

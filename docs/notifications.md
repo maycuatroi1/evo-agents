@@ -262,7 +262,7 @@ decisions ask as before.
 
 The agent of a plan run that needs a time, or something that happens on the hub, waits for it rather than asking its
 owner to say when it came: `evo-agents worker wait --reason TEXT --until TIME --on KIND --contains KEY=VALUE --step KEY`
-(POST /v1/worker/runs/{id}/waits, `evo_agents.hub.server.run_waits`). It stores a decision of category `wait` whose
+(POST /v1/worker/runs/{id}/waits, `evo_agents.hub.server.runs.routes.run_waits`). It stores a decision of category `wait` whose
 question is the reason, whose context says what the run waits for, and whose options are `now` (Go on now) and `stop`
 (Stop waiting). It notifies nobody, since it asks nobody anything, and intern escalation leaves it alone; it is open
 like any decision, so the run is `waiting` at the end of the agent's turn, and the reaper parks it at its next pass,

@@ -1,6 +1,6 @@
 """The hub's own events of a project, which the Loop reads by cursor (plan living-lean-canvas, criterion a6; plan
 loop-engine, criterion a3, adds an approved version of an SRS document and a change of a task's status to the same
-table), and on which the wait of a plan run wakes (``evo_agents.hub.server.run_waits``); a step's status of a plan,
+table), and on which the wait of a plan run wakes (``evo_agents.hub.server.runs.routes.run_waits``); a step's status of a plan,
 set or changed, joined them so a run can wait on another plan's step (``evo_agents.hub.plan_step_status``), and a
 run of a GitHub Actions workflow that completed or had a job fail, which the hub reads for the waits that name it
 (``evo_agents.hub.server.workflow_waits``), so a run can wait on the CI of a tag or a deploy; and a moment of a

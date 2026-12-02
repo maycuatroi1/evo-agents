@@ -1,4 +1,4 @@
-"""The SQL of the owner's view of a run's leases (``evo_agents.hub.server.run_leases``): who dispatched the run, and
+"""The SQL of the owner's view of a run's leases (``evo_agents.hub.server.runs.routes.run_leases``): who dispatched the run, and
 every lease it got with the names of its worker, secret, token and profile."""
 
 from __future__ import annotations

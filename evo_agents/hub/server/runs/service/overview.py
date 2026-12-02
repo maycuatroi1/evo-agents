@@ -1,4 +1,4 @@
-"""The caller's overview, for the web's Home (``evo_agents.hub.server.overview``): what the caller sees
+"""The caller's overview, for the web's Home (``evo_agents.hub.server.runs.routes.overview``): what the caller sees
 (``scope``), the runs whose agent works by member (``running_by_member``), and the overview itself (``overview``), in
 one transaction of a ``UnitOfWork``."""
 
@@ -29,7 +29,7 @@ from evo_agents.hub.server.runs.models.overview import (
 from evo_agents.hub.server.runs.repository import overview as repository
 from evo_agents.hub.server.runs.service.views import sees_unplanned, visible_plans
 
-log = logging.getLogger("evo_agents.hub.server.overview")
+log = logging.getLogger("evo_agents.hub.server.runs.routes.overview")
 
 
 async def granted_access(conn: AsyncConnection, user) -> list[ProjectAccess]:

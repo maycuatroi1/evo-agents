@@ -1,4 +1,4 @@
-"""A self-managed project (``evo_agents.hub.server.project_admin``): what a hub admin turns on, and what the admins of
+"""A self-managed project (``evo_agents.hub.server.project_registry.routes.project_admin``): what a hub admin turns on, and what the admins of
 that project then do themselves, each request in one transaction: who may, up to which role and level, and the grant,
 invite, install or removal with its audit row."""
 

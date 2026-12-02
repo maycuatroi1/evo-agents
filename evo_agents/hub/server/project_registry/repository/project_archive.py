@@ -1,4 +1,4 @@
-"""The SQL of archiving a project (``evo_agents.hub.server.project_archive``): its row held or locked, its archived
+"""The SQL of archiving a project (``evo_agents.hub.server.project_registry.routes.project_archive``): its row held or locked, its archived
 state, and its active runs."""
 
 from __future__ import annotations

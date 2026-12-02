@@ -1,4 +1,4 @@
-"""The shapes of a proposal's ledger (``evo_agents.hub.server.ledger``) and what a line keeps of a commit."""
+"""The shapes of a proposal's ledger (``evo_agents.hub.server.curator.routes.ledger``) and what a line keeps of a commit."""
 
 from __future__ import annotations
 

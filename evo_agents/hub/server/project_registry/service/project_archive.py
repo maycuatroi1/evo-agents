@@ -1,4 +1,4 @@
-"""Archiving a project and making it live again (``evo_agents.hub.server.project_archive``): who may, the runs that
+"""Archiving a project and making it live again (``evo_agents.hub.server.project_registry.routes.project_archive``): who may, the runs that
 stop it, the change with its audit row, and ``refuse_archived``, which every new run and kg push goes through."""
 
 from __future__ import annotations

@@ -1,5 +1,5 @@
 """The Curator's ledger, the outcome of its merged changes and the circuit breaker of the night shift
-(``evo_agents.hub.ledger``, ``evo_agents.hub.server.ledger``, ``evo_agents.hub.server.outcomes``); and schema 0018.
+(``evo_agents.hub.ledger``, ``evo_agents.hub.server.curator.routes.ledger``, ``evo_agents.hub.server.outcomes``); and schema 0018.
 
 The checks step 7 of the curator-agent plan names for a11: each proposal has lines in a ledger the hub only adds to,
 each naming who acted (the hub's code, an agent with its run, a member), what happened, the commit, the default

@@ -10,7 +10,7 @@ ticket of their own (``security.PUBLIC_PREFIXES``), and the routes of a feature 
 answer 404 (``FeatureGate``, ``evo_agents.hub.server.hub_settings``). The OpenAPI document is served at /v1/openapi.json
 for the web client's generated types. /mcp is the MCP endpoint (``evo_agents.hub.server.mcp``): its SDK app is mounted,
 so the lifespan runs its session manager. The only websockets are the two ends of a run's web terminal
-(``evo_agents.hub.server.terminal``) and of the live view of its browser (``evo_agents.hub.server.browser.service.view``),
+(``evo_agents.hub.server.runs.routes.terminal``) and of the live view of its browser (``evo_agents.hub.server.browser.service.view``),
 which check their own credential. ``app.state.sealer`` seals the members' secrets
 (``evo_agents.hub.server.credentials.models.sealing``); it is None without EVO_HUB_SECRETS_KEY, and the routes that write secrets answer
 503. As it starts, the hub records the core plugins of its image that projects enable, and turns off an installed plugin
@@ -341,8 +341,8 @@ def _run_state(app: FastAPI, config: HubConfig) -> None:
 
 def _websocket_state(app: FastAPI) -> None:
     """The registry of what each websocket has open in this process."""
-    from evo_agents.hub.server import terminal
     from evo_agents.hub.server.browser.service.view import BrowserViews
+    from evo_agents.hub.server.runs.routes import terminal
 
     app.state.terminals = terminal.Terminals()  # the web terminals open in this process, one per run
     app.state.browser_views = BrowserViews()  # the live views of runs' browsers, one channel per run

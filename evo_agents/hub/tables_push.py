@@ -18,7 +18,7 @@ object of kind to TIERS, ``evo_agents.hub.server.push.service.tiers``), their qu
 ``digest_at``, the local time of their summary push (HH:MM; none: DEFAULT_DIGEST_AT). A member without a row has the
 defaults.
 
-today_marks (0158) holds what Today (``evo_agents.hub.server.today``) keeps of a member: ``seen_at``, the moment up to
+today_marks (0158) holds what Today (``evo_agents.hub.server.runs.routes.today``) keeps of a member: ``seen_at``, the moment up to
 which they saw what changed, which only moves forward; and ``digest_on``, the local day of their last summary push
 (``evo_agents.hub.server.digests.service.today``), so it goes at most once a day. A member without a row saw nothing yet.
 

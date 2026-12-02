@@ -5,7 +5,7 @@ agents want the skills its owner's machines have. When it starts and every ``run
 hours) the daemon of such a node runs ``hub skills sync`` (``evo_agents.hub.skill_sync.SkillSync``) in a thread with
 its worker token: the global skills its owner reads go into the skills directory of each runtime installed here, each
 with its ``.evo-hub.json`` marker, as the owner's sync would write them on a machine without a harness. The worker
-token reads only GET /v1/worker/skills and the bundles of those skills (``evo_agents.hub.server.skills``), nothing of a
+token reads only GET /v1/worker/skills and the bundles of those skills (``evo_agents.hub.server.skill_bundles.routes.skills``), nothing of a
 run; the node has no project of its own here, so project skills stay with the harnesses.
 
 A node is a pool node when its labels name a pool (``pool=<name>``, which joining with a token writes); any other

@@ -1,4 +1,4 @@
-"""The SQL of the tool figures of runs (``evo_agents.hub.server.tool_stats``): a run's tool events, its rows of
+"""The SQL of the tool figures of runs (``evo_agents.hub.server.runs.routes.tool_stats``): a run's tool events, its rows of
 run_tool_stats, and their sums over the runs that ended in a span of days."""
 
 from __future__ import annotations

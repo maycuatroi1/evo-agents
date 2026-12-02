@@ -1,4 +1,4 @@
-"""The shapes and limits of Today, GET /v1/me/today and POST /v1/me/today/seen (``evo_agents.hub.server.today``):
+"""The shapes and limits of Today, GET /v1/me/today and POST /v1/me/today/seen (``evo_agents.hub.server.runs.routes.today``):
 what waits for the caller and what changed since they last looked."""
 
 from __future__ import annotations

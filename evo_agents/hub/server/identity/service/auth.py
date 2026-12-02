@@ -1,4 +1,4 @@
-"""Signing in from the CLI and on the web, signing out, and who the caller is (``evo_agents.hub.server.auth``): the
+"""Signing in from the CLI and on the web, signing out, and who the caller is (``evo_agents.hub.server.identity.routes.auth``): the
 users row of a GitHub account, the token it gets with its audit row, in one transaction."""
 
 from __future__ import annotations
@@ -26,7 +26,7 @@ from evo_agents.hub.server.security import (
     revoke_token,
 )
 
-log = logging.getLogger("evo_agents.hub.server.auth")
+log = logging.getLogger("evo_agents.hub.server.identity.routes.auth")
 
 
 @contextmanager

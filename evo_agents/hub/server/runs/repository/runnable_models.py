@@ -1,4 +1,4 @@
-"""The provider accounts that may serve a member in a project (``evo_agents.hub.server.runnable_models``): their ids,
+"""The provider accounts that may serve a member in a project (``evo_agents.hub.server.runs.routes.runnable_models``): their ids,
 providers and models, never a key."""
 
 from __future__ import annotations

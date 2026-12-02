@@ -8,7 +8,7 @@ colour, and only to colours that keep the contrast web/DESIGN.md asks of them (C
 fields it sets, then the colours the branding would have after it, each theme whole (a token left unset counts with
 its default), so a brand colour that fails on the default soft ground is refused before it is saved.
 
-The logo and the favicon are images in the blob store (``evo_agents.hub.server.branding``); a write of the fields
+The logo and the favicon are images in the blob store (``evo_agents.hub.server.hub_admin.routes.branding``); a write of the fields
 sets neither, only the upload route does, and unsetting one goes back to the mark and the favicon of the web.
 
 Standard library only.

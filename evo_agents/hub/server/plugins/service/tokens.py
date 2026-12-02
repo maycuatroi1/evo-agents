@@ -8,7 +8,7 @@ gets the same payload and restarts nothing. Removing a plugin and the hub turnin
 (``repository.tokens.revoke_tokens``, from ``service.installing`` and ``service.startup``), before its backend has stopped; minting locks the plugin's row as they do,
 and ``plugin_of_token`` takes no token of a plugin that is not installed or is turned off. A plugin token is not a user
 token: it never signs in, and it reaches the hub only on the routes of the plugin API under ``/v1/plugin-api/`` (a
-plugin hands tasks to its agent types there, ``evo_agents.hub.server.task_dispatch``), which check with
+plugin hands tasks to its agent types there, ``evo_agents.hub.server.runs.routes.task_dispatch``), which check with
 ``plugin_of_token`` on each request. What it may do is what the plugin's installed version asks for
 and the projects that enabled it granted (``repository.grants.project_grants``), and nothing else.
 

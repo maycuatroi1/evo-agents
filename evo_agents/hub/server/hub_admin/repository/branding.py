@@ -1,4 +1,4 @@
-"""The SQL of the branding of the hub (``evo_agents.hub.server.branding``): the blob row of an image the hub holds."""
+"""The SQL of the branding of the hub (``evo_agents.hub.server.hub_admin.routes.branding``): the blob row of an image the hub holds."""
 
 from __future__ import annotations
 

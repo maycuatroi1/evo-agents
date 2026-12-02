@@ -1,4 +1,4 @@
-"""Taking back the cause a core plugin gave a failed run (``evo_agents.hub.server.run_cause``): who may, the
+"""Taking back the cause a core plugin gave a failed run (``evo_agents.hub.server.runs.routes.run_cause``): who may, the
 classification still in force, and the restore with its run event and audit record, in one transaction."""
 
 from __future__ import annotations

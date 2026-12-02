@@ -1,6 +1,6 @@
 """The knowledge graph routes of the worker on duty for a project's night shift (feature kg_sync of its daemon,
 ``evo_agents.worker.kg_sync``): the push of ``evo_agents.hub.server.kg`` and the uploads of
-``evo_agents.hub.server.blobs`` under /v1/worker/kg/{project}, with the worker's own token, and what its sync reads of
+``evo_agents.hub.server.blob_store.routes.blobs`` under /v1/worker/kg/{project}, with the worker's own token, and what its sync reads of
 the runs the hub holds before it reads a source itself.
 
 Every route takes only a worker on duty for the project (``kg_duties.duty_refusal``): one that serves the project and

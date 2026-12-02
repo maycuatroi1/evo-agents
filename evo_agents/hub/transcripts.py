@@ -1,5 +1,5 @@
 """The transcripts of Claude Code and Codex sessions on this machine, as the hub keeps them: found, read and cut into
-parts here; ``evo_agents.hub.transcript_sync`` sends the parts and ``evo_agents.hub.server.transcripts`` keeps them.
+parts here; ``evo_agents.hub.transcript_sync`` sends the parts and ``evo_agents.hub.server.runs.routes.transcripts`` keeps them.
 
 A session's transcript is the JSONL file its runtime writes, one JSON object a line, and the hub takes it whole: the
 session's own file (``file`` MAIN) and each of its subagents' (``subagents/...``), every line, with no threshold of

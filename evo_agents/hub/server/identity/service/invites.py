@@ -1,4 +1,4 @@
-"""Invite links (``evo_agents.hub.server.invites``): making, listing, revoking, previewing and accepting a link, and
+"""Invite links (``evo_agents.hub.server.identity.routes.invites``): making, listing, revoking, previewing and accepting a link, and
 the right to register a project a register link gives, each change with its audit row in one transaction."""
 
 from __future__ import annotations
@@ -36,7 +36,7 @@ from evo_agents.hub.server.identity.repository import invites as repository
 from evo_agents.hub.server.paging import Paging
 from evo_agents.hub.server.security import Principal, hash_token
 
-log = logging.getLogger("evo_agents.hub.server.invites")
+log = logging.getLogger("evo_agents.hub.server.identity.routes.invites")
 
 
 def target(invite: InviteRow) -> str:

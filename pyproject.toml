@@ -1594,13 +1594,13 @@ containers = ["evo_agents.hub.server.skill_bundles"]
 layers = ["routes", "service", "repository", "models"]
 exhaustive = true
 broken_contract_guidance = """\
-In evo_agents.hub.server.skill_bundles the routes of evo_agents.hub.server.skills pass the request's parts (the app's \
+In evo_agents.hub.server.skill_bundles the routes of evo_agents.hub.server.skill_bundles.routes.skills pass the request's parts (the app's \
 engine, blob store and configuration) to a public function of the service (skills), which opens the transaction, \
 checks who reads and publishes a skill, asks the blob store and decides; the repository holds the SQL of skills and \
 skill_versions and what they read of grants, blobs and workers; the models (the API's shapes, the place of a skill, \
 the audiences and the audit actions) import none of them. Move the code that reaches up into the layer that needs it: \
 a check or a message into the service, a query into the repository, a shape or a limit into the models. Other modules \
-import the service, the repository's latest_skills and the models, or the names evo_agents.hub.server.skills \
+import the service, the repository's latest_skills and the models, or the names evo_agents.hub.server.skill_bundles.routes.skills \
 re-exports. A new module of the package goes into one of the four layers. See docs/structure.md, section Package \
 boundaries."""
 
@@ -1612,11 +1612,11 @@ containers = ["evo_agents.hub.server.blob_store"]
 layers = ["routes", "service", "repository", "models"]
 exhaustive = true
 broken_contract_guidance = """\
-In evo_agents.hub.server.blob_store the routes of evo_agents.hub.server.blobs pass the request's parts (the app's \
+In evo_agents.hub.server.blob_store the routes of evo_agents.hub.server.blob_store.routes.blobs pass the request's parts (the app's \
 engine and blob store) to a public function of the service (uploads), which opens the transaction, checks who holds \
 the blobs, issues, seals and publishes the uploads and decides; the repository holds the SQL of blob_uploads and \
 blobs; the models (the API's shapes, the holder, the refusals and the limits) import none of them. Move the code that \
 reaches up into the layer that needs it: a check or a message into the service, a query into the repository, a shape \
-or a limit into the models. Other modules import the service and the models, or the names evo_agents.hub.server.blobs \
+or a limit into the models. Other modules import the service and the models, or the names evo_agents.hub.server.blob_store.routes.blobs \
 re-exports. A new module of the package goes into one of the four layers. See docs/structure.md, section Package \
 boundaries."""

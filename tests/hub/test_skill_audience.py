@@ -1,4 +1,4 @@
-"""Who reads a global skill (``evo_agents.hub.server.skills``, plan autonomous-oss-growth, criterion a3): everyone signed
+"""Who reads a global skill (``evo_agents.hub.server.skill_bundles.routes.skills``, plan autonomous-oss-growth, criterion a3): everyone signed
 in, or hub admins alone. A member who is not a hub admin never sees an admins skill through the API (list, detail,
 bundle), the skill_list tool, ``hub skills list`` and ``hub skills sync``, nor through the SessionStart check of the
 evo-hub plugin; the agent of a run sees what the run's owner sees. A hub admin sets the audience when publishing and
