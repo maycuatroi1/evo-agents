@@ -139,6 +139,9 @@ export interface CrewDeps {
   capUsd?: number | null;
   /** The budgets the crew's hub runs count against; none: only the campaign's cap holds. */
   budget?: CrewBudget;
+  /** A task's answer came in: called outside the thread's lock with the state it left. A hook that fails never stops
+   * the crew. */
+  onTaskDone?: (state: CrewState, key: string) => Promise<void>;
   now?: () => number;
   newRunId?: () => string;
 }
@@ -528,6 +531,7 @@ export class CrewRuntime {
       return [
         `Task: ${t.title}.`,
         t.format ? `Format: ${t.format}.` : "",
+        t.instructions ? `## How to answer\n${t.instructions}` : "",
         `## Brief\n${clip(brief, n(8000))}`,
         earlier.length ? `## What the crew did before\n${earlier.join("\n\n")}` : "",
         notes.length ? `## Messages from the team\n${notes.map((x) => `- ${x.from}: ${clip(x.text, n(2000))}`).join("\n")}` : "",
@@ -662,6 +666,7 @@ export class CrewRuntime {
     const output = typeof task.output === "string" ? task.output : task.output == null ? "" : JSON.stringify(task.output);
 
     let spend: Parameters<CrewBudget["record"]>[0] | null = null;
+    let doneTask: { state: CrewState; key: string } | null = null;
     const after = await this.d.store.write((c) => {
       const { state: s, internal: i } = c;
       const events: Emitted[] = [];
@@ -720,6 +725,7 @@ export class CrewRuntime {
             t.brain = brainResult(check);
             events.push(...this.tool(i, "brain_check", { task: t.key, of: "output", chars: output.length }, t.brain));
             events.push(this.ev({ type: EventType.STEP_FINISHED, stepName: t.key }));
+            doneTask = { state: structuredClone(s), key: t.key };
           } else {
             t.status = "failed";
             t.error = typeof task.error === "string" ? task.error : `the hub run ${runId} ended ${ended}`;
@@ -731,6 +737,8 @@ export class CrewRuntime {
       return { events, state: s, internal: i, result: after };
     });
     await this.recordSpend(spend);
+    const done = doneTask as { state: CrewState; key: string } | null;
+    if (done && this.d.onTaskDone) await this.d.onTaskDone(done.state, done.key).catch((e) => console.error("crew task hook", e));
     await this.after(after);
   }
 

@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { CONNECTORS } from "@/lib/ai/catalog";
 import { CREATE_STEPS, FORMATS, type FormatKey, type StepKey } from "@/lib/create/flow";
+import { imcPlanOf } from "@/lib/create/imc";
 import { BP, SAFE_MARGIN, headOf, outsideSafeArea, pinAt, timecode, undoTarget } from "@/lib/create/proofing";
 import { agentById } from "@/lib/design/agents";
 import type { Translate } from "@/lib/i18n";
@@ -11,7 +12,9 @@ import { api } from "../create/api";
 import type { PinRow, StepRow, VersionRow } from "../create/types";
 import { PaperLabel } from "../ui/ArtifactFrame";
 import { Button } from "../ui/Button";
+import { Markdown } from "../ui/Markdown";
 import { useT } from "../ui/PrefsProvider";
+import { ImcPlanDoc } from "./ImcPlanDoc";
 import { formatLabel, stepLabel } from "./labels";
 import { PanelIcon, paneButton } from "./PaneSplit";
 
@@ -38,6 +41,8 @@ export function provenanceLine(t: Translate, p: Provenance): string {
 
 interface Props {
   campaign: string;
+  /** The campaign's title: the name of an exported plan. */
+  title?: string;
   formats: readonly FormatKey[];
   steps: StepRow[];
   versions: VersionRow[];
@@ -134,7 +139,7 @@ export function ArtifactPane(p: Props) {
 type Opt = { key: string; text: string; est?: number };
 
 /** A step's document: its notes on the paper sheet, and for the angle its options. */
-function StepDoc({ campaign, steps, canEdit, step, history, onChange }: Props & { step: StepKey }) {
+function StepDoc({ campaign, title, steps, canEdit, step, history, onChange }: Props & { step: StepKey }) {
   const t = useT();
   const id = useId();
   const row = steps.find((s) => s.step === step);
@@ -142,6 +147,7 @@ function StepDoc({ campaign, steps, canEdit, step, history, onChange }: Props & 
   const notes = typeof payload.notes === "string" ? payload.notes : "";
   const options = (Array.isArray(payload.options) ? payload.options : []) as Opt[];
   const chosen = typeof payload.chosen === "string" ? options.find((o) => o.key === payload.chosen) : undefined;
+  const imc = step === "research" ? imcPlanOf(payload) : null;
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(notes);
   const [opts, setOpts] = useState<Opt[]>(options);
@@ -157,7 +163,8 @@ function StepDoc({ campaign, steps, canEdit, step, history, onChange }: Props & 
   async function save() {
     setError("");
     try {
-      const next: Record<string, unknown> = { ...payload, notes: draft };
+      // The crew's IMC plan is not the team's to send back: the route keeps it.
+      const next: Record<string, unknown> = { ...Object.fromEntries(Object.entries(payload).filter(([k]) => k !== "imcPlan")), notes: draft };
       if (step === "angle") next.options = opts.filter((o) => o.text.trim()).map((o, i) => ({ ...o, key: String.fromCharCode(65 + i), text: o.text.trim() }));
       await api(`/api/campaigns/${campaign}/steps/${step}`, { method: "PUT", body: { payload: next } });
       setEditing(false);
@@ -233,7 +240,15 @@ function StepDoc({ campaign, steps, canEdit, step, history, onChange }: Props & 
         <article className="flex flex-col gap-4 rounded-xl border border-paper-line bg-paper px-6 py-7 text-paper-ink shadow-[0_10px_30px_rgba(0,0,0,.18)]">
           <PaperLabel>{stepLabel(t, step)}</PaperLabel>
           {step === "angle" && chosen && <h3 className="m-0 font-serif text-2xl font-medium leading-snug">{chosen.text}</h3>}
-          {notes ? <p className="m-0 whitespace-pre-wrap text-sm leading-relaxed">{notes}</p> : <p className="m-0 text-sm text-paper-ink-2">{t("artifact.empty")}</p>}
+          {notes ? (
+            step === "research" ? (
+              <Markdown text={notes} paper />
+            ) : (
+              <p className="m-0 whitespace-pre-wrap text-sm leading-relaxed">{notes}</p>
+            )
+          ) : (
+            <p className="m-0 text-sm text-paper-ink-2">{t("artifact.empty")}</p>
+          )}
           {step === "angle" && options.length > 0 && (
             <>
               <PaperLabel>{t("angle.options")}</PaperLabel>
@@ -248,6 +263,7 @@ function StepDoc({ campaign, steps, canEdit, step, history, onChange }: Props & 
           )}
         </article>
       )}
+      {imc && !editing && <ImcPlanDoc plan={imc} title={title ?? ""} />}
       {step === "angle" && history.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] text-ink-3">
           <span>{t("artifact.history")}</span>

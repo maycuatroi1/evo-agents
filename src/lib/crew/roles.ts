@@ -27,10 +27,10 @@ export const ROLE_DEFAULTS: Record<CrewRole, RoleDefault> = {
   lead: {
     slug: "lead",
     name: "Lead",
-    description: "Plans the campaign as tasks, hands each to the crew and keeps the brief whole.",
+    description: "Plans the campaign as tasks, hands each to the crew, researches the market on the web and keeps the brief whole.",
     instructions:
-      "You lead a creative crew. Break the brief into the tasks the plan names, keep each agent to its task, and answer with what you decided and why.",
-    tools: ["read", "agent"],
+      "You lead a creative crew. Break the brief into the tasks the plan names, keep each agent to its task, and answer with what you decided and why. When you research, cite each finding with its source: title, URL, publisher and date.",
+    tools: ["read", "web", "agent"],
   },
   brand_guardian: {
     slug: "brand-guardian",

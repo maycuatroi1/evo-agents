@@ -1,4 +1,4 @@
-// The C.R.E.A.T.E desk: seven standard SOP flows, each run through the same six thinking steps. Data and pure
+// The C.R.E.A.T.E desk: eight standard SOP flows, each run through the same six thinking steps. Data and pure
 // functions only, so the server routes and the browser agree on what is locked and why.
 
 export const CREATE_STEPS = [
@@ -37,6 +37,9 @@ export const SOPS = [
   { key: "event", label: "Event", formats: ["kv", "social", "pr"] },
   { key: "internal-comms", label: "Internal communication", formats: ["kv", "pr"] },
   { key: "presentation", label: "Presentation slides", formats: ["kv", "pr"] },
+  // The plan itself is the deliverable: research with sources, competitors, channels, media budget and KPIs
+  // (src/lib/create/imc.ts), its text kept as a copy version.
+  { key: "imc-plan", label: "IMC plan", formats: ["pr"] },
 ] as const satisfies readonly { key: string; label: string; formats: readonly FormatKey[] }[];
 
 export type SopKey = (typeof SOPS)[number]["key"];

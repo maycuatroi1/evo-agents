@@ -1,7 +1,8 @@
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { campaigns, creativeSteps, deliverableVersions, members, reviewPins, spaces } from "@/db/schema";
 import type { StepKey } from "./flow";
+import { ImcPlanSchema, type ImcPlan } from "./imc";
 
 /** A campaign with the slug of its space, for the role check that comes before anything else is read. */
 export async function loadCampaign(db: Db, id: string) {
@@ -51,6 +52,19 @@ export async function saveStep(
     .insert(creativeSteps)
     .values({ campaignId, step, payload, score })
     .onConflictDoUpdate({ target: [creativeSteps.campaignId, creativeSteps.step], set: { payload, score } });
+}
+
+/** The IMC plan into the Research step's payload, next to what the team wrote there: one statement, so a note saved
+ * at the same time keeps its own keys. */
+export async function saveImcPlan(db: Db, campaignId: string, plan: ImcPlan) {
+  const imcPlan = ImcPlanSchema.parse(plan);
+  await db
+    .insert(creativeSteps)
+    .values({ campaignId, step: "research", payload: { imcPlan }, score: null })
+    .onConflictDoUpdate({
+      target: [creativeSteps.campaignId, creativeSteps.step],
+      set: { payload: sql`${creativeSteps.payload} || jsonb_build_object('imcPlan', ${JSON.stringify(imcPlan)}::jsonb)` },
+    });
 }
 
 export async function versionsOf(db: Db, campaignId: string) {

@@ -1,4 +1,5 @@
 import { FORMATS, sopOf, type FormatKey } from "../create/flow";
+import { IMC_INSTRUCTIONS, IMC_SOP } from "../create/imc";
 import type { CrewRole } from "./roles";
 
 // The Lead's plan of a campaign: tasks, each for one crew agent, each waiting on the tasks it depends on. The plan
@@ -13,12 +14,15 @@ export interface PlanTask {
   /** Locked until the angle scores PASS_MARK: the production steps of the flow. */
   needsAngle: boolean;
   format?: FormatKey;
+  /** How the agent answers the task, added to its prompt: the shape the app reads back. */
+  instructions?: string;
 }
 
 const formatLabel = (f: FormatKey) => FORMATS.find((x) => x.key === f)?.label ?? f;
 
 /** The plan of a campaign of the given SOP. */
 export function planCampaign(sop: string): PlanTask[] {
+  if (sop === IMC_SOP) return planImc();
   const formats = [...(sopOf(sop)?.formats ?? ["kv"])] as FormatKey[];
   const visuals = formats.filter((f) => f !== "pr");
   const tasks: PlanTask[] = [
@@ -49,6 +53,30 @@ export function planCampaign(sop: string): PlanTask[] {
     { key: "produce", title: "Assemble the deliverables for the sign-off", role: "producer", dependsOn: ["compliance-final"], needsAngle: true },
   );
   return tasks;
+}
+
+/** The IMC plan's tasks: the Lead researches the market and the competitors on the web (its profile has the `web`
+ * tool), proposes the channels and sets the KPIs, the Producer allocates the media budget, Compliance reads the brief,
+ * and the Lead assembles the plan. Nothing waits on the angle: the plan comes before the creative work. */
+function planImc(): PlanTask[] {
+  const task = (key: keyof typeof IMC_INSTRUCTIONS, title: string, role: CrewRole, dependsOn: string[]): PlanTask => ({
+    key,
+    title,
+    role,
+    dependsOn,
+    needsAngle: false,
+    instructions: IMC_INSTRUCTIONS[key],
+  });
+  return [
+    { key: "brief", title: "Turn the brief into the crew's working brief", role: "lead", dependsOn: [], needsAngle: false },
+    task("research-market", "Research the market on the web, with sources", "lead", ["brief"]),
+    task("research-competitors", "Analyse the competitors on the web, with sources", "lead", ["brief"]),
+    { key: "compliance-review", title: "Read the brief for legal and regulatory risk", role: "compliance", dependsOn: ["brief"], needsAngle: false },
+    task("channels", "Propose the channels and the role of each", "lead", ["research-market", "research-competitors"]),
+    task("budget", "Allocate the media budget across channels and phases", "producer", ["brief", "channels"]),
+    task("kpis", "Set the KPIs of each channel", "lead", ["channels", "budget"]),
+    task("imc-plan", "Assemble the IMC plan", "lead", ["research-market", "research-competitors", "compliance-review", "channels", "budget", "kpis"]),
+  ];
 }
 
 /** Why a plan cannot run, or null: an unknown dependency, a key twice, or a cycle. */

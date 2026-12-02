@@ -31,10 +31,15 @@ export async function PUT(req: Request, ctx: { params: Promise<{ id: string; ste
     .select({ payload: creativeSteps.payload })
     .from(creativeSteps)
     .where(and(eq(creativeSteps.campaignId, id), eq(creativeSteps.step, step.data)));
-  await saveStep(d, id, step.data, parsed.data.payload, score);
+  // The crew's IMC plan stays in the Research step when the desk saves the team's notes there without it.
+  const payload =
+    step.data === "research" && before?.payload.imcPlan !== undefined && !("imcPlan" in parsed.data.payload)
+      ? { ...parsed.data.payload, imcPlan: before.payload.imcPlan }
+      : parsed.data.payload;
+  await saveStep(d, id, step.data, payload, score);
   const by = await displayName(d, guard.session.login);
   await recordSafely(deskStoreFor(d, guard.campaign, guard.session.token), (cur, desk) =>
-    stepSavedEvents(cur, desk, step.data, before?.payload ?? null, parsed.data.payload, by),
+    stepSavedEvents(cur, desk, step.data, before?.payload ?? null, payload, by),
   );
   return NextResponse.json({ ok: true, score });
 }
