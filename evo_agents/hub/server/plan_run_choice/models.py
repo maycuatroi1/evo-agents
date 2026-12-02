@@ -19,7 +19,7 @@ from evo_agents.hub.server.runs.models.limits import (
 )
 from evo_agents.hub.tables.areas.push import SYSTEM, WORKER
 
-Target = Literal["worker", "system"]  # tables_push.TARGETS
+Target = Literal["worker", "system"]  # tables.areas.push.TARGETS
 PLAN_TIMEOUTS = get_args(runs.PlanTimeout)
 DEFAULT_TIMEOUT_H = 4  # PlanRunDispatch.timeout_h's
 FIELDS = ("target", "system", "agent", "runtime", "model", "mode", "timeout_h", "session_per_step")

@@ -319,7 +319,7 @@ def runtime_name(value: str) -> str:
 # at once; one that waits only for a time or an event of the hub, later than this, is parked at once
 DECISION_WAIT_SECONDS = 10 * 60
 PARKED_DAYS = 7  # a run parked this long is cancelled, and its open decisions expire
-# The priority of a run (runs.priority, schema 0255), highest first, as a task's (tables_tasks.PRIORITIES): a worker
+# The priority of a run (runs.priority, schema 0255), highest first, as a task's (tables.areas.tasks.PRIORITIES): a worker
 # claims the queued runs by it first, then by id. A plan or step run, or a run of the reaper or a schedule, has the
 # default.
 Priority = Literal["urgent", "high", "medium", "low"]

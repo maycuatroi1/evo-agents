@@ -49,13 +49,13 @@ from evo_agents.hub.tables.areas.canvas import CELLS, STATUSES
 
 GOAL_REVIEW = "goal_review"  # runs.NOTICE_KINDS: loop.notices sends it
 ACTIVE = "active"  # goals.STATUSES
-PROPOSED, OPEN = "proposed", "open"  # tables_canvas.BASELINE_STATUSES, PROPOSAL_STATUSES
+PROPOSED, OPEN = "proposed", "open"  # tables.areas.canvas.BASELINE_STATUSES, PROPOSAL_STATUSES
 DECIDED_ITEMS = ("status", "value_check", "overdue")  # canvas.baselines.DECIDES: the item kinds a member decides
 OVERDUE = "overdue"
-PENDING = "pending"  # tables_settings.PROPOSAL_STATES
+PENDING = "pending"  # tables.areas.settings.PROPOSAL_STATES
 BUILDER_KINDS = {"policy": "policy_proposal", "goal": "goal_proposal"}  # of @builder's proposals, gate 3's
 TRIPPED = "tripped"  # merge_breaker.STATES, loop_states.breaker
-SOURCES = {"hub": "the value check", "agent": "an agent", "person": "a member"}  # tables_canvas.ACTORS, run aside
+SOURCES = {"hub": "the value check", "agent": "an agent", "person": "a member"}  # tables.areas.canvas.ACTORS, run aside
 CANVAS = "canvas"  # the core plugin whose config says self_approval
 PROPOSED_TEXT_CHARS = 600  # of the sentence of a proposed claim on the board
 

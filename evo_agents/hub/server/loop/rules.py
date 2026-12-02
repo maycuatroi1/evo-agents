@@ -15,7 +15,7 @@ What an event makes (``rules``):
   claim with a chain links (row 6): that ``use_case`` work item done, and for each use case the version added, a
   ``build`` work item waiting (reason ``auto_tasks``) for the frame task the plugin srs makes of it, when the project
   enables the plugin tasks. The Loop makes no task. Key ``build:<external key of the frame task>``
-  (``tables_srs.frame_task_key``), known before the task exists.
+  (``tables.areas.srs.frame_task_key``), known before the task exists.
 - ``tasks.status``, ``canvas.claim``, ``signal.posted`` and any other version approved: nothing (rows 8, 12); a task
   closed is read by ``reconcile``, and the value check of the canvas runs on signals by itself.
 

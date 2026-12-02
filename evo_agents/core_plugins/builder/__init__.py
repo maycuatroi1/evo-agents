@@ -49,7 +49,7 @@ KINDS = (
     "plugin_install",
     "plugin_listing",
     "system",
-)  # tables_settings.PROPOSAL_KINDS
+)  # tables.areas.settings.PROPOSAL_KINDS
 # The vocabulary of a line of evidence, copies of evo_agents.hub.problems (this package is read for its manifest alone;
 # tests.hub.test_builder keeps them equal).
 EVIDENCE_SOURCE_KINDS = ["hub_chat", "messenger", "chat_fpt", "email", "file", "harness", "other"]

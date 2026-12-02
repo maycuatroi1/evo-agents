@@ -95,7 +95,7 @@ class Pusher:
 
     project_id: int
     rules: ProjectRules
-    via: str  # ingest, member or run (tables_signals.VIAS)
+    via: str  # ingest, member or run (tables.areas.signals.VIAS)
     ingest_key_id: int | None = None
     ingest_key: str | None = None  # its name
     max_level: str | None = None  # an ingest key's; None for a member, whom the hub sink alone bounds

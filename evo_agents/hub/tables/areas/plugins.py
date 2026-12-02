@@ -54,8 +54,8 @@ retired_project_plugins keeps the rows project_plugins held of them, for going b
 plugin_cron (0204) holds at most one row (id 1): the last minute whose plugin jobs hub.plugin_jobs queued
 (``evo_agents.hub.plugin_jobs.fire``), so a pass that comes late catches up the minutes since, each once.
 
-``core_plugin_tables`` adds the tables of the core plugins evo-ak ships that own any: srs (0046, ``tables_srs``),
-tasks (0047, ``tables_tasks``) and canvas (0073, ``tables_canvas``), each as one attribute of ``evo_agents.hub.tables.core``
+``core_plugin_tables`` adds the tables of the core plugins evo-ak ships that own any: srs (0046, ``tables.areas.srs``),
+tasks (0047, ``tables.areas.tasks``) and canvas (0073, ``tables.areas.canvas``), each as one attribute of ``evo_agents.hub.tables.core``
 (``tables.srs``, ``tables.tasks``, ``tables.canvas``), and with them agent_questions (``tables.agent_questions``).
 """
 

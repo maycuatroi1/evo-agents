@@ -1,6 +1,6 @@
 """What the chat API answers (``evo_agents.hub.server.chats.service.chats``): a chat with its people and agents, its
 messages with their authors, mentions, reactions and replies, and the events its stream sends. ``chats.service.views``
-puts them together from the tables of ``tables_chats``, and ``chats.service.summaries`` the list of chats
+puts them together from the tables of ``tables.areas.chats``, and ``chats.service.summaries`` the list of chats
 (``ChatSummary``).
 
 An agent shows with its name, colour and avatar as its profile has them now, deleted or not: a soft-deleted profile

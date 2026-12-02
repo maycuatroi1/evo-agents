@@ -26,7 +26,7 @@ pull request a run opened before the run merges it ([The merge check on GitHub](
 | the routes of the queue and the command line | `evo_agents/hub/server/merge/routes/view.py` (what they read: `merge/service/view.py`), `evo_agents/hub/cli/merge.py` |
 | the queue's SQL, shapes and constants | `evo_agents/hub/server/merge/repository/`, `evo_agents/hub/server/merge/models/` (a module per service module of the same name) |
 | the web's Merge queue pages | `web/src/components/merge-queue/`, `web/src/lib/merge-queue.ts`, `web/DESIGN.md` |
-| the tables (schema 0079 to 0084) | `autonomy_policies` (`tables_settings.py`); `merge_queue`, `merge_events`, `merge_samples`, `merge_breakers` (`tables_merge.py`); `merge_checks` (schema 0187, `tables_merge.py`) |
+| the tables (schema 0079 to 0084) | `autonomy_policies` (`tables/areas/settings.py`); `merge_queue`, `merge_events`, `merge_samples`, `merge_breakers` (`tables/areas/merge.py`); `merge_checks` (schema 0187, `tables/areas/merge.py`) |
 
 Everything runs in the job `hub.merge_queue` of the hub's worker, every minute, one pass at a time on all the hub's job
 workers (`docs/hub.md`, Worker and queue).

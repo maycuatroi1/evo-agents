@@ -24,7 +24,7 @@ from evo_agents.hub.tables.areas.docs import (
 )
 
 SHA256 = r"^[0-9a-f]{64}$"
-Format = Literal["markdown", "html"]  # tables_docs.FORMATS
+Format = Literal["markdown", "html"]  # tables.areas.docs.FORMATS
 SINK_HEADER = "X-Evo-Sink"  # evo_agents.hub.server.plans.SINK_HEADER
 RACE = "another save of the document took the same version number at the same moment: nothing was written; try again"
 IMAGE_BODY = {

@@ -130,8 +130,8 @@ if not pg.DSN:
 
 from sqlalchemy import func, insert, select  # noqa: E402
 
-from evo_agents.hub import jobs
-from evo_agents.hub.tables import core as tables
+from evo_agents.hub import jobs  # noqa: E402
+from evo_agents.hub.tables import core as tables  # noqa: E402
 from evo_agents.hub.worker import queue  # noqa: E402
 from tests.hub.live import sql  # noqa: E402
 from tests.hub.test_runs import HOST, OTHER, OWNER, add_worker, beat, client, hub  # noqa: E402, F401 (fixtures)

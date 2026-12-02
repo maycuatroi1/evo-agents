@@ -49,7 +49,7 @@ from evo_agents.hub.tables import core as tables
 OPEN = "open"  # runs.DECISION_STATES
 ASKING = ("run_decision", "author_question")  # the reasons of a work item whose run's agent asks its owner
 HELD = ("blocked", "paused")  # merge_gate.STATES of a merge request that waits for a person
-IN_REVIEW = "in_review"  # tables_srs.VERSION_STATES
+IN_REVIEW = "in_review"  # tables.areas.srs.VERSION_STATES
 SRS = "srs"  # the core plugin whose config says self_approval
 MIN_WHY_CHARS = 40  # of why a merge request is held at a gate, in its title
 

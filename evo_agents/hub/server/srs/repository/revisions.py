@@ -28,7 +28,7 @@ from evo_agents.hub.server.srs.models.doc import Document
 from evo_agents.hub.tables import core as tables
 
 USE_CASE, BUSINESS_RULE = "use_case", "business_rule"
-ADDED, CHANGED, REMOVED = "added", "changed", "removed"  # tables_srs.RELEASE_CHANGES
+ADDED, CHANGED, REMOVED = "added", "changed", "removed"  # tables.areas.srs.RELEASE_CHANGES
 
 
 def _own(item) -> list:

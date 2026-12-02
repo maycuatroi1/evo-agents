@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from evo_agents.hub import features
 from evo_agents.hub.tables import core as tables
 
-FEATURES = "features"  # hub_settings.kind of the features' layers (tables_settings.KINDS)
+FEATURES = "features"  # hub_settings.kind of the features' layers (tables.areas.settings.KINDS)
 
 
 def feature_on(feature_id: str, project_id):

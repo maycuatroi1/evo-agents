@@ -36,7 +36,7 @@ QUEUE_WAIT = timedelta(hours=24)  # a job whose next batch no pool could take in
 TITLE = "KG answers of {project}"
 AUDIT = "kg.answer"
 
-RUNNING, DONE, FAILED = "running", "done", "failed"  # the states of a job (``tables_kg.ANSWER_STATES``)
+RUNNING, DONE, FAILED = "running", "done", "failed"  # the states of a job (``tables.areas.kg.ANSWER_STATES``)
 
 
 class Refused(ValueError):

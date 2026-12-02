@@ -23,24 +23,24 @@ CELLS = (  # evo_agents.hub.tables.areas.canvas.CELLS
     "key_metrics",
     "unfair_advantage",
 )
-AGENT_STATUSES = ("assumption", "testing", "invalidated", "retired")  # tables_canvas.STATUSES without validated
-CONFIDENCES = ("low", "medium", "high")  # tables_canvas.CONFIDENCES
-DELIVERIES = ("code", "action")  # tables_canvas.DELIVERIES
-DIRECTIONS = ("supports", "contradicts", "neutral")  # tables_canvas.DIRECTIONS
+AGENT_STATUSES = ("assumption", "testing", "invalidated", "retired")  # tables.areas.canvas.STATUSES without validated
+CONFIDENCES = ("low", "medium", "high")  # tables.areas.canvas.CONFIDENCES
+DELIVERIES = ("code", "action")  # tables.areas.canvas.DELIVERIES
+DIRECTIONS = ("supports", "contradicts", "neutral")  # tables.areas.canvas.DIRECTIONS
 AGENT_EVIDENCE_KINDS = ("interview", "market", "doc", "simulation")  # what an agent adds, a writer confirms
 AGGREGATES = ("last", "mean", "sum", "count", "p50", "p90")  # content.AGGREGATES
 COMPARATORS = (">=", ">", "<=", "<")  # content.COMPARATORS
-MAX_TEXT_CHARS = 2_000  # tables_canvas.MAX_TEXT_CHARS, and content.MAX_CARD_TEXT_CHARS
-MAX_REASON_CHARS = 1_000  # tables_canvas.MAX_REASON_CHARS
-MAX_SUMMARY_CHARS = 4_000  # tables_canvas.MAX_SUMMARY_CHARS
-MAX_URL_CHARS = 2_000  # tables_canvas.MAX_URL_CHARS
+MAX_TEXT_CHARS = 2_000  # tables.areas.canvas.MAX_TEXT_CHARS, and content.MAX_CARD_TEXT_CHARS
+MAX_REASON_CHARS = 1_000  # tables.areas.canvas.MAX_REASON_CHARS
+MAX_SUMMARY_CHARS = 4_000  # tables.areas.canvas.MAX_SUMMARY_CHARS
+MAX_URL_CHARS = 2_000  # tables.areas.canvas.MAX_URL_CHARS
 MAX_CHANGES = 100  # writing.MAX_CHANGES
 MAX_PROPOSED = 50  # writing.MAX_PROPOSED
-VERDICTS = ("supports", "contradicts", "irrelevant")  # tables_canvas.VERDICTS
+VERDICTS = ("supports", "contradicts", "irrelevant")  # tables.areas.canvas.VERDICTS
 MAX_JUDGED = 50  # judged.MAX_ITEMS
 MAX_SIGNAL_DAYS = 400  # the hub keeps signals 400 days by default (EVO_HUB_SIGNAL_DAYS)
 MAX_LINKS = 20  # content.MAX_LINKS
-MAX_CODE_CHARS = 100  # tables_srs.MAX_CODE_CHARS
+MAX_CODE_CHARS = 100  # tables.areas.srs.MAX_CODE_CHARS
 PROBLEM_REF = "^P-[1-9][0-9]{0,8}$"  # evo_agents.hub.problems.REF
 OPPORTUNITY_REF = "^O-[1-9][0-9]{0,8}$"  # evo_agents.hub.opportunities.REF
 

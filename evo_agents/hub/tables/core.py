@@ -1,5 +1,5 @@
 """The hub's tables as SQLAlchemy Core metadata, which queries are written on and Alembic autogenerates the next
-migration from (``migrations/env.py``); modules ``tables_<area>`` hold them by area, and ``tables.srs``, ``.tasks`` and
+migration from (``migrations/env.py``); the modules of ``areas`` hold them by area, and ``tables.srs``, ``.tasks`` and
 ``.canvas`` are core plugins', ``tables.docs`` the feature docs'. The migrations make the schema and this module
 describes it; the test ``tests/hub/test_schema_metadata.py`` keeps the two equal: columns, types, nullability, server
 defaults, identities, keys and indexes as the migrations name them (CHECK constraints and triggers are the migrations'
