@@ -29,7 +29,7 @@ from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from datetime import timedelta
 
-from sqlalchemy import and_, case, delete, exists, func, insert, or_, select, update
+from sqlalchemy import and_, case, delete, exists, func, insert, literal_column, or_, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
@@ -419,7 +419,9 @@ async def enqueue(conn: AsyncConnection, project_id: int, config: OpsConfig, eve
             subject=cause.subject,
             closes_at=closes_at,
         )
-        .on_conflict_do_nothing(index_elements=["project_id", "key"], index_where=b.c.state == "open")
+        # the predicate a literal, not a parameter: once psycopg prepares the insert (its fifth run on a connection),
+        # a generic plan of ``WHERE state = $1`` matches no partial index and every insert raises
+        .on_conflict_do_nothing(index_elements=["project_id", "key"], index_where=b.c.state == literal_column("'open'"))
         .returning(b.c.id)
     )
     batch_id = await conn.scalar(opened)

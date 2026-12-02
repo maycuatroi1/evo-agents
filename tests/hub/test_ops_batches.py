@@ -6,6 +6,8 @@ left with no item closes empty, with no run.
 
 from __future__ import annotations
 
+import asyncio
+
 import pytest
 
 from tests.hub import pg
@@ -14,11 +16,14 @@ if not pg.DSN:
     pytest.skip(pg.SKIP_REASON, allow_module_level=True)
 
 from sqlalchemy import func, insert, select, update
+from sqlalchemy.dialects import postgresql
 
 from evo_agents.hub import hub_events
 from evo_agents.hub.server.ops.repository import batches as ops_queue
 from evo_agents.hub.server.ops.service.queue import ops_pass
+from evo_agents.hub.server.runs.repository import local as local_runs
 from evo_agents.hub.server.runs.service.dispatch import insert_run
+from evo_agents.hub.sessions.facets import job as facet_job
 from evo_agents.hub.tables import core as tables
 from tests.hub.live import sql
 from tests.hub.test_runs import OWNER, PROJECT, add_worker, client, hub  # noqa: F401 (fixtures)
@@ -300,3 +305,38 @@ def test_the_runtimes_an_account_logs_in():
     assert ops_queue.lease_runtimes("gateway:glm") == {"claude-code", "codex", "opencode"}, "a provider account"
     assert ops_queue.lease_runtimes("GH_TOKEN") == set()
     assert ops_queue.lease_runtimes(None) == set()
+
+
+def test_a_pass_over_many_events_survives_psycopg_preparing_the_batch_insert(client, hub, hub_db):
+    """Production, 2026-12-02 from 22:54Z: a backlog of operations events made one reaper pass run ``enqueue`` more
+    than a dozen times on one connection; psycopg prepared the batch insert after its fifth run and Postgres planned it
+    generic, where ``ON CONFLICT ... WHERE state = $1`` matches no partial unique index, so every pass raised
+    InvalidColumnReference and the reaper stopped. The predicate is a literal, so the prepared insert still matches."""
+    system(hub_db, {"enabled": True, "max_items": 1000})
+    run_pass(client)
+    for n in range(40):
+        failed(client, hub_db, 400 + n, "lease_lost", worker_id=1000 + n)  # a key of its own: one new batch each
+    assert run_pass(client)["queued"] == 40
+    assert len(batches(hub_db)) == 40
+
+
+def test_the_other_upserts_on_a_partial_index_name_its_predicate_as_a_literal():
+    """The local run's insert and the facet's upsert, on partial unique indexes too, write their predicate as a literal,
+    so a prepared one still matches its index (the test above)."""
+
+    class Conn:
+        async def execute(self, statement):
+            raise LookupError(compiled(statement))
+
+    with pytest.raises(LookupError) as local:
+        asyncio.run(local_runs.insert_local(Conn(), {"project_id": 1, "session_id": "s", "kind": "local"}))
+    assert "ON CONFLICT (project_id, session_id) WHERE kind = 'local'" in str(local.value)
+    values = {"source": "run", "fingerprint": "f", "version": 1, "body": {}}
+    run = facet_job.Todo(kind="run", source="run", project_id=1, run_id=2)
+    session = facet_job.Todo(kind="session", source="digest", project_id=1, session_id="s")
+    assert "ON CONFLICT (run_id) WHERE kind = 'run'" in compiled(facet_job._upsert(run, values, ("body",)))
+    assert "WHERE kind = 'session'" in compiled(facet_job._upsert(session, values, ("body",)))
+
+
+def compiled(statement) -> str:
+    return str(statement.compile(dialect=postgresql.psycopg.dialect()))
