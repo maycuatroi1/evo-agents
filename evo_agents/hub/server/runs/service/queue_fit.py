@@ -20,7 +20,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
-from sqlalchemy import and_, exists, func, literal, or_, select
+from sqlalchemy import Row, and_, exists, func, literal, or_, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub import machines
@@ -61,7 +61,7 @@ class QueueFit:
     """Who can take a queued run: the run's row, a ``Verdict`` for each worker read, the run's agent pool when its agent
     is in pool mode, and why no worker can (None when one can)."""
 
-    run: object
+    run: Row
     verdicts: list[Verdict]
     home: Home | None
     diagnosis: str | None
