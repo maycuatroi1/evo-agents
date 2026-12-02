@@ -14,8 +14,11 @@ main runs), the pattern of the release tags (a literal prefix then ``*``, DEFAUL
 publishes a tag (DEFAULT_WORKFLOW), the paths whose files make the package (DEFAULT_PATHS: an entry ending in ``/`` is
 a directory, any other one a file or a directory of that name) and, when an admin sets one, the release check
 (``check_command``, at most MAX_CHECK_CHARS on one line): a command the cut and fix runs run in their worktree before
-they commit and write their result, with BASE_TAG_VARIABLE naming the base tag of the release. A cycle has no cost cap: its runs stop on their agent
-time (RUN_MINUTES) and the cycle on its stop causes (``release_ci.STOP_CAUSES``).
+they commit and write their result, with BASE_TAG_VARIABLE naming the base tag of the release, and, when an admin sets
+one, the pre-tag workflow (``pretag_workflow``): a workflow the hub dispatches on release/<version> once a run pushed
+it, and that must pass before the hub merges and tags it (``evo_agents.hub.server.releases.service.pretag``). A cycle
+has no cost cap: its runs stop on their agent time (RUN_MINUTES) and the cycle on its stop causes
+(``release_ci.STOP_CAUSES``).
 
 Each minute the job looks at every schedule whose local time came in the last CATCH_UP_MINUTES (``due_day``) and that
 has no check of that local day yet. A check reads, without any model, the newest tag the pattern matches
@@ -73,6 +76,7 @@ TIME_ZONE = re.compile(r"^[A-Za-z][A-Za-z0-9_+-]*(/[A-Za-z0-9_+-]+)*$")  # check
 TAG_PATTERN = re.compile(r"^[A-Za-z0-9._/-]{0,50}\*$")  # a literal prefix, then *
 REF = re.compile(r"^[A-Za-z0-9._/-]{1,200}$")
 WORKFLOW = re.compile(r"^[A-Za-z0-9._-]{1,100}\.ya?ml$")
+PRETAG_WORKFLOW = re.compile(r"^([A-Za-z0-9._-]{1,100}\.ya?ml)?$")  # a schedule's pre-tag workflow; empty drops it
 # X.Y.Z; matched with fullmatch, since $ also matches before a final newline. The pattern keeps ^ and $ for the API
 # and the database, whose engines do not take \Z.
 VERSION = re.compile(r"^(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})$")
@@ -191,6 +195,11 @@ def cut_title(repo: str, base_tag: str | None, target_ref: str, target_commit: s
 def fix_title(repo: str, red_tag: str) -> str:
     """The title of a fix run: the red tag it fixes forward."""
     return f"Release {repo}: fix {red_tag} forward with the next patch"[:MAX_TITLE_CHARS]
+
+
+def branch_fix_title(repo: str, branch: str) -> str:
+    """The title of a fix run of a release branch whose CI before the tag failed: the branch it commits on."""
+    return f"Release {repo}: fix the CI of {branch} before its tag"[:MAX_TITLE_CHARS]
 
 
 def run_values(*, project_id: int, owner_id: int, repo: str, title: str, budget: dict) -> dict:

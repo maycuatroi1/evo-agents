@@ -1,9 +1,10 @@
 """What the owner's answer to the decision of a stopped release cycle does (``service.cycles.ask_owner`` asks it;
 ``decisions.answer_decision`` answers it as any decision, and hands the option here).
 
-- ``continue``: the cycle is open again and goes on from where it stopped: the CI of its newest tag is followed again
-  from now when it was pending, running or overdue; a red newest tag gets a new fix run; a cycle with no tag of its own
-  yet gets a new cut run (``service.cycles.go_on``). Nothing is queued while a release run of the cycle is active, nor
+- ``continue``: the cycle is open again and goes on from where it stopped: a release branch that waits on its CI
+  before the tag gets that CI dispatched or followed again from now, or its fix run when it was red; the CI of its
+  newest tag is followed again from now when it was pending, running or overdue; a red newest tag gets a new fix
+  run; a cycle with no tag of its own yet gets a new cut run (``service.cycles.go_on``). Nothing is queued while a release run of the cycle is active, nor
   while the branch a refused landing left is not settled (``service.cycles.left_behind``): ``service.settle`` tags a
   merge of it a person made, or deletes it and then queues the run.
 - ``close``: the cycle is closed, its reason kept.

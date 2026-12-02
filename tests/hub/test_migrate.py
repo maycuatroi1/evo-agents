@@ -6908,3 +6908,34 @@ def test_0280_keeps_the_release_check_of_a_schedule_and_going_back_drops_it(hub_
     move_to(hub_db, "0279", down=True)
     assert "check_command" not in columns(hub_db, "release_schedules")
     assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0280") :]
+
+
+def test_0281_keeps_the_pretag_workflow_and_the_ci_of_a_release_branch_and_going_back_drops_them(hub_db):
+    """0281 adds release_schedules.pretag_workflow, null on the rows it finds, a workflow file name; release_runs
+    gains fixes_run and the CI of its branch before the tag (ci_*), under release_runs_ci_check; going back drops
+    them."""
+    move_to(hub_db, "0280")
+    s = SCHEDULES_0067
+    with live.connect(hub_db) as conn:
+        ids = seed(conn)
+        schedule = {"project_id": ids["project"], "repo": "evo-agents", "check_at": "06:00", "timezone": "UTC"}
+        schedule |= {"target_ref": "nightly", "tag_pattern": "v*", "workflow": "release.yml", "paths": ["uv.lock"]}
+        conn.execute(insert(s).values(schedule | {"owner_id": ids["user"], "updated_by": ids["user"]}))
+    added = {"fixes_run", "ci_state", "ci_since", "ci_run_id", "ci_url", "ci_attempt", "ci_reruns"}
+    added |= {"ci_rerun_of_attempt", "ci_started_at", "ci_failures", "ci_problem"}
+    assert "pretag_workflow" not in columns(hub_db, "release_schedules")
+    assert not added & columns(hub_db, "release_runs")
+    move_to(hub_db, "0281")
+    t = hub_tables.release_schedules
+    assert query(hub_db, select(t.c.pretag_workflow)) == [(None,)]
+    assert added <= columns(hub_db, "release_runs")
+    assert "ci_state" in _constraint(hub_db, "release_runs_ci_check")
+    with live.connect(hub_db) as conn:
+        conn.execute(update(t).values(pretag_workflow="ci.yml"))
+    for refused in ("", "ci", "../ci.yml", "a b.yml"):
+        with live.connect(hub_db) as conn, pytest.raises(errors.CheckViolation):
+            conn.execute(update(t).values(pretag_workflow=refused))
+    move_to(hub_db, "0280", down=True)
+    assert "pretag_workflow" not in columns(hub_db, "release_schedules")
+    assert not added & columns(hub_db, "release_runs")
+    assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0281") :]

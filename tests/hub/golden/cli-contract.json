@@ -22030,6 +22030,14 @@
         },
         {
           "flags": [
+            "--pretag-workflow"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
             "--json"
           ],
           "value": null,
@@ -179428,6 +179436,75 @@
                 }
               ],
               "title": "Land Reason"
+            },
+            "fixes_run": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Fixes Run",
+              "description": "the run whose red release branch this fix run continues"
+            },
+            "ci_state": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "pending",
+                    "running",
+                    "passed",
+                    "failed",
+                    "timeout"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ci State",
+              "description": "the CI of the schedule's pre-tag workflow on the branch it pushed, before the tag; null before the hub dispatched it, or when the schedule has none"
+            },
+            "ci_url": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ci Url",
+              "description": "the run of the pre-tag workflow on the branch"
+            },
+            "ci_reruns": {
+              "type": "integer",
+              "title": "Ci Reruns",
+              "description": "times the hub ran its failed jobs again, for a fault of the infrastructure",
+              "default": 0
+            },
+            "ci_failed_tests": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array",
+              "title": "Ci Failed Tests",
+              "description": "the test ids that failed there"
+            },
+            "ci_problem": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ci Problem",
+              "description": "what kept the hub from dispatching or reading that CI"
             }
           },
           "type": "object",
@@ -179553,6 +179630,18 @@
               "title": "Check Command",
               "description": "the release check the cut and fix runs run before they commit; null for none"
             },
+            "pretag_workflow": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Pretag Workflow",
+              "description": "the workflow that must pass on release/<version> before the hub tags it; null for none"
+            },
             "owner": {
               "type": "string",
               "title": "Owner",
@@ -179607,6 +179696,7 @@
             "workflow",
             "paths",
             "check_command",
+            "pretag_workflow",
             "owner",
             "updated_by",
             "created_at",
@@ -179727,6 +179817,19 @@
               ],
               "title": "Check Command",
               "description": "the release check its cut and fix runs run in their worktree, RELEASE_BASE_TAG naming the base tag of the release; the empty text drops it"
+            },
+            "pretag_workflow": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^([A-Za-z0-9._-]{1,100}\\.ya?ml)?$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Pretag Workflow",
+              "description": "the workflow the hub dispatches on release/<version> and that must pass before it merges and tags; the empty text drops it"
             }
           },
           "additionalProperties": false,

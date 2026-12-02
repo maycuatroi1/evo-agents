@@ -276,6 +276,15 @@ def test_an_admin_sets_the_schedule_with_its_defaults_and_becomes_its_owner(worl
     assert set_schedule(world, check_command=f" {command} ")["schedule"]["check_command"] == command
     assert set_schedule(world, at="06:00")["schedule"]["check_command"] == command, "kept when left out"
     assert set_schedule(world, check_command="")["schedule"]["check_command"] is None, "the empty text drops it"
+    assert again["pretag_workflow"] is None
+    for workflow in ("ci", "../ci.yml", "a b.yml", ".github/workflows/ci.yml"):
+        response = world.client.put(
+            path("schedule"), json={"pretag_workflow": workflow}, headers=world.headers["owner"]
+        )
+        assert response.status_code == 422, (workflow, response.text)
+    assert set_schedule(world, pretag_workflow="ci.yml")["schedule"]["pretag_workflow"] == "ci.yml"
+    assert set_schedule(world, at="06:00")["schedule"]["pretag_workflow"] == "ci.yml", "kept when left out"
+    assert set_schedule(world, pretag_workflow="")["schedule"]["pretag_workflow"] is None, "the empty text drops it"
     a = tables.audit
     targets = sql(world.db, select(a.c.target).where(a.c.action == "release.set").order_by(a.c.id))
     assert [row[0] for row in targets][:2] == [
@@ -649,6 +658,10 @@ def test_release_status_set_pause_resume_and_run_from_the_command_line(served, m
     assert f"pre-check {command}" in ok(release_cli(served, monkeypatch, capsys, "other", "status")).out
     dropped = as_json(release_cli(served, monkeypatch, capsys, "owner", "set", "--check", "", "--json"))
     assert dropped["schedule"]["check_command"] is None
+    ok(release_cli(served, monkeypatch, capsys, "owner", "set", "--pretag-workflow", "ci.yml"))
+    assert "pre-tag   ci.yml" in ok(release_cli(served, monkeypatch, capsys, "other", "status")).out
+    dropped = as_json(release_cli(served, monkeypatch, capsys, "owner", "set", "--pretag-workflow", "", "--json"))
+    assert dropped["schedule"]["pretag_workflow"] is None
     checked = as_json(release_cli(served, monkeypatch, capsys, "owner", "run", "--json"))
     assert_json_keys("hub release run", checked)
     assert checked["outcome"] == "opened" and checked["changed_paths"] == ["evo_agents/"]

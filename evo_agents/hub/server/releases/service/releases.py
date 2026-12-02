@@ -68,6 +68,7 @@ async def _schedule_view(conn: AsyncConnection, row) -> ReleaseSchedule:
         workflow=row.workflow,
         paths=list(row.paths),
         check_command=row.check_command,
+        pretag_workflow=row.pretag_workflow,
         owner=row.owner,
         updated_by=writer,
         created_at=row.created_at,
@@ -96,8 +97,9 @@ def check_view(row) -> ReleaseCheck:
 
 
 def _run_view(row) -> ReleaseCycleRun:
-    values = {key: value for key, value in row._mapping.items() if key not in ("cycle_id", "cost")}
-    return ReleaseCycleRun(**values, cost_usd=float(row.cost))
+    values = {key: value for key, value in row._mapping.items() if key not in ("cycle_id", "cost", "ci_failures")}
+    tests = list((row.ci_failures or {}).get("ids") or [])
+    return ReleaseCycleRun(**values, cost_usd=float(row.cost), ci_failed_tests=tests)
 
 
 def _cycle_model(found, items: list[ReleaseCycleRun], tags: list[ReleaseTag]) -> ReleaseCycle:
@@ -242,6 +244,7 @@ async def _values(conn: AsyncConnection, access: ProjectAccess, body: ReleaseSch
         "workflow": kept(body.workflow, "workflow", releases.DEFAULT_WORKFLOW),
         "paths": list(kept(body.paths, "paths", list(releases.DEFAULT_PATHS))),
         "check_command": kept(body.check_command, "check_command", None) or None,  # the empty text drops it
+        "pretag_workflow": kept(body.pretag_workflow, "pretag_workflow", None) or None,
     }
     await _time_zone(conn, values["timezone"])
     return values

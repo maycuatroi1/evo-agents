@@ -5,7 +5,8 @@ with its runs, the tags it follows and their CI, and for a stopped cycle why and
 /v1/projects/{p}/releases). ``release set`` sets the schedule, which only an admin of the project may, and makes
 that admin its owner (PUT .../releases/schedule): each option left out keeps what the schedule holds, or its default
 the first time; ``--path`` repeats and replaces the packaging paths whole; ``--check`` sets the release check the cut and fix runs run
-before they commit, and an empty one drops it. ``release pause`` pauses it, cancels the
+before they commit, and an empty one drops it; ``--pretag-workflow`` sets the workflow the hub dispatches on
+release/<version> and that must pass before it merges and tags, and an empty one drops it. ``release pause`` pauses it, cancels the
 release runs still queued and closes an open cycle left idle; ``release resume`` lets it check again; ``release run``
 checks now, through the same gates as the daily check, and prints the check. Each of these three needs the admin role
 too. None of them touches the night shift (``hub curator``).
@@ -54,6 +55,7 @@ SET_OPTIONS = {  # option, its key in the body
     "workflow": "workflow",
     "paths": "paths",
     "check": "check_command",
+    "pretag_workflow": "pretag_workflow",
 }
 
 
@@ -111,6 +113,19 @@ def landed_text(run: dict) -> str:
     return f"{said}, waiting to land"
 
 
+def candidate_text(run: dict) -> str:
+    """The CI of the pre-tag workflow on the branch a cycle's run pushed, for its line of `release status`."""
+    if not run.get("ci_state") and not run.get("ci_problem"):
+        return ""
+    found = {
+        "workflow_url": run.get("ci_url"),
+        "failed_tests": run.get("ci_failed_tests") or [],
+        "reruns": run.get("ci_reruns"),
+        "problem": run.get("ci_problem"),
+    }
+    return f", candidate CI {run.get('ci_state') or 'not dispatched'}{ci_text(found)}"
+
+
 def cycle_lines(cycle: dict) -> list[str]:
     """The cycle open now, for `release status`: its state, why it stopped, its runs and its tags."""
     lines = [
@@ -122,7 +137,9 @@ def cycle_lines(cycle: dict) -> list[str]:
     if cycle["state"] == "stopped" and cycle.get("decision_id"):
         lines.append(f"    waits for the owner's answer to decision #{cycle['decision_id']}")
     lines += [
-        f"    run #{run['run_id']} {run['mode']}: {run['state']}, {money(run['cost_usd'])}{landed_text(run)}"
+        f"    run #{run['run_id']} {run['mode']}"
+        + (f" of run #{run['fixes_run']}" if run.get("fixes_run") else "")
+        + f": {run['state']}, {money(run['cost_usd'])}{landed_text(run)}{candidate_text(run)}"
         for run in cycle["runs"]
     ]
     lines += [f"    tag {tag['tag']}: CI {tag['ci_state']}{ci_text(tag)}" for tag in cycle.get("tags") or []]
@@ -144,6 +161,7 @@ def status_lines(status: dict) -> list[str]:
         f"  paths     {', '.join(schedule['paths'])}",
         f"  workflow  {schedule['workflow']}",
         f"  pre-check {schedule.get('check_command') or 'none'}",
+        f"  pre-tag   {schedule.get('pretag_workflow') or 'none'}",
         f"  runs      dispatched as {schedule['owner']}, no cost cap",
     ]
     if status["cycle"] is not None:
@@ -190,6 +208,12 @@ class ReleaseSet(HubCommand):
             metavar="CMD",
             help="the release check its cut and fix runs run in their worktree before they commit, "
             f"{BASE_TAG_VARIABLE} naming the release's base tag; an empty CMD drops it",
+        ),
+        Arg(
+            "--pretag-workflow",
+            metavar="FILE",
+            help="the workflow the hub dispatches on release/<version> once a cut or fix run pushed it, and that must "
+            "pass before the hub merges and tags it; an empty FILE drops it",
         ),
     )
     output = STATUS

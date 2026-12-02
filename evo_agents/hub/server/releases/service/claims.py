@@ -3,7 +3,8 @@ the branch the worker reports it pushed, and what its end does to its cycle.
 
 ``release_claim`` is the claim's ``release`` (``runs.models.ReleaseSpec``): the cycle and mode, the schedule's repo,
 the commit the worktree starts at (a cut's target commit; a fix's red tag's commit as the cycle follows it in
-release_tags, else the merge commit the hub tagged, else the cycle's base commit when the red tag is its base tag) and
+release_tags, else the merge commit the hub tagged, else the cycle's base commit when the red tag is its base tag; the
+head of the branch it fixes for a fix of a release branch whose CI failed before its tag, ``service.pretag``) and
 the tags' prefix. ``release_prompt`` is its prompt, built from what the cycle keeps (its range, ``span``, and for a fix
 what the hub read of the red tag's CI, ``release_ci.failures_text``) and the schedule's release check, run against the
 cycle's base tag, so a claim reads nothing of GitHub.
@@ -11,8 +12,8 @@ cycle's base tag, so a claim reads nothing of GitHub.
 POST /v1/worker/runs/{id}/release/branch: the worker that holds a release run pushed release/<version> of the
 schedule's repo; the hub keeps the version, the branch, the commit and the agent's Decision line on the run's row of
 release_runs, and lands it once the run is done (``evo_agents.hub.server.releases.service.land``). 404 for a run this worker
-does not hold or that is no release run, 422 for another repo or a branch that is not release/<version>, 409 once the
-hub landed it.
+does not hold or that is no release run, 422 for another repo, a branch that is not release/<version> or, for a fix of a
+release branch before its tag, another version than that branch's, 409 once the hub landed it.
 
 ``release_run_moved`` is what a release run's move means for its cycle (``runs.service.state.record_move``): one that fails, or
 is cancelled while its schedule is not paused, stops the open cycle with the reason (a pause closes it instead); one
@@ -56,7 +57,10 @@ async def release_claim(conn: AsyncConnection, run_id: int) -> ReleaseSpec | Non
     found = await runs_repo.release_run(conn, run_id)
     if found is None:
         return None
-    start = found.target_commit if found.mode == "cut" else await _fix_start(conn, found)
+    if found.fixes_run is not None:
+        start = found.fixed_head
+    else:
+        start = found.target_commit if found.mode == "cut" else await _fix_start(conn, found)
     return ReleaseSpec(
         cycle_id=found.cycle_id,
         mode=found.mode,
@@ -69,13 +73,27 @@ async def release_claim(conn: AsyncConnection, run_id: int) -> ReleaseSpec | Non
 
 
 async def release_prompt(conn: AsyncConnection, view: Run) -> str:
-    """The prompt of release run ``view`` at its claim (``release_runs.cut_prompt``, ``release_runs.fix_prompt``)."""
+    """The prompt of release run ``view`` at its claim (``release_runs.cut_prompt``, ``release_runs.fix_prompt``, or
+    ``release_runs.branch_fix_prompt`` for a fix of a branch whose CI failed before its tag)."""
     found = await runs_repo.release_run(conn, view.id)
     if found is None:
         return f"Release run #{view.id} belongs to no cycle of the release: end the run without changing anything.\n"
     prefix = releases.tag_prefix(found.tag_pattern)
     common = {"project": found.project, "run_id": view.id, "cycle_id": found.cycle_id, "repo": found.repo}
-    if found.mode == "fix":
+    if found.fixes_run is not None:
+        failures = release_ci.failures_text(found.fixed_branch or "", found.fixed_ci_url, found.fixed_failures)
+        prompt = release_runs.branch_fix_prompt(
+            **common,
+            branch=found.fixed_branch or "",
+            version=found.fixed_version or "",
+            fixes=found.fixes_run,
+            start_commit=found.fixed_head or "",
+            tag_prefix=prefix,
+            failures=failures if found.fixed_failures else None,
+            base_tag=found.base_tag,
+            check=found.check_command,
+        )
+    elif found.mode == "fix":
         start = await _fix_start(conn, found) or found.target_commit or ""
         red = await tags_repo.tag_of(conn, found.cycle_id, found.red_tag)
         failures = release_ci.failures_text(found.red_tag or "", red.workflow_url, red.failures) if red else None
@@ -128,6 +146,12 @@ async def push(engine: AsyncEngine, user, run_id: int, body: ReleasePushed) -> R
         if body.branch != release_runs.branch_of(body.version):
             raise HTTPException(
                 422, f"run {run_id} pushes {release_runs.branch_of(body.version)} for {body.version}, not {body.branch}"
+            )
+        if found.fixes_run is not None and body.version != found.fixed_version:
+            raise HTTPException(
+                422,
+                f"run {run_id} fixes {found.fixed_branch} before its tag: it pushes {found.fixed_version}, not "
+                f"{body.version}",
             )
         if found.land_state is not None:
             raise HTTPException(409, f"the hub landed run {run_id} already ({found.land_state})")

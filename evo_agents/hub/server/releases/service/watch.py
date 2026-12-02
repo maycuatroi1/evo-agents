@@ -69,17 +69,23 @@ async def read_ci(
     commit: str,
     run_id: int | None = None,
     after_attempt: int | None = None,
+    event: str = "push",
 ) -> Read:
     """What the hub reads of the CI of ``tag`` at ``commit`` (see the module); a run whose attempt is not past
-    ``after_attempt`` is read as one going on."""
+    ``after_attempt`` is read as one going on. With ``event`` workflow_dispatch, ``tag`` is a release branch and the run
+    the pre-tag workflow the hub dispatched there: it passes when it succeeds, with no publish job."""
     owner, name = where
 
     async def read(token: str) -> Read:
-        found = await tag_run(app, token, owner, name, workflow=workflow, tag=tag, commit=commit, run_id=run_id)
+        found = await tag_run(
+            app, token, owner, name, workflow=workflow, tag=tag, commit=commit, run_id=run_id, event=event
+        )
         if found is None or not found.completed or (after_attempt and (found.attempt or 0) <= after_attempt):
             return Read(found)
         jobs = await run_jobs(app, token, owner, name, found.id)
-        if release_ci.published({"conclusion": found.conclusion}, jobs):
+        if event != "push" and found.conclusion == "success":
+            return Read(found, jobs)
+        if event == "push" and release_ci.published({"conclusion": found.conclusion}, jobs):
             return Read(found, jobs)
         return Read(found, jobs, await failures(app, token, owner, name, jobs))
 

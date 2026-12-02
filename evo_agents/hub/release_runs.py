@@ -381,3 +381,47 @@ def fix_prompt(
         *_closing(tag_prefix, "why the CI failed and what you changed"),
     ]
     return "\n".join(lines) + "\n"
+
+
+def branch_fix_prompt(
+    *,
+    project: str,
+    run_id: int,
+    cycle_id: int,
+    repo: str,
+    branch: str,
+    version: str,
+    fixes: int,
+    start_commit: str,
+    tag_prefix: str,
+    failures: str | None = None,
+    base_tag: str | None = None,
+    check: str | None = None,
+) -> str:
+    """The prompt of a fix run of cycle ``cycle_id`` that fixes ``branch``, the release branch run ``fixes`` pushed,
+    whose CI before the tag failed: no tag exists yet, so the version stays and the fix goes on top of that branch;
+    ``failures`` is what the hub read of that CI, ``check`` the schedule's release check, run against ``base_tag``."""
+    lines = [
+        f"You are the release agent of project {project}, run #{run_id}: the CI of {branch}, the branch release run "
+        f"#{fixes} pushed for version {version} of {repo}, failed before the hub tagged it. Cycle #{cycle_id} of its "
+        "daily release fixes it on that same branch: no tag was made, so the version stays. Nobody answers a question "
+        "during this run: decide, act and report.",
+        "",
+        f"Your worktree of {repo} is at {short(start_commit)}, the head of {branch}, on a branch of the run, with "
+        "origin fetched.",
+        "",
+        *(["What failed:", failures.strip(), ""] if failures else []),
+        f"1. The version is {version}, as {VERSION_FILE} names it already: do not bump it. Write one line that starts "
+        f"with `{DECISION_PREFIX} ` and says the version and what the fix changes.",
+        "2. Keep the commits on the branch as they are: add yours on top of them.",
+        "3. Find why the CI failed and fix it. Never delete a test, never skip one other than with "
+        "`pytest.importorskip` or a skip on one platform with its reason, and never make an assert always true. Look "
+        "also for these three faults that fail only on macOS and Windows:",
+        *FAULTS,
+        "   Leave `.github/workflows/` as it is: the hub's GitHub App may not push a change there, and GitHub then "
+        "refuses the whole push. Say in your summary what change of a workflow the CI would need, if any.",
+        "   Run the tests of each file you change.",
+        *check_lines(check, base_tag),
+        *_closing(tag_prefix, "why the CI failed and what you changed"),
+    ]
+    return "\n".join(lines) + "\n"

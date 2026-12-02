@@ -59,6 +59,7 @@ resume and circuit breaker never touch it, and pausing the release never touches
 | `workflow` | `release.yml` | the workflow file that tests and publishes a tag |
 | `paths` (`--path`) | `evo_agents/`, `plugins/`, `web/`, `.claude-plugin/`, `pyproject.toml`, `uv.lock` | the packaging paths, 1 to 50; an entry ending in `/` is a directory |
 | `check_command` (`--check`) | none | the release check: one line of at most 500 characters that the cut and fix runs run in their worktree before they commit (see [The run on the worker](#the-run-on-the-worker)); `--check ""` drops it |
+| `pretag_workflow` (`--pretag-workflow FILE`) | none | the workflow file, such as `ci.yml`, that must pass on `release/<version>` before the hub tags it (see [The CI before the tag](#the-ci-before-the-tag)); it needs the trigger `workflow_dispatch`; `--pretag-workflow ""` drops it |
 
 Only an admin of the project sets it, and the admin who set it last is its **owner**: the runs of its cycles are
 dispatched as that member, through `dispatched_via` `release`, and pinned to no worker. Any worker of the owner, or one
@@ -158,7 +159,8 @@ daemon's own git uses the token the hub leased (`docs/credentials.md`, "Which le
 
 ## Landing
 
-The job's pass lands each release run that is done, pushed its branch and belongs to an open cycle. One token of the
+The job's pass lands each release run that is done, pushed its branch and belongs to an open cycle. When the schedule
+has a pre-tag workflow, the branch's CI must pass first ([The CI before the tag](#the-ci-before-the-tag)). One token of the
 workers' App for that repo alone, with contents and pull requests write, serves the whole landing and is revoked after
 it. The hub:
 
@@ -205,6 +207,30 @@ A fix run leaves `.github/workflows/` alone: the hub's App may not push a workfl
 and its prompt says so. A test whose only fault is a runner slower than its bound on elapsed time goes under the pytest
 marker `wall_clock`, which the release gate leaves out and the ci job `wall-clock` reports without failing.
 
+## The CI before the tag
+
+A schedule with a pre-tag workflow (`--pretag-workflow ci.yml`) gets no tag until that workflow passed on the release
+branch. Once a cut or fix run pushed `release/<version>` and ended done, the landing pass dispatches the workflow on the
+branch with the workers' App (`POST .../actions/workflows/{file}/dispatches`, actions write) and follows its run, event
+`workflow_dispatch`, at the commit the run pushed, as it follows the CI of a tag:
+
+- **Passed**: the run concluded `success`. The same pass opens the pull request, merges it and tags the merge, as in
+  [Landing](#landing). `release.yml` still runs `ci.yml` at the tag before it publishes to PyPI.
+- **Infrastructure**: the failed jobs run again once, as for a tag.
+- **Fix**: any other failure queues a fix run of the same branch. It starts at the commit the branch holds, keeps the
+  version (no bump, no tag was made), commits its fix on top and pushes the same `release/<version>` as a fast-forward;
+  the hub refuses (422) its push of another version. The run it fixes waits to land no more, and the fix run's branch is
+  dispatched and followed in its turn. One test id red on the branch before and after a fix stops the cycle
+  (`same_test`).
+- **Timeout**: no run 30 minutes after the dispatch, or one going over 3 hours, stops the cycle (`timeout`); a run that
+  ended cancelled or red with no failed job, or GitHub refusing the dispatch (a workflow without `workflow_dispatch`),
+  stops it too (`ci`).
+
+An installation that grants no Actions write stops the cycle at the dispatch (cause `ci`) with the problem
+`actions_permission`, and the owner gets one notice of kind `release`. `hub release status` shows the CI of the
+candidate on its run's line. The owner's `continue` dispatches the workflow again from now, or queues the fix of a red
+branch. A schedule without a pre-tag workflow lands as before, the tag's CI alone.
+
 ## Following the CI
 
 The hub reads the runs of the schedule's workflow for the tag's commit, pushed as that tag, then the jobs of the run's
@@ -238,9 +264,9 @@ tag the cycle follows and its base tag.
 | `github` | GitHub failed 5 passes in a row while the hub landed a run |
 | `hacking` | a run's change adds a skip or an assert made always true (other signs land flagged) |
 | `budget` | what was left of the cycle's cap was under 0.01 USD; only cycles from before schema 0176, which dropped the cap |
-| `same_test` | one test id failed at two tags in a row of the cycle |
-| `timeout` | no workflow run in 30 minutes, or one over 3 hours |
-| `ci` | the workflow ended in a way no fix answers: cancelled, or red with no failed job |
+| `same_test` | one test id failed at two tags in a row of the cycle, or on a release branch before and after its fix |
+| `timeout` | no workflow run in 30 minutes, or one over 3 hours, for a tag or a release branch |
+| `ci` | the workflow ended in a way no fix answers: cancelled, or red with no failed job; or the hub could not dispatch the pre-tag workflow |
 
 A stopped cycle moves no further and no check opens another cycle while it is there, until its owner answers, a
 newer tag supersedes it, or its decision is gone (below). The hub posts a thread in the
@@ -249,7 +275,7 @@ decision of category `release` on the cycle's last run, with three options:
 
 | Option | What the hub does |
 | --- | --- |
-| `continue` | opens the cycle again and goes on where it stopped: the newest tag's CI followed again from now, a red newest tag gets a fix run, a cycle with no tag yet a new cut run; a branch a refused landing left is settled first (see above) |
+| `continue` | opens the cycle again and goes on where it stopped: a branch waiting on its CI before the tag gets that CI dispatched again, or its fix run when it was red; the newest tag's CI followed again from now, a red newest tag gets a fix run, a cycle with no tag yet a new cut run; a branch a refused landing left is settled first (see above) |
 | `close` | closes the cycle, its reason kept |
 | `pause` | pauses the schedule as `evo-agents hub release pause` does, and closes the cycle |
 
@@ -289,7 +315,7 @@ revoked after it; the run's push takes the lease a run gets (`docs/credentials.m
 | the run's lease, for the daemon's push of `release/<version>` | contents write, metadata read; never workflows write |
 | the landing: the pull request opened, its files read, merged, the tag made (one token) | contents write, pull requests write |
 | reading the workflow's runs, jobs and logs | actions read |
-| running the failed jobs again | actions write |
+| running the failed jobs again, dispatching the pre-tag workflow | actions write |
 
 The App therefore needs Contents (read and write), Pull requests (read and write), Actions (read and write) and
 Metadata (read), and the installation on the repo must grant them: after the App asks for a new permission, a member
@@ -341,7 +367,7 @@ paused, the cycle stopped, or the App lacking Actions (`web/DESIGN.md`).
 | Notice or decision | When | Links to |
 | --- | --- | --- |
 | notice `release`, `details.event` `published` | the cycle's tag passed its CI, its job `publish` included | the Releases page; the version, the workflow run and the version's PyPI page in its body |
-| notice `release`, `details.event` `actions_permission` | the hub cannot read the CI because the installation grants no Actions | the Releases page |
+| notice `release`, `details.event` `actions_permission` | the hub cannot read the CI, or dispatch the pre-tag workflow, because the installation grants no Actions | the Releases page |
 | decision of category `release` | the cycle stopped | the Inbox (`/inbox?decision=ID`), and the cycle's thread in the triage chat |
 
 `docs/notifications.md` describes channels and deliveries. A failed release run opens no generic triage thread and sends

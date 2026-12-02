@@ -14,6 +14,7 @@ export const SCHEDULE: ReleaseSchedule = {
   workflow: "release.yml",
   paths: ["evo_agents/", "web/", "pyproject.toml"],
   check_command: null,
+  pretag_workflow: null,
   owner: "octo",
   updated_by: "octo",
   created_at: "2026-10-20T01:00:00Z",
@@ -72,6 +73,7 @@ export const CYCLE: ReleaseCycle = {
       tagged_at: "2026-10-21T23:39:00Z",
       land_state: "tagged",
       land_reason: null,
+      ci_reruns: 0,
     },
     {
       run_id: 44,
@@ -88,6 +90,7 @@ export const CYCLE: ReleaseCycle = {
       tagged_at: null,
       land_state: null,
       land_reason: null,
+      ci_reruns: 0,
     },
   ],
   tags: [TAG],

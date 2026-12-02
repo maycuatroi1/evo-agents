@@ -54,7 +54,9 @@ commit, with its jobs, their failed steps and logs; ``attempt`` sets what a late
 .../actions/workflows/{workflow}/runs (head_sha, event), GET .../actions/runs/{id} and GET .../actions/runs/{id}/jobs
 for a token with actions read; GET .../actions/jobs/{id}/logs, which redirects to the fake's own /_logs/{id} as GitHub
 redirects to its storage, with no credential asked there; and POST .../actions/runs/{id}/rerun-failed-jobs for a token
-with actions write, which queues the run's next attempt (``reruns`` records each).
+with actions write, which queues the run's next attempt (``reruns`` records each); POST
+.../actions/workflows/{workflow}/dispatches for a token with actions write, which ``dispatches`` records (a test makes
+the run it starts with ``workflow_run``, event workflow_dispatch).
 """
 
 from __future__ import annotations
@@ -159,6 +161,7 @@ class FakeWorkflowRun:
     attempt: int = 1
     jobs: list = field(default_factory=list)  # each {id, name, status, conclusion, step}
     updated_at: str | None = None  # the start when None
+    event: str = "push"  # workflow_dispatch for a run on a branch the hub dispatched
 
 
 @dataclass
@@ -231,6 +234,7 @@ class FakeGitHub:
     workflow_runs: dict = field(default_factory=dict)  # run id -> FakeWorkflowRun
     job_logs: dict = field(default_factory=dict)  # job id -> the text of its log
     reruns: list = field(default_factory=list)  # (owner, name, run id, app) of each run of failed jobs again
+    dispatches: list = field(default_factory=list)  # (owner, name, workflow, ref, app) of each workflow dispatched
 
     def __post_init__(self):
         self._lock = threading.Lock()
@@ -410,13 +414,27 @@ class FakeGitHub:
         jobs=(),
         started_at: str | None = None,
         updated_at: str | None = None,
+        event: str = "push",
     ) -> FakeWorkflowRun:
-        """A run of ``workflow`` for the push of ``tag`` at ``sha``, with ``jobs``: each {name, conclusion, step (the
-        step that failed), log (its text)}."""
+        """A run of ``workflow`` for the push of ``tag`` at ``sha`` (or, with ``event`` workflow_dispatch, for the
+        branch ``tag`` dispatched at ``sha``), with ``jobs``: each {name, conclusion, step (the step that failed), log
+        (its text)}."""
         with self._lock:
             run_id = 7_000_000 + len(self.workflow_runs) + 1
             run = FakeWorkflowRun(
-                run_id, owner, name, workflow, sha, tag, status, conclusion, started_at or _now(), 1, [], updated_at
+                run_id,
+                owner,
+                name,
+                workflow,
+                sha,
+                tag,
+                status,
+                conclusion,
+                started_at or _now(),
+                1,
+                [],
+                updated_at,
+                event,
             )
             run.jobs = self._jobs(run_id, jobs)
             self.workflow_runs[run_id] = run
@@ -767,7 +785,7 @@ class FakeGitHub:
             "path": f".github/workflows/{run.workflow}",
             "head_branch": run.tag,
             "head_sha": run.sha,
-            "event": "push",
+            "event": run.event,
             "status": run.status,
             "conclusion": run.conclusion,
             "html_url": f"https://github.com/{run.owner}/{run.name}/actions/runs/{run.id}",
@@ -793,8 +811,16 @@ class FakeGitHub:
             "steps": steps if failed or job.get("step") else steps[:1],
         }
 
-    def _actions_api(self, method: str, owner: str, name: str, rest: list[str], query: dict, need):
+    def _actions_api(self, method: str, owner: str, name: str, rest: list[str], query: dict, need, body: str = ""):
         runs = [run for run in self.workflow_runs.values() if (run.owner, run.name) == (owner, name)]
+        if method == "POST" and len(rest) == 4 and rest[1] == "workflows" and rest[3] == "dispatches":
+            _, app, refused = need("actions", "write")
+            if refused:
+                return refused
+            ref = json.loads(body or "{}").get("ref")
+            with self._lock:
+                self.dispatches.append((owner, name, rest[2], ref, app))
+            return 204, None
         if method == "POST" and len(rest) == 4 and rest[1] == "runs" and rest[3] == "rerun-failed-jobs":
             _, app, refused = need("actions", "write")
             if refused:
@@ -815,7 +841,7 @@ class FakeGitHub:
                 for run in runs
                 if run.workflow == rest[2]
                 and run.sha == query.get("head_sha", run.sha)
-                and query.get("event", "push") == "push"
+                and query.get("event", "push") == run.event
                 and query.get("status") in (None, run.status, run.conclusion)
             ]
             return 200, {"total_count": len(found), "workflow_runs": found}
@@ -837,7 +863,7 @@ class FakeGitHub:
             return self._api_token(headers, owner, name, permission, level)
 
         if rest[:1] == ["actions"] and len(rest) >= 3:
-            return self._actions_api(method, repo.owner, repo.name, rest, query, need)
+            return self._actions_api(method, repo.owner, repo.name, rest, query, need, body)
 
         if method == "GET" and not rest:
             _, _, refused = need("metadata", "read")

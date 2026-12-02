@@ -37,6 +37,12 @@ class ReleaseScheduleWrite(StrictModel):
         description=f"the release check its cut and fix runs run in their worktree, {releases.BASE_TAG_VARIABLE} "
         "naming the base tag of the release; the empty text drops it",
     )
+    pretag_workflow: str | None = Field(
+        None,
+        pattern=releases.PRETAG_WORKFLOW.pattern,
+        description="the workflow the hub dispatches on release/<version> and that must pass before it merges and "
+        "tags; the empty text drops it",
+    )
 
     @field_validator("target_ref")
     @classmethod
@@ -77,6 +83,9 @@ class ReleaseSchedule(BaseModel):
     paths: list[str] = Field(description="the packaging paths: a check opens a cycle when one of them changed")
     check_command: str | None = Field(
         description="the release check the cut and fix runs run before they commit; null for none"
+    )
+    pretag_workflow: str | None = Field(
+        description="the workflow that must pass on release/<version> before the hub tags it; null for none"
     )
     owner: str = Field(description="the admin who set the schedule last, whom its runs are dispatched as")
     updated_by: str
@@ -123,6 +132,16 @@ class ReleaseCycleRun(BaseModel):
         None, description="tagged; refused, with the reason; failed, GitHub failing; null while it waits to land"
     )
     land_reason: str | None = None
+    fixes_run: int | None = Field(None, description="the run whose red release branch this fix run continues")
+    ci_state: Literal[release_ci.CI_STATES] | None = Field(  # pyright: ignore[reportInvalidTypeForm]
+        None,
+        description="the CI of the schedule's pre-tag workflow on the branch it pushed, before the tag; null before "
+        "the hub dispatched it, or when the schedule has none",
+    )
+    ci_url: str | None = Field(None, description="the run of the pre-tag workflow on the branch")
+    ci_reruns: int = Field(0, description="times the hub ran its failed jobs again, for a fault of the infrastructure")
+    ci_failed_tests: list[str] = Field(default_factory=list, description="the test ids that failed there")
+    ci_problem: str | None = Field(None, description="what kept the hub from dispatching or reading that CI")
 
 
 class ReleaseTag(BaseModel):

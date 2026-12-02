@@ -7,7 +7,9 @@ the version on a tag is always the one the bump wrote.
 ``land_releases`` is one pass, made by the job ``hub.release_schedules`` after its checks (one pass at a time: the job
 holds its lock): each release run that is done, pushed its branch, waits to land and whose cycle is open gets
 ``land``. The cycle's owner must still hold the admin role on the project (``owner_is_admin``), else nothing of the run
-lands. One token of the App's installation on the repo, for that repo alone with contents and pull_requests write
+lands. When the schedule has a pre-tag workflow, the branch's CI must pass first (``service.pretag.gate``: the hub
+dispatches that workflow on the branch, follows it, and queues a fix run of the branch when it fails); nothing
+below happens before. One token of the App's installation on the repo, for that repo alone with contents and pull_requests write
 (``pulls.with_token``, use ``merge``), serves the whole landing and is revoked after it. Before the pull request
 merges, the hub reads the version VERSION_FILE names on the default branch's tip and on the run's commit and the
 release tags (``service.github.read_refs``), and refuses (``release_runs.land_problem``) a version that is not
@@ -53,6 +55,7 @@ from evo_agents.hub.server.releases.models.land import TAG, Hacking, Landing, Re
 from evo_agents.hub.server.releases.repository import runs as runs_repo
 from evo_agents.hub.server.releases.repository import tags as tags_repo
 from evo_agents.hub.server.releases.repository.cycles import cycle_of
+from evo_agents.hub.server.releases.service import pretag
 from evo_agents.hub.server.releases.service.cycles import notify_release, stop_cycle
 from evo_agents.hub.server.releases.service.github import read_refs
 from evo_agents.hub.server.runs.service.state import write_event
@@ -319,6 +322,12 @@ async def land(engine: AsyncEngine, app: GitHubApp | None, row: Landing) -> str:
         return await _refuse(engine, row, "this hub has no GitHub App: it opens, merges and tags nothing")
     if where is None:
         return await _refuse(engine, row, f"repo {row.repo} of project {row.project} has no origin on GitHub")
+    try:
+        gated = await pretag.gate(engine, app, where, row)
+    except GitHubUnavailable as exc:
+        return await _try_failed(engine, row, str(exc))
+    if gated is not None:
+        return gated
     held = await _autonomy(engine, row)
     if held is not None:
         return held
