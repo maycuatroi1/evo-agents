@@ -163,7 +163,8 @@ class Worker(BaseModel):
     auto_labels: list[str] = Field(
         [],
         description="the labels the hub gives it from its heartbeat, which a run's selector may ask too: os=, arch=, "
-        "runtime=<name> for each runtime it has, feature=browser when it has one",
+        "runtime=<name> for each runtime it has, feature=browser when it has one, net=<name> for each network of a "
+        "project it takes runs for whose every target its daemon reached in a probe at most 5 minutes old",
     )
     taints: list[str] = Field(
         [],

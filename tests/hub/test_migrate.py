@@ -208,6 +208,7 @@ TABLES |= {"machine_stops"}  # migration 0279
 TABLES |= {"remote_outages"}  # migration 0281
 TABLES |= {"secret_scrubs"}  # migration 0285
 TABLES |= {"secret_transfers"}  # migration 0289
+TABLES |= {"project_networks"}  # migration 0290
 ALL = revisions()  # every revision the package ships, in order
 HEAD = ALL[-1]
 # The catalogs the tests read, as much of each as they use.
@@ -298,8 +299,8 @@ def plugin_tables(db, *names: str) -> SimpleNamespace:
     return SimpleNamespace(**metadata.tables)
 
 
-def test_a_fresh_database_gets_the_two_hundred_and_seventy_four_tables(hub_db):
-    assert len(TABLES) == 274  # the name of this test counts them: a new table renames it
+def test_a_fresh_database_gets_the_two_hundred_and_seventy_five_tables(hub_db):
+    assert len(TABLES) == 275  # the name of this test counts them: a new table renames it
     result = migrate(hub_db.dsn)
     assert result.before == ()
     assert result.applied == ALL and result.after == (head_revision(),) == (HEAD,)
@@ -7132,3 +7133,26 @@ def test_0289_keeps_the_requests_to_copy_a_secret_here_and_going_back_drops_the_
     assert not _index_named(hub_db, "secret_transfers_token_key")
     assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0289") :]
     assert _index_named(hub_db, "secret_transfers_token_key") and _index_named(hub_db, "secret_transfers_owner_idx")
+
+
+def test_0290_adds_the_networks_of_a_project_and_of_a_worker_and_going_back_drops_them(hub_db):
+    """0290 adds project_networks, a project's networks by name under project_networks_name_check, and
+    workers.networks, what the hub kept of a worker's probes of them, [] for every worker; going back drops both."""
+    move_to(hub_db, "0289")
+    assert not columns(hub_db, "project_networks")
+    assert "networks" not in columns(hub_db, "workers")
+    move_to(hub_db, "0290")
+    assert {"project_id", "name", "targets", "is_default", "updated_by", "updated_at"} <= set(
+        columns(hub_db, "project_networks")
+    )
+    assert "networks" in columns(hub_db, "workers")
+    assert "jsonb_typeof" in _constraint(hub_db, "project_networks_targets_check")
+    assert "a-z0-9" in _constraint(hub_db, "project_networks_name_check")
+    c = table("columns", column("table_name"), column("column_name"), column("column_default"))
+    c.schema = "information_schema"
+    found = select(c.c.column_default).where(c.c.table_name == "workers", c.c.column_name == "networks")
+    assert query(hub_db, found) == [("'[]'::jsonb",)]
+    move_to(hub_db, "0289", down=True)
+    assert not columns(hub_db, "project_networks")
+    assert "networks" not in columns(hub_db, "workers")
+    assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0290") :]

@@ -26,6 +26,9 @@ minute and owner of what their heartbeats said (``evo_agents.hub.machine_samples
 a machine and owner while the machine takes no run, the stop its owner got the notice machine_stopped of
 (``evo_agents.hub.server.workers.service.machine_notices``). remote_outages (0281) holds one row an outage of a Git
 remote, by its host and kind (``REMOTE_OUTAGE_KINDS``), open while ended_at is NULL, one open outage a host at most.
+project_networks (0290) holds the networks of a project its admin declared: a name unique in the project, its host:port
+targets and whether every run of the project needs it; workers.networks (0290) is what the hub took of the probes of
+them its last heartbeat reported (``evo_agents.hub.server.workers.repository.networks``).
 worker_projects lists the projects a worker takes runs of; worker_pairings holds the pairing codes a member creates
 for a machine to join with.
 """
@@ -107,6 +110,8 @@ def workers_table(metadata: MetaData) -> Table:
         Column("doctor_findings", JSONB),  # 0108
         Column("health", JSONB),  # 0239: its free disk and runtimes' logins, as its last heartbeat said; NULL: none
         Column("machine", Text),  # 0278: the key of its machine its daemon last sent (machines.KEY_PATTERN); NULL: none
+        # 0290: what the hub took of its last heartbeat's probes of networks, one object a network; []: none
+        Column("networks", JSONB, nullable=False, server_default="[]"),
         ForeignKeyConstraint(["owner_id"], ["users.id"], ondelete="RESTRICT", name="workers_owner_id_fkey"),
         ForeignKeyConstraint(["token_id"], ["tokens.id"], ondelete="RESTRICT", name="workers_token_id_fkey"),
         PrimaryKeyConstraint("id", name="workers_pkey"),
@@ -242,3 +247,31 @@ def remote_outages_table(metadata: MetaData) -> Table:
     Index("remote_outages_open_key", outages.c.host, unique=True, postgresql_where=outages.c.ended_at.is_(None))
     Index("remote_outages_ended_at_idx", outages.c.ended_at)
     return outages
+
+
+NETWORK_NAME_PATTERN = r"^[a-z0-9][a-z0-9._-]{0,39}$"  # evo_agents.hub.runs.core.NETWORK_NAME
+
+
+def project_networks_table(metadata: MetaData) -> Table:
+    """project_networks (0290), added to ``metadata``: the networks of a project, each a name unique in the project,
+    its targets (a JSON array of host:port strings), whether every run of the project needs it (``is_default``), who
+    set it last and when."""
+    name = "project_networks"
+    return Table(
+        name,
+        metadata,
+        id_column(),
+        Column("project_id", BigInteger, nullable=False),
+        Column("name", Text, nullable=False),
+        Column("targets", JSONB, nullable=False, server_default="[]"),
+        Column("is_default", Boolean, nullable=False, server_default=false()),
+        Column("updated_by", BigInteger),
+        stamp("created_at"),
+        stamp("updated_at"),
+        ForeignKeyConstraint(["project_id"], ["projects.id"], ondelete="CASCADE", name=f"{name}_project_id_fkey"),
+        ForeignKeyConstraint(["updated_by"], ["users.id"], ondelete="SET NULL", name=f"{name}_updated_by_fkey"),
+        PrimaryKeyConstraint("id", name=f"{name}_pkey"),
+        UniqueConstraint("project_id", "name", name=f"{name}_project_id_name_key"),
+        CheckConstraint(column("name").regexp_match(NETWORK_NAME_PATTERN), name=f"{name}_name_check"),
+        CheckConstraint("jsonb_typeof(targets) = 'array'", name=f"{name}_targets_check"),
+    )
