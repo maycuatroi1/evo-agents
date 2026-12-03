@@ -1227,6 +1227,8 @@ def test_a_run_that_lost_its_worker_is_queued_again_twice_said_in_the_thread_the
         assert queued != run_id and mode == "cut" and len(release_rows(world.db)) == n + 1
         said = thread_messages(world, found["triage_chat_id"])[-1]
         assert f"release run #{run_id} failed" in said and f"retry {n} of 2 for lost" in said
+        # A worker that lost 2 runs claims none for a while (docs/workers.md, Quarantine): each retry goes to another.
+        world.worker = credential_worker(world.client, world.headers["owner"], f"mac-{n}")
         run_id = claimed(world, "cut")["id"]
         assert run_id == queued
     lease_lapsed(world, run_id)
