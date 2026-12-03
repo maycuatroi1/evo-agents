@@ -49,6 +49,7 @@ from evo_agents.hub.server.releases.service.actions import dispatch, rerun_faile
 from evo_agents.hub.server.releases.service.cycles import notify_release, queue_run, retry, stop_cycle
 from evo_agents.hub.server.releases.service.watch import read_ci
 from evo_agents.hub.server.runs.service.state import write_event
+from evo_agents.infra.times import instant
 
 log = logging.getLogger(__name__)
 
@@ -61,10 +62,7 @@ async def _event(conn, run_id: int, body: dict) -> None:
 
 
 def _moment(text: str | None) -> datetime | None:
-    try:
-        return datetime.fromisoformat(text.replace("Z", "+00:00")) if text else None
-    except ValueError:
-        return None
+    return instant(text)
 
 
 def _run_values(read: Read) -> dict:
