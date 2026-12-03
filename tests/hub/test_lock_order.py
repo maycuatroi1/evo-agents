@@ -14,7 +14,7 @@ from tests.hub import pg
 if not pg.DSN:
     pytest.skip(pg.SKIP_REASON, allow_module_level=True)
 
-from sqlalchemy import func, select, text
+from sqlalchemy import column, func, select, table
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from evo_agents.hub import spend_store
@@ -26,7 +26,12 @@ from tests.hub.live import sql
 from tests.hub.test_runs import add_worker, claim, client, dispatched, hub, moved, set_run  # noqa: F401 (fixtures)
 
 LEASE = timedelta(minutes=5)
-WAITING = text("SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND datname = current_database()")
+ACTIVITY = table("pg_stat_activity", column("wait_event_type"), column("datname"))
+WAITING = (
+    select(func.count())
+    .select_from(ACTIVITY)
+    .where(ACTIVITY.c.wait_event_type == "Lock", ACTIVITY.c.datname == func.current_database())
+)
 
 
 @pytest.fixture
@@ -61,7 +66,8 @@ async def _until_one_waits(engine) -> None:
 
 
 async def _timeouts(conn) -> None:
-    await conn.execute(text("SET LOCAL lock_timeout = '20s'"))  # a lock never granted fails the test, not hangs it
+    # a lock never granted fails the test, not hangs it
+    await conn.execute(select(func.set_config("lock_timeout", "20s", True)))
 
 
 async def _heartbeat(engine, token_id: int, run_ids: list[int]) -> list[int]:
@@ -125,7 +131,7 @@ def test_a_record_of_spend_holds_one_run_at_a_time_so_a_heartbeat_extends_the_ot
     worker, (first, second), _ = held
     for run_id in (first, second):
         set_run(hub_db, run_id, spend_at=None)  # as a run no record reached yet
-    record, order = spend_store.record, []
+    record, record_one, order = spend_store.record, spend_store._record_pending, []
 
     async def go():
         engine = await _engine(hub_db)
@@ -136,12 +142,18 @@ def test_a_record_of_spend_holds_one_run_at_a_time_so_a_heartbeat_extends_the_ot
                 if run_id == first:
                     on_first.set()
                     await _until_one_waits(engine)  # the heartbeat, on ``first``
-                if run_id == second:
-                    await asyncio.wait_for(beaten.wait(), 20)  # the heartbeat holds no lock this one needs
                 order.append(run_id)
                 return await record(conn, run_id)
 
+            async def later_record_one(conn, run_id):
+                # Before its transaction locks ``second``, which the heartbeat extends after ``first``: the heartbeat
+                # holds no lock this one needs, and ends while the job holds no run at all.
+                if run_id == second:
+                    await asyncio.wait_for(beaten.wait(), 20)
+                return await record_one(conn, run_id)
+
             monkeypatch.setattr(spend_store, "record", slow_record)
+            monkeypatch.setattr(spend_store, "_record_pending", later_record_one)
 
             async def heartbeat():
                 await asyncio.wait_for(on_first.wait(), 20)
