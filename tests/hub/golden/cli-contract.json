@@ -21297,6 +21297,130 @@
         "schema": "Project"
       }
     },
+    "hub project network delete": {
+      "positionals": [
+        {
+          "name": "name",
+          "metavar": "NAME",
+          "value": "string",
+          "required": true,
+          "repeatable": false
+        }
+      ],
+      "options": [
+        {
+          "flags": [
+            "--project"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--json"
+          ],
+          "value": null,
+          "required": false,
+          "repeatable": false
+        }
+      ],
+      "json": {
+        "kind": "object",
+        "keys": [
+          "project",
+          "deleted"
+        ],
+        "schema": "NetworkDeleted"
+      }
+    },
+    "hub project network list": {
+      "positionals": [],
+      "options": [
+        {
+          "flags": [
+            "--project"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--json"
+          ],
+          "value": null,
+          "required": false,
+          "repeatable": false
+        }
+      ],
+      "json": {
+        "kind": "object",
+        "keys": [
+          "project",
+          "networks",
+          "can_change"
+        ],
+        "schema": "NetworksOut"
+      }
+    },
+    "hub project network set": {
+      "positionals": [
+        {
+          "name": "name",
+          "metavar": "NAME",
+          "value": "string",
+          "required": true,
+          "repeatable": false
+        }
+      ],
+      "options": [
+        {
+          "flags": [
+            "--target"
+          ],
+          "value": "string",
+          "required": true,
+          "repeatable": true
+        },
+        {
+          "flags": [
+            "--default"
+          ],
+          "value": null,
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--project"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--json"
+          ],
+          "value": null,
+          "required": false,
+          "repeatable": false
+        }
+      ],
+      "json": {
+        "kind": "object",
+        "keys": [
+          "name",
+          "targets",
+          "default",
+          "label",
+          "updated_by",
+          "updated_at"
+        ],
+        "schema": "NetworkOut"
+      }
+    },
     "hub project register": {
       "positionals": [
         {
@@ -48219,6 +48343,286 @@
                   }
                 }
               }
+            }
+          }
+        }
+      },
+      "/v1/projects/{project}/networks": {
+        "get": {
+          "tags": [
+            "workers"
+          ],
+          "summary": "List Networks",
+          "description": "The networks of the project, by name.",
+          "operationId": "list_networks_v1_projects__project__networks_get",
+          "parameters": [
+            {
+              "name": "project",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,99}$",
+                "title": "Project"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/NetworksOut"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "403": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Forbidden"
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Not Found"
+            },
+            "409": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Conflict"
+            },
+            "422": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unprocessable Entity"
+            }
+          }
+        }
+      },
+      "/v1/projects/{project}/networks/{name}": {
+        "put": {
+          "tags": [
+            "workers"
+          ],
+          "summary": "Set Network",
+          "description": "Set a network of the project, new or not: its targets and whether every run of the project needs it.",
+          "operationId": "set_network_v1_projects__project__networks__name__put",
+          "parameters": [
+            {
+              "name": "project",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,99}$",
+                "title": "Project"
+              }
+            },
+            {
+              "name": "name",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9._-]{0,39}$",
+                "title": "Name"
+              }
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NetworkWrite"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/NetworkOut"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "403": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Forbidden"
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Not Found"
+            },
+            "409": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Conflict"
+            },
+            "422": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unprocessable Entity"
+            }
+          }
+        },
+        "delete": {
+          "tags": [
+            "workers"
+          ],
+          "summary": "Delete Network",
+          "description": "Delete a network of the project; a worker loses its label net=<name> at its next heartbeat.",
+          "operationId": "delete_network_v1_projects__project__networks__name__delete",
+          "parameters": [
+            {
+              "name": "project",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,99}$",
+                "title": "Project"
+              }
+            },
+            {
+              "name": "name",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9._-]{0,39}$",
+                "title": "Name"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/NetworkDeleted"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "403": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Forbidden"
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Not Found"
+            },
+            "409": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Conflict"
+            },
+            "422": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unprocessable Entity"
             }
           }
         }
@@ -146600,6 +147004,21 @@
               ],
               "description": "the owner asked the daemon to install Chromium, as `evo-agents worker browser install` does; once installed, its heartbeat lists the feature browser. Absent when no request is open; sent only to a daemon that says browser_install"
             },
+            "networks": {
+              "anyOf": [
+                {
+                  "items": {
+                    "$ref": "#/components/schemas/NetworkToProbe"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Networks",
+              "description": "the networks of the projects the worker takes runs for (its own, its pool's, its agent's): probe every target of each, and report each network in networks of the next heartbeats. Absent when there is none"
+            },
             "remote_probes": {
               "anyOf": [
                 {
@@ -146809,6 +147228,22 @@
                 }
               ],
               "description": "the free disk of its worktrees' drive and each runtime's login, as the daemon last looked; each heartbeat sets what the hub shows, and none clears it, as from an older daemon"
+            },
+            "networks": {
+              "anyOf": [
+                {
+                  "items": {
+                    "$ref": "#/components/schemas/NetworkProbeReport"
+                  },
+                  "type": "array",
+                  "maxItems": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Networks",
+              "description": "the daemon's latest probe of each network of networks in the answers; the worker has the label net=<name> while every target of the network was green in it and it is at most 5 minutes old. Each heartbeat sets what the hub keeps, and none clears it, as from an older daemon, which has no such label"
             },
             "machine": {
               "anyOf": [
@@ -160893,6 +161328,251 @@
             "truncated"
           ],
           "title": "Neighbourhood"
+        },
+        "NetworkDeleted": {
+          "properties": {
+            "project": {
+              "type": "string",
+              "title": "Project"
+            },
+            "deleted": {
+              "type": "string",
+              "title": "Deleted"
+            }
+          },
+          "type": "object",
+          "required": [
+            "project",
+            "deleted"
+          ],
+          "title": "NetworkDeleted"
+        },
+        "NetworkOut": {
+          "properties": {
+            "name": {
+              "type": "string",
+              "title": "Name"
+            },
+            "targets": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array",
+              "title": "Targets"
+            },
+            "default": {
+              "type": "boolean",
+              "title": "Default",
+              "description": "every run of the project needs the network"
+            },
+            "label": {
+              "type": "string",
+              "title": "Label",
+              "description": "the label a worker that reaches the network has: net=<name>"
+            },
+            "updated_by": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Updated By"
+            },
+            "updated_at": {
+              "type": "string",
+              "format": "date-time",
+              "title": "Updated At"
+            }
+          },
+          "type": "object",
+          "required": [
+            "name",
+            "targets",
+            "default",
+            "label",
+            "updated_at"
+          ],
+          "title": "NetworkOut"
+        },
+        "NetworkProbeReport": {
+          "properties": {
+            "project": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,99}$",
+              "title": "Project"
+            },
+            "name": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9._-]{0,39}$",
+              "title": "Name",
+              "description": "the network, as the project names it"
+            },
+            "status": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]{0,31}$",
+              "title": "Status",
+              "description": "green when every target was; green, the TCP connection was made; red, it was not (error says why). A status this hub does not know counts as red"
+            },
+            "error": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_]{0,31}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Error",
+              "description": "why it was red: dns, the name does not resolve; timeout, no answer in time; refused, the port refused the connection; no_route, no route to the host. Another value is kept as named"
+            },
+            "probed_at": {
+              "type": "string",
+              "format": "date-time",
+              "title": "Probed At",
+              "description": "when the probe ran; the hub counts a probe older than 5 minutes as none"
+            },
+            "targets": {
+              "items": {
+                "$ref": "#/components/schemas/NetworkTargetProbe"
+              },
+              "type": "array",
+              "maxItems": 20,
+              "title": "Targets"
+            }
+          },
+          "type": "object",
+          "required": [
+            "project",
+            "name",
+            "status",
+            "probed_at"
+          ],
+          "title": "NetworkProbeReport",
+          "description": "The daemon's latest probe of one network of networks in an answer: each of its targets, and when."
+        },
+        "NetworkTargetProbe": {
+          "properties": {
+            "target": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._:\\[\\]-]{1,253}:[0-9]{1,5}$",
+              "title": "Target",
+              "description": "host:port, as networks of the answer named it"
+            },
+            "status": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]{0,31}$",
+              "title": "Status",
+              "description": "green, the TCP connection was made; red, it was not (error says why). A status this hub does not know counts as red"
+            },
+            "error": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_]{0,31}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Error",
+              "description": "why it was red: dns, the name does not resolve; timeout, no answer in time; refused, the port refused the connection; no_route, no route to the host. Another value is kept as named"
+            }
+          },
+          "type": "object",
+          "required": [
+            "target",
+            "status"
+          ],
+          "title": "NetworkTargetProbe",
+          "description": "How the TCP connection to one target of a network went."
+        },
+        "NetworkToProbe": {
+          "properties": {
+            "project": {
+              "type": "string",
+              "title": "Project"
+            },
+            "name": {
+              "type": "string",
+              "title": "Name"
+            },
+            "targets": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array",
+              "title": "Targets",
+              "description": "host:port; connect with TCP alone, sending nothing, with a timeout of 5 s"
+            }
+          },
+          "type": "object",
+          "required": [
+            "project",
+            "name",
+            "targets"
+          ],
+          "title": "NetworkToProbe",
+          "description": "A network of a project the worker takes runs for, whose targets the daemon probes."
+        },
+        "NetworkWrite": {
+          "properties": {
+            "targets": {
+              "items": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9._:\\[\\]-]{1,253}:[0-9]{1,5}$",
+                "description": "host:port, such as git.northwind.test:443"
+              },
+              "type": "array",
+              "maxItems": 20,
+              "minItems": 1,
+              "title": "Targets",
+              "description": "the host:port a worker's daemon connects to with TCP to know it reaches the network; every one must answer for the worker to have the label net=<name>"
+            },
+            "default": {
+              "type": "boolean",
+              "title": "Default",
+              "description": "every run of the project needs the network",
+              "default": false
+            }
+          },
+          "type": "object",
+          "required": [
+            "targets"
+          ],
+          "title": "NetworkWrite",
+          "description": "PUT /v1/projects/{project}/networks/{name}: the network as it is to be, all of it."
+        },
+        "NetworksOut": {
+          "properties": {
+            "project": {
+              "type": "string",
+              "title": "Project"
+            },
+            "networks": {
+              "items": {
+                "$ref": "#/components/schemas/NetworkOut"
+              },
+              "type": "array",
+              "title": "Networks",
+              "description": "by name"
+            },
+            "can_change": {
+              "type": "boolean",
+              "title": "Can Change",
+              "description": "the caller holds the admin role of the project"
+            }
+          },
+          "type": "object",
+          "required": [
+            "project",
+            "networks",
+            "can_change"
+          ],
+          "title": "NetworksOut"
         },
         "NewKgDecision": {
           "properties": {
@@ -207057,7 +207737,7 @@
               },
               "type": "array",
               "title": "Auto Labels",
-              "description": "the labels the hub gives it from its heartbeat, which a run's selector may ask too: os=, arch=, runtime=<name> for each runtime it has, feature=browser when it has one",
+              "description": "the labels the hub gives it from its heartbeat, which a run's selector may ask too: os=, arch=, runtime=<name> for each runtime it has, feature=browser when it has one, net=<name> for each network of a project it takes runs for whose every target its daemon reached in a probe at most 5 minutes old",
               "default": []
             },
             "taints": {
