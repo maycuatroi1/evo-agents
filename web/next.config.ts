@@ -35,6 +35,9 @@ const nextConfig: NextConfig = {
   typedRoutes: true,
   pageExtensions: fixtures ? ["fixture.tsx", ...PAGE_EXTENSIONS] : PAGE_EXTENSIONS,
   agentRules: false, // `next dev` would otherwise write AGENTS.md and CLAUDE.md into web/
+  // The app renders no next/image, so the image optimizer at /_next/image only adds attack surface (it sits outside
+  // the proxy's matcher and answers without a session): with no loader to serve, the route does not optimize.
+  images: { unoptimized: true },
   // The web hands a request's body on to the /v1 rewrite after buffering it, and cuts it at 10 MB by default: a file
   // attached to a message goes up to the hub's limit (50 MiB), and a part of an uploaded archive to the hub's part
   // size (64 MiB, `blobs.PART_SIZE`), each a little over, so the hub's own 413 says why.
