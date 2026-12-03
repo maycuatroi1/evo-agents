@@ -140,6 +140,18 @@ sync. A table declares a `Column` node per column (`<source>:sql_column:<db>/<sc
 is the source's. A sql source runs where `kg sync` runs, like any source that is not git; check one with
 `evo-agents kg connector test --source shop-schema`.
 
+With `config.infer_joins: true` (default false) the connector also infers the join keys the database does not
+declare, and for that alone it reads values. A candidate pair is a column outside any declared foreign key and the
+one-column primary key of a table, of one type family (integer or text). The pair is proposed when 90% or more of the
+100 smallest distinct values of the column are in the key, a `JOIN ... LIMIT 1` of the two gives a row (retried with
+both sides cast to text), and that share is at least 3 times the share of the decoys: the values shifted by -5 to +5
+for integers, and the values of an unrelated column of the same type family. Each proposal is a `references` edge with status
+`proposed` and the props `containment` and `decoy`, and the column's line names it ("may reference ... (inferred:
+containment 1.0, decoy 0.0)"). A proposed edge is below `resolved`: `kg_impact` does not walk it and ranking gives it
+no weight. A writer who agrees takes a `link` decision of the same edge (`kg_decisions`), which makes it declared.
+Values stay in the memory of the machine that runs the connector: no item, edge or log holds one, and an error on a
+pair is counted without its message, which may quote a value.
+
 A build links each `Table` node to the code that defines it, with `defined_by` (status `resolved`, so `kg_impact` walks
 it), to the file and, when the definition is a class, to the class's Symbol. It reads the Python files of the project's
 code sources for SQLAlchemy Core `Table("name", metadata, ...)` (over any number of lines; a module-level

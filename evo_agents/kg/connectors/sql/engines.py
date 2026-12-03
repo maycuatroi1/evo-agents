@@ -16,6 +16,8 @@ from __future__ import annotations
 
 import sqlite3
 from collections import defaultdict
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import NamedTuple
@@ -401,3 +403,44 @@ def _read_mysql(dsn: Dsn, database: str | None, schemas) -> Catalog:
     finally:
         conn.close()
     return assemble("mysql", database or options["database"], *rows, schemas=schemas)
+
+
+# -- A connection for the inference of join keys ----------------------------------------------------------------------
+
+
+@contextmanager
+def connect(dsn: Dsn, root: Path | None = None) -> Iterator:
+    """A read-only DB-API connection to the database ``dsn`` names (``joins`` reads values through it). An error to
+    connect is a ConfigError without the DSN's password."""
+    if dsn.engine == "sqlite":
+        path = _sqlite_path(dsn.text, root)
+        try:
+            conn = sqlite3.connect(f"file:{quote(str(path))}?mode=ro", uri=True, timeout=TIMEOUT)
+        except sqlite3.Error as exc:
+            raise ConfigError(f"sqlite could not open {path}: {exc}") from None
+    else:
+        try:
+            conn = _connect_server(dsn)
+        except ConfigError:
+            raise
+        except Exception as exc:
+            raise ConfigError(dsn.redact(f"{dsn.engine} could not be read: {type(exc).__name__}: {exc}")) from None
+    try:
+        yield conn
+    finally:
+        conn.close()
+
+
+def _connect_server(dsn: Dsn):
+    if dsn.engine == "postgres":
+        import psycopg
+
+        conn = psycopg.connect(f"postgresql://{dsn.text.split('://', 1)[1]}", connect_timeout=TIMEOUT)
+        conn.read_only = True
+        return conn
+    import pymysql
+
+    conn = pymysql.connect(**mysql_options(dsn))
+    with conn.cursor() as cur:
+        cur.execute("SET SESSION TRANSACTION READ ONLY")
+    return conn

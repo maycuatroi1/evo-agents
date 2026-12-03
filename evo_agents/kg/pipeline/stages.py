@@ -63,6 +63,7 @@ NODE_PROPS = {
 }
 DECLARED_KIND = re.compile(r"^[A-Z][A-Za-z0-9]*$")  # the kind of a node an item declares, as an ontology names one
 DECLARED_REL = re.compile(r"^[a-z][a-z_]*$")  # the relation of an edge it declares
+DECLARED_EDGE_STATUSES = ("declared", "proposed")  # what an item may say of an edge: a guess only ever lowers it
 MAX_DECLARED_ID = 500  # characters of the id of a node an item declares, or of an edge's ends
 PROBLEM_KIND = "Problem"  # the node of a problem of a hub project, problem:P-3, as the hub's source declares it
 PROBLEM_CODE = re.compile(r"P-[1-9][0-9]{0,8}")  # evo_agents.hub.problems.REF, which this package does not import
@@ -523,17 +524,22 @@ def _declared_edge(record: dict, entry) -> list[dict]:
     ok = isinstance(entry, dict) and _declared_id(entry.get("src")) and _declared_id(entry.get("dst"))
     if not ok or not DECLARED_REL.match(str(entry.get("rel"))):
         return [{"t": "issue", "message": f"{record['id']}: a declared edge is not {{src, rel, dst}}", "unit": ""}]
+    status, props = entry.get("status", "declared"), entry.get("props", {})
+    if status not in DECLARED_EDGE_STATUSES or not isinstance(props, dict):
+        return [{"t": "issue", "message": f"{record['id']}: a declared edge's status or props is not one", "unit": ""}]
     unit, issue = _declared_unit(record, entry, "edge")
     if issue is not None:
         return [issue]
-    return [edge(entry["src"], entry["rel"], entry["dst"], [unit], status="declared")]
+    return [edge(entry["src"], entry["rel"], entry["dst"], [unit], props=props, status=status)]
 
 
 def declared(record: dict) -> list[dict]:
     """The nodes and edges an item declares in ``props.graph``: ``{"nodes": [{id, kind, name, props?, anchor?}],
-    "edges": [{src, rel, dst, anchor?}]}``. Each is ``declared`` and lives on the fragment its ``anchor`` names, else on
+    "edges": [{src, rel, dst, anchor?, status?, props?}]}``. Each is ``declared`` and lives on the fragment its ``anchor`` names, else on
     the whole item, so it carries that unit's label; an edge also needs both its ends, so one to a node no source gives
-    is dropped as dangling. A node's label is the meet over every derivation of it: a mention of its code in a public
+    is dropped as dangling. An edge the item only guesses says ``status: proposed`` (``evo_agents.kg.connectors.sql``
+    infers join keys so): below ``resolved``, kg_impact does not walk it, and a writer's ``link`` decision of it makes it
+    declared. A node's label is the meet over every derivation of it: a mention of its code in a public
     document shows it to a sink that clears public, with the name and props of whichever derivation came first. So a
     source declares of a node what any mention could show (a code), and keeps its content in its own fragments, which
     keep its label. An entry that is not one is an issue in coverage, never fatal."""
