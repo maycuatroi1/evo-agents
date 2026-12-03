@@ -7,12 +7,21 @@ it. Each fixture value is built from parts, so no file of the repository holds o
 looks a little like a secret (token counts, words with hyphens) is left alone."""
 
 import json
+from collections import Counter
 
 import pytest
 
+from evo_agents.hub import log
 from evo_agents.hub import redact as redaction
 from evo_agents.hub.log import MASK
 from evo_agents.hub.redact import redact, redact_data
+
+
+@pytest.fixture(autouse=True)
+def no_registered_secrets(monkeypatch):
+    """``redact`` scrubs the secrets registered in the process too: another test on the same xdist worker may leave one
+    (a gateway secret "short") that would mask the ordinary words these tests keep."""
+    monkeypatch.setattr(log, "_secrets", Counter())
 
 
 def _joined(*parts: str) -> str:
