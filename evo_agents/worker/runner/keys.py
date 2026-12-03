@@ -23,7 +23,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
-from evo_agents.infra.files import replace
+from evo_agents.infra.files import JsonFile, replace
 
 KEYS_DIR = Path(".evo") / "keys-of-runs"  # under the home: one directory for each run, never removed by the worker
 MANIFEST = "moved.json"  # in each run's directory: the keys moved there and where each was
@@ -92,10 +92,10 @@ class Snapshot:
     def taken(cls, run_dir: Path, ssh: Path) -> Snapshot:
         """The run's snapshot kept in ``run_dir``, or one taken of ``ssh`` now and kept there."""
         path = run_dir / SNAPSHOT
+        data = JsonFile(path).read_object()
         try:
-            data = json.loads(path.read_text(encoding="utf-8"))
             return cls(int(data["started_ns"]), {str(k): int(v) for k, v in dict(data["files"]).items()})
-        except (OSError, ValueError, KeyError, TypeError):
+        except (ValueError, KeyError, TypeError):
             pass
         snapshot = cls(time.time_ns() - CLOCK_SLACK_NS, _files(ssh))
         try:
@@ -166,10 +166,7 @@ def move_keys(snapshot: Snapshot, ssh: Path, root: Path, run_id: int) -> list[Mo
 
 def _note(target_dir: Path, run_id: int, moved: list[Moved]) -> None:
     path = target_dir / MANIFEST
-    try:
-        entries = json.loads(path.read_text(encoding="utf-8")).get("moved") or []
-    except (OSError, ValueError, AttributeError):
-        entries = []
+    entries = JsonFile(path).read_object().get("moved") or []
     entries += [{"from": str(item.source), "to": item.target.name} for item in moved]
     body = {"run_id": int(run_id), "moved": entries}
     path.write_text(json.dumps(body, indent=1), encoding="utf-8")
