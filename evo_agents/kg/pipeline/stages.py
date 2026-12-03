@@ -56,6 +56,9 @@ NODE_PROPS = {
     "thread": ("chat", "root"),
     "message": ("chat", "thread", "seq", "author_kind", "author", "sent_at", "run"),
     "doc": ("document", "version", "author"),
+    "sql_database": ("engine", "database"),
+    "sql_schema": ("engine", "database", "schema"),
+    "sql_table": ("engine", "database", "schema", "table", "table_type", "primary_key"),
 }
 DECLARED_KIND = re.compile(r"^[A-Z][A-Za-z0-9]*$")  # the kind of a node an item declares, as an ontology names one
 DECLARED_REL = re.compile(r"^[a-z][a-z_]*$")  # the relation of an edge it declares

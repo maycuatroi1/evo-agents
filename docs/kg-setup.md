@@ -102,6 +102,44 @@ evo-agents kg query kg_impact --arg 'paths=["app:src/search.py"]'
 evo-agents kg eval questions.jsonl   # Recall@k, MRR and tokens of kg_search, kg_context and grep (docs/kg-eval.md)
 ```
 
+## A SQL database's schema
+
+The builtin connector `sql` reads the schema of a Postgres, MySQL 8 or SQLite database: its schemas, tables and
+views, their columns with type and nullable, primary keys and declared foreign keys. It never reads a row, nor what
+changes without a schema change (row counts, sizes, update times), so a run that finds the same schema changes
+nothing.
+
+```yaml
+sources:
+  - id: shop-schema
+    connector: sql
+    label: {level: internal}
+    credentials: [{key: shop.db.dsn, env: SQL_DSN}]   # postgresql://reader:...@db.lumenops.example/shop
+    config:
+      schemas: [public, billing]   # optional: only these schemas
+      database: shop               # optional: the name in the graph (default: the engine's, a SQLite file's stem)
+  - id: fixture-schema
+    connector: sql
+    label: {level: internal}
+    config: {dsn: 'sqlite:///db/fixture.db'}   # a path relative to the harness, or sqlite:////absolute/path
+```
+
+The DSN comes from `config.dsn`, or from the environment variable `config.dsn_env` names (default `SQL_DSN`), which
+the source's `credentials` fill from `evo cred get`. A DSN holding a password belongs in a credential: in
+`config.dsn` the run logs a warning, and no error, item or log ever shows the DSN or its password. The connector
+opens every connection read-only; give it a login that may read the catalog and nothing more.
+
+Postgres and MySQL need their drivers, psycopg and PyMySQL, which the `sql` extra installs:
+`pip install 'evo-ak[sql]'`. Without it a Postgres or MySQL source fails naming the extra; SQLite needs nothing.
+
+Each run gives one item per database (`sql_database`, a `Database` node), schema (`sql_schema`, a
+`DatabaseSchema` node; MySQL has one, the DSN's database, SQLite `main`) and table or view (`sql_table`, a `Table`
+node, `props.table_type` saying which), with complete listings, so a dropped table leaves the graph at the next
+sync. A table declares a `Column` node per column (`<source>:sql_column:<db>/<schema>/<table>/<column>`) with
+`has_column` from the table, and `references` from a column to the column its declared foreign key names. The label
+is the source's. A sql source runs where `kg sync` runs, like any source that is not git; check one with
+`evo-agents kg connector test --source shop-schema`.
+
 ## Validation in CI
 
 A harness's CI runs `harness validate` with the evo-agents of the tag `nightly`, the tip of main, which a workflow
