@@ -302,6 +302,30 @@ async def _refuse_without_origin(
         )
 
 
+async def _refuse_without_git_secret(
+    conn: AsyncConnection, access: ProjectAccess, user: Principal, repos: list[str], what: str
+) -> None:
+    """409 when the project's runs read one of ``repos`` with a git secret the hub holds and none a run of ``user``
+    would be leased (``credentials.service.coverage``): the run would queue, then fail its preflight on the worker
+    with "no git secret ... covers"."""
+    from evo_agents.hub.server.credentials.service import coverage  # its share rules read the runs' routes
+
+    origins = await repo_origins(conn, access.project_id, user.user_id, repos)
+    found = await coverage.uncovered(
+        conn, access.project_id, user.user_id, {name: place.origin for name, place in origins.items()}
+    )
+    if found:
+        listed = ", ".join(f"{name} ({origin})" for name, origin in found.items())
+        raise HTTPException(
+            409,
+            f"{what} needs {listed}, which the runs of project {access.name} read with a git secret, and {user.login} "
+            "holds none bound to the project that covers it, nor one shared with them: add your own with `evo-agents "
+            "hub secret set NAME --kind git --url-prefix URL --project "
+            f"{access.name}`, or ask the secret's owner to share it with the project's runs (`evo-agents hub secret "
+            f"share NAME --all --project {access.name}`); nothing was dispatched",
+        )
+
+
 class ActivePlanRun(IntegrityError):
     """The plan run ``insert_run`` did not insert: its plan has a plan run active or parked already (``run_id``), which
     ``runs_active_plan_key`` would refuse. An IntegrityError whose ``orig`` is a ``UniqueViolation``, as the refusal of
@@ -441,6 +465,7 @@ async def queue_run(
     _fits(pinned, access, "step", [name], runtime, browser=browser)
     await refuse_default_branch(conn, access.project_id, name, _short(repo.get("branch")), f"step {key}")
     await _refuse_without_origin(conn, access, user, [name], f"step {key} of plan {held.plan_id}")
+    await _refuse_without_git_secret(conn, access, user, [name], f"step {key} of plan {held.plan_id}")
     values = {
         "project_id": access.project_id,
         "plan_id": held.plan_id,
@@ -676,6 +701,7 @@ async def queue_plan_run(conn: AsyncConnection, user: Principal, project: str, b
     repos = plan_run_repos(held)
     names = [entry["repo"] for entry in repos]
     await _refuse_without_origin(conn, access, user, names, f"plan {held.plan_id}")
+    await _refuse_without_git_secret(conn, access, user, names, f"plan {held.plan_id}")
     asked = Asked("plan", body.runtime, body.model, None, _picks(picked))
     chosen = await choose(conn, user, access, body.profile, asked)
     identities, pinned = await identity_pin(conn, user, access, chosen, body.identities)

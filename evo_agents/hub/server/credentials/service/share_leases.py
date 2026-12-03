@@ -40,6 +40,15 @@ The principal's own secrets come first: ``accounts.service.choice`` takes a shar
 own for the variable is ready, and ``credentials`` a shared git secret for an origin only when none of the
 principal's own covers it.
 
+The project's read secret is a git secret its owner shares with everyone (``all``) on the project: any member's run
+there, a bot's or that of a member with no git secret of their own, clones and fetches with it, and ``credentials``
+takes it for an origin last, after the dispatcher's own and one shared with them, so a push goes through those. The hub
+cannot tell a token that reads from one that writes: its owner gives one that only reads (``docs/credentials.md``).
+
+A run that goes on from another (a resume, a follow-up in the same session: ``resume_chain``) is leased again the
+secrets an earlier run of its chain was leased for the same principal (``carried_secrets``), wherever it lands and
+whatever narrowed the bindings or the profile since, while the secret is live and the share it came under is.
+
 A KG run on a node of the shared KG pool (``kg_shared_pool.holding``: a review with no repo of a project with no repo
 that the pool's owner created) whose charter gives no model login, as a project fed by uploads alone has none, is
 leased the pool owner's own env secrets for MODEL_ENV_VARS bound to that pool, whatever project each binding names
@@ -214,10 +223,10 @@ async def _grantees(conn: AsyncConnection, run):
     return or_(clause, await grantee_clause(conn, run.owner_id))
 
 
-def for_run(run_id: int):
-    """A share that lends to run ``run_id``: one for every run (run_id null), or one for that run or a run it resumes,
-    the chain ``runs.resume_of_run_id`` follows back (0247)."""
-    r, cs = tables.runs, tables.credential_shares
+def resume_chain(run_id: int):
+    """The ids of run ``run_id`` and of the runs it goes on from, the chain ``runs.resume_of_run_id`` follows back
+    (0247): the run it resumes, or the finished run a follow-up in the same session goes on from."""
+    r = tables.runs
     chain = select(r.c.id, r.c.resume_of_run_id).where(r.c.id == run_id).cte("resumed_from", recursive=True)
     earlier = r.alias("earlier")
     chain = chain.union_all(
@@ -225,7 +234,49 @@ def for_run(run_id: int):
             earlier, chain, earlier.c.id == chain.c.resume_of_run_id
         )
     )
-    return or_(cs.c.run_id.is_(None), cs.c.run_id.in_(select(chain.c.id)))
+    return select(chain.c.id)
+
+
+def for_run(run_id: int):
+    """A share that lends to run ``run_id``: one for every run (run_id null), or one for that run or a run it resumes
+    (``resume_chain``)."""
+    cs = tables.credential_shares
+    return or_(cs.c.run_id.is_(None), cs.c.run_id.in_(resume_chain(run_id)))
+
+
+def carried_secrets(run, worker_id: int, *, lock: bool, refreshable: bool = False):
+    """The secrets a run that ``run`` goes on from (``resume_chain``) was leased for the same principal, which ``run``
+    is leased again without its owner being asked (decision #2304: a secret leased to a run was missing from the run
+    that resumed it on another worker): live and not deleted, still the dispatcher's own, or lent under a share that is
+    still live, whose id the row carries. Whatever binding, profile version or worker the earlier run had; K7 of the
+    principal still narrows them (``survey.survey_run``). A secret leased more than once comes back once a lease, which
+    the caller drops. With ``lock`` the rows of the secrets are shared-locked."""
+    s, cl, cs = tables.secrets, tables.credential_leases, tables.credential_shares
+    statement = (
+        select(
+            *_secret_columns(),
+            _on_worker(run.project_id, worker_id).label("on_worker"),
+            cl.c.share_id,
+            literal(False).label("for_run"),
+        )
+        .join_from(cl, s, s.c.id == cl.c.secret_id)
+        .outerjoin(cs, cs.c.id == cl.c.share_id)
+        .where(
+            cl.c.run_id.in_(resume_chain(run.id)),
+            cl.c.run_id != run.id,
+            cl.c.provider == "secret",
+            cl.c.principal_id == run.principal,
+            s.c.kind.in_(LEASED_KINDS),
+            s.c.deleted_at.is_(None),
+            _live(refreshable),
+            or_(
+                and_(cl.c.share_id.is_(None), s.c.owner_id == run.owner_id),
+                and_(cl.c.share_id.is_not(None), live_share()),
+            ),
+        )
+        .order_by(s.c.name, s.c.id, cl.c.share_id)
+    )
+    return statement.with_for_update(read=True, of=s) if lock else statement
 
 
 def live_share():
@@ -254,6 +305,7 @@ async def shared_secrets(
             _on_worker(run.project_id, worker_id).label("on_worker"),
             cs.c.id.label("share_id"),
             cs.c.run_id.is_not(None).label("for_run"),
+            (cs.c.grantee_kind == ALL).label("for_project"),
             cs.c.usage_ceiling_pct,
             cs.c.max_running,
             cs.c.budget_usd,
