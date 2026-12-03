@@ -645,6 +645,7 @@ def stale_eval(world, tmp_path, monkeypatch, files_of) -> dict:
     tests.kg.projects built in memory (it holds the live files of its repo app), with a stored set whose holdout
     questions answer in ``files_of(live)``, a list of lists of "repo:path"; the body of the measure's ``eval``."""
     from evo_agents.kg.evaluate import HOLDOUT, split_of
+
     from tests.kg import built
     from tests.kg.projects import make_project
 

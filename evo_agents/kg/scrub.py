@@ -20,7 +20,7 @@ from pathlib import Path
 
 from evo_agents.kg.corpus import Corpus
 from evo_agents.kg.redact import redact_file
-from evo_agents.secret_patterns import PROVIDER_KEYS
+from evo_agents.secret_patterns import PROVIDER_KEYS, SENTENCE_PASSWORD, TELEGRAM_BOT_TOKEN
 
 BLOB_REF = re.compile(r"sha256:([0-9a-f]{64})")
 MIN_STRING = 8  # a string shorter than this holds no secret the patterns take
@@ -34,6 +34,8 @@ URI_WITH_PASSWORD = re.compile(r"://[^:/@\s]*:[^@\s/]+@")
 KEY_PREFIXES = ("sk-", "AKIA", "ASIA", "ABIA", "ACCA", "A3T", "xox", "AIza", "_pat_")
 KEY_PREFIXES += tuple(f"gh{kind}_" for kind in "opsur") + tuple(f"ev{kind}_" for kind in "hsw")
 
+SENTENCE_WORDS = ("kh", "pass", "pwd")  # on the lower-cased text: what a password written in a sentence names
+
 # Reading text
 
 
@@ -43,6 +45,10 @@ def might_hold_secret(text: str) -> bool:
     if "private key" in low or NAME_END.search(low):
         return True
     if "://" in text and URI_WITH_PASSWORD.search(text):
+        return True
+    if any(word in low for word in SENTENCE_WORDS) and SENTENCE_PASSWORD.search(text):
+        return True  # a password written in a sentence
+    if ":" in text and TELEGRAM_BOT_TOKEN.search(text):
         return True
     if not any(prefix in text for prefix in KEY_PREFIXES):
         return False
