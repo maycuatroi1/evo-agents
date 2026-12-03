@@ -85,7 +85,13 @@ jobs:
         with:
           enable-cache: true
           cache-dependency-glob: pyproject.toml
-      - run: uv pip install --system -e '.[test,graphify,hub-server,worker,ingest]'
+      # The versions of uv.lock, each against its hash (--frozen: uv.lock as it is, no resolve), then this checkout
+      # without its dependencies: a release on PyPI reaches ci only once uv.lock names it, as it reaches the hub's image.
+      - shell: bash
+        run: |
+          uv export --frozen --no-emit-project --no-dev --extra test --extra graphify --extra hub-server --extra worker --extra ingest -o "$RUNNER_TEMP/locked.txt"
+          uv pip install --system --no-deps --require-hashes -r "$RUNNER_TEMP/locked.txt"
+          uv pip install --system --no-deps -e .
       # The core plugins the hub's image installs, after evo-ak (deploy/hub/core-plugins.txt): telegram, chats, crm, pm and
       # marketing of evo-agents-core-plugins, whose routes the golden copy of the API holds and with which tests build a hub's graph.
       - run: uv pip install --system --no-deps --require-hashes -r deploy/hub/core-plugins.txt
@@ -118,7 +124,11 @@ jobs:
         with:
           enable-cache: true
           cache-dependency-glob: pyproject.toml
-      - run: uv pip install --system -e '.[test,graphify,hub-server,worker,ingest]'
+      - shell: bash
+        run: |
+          uv export --frozen --no-emit-project --no-dev --extra test --extra graphify --extra hub-server --extra worker --extra ingest -o "$RUNNER_TEMP/locked.txt"
+          uv pip install --system --no-deps --require-hashes -r "$RUNNER_TEMP/locked.txt"
+          uv pip install --system --no-deps -e .
       - name: The wall_clock tests, reported
         run: |
           if pytest -q -m wall_clock --durations=0 -p no:cacheprovider; then
@@ -143,7 +153,11 @@ jobs:
         with:
           enable-cache: true
           cache-dependency-glob: pyproject.toml
-      - run: uv pip install --system -e '.[graphify,hub-server,worker,ingest]'
+      - shell: bash
+        run: |
+          uv export --frozen --no-emit-project --no-dev --extra graphify --extra hub-server --extra worker --extra ingest -o "$RUNNER_TEMP/locked.txt"
+          uv pip install --system --no-deps --require-hashes -r "$RUNNER_TEMP/locked.txt"
+          uv pip install --system --no-deps -e .
       - run: python -m compileall -q evo_agents
       - run: python scripts/import_every_module.py
 
@@ -201,7 +215,11 @@ jobs:
         with:
           enable-cache: true
           cache-dependency-glob: pyproject.toml
-      - run: uv pip install --system -e '.[test]'
+      - shell: bash
+        run: |
+          uv export --frozen --no-emit-project --no-dev --extra test -o "$RUNNER_TEMP/locked.txt"
+          uv pip install --system --no-deps --require-hashes -r "$RUNNER_TEMP/locked.txt"
+          uv pip install --system --no-deps -e .
       - name: A core plugin from an index with a credential, built into the hub's image
         env:
           EVO_TEST_HUB_IMAGE: "1"
@@ -287,7 +305,11 @@ jobs:
         with:
           enable-cache: true
           cache-dependency-glob: pyproject.toml
-      - run: uv pip install --system -e '.[test,graphify,hub-server,worker,ingest]'
+      - shell: bash
+        run: |
+          uv export --frozen --no-emit-project --no-dev --extra test --extra graphify --extra hub-server --extra worker --extra ingest -o "$RUNNER_TEMP/locked.txt"
+          uv pip install --system --no-deps --require-hashes -r "$RUNNER_TEMP/locked.txt"
+          uv pip install --system --no-deps -e .
       - run: uv pip install --system --no-deps --require-hashes -r deploy/hub/core-plugins.txt
       - run: ruff check .
       - run: ruff format --check .
@@ -311,7 +333,11 @@ jobs:
         with:
           enable-cache: true
           cache-dependency-glob: pyproject.toml
-      - run: uv pip install --system -e ".[test,graphify]"
+      - shell: bash
+        run: |
+          uv export --frozen --no-emit-project --no-dev --extra test --extra graphify -o "$RUNNER_TEMP/locked.txt"
+          uv pip install --system --no-deps --require-hashes -r "$RUNNER_TEMP/locked.txt"
+          uv pip install --system --no-deps -e .
       - run: python -m pytest -q -n 4 --durations=20
 
   # The web under web/ without a browser: the First Load JS budgets on a production build first, since they fail the
@@ -336,7 +362,11 @@ jobs:
         with:
           enable-cache: true
           cache-dependency-glob: pyproject.toml
-      - run: uv pip install --system -e '.[test,hub-server]'
+      - shell: bash
+        run: |
+          uv export --frozen --no-emit-project --no-dev --extra test --extra hub-server -o "$RUNNER_TEMP/locked.txt"
+          uv pip install --system --no-deps --require-hashes -r "$RUNNER_TEMP/locked.txt"
+          uv pip install --system --no-deps -e .
         working-directory: .
       # The core plugins the hub's image installs, after evo-ak (deploy/hub/core-plugins.txt), so `pnpm gen:api` sees
       # the routes of Telegram that web/src/lib/api/schema.d.ts holds.
@@ -416,7 +446,11 @@ jobs:
         with:
           enable-cache: true
           cache-dependency-glob: pyproject.toml
-      - run: uv pip install --system -e '.[test,hub-server,worker]'
+      - shell: bash
+        run: |
+          uv export --frozen --no-emit-project --no-dev --extra test --extra hub-server --extra worker -o "$RUNNER_TEMP/locked.txt"
+          uv pip install --system --no-deps --require-hashes -r "$RUNNER_TEMP/locked.txt"
+          uv pip install --system --no-deps -e .
         working-directory: .
       # The core plugins the hub's image installs, after evo-ak (deploy/hub/core-plugins.txt): the stack's hub serves
       # Telegram's routes, which e2e/telegram.spec.ts drives.
