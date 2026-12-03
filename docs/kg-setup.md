@@ -140,6 +140,14 @@ sync. A table declares a `Column` node per column (`<source>:sql_column:<db>/<sc
 is the source's. A sql source runs where `kg sync` runs, like any source that is not git; check one with
 `evo-agents kg connector test --source shop-schema`.
 
+A build links each `Table` node to the code that defines it, with `defined_by` (status `resolved`, so `kg_impact` walks
+it), to the file and, when the definition is a class, to the class's Symbol. It reads the Python files of the project's
+code sources for SQLAlchemy Core `Table("name", metadata, ...)` (over any number of lines; a module-level
+`users = Table(...)` is no Symbol, so its edge goes to the file), `__tablename__`, Django `Meta.db_table` and a Django
+model's default name, `<app_label>_<model in lower case>` (the app label is `Meta.app_label`, else the directory of
+`models.py`). A name that several files define gets no edge: it counts as an ambiguous mention of the table and the
+review queue lists it as `ambiguous_match`, the files in its samples. A file with none of those marks is not parsed.
+
 ## Validation in CI
 
 A harness's CI runs `harness validate` with the evo-agents of the tag `nightly`, the tip of main, which a workflow

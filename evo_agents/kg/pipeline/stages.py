@@ -32,6 +32,7 @@ from pathlib import PurePosixPath
 import yaml
 
 from evo_agents.kg.extract import python as py_extract
+from evo_agents.kg.extract import tabledefs
 from evo_agents.kg.ids import normalize_time
 from evo_agents.kg.memo import Stage
 from evo_agents.kg.pipeline.code import CODE_EXTRACTORS
@@ -39,7 +40,7 @@ from evo_agents.kg.pipeline.facts import edge, frag_unit, item_unit, node, ref
 from evo_agents.schema.ontology import node_kind_for_item
 
 MAP_VERSION = "8"
-STRUCTURE_VERSION = "14"
+STRUCTURE_VERSION = "15"
 MAP = Stage("map", MAP_VERSION)  # an item's own node, its units and the directories of its path
 STRUCTURE = Stage("structure", STRUCTURE_VERSION)  # what an item declares and what its kind holds
 
@@ -581,5 +582,44 @@ def _structure_of_kind(
         name = PurePosixPath((record.get("props") or {}).get("path") or "").name
         return _tsconfig(record, text) if name in TSCONFIG_NAMES else []
     if kind == "code" and text is not None:
-        return CODE_EXTRACTORS.facts(record, source_id, text, code_backend) + _comments(record, text, identifiers)
+        facts = CODE_EXTRACTORS.facts(record, source_id, text, code_backend)
+        return facts + _table_definitions(record, source_id, text) + _comments(record, text, identifiers)
+    if kind == "sql_table":
+        return _table_reference(record, unit)
     return []
+
+
+def _table_definitions(record: dict, source_id: str, text: str) -> list[dict]:
+    """An ``ident`` per table a Python file defines (``extract.tabledefs``), which a Table node of a database finds its
+    code by (``_table_reference``). Nothing, and no parse, for a file with no mark of a table."""
+    path = (record.get("props") or {}).get("path") or ""
+    if not path.endswith(".py") or not tabledefs.might_define(text):
+        return []
+    facts = []
+    for d in tabledefs.definitions(text, path):
+        symbol = f"symbol:{source_id}:{path}::{d['qualname']}" if d["qualname"] else None
+        facts.append(
+            {
+                "t": "ident",
+                "type": "tabledef",
+                "key": d["name"].lower(),
+                "file": record["id"],
+                "node": symbol,
+                "path": path,
+                "repo": (record.get("props") or {}).get("repo"),
+                "form": d["form"],
+                "line": d["line"],
+                "schema": d.get("schema"),
+            }
+        )
+    return facts
+
+
+def _table_reference(record: dict, unit: str) -> list[dict]:
+    """The Table node of a database looks for the code that defines it: the link stage resolves this reference
+    against the tables the index learned from code."""
+    props = record.get("props") or {}
+    if not props.get("table"):
+        return []
+    target = {"type": "tabledef", "value": props["table"], "schema": props.get("schema")}
+    return [ref(record["id"], "defined_by", target, [unit], status="resolved")]
