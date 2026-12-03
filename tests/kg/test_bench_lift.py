@@ -19,6 +19,7 @@ def test_the_question_masks_paths_and_an_arm_is_scored_on_the_files_it_answered(
     assert lift.generated("uv.lock") and lift.generated("tests/hub/golden/cli-contract.json")
     assert not lift.generated("evo_agents/kg/bench/lift.py")
     lines = [
+        json.dumps({"type": "system", "subtype": "init", "mcp_servers": [{"name": "kg", "status": "connected"}]}),
         json.dumps({"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Grep"}]}}),
         json.dumps({"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "mcp__kg__kg_search"}]}}),
         "not json",
@@ -34,6 +35,7 @@ def test_the_question_masks_paths_and_an_arm_is_scored_on_the_files_it_answered(
         ),
     ]
     session = lift.read_stream(lines)
+    assert session.mcp == {"kg": "connected"}
     assert session.cost == 0.12 and session.turns == 3 and session.usage["cache_read"] == 100
     assert lift.tool_counts(session.tools) | {"by_name": None} == {"total": 2, "grep_read": 1, "kg": 1, "by_name": None}
     predicted = lift.answered(session.text, "/w")

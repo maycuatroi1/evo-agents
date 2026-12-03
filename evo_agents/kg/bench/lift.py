@@ -192,6 +192,7 @@ class Session:
     turns: int = 0
     stop: str | None = None  # the result's subtype: success, error_max_turns, error_max_budget_usd...
     error: str | None = None
+    mcp: dict[str, str] = field(default_factory=dict)  # each MCP server's status as the session started
 
 
 def read_stream(lines: Iterable[str]) -> Session:
@@ -204,7 +205,11 @@ def read_stream(lines: Iterable[str]) -> Session:
             continue
         if not isinstance(event, dict):
             continue
-        if event.get("type") == "assistant":
+        if event.get("type") == "system" and event.get("subtype") == "init":
+            for server in event.get("mcp_servers") or []:
+                if isinstance(server, dict) and server.get("name"):
+                    session.mcp[str(server["name"])] = str(server.get("status") or "")
+        elif event.get("type") == "assistant":
             for block in (event.get("message") or {}).get("content") or []:
                 if not isinstance(block, dict):
                     continue
@@ -408,6 +413,7 @@ def run_arm(
         "turns": session.turns,
         "seconds": seconds,
         "stop": session.stop,
+        "mcp": session.mcp,
         "tokens": tokens,
         "ms": seconds * 1000,
         "error": error or session.error,
