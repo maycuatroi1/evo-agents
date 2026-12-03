@@ -75,6 +75,7 @@ revision 0: every repo `off`.
 | --- | --- | --- |
 | `repos.<repo>.mode` | `off` | `auto`: the hub merges the repo's merge requests in scope; `off`: a person does. `auto` is refused for a repo on github.com |
 | `repos.<repo>.target_branch` | null | the branch the queue merges into; null: the repo's default branch on the hub |
+| `repos.<repo>.release_branch` | null | the branch the repo releases from; a use case is delivered once its merge is in it (`docs/loop.md`); null: the target branch |
 | `repos.<repo>.prod_release` | `immediate` | when the hub runs the PROD deploy: `immediate`, `after_uat`, or `manual` |
 | `repos.<repo>.after_uat_hours` | 4 | hours of a green UAT check before the PROD deploy, with `after_uat` |
 | `repos.<repo>.jobs.uat_check`, `.prod_deploy`, `.prod_check`, `.rollback` | null | the CI job of each; null: the repo has none |

@@ -14245,7 +14245,8 @@
           "resumed_at",
           "cursor",
           "ticked_at",
-          "items"
+          "items",
+          "delivering"
         ],
         "schema": "ProjectLoop"
       }
@@ -14282,7 +14283,8 @@
           "resumed_at",
           "cursor",
           "ticked_at",
-          "items"
+          "items",
+          "delivering"
         ],
         "schema": "ProjectLoop"
       }
@@ -125308,6 +125310,21 @@
               },
               "type": "array",
               "title": "Evidence"
+            },
+            "waiting_on": {
+              "items": {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              "type": "array",
+              "title": "Waiting On",
+              "description": "what a use case delivering waits on before it counts as delivered: {on: release_branch, repo, branch, pr}, {on: failed, criteria} or {on: acceptance, criteria, person?}; empty otherwise"
+            },
+            "no_acceptance": {
+              "type": "boolean",
+              "title": "No Acceptance",
+              "description": "delivered with no acceptance criteria to check",
+              "default": false
             }
           },
           "type": "object",
@@ -139580,6 +139597,49 @@
             "can_change"
           ],
           "title": "DefaultSystem"
+        },
+        "DeliveringUseCase": {
+          "properties": {
+            "document": {
+              "type": "string",
+              "title": "Document",
+              "description": "the slug of its SRS document"
+            },
+            "code": {
+              "type": "string",
+              "title": "Code"
+            },
+            "item": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Item",
+              "description": "the work item that holds it"
+            },
+            "waiting_on": {
+              "items": {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              "type": "array",
+              "title": "Waiting On",
+              "description": "{on: release_branch, repo, branch, pr}, {on: failed, criteria} or {on: acceptance, criteria, person?}; empty while its deliver is not done"
+            }
+          },
+          "type": "object",
+          "required": [
+            "document",
+            "code",
+            "item",
+            "waiting_on"
+          ],
+          "title": "DeliveringUseCase",
+          "description": "A use case the Loop holds in ``delivering``, with what it waits on once its deliver is done."
         },
         "DiffLink": {
           "properties": {
@@ -176627,6 +176687,14 @@
               "type": "object",
               "title": "Items",
               "description": "its work items by state"
+            },
+            "delivering": {
+              "items": {
+                "$ref": "#/components/schemas/DeliveringUseCase"
+              },
+              "type": "array",
+              "title": "Delivering",
+              "description": "the use cases it holds in delivering, and what each waits on"
             }
           },
           "type": "object",

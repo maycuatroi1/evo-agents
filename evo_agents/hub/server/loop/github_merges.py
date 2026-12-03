@@ -98,6 +98,7 @@ class Change:
     created_at: datetime | None
     merged_at: datetime | None
     sha: str | None  # its merge commit
+    base: str | None = None  # the branch it merges into
 
 
 @dataclass(frozen=True)
@@ -106,6 +107,7 @@ class Merged:
     merged_at: datetime
     sha: str | None
     steps: tuple[int, ...] = ()  # the step pull requests merged, in number order; empty for the run branch's own
+    base: str | None = None  # the branch the newest one merged into
 
 
 def _when(text) -> datetime | None:
@@ -204,7 +206,7 @@ def settled(changes: Sequence[Change], branch: str, since: datetime) -> Merged |
     own = _newest((change for change in changes if change.branch == branch), since)
     if own:
         at, change = own[0]
-        return Merged(change.number, at, change.sha)
+        return Merged(change.number, at, change.sha, base=change.base)
     steps = [
         change
         for change in changes
@@ -215,7 +217,7 @@ def settled(changes: Sequence[Change], branch: str, since: datetime) -> Merged |
     if not merged or any(change.state == OPEN for change in steps):
         return None
     at, change = merged[0]
-    return Merged(change.number, at, change.sha, tuple(sorted(found.number for _, found in merged)))
+    return Merged(change.number, at, change.sha, tuple(sorted(found.number for _, found in merged)), change.base)
 
 
 def github_change(pull: dict, target: Target) -> Change | None:
@@ -231,8 +233,10 @@ def github_change(pull: dict, target: Target) -> Change | None:
         return None  # a fork's, or one GitHub no longer has
     merged_at = _when(pull.get("merged_at"))
     state = MERGED if merged_at is not None else OPEN if pull.get("state") == "open" else CLOSED
-    sha = pull.get("merge_commit_sha")
-    return Change(number, ref, state, _when(pull.get("created_at")), merged_at, sha if isinstance(sha, str) else None)
+    sha, base = pull.get("merge_commit_sha"), pull.get("base")
+    base = base.get("ref") if isinstance(base, dict) and isinstance(base.get("ref"), str) else None
+    created = _when(pull.get("created_at"))
+    return Change(number, ref, state, created, merged_at, sha if isinstance(sha, str) else None, base)
 
 
 def gitlab_change(mr: MergeRequest) -> Change | None:
@@ -240,7 +244,8 @@ def gitlab_change(mr: MergeRequest) -> Change | None:
     if mr.source_project_id not in (None, mr.project_id):
         return None  # a fork's
     state = MERGED if mr.state == "merged" else CLOSED if mr.state == "closed" else OPEN  # opened, locked
-    return Change(mr.iid, mr.source_branch, state, _when(mr.created_at), _when(mr.merged_at), mr.merge_commit_sha)
+    created, merged = _when(mr.created_at), _when(mr.merged_at)
+    return Change(mr.iid, mr.source_branch, state, created, merged, mr.merge_commit_sha, mr.target_branch)
 
 
 def _github_changes(listed: list[dict], target: Target) -> list[Change]:

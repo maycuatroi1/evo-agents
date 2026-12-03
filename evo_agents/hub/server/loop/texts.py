@@ -464,7 +464,9 @@ async def srs_request(conn: AsyncConnection, project_id: int, project: str, item
         "and what each use case needs to work as its text says; name every use case's code in the plan, in the steps "
         "that build it, so that the plan shows which step answers which use case.",
         f"The Loop of the project asks for it as work item #{item.id} ({item.key}). The plan is delivered as a whole: "
-        "when it is done and merged, every use case below counts as delivered.",
+        "a use case below counts as delivered once the plan is done, its change reached the release branch of every "
+        "repo it changed, and each acceptance criterion of the use case has a passed result with evidence or is "
+        "waived (a member's verdict too when the project's policy asks a person to sign off).",
         *merge_queue_lines(await _merged_by_queue(conn, project_id)),
         "",
         *_goal_lines(goal),

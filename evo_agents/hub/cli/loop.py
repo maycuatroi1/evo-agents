@@ -43,6 +43,7 @@ LOOP_KEYS = (
     "cursor",
     "ticked_at",
     "items",
+    "delivering",
 )
 
 
@@ -115,7 +116,23 @@ def status_lines(found: dict) -> list[str]:
     lines.append(f"Cursor at event {found['cursor']}; last tick {ticked}.")
     counts = ", ".join(f"{state} {count}" for state, count in sorted(found["items"].items()))
     lines.append(f"Work items: {counts or 'none'}.")
+    held = found.get("delivering") or []
+    if held:
+        lines.append(f"Use cases delivering ({len(held)}):")
+        for case in held:
+            waits = "; ".join(wait_text(wait) for wait in case["waiting_on"]) or "its deliver"
+            lines.append(f"  {case['document']} {case['code']}: waits on {waits}")
     return lines
+
+
+def wait_text(wait: dict) -> str:
+    """What a use case delivering waits on, as one phrase: a repo's release branch or criteria by id."""
+    if wait.get("on") == "release_branch":
+        pr = f" (PR {wait['pr']})" if wait.get("pr") else ""
+        return f"release_branch {wait.get('branch') or '?'} of {wait.get('repo')}{pr}"
+    named = ", ".join(wait.get("criteria") or [])
+    person = f", a member's verdict on {', '.join(wait['person'])}" if wait.get("person") else ""
+    return f"{wait.get('on')} {named}{person}".rstrip()
 
 
 def fixes(pairs: list[str] | None, what: str) -> dict[str, str]:
@@ -142,6 +159,10 @@ def baseline_lines(found: dict) -> list[str]:
         lines.append(f"{state} ({len(held)}):")
         for item in held:
             lines.append(f"  {item['code']}  {item['title']}  [{item['source']}] {item['reason']}".rstrip())
+            if item.get("waiting_on"):
+                lines.append(f"      waits on {'; '.join(wait_text(wait) for wait in item['waiting_on'])}")
+            if item.get("no_acceptance"):
+                lines.append("      delivered with no acceptance criteria")
             for line in item["evidence"][:SHOWN_EVIDENCE]:
                 lines.append(f"      {line['kind']}: {line['title'] or line['ref']}")
     if found.get("cancelled"):

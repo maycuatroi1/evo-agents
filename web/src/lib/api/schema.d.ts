@@ -17853,6 +17853,19 @@ export interface components {
             reason: string;
             /** Evidence */
             evidence: components["schemas"]["BaselineEvidence"][];
+            /**
+             * Waiting On
+             * @description what a use case delivering waits on before it counts as delivered: {on: release_branch, repo, branch, pr}, {on: failed, criteria} or {on: acceptance, criteria, person?}; empty otherwise
+             */
+            waiting_on?: {
+                [key: string]: unknown;
+            }[];
+            /**
+             * No Acceptance
+             * @description delivered with no acceptance criteria to check
+             * @default false
+             */
+            no_acceptance: boolean;
         };
         /** Blob */
         Blob: {
@@ -24095,6 +24108,31 @@ export interface components {
              * @description the caller holds the admin role on the project
              */
             can_change: boolean;
+        };
+        /**
+         * DeliveringUseCase
+         * @description A use case the Loop holds in ``delivering``, with what it waits on once its deliver is done.
+         */
+        DeliveringUseCase: {
+            /**
+             * Document
+             * @description the slug of its SRS document
+             */
+            document: string;
+            /** Code */
+            code: string;
+            /**
+             * Item
+             * @description the work item that holds it
+             */
+            item: number | null;
+            /**
+             * Waiting On
+             * @description {on: release_branch, repo, branch, pr}, {on: failed, criteria} or {on: acceptance, criteria, person?}; empty while its deliver is not done
+             */
+            waiting_on: {
+                [key: string]: unknown;
+            }[];
         };
         /** DiffLink */
         DiffLink: {
@@ -40179,6 +40217,11 @@ export interface components {
             items: {
                 [key: string]: number;
             };
+            /**
+             * Delivering
+             * @description the use cases it holds in delivering, and what each waits on
+             */
+            delivering?: components["schemas"]["DeliveringUseCase"][];
         };
         /**
          * ProjectOpportunity

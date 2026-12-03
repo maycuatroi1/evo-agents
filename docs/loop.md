@@ -149,10 +149,39 @@ into a group while its build runs goes into the next round. Until the baseline i
 the goal, so a Loop turned on late reads what was approved before, once it is. The author run takes every use case of
 the group with the goal, its problem and the document (`texts.srs_request`) and writes one plan that names each code;
 the `deliver` of that plan is rows 9 to 11. The ledger of delivery (`srs_delivery`) follows the work item: its use
-cases are `delivering` from the moment the build is made (they leave the backlog), `delivered` when its deliver is
-done (source `deliver`, evidence `plan`, `merges`, `after_sha`, `build`, `deliver`), and `undelivered` again when the
-build or deliver is cancelled (`srs_ledger.sync`). The key form `build:srs:` and `detail.backlog` were added to loop/1;
-the build of a frame task has `build:srs:<slug>:<version>:<code>` and no `backlog`.
+cases are `delivering` from the moment the build is made (they leave the backlog), `delivered` once its deliver is
+done and the gate below passes (source `deliver`, evidence `plan`, `merges`, `after_sha`, `build`, `deliver`), and
+`undelivered` again when the build or deliver is cancelled (`srs_ledger.sync`). The key form `build:srs:` and
+`detail.backlog` were added to loop/1; the build of a frame task has `build:srs:<slug>:<version>:<code>` and no
+`backlog`.
+
+### When a use case is delivered
+
+A deliver done is not enough (plan delivered-means-verified, `hub/server/loop/verification.py`). A use case whose
+deliver is done stays `delivering` until all of these hold, and its evidence names what it waits on (`waiting_on`):
+
+- **`release_branch`.** The merge is in the release branch of every repo the plan run changed. A repo's
+  `repos.<repo>.release_branch` in the policy names it; null, or the same as its `target_branch`, means the target
+  branch (else the default branch), which a deliver done has reached. For any other branch each tick reads the forge
+  (`release_reads`, at most 10 repos a tick, before the reconcile): the merge comes from the merge queue, else from the
+  pull requests of the run's branch on GitHub (the workers' App) or the merge requests on GitLab (the forge secret);
+  GitHub compares the release branch with the merge commit, GitLab reads their merge base. What it read goes in the
+  deliver's `detail.release` (branch, PR, merge commit, `in`); a repo read in its branch is not read again, a forge
+  that fails is asked at the next tick. The wait names the repo, the branch and the PR.
+- **`acceptance`.** Each acceptance criterion of the use case in the document's approved version (else its latest,
+  `docs/srs-plugin.md`) has a newest result passed with evidence, or waived. With `loop.delivery.qa` set to `person`, a
+  result a run's agent recorded passed counts only once a member records a verdict too; the wait lists those criteria
+  under `person`. The wait names the criteria not passed yet.
+- **`failed`.** A criterion whose newest result failed holds it too, by id; the delivery is then no first pass.
+
+A use case with no criteria is delivered as before, its evidence flagged `no_acceptance`. Delivered, its evidence
+has `first_pass`: true when it went through with no failed criterion on the way and no return. A criterion that fails
+after the Loop delivered it sends it back: `undelivered`, with `returned` (the criteria) and `returns` one more, so a
+later build takes it again. Each tick that delivers or returns a use case writes the signal
+`delivery.first_pass_rate` of the project (percent, as its first admin): the use cases the Loop delivered in the last
+90 days with `first_pass` true, over those it delivered and those it returned. `GET .../loop` lists the use cases
+`delivering` with what each waits on (`delivering`), as do `evo-agents hub loop status` and the goal's baseline.
+Use cases delivered before this gate (2026-12) keep their state.
 
 ### Keys
 
@@ -417,6 +446,8 @@ writes as a revision (`evo-agents hub policy`, `docs/merge-queue.md`). A key a r
 | `loop.require_sprint` | false | a frame task is ready only in an active sprint |
 | `loop.caps.author.minutes`, `loop.caps.author.turns` | 60, 200 | the caps of an author run the Loop hands out |
 | `loop.caps.plan.minutes`, `loop.caps.plan.turns` | 240, 600 | the caps of a plan run the Loop hands out |
+| `loop.delivery.qa` | agent | who signs off a passed acceptance criterion before a use case is delivered: `agent` (any result passed with evidence), or `person` (a member's verdict) |
+| `repos.<repo>.release_branch` | null | the branch a repo releases from, which a use case's merge must reach to be delivered; null: its target branch |
 | `loop.use_cases` | auto | whether a solution goes through use cases of SRS documents (`rules/2`): `always`, `never`, or `auto`, which does when the plugin srs is on and the project has an SRS document not archived |
 
 The section `context` is not the Loop's, and sits in the same policy: `context.answers` (false by default) adds to the

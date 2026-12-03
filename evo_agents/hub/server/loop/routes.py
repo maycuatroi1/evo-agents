@@ -63,6 +63,18 @@ router = APIRouter(prefix="/v1/projects", tags=["loop"], responses={401: {"model
 REFUSALS = {code: {"model": ErrorBody} for code in (403, 404)}
 
 
+class DeliveringUseCase(BaseModel):
+    """A use case the Loop holds in ``delivering``, with what it waits on once its deliver is done."""
+
+    document: str = Field(description="the slug of its SRS document")
+    code: str
+    item: int | None = Field(description="the work item that holds it")
+    waiting_on: list[dict] = Field(
+        description="{on: release_branch, repo, branch, pr}, {on: failed, criteria} or {on: acceptance, criteria, "
+        "person?}; empty while its deliver is not done"
+    )
+
+
 class ProjectLoop(BaseModel):
     """A project's Loop as it stands."""
 
@@ -78,6 +90,9 @@ class ProjectLoop(BaseModel):
     cursor: int = Field(description="the last row of the project's hub_events the Loop read")
     ticked_at: datetime | None
     items: dict[Literal[STATES], int] = Field(description="its work items by state")
+    delivering: list[DeliveringUseCase] = Field(
+        default_factory=list, description="the use cases it holds in delivering, and what each waits on"
+    )
 
 
 @router.get("/{project}/loop", response_model=ProjectLoop, responses=REFUSALS)
