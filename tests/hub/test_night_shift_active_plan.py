@@ -12,7 +12,7 @@ from tests.hub import pg
 if not pg.DSN:
     pytest.skip(pg.SKIP_REASON, allow_module_level=True)
 
-from sqlalchemy import func, select, text
+from sqlalchemy import func, select
 
 from evo_agents.hub.server.runs.service.dispatch import ActivePlanRun, insert_run
 from evo_agents.hub.tables import core as tables
@@ -23,7 +23,7 @@ from tests.hub.test_plan_runs import PLAN as FLEET
 from tests.hub.test_plan_runs import dispatched_plan, reported
 from tests.hub.test_runs import claim, moved, recover, web_client  # noqa: F401 (a fixture)
 
-LAST_RUN_ID = text("SELECT pg_sequence_last_value(pg_get_serial_sequence('runs', 'id'))")
+LAST_RUN_ID = select(func.pg_sequence_last_value(func.pg_get_serial_sequence("runs", "id")))
 
 
 def parked_plan_run(night) -> int:  # noqa: F811

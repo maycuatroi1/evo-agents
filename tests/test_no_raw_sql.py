@@ -103,6 +103,8 @@ ALLOWED_SQL: dict[str, re.Pattern] = {
     "tests/hub/test_wake.py": re.compile(r"^LISTEN\b"),
     # The test of a build's notice listens on kg_graph_rows.CHANNEL the same way.
     "tests/hub/test_kg_postgres_build.py": re.compile(r"^LISTEN\b"),
+    # The test of the upserts on partial unique indexes reads their compiled SQL for the predicate written as a literal.
+    "tests/hub/test_ops_batches.py": re.compile(r"^(?:ON CONFLICT \([\w, ]+\) )?WHERE kind = '\w+'$"),
     # A test's database and its owner role, made, copied, handed over and dropped by a superuser outside any hub
     # database; REASSIGN OWNED, which gives a copy's objects to its own role, has no SQLAlchemy construct either.
     "tests/hub/pg.py": re.compile(r"^(?:CREATE|ALTER|DROP)\s+(?:DATABASE|ROLE)\b"),
