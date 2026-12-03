@@ -7012,3 +7012,20 @@ def test_0284_counts_the_retries_of_a_release_cycle_and_going_back_drops_them(hu
     move_to(hub_db, "0283", down=True)
     assert "retries" not in columns(hub_db, "release_cycles")
     assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0284") :]
+
+
+def test_0285_marks_the_reminder_and_the_reversal_of_a_decision_and_going_back_drops_them(hub_db):
+    """0285 adds decisions.reminded_at and decisions.reversed_at, both NULL until the hub reminds the decision or a
+    person reverses the hub's answer, and lets decisions_answerer_check take an answer through the autopilot or a
+    rule, by nobody; going back drops them and puts 0177's check back."""
+    move_to(hub_db, "0284")
+    assert {"reminded_at", "reversed_at"}.isdisjoint(columns(hub_db, "decisions"))
+    assert "autopilot" not in _constraint(hub_db, "decisions_answerer_check")
+    move_to(hub_db, "0285")
+    assert {"reminded_at", "reversed_at"} <= set(columns(hub_db, "decisions"))
+    held = _constraint(hub_db, "decisions_answerer_check")
+    assert all(word in held for word in ("autopilot", "rule", "wait", "credential"))
+    move_to(hub_db, "0284", down=True)
+    assert {"reminded_at", "reversed_at"}.isdisjoint(columns(hub_db, "decisions"))
+    assert "autopilot" not in _constraint(hub_db, "decisions_answerer_check")
+    assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0285") :]

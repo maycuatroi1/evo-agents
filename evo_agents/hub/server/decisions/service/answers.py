@@ -1,4 +1,4 @@
-"""An answer to a decision: who may give it (``_asked_of``), what it does to the decision, its notification, the run's
+"""An answer to a decision: who may give it (``asked_of``), what it does to the decision, its notification, the run's
 inbox and a parked run (``answer_decision``), an option that waits (``_hold``), a decision of the hub's own
 (``_answer_hub``), and a credential request the hub answers itself (``answer_by_hub``)."""
 
@@ -19,7 +19,7 @@ from evo_agents.hub.server.credentials.service import answers as credential_answ
 from evo_agents.hub.server.credentials.service import resolver as credential_resolver
 from evo_agents.hub.server.decisions import repository
 from evo_agents.hub.server.decisions.models import AnswerIn, Decision
-from evo_agents.hub.server.decisions.service import resume
+from evo_agents.hub.server.decisions.service import reminders, resume
 from evo_agents.hub.server.decisions.service.reads import decision_view, readable_decision, visible
 from evo_agents.hub.server.notifications.service.deliveries import decision_settled
 from evo_agents.hub.server.notifications.service.member_channels import effective_label
@@ -110,10 +110,11 @@ class Answered:
     inbox_run: int
 
 
-async def _asked_of(conn: AsyncConnection, user: Principal, access: ProjectAccess, decision_id: int):
+async def asked_of(conn: AsyncConnection, user: Principal, access: ProjectAccess, decision_id: int):
     """(plan, step key, behalf) of decision ``decision_id``, once ``user`` may answer it: the person it is asked of,
-    one it was escalated to, or an admin of the project (``admin_acts``), for whom ``behalf`` names the member who
-    dispatched the run (None for anyone else); 403 for anyone else, and for a run's token."""
+    one it was escalated to, a backup answerer of the project once the hub reminded it (``reminders``), or an admin
+    of the project (``admin_acts``), for whom ``behalf`` names the member who dispatched the run (None for anyone
+    else); 403 for anyone else, and for a run's token."""
     if user.acts_for_run is not None:  # a run's token acts as the owner, but answers no decision (run_access)
         raise Forbidden(
             f"decision {decision_id} is a question to a member, and a run's token (evr_...) answers no decision of any "
@@ -121,6 +122,8 @@ async def _asked_of(conn: AsyncConnection, user: Principal, access: ProjectAcces
         )
     found = await repository.asker(conn, access.project_id, decision_id)
     if found.id == user.user_id or user.user_id in await principals.escalated_to(conn, decision_id):
+        return found.plan_id, found.step_key, None
+    if await reminders.backup_may_answer(conn, user, access.project_id, decision_id):
         return found.plan_id, found.step_key, None
     held = admin_acts.standing(user, access)
     if held is None:
@@ -131,7 +134,7 @@ async def _asked_of(conn: AsyncConnection, user: Principal, access: ProjectAcces
     return found.plan_id, found.step_key, admin_acts.OnBehalf(found.dispatched_by, found.owner, held, access.name)
 
 
-def _chosen(decision_id: int, options: list[dict], key: str | None) -> dict | None:
+def chosen_option(decision_id: int, options: list[dict], key: str | None) -> dict | None:
     """The option of ``options`` with ``key``, None for no key; 422 for a key the decision lacks."""
     if key is None:
         return None
@@ -176,7 +179,7 @@ async def _go_on_local(conn: AsyncConnection, run_id: int) -> None:
         await repository.go_on(conn, run_id)
 
 
-async def _to_inbox(conn: AsyncConnection, user: Principal, run_id: int, decision_id: int, text: str) -> None:
+async def to_inbox(conn: AsyncConnection, user: Principal, run_id: int, decision_id: int, text: str) -> None:
     """Leave the answer ``text`` in the inbox of run ``run_id``, with its ``user_message`` event."""
     message_id = await repository.insert_inbox(conn, run_id, user.user_id, text, decision_id)
     event = {"text": text, "from": user.login, "message_id": message_id, "decision_id": decision_id}
@@ -232,7 +235,7 @@ async def _answer(
 ) -> Answered:
     """What ``answer_decision`` does once the caller may read the decision, with its access to the project."""
     project = access.name
-    plan_id, key, behalf = await _asked_of(conn, user, access, decision_id)
+    plan_id, key, behalf = await asked_of(conn, user, access, decision_id)
     if via is not None and behalf is not None:  # a channel speaks for the person asked alone
         raise Forbidden(
             f"through a channel only the person decision {decision_id} is asked of answers it: an admin answers it on "
@@ -246,7 +249,7 @@ async def _answer(
     if state != "open":
         raise Conflict(f"decision {decision_id} is {state}, not open: it takes no answer any more")
     asked = credential_answers.checked(decision_id, request, body)
-    chosen = _chosen(decision_id, options, asked.option)
+    chosen = chosen_option(decision_id, options, asked.option)
     if behalf is not None:  # an admin answers another member's run: its log and its dispatcher say so
         did = f"answered decision #{decision_id} of it" + ("" if asked.option is None else f" with {asked.option}")
         await admin_acts.record_act(conn, user, access, run_id, behalf, "answer", did, decision_id=decision_id)
@@ -269,7 +272,7 @@ async def _answer(
     resumes = await resume.resumes(conn, run_id, run_state, kind)
     text = answer_message(decision_id, category, question, chosen, words)
     inbox_run = await _resume(conn, user, run_id, decision_id, text) if resumes else run_id
-    await _to_inbox(conn, user, inbox_run, decision_id, text)
+    await to_inbox(conn, user, inbox_run, decision_id, text)
     target = answer_target(project, plan_id, key, decision_id, run_id, asked.option, kind)
     if behalf is not None:
         target += f" for={behalf.owner} as={behalf.standing}"

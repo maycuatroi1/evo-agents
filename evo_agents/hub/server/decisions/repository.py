@@ -4,6 +4,8 @@ run that resumes a parked one (runs)."""
 
 from __future__ import annotations
 
+from datetime import timedelta
+
 from sqlalchemy import BigInteger, and_, case, false, func, insert, literal, or_, select, true, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 from sqlalchemy.ext.compiler import compiles
@@ -57,6 +59,8 @@ def shown():
         d.c.answered_at,
         d.c.delivered_at,
         d.c.held_at,
+        d.c.reminded_at,
+        d.c.reversed_at,
         d.c.wake_at,
         d.c.wake_on,
         d.c.credential_request,
@@ -234,10 +238,11 @@ async def answered(
     options: list[dict] | None = None,
 ) -> None:
     """Mark decision ``decision_id`` answered with ``option`` and ``words`` by ``by`` (None for the hub), through the
-    channel ``via``; with ``options``, its options become those."""
+    channel ``via`` (for the hub, ``autopilot`` or ``rule`` when it answered in the person's place); with ``options``,
+    its options become those."""
     d = tables.decisions
     values = {"state": "answered", "answer_option": option, "answer_text": words, "answered_at": func.now()}
-    if by is not None:
+    if by is not None or via is not None:
         values |= {"answered_by": by, "answered_via": via}
     if options is not None:
         values["options"] = options
@@ -428,3 +433,213 @@ async def lock_run(conn: AsyncConnection, run_id: int):
     """The state and kind of run ``run_id``, its row locked until the transaction ends."""
     r = tables.runs
     return (await conn.execute(select(r.c.state, r.c.kind).where(r.c.id == run_id).with_for_update())).one()
+
+
+# The hub in the person's place: autopilot, reminders, reversals
+
+
+def _late(category_out: tuple[str, ...]) -> list:
+    """The filters, of a query that joins each decision's run, of an open decision that asks a person something and
+    that person has not put off (no option that waits chosen): no wait, no category of ``category_out``."""
+    d = tables.decisions
+    return [d.c.state == "open", d.c.held_at.is_(None), d.c.category.not_in(category_out)]
+
+
+async def projects_with_open(conn: AsyncConnection, category_out: tuple[str, ...], *, unreminded: bool) -> list[int]:
+    """The projects with an open decision ``_late`` keeps, with ``unreminded`` one not reminded yet."""
+    d = tables.decisions
+    where = _late(category_out) + ([d.c.reminded_at.is_(None)] if unreminded else [])
+    return list((await conn.execute(select(d.c.project_id).where(*where).distinct())).scalars())
+
+
+async def autopilot_due(
+    conn: AsyncConnection,
+    project_id: int,
+    categories: list[str],
+    after_minutes: int,
+    never: tuple[str, ...],
+    batch: int,
+) -> list:
+    """The open decisions of the project the hub may answer in the person's place now: of ``categories`` but never
+    ``never``, asked at least ``after_minutes`` ago, reversible with how to undo it, an option recommended, no
+    credential request nor merge approval, and a run that is no local session; oldest first, at most ``batch``."""
+    d, r = tables.decisions, tables.runs
+    query = (
+        select(d.c.id, d.c.project_id, d.c.plan_id)
+        .join_from(d, r, r.c.id == d.c.run_id)
+        .where(
+            *_late(never),
+            d.c.project_id == project_id,
+            d.c.category.in_(categories),
+            d.c.asked_at <= func.now() - timedelta(minutes=after_minutes),
+            d.c.reversible.is_(True),
+            func.length(func.btrim(func.coalesce(d.c.undo, ""))) > 0,
+            d.c.credential_request.is_(None),
+            d.c.approval.is_(None),
+            d.c.options.contains([{"recommended": True}]),
+            r.c.kind != "local",
+        )
+        .order_by(d.c.id)
+        .limit(batch)
+    )
+    return list((await conn.execute(query)).all())
+
+
+async def locked_for_hub(conn: AsyncConnection, decision_id: int):
+    """What the hub reads of decision ``decision_id`` before it answers or reverses it, its row locked until the
+    transaction ends: state, category, question, options, undo, reversible, held_at, answer_option, answered_by,
+    answered_via, reversed_at."""
+    d = tables.decisions
+    query = select(
+        d.c.state,
+        d.c.category,
+        d.c.question,
+        d.c.options,
+        d.c.undo,
+        d.c.reversible,
+        d.c.held_at,
+        d.c.answer_option,
+        d.c.answered_by,
+        d.c.answered_via,
+        d.c.reversed_at,
+        d.c.credential_request,
+        d.c.approval,
+    )
+    return (await conn.execute(query.where(d.c.id == decision_id).with_for_update())).one()
+
+
+async def remind_due(
+    conn: AsyncConnection, project_id: int, hours: int, parked_by: timedelta, never: tuple[str, ...], batch: int
+) -> list:
+    """The open decisions of the project to remind now: not reminded yet, asked at least ``hours`` ago, or of a run
+    parked since before ``parked_by`` ago, which the reaper would soon expire; oldest first, at most ``batch``."""
+    d, r = tables.decisions, tables.runs
+    late = or_(
+        d.c.asked_at <= func.now() - timedelta(hours=hours),
+        and_(r.c.state == "parked", r.c.parked_at <= func.now() - parked_by),
+    )
+    query = (
+        select(d.c.id)
+        .join_from(d, r, r.c.id == d.c.run_id)
+        .where(*_late(never), d.c.project_id == project_id, d.c.reminded_at.is_(None), late)
+        .order_by(d.c.id)
+        .limit(batch)
+    )
+    return list((await conn.execute(query)).scalars())
+
+
+async def lock_to_remind(conn: AsyncConnection, decision_id: int):
+    """Decision ``decision_id`` to remind, its row locked, when it is still open and not reminded (else None): its run,
+    plan, step, category, question, the person asked, and its run's kind and owner."""
+    d, r = tables.decisions, tables.runs
+    query = (
+        select(
+            d.c.run_id,
+            d.c.project_id,
+            d.c.plan_id,
+            d.c.step_key,
+            d.c.category,
+            d.c.question,
+            asked_person().label("asked"),
+            r.c.kind,
+            r.c.dispatched_by,
+        )
+        .join_from(d, r, r.c.id == d.c.run_id)
+        .where(d.c.id == decision_id, d.c.state == "open", d.c.reminded_at.is_(None))
+        .with_for_update(of=d, skip_locked=True)
+    )
+    return (await conn.execute(query)).one_or_none()
+
+
+async def reminded(conn: AsyncConnection, decision_id: int) -> None:
+    d = tables.decisions
+    await conn.execute(update(d).values(reminded_at=func.now()).where(d.c.id == decision_id))
+
+
+async def reversed_now(conn: AsyncConnection, decision_id: int) -> None:
+    d = tables.decisions
+    await conn.execute(update(d).values(reversed_at=func.now()).where(d.c.id == decision_id))
+
+
+async def members_by_login(conn: AsyncConnection, project_id: int, logins: list[str]) -> list:
+    """(id, login) of each of ``logins`` with a grant on the project; the rest are left out."""
+    if not logins:
+        return []
+    u, g = tables.users, tables.grants
+    query = (
+        select(u.c.id, u.c.login)
+        .join_from(u, g, and_(g.c.user_id == u.c.id, g.c.project_id == project_id))
+        .where(func.lower(u.c.login).in_([login.lower() for login in logins]))
+        .order_by(u.c.login)
+    )
+    return list((await conn.execute(query)).all())
+
+
+async def reminded_project(conn: AsyncConnection, decision_id: int):
+    """The project, category and reminded_at of decision ``decision_id``, with its run's kind."""
+    d, r = tables.decisions, tables.runs
+    query = select(d.c.project_id, d.c.category, d.c.reminded_at, r.c.kind).join_from(d, r, r.c.id == d.c.run_id)
+    return (await conn.execute(query.where(d.c.id == decision_id))).one_or_none()
+
+
+async def answer_inbox_run(conn: AsyncConnection, decision_id: int) -> int:
+    """The run whose inbox took the answer to decision ``decision_id``, else the decision's run."""
+    d, i = tables.decisions, tables.run_inbox
+    first = select(i.c.run_id).where(i.c.decision_id == decision_id).order_by(i.c.id).limit(1).scalar_subquery()
+    query = select(func.coalesce(first, d.c.run_id)).where(d.c.id == decision_id)
+    return (await conn.execute(query)).scalar_one()
+
+
+async def run_going_on(conn: AsyncConnection, run_id: int, limit: int = 100) -> int:
+    """The newest run of the chain that goes on from run ``run_id`` (resumes and follow-ups, ``resume_of_run_id``);
+    ``run_id`` itself when none does."""
+    r = tables.runs
+    for _ in range(limit):
+        later = select(r.c.id).where(r.c.resume_of_run_id == run_id).order_by(r.c.id.desc()).limit(1)
+        found = (await conn.execute(later)).scalar_one_or_none()
+        if found is None:
+            return run_id
+        run_id = found
+    return run_id
+
+
+async def hub_row(conn: AsyncConnection, decision_id: int):
+    """What the hub names of decision ``decision_id`` when it answers it: its project (id and name), plan and step,
+    category, question, the person asked (``asked``) and its run's owner (``dispatched_by``)."""
+    d, r, p = tables.decisions, tables.runs, tables.projects
+    query = (
+        select(
+            d.c.project_id,
+            p.c.name,
+            d.c.plan_id,
+            d.c.step_key,
+            asked_person().label("asked"),
+            r.c.dispatched_by,
+        )
+        .join_from(d, r, r.c.id == d.c.run_id)
+        .join(p, p.c.id == d.c.project_id)
+        .where(d.c.id == decision_id)
+    )
+    return (await conn.execute(query)).one()
+
+
+async def recommended_reason(conn: AsyncConnection, decision_id: int) -> str | None:
+    d = tables.decisions
+    return (await conn.execute(select(d.c.recommended_reason).where(d.c.id == decision_id))).scalar_one()
+
+
+async def reversal_row(conn: AsyncConnection, project_id: int, decision_id: int):
+    """Of decision ``decision_id`` of the project, what a reversal reads before it locks anything: its plan and
+    step, and the project's name."""
+    d, p = tables.decisions, tables.projects
+    query = select(d.c.plan_id, d.c.step_key, p.c.name).join_from(d, p, p.c.id == d.c.project_id)
+    return (await conn.execute(query.where(d.c.id == decision_id, d.c.project_id == project_id))).one()
+
+
+async def told_of(conn: AsyncConnection, decision_id: int, user_ids: list[int]) -> set[int]:
+    """Those of ``user_ids`` who hold the notification of decision ``decision_id`` already (one each at most)."""
+    if not user_ids:
+        return set()
+    n = tables.notifications
+    query = select(n.c.user_id).where(n.c.decision_id == decision_id, n.c.user_id.in_(user_ids))
+    return set((await conn.execute(query)).scalars())

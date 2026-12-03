@@ -3,8 +3,8 @@ over GET and PUT /v1/projects/{p}/policy and the routes below it.
 
 ``show`` prints every key of the policy now, or of revision ``--revision``, each marked ``(default)`` when the
 revision does not set it. ``set --file FILE`` writes the policy whole as its next revision, from a YAML or JSON file
-(``-`` for stdin) of the sections ``repos``, ``merge``, ``judge``, ``breaker``, ``audit``, ``loop``, ``context`` and
-``routing``, and prints the keys whose value changed; a file equal to the newest revision writes nothing. Only ``true``
+(``-`` for stdin) of the sections ``repos``, ``merge``, ``judge``, ``breaker``, ``audit``, ``loop``, ``context``,
+``routing`` and ``decisions``, and prints the keys whose value changed; a file equal to the newest revision writes nothing. Only ``true``
 and ``false`` are booleans in the file, so ``mode: off`` stays the word YAML 1.1 would read as false. ``history`` lists the revisions, newest first, with
 the keys each changed, and ``diff FROM [TO]`` the keys whose value differs between two revisions (0 is no policy).
 
@@ -185,7 +185,7 @@ def read_policy(name: str) -> dict:
     body = {} if body is None else body
     if not isinstance(body, dict):
         raise ValueError(
-            f"{name} holds no object of sections (repos, merge, judge, breaker, audit, loop, context, routing)"
+            f"{name} holds no object of sections (repos, merge, judge, breaker, audit, loop, context, routing, decisions)"
         )
     try:
         json.dumps(body)
@@ -217,7 +217,7 @@ class PolicySet(HubCommand):
             required=True,
             metavar="PATH",
             help="the policy as YAML or JSON, - for stdin (sections: repos, "
-            "merge, judge, breaker, audit, loop, context, routing; a key left out reads as its default)",
+            "merge, judge, breaker, audit, loop, context, routing, decisions; a key left out reads as its default)",
         ),
         Arg("--note", help="why, for the history (at most 1000 characters)"),
         Arg("--if-revision", type=int, metavar="N", help="refuse unless the policy is at revision N"),

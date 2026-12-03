@@ -74,6 +74,8 @@ def decision_tables(metadata: MetaData) -> tuple[Table, Table]:
         Column("answered_via", Text),  # (0259), 1 to 64 characters
         # the level the agent labelled the decision with; NULL without one: the project's default label (0265)
         Column("label", Text),
+        when("reminded_at"),  # when the hub reminded the person asked and asked the backup answerers (0285)
+        when("reversed_at"),  # when a person reversed the answer the hub gave in their place (0285)
         ForeignKeyConstraint(["answered_by"], ["users.id"], ondelete="RESTRICT", name="decisions_answered_by_fkey"),
         ForeignKeyConstraint(["asked_of"], ["users.id"], ondelete="RESTRICT", name="decisions_asked_of_fkey"),
         ForeignKeyConstraint(["project_id"], ["projects.id"], ondelete="RESTRICT", name="decisions_project_id_fkey"),
