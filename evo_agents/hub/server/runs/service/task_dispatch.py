@@ -324,9 +324,7 @@ async def _dispatch(conn: AsyncConnection, authorization: str | None, project: s
     """(the agent type's row, the run's row of ``task_select``, its cap's left, what the type spent) of a dispatch."""
     plugin_id = await plugin_of_authorization(conn, authorization)
     enabled = await dispatcher(conn, plugin_id, project)
-    row = await enabled_type(
-        conn, enabled.project_id, plugin_id, name, lock=True
-    )  # one dispatch of a type at once  # pyright: ignore[reportOptionalMemberAccess]
+    row = await enabled_type(conn, enabled.project_id, plugin_id, name, lock=True)  # one dispatch of a type at once  # pyright: ignore[reportOptionalMemberAccess]
     refusal = await type_refusal(conn, enabled, row, name)
     if refusal is not None:
         raise HTTPException(*refusal)
