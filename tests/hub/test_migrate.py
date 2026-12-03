@@ -209,6 +209,7 @@ TABLES |= {"remote_outages"}  # migration 0281
 TABLES |= {"secret_scrubs"}  # migration 0285
 TABLES |= {"secret_transfers"}  # migration 0289
 TABLES |= {"project_networks"}  # migration 0290
+TABLES |= {"rules", "rule_revisions", "rule_recurrences"}  # migration 0285
 ALL = revisions()  # every revision the package ships, in order
 HEAD = ALL[-1]
 # The catalogs the tests read, as much of each as they use.
@@ -7156,3 +7157,50 @@ def test_0290_adds_the_networks_of_a_project_and_of_a_worker_and_going_back_drop
     assert not columns(hub_db, "project_networks")
     assert "networks" not in columns(hub_db, "workers")
     assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0290") :]
+def test_0285_keeps_rules_of_a_person_a_project_or_a_repo_and_going_back_drops_them(hub_db):
+    """0285 adds rules, rule_revisions and rule_recurrences: a rule's scope names its person or its project (and repo),
+    never both; a revision's status and content are checked; a project's rules go with it, and a memory a rule was
+    made from leaves the link NULL when its row goes. Going back drops the three tables."""
+    move_to(hub_db, "0284")
+    assert columns(hub_db, "rules") == set()
+    move_to(hub_db, "0285")
+    assert {"scope", "project_id", "owner_id", "repo", "path", "memory_id", "revision"} <= columns(hub_db, "rules")
+    t = hub_tables
+    rules, revisions, recurrences = t.rules, t.rule_revisions, t.rule_recurrences
+    with live.connect(hub_db) as conn:
+        ids = seed(conn)
+    made = {"source": "manual", "revision": 1, "created_by": ids["user"]}
+    with live.connect(hub_db) as conn:
+        personal = one(
+            conn,
+            insert(rules)
+            .values(scope="personal", owner_id=ids["user"], memory_id=ids["memory"], **made)
+            .returning(rules.c.id),
+        )
+        repo = one(
+            conn,
+            insert(rules)
+            .values(scope="repo", project_id=ids["project"], repo="lumen-api", path="src", **made)
+            .returning(rules.c.id),
+        )
+        row = {"revision": 1, "content": "Write PR text in English", "label": {}, "created_by": ids["user"]}
+        conn.execute(insert(revisions).values(rule_id=repo, status="active", **row))
+        conn.execute(insert(recurrences).values(rule_id=repo, number=1, evidence="again, English please", source="chat"))
+    for wrong in (
+        {"scope": "personal", "project_id": ids["project"], "owner_id": ids["user"]},  # a person's and a project's
+        {"scope": "project", "project_id": ids["project"], "repo": "lumen-api"},  # a repo outside scope repo
+        {"scope": "repo", "project_id": ids["project"]},  # scope repo without a repo
+    ):
+        with live.connect(hub_db) as conn, pytest.raises(errors.CheckViolation):
+            conn.execute(insert(rules).values(**wrong, **made))
+    with live.connect(hub_db) as conn, pytest.raises(errors.CheckViolation):
+        conn.execute(insert(revisions).values(rule_id=personal, status="pending", **row))
+    with live.connect(hub_db) as conn:
+        conn.execute(delete(t.memory_revisions).where(t.memory_revisions.c.memory_id == ids["memory"]))
+        conn.execute(delete(t.memories).where(t.memories.c.id == ids["memory"]))
+        conn.execute(delete(t.projects).where(t.projects.c.id == ids["project"]))
+    assert query(hub_db, select(rules.c.id, rules.c.memory_id)) == [(personal, None)]
+    assert query(hub_db, select(func.count()).select_from(recurrences)) == [(0,)]
+    move_to(hub_db, "0284", down=True)
+    assert not {"rules", "rule_revisions", "rule_recurrences"} & tables(hub_db)
+    assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0285") :]

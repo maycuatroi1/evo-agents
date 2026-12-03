@@ -86,6 +86,8 @@ def test_the_metadata_holds_the_two_hundred_and_fifty_seven_hub_tables():
     # curator_evolve_arm_cache, auth_apps, app_identities, member_tasks, project_webhooks, webhook_deliveries,
     # dlp_policies, dlp_counts, machine_samples, machine_stops, remote_outages, secret_scrubs,
     # secret_transfers, project_networks; 271 with the 14 tables of crm,
+    # dlp_policies, dlp_counts, machine_samples, machine_stops, remote_outages, rules, rule_revisions,
+    # rule_recurrences; 271 with the 14 tables of crm,
     # pm and marketing, whose plugins keep them
     assert len(hub_tables()) == 257
     assert len(PLUGIN_OWNED_TABLES) == 14 and PLUGIN_OWNED_TABLES <= TABLES
