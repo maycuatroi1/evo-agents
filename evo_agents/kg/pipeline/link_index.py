@@ -35,7 +35,6 @@ def build_index(facts_by_item: dict[str, list[dict]], identifiers: list[dict]) -
         "pkgdef": defaultdict(list),  # "<package>::<qualname>" -> the symbols there, "jvm:com.acme.a::A.f"
         "tsconfig": {},  # "<repo>:<dir>" -> baseUrl and paths of the tsconfig.json there
         "scip": {},  # a SCIP symbol string -> the Symbol node its index defines
-        "tabledef": defaultdict(list),  # a table's name in lower case -> the places code defines a table of it
         "classes": {},  # class symbol -> (its file item, its qualname)
     }
     with_bases: list[dict] = []
@@ -162,8 +161,6 @@ def _learn(index: dict, f: dict) -> None:
             index["modsuffix"][".".join(parts[i:])].append({"node": f["node"], "source": f["source"]})
     elif kind == "symbol":
         _learn_symbol(index, f)
-    elif kind == "tabledef":
-        index["tabledef"][f["key"]].append({k: f.get(k) for k in ("file", "node", "path", "repo", "form", "schema")})
     elif kind == "scip":
         index["scip"].setdefault(f["key"], f["node"])
     elif kind == "alias":  # a module-level name bound to a def of its file

@@ -249,9 +249,6 @@ class RefResolver(PathResolver):
         if ttype == "call":
             self.resolve_call(f)
             return
-        if ttype == "tabledef":
-            self.resolve_table(f)
-            return
         unit = f["units"][0]
         found, status = None, f.get("status", "parsed")
         if ttype in ("repo", "seam", "plan"):
@@ -291,40 +288,6 @@ class RefResolver(PathResolver):
                 needs=[found],
                 where=f.get("where") or [[unit, ""]],
             )
-
-    def resolve_table(self, f: dict) -> None:
-        """Link a Table node to the file that defines it, and to the class when that is a class: the one file among
-        the definitions the index holds of its name (a ``schema`` a definition states must be the table's). Several
-        files name it, no edge: the match is ambiguous, counted with the files as samples, which the review queue
-        lists for the table. A table no code defines is no mention, so it is not counted."""
-        target = f["target"]
-        entries = [
-            e
-            for e in self.index["tabledef"].get(target["value"].lower(), [])
-            if not (e.get("schema") and target.get("schema") and e["schema"] != target["schema"])
-        ]
-        files = sorted({e["file"] for e in entries})
-        if len(files) > 1:
-            paths = ", ".join(sorted({e["path"] for e in entries}))
-            self._count("ambiguous", f"table {target['value']} is defined in {paths}")
-            return
-        if not files:
-            return
-        classes = {e["node"] for e in entries if e.get("node")}
-        found = [files[0], *classes] if len(classes) == 1 else files
-        for dst in found:
-            self._ref("resolved")
-            key = (f["src"], f["rel"], dst)
-            if key not in self.edges:
-                self.edges[key] = edge(
-                    f["src"],
-                    f["rel"],
-                    dst,
-                    f["units"],
-                    status="resolved",
-                    needs=[dst],
-                    where=f.get("where") or [[f["units"][0], ""]],
-                )
 
     def _module_or_commit(self, ttype: str, target: dict) -> str | None:
         if ttype == "commit":
