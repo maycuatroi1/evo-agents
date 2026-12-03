@@ -1,4 +1,4 @@
-"""The tables of the core plugin srs (0046, 0064, 0069, 0070, 0071, 0098), which ``evo_agents.hub.tables.core`` adds to its
+"""The tables of the core plugin srs (0046, 0064, 0069, 0070, 0071, 0098, 0285), which ``evo_agents.hub.tables.core`` adds to its
 metadata as ``tables.srs``: queries name them there (``tables.srs.documents``). The plugin's code is ``evo_agents.hub.server.srs``; the hub owns
 the tables because its one chain of migrations creates them (``docs/plugins.md``, Core plugins).
 
@@ -43,6 +43,12 @@ the tables because its one chain of migrations creates them (``docs/plugins.md``
   did since the release before (added, changed, removed) and who approved it; the newest release of each use case is
   the document's approved baseline, apart from its chain of versions. ``tasks`` holds what the plugin did to the
   project's tasks once it handled the release.
+- srs_acceptance_results (0285): each result of an acceptance criterion of a use case (``models.acceptance``, ac1 and
+  up from its expectation): the version and the criterion's id it was recorded on, the digest and the words of the
+  criterion then, the outcome (passed or failed with at least one piece of evidence, waived with a reason, or cleared),
+  the evidence (a URL, a file of the hub's blob store or an output of a run), the environment it ran on, a note, the
+  member who recorded it and the run whose agent did. A criterion's result is the newest row of its use case with its
+  digest; the rest are history.
 """
 
 from __future__ import annotations
@@ -112,6 +118,11 @@ LATEST_COMMITS = (
     3  # the newest commits of a source's file whose authors a finding keeps (evo_agents.hub.kg.serve.graph)
 )
 MAX_COMMIT_AUTHORS = MAX_SOURCES * LATEST_COMMITS  # of srs_findings.commit_authors
+ACCEPTANCE_OUTCOMES = ("passed", "failed", "waived", "cleared")  # srs_acceptance_results.outcome
+EVIDENCE_KINDS = ("url", "file", "output")  # of a piece of evidence: a URL, an attachment, an output of a run
+MAX_EVIDENCE = 20  # pieces of evidence of one result
+MAX_EVIDENCE_REF_CHARS = 2_000
+MAX_ENVIRONMENT_CHARS = 200
 FRAME_TASK_PREFIX = "srs:"  # of the external_key of a frame task an approval made (frame_task_key)
 
 
@@ -160,6 +171,7 @@ class SrsTables:
     use_case_reviews: Table
     use_case_revisions: Table
     use_case_releases: Table
+    acceptance_results: Table
 
 
 def _documents(metadata: MetaData) -> Table:
@@ -511,6 +523,37 @@ def _use_case_releases(metadata: MetaData) -> Table:
     )
 
 
+def _acceptance_results(metadata: MetaData) -> Table:
+    name = "srs_acceptance_results"
+    return Table(
+        name,
+        metadata,
+        Column("id", BigInteger, Identity(always=True), nullable=False),
+        Column("document_id", BigInteger, nullable=False),
+        Column("item_id", BigInteger, nullable=False),
+        Column("version_id", BigInteger, nullable=False),
+        Column("criterion", Text, nullable=False),
+        Column("digest", Text, nullable=False),
+        Column("words", Text, nullable=False),
+        Column("outcome", Text, nullable=False),
+        Column("evidence", JSONB, nullable=False, server_default="[]"),
+        Column("environment", Text),
+        Column("note", Text, nullable=False, server_default=""),
+        Column("recorded_by", BigInteger, nullable=False),
+        Column("run_id", BigInteger),
+        Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+        fkey(name, "document_id", "srs_documents", ondelete="CASCADE"),
+        fkey(name, "item_id", "srs_items", ondelete="CASCADE"),
+        fkey(name, "version_id", "srs_versions", ondelete="CASCADE"),
+        fkey(name, "recorded_by", "users", ondelete="RESTRICT"),
+        fkey(name, "run_id", "runs", ondelete="SET NULL"),
+        PrimaryKeyConstraint("id", name="srs_acceptance_results_pkey"),
+        Index("srs_acceptance_results_item_idx", "item_id", "digest", "id"),
+        Index("srs_acceptance_results_document_idx", "document_id", "id"),
+        Index("srs_acceptance_results_run_idx", "run_id"),
+    )
+
+
 def srs_tables(metadata: MetaData) -> SrsTables:
     """The tables of the core plugin srs, added to ``metadata`` (which holds projects, users, runs and chats
     already)."""
@@ -530,4 +573,5 @@ def srs_tables(metadata: MetaData) -> SrsTables:
         use_case_reviews=_use_case_reviews(metadata),
         use_case_revisions=_use_case_revisions(metadata),
         use_case_releases=_use_case_releases(metadata),
+        acceptance_results=_acceptance_results(metadata),
     )

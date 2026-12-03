@@ -206,6 +206,7 @@ TABLES |= {"cron_offers"}  # migration 0274
 TABLES |= {"machine_samples"}  # migration 0278
 TABLES |= {"machine_stops"}  # migration 0279
 TABLES |= {"remote_outages"}  # migration 0281
+TABLES |= {"srs_acceptance_results"}  # migration 0285
 ALL = revisions()  # every revision the package ships, in order
 HEAD = ALL[-1]
 # The catalogs the tests read, as much of each as they use.
@@ -7012,3 +7013,20 @@ def test_0284_counts_the_retries_of_a_release_cycle_and_going_back_drops_them(hu
     move_to(hub_db, "0283", down=True)
     assert "retries" not in columns(hub_db, "release_cycles")
     assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0284") :]
+
+
+def test_0285_keeps_the_results_of_acceptance_criteria_and_going_back_drops_them(hub_db):
+    """0285 adds srs_acceptance_results, one row per result of a use case's acceptance criterion, under
+    srs_acceptance_results_check (a passed or failed result carries evidence, a waived one a reason); going back drops
+    it."""
+    move_to(hub_db, "0284")
+    assert "srs_acceptance_results" not in tables(hub_db)
+    move_to(hub_db, "0285")
+    assert {"criterion", "digest", "words", "outcome", "evidence", "environment", "run_id"} <= columns(
+        hub_db, "srs_acceptance_results"
+    )
+    check = _constraint(hub_db, "srs_acceptance_results_check")
+    assert "jsonb_array_length" in check and "waived" in check
+    move_to(hub_db, "0284", down=True)
+    assert "srs_acceptance_results" not in tables(hub_db)
+    assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0285") :]
