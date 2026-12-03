@@ -38,6 +38,21 @@ class UserRow(BaseModel):
     grants: list[UserGrant]
 
 
+class UserAdmin(BaseModel):
+    """Whether a login is a hub admin, after a hub admin set its flag (PUT or DELETE /v1/admin/users/{login}/admin)."""
+
+    login: str
+    admin: bool
+    listed: bool = Field(description="EVO_HUB_ADMINS lists the login the account answers to: the flag stays on")
+    granted: bool = Field(description="a hub admin made it one, which DELETE takes back")
+
+
+NOT_A_USER = "no user {login} on the hub: the login signs in first"
+LISTED = "the hub's config (EVO_HUB_ADMINS) makes {login} a hub admin: take it out of there instead"
+LAST_ADMIN = "{login} is the last hub admin: make another login one first"
+ADMIN_REFUSALS = {**MISSING, 409: {"model": ErrorBody}}
+
+
 class GrantRequest(BaseModel):
     role: Literal["reader", "writer", "admin"]
     max_level: str = Field(min_length=1, max_length=100, description="a level of the project's label ladder")

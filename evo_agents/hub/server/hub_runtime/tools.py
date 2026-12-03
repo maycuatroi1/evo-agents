@@ -81,7 +81,7 @@ from evo_agents.hub.server.orchestrator.service import threads as orchestrator
 from evo_agents.hub.server.outputs.models import OutputIn
 from evo_agents.hub.server.outputs.service import store as output_store
 from evo_agents.hub.server.runs.service.plan_runs import held_row
-from evo_agents.hub.server.security import WORKER
+from evo_agents.hub.server.security import WORKER, is_hub_admin
 from evo_agents.hub.server.skill_bundles.models.skills import AUDIENCES, EVERYONE
 from evo_agents.hub.server.skill_bundles.repository.skills import latest_skills
 from evo_agents.hub.server.systems.models import work_status as work_status_models
@@ -344,7 +344,7 @@ async def allowed_skills(
         user = await hub_principal(conn, run_id, WORKER)
     except HTTPException:
         return ()
-    with_global = AUDIENCES if config.is_admin(user.admin_login) else (EVERYONE,)
+    with_global = AUDIENCES if is_hub_admin(config, user.admin_login, user.admin_granted) else (EVERYONE,)
     found: dict[str, AllowedSkill] = {}
     for row in (await conn.execute(latest_skills(with_global, [project_id]))).all():
         if not profiles.allows(permissions, "skill", row.name):

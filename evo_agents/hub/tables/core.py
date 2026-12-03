@@ -98,7 +98,10 @@ users = Table(
     when("last_seen_at"),
     Column("run_reach", ARRAY(Text), nullable=False, server_default="{}"),  # 0193, 0208, 0209, 0223: REACH_GROUPS
     Column("admin_login", Text),  # 0203: the EVO_HUB_ADMINS login bound to this account (security.admin_login)
+    Column("admin_granted_at", DateTime(timezone=True)),  # 0287: a hub admin made it one (security.admin_granted)
+    Column("admin_granted_by", BigInteger),
     PrimaryKeyConstraint("id", name="users_pkey"),
+    ForeignKeyConstraint(["admin_granted_by"], ["users.id"], ondelete="SET NULL", name="users_admin_granted_by_fkey"),
     UniqueConstraint("github_id", name="users_github_id_key"),
 )
 Index("users_login_key", func.lower(users.c.login), unique=True)  # GitHub logins are case-insensitive

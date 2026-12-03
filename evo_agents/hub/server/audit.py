@@ -40,6 +40,9 @@ WEBHOOK_DELETE = "webhook.delete"
 EMAIL_ADD = "user_email.add"
 EMAIL_REMOVE = "user_email.remove"
 GRANT_PUT = "grant.put"
+# A hub admin made an account a hub admin, or took that back (evo_agents.hub.server.hub_admin.service.admin.set_admin);
+# the target is "user:<login> admin=on|off".
+USER_ADMIN = "user.admin"
 GRANT_DELETE = "grant.delete"
 PROJECT_REGISTER = "project.register"
 PROJECT_UPDATE = "project.update"

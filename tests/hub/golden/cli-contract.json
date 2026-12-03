@@ -1847,6 +1847,22 @@
       "options": [
         {
           "flags": [
+            "--admin"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--no-admin"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
             "--json"
           ],
           "value": null,
@@ -32307,6 +32323,172 @@
                 }
               },
               "description": "Forbidden"
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/v1/admin/users/{login}/admin": {
+        "put": {
+          "tags": [
+            "admin"
+          ],
+          "summary": "Make Admin",
+          "description": "Make ``login`` a hub admin, beside those EVO_HUB_ADMINS lists.",
+          "operationId": "make_admin_v1_admin_users__login__admin_put",
+          "parameters": [
+            {
+              "name": "login",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$",
+                "title": "Login"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/UserAdmin"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "403": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Forbidden"
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Not Found"
+            },
+            "409": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Conflict"
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "delete": {
+          "tags": [
+            "admin"
+          ],
+          "summary": "Unmake Admin",
+          "description": "Take back the hub admin a hub admin made of ``login``: 409 for a login EVO_HUB_ADMINS lists, or the last admin.",
+          "operationId": "unmake_admin_v1_admin_users__login__admin_delete",
+          "parameters": [
+            {
+              "name": "login",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$",
+                "title": "Login"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/UserAdmin"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "403": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Forbidden"
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Not Found"
+            },
+            "409": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Conflict"
             },
             "422": {
               "description": "Validation Error",
@@ -203679,6 +203861,37 @@
           },
           "type": "object",
           "title": "UsageWindow"
+        },
+        "UserAdmin": {
+          "properties": {
+            "login": {
+              "type": "string",
+              "title": "Login"
+            },
+            "admin": {
+              "type": "boolean",
+              "title": "Admin"
+            },
+            "listed": {
+              "type": "boolean",
+              "title": "Listed",
+              "description": "EVO_HUB_ADMINS lists the login the account answers to: the flag stays on"
+            },
+            "granted": {
+              "type": "boolean",
+              "title": "Granted",
+              "description": "a hub admin made it one, which DELETE takes back"
+            }
+          },
+          "type": "object",
+          "required": [
+            "login",
+            "admin",
+            "listed",
+            "granted"
+          ],
+          "title": "UserAdmin",
+          "description": "Whether a login is a hub admin, after a hub admin set its flag (PUT or DELETE /v1/admin/users/{login}/admin)."
         },
         "UserEmail": {
           "properties": {

@@ -83,8 +83,9 @@ from typing import Annotated
 
 import psycopg
 from fastapi import Depends, HTTPException, Request
-from sqlalchemy import and_, bindparam, case, exists, func, insert, or_, select, update
+from sqlalchemy import Text, and_, any_, bindparam, case, exists, func, insert, literal, or_, select, update
 from sqlalchemy import exc as sa_exc
+from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.ext.asyncio import AsyncConnection
 from starlette.responses import Response
 from starlette.websockets import WebSocketClose
@@ -184,6 +185,33 @@ def admin_login(users=None):
     return func.coalesce(users.c.admin_login, case((taken, None), else_=own))
 
 
+def admin_granted(users=None):
+    """Whether a users row holds the grant of a hub admin another hub admin gave it (users.admin_granted_at, revision
+    0287), as a column for ``is_hub_admin``."""
+    users = tables.users if users is None else users
+    return users.c.admin_granted_at.is_not(None)
+
+
+def is_hub_admin(config, admin_as: str | None, granted) -> bool:
+    """Whether an account is a hub admin: the hub's config lists the login it answers to (``admin_login``), or a hub
+    admin made it one (``admin_granted``). Without the hub's config, the grant alone."""
+    return bool(granted) or (config is not None and config.is_admin(admin_as))
+
+
+def hub_admins(users, admins: frozenset[str]):
+    """The condition on a users row of a hub admin, the logins EVO_HUB_ADMINS lists being ``admins``."""
+    logins = literal(sorted(admins), ARRAY(Text))
+    return or_(admin_login(users) == any_(logins), admin_granted(users))
+
+
+async def admin_of(conn: AsyncConnection, config, user_id: int) -> bool:
+    """Whether member ``user_id`` is a hub admin (``is_hub_admin``)."""
+    users = tables.users
+    query = select(admin_login(users), admin_granted(users)).where(users.c.id == user_id)
+    row = (await conn.execute(query)).one_or_none()
+    return row is not None and is_hub_admin(config, *row)
+
+
 async def bind_admin(conn: AsyncConnection, admins: frozenset[str], user_id: int, login: str) -> str | None:
     """Bind ``login``, when EVO_HUB_ADMINS lists it, to the account of row ``user_id`` (users.admin_login), unless
     another account holds it or this one holds a listed login already; the login the row answers to as an admin
@@ -205,12 +233,15 @@ async def bind_admin(conn: AsyncConnection, admins: frozenset[str], user_id: int
 
 async def member_principal(conn: AsyncConnection, user_id: int, config) -> Principal:
     """Member ``user_id`` as the hub sees a request of theirs that carries no token: a hub admin when their account
-    answers to a login of EVO_HUB_ADMINS (``admin_login``), never without the hub's config, which names them."""
+    answers to a login of EVO_HUB_ADMINS (``admin_login``) or a hub admin made it one (``is_hub_admin``)."""
     users = tables.users
-    query = select(users.c.login, admin_login(users).label("admin_login")).where(users.c.id == user_id)
+    granted = admin_granted(users).label("admin_granted")
+    query = select(users.c.login, admin_login(users).label("admin_login"), granted).where(users.c.id == user_id)
     row = (await conn.execute(query)).one()
-    admin = config is not None and config.is_admin(row.admin_login)
-    return Principal(user_id, row.login, admin, None, MACHINE, "", admin_login=row.admin_login)
+    admin = is_hub_admin(config, row.admin_login, row.admin_granted)
+    return Principal(
+        user_id, row.login, admin, None, MACHINE, "", admin_login=row.admin_login, admin_granted=row.admin_granted
+    )
 
 
 async def bind_admins(engine, admins: frozenset[str]) -> None:
@@ -232,7 +263,13 @@ def _authenticate():
     (AUTHENTICATE): every request runs it, and a statement built per call costs more than its round trip."""
     tokens, users = tables.tokens, tables.users
     found = (
-        select(tokens.c.id, tokens.c.user_id, users.c.login, admin_login(users).label("admin_login"))
+        select(
+            tokens.c.id,
+            tokens.c.user_id,
+            users.c.login,
+            admin_login(users).label("admin_login"),
+            admin_granted(users).label("admin_granted"),
+        )
         .join_from(tokens, users, users.c.id == tokens.c.user_id)
         .where(
             tokens.c.token_hash == bindparam("digest"),
@@ -259,7 +296,8 @@ def _authenticate():
         .returning(users.c.id)
         .cte("seen")
     )
-    return select(found.c.id, found.c.user_id, found.c.login, found.c.admin_login).add_cte(touched, seen)
+    columns = (found.c.id, found.c.user_id, found.c.login, found.c.admin_login, found.c.admin_granted)
+    return select(*columns).add_cte(touched, seen)
 
 
 AUTHENTICATE = _authenticate()
@@ -291,6 +329,7 @@ def _live_run_token(match):
             users.c.run_reach,
             kg.label("kg"),
             p.c.name.label("project"),
+            admin_granted(users).label("admin_granted"),
         )
         .join_from(tokens, users, users.c.id == tokens.c.user_id)
         .join(cl, cl.c.token_id == tokens.c.id)
@@ -339,6 +378,7 @@ def _authenticate_run():
         found.c.run_reach,
         found.c.kg,
         found.c.project,
+        found.c.admin_granted,
     )
     return select(*columns).add_cte(touched)
 
@@ -357,7 +397,7 @@ HELD_TTL = 10.0
 TOKEN_COLUMNS = tuple(
     tables.tokens.c[name] for name in ("id", "user_id", "kind", "token_hash", "host", "revoked_at")
 )  # not expires_at, which only the statements' own touch moves (later); a token is kept HELD_TTL past its expiry
-USER_COLUMNS = (tables.users.c.id, tables.users.c.login, tables.users.c.admin_login, tables.users.c.run_reach)
+USER_COLUMNS = tuple(tables.users.c[name] for name in ("id", "login", "admin_login", "admin_granted_at", "run_reach"))
 for _area in (AREA_CREDENTIAL, AREA_RUN_CREDENTIAL):
     cache.watch(_area, *TOKEN_COLUMNS, inserts=False)
     cache.watch(_area, *USER_COLUMNS)  # a user added may take a login another answered to as an admin
@@ -410,7 +450,7 @@ class Principal:
 
     user_id: int
     login: str
-    admin: bool  # it acts as a hub admin: its account answers to a login of EVO_HUB_ADMINS (admin_login)
+    admin: bool  # it acts as a hub admin: its account is one (``is_hub_admin``)
     token_id: int
     kind: str  # MACHINE, WORKER or RUN (a Bearer token), or WEB (the session cookie, or an app session)
     token_hash: str
@@ -424,6 +464,8 @@ class Principal:
     # RUN of a KG run (``kg_run_access``): the one project it reaches, on the routes of ``kg_run_access.ROUTES`` alone;
     # None for everyone else
     kg_project: str | None = None
+    # a hub admin made its account a hub admin (``admin_granted``), whatever ``admin`` says of this credential
+    admin_granted: bool = False
     # WEB of an app session (``eva_``, Bearer): a web session without the cookie, so no CSRF; False for everyone else
     app_session: bool = False
 
@@ -586,18 +628,20 @@ async def authenticate(engine, token: str, kind: str, config, held: cache.Cache 
             row = await held.fetch(cache.HUB, f"{area}:{kind}:{digest}", HELD_TTL, load)
     except _NotLive:
         return None
-    token_id, user_id, login, admin_as, *run = row
-    admin = kind != WORKER and config.is_admin(admin_as)  # a worker acts for its owner on its own routes only
+    # the grant comes last, and a row a process kept before it read one has none
+    token_id, user_id, login, admin_as, *rest = row
+    run, rest = (rest[:4], rest[4:]) if kind == RUN else ((), rest)
+    granted = bool(rest and rest[0])
+    admin = kind != WORKER and is_hub_admin(config, admin_as, granted)  # a worker acts for its owner on its own routes
+    who = {"admin_login": admin_as, "admin_granted": granted}
     if kind == APP:  # a web session of the member, carried by Bearer
-        return Principal(user_id, login, admin, token_id, WEB, digest, admin_login=admin_as, app_session=True)
+        return Principal(user_id, login, admin, token_id, WEB, digest, **who, app_session=True)
     if not run:
-        return Principal(user_id, login, admin, token_id, kind, digest, admin_login=admin_as)
+        return Principal(user_id, login, admin, token_id, kind, digest, **who)
     run_id, reach, kg, project = run
     if kg:  # a KG run's token: its project's KG routes alone, never as a hub admin (``kg_run_access``)
         return Principal(user_id, login, False, token_id, kind, digest, run_id=run_id, kg_project=project)
-    return Principal(
-        user_id, login, admin, token_id, kind, digest, run_id=run_id, run_reach=frozenset(reach), admin_login=admin_as
-    )
+    return Principal(user_id, login, admin, token_id, kind, digest, run_id=run_id, run_reach=frozenset(reach), **who)
 
 
 async def still_live(conn: AsyncConnection, principal: Principal) -> bool:

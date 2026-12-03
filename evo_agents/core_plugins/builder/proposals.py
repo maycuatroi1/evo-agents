@@ -70,7 +70,7 @@ from typing import Any, Literal
 
 from fastapi import HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import ARRAY, Text, any_, func, insert, literal, select, update
+from sqlalchemy import func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.core_plugins.builder import (
@@ -108,7 +108,7 @@ from evo_agents.hub.access import has_role
 from evo_agents.hub.self_managed import SelfManaged, state_of
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
-from evo_agents.hub.server.security import Principal, admin_login
+from evo_agents.hub.server.security import Principal, hub_admins
 from evo_agents.hub.system import spec as system_spec
 from evo_agents.hub.tables import core as tables
 from evo_agents.hub.tables.areas.settings import PROPOSAL_KINDS, PROPOSAL_STATES
@@ -614,8 +614,7 @@ async def approvers(
     writers and admins for a kind of BY_WRITERS, or the project's admins; for an ``own`` install, the project's admins."""
     u, g = tables.users, tables.grants
     if kind in HUB_WIDE and not own:
-        logins = literal(sorted(admins), ARRAY(Text))
-        query = select(u.c.id).where(admin_login(u) == any_(logins))
+        query = select(u.c.id).where(hub_admins(u, admins))
     else:
         roles = ("writer", "admin") if kind in BY_WRITERS else ("admin",)
         query = select(g.c.user_id).where(g.c.project_id == access.project_id, g.c.role.in_(roles))

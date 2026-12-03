@@ -7042,3 +7042,16 @@ def test_0286_adds_the_pause_of_a_chat_bridge_and_going_back_drops_it(hub_db):
     move_to(hub_db, "0285", down=True)
     assert not added & columns(hub_db, "chat_bridges")
     assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0286") :]
+
+
+def test_0287_adds_the_admin_grant_of_an_account_and_going_back_drops_it(hub_db):
+    """0287 adds users.admin_granted_at and admin_granted_by, null on the rows it finds (the hub admins stay those of
+    the config); going back drops them."""
+    added = {"admin_granted_at", "admin_granted_by"}
+    move_to(hub_db, "0286")
+    assert not added & columns(hub_db, "users")
+    move_to(hub_db, "0287")
+    assert added <= columns(hub_db, "users")
+    move_to(hub_db, "0286", down=True)
+    assert not added & columns(hub_db, "users")
+    assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0287") :]

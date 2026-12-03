@@ -15,6 +15,9 @@ from evo_agents.hub.server.hub_admin.models.admin import (
     ACTIVE_DAYS,
     AUDIT_HOURS,
     FAILED_BUILD_DAYS,
+    LAST_ADMIN,
+    LISTED,
+    NOT_A_USER,
     TOKEN_EXPIRING_DAYS,
     TOKEN_UNUSED_DAYS,
     AdminOverview,
@@ -27,6 +30,7 @@ from evo_agents.hub.server.hub_admin.models.admin import (
     ProjectGrantCounts,
     StorageCounts,
     TokenCounts,
+    UserAdmin,
     UserGrant,
     UserRow,
     WorkerCounts,
@@ -34,14 +38,14 @@ from evo_agents.hub.server.hub_admin.models.admin import (
 from evo_agents.hub.server.hub_admin.repository import admin as repository
 from evo_agents.hub.server.orgs.repository import chart as org_store
 from evo_agents.hub.server.paging import Paging
-from evo_agents.hub.server.security import admin_login, holds
+from evo_agents.hub.server.security import admin_granted, admin_login, holds, is_hub_admin
 from evo_agents.schema.policy import Policy
 
 
 async def users(engine: AsyncEngine, config: HubConfig, page: Paging) -> list[UserRow]:
     """The page ``page`` of every user by login, each with its grants and whether ``config`` makes it an admin."""
     async with UnitOfWork(engine) as conn:
-        rows, grant_rows = await repository.users_page(conn, page, admin_login())
+        rows, grant_rows = await repository.users_page(conn, page, admin_login(), admin_granted())
     grants: dict[int, list[UserGrant]] = {}
     for row in grant_rows:
         grant = UserGrant(
@@ -55,7 +59,7 @@ async def users(engine: AsyncEngine, config: HubConfig, page: Paging) -> list[Us
     return [
         UserRow(
             login=row.login,
-            admin=config.is_admin(row.admin_login),
+            admin=is_hub_admin(config, row.admin_login, row.admin_granted),
             signed_in=row.signed_in,
             created_at=row.created_at,
             last_seen_at=row.last_seen_at,
@@ -64,6 +68,29 @@ async def users(engine: AsyncEngine, config: HubConfig, page: Paging) -> list[Us
         )
         for row in rows
     ]
+
+
+async def set_admin(engine: AsyncEngine, config: HubConfig, user, login: str, on: bool) -> UserAdmin:
+    """Make user ``login`` a hub admin (``on``), or take back the grant of one, as hub admin ``user`` does, with its
+    audit row: 404 for a login the hub has no user of, 409 to take it back from a login EVO_HUB_ADMINS lists (the
+    config wins) or from the last hub admin. A flag that is set already changes nothing and is not audited."""
+    async with UnitOfWork(engine) as conn:
+        row = await repository.admin_holder(conn, login, admin_login())
+        if row is None:
+            raise HTTPException(404, NOT_A_USER.format(login=login))
+        user_id, name, admin_as, granted = row
+        listed = config.is_admin(admin_as)
+        if not on and listed:
+            raise HTTPException(409, LISTED.format(login=name))
+        if not on and granted and not config.admins and not await repository.other_granted_admin(conn, user_id):
+            raise HTTPException(409, LAST_ADMIN.format(login=name))
+        if on != granted:
+            await repository.set_admin_grant(conn, user_id, user.user_id if on else None)
+            target = f"user:{name} admin={'on' if on else 'off'}"
+            await audit.record(
+                conn, actor_id=user.user_id, token_id=user.token_id, action=audit.USER_ADMIN, target=target
+            )
+    return UserAdmin(login=name, admin=on or listed, listed=listed, granted=on)
 
 
 async def project_ladder(conn: AsyncConnection, name: str) -> tuple[int, list[str]]:

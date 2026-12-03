@@ -99,6 +99,37 @@ same images, with its own branding, publishers and plugins. [docs/srs-plugin.md]
 [docs/tasks-plugin.md](tasks-plugin.md) cover the core plugins srs (BA documents with versions, approval and
 @ba) and tasks (a backlog linked to use cases and plan steps).
 
+## Admin operations from the CLI
+
+Each change below has a route of the hub and a command, so nobody writes to the hub's database by hand. Each route
+checks the role the web asks for the same change, and writes an audit row with who made it and when (the Audit page
+of the web, `GET /v1/admin/audit`).
+
+| Operation | Command | Route | Who | Audit action |
+| --- | --- | --- | --- | --- |
+| A live worker of the pool's owner joins a pool | `worker pool add-node NAME --worker W` | `POST /v1/worker-pools/{name}/nodes` | the pool's owner | `worker_pool.node_add` |
+| A worker leaves a pool | `worker pool remove-node NAME --worker W` | `DELETE /v1/worker-pools/{name}/nodes/{worker}` | the pool's owner | `worker_pool.node_remove` |
+| A queued run moves to another agent profile | `hub run profile RUN PROFILE` | `POST /v1/projects/{p}/runs/{id}/profile` | a writer of the project | `run.profile` |
+| A chat bridge is paused or active again, its bot turns bounded | `hub chat bridge CHAT BRIDGE --state paused --bot-turns N` | `PATCH /v1/chats/{id}/bridges/{bridge_id}` | an admin of the chat, a hub admin | `chat.bridge_set` |
+| A work item of the Loop is queued, done or cancelled | `hub loop item ITEM --state done` | `POST /v1/projects/{p}/loop/items/{id}/state` | a writer of the project | `loop.item_state` |
+| An account of one's own takes a new name | `hub account set NAME --name NEW` | `PATCH /v1/accounts/{name}` | its owner | `account.set` |
+| A login is made a hub admin, or that is taken back | `hub admin users --admin LOGIN`, `--no-admin LOGIN` | `PUT`, `DELETE /v1/admin/users/{login}/admin` | a hub admin | `user.admin` |
+
+A run that a worker holds already does not move (409), nor does a finished work item, nor one whose run still goes.
+A paused bridge sends nothing of its chat out until it is active again. `--bot-turns off` lets the bots of a bridge
+answer each other without a bound. `hub admin users --no-admin` never takes the flag from a login `EVO_HUB_ADMINS`
+lists, which the config keeps an admin, nor from the last hub admin (409). A credential the api process holds is read
+again once the change commits.
+
+```sh
+evo-agents worker pool add-node northwind --worker lumen-box
+evo-agents hub run profile 4211 @reviewer --project demo
+evo-agents hub chat bridge 12 3 --state paused --bot-turns 4
+evo-agents hub loop item 87 --state cancelled --project demo
+evo-agents hub account set claude-a --name claude-team
+evo-agents hub admin users --admin lumen-ops
+```
+
 ## The web
 
 The hub's web interface (`web/`) is where people read the hub, answer decisions and dispatch runs. From 0.6.0 it

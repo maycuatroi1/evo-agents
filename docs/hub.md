@@ -343,7 +343,10 @@ was issued to this App, so a personal token or another App's token signs nobody 
 The logins in `EVO_HUB_ADMINS` are hub admins. The hub binds each listed login to the GitHub account that first signs
 in with it (`users.admin_login`): that account stays an admin after it renames itself on GitHub, and an account that
 takes the login later is not one. To move a listed login to another account, an operator clears the binding
-(`users.admin_login` set to null) and the new account signs in. An admin registers projects and grants roles; a login
+(`users.admin_login` set to null) and the new account signs in. A hub admin can make another member a hub admin
+without a change of the config, `evo-agents hub admin users --admin LOGIN`, and take it back with `--no-admin LOGIN`
+(`users.admin_granted_at`, the audit row `user.admin`); neither touches a login the config lists, nor the last hub
+admin. An admin registers projects and grants roles; a login
 can be granted before its first sign-in, and the grant waits for it:
 
 ```sh
