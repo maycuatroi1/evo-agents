@@ -77,6 +77,12 @@ class BaselineItem(BaseModel):
     )
     reason: str
     evidence: list[BaselineEvidence]
+    waiting_on: list[dict] = Field(
+        default_factory=list,
+        description="what a use case delivering waits on before it counts as delivered: {on: release_branch, repo, "
+        "branch, pr}, {on: failed, criteria} or {on: acceptance, criteria, person?}; empty otherwise",
+    )
+    no_acceptance: bool = Field(False, description="delivered with no acceptance criteria to check")
 
 
 class SrsBaseline(BaseModel):
@@ -199,7 +205,11 @@ async def _approved_at(conn: AsyncConnection, document_id: int) -> dict[str, dat
     return found
 
 
-def _item(case: UseCase, state: str, source: str, reason: str, evidence: list[dict]) -> BaselineItem:
+def _item(
+    case: UseCase, state: str, source: str, reason: str, evidence: list[dict], row: Mapping | None = None
+) -> BaselineItem:
+    row = row or {}
+    waits = row.get("waiting_on") if state == DELIVERING else None
     return BaselineItem(
         code=case.ref,
         title=case.title,
@@ -208,6 +218,8 @@ def _item(case: UseCase, state: str, source: str, reason: str, evidence: list[di
         source=source,
         reason=reason,
         evidence=[BaselineEvidence(**line) for line in evidence],
+        waiting_on=[wait for wait in waits if isinstance(wait, dict)] if isinstance(waits, list) else [],
+        no_acceptance=state == DELIVERED and row.get("no_acceptance") is True,
     )
 
 
@@ -248,7 +260,8 @@ async def view(
         if row is not None:
             said, by = row.evidence.get("reason"), row.evidence.get("by")
             reason = f"set by {by}: {said}" if said and by else said or (f"set by {by}" if by else "")
-            items.append(_item(case, row.state, row.source, str(reason), row.evidence.get("evidence") or []))
+            lines = row.evidence.get("evidence") or []
+            items.append(_item(case, row.state, row.source, str(reason), lines, row.evidence))
         else:
             found = proposals[key]
             items.append(_item(case, found.state, "proposal", found.reason, [e.as_dict() for e in found.evidence]))

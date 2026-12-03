@@ -94,6 +94,8 @@ def test_autonomy_policy_has_the_keys_and_defaults_the_member_approved():
         "loop.caps.author.turns": 200,
         "loop.caps.plan.minutes": 240,
         "loop.caps.plan.turns": 600,
+        # plan delivered-means-verified: a run's agent signs the acceptance criteria off unless a person must
+        "loop.delivery.qa": "agent",
         # plan problem-oriented-hub: a solution goes through use cases when the project keeps SRS documents
         "loop.use_cases": "auto",
         # plan active-context-answers: the prompt of a run carries the confirmed answers that match it
@@ -115,6 +117,7 @@ def test_autonomy_policy_has_the_keys_and_defaults_the_member_approved():
     assert {key.name: key.default for key in autonomy.REPO_KEYS} == {
         "mode": "off",
         "target_branch": None,
+        "release_branch": None,
         "prod_release": "immediate",
         "after_uat_hours": 4,
         "jobs.uat_check": None,
@@ -195,7 +198,7 @@ def test_autonomy_policy_problems_name_each_key_and_value_it_refuses():
         'loop.timezone: null or a time zone name such as Asia/Ho_Chi_Minh, at most 64 characters, not "Asia/Ho Chi '
         'Minh"',
         "loop.budget: no such key; loop takes enabled, timezone, business, development, repo_max_running, "
-        "dispatches_per_hour, max_items_per_hour, stable_hours, brainstorm, require_sprint, caps, use_cases",
+        "dispatches_per_hour, max_items_per_hour, stable_hours, brainstorm, require_sprint, caps, delivery, use_cases",
         "later: no such key; the policy takes repos, merge, judge, breaker, audit, loop, context, routing",
     ]
     assert autonomy.problems(["merge"], FACTS) == [

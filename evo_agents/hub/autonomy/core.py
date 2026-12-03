@@ -12,6 +12,9 @@ Outside a body a key is named by its dotted path: ``merge.hold_until``, ``repos.
 ``repos.<repo>.jobs.uat_check``. A repo's name may hold a dot, so ``key_path`` reads a repo key from its known end.
 The policy has no key that caps a diff or the merges of a day (the member's answers 4 and 8 of 2026-10-21).
 
+``repos.<repo>.release_branch`` (plan delivered-means-verified, criterion a2) is the branch a deliver's change must
+reach before the Loop counts its use cases delivered; null reads as the target branch, then the default branch.
+
 ``repos.<repo>.merge_check`` (plan super-board-parity-2) is off by default: on, for a repo on github.com alone, the hub
 judges a pull request a run opened at its head before the run merges it (``evo_agents.hub.server.merge.service.check``).
 
@@ -22,7 +25,8 @@ before its breaker trips, how long a baseline stays approved before a work item 
 its weekly look at each goal, whether a frame task must be in an active sprint, the turns and minutes of the author
 and plan runs it hands out, and whether a solution goes through use cases of SRS documents (``loop.use_cases``, plan
 problem-oriented-hub: always, never, or auto, which does when the plugin srs is on and the project has an SRS
-document not archived). It has no estimate and no budget (the member's answer 1 of 2026-10-21, checkpoint of step 1).
+document not archived) and who signs the acceptance criteria of a use case off before the Loop counts it delivered
+(``loop.delivery.qa``, plan delivered-means-verified: agent, or person). It has no estimate and no budget (the member's answer 1 of 2026-10-21, checkpoint of step 1).
 ``loop.enabled`` is false by default, so a revision written before these keys reads with the Loop off.
 
 ``context.answers`` (plan active-context-answers) is false by default: true adds to the prompt of every run of the project
@@ -66,6 +70,7 @@ WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", 
 TIME_OF_DAY = re.compile(r"([01][0-9]|2[0-3]):[0-5][0-9]")  # loop.brainstorm.time, HH:MM on a 24-hour clock
 TIME_ZONE = re.compile(r"[A-Za-z][A-Za-z0-9_+\-]*(/[A-Za-z0-9_+\-]+){0,2}")  # loop.timezone, as an IANA name
 USE_CASE_MODES = ("always", "never", "auto")  # loop.use_cases (loop.model.USE_CASE_MODES)
+QA_AGENT, QA_PERSON = QA_MODES = ("agent", "person")  # loop.delivery.qa
 MAX_TIME_ZONE_CHARS = 64
 ROUTING_STRATEGIES = ("surplus-first", "cost-first", "quota-burn")  # routing.strategy (model_router.STRATEGIES)
 GATEWAY_MODEL = re.compile(r"[a-z0-9][a-z0-9_-]{0,31}/[^/\s][^\s]*")  # routing.*: <prefix>/<model>
@@ -198,6 +203,13 @@ LOOP_KEYS = (  # plan loop-engine: the Loop of the project, off by default; no e
     Key("loop.caps.plan.minutes", 240, _whole(1, 2880), "the minutes of a plan run the Loop hands out"),
     Key("loop.caps.plan.turns", 600, _whole(1, 10000), "the turns of a plan run the Loop hands out"),
     Key(
+        "loop.delivery.qa",
+        "agent",
+        _one_of(*QA_MODES),
+        "who signs a use case's criteria off before it counts as delivered: agent, a result with evidence of a run is "
+        "enough; person, a member records each passed result",
+    ),
+    Key(
         "loop.use_cases",
         "auto",
         _one_of(*USE_CASE_MODES),
@@ -290,6 +302,13 @@ REPO_KEYS = (
         _optional(_line(255)),
         "the target branch of the repo's queue; null: the repo's default branch on the hub",
     ),
+    Key(
+        "release_branch",
+        None,
+        _optional(_line(255)),
+        "the branch a change of a deliver must reach before its use cases count as delivered; null: the "
+        "target_branch, else the repo's default branch",
+    ),
     Key("prod_release", "immediate", _one_of(*RELEASES), "when the hub runs the PROD deploy after the UAT check"),
     Key("after_uat_hours", 4, _number(0, 720), "hours of a green UAT before the PROD deploy, with after_uat"),
     *(Key(f"jobs.{job}", None, _optional(_line(255)), f"the CI job of {job}; null: the repo has none") for job in JOBS),
@@ -301,6 +320,7 @@ REPO_KEYS = (
     ),
 )
 TARGET_BRANCH = "target_branch"
+RELEASE_BRANCH = "release_branch"
 MERGE_CHECK = "merge_check"
 
 
