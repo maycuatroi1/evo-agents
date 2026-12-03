@@ -204,6 +204,12 @@ class PriorityChange(StrictModel):
     priority: runs.Priority = Field(description="the run's new priority: a worker claims urgent first, low last")
 
 
+class ProfileChange(StrictModel):
+    """What POST /v1/projects/{p}/runs/{id}/profile changes of a queued run of the project."""
+
+    profile: ProfileHandle = Field(description="the handle of the agent profile the run goes under from now on")
+
+
 class CancelRequest(StrictModel):
     """What POST /v1/projects/{p}/runs/{id}/cancel may carry; both fields are optional so an older worker or command
     line, which sends no body, still cancels."""

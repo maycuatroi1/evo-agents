@@ -358,3 +358,29 @@ def test_a_run_without_a_profile_from_before_0030_is_claimed_and_leased_as_befor
     assert spec["id"] == run["id"] and spec["profile"] is None
     assert sorted(by_name(leased(client, worker, run["id"]))) == ["claude-a"]
     assert audit_rows(hub_db, "credential.lease")[-1][0].endswith(" repos=lumen-kb-docs")
+
+
+# Moving a queued run to another agent
+
+
+def test_a_writer_moves_a_queued_run_to_another_agent_whose_pool_then_claims_it(client, admin, hub_db):
+    """``evo-agents hub run profile``: the run takes the new agent's profile, version and pool, the audit and the run's
+    log say who moved it, and a run a worker holds no longer moves."""
+    profile(client, admin["owner"], "mover")
+    node = worker_of(client, admin["owner"], "mac-mini", pool="mover")
+    run = dispatched(client, admin["owner"])
+    path = f"/v1/projects/{PROJECT}/runs/{run['id']}/profile"
+    assert refused(client.post(path, json={"profile": "nobody"}, headers=admin["owner"]), 404).startswith("no agent")
+    moved = client.post(path, json={"profile": "mover"}, headers=admin["other"])  # a writer of the project
+    assert moved.status_code == 200, moved.text
+    assert (moved.json()["profile"], moved.json()["profile_version"], moved.json()["state"]) == ("mover", 1, "queued")
+    r = tables.runs
+    assert sql(hub_db, select(r.c.selector).where(r.c.id == run["id"]))[0][0] == ["pool=agent-mover"]
+    ((target, login, *_),) = audit_rows(hub_db, "run.profile")
+    assert (target, login) == (f"{PROJECT} run:{run['id']} profile=@{PROJECT}:v1->@mover:v1", "someone-else")
+    again = client.post(path, json={"profile": "mover"}, headers=admin["owner"])  # the same agent: no change
+    assert again.status_code == 200 and len(audit_rows(hub_db, "run.profile")) == 1
+    assert claim(client, node)["id"] == run["id"]
+    assert refused(client.post(path, json={"profile": PROJECT}, headers=admin["owner"]), 409).endswith(
+        "only a queued run moves to another agent profile"
+    )

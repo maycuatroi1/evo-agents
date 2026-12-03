@@ -73,6 +73,9 @@ class Runs(ProjectResource):
     def priority(self, run_id: int, level: str) -> dict:
         return self.call("POST", run_id, "priority", body={"priority": level})
 
+    def profile(self, run_id: int, handle: str) -> dict:
+        return self.call("POST", run_id, "profile", body={"profile": handle})
+
     def control(self, run_id: int, action: str, body: dict | None = None) -> dict:
         """One of the owner's controls: cancel, approve, takeover, handback, rerun or finish."""
         return self.call("POST", run_id, action, body=body)
