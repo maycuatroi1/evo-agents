@@ -208,6 +208,7 @@ TABLES |= {"machine_stops"}  # migration 0279
 TABLES |= {"remote_outages"}  # migration 0281
 TABLES |= {"secret_scrubs"}  # migration 0285
 TABLES |= {"secret_transfers"}  # migration 0289
+TABLES |= {"srs_acceptance_results"}  # migration 0290
 ALL = revisions()  # every revision the package ships, in order
 HEAD = ALL[-1]
 # The catalogs the tests read, as much of each as they use.
@@ -7132,3 +7133,20 @@ def test_0289_keeps_the_requests_to_copy_a_secret_here_and_going_back_drops_the_
     assert not _index_named(hub_db, "secret_transfers_token_key")
     assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0289") :]
     assert _index_named(hub_db, "secret_transfers_token_key") and _index_named(hub_db, "secret_transfers_owner_idx")
+
+
+def test_0290_keeps_the_results_of_acceptance_criteria_and_going_back_drops_them(hub_db):
+    """0290 adds srs_acceptance_results, one row per result of a use case's acceptance criterion, under
+    srs_acceptance_results_check (a passed or failed result carries evidence, a waived one a reason); going back drops
+    it."""
+    move_to(hub_db, "0289")
+    assert "srs_acceptance_results" not in tables(hub_db)
+    move_to(hub_db, "0290")
+    assert {"criterion", "digest", "words", "outcome", "evidence", "environment", "run_id"} <= columns(
+        hub_db, "srs_acceptance_results"
+    )
+    check = _constraint(hub_db, "srs_acceptance_results_check")
+    assert "jsonb_array_length" in check and "waived" in check
+    move_to(hub_db, "0289", down=True)
+    assert "srs_acceptance_results" not in tables(hub_db)
+    assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0290") :]
