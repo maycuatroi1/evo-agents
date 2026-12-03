@@ -9,6 +9,8 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
+pytest.importorskip("sqlalchemy")  # macOS and Windows install no hub-server extra; the quarantine reads with it
+
 from evo_agents.hub.server.workers.repository.quarantine import (
     QUARANTINE_SECONDS,
     QUARANTINE_WINDOW_SECONDS,
