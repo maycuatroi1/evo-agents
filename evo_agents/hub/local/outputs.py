@@ -408,9 +408,10 @@ def _item(data: dict, source: str, name: str, media_type: str, caption: str | No
 
 
 def _redacted(text: str | None, token: str) -> str | None:
+    from evo_agents.hub.prompt_secrets import held
     from evo_agents.hub.redact import redact
 
-    return caption_of(redact(text, [token])) if text else None
+    return caption_of(redact(text, held(token))) if text else None
 
 
 def add(data: dict, queue: Queue, found: Found, token: str, tool_call: str | None) -> list[str]:

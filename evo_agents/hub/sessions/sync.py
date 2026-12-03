@@ -39,6 +39,7 @@ from evo_agents.hub.api.project import Transcripts
 from evo_agents.hub.client import Hub, HubError, Unreachable, put_presigned
 from evo_agents.hub.memory.files import host_tag
 from evo_agents.hub.memory.places import Places
+from evo_agents.hub.prompt_secrets import held
 from evo_agents.hub.registry import default_registry, read_registry
 from evo_agents.hub.sessions import transcripts as local
 from evo_agents.infra.retry import Exponential, RetryPolicy
@@ -147,7 +148,7 @@ class Sync:
         self.base = base
         self.state = local.State(base, hub.url)
         self.machine = host_tag()
-        self.values = [hub.token]
+        self.values = held(hub.token)
         self.now = time.time()
         self.report = Report(hub.url, dry_run, project)
         self.progress = None  # a callable taking one line, for a backfill run by a person
