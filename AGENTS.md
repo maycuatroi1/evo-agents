@@ -16,6 +16,11 @@ a concrete workflow and the first steps. Put command catalogs, protocols, hooks 
   (`northwind`, `lumen-*`, `lumenops.example`); hub projects that are part of evo-agents itself may be named. Before
   committing or opening a PR, read the diff, the message and the PR body for such names. The core plugin guard
   refuses them in runs and sessions too ([docs/guard.md](docs/guard.md)); a refusal names what to rewrite.
+- Write PR titles, PR bodies and commit messages in English: evo-agents declares `language: en`, and the guard
+  refuses them with Vietnamese diacritics ([docs/guard.md](docs/guard.md#the-language-a-repo-declares)).
+- In web copy, add no subtitle, description, hint or intro that restates a title, label or control; the lint refuses
+  one outside `web/eslint/copy-baseline.json` unless it carries a constraint, consequence or security fact
+  ([web/DESIGN.md](web/DESIGN.md)).
 - Use plain language in documentation. Do not use the middle-dot character as a separator.
 
 ## Tests

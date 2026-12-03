@@ -5,7 +5,8 @@
 - ``evo-agents hub hook pre-tool-use`` (PreToolUse of Bash): a command that commits, pushes or writes text with ``gh``
   (``pr``, ``issue``, ``release``, ``api``) to a guarded repo is denied when its text, a file it names for a message
   or a body, or for a push the commits it sends, holds a private name. The reason names each name as the session
-  wrote it, so the agent rewrites it with a fictional one. A command the hook cannot read for a repo goes on: the
+  wrote it, so the agent rewrites it with a fictional one. For a repo that declares ``language: en`` the command, the
+  files it names and the messages a push sends are denied for Vietnamese diacritics the same way. A command the hook cannot read for a repo goes on: the
   hook guards what it can see and never blocks a session for its own failure.
 """
 
@@ -105,12 +106,16 @@ def check_command(policy: Policy, command: str, cwd: str) -> str | None:
     if url is None:
         return None
     texts = [command, *_files(command, where)]
+    said = list(texts)  # what the language a repo declares applies to: the command, its files, the messages pushed
     try:
         if pushing:
             words = pushing["rest"].split()
             remote = next((w for w in words if not w.startswith("-")), None)
-            texts.append(guard_check.outgoing(where, _push_source(pushing["rest"]), remote=remote))
+            messages, lines = guard_check.outgoing_parts(where, _push_source(pushing["rest"]), remote=remote)
+            texts += [*messages, *lines]
+            said += messages
         guard_check.check_text(policy, "\n".join(texts), f"this command (it writes to {url})")
+        guard_check.check_language(policy, url, "\n".join(said), f"this command (it writes to {url})")
     except guard_check.Refused as exc:
         return str(exc)
     return None

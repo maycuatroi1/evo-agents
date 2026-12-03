@@ -647,12 +647,12 @@ def deliver_plugin_events(dsn: str, body: dict) -> dict:
     a transaction of its own as the job tries it: how many were delivered, are to be tried again, and failed."""
     import asyncio
 
+    from evo_agents.hub.plugin_events import _deliver_one
     from sqlalchemy import select
     from sqlalchemy.ext.asyncio import create_async_engine
     from sqlalchemy.pool import NullPool
 
     from evo_agents.hub import tables
-    from evo_agents.hub.plugin_events import _deliver_one
 
     d, p = tables.plugin_deliveries, tables.projects
     pending = (

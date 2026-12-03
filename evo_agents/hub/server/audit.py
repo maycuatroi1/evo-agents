@@ -275,6 +275,7 @@ GUARD_TERM_ADD = "guard-term.add"  # an admin added a private name of the projec
 GUARD_TERM_REMOVE = "guard-term.remove"  # an admin removed one
 GUARD_TARGET_ADD = "guard-target.add"  # an admin added a pattern of the repos the project publishes
 GUARD_TARGET_REMOVE = "guard-target.remove"  # an admin removed one
+GUARD_TARGET_SET = "guard-target.set"  # an admin set the language it declares (" language=<code>" or none)
 # The accounts of an agent profile (evo_agents.hub.server.agent_accounts), in the project; the target is
 # "<project>/@<handle> secret:<id>", with " fields=<names>" for a change, never a name of the account or a value.
 AGENT_ACCOUNT_PUT = "agent-account.put"  # an admin gave the agent an account, or replaced the one of that name
