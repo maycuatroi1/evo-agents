@@ -25,7 +25,7 @@ whatever the hub does. `docs/hub.md` (Local runs, Outputs of runs, Memories) has
 | Hook | Command | What it does |
 |---|---|---|
 | SessionStart | `hub hook session-start` | pulls the project's memories, writes the plan copies of a harness, counts the skills to sync, and gives the session one line |
-| UserPromptSubmit | `hub hook user-prompt` | registers the session as a local run at its first message and reports it running; hands the agent answers the member gave on the hub |
+| UserPromptSubmit | `hub hook user-prompt` | registers the session as a local run at its first message and reports it running; keeps the secret-shaped values of the prompt in `~/.evo/hub/prompt-secrets.json` (0600, 7 days, never sent) so everything the session sends to the hub masks them; hands the agent answers the member gave on the hub |
 | PostToolUse | `hub hook post-tool-use` | writes a tool result longer than its threshold to `~/.evo/tool-output` and gives the model its head and tail |
 | PostToolUse | `hub hook local-tool` | puts the agent's words and the tool that ran, redacted, in the run's log; queues the files the session sent and the images of the tool's result as outputs |
 | PreToolUse (AskUserQuestion) | `hub hook local-ask` | puts the questions of the dialog to the hub as decisions of the run, with the files the session sent since the person's last message; it does not wait for an answer |

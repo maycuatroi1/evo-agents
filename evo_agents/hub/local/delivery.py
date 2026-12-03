@@ -200,9 +200,10 @@ class Delivery:
             said = given.get(entry["question"])
             body = {"text": "answered in the session"}
             if isinstance(said, str) and said.strip():
+                from evo_agents.hub.prompt_secrets import held
                 from evo_agents.hub.redact import redact
 
-                body = {"text": shorten(redact(said.strip()), 1000)}
+                body = {"text": shorten(redact(said.strip(), held()), 1000)}
                 if said in entry["keys"]:
                     body = {"option": entry["keys"][said]}
             try:
@@ -263,6 +264,7 @@ class Delivery:
 
 def _options(options: list) -> tuple[list[dict], dict[str, str]]:
     """The options of a question as the hub takes them, keyed 1, 2, .., and {label: key}."""
+    from evo_agents.hub.prompt_secrets import held
     from evo_agents.hub.redact import redact
 
     keys, sent = {}, []
@@ -270,9 +272,9 @@ def _options(options: list) -> tuple[list[dict], dict[str, str]]:
         label = " ".join(str(option.get("label") if isinstance(option, dict) else option).split())
         if not label:
             continue
-        shown = {"key": str(n), "label": shorten(redact(label), LABEL_CHARS)}
+        shown = {"key": str(n), "label": shorten(redact(label, held()), LABEL_CHARS)}
         if isinstance(option, dict) and isinstance(option.get("description"), str) and option["description"]:
-            shown["description"] = shorten(redact(option["description"]), DESCRIPTION_CHARS)
+            shown["description"] = shorten(redact(option["description"], held()), DESCRIPTION_CHARS)
         keys[label] = shown["key"]
         sent.append(shown)
     return sent, keys
@@ -280,6 +282,7 @@ def _options(options: list) -> tuple[list[dict], dict[str, str]]:
 
 def _question(q) -> tuple[dict, dict[str, str]] | None:
     """(the decision a question of the dialog is put as, {label: key}); None for one the hub cannot take."""
+    from evo_agents.hub.prompt_secrets import held
     from evo_agents.hub.redact import redact
 
     options = q.get("options") if isinstance(q, dict) else None
@@ -288,9 +291,13 @@ def _question(q) -> tuple[dict, dict[str, str]] | None:
     sent, keys = _options(options)
     if len(sent) < OPTIONS[0]:
         return None
-    body = {"category": "question", "question": shorten(redact(q["question"]).strip(), QUESTION_CHARS), "options": sent}
+    body = {
+        "category": "question",
+        "question": shorten(redact(q["question"], held()).strip(), QUESTION_CHARS),
+        "options": sent,
+    }
     header = q.get("header")
     multi = "Several options may be picked in the session. " if q.get("multiSelect") else ""
     if multi or isinstance(header, str) and header.strip():
-        body["context"] = shorten(multi + (redact(header) if isinstance(header, str) else ""), 1000).strip()
+        body["context"] = shorten(multi + (redact(header, held()) if isinstance(header, str) else ""), 1000).strip()
     return body, keys

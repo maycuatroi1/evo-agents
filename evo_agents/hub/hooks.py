@@ -690,6 +690,7 @@ def _push_digest(
     """Push the digest of session ``session_id`` unless the hub has it already; False when the hub did not answer or
     refused this machine's token, so nothing more is sent in this Stop."""
     from evo_agents.hub.memory.core import MemorySync
+    from evo_agents.hub.prompt_secrets import held as typed_secrets
     from evo_agents.hub.redact import redact_data
 
     entry = digests.get(session_id) or {}
@@ -714,7 +715,7 @@ def _push_digest(
         if record["project"] is None:  # a directory of no project: its digest stays on this machine
             digests.put(session_id, {**record, "pending": False})
             return True
-        hub.call("PUT", Digests(hub, record["project"]).path(session_id), redact_data(built, [hub.token]))
+        hub.call("PUT", Digests(hub, record["project"]).path(session_id), redact_data(built, typed_secrets(hub.token)))
     except HubError as exc:
         if not transient(exc):
             digests.put(session_id, {**record, "refused_at": now})

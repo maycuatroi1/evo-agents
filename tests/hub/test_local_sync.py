@@ -876,3 +876,63 @@ def _plan() -> dict:
         "repos": [{"repo": "app", "branch": "main", "status": "pending"}],
         "steps": [{"id": 1, "title": "Step 1", "repo": "app", "what": "do it", "status": "pending"}],
     }
+
+
+# Secrets typed in a prompt
+
+
+PASSWORD = "Zq8xT27vPq"
+
+
+def test_prompt_secret_typed_with_a_label_is_masked_when_it_shows_again_without_one(
+    own_home, fake, monkeypatch, capsys
+):
+    no_throttle(monkeypatch)
+    prompt = f"mật khẩu là {PASSWORD}, đăng nhập giúp tôi"
+    assert fire("user-prompt", payload(own_home, prompt=prompt), monkeypatch, capsys) == (0, "", "")
+    stored = own_home / ".evo" / "hub" / "prompt-secrets.json"
+    assert json.loads(stored.read_text())["values"].keys() == {PASSWORD}
+    assert stored.stat().st_mode & 0o777 == 0o600
+    assert PASSWORD not in json.dumps(fake.calls)
+
+    leaking = tool_data(own_home, 1)
+    leaking["tool_input"] = {"command": f"sshpass -p {PASSWORD} ssh app@northwind.example"}
+    leaking["tool_response"] = {"stdout": f"logged in with {PASSWORD}", "stderr": ""}
+    assert fire("local-tool", leaking, monkeypatch, capsys) == (0, "", "")
+    assert fake.events and PASSWORD not in json.dumps(fake.events) and PASSWORD not in json.dumps(fake.calls)
+    assert "sshpass -p ***" in json.dumps(fake.events)
+
+
+def test_prompt_secret_hook_never_blocks_adds_no_context_and_ignores_a_prompt_without_one(
+    own_home, fake, monkeypatch, capsys
+):
+    code, out, err = fire("user-prompt", payload(own_home, prompt=f"password: {PASSWORD}"), monkeypatch, capsys)
+    assert (code, out, err) == (0, "", "")
+    fresh = own_home / ".evo" / "hub" / "prompt-secrets.json"
+    fresh.unlink()
+    assert fire("user-prompt", payload(own_home, prompt="fix the build"), monkeypatch, capsys) == (0, "", "")
+    assert not fresh.exists()
+
+
+def test_prompt_secret_is_held_when_sync_is_off_and_expires_after_seven_days(own_home, monkeypatch, capsys):
+    from evo_agents.hub import prompt_secrets
+
+    monkeypatch.setenv(local_sync.DISABLE_VARIABLE, "0")
+    fire("user-prompt", payload(own_home, prompt=f"password is {PASSWORD}"), monkeypatch, capsys)
+    assert prompt_secrets.held("x") == ["x", PASSWORD]
+    stored = own_home / ".evo" / "hub" / "prompt-secrets.json"
+    data = json.loads(stored.read_text())
+    data["values"][PASSWORD] = time.time() - 1
+    stored.write_text(json.dumps(data))
+    assert prompt_secrets.held("x") == ["x"]
+    stored.write_text("not json")
+    assert prompt_secrets.held() == []
+
+
+def test_prompt_secret_lines_of_a_key_are_held_one_by_one(own_home):
+    from evo_agents.hub import prompt_secrets
+
+    body = ["QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVo=", "MDEyMzQ1Njc4OWFiY2RlZmdoaWprbG1ub3A="]
+    key = "-----BEGIN OPENSSH PRIVATE KEY-----\n" + "\n".join(body) + "\n-----END OPENSSH PRIVATE KEY-----"
+    found = prompt_secrets.found_in(f"use this key\n{key}\nthanks")
+    assert all(line in found for line in body)
