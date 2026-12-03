@@ -5112,6 +5112,76 @@
         "schema": "CanvasEditResult"
       }
     },
+    "hub chat bridge": {
+      "positionals": [
+        {
+          "name": "chat",
+          "metavar": "CHAT",
+          "value": "integer",
+          "required": true,
+          "repeatable": false
+        },
+        {
+          "name": "bridge",
+          "metavar": "BRIDGE",
+          "value": "integer",
+          "required": true,
+          "repeatable": false
+        }
+      ],
+      "options": [
+        {
+          "flags": [
+            "--state"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": false,
+          "choices": [
+            "active",
+            "paused"
+          ]
+        },
+        {
+          "flags": [
+            "--bot-turns"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--json"
+          ],
+          "value": null,
+          "required": false,
+          "repeatable": false
+        }
+      ],
+      "json": {
+        "kind": "object",
+        "keys": [
+          "id",
+          "title",
+          "created_by",
+          "created_at",
+          "people",
+          "agents",
+          "label",
+          "label_level",
+          "label_levels",
+          "label_admin",
+          "restricted",
+          "last_seq",
+          "last_read_seq",
+          "kind",
+          "image_url",
+          "bridges"
+        ],
+        "schema": "Chat"
+      }
+    },
     "hub chat create": {
       "positionals": [
         {
@@ -100079,6 +100149,108 @@
               "description": "Unprocessable Entity"
             }
           }
+        },
+        "patch": {
+          "tags": [
+            "chats"
+          ],
+          "summary": "Patch Bridge",
+          "description": "Pause bridge ``bridge_id`` of the chat (nothing of the chat goes out to its group) or make it active again, and\nset the bound on the turns of bots in one thread of its group (0: none). A chat admin does it from the web or the\nCLI, a hub admin from either; audited as chat.bridge_set.",
+          "operationId": "patch_bridge_v1_chats__chat_id__bridges__bridge_id__patch",
+          "parameters": [
+            {
+              "name": "chat_id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "integer",
+                "maximum": 9223372036854775807,
+                "minimum": 1,
+                "title": "Chat Id"
+              }
+            },
+            {
+              "name": "bridge_id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "integer",
+                "title": "Bridge Id"
+              }
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatBridgeChange"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Chat"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "403": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Forbidden"
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Not Found"
+            },
+            "409": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Conflict"
+            },
+            "422": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unprocessable Entity"
+            }
+          }
         }
       },
       "/v1/chats/{chat_id}/work": {
@@ -130838,6 +131010,28 @@
               "type": "string",
               "format": "date-time",
               "title": "Linked At"
+            },
+            "state": {
+              "type": "string",
+              "enum": [
+                "active",
+                "paused"
+              ],
+              "title": "State",
+              "description": "paused: nothing of the chat goes out to the group until a chat admin makes it active",
+              "default": "active"
+            },
+            "bot_turns": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Bot Turns",
+              "description": "the turns of bots one thread of the group takes after a person last wrote there, as a chat admin or the group set it (0: no bound); null when none was set, and the plugin's default applies"
             }
           },
           "type": "object",
@@ -130849,6 +131043,43 @@
             "linked_at"
           ],
           "title": "ChatBridge"
+        },
+        "ChatBridgeChange": {
+          "properties": {
+            "state": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "active",
+                    "paused"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "State",
+              "description": "paused: nothing of the chat goes out to the group; active: it goes out again"
+            },
+            "bot_turns": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 1000.0,
+                  "minimum": 0.0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Bot Turns",
+              "description": "the turns of bots one thread of the group takes after a person last wrote there; 0: no bound"
+            }
+          },
+          "type": "object",
+          "title": "ChatBridgeChange",
+          "description": "What PATCH /v1/chats/{id}/bridges/{bridge_id} changes of a bridge; a field left out stays as it is."
         },
         "ChatBridgeCode": {
           "properties": {

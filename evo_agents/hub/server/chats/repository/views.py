@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub import chats
 from evo_agents.hub.db import one_of
+from evo_agents.hub.server.chats.models.bridges import BOT_TURNS_KEY, MAX_BOT_TURNS
 from evo_agents.hub.server.chats.models.views import BridgedTo, ChatBridge, ChatMention, ChatReaction
 from evo_agents.hub.server.profile_store import Profile, profile_of, profile_select
 from evo_agents.hub.tables import core as tables
@@ -53,15 +54,29 @@ async def bridges_of(conn: AsyncConnection, chat_id: int) -> list[ChatBridge]:
     """The linked bridges of chat ``chat_id``, oldest first."""
     b, u = tables.chat_bridges, tables.users
     query = (
-        select(b.c.id, b.c.kind, b.c.external_id, u.c.login, b.c.linked_at)
+        select(b.c.id, b.c.kind, b.c.external_id, u.c.login, b.c.linked_at, b.c.paused_at, b.c.state)
         .select_from(b.outerjoin(u, u.c.id == b.c.linked_by))
         .where(b.c.chat_id == chat_id, b.c.unlinked_at.is_(None))
         .order_by(b.c.id)
     )
     return [
-        ChatBridge(id=r.id, kind=r.kind, external_id=r.external_id, linked_by=r.login, linked_at=r.linked_at)
+        ChatBridge(
+            id=r.id,
+            kind=r.kind,
+            external_id=r.external_id,
+            linked_by=r.login,
+            linked_at=r.linked_at,
+            state="active" if r.paused_at is None else "paused",
+            bot_turns=bot_turns_of(r.state),
+        )
         for r in await conn.execute(query)
     ]
+
+
+def bot_turns_of(state) -> int | None:
+    """The bound on the turns of bots a bridge's ``state`` keeps (``chats.models.bridges.BOT_TURNS_KEY``), or None."""
+    found = (state or {}).get(BOT_TURNS_KEY)
+    return found if isinstance(found, int) and not isinstance(found, bool) and 0 <= found <= MAX_BOT_TURNS else None
 
 
 async def person_avatars(conn: AsyncConnection, logins) -> dict[str, str | None]:

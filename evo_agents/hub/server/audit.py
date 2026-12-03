@@ -301,6 +301,9 @@ CHAT_LABEL = "chat.label"
 # (evo_agents.hub.server.chats.service.bridges).
 CHAT_BRIDGE = "chat.bridge"
 CHAT_UNBRIDGE = "chat.unbridge"
+# a chat admin or a hub admin paused a bridge, made it active or set the bound on the turns of its bots: "chat:<id>
+# bridge:<id> kind:<kind> state=<active|paused> bot_turns=<n>", each part only when it changed
+CHAT_BRIDGE_SET = "chat.bridge_set"
 # The hub's store of plugins (evo_agents.hub.server.plugins.service.store), outside any project; the target is
 # "plugin:<name>@<version>", never a manifest, a bundle or a signature.
 PLUGIN_PUBLISH = "plugin.publish"  # a hub admin published a signed version, which the hub now holds

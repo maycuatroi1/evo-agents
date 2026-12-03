@@ -3369,6 +3369,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/projects/{project}/runs/{run_id}/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Profile
+         * @description Move a queued run of the project to another agent profile, for a writer of it: the profile is checked as a
+         *     dispatch checks it, and the run is placed on the new agent's pool. 409 for a run that is no longer queued.
+         */
+        post: operations["profile_v1_projects__project__runs__run_id__profile_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/worker/claim": {
         parameters: {
             query?: never;
@@ -11763,7 +11784,13 @@ export interface paths {
         delete: operations["delete_bridge_v1_chats__chat_id__bridges__bridge_id__delete"];
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Patch Bridge
+         * @description Pause bridge ``bridge_id`` of the chat (nothing of the chat goes out to its group) or make it active again, and
+         *     set the bound on the turns of bots in one thread of its group (0: none). A chat admin does it from the web or the
+         *     CLI, a hub admin from either; audited as chat.bridge_set.
+         */
+        patch: operations["patch_bridge_v1_chats__chat_id__bridges__bridge_id__patch"];
         trace?: never;
     };
     "/v1/chats/{chat_id}/work": {
@@ -20915,6 +20942,34 @@ export interface components {
              * Format: date-time
              */
             linked_at: string;
+            /**
+             * State
+             * @description paused: nothing of the chat goes out to the group until a chat admin makes it active
+             * @default active
+             * @enum {string}
+             */
+            state: "active" | "paused";
+            /**
+             * Bot Turns
+             * @description the turns of bots one thread of the group takes after a person last wrote there, as a chat admin or the group set it (0: no bound); null when none was set, and the plugin's default applies
+             */
+            bot_turns?: number | null;
+        };
+        /**
+         * ChatBridgeChange
+         * @description What PATCH /v1/chats/{id}/bridges/{bridge_id} changes of a bridge; a field left out stays as it is.
+         */
+        ChatBridgeChange: {
+            /**
+             * State
+             * @description paused: nothing of the chat goes out to the group; active: it goes out again
+             */
+            state?: ("active" | "paused") | null;
+            /**
+             * Bot Turns
+             * @description the turns of bots one thread of the group takes after a person last wrote there; 0: no bound
+             */
+            bot_turns?: number | null;
         };
         /** ChatBridgeCode */
         ChatBridgeCode: {
@@ -39291,6 +39346,17 @@ export interface components {
              * @description the fields whose value differs from the revision before
              */
             changed: string[];
+        };
+        /**
+         * ProfileChange
+         * @description What POST /v1/projects/{p}/runs/{id}/profile changes of a queued run of the project.
+         */
+        ProfileChange: {
+            /**
+             * Profile
+             * @description the handle of the agent profile the run goes under from now on
+             */
+            profile: string;
         };
         /** ProgramCount */
         ProgramCount: {
@@ -66734,6 +66800,78 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["PriorityChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Run"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    profile_v1_projects__project__runs__run_id__profile_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+                run_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileChange"];
             };
         };
         responses: {
@@ -99846,6 +99984,78 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Chat"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    patch_bridge_v1_chats__chat_id__bridges__bridge_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chat_id: number;
+                bridge_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatBridgeChange"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

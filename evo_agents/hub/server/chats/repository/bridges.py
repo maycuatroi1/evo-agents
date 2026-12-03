@@ -87,7 +87,17 @@ async def use_code(conn: AsyncConnection, code_id: int) -> None:
 
 def _columns():
     b = tables.chat_bridges
-    return (b.c.id, b.c.chat_id, b.c.plugin, b.c.kind, b.c.external_id, b.c.config, b.c.state, b.c.linked_at)
+    return (
+        b.c.id,
+        b.c.chat_id,
+        b.c.plugin,
+        b.c.kind,
+        b.c.external_id,
+        b.c.config,
+        b.c.state,
+        b.c.linked_at,
+        b.c.paused_at,
+    )
 
 
 async def insert_bridge(
@@ -189,3 +199,21 @@ async def has_bridge(conn: AsyncConnection, chat_id: int, bridge_id: int) -> boo
     b = tables.chat_bridges
     query = select(b.c.id).where(b.c.id == bridge_id, b.c.chat_id == chat_id, b.c.unlinked_at.is_(None))
     return (await conn.execute(query)).first() is not None
+
+
+async def locked_bridge(conn: AsyncConnection, chat_id: int, bridge_id: int):
+    """The linked bridge ``bridge_id`` of chat ``chat_id`` (id, kind, state, paused_at), its row locked; None for none."""
+    b = tables.chat_bridges
+    query = (
+        select(b.c.id, b.c.kind, b.c.state, b.c.paused_at)
+        .where(b.c.id == bridge_id, b.c.chat_id == chat_id, b.c.unlinked_at.is_(None))
+        .with_for_update(of=b)
+    )
+    return (await conn.execute(query)).one_or_none()
+
+
+async def set_paused(conn: AsyncConnection, bridge_id: int, paused: bool, actor_id: int | None) -> None:
+    """Pause linked bridge ``bridge_id`` now, by ``actor_id``, or make it active again."""
+    b = tables.chat_bridges
+    values = {"paused_at": func.now(), "paused_by": actor_id} if paused else {"paused_at": None, "paused_by": None}
+    await conn.execute(update(b).values(**values).where(b.c.id == bridge_id, b.c.unlinked_at.is_(None)))

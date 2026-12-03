@@ -7,7 +7,11 @@ web session for a kind of channel a core plugin contributes, once every one of t
 grants it chats:read and chats:write. A machine token cannot make one, so a token that leaked cannot bridge a chat to a
 group of its own. The plugin redeems the code from the group (``bridge_link``) while that session lives and the person
 who made it is still a chat admin; a group bridges one chat at a time. A bridge comes off from the web or the CLI (a
-chat admin), from the group (the plugin, ``via`` bot) or by a hub admin; each link and unlink is audited.
+chat admin), from the group (the plugin, ``via`` bot) or by a hub admin; each link and unlink is audited. The same
+people pause a bridge or make it active again, and set the bound on the turns of bots in one thread of its group
+(PATCH /v1/chats/{id}/bridges/{bridge_id}, ``change_bridge``, audited as chat.bridge_set): a paused bridge sends
+nothing of the chat out (``core_plugin_api``'s ``bridge_message`` reads None), while what its group writes still comes
+in; the bound is the key ``bot_turns`` of the bridge's state, which the group's own command sets too.
 
 What a bridge carries: a message of the chat goes out (``chat_bridge_events``) when the sink of kind channel of the
 bridge's kind allows its label in every project the label names (``chats.service.access.channel_cleared``), its text
@@ -30,15 +34,18 @@ from evo_agents.hub.server import audit
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.chats.models.access import ChatAccess
 from evo_agents.hub.server.chats.models.bridges import (
+    BOT_TURNS_KEY,
     FROM_SESSION,
     GROUP_TAKEN,
     NO_BRIDGE,
     NOT_ADMIN,
+    NOT_BRIDGE_ADMIN,
     NOT_GRANTED,
     READS,
     UNKNOWN_KIND,
     UNLINKED_VIA,
     WRITES,
+    ChatBridgeChange,
 )
 from evo_agents.hub.server.chats.models.views import Chat
 from evo_agents.hub.server.chats.repository import bridges as store
@@ -166,4 +173,34 @@ async def remove_bridge(engine: AsyncEngine, user: Principal, chat_id: int, brid
             names = ", ".join(p.name for p in chat.projects)
             raise HTTPException(403, NOT_ADMIN.format(chat=chat_id, names=names))
         await unlink(conn, bridge_id, via, actor_id=user.user_id, token_id=user.token_id)
+        return await chat_view(conn, chat)
+
+
+async def change_bridge(
+    engine: AsyncEngine, user: Principal, chat_id: int, bridge_id: int, change: ChatBridgeChange
+) -> Chat:
+    """Pause bridge ``bridge_id`` of chat ``chat_id``, make it active again or set the bound on the turns of its bots,
+    for a chat admin (from the web or the CLI) or a hub admin, as ``remove_bridge`` checks: the chat as it reads now;
+    404 for a bridge the chat does not have, 403 for anyone else. What changes nothing is not audited."""
+    async with UnitOfWork(engine) as conn:
+        chat = await chat_access(conn, user, chat_id, lock=True)
+        row = await store.locked_bridge(conn, chat_id, bridge_id)
+        if row is None:
+            raise HTTPException(404, NO_BRIDGE.format(chat=chat_id, bridge=bridge_id))
+        if not (user.scope is None and (user.admin or await label_admin(conn, chat))):
+            names = ", ".join(p.name for p in chat.projects)
+            raise HTTPException(403, NOT_BRIDGE_ADMIN.format(chat=chat_id, names=names))
+        changed = []
+        if change.state is not None and (change.state == "paused") != (row.paused_at is not None):
+            await store.set_paused(conn, bridge_id, change.state == "paused", user.user_id)
+            changed.append(f"state={change.state}")
+        if change.bot_turns is not None and dict(row.state).get(BOT_TURNS_KEY) != change.bot_turns:
+            await store.set_state(conn, bridge_id, {**dict(row.state), BOT_TURNS_KEY: change.bot_turns})
+            changed.append(f"bot_turns={change.bot_turns}")
+        if changed:
+            target = " ".join([f"chat:{chat_id} bridge:{bridge_id} kind:{row.kind}", *changed])
+            await audit.record(
+                conn, actor_id=user.user_id, token_id=user.token_id, action=audit.CHAT_BRIDGE_SET, target=target
+            )
+            log.info("chat bridge changed", extra={"chat_id": chat_id, "bridge_id": bridge_id, "change": changed})
         return await chat_view(conn, chat)

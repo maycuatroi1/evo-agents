@@ -28,7 +28,8 @@ Revision 0165 bridges a group chat to groups of a core plugin's channel
 group's id there, the config and state the plugin keeps, who linked it and who unlinked it, from where),
 chat_bridge_codes the one-time codes a chat admin links one with, chat_bridge_messages the group's id of each message a
 bridge carried in or out; chat_messages takes ``via``, the kind of channel a message came in by. ``bridge_tables`` adds
-them.
+them. Revision 0286 gives chat_bridges paused_at and paused_by: a bridge a chat admin or a hub admin paused, which
+sends nothing of the chat out to its group, NULL while it is active.
 
 Revision 0213 gives chat_messages ``from_output_id``, the interactive answer (an output of a run) a person sent the
 message from, which the message keeps as its source and the hub's rate limit counts (``chats.service.answers``).
@@ -287,9 +288,12 @@ def bridge_tables(metadata: MetaData) -> tuple[Table, Table, Table]:
         Column("unlinked_at", DateTime(timezone=True)),
         Column("unlinked_by", BigInteger),
         Column("unlinked_via", Text),  # web, cli, bot or admin
+        Column("paused_at", DateTime(timezone=True)),  # 0286
+        Column("paused_by", BigInteger),
         fkey("chat_bridges", "chat_id", "chats.id", ondelete="CASCADE"),
         fkey("chat_bridges", "linked_by", "users.id", ondelete="SET NULL"),
         fkey("chat_bridges", "unlinked_by", "users.id", ondelete="SET NULL"),
+        fkey("chat_bridges", "paused_by", "users.id", ondelete="SET NULL"),
         PrimaryKeyConstraint("id", name="chat_bridges_pkey"),
     )
     linked = bridges.c.unlinked_at.is_(None)

@@ -7029,3 +7029,16 @@ def test_0285_keeps_the_version_at_nightly_and_since_when_the_hub_runs_behind_an
     move_to(hub_db, "0284", down=True)
     assert not added & columns(hub_db, "hub_nightly")
     assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0285") :]
+
+
+def test_0286_adds_the_pause_of_a_chat_bridge_and_going_back_drops_it(hub_db):
+    """0286 adds chat_bridges.paused_at and paused_by, null on the rows it finds (each bridge stays active); going back
+    drops them."""
+    added = {"paused_at", "paused_by"}
+    move_to(hub_db, "0285")
+    assert not added & columns(hub_db, "chat_bridges")
+    move_to(hub_db, "0286")
+    assert added <= columns(hub_db, "chat_bridges")
+    move_to(hub_db, "0285", down=True)
+    assert not added & columns(hub_db, "chat_bridges")
+    assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0286") :]
