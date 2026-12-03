@@ -15,9 +15,12 @@ from tests.hub import pg
 if not pg.DSN:
     pytest.skip(pg.SKIP_REASON, allow_module_level=True)
 
-from sqlalchemy import func, text
+from sqlalchemy import column, delete, func, insert, table, update
+from sqlalchemy.dialects import postgresql
+from sqlalchemy.dialects.postgresql import ENUM, JSONB
 
 from evo_agents.hub import jobs
+from evo_agents.hub.kg.build.queue import JOB_STATUS
 from evo_agents.hub.server.runs.service import reaper as run_reaper
 from tests.hub.live import sql
 from tests.hub.test_runs import (  # noqa: F401 (the fixtures client and hub)
@@ -36,6 +39,37 @@ from tests.hub.test_runs import (  # noqa: F401 (the fixtures client and hub)
     state_of,
 )
 
+# procrastinate's tables, as the hub's worker writes them: the columns a job of the reaper fills in
+EVENT_TYPE = ENUM(
+    "deferred",
+    "started",
+    "deferred_for_retry",
+    "failed",
+    "succeeded",
+    "cancelled",
+    "abort_requested",
+    "aborted",
+    "scheduled",
+    "retried",
+    name="procrastinate_job_event_type",
+    create_type=False,
+)
+JOBS = table(
+    "procrastinate_jobs",
+    column("id"),
+    column("queue_name"),
+    column("task_name"),
+    column("args", JSONB),
+    column("status", JOB_STATUS),
+)
+EVENTS = table("procrastinate_events", column("job_id"), column("type", EVENT_TYPE), column("at"))
+PERIODIC_DEFERS = table(
+    "procrastinate_periodic_defers",
+    column("task_name"),
+    column("defer_timestamp"),
+    column("job_id"),
+    column("periodic_id"),
+)
 TIMEOUT_MIN = 240
 AGENT_MINUTES = 1813  # the agent time the replayed run reached
 
@@ -109,32 +143,14 @@ def test_a_run_whose_end_raises_keeps_no_other_run_past_its_timeout_from_ending(
 def reaper_job(db, status: str, ended_minutes_ago: float | None) -> None:
     """A job hub.recover_runs in procrastinate's tables in ``status``, its last event that many minutes ago, and the
     periodic defer of the hub's worker that queued it."""
-    job_id = sql(
-        db,
-        text(
-            "INSERT INTO procrastinate_jobs (queue_name, task_name, args, status)"
-            " VALUES (:queue, :task, '{}', CAST(:status AS procrastinate_job_status)) RETURNING id"
-        ),
-        {"queue": jobs.LEASE, "task": jobs.RECOVER_RUNS, "status": status},
-    )[0][0]
-    sql(db, text("DELETE FROM procrastinate_events WHERE job_id = :job"), {"job": job_id})
+    j, e = JOBS, EVENTS
+    job = insert(j).values(queue_name=jobs.LEASE, task_name=jobs.RECOVER_RUNS, args={}, status=status)
+    job_id = sql(db, job.returning(j.c.id))[0][0]
+    sql(db, delete(e).where(e.c.job_id == job_id))
     if ended_minutes_ago is not None:
-        sql(
-            db,
-            text(
-                "INSERT INTO procrastinate_events (job_id, type, at) VALUES"
-                " (:job, CAST(:type AS procrastinate_job_event_type), now() - make_interval(mins => :ago))"
-            ),
-            {"job": job_id, "type": status, "ago": ended_minutes_ago},
-        )
-    sql(
-        db,
-        text(
-            "INSERT INTO procrastinate_periodic_defers (task_name, defer_timestamp, job_id, periodic_id)"
-            " VALUES (:task, :stamp, :job, '') ON CONFLICT DO NOTHING"
-        ),
-        {"task": jobs.RECOVER_RUNS, "stamp": job_id, "job": job_id},
-    )
+        sql(db, insert(e).values(job_id=job_id, type=status, at=func.now() - timedelta(minutes=ended_minutes_ago)))
+    defer = {"task_name": jobs.RECOVER_RUNS, "defer_timestamp": job_id, "job_id": job_id, "periodic_id": ""}
+    sql(db, postgresql.insert(PERIODIC_DEFERS).values(defer).on_conflict_do_nothing())
 
 
 def health(client) -> tuple[int, dict]:
@@ -154,7 +170,7 @@ def test_health_says_when_the_reaper_last_passed_and_fails_once_that_is_over_fiv
     reaper_job(hub_db, "doing", None)
     assert health(client)[0] == 200
     # ten minutes later, with no pass since: the reaper stopped
-    sql(hub_db, text("UPDATE procrastinate_events SET at = at - interval '10 minutes'"))
+    sql(hub_db, update(EVENTS).values(at=EVENTS.c.at - timedelta(minutes=10)))
     status, body = health(client)
     assert (status, body["status"]) == (503, "unavailable")
     assert "reaper" in body["failed"] and body["reaper_last_pass_at"] is not None

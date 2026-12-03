@@ -38,6 +38,9 @@ def stub_run(home: WorkerHome, done: list) -> SimpleNamespace:
     async def closed():
         done.append("browser")
 
+    async def stopped():
+        pass
+
     run = SimpleNamespace(
         id=RUN_ID,
         state="done",
@@ -46,6 +49,9 @@ def stub_run(home: WorkerHome, done: list) -> SimpleNamespace:
         _background=set(),
         agent=SimpleNamespace(terminal=SimpleNamespace(close_web=full), close_browser=closed),
         outputs=SimpleNamespace(close=full),
+        _move_keys=full,  # moving the run's ssh keys out of ~/.ssh cannot write either
+        _stop_scope=stopped,
+        end_pending=False,
         credentials=SimpleNamespace(release=release),
         sender=SimpleNamespace(close=lambda: done.append("sender"), settled=True, poke=lambda: None),
         spool=SimpleNamespace(append=full_disk, remove=full_disk),

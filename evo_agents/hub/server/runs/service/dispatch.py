@@ -310,7 +310,7 @@ class ActivePlanRun(IntegrityError):
 
     def __init__(self, plan_id: str, run_id: int):
         why = f"plan {plan_id} has plan run #{run_id} active already"
-        super().__init__("INSERT INTO runs", None, psycopg.errors.UniqueViolation(why))
+        super().__init__(str(insert(tables.runs)), None, psycopg.errors.UniqueViolation(why))
         self.run_id = run_id
 
 
