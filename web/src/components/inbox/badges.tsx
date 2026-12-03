@@ -6,6 +6,7 @@ import {
   CalendarClock,
   CalendarDays,
   CalendarX,
+  CircleArrowUp,
   CircleCheck,
   CirclePause,
   CircleX,
@@ -141,6 +142,7 @@ export const NOTICE_LOOK: Record<NoticeKind, { icon: LucideIcon }> = {
   machine_stopped: { icon: ServerOff },
   run_stuck: { icon: TimerOff },
   plan_idle: { icon: CalendarX },
+  hub_behind: { icon: CircleArrowUp },
 };
 
 /** Whether the web has a name and an icon for a kind of notice; a core plugin's own kind may have none. */

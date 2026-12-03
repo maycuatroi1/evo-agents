@@ -8423,7 +8423,8 @@
       "kg_build_halted": "Build knowledge graph của một project liên tục bị dừng và không được xếp lại nữa",
       "machine_stopped": "Một máy đã ngừng nhận run",
       "run_stuck": "Một run bị kẹt: không worker nào nhận, hoặc không decision nào mở để chạy tiếp",
-      "plan_idle": "Một plan có bước sẵn sàng nhưng chưa từng chạy"
+      "plan_idle": "Một plan có bước sẵn sàng nhưng chưa từng chạy",
+      "hub_behind": "Hub đã chạy sau bản nightly hơn một ngày"
     },
     "item": {
       "unread": "Chưa đọc",

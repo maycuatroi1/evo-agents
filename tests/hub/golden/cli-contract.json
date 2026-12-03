@@ -47157,6 +47157,198 @@
           }
         }
       },
+      "/v1/worker-pools/{name}/nodes": {
+        "post": {
+          "tags": [
+            "worker pools"
+          ],
+          "summary": "Add Pool Node",
+          "description": "Make a live worker of the pool's owner a node of the pool: it takes the pool's slots and projects, keeps its\nown projects and the runs it holds.",
+          "operationId": "add_pool_node_v1_worker_pools__name__nodes_post",
+          "parameters": [
+            {
+              "name": "name",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,105}$",
+                "description": "the pool's name",
+                "title": "Name"
+              },
+              "description": "the pool's name"
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PoolNodeRequest"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Pool"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "403": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Forbidden"
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Not Found"
+            },
+            "409": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Conflict"
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/v1/worker-pools/{name}/nodes/{worker}": {
+        "delete": {
+          "tags": [
+            "worker pools"
+          ],
+          "summary": "Remove Pool Node",
+          "description": "Take a node out of the pool: the worker stays live, in no pool, and the runs it holds go on.",
+          "operationId": "remove_pool_node_v1_worker_pools__name__nodes__worker__delete",
+          "parameters": [
+            {
+              "name": "name",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,105}$",
+                "description": "the pool's name",
+                "title": "Name"
+              },
+              "description": "the pool's name"
+            },
+            {
+              "name": "worker",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,105}$",
+                "title": "Worker"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Pool"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "403": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Forbidden"
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Not Found"
+            },
+            "409": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Conflict"
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
       "/v1/worker-pools/{name}/tokens": {
         "post": {
           "tags": [
@@ -141531,7 +141723,7 @@
             "stored": {
               "type": "integer",
               "title": "Stored",
-              "description": "events of this batch stored now; the others were resends or after a gap"
+              "description": "events of this batch stored now; the others were resends, after a gap or past the cap"
             }
           },
           "type": "object",
@@ -144705,6 +144897,54 @@
               ],
               "title": "Reaper Last Pass At",
               "description": "when the newest pass of the reaper (job hub.recover_runs) that succeeded ended; older than 5 minutes fails the status as reaper"
+            },
+            "commit": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Commit",
+              "description": "the commit the hub's image was built from, when its build passed EVO_HUB_COMMIT"
+            },
+            "nightly": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Nightly"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "the tag nightly as the hub last read it; null until a read succeeded"
+            },
+            "behind_nightly": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Behind Nightly",
+              "description": "whether the hub runs behind nightly; null while nightly or its version is unread. Fails nothing"
+            },
+            "behind_nightly_since": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Behind Nightly Since",
+              "description": "since when the hub runs behind nightly; its hub admins are told after 24 hours"
             }
           },
           "type": "object",
@@ -159393,6 +159633,40 @@
           "title": "NightSummary",
           "description": "One night of a project's night shift: what it queued, how those runs ended, what they cost, and its review."
         },
+        "Nightly": {
+          "properties": {
+            "commit": {
+              "type": "string",
+              "title": "Commit",
+              "description": "the commit the tag nightly pointed to at the last read"
+            },
+            "version": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Version",
+              "description": "the package version at that commit; null until it was read"
+            },
+            "read_at": {
+              "type": "string",
+              "format": "date-time",
+              "title": "Read At",
+              "description": "when the hub last read nightly"
+            }
+          },
+          "type": "object",
+          "required": [
+            "commit",
+            "version",
+            "read_at"
+          ],
+          "title": "Nightly"
+        },
         "NightlyRead": {
           "properties": {
             "commit": {
@@ -159996,7 +160270,7 @@
                 "$ref": "#/components/schemas/TierChoice"
               },
               "type": "array",
-              "maxItems": 48,
+              "maxItems": 49,
               "title": "Tiers",
               "description": "the kinds to set; the others stay"
             },
@@ -169851,6 +170125,21 @@
             "last_heartbeat_at"
           ],
           "title": "PoolNode"
+        },
+        "PoolNodeRequest": {
+          "properties": {
+            "worker": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,105}$",
+              "title": "Worker",
+              "description": "the id or the name of a live worker to add"
+            }
+          },
+          "type": "object",
+          "required": [
+            "worker"
+          ],
+          "title": "PoolNodeRequest"
         },
         "PoolPolicy": {
           "properties": {
@@ -199557,7 +199846,8 @@
                 "kg_build_halted",
                 "machine_stopped",
                 "run_stuck",
-                "plan_idle"
+                "plan_idle",
+                "hub_behind"
               ],
               "title": "Kind",
               "description": "a kind of notification: decision, proposal or a notice's"
@@ -199639,7 +199929,8 @@
                 "kg_build_halted",
                 "machine_stopped",
                 "run_stuck",
-                "plan_idle"
+                "plan_idle",
+                "hub_behind"
               ],
               "title": "Kind",
               "description": "a kind of notification: decision, proposal or a notice's"

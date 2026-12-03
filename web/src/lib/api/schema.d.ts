@@ -2971,6 +2971,47 @@ export interface paths {
         patch: operations["update_pool_v1_worker_pools__name__patch"];
         trace?: never;
     };
+    "/v1/worker-pools/{name}/nodes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Pool Node
+         * @description Make a live worker of the pool's owner a node of the pool: it takes the pool's slots and projects, keeps its
+         *     own projects and the runs it holds.
+         */
+        post: operations["add_pool_node_v1_worker_pools__name__nodes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/worker-pools/{name}/nodes/{worker}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove Pool Node
+         * @description Take a node out of the pool: the worker stays live, in no pool, and the runs it holds go on.
+         */
+        delete: operations["remove_pool_node_v1_worker_pools__name__nodes__worker__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/worker-pools/{name}/tokens": {
         parameters: {
             query?: never;
@@ -25843,7 +25884,7 @@ export interface components {
             ack_seq: number;
             /**
              * Stored
-             * @description events of this batch stored now; the others were resends or after a gap
+             * @description events of this batch stored now; the others were resends, after a gap or past the cap
              */
             stored: number;
         };
@@ -27228,6 +27269,23 @@ export interface components {
              * @description when the newest pass of the reaper (job hub.recover_runs) that succeeded ended; older than 5 minutes fails the status as reaper
              */
             reaper_last_pass_at?: string | null;
+            /**
+             * Commit
+             * @description the commit the hub's image was built from, when its build passed EVO_HUB_COMMIT
+             */
+            commit?: string | null;
+            /** @description the tag nightly as the hub last read it; null until a read succeeded */
+            nightly?: components["schemas"]["Nightly"] | null;
+            /**
+             * Behind Nightly
+             * @description whether the hub runs behind nightly; null while nightly or its version is unread. Fails nothing
+             */
+            behind_nightly?: boolean | null;
+            /**
+             * Behind Nightly Since
+             * @description since when the hub runs behind nightly; its hub admins are told after 24 hours
+             */
+            behind_nightly_since?: string | null;
         };
         /**
          * HealthReport
@@ -33369,6 +33427,25 @@ export interface components {
              */
             figures: boolean;
         };
+        /** Nightly */
+        Nightly: {
+            /**
+             * Commit
+             * @description the commit the tag nightly pointed to at the last read
+             */
+            commit: string;
+            /**
+             * Version
+             * @description the package version at that commit; null until it was read
+             */
+            version: string | null;
+            /**
+             * Read At
+             * Format: date-time
+             * @description when the hub last read nightly
+             */
+            read_at: string;
+        };
         /**
          * NightlyRead
          * @description Where the tag nightly of evo-agents pointed when the hub last read it (evo_agents.hub.nightly).
@@ -38058,6 +38135,14 @@ export interface components {
             created_at: string;
             /** Last Heartbeat At */
             last_heartbeat_at: string | null;
+        };
+        /** PoolNodeRequest */
+        PoolNodeRequest: {
+            /**
+             * Worker
+             * @description the id or the name of a live worker to add
+             */
+            worker: string;
         };
         /**
          * PoolPolicy
@@ -50907,7 +50992,7 @@ export interface components {
              * @description a kind of notification: decision, proposal or a notice's
              * @enum {string}
              */
-            kind: "decision" | "proposal" | "push_default_branch" | "merge_default_branch" | "plan_finished" | "run_failed" | "curator_brief" | "curator_paused" | "author_waiting" | "chat_mention" | "chat_added" | "plugin_disabled" | "builder_proposal" | "canvas_baseline" | "merge_paused" | "release" | "pm_daily" | "pm_escalation" | "run_outputs" | "loop_paused" | "goal_review" | "loop_brief" | "plugin_notice" | "autonomy" | "worker_doctor" | "browser_needs_login" | "curator_probe_report" | "opportunity_window" | "market_install_request" | "market_license_expiring" | "today" | "kg_optimize" | "agent_pool_empty" | "srs_adopt" | "kg_pipeline" | "system_daily_cap" | "srs_review" | "srs_reviewed" | "srs_comment" | "ops_cap" | "ops_paused" | "ops_digest" | "cron_paused" | "run_admin_action" | "kg_build_halted" | "machine_stopped" | "run_stuck" | "plan_idle";
+            kind: "decision" | "proposal" | "push_default_branch" | "merge_default_branch" | "plan_finished" | "run_failed" | "curator_brief" | "curator_paused" | "author_waiting" | "chat_mention" | "chat_added" | "plugin_disabled" | "builder_proposal" | "canvas_baseline" | "merge_paused" | "release" | "pm_daily" | "pm_escalation" | "run_outputs" | "loop_paused" | "goal_review" | "loop_brief" | "plugin_notice" | "autonomy" | "worker_doctor" | "browser_needs_login" | "curator_probe_report" | "opportunity_window" | "market_install_request" | "market_license_expiring" | "today" | "kg_optimize" | "agent_pool_empty" | "srs_adopt" | "kg_pipeline" | "system_daily_cap" | "srs_review" | "srs_reviewed" | "srs_comment" | "ops_cap" | "ops_paused" | "ops_digest" | "cron_paused" | "run_admin_action" | "kg_build_halted" | "machine_stopped" | "run_stuck" | "plan_idle" | "hub_behind";
             /**
              * Tier
              * @description interrupt: pushed to the member's devices; brief: only in Today and the Inbox; off: in the Inbox alone. The Inbox, the bell and the channels get every notification whatever its tier; null: back to the hub's default
@@ -50921,7 +51006,7 @@ export interface components {
              * @description a kind of notification: decision, proposal or a notice's
              * @enum {string}
              */
-            kind: "decision" | "proposal" | "push_default_branch" | "merge_default_branch" | "plan_finished" | "run_failed" | "curator_brief" | "curator_paused" | "author_waiting" | "chat_mention" | "chat_added" | "plugin_disabled" | "builder_proposal" | "canvas_baseline" | "merge_paused" | "release" | "pm_daily" | "pm_escalation" | "run_outputs" | "loop_paused" | "goal_review" | "loop_brief" | "plugin_notice" | "autonomy" | "worker_doctor" | "browser_needs_login" | "curator_probe_report" | "opportunity_window" | "market_install_request" | "market_license_expiring" | "today" | "kg_optimize" | "agent_pool_empty" | "srs_adopt" | "kg_pipeline" | "system_daily_cap" | "srs_review" | "srs_reviewed" | "srs_comment" | "ops_cap" | "ops_paused" | "ops_digest" | "cron_paused" | "run_admin_action" | "kg_build_halted" | "machine_stopped" | "run_stuck" | "plan_idle";
+            kind: "decision" | "proposal" | "push_default_branch" | "merge_default_branch" | "plan_finished" | "run_failed" | "curator_brief" | "curator_paused" | "author_waiting" | "chat_mention" | "chat_added" | "plugin_disabled" | "builder_proposal" | "canvas_baseline" | "merge_paused" | "release" | "pm_daily" | "pm_escalation" | "run_outputs" | "loop_paused" | "goal_review" | "loop_brief" | "plugin_notice" | "autonomy" | "worker_doctor" | "browser_needs_login" | "curator_probe_report" | "opportunity_window" | "market_install_request" | "market_license_expiring" | "today" | "kg_optimize" | "agent_pool_empty" | "srs_adopt" | "kg_pipeline" | "system_daily_cap" | "srs_review" | "srs_reviewed" | "srs_comment" | "ops_cap" | "ops_paused" | "ops_digest" | "cron_paused" | "run_admin_action" | "kg_build_halted" | "machine_stopped" | "run_stuck" | "plan_idle" | "hub_behind";
             /**
              * Tier
              * @description interrupt: pushed to the member's devices; brief: only in Today and the Inbox; off: in the Inbox alone. The Inbox, the bell and the channels get every notification whatever its tier
@@ -65264,6 +65349,147 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    add_pool_node_v1_worker_pools__name__nodes_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description the pool's name */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PoolNodeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Pool"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_pool_node_v1_worker_pools__name__nodes__worker__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description the pool's name */
+                name: string;
+                worker: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Pool"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
