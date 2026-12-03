@@ -123,6 +123,9 @@ class BenchLift(KgCommand):
         checkout = Path(args.checkout).resolve()
         if _git(checkout, "rev-parse", "--git-dir")[0] != 0:
             raise Failed(f"{checkout} is not a git checkout", 2)
+        if _git(checkout, "rev-parse", "--is-shallow-repository")[1].strip() == "true":
+            # a clone of a shallow checkout lacks the objects past its boundary and git calls it corrupt
+            raise Failed(f"{checkout} is a shallow clone: give --checkout a full clone (git fetch --unshallow)", 2)
         found = plan_tasks(Path(args.plans), checkout, args.repo, args.since)
         tasks = lift.sample(found, args.tasks or None, args.seed)
         work = Path(args.work).expanduser().resolve()

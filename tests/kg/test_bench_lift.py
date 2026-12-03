@@ -154,3 +154,12 @@ def test_the_sampler_keeps_the_most_it_read():
     with lift.Sampler(lambda: None) as nothing:
         pass
     assert nothing.mb is None
+
+
+def test_lift_refuses_a_shallow_checkout(tmp_path, capsys):
+    repo, *_ = _repo(tmp_path)
+    shallow = tmp_path / "shallow"
+    git(tmp_path, "clone", "-q", "--depth", "1", f"file://{repo}", str(shallow))
+    args = ["kg", "bench", "lift", "--plans", str(tmp_path), "--checkout", str(shallow), "--cost-max", "1"]
+    assert main([*args, "--work", str(tmp_path / "work")]) == 2
+    assert "shallow" in capsys.readouterr().err
