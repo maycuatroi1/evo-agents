@@ -42312,6 +42312,37 @@ export interface components {
             land_state?: ("tagged" | "refused" | "failed") | null;
             /** Land Reason */
             land_reason?: string | null;
+            /**
+             * Fixes Run
+             * @description the run whose red release branch this fix run continues
+             */
+            fixes_run?: number | null;
+            /**
+             * Ci State
+             * @description the CI of the schedule's pre-tag workflow on the branch it pushed, before the tag; null before the hub dispatched it, or when the schedule has none
+             */
+            ci_state?: ("pending" | "running" | "passed" | "failed" | "timeout") | null;
+            /**
+             * Ci Url
+             * @description the run of the pre-tag workflow on the branch
+             */
+            ci_url?: string | null;
+            /**
+             * Ci Reruns
+             * @description times the hub ran its failed jobs again, for a fault of the infrastructure
+             * @default 0
+             */
+            ci_reruns: number;
+            /**
+             * Ci Failed Tests
+             * @description the test ids that failed there
+             */
+            ci_failed_tests?: string[];
+            /**
+             * Ci Problem
+             * @description what kept the hub from dispatching or reading that CI
+             */
+            ci_problem?: string | null;
         };
         /** ReleasePushed */
         ReleasePushed: {
@@ -42375,6 +42406,16 @@ export interface components {
              */
             paths: string[];
             /**
+             * Check Command
+             * @description the release check the cut and fix runs run before they commit; null for none
+             */
+            check_command: string | null;
+            /**
+             * Pretag Workflow
+             * @description the workflow that must pass on release/<version> before the hub tags it; null for none
+             */
+            pretag_workflow: string | null;
+            /**
              * Owner
              * @description the admin who set the schedule last, whom its runs are dispatched as
              */
@@ -42436,6 +42477,16 @@ export interface components {
              * @description packaging paths
              */
             paths?: string[] | null;
+            /**
+             * Check Command
+             * @description the release check its cut and fix runs run in their worktree, RELEASE_BASE_TAG naming the base tag of the release; the empty text drops it
+             */
+            check_command?: string | null;
+            /**
+             * Pretag Workflow
+             * @description the workflow the hub dispatches on release/<version> and that must pass before it merges and tags; the empty text drops it
+             */
+            pretag_workflow?: string | null;
         };
         /**
          * ReleaseSpec
@@ -42477,6 +42528,39 @@ export interface components {
              */
             red_tag?: string | null;
         };
+        /** ReleaseStats */
+        ReleaseStats: {
+            /**
+             * Days
+             * @description the days counted, up to now
+             */
+            days: number;
+            /**
+             * Tags
+             * @description the tags the hub made in them
+             */
+            tags: number;
+            /**
+             * Settled
+             * @description of those, the tags whose CI ended: passed, failed or timeout
+             */
+            settled: number;
+            /**
+             * Green First
+             * @description of those, the tags whose CI passed at its first attempt, no job run again
+             */
+            green_first: number;
+            /**
+             * Green First Rate
+             * @description green_first over settled; null when none settled
+             */
+            green_first_rate: number | null;
+            /**
+             * Decisions
+             * @description the release decisions a stop of a cycle asked the owner in them
+             */
+            decisions: number;
+        };
         /** ReleaseStatus */
         ReleaseStatus: {
             /** Project */
@@ -42498,6 +42582,8 @@ export interface components {
             checks: components["schemas"]["ReleaseCheck"][];
             /** @description the cycle that is open or stopped, if any */
             cycle: components["schemas"]["ReleaseCycle"] | null;
+            /** @description the release of the last 14 days in figures */
+            stats: components["schemas"]["ReleaseStats"];
         };
         /** ReleaseTag */
         ReleaseTag: {

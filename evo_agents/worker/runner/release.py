@@ -253,8 +253,8 @@ class ReleaseRun(RunKind):
         except gitops.GitError as exc:
             cause = push_cause(exc)
             taken = (
-                f"; origin holds {branch} of an earlier release run, which the hub clears once its cycle goes on "
-                "(release_settle): continue the cycle again"
+                f"; origin holds {branch} at another commit: the hub frees it when an earlier release run left it "
+                "there, and queues this run again (release_settle)"
                 if cause == "push_conflict"
                 else ""
             )

@@ -197,6 +197,7 @@ class Hub:
 
         wait_until(ready, "hub worker to take jobs", 60, self.logs)
 
+    @pytest.mark.wall_clock
     def reap_soon(self) -> None:
         """Queue the reaper's job (hub.recover_runs) now, at most every REAPER_EVERY seconds, rather than wait for
         the minute it runs at; the job worker takes it at once."""

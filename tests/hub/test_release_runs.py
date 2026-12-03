@@ -39,6 +39,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select, update
 
 from evo_agents.hub import jobs
+from evo_agents.hub.releases import ci as release_ci
 from evo_agents.hub.releases import core as releases
 from evo_agents.hub.releases import runs as release_runs
 from evo_agents.hub.runs import core as runs
@@ -306,6 +307,30 @@ def test_the_check_keeps_the_range_and_only_a_daemon_that_runs_release_runs_is_h
     ):
         assert said in prompt, said
     assert len(prompt.encode()) <= runs.MAX_PROMPT_BYTES
+    assert releases.BASE_TAG_VARIABLE not in prompt, "a schedule without a release check keeps the prompt"
+
+
+def test_the_release_check_of_the_schedule_reaches_the_cut_and_fix_prompts_with_the_base_tag(world):
+    command = 'python scripts/check.py --base "$RELEASE_BASE_TAG"'
+    set_schedule(world, repo=REPO, check_command=command)
+    assert fire(world, SIX) == {"opened": 1}
+    says_release(world)
+    prompt = claim(world.client, world.worker)["prompt"]
+    assert f"`RELEASE_BASE_TAG=v0.24.0 {command}`" in prompt
+    assert (
+        prompt.index("release check")
+        < prompt.index("4. Commit all of it")
+        < prompt.index("5. Write .evo-run/result.json")
+    )
+    common = {"project": PROJECT, "run_id": 9, "cycle_id": 3, "repo": REPO, "tag_prefix": "v"}
+    fix = partial(release_runs.fix_prompt, **common, red_tag="v0.25.0", start_commit=HEAD, base_tag="v0.24.0")
+    assert f"`RELEASE_BASE_TAG=v0.24.0 {command}`" in fix(check=command)
+    assert fix(check=None) == fix(), "no release check, no step of it"
+    assert releases.BASE_TAG_VARIABLE not in fix()
+    first = "\n".join(release_runs.check_lines(command, None))
+    assert f"`RELEASE_BASE_TAG='' {command}`" in first, "a release with no tag before it gets an empty base"
+    quoted = release_runs.check_lines("make check", "v0.24.0; echo hi")[1]
+    assert quoted == "   `RELEASE_BASE_TAG='v0.24.0; echo hi' make check`"
 
 
 def test_a_range_github_does_not_list_still_opens_the_cycle_and_the_prompt_says_to_read_git(world):
@@ -471,11 +496,14 @@ def test_github_failing_is_tried_again_from_the_pull_request_already_opened(worl
     assert landed_row(world.db, run_id)["land_state"] == "tagged"
 
 
-def test_github_failing_pass_after_pass_marks_the_run_failed_and_stops_the_cycle(world):
+def test_github_failing_pass_after_pass_is_retried_twice_then_marks_the_run_failed_and_stops_the_cycle(world):
     run_id = cut(world)
-    world.github.merge_refusals.extend([(503, {"message": "Unavailable"})] * release_runs.LAND_TRIES)
-    outcomes = [land(world) for _ in range(release_runs.LAND_TRIES)]
-    assert outcomes == [{"waiting": 1}] * (release_runs.LAND_TRIES - 1) + [{"failed": 1}]
+    passes = release_runs.LAND_TRIES * (release_ci.AUTO_RETRIES + 1)
+    world.github.merge_refusals.extend([(503, {"message": "Unavailable"})] * passes)
+    outcomes = [land(world) for _ in range(passes)]
+    assert outcomes == [{"waiting": 1}] * (passes - 1) + [{"failed": 1}], "each LAND_TRIES in a row is a retry first"
+    c = tables.release_cycles
+    assert sql(world.db, select(c.c.retries)) == [({"github": release_ci.AUTO_RETRIES},)]
     row = landed_row(world.db, run_id)
     assert row["land_state"] == "failed" and row["land_tries"] == release_runs.LAND_TRIES
     state, reason, _ = cycle_of(world.db)

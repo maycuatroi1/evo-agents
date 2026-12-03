@@ -19,6 +19,7 @@ write there unless a test says otherwise.
 from __future__ import annotations
 
 import json
+from collections import Counter
 from datetime import UTC, datetime, timedelta
 from functools import partial
 from types import SimpleNamespace
@@ -42,6 +43,7 @@ from evo_agents.hub.server.app import create_app
 from evo_agents.hub.server.releases.service.check import release_pass
 from evo_agents.hub.server.releases.service.settle import settle_releases
 from evo_agents.hub.server.releases.service.watch import watch_releases
+from evo_agents.hub.server.runs.service.reaper import end_lease_expired
 from evo_agents.hub.server.runs.service.state import move_run
 from evo_agents.hub.tables import core as tables
 from tests.hub.live import sql
@@ -52,6 +54,7 @@ from tests.hub.test_credentials_api import worker_of as credential_worker
 from tests.hub.test_curator import PROJECT, grant
 from tests.hub.test_release_runs import (
     ELSEWHERE,
+    PUSHED,
     VERSION_FILE,
     at_head,
     cut,
@@ -255,13 +258,26 @@ def thread_messages(world, chat_id: int) -> list[str]:
     return [row[0] for row in sql(world.db, select(m.c.body).where(m.c.chat_id == chat_id).order_by(m.c.id))]
 
 
-def stopped_on_timeout(world) -> dict:
-    """v0.25.0 tagged and no run of its workflow for 31 minutes: the cycle stopped; the cycle's row."""
-    tagged(world)
+def overdue_tag(world) -> None:
     t = tables.release_tags
     sql(world.db, update(t).values(watched_since=func.now() - timedelta(minutes=31)))
+
+
+def stopped_on_timeout(world) -> dict:
+    """v0.25.0 tagged and no run of its workflow for 31 minutes, three times: the hub followed it again twice, then
+    the cycle stopped; the cycle's row."""
+    tagged(world)
+    for _ in range(release_ci.AUTO_RETRIES):
+        overdue_tag(world)
+        assert watch(world) == {"retried": 1}
+    overdue_tag(world)
     assert watch(world) == {"stopped": 1}
     return cycle(world.db)
+
+
+def retries(db) -> dict:
+    c = tables.release_cycles
+    return sql(db, select(c.c.retries).order_by(c.c.id.desc()).limit(1))[0][0]
 
 
 # The model
@@ -416,11 +432,26 @@ def test_a_green_workflow_whose_publish_did_not_succeed_is_no_publication(world)
     assert found["stop_cause"] == "ci" and "its job publish did not succeed" in found["stop_reason"]
 
 
-def test_no_run_of_the_workflow_30_minutes_after_the_tag_is_a_timeout_stop(world):
-    found = stopped_on_timeout(world)
-    assert found["state"] == "stopped" and found["stop_cause"] == "timeout"
+def test_no_run_of_the_workflow_30_minutes_after_the_tag_is_followed_again_twice_then_a_timeout_stop(world):
+    tagged(world)
+    overdue_tag(world)
+    assert watch(world) == {"retried": 1}
+    found = cycle(world.db)
+    assert (found["state"], found["decision_id"]) == ("open", None), "no decision: the hub answers it itself"
+    assert tags(world.db)[0]["ci_state"] == "pending" and watch(world) == {}, "the 30 minutes count from the retry"
+    [said] = thread_messages(world, found["triage_chat_id"])
+    assert f"no run of {WORKFLOW} for v0.25.0" in said and "retry 1 of 2 for no_run" in said
+    overdue_tag(world)
+    assert watch(world) == {"retried": 1}
+    assert "retry 2 of 2 for no_run" in thread_messages(world, found["triage_chat_id"])[-1]
+    assert cycle(world.db)["triage_chat_id"] == found["triage_chat_id"], "the second retry writes in the same thread"
+    overdue_tag(world)
+    assert watch(world) == {"stopped": 1}
+    found = cycle(world.db)
+    assert found["state"] == "stopped" and found["stop_cause"] == "timeout" and found["decision_id"] is not None
     assert f"no run of {WORKFLOW} for v0.25.0 30 minutes after" in found["stop_reason"]
-    assert tags(world.db)[0]["ci_state"] == "timeout"
+    assert tags(world.db)[0]["ci_state"] == "timeout" and retries(world.db) == {"no_run": 2}
+    assert "Retries the hub made on its own: no_run 2." in thread_messages(world, found["triage_chat_id"])[-1]
 
 
 def test_a_workflow_running_over_three_hours_is_a_timeout_stop(world):
@@ -601,7 +632,7 @@ def pulls_of(world, branch: str) -> list:
 def test_a_second_fix_run_of_the_same_red_tag_finds_release_branch_free_and_lands(world):
     first = refused_fix(world)
     assert settle(world) == {"kept": 1}, "stopped, the cycle keeps the branch and its pull request for a person"
-    heads = world.github.repos[(MINE.lower(), REPO)].heads
+    heads = world.github.repos[(MINE.lower(), REPO.lower())].heads
     assert heads["release/0.25.1"] == FIXED
     continued(world)
     assert settle(world) == {"cleared": 1}
@@ -1010,6 +1041,157 @@ def test_an_installation_without_actions_says_actions_permission_and_tells_the_o
     assert found["stop_cause"] == "timeout" and "actions_permission" in found["stop_reason"]
 
 
+# The CI of a release branch before its tag (service.pretag)
+
+PRETAG, BRANCH = "ci.yml", "release/0.25.0"
+PRETAG_GREEN = [{"name": "changes"}, {"name": "test (ubuntu-latest, 3.12)"}, {"name": "ci-ok"}]
+
+
+def candidate(world) -> int:
+    """The schedule runs ci.yml on a release branch before its tag; its cut run pushed release/0.25.0 at PUSHED and
+    the landing dispatched ci.yml there; the cut run's id."""
+    set_schedule(world, repo=REPO, pretag_workflow=PRETAG)
+    cut_id = cut(world)
+    assert land(world) == {"dispatched": 1}
+    return cut_id
+
+
+def branch_ci(world, sha: str = PUSHED, conclusion: str | None = "success", jobs=PRETAG_GREEN, **more):
+    return world.github.workflow_run(
+        MINE,
+        REPO,
+        workflow=PRETAG,
+        sha=sha,
+        tag=BRANCH,
+        conclusion=conclusion,
+        jobs=jobs,
+        event="workflow_dispatch",
+        **more,
+    )
+
+
+def candidate_ci(db, run_id: int) -> dict:
+    rr = tables.release_runs
+    names = ("fixes_run", "ci_state", "ci_run_id", "ci_reruns", "ci_failures", "ci_problem", "land_state", "tagged")
+    row = sql(db, select(*(rr.c[name] for name in names)).where(rr.c.run_id == run_id))[0]
+    return dict(zip(names, row, strict=True))
+
+
+def test_a_schedule_with_a_pretag_workflow_dispatches_it_on_the_branch_and_tags_only_once_it_passed(world):
+    cut_id = candidate(world)
+    assert world.github.dispatches == [(MINE, REPO, PRETAG, BRANCH, "workers")]
+    assert world.github.pull_of(MINE, REPO, BRANCH) is None and tag_of(world.github, "v0.25.0") is None
+    assert candidate_ci(world.db, cut_id)["ci_state"] == "pending"
+    assert land(world) == {"waiting": 1}, "no run of ci.yml yet"
+    ci(world, "v0.25.0", PUSHED)  # a run of release.yml, or of a push, is not the CI the hub dispatched
+    run = branch_ci(world, status="in_progress", conclusion=None)
+    assert land(world) == {"waiting": 1}
+    assert candidate_ci(world.db, cut_id)["ci_state"] == "running"
+    [shown] = status_of(world)["cycle"]["runs"]
+    assert (shown["ci_state"], shown["ci_url"]) == (
+        "running",
+        f"https://github.com/{MINE}/{REPO}/actions/runs/{run.id}",
+    )
+    world.github.attempt(run.id, jobs=PRETAG_GREEN)
+    assert land(world) == {"tagged": 1}
+    assert landed_row(world.db, cut_id)["tagged"] == "v0.25.0"
+    assert candidate_ci(world.db, cut_id)["ci_state"] == "passed" and len(world.github.dispatches) == 1
+    assert status_of(world)["schedule"]["pretag_workflow"] == PRETAG
+
+
+def test_a_red_release_branch_queues_a_fix_run_of_the_same_branch_and_version_which_lands_once_green(world):
+    cut_id = candidate(world)
+    run = branch_ci(world, conclusion="failure", jobs=red_jobs(job="test (windows-latest, 3.12)"))
+    assert land(world) == {"fix": 1}
+    found = candidate_ci(world.db, cut_id)
+    assert found["ci_state"] == "failed" and found["ci_failures"]["ids"] == [TEST_A, TEST_B]
+    [_, (fix_id, mode, red)] = release_rows(world.db)
+    assert (mode, red, candidate_ci(world.db, fix_id)["fixes_run"]) == ("fix", None, cut_id)
+    assert land(world) == {}, "the cut run waits no more: its fix lands the branch"
+    spec = claimed(world)
+    assert spec["id"] == fix_id
+    assert (spec["release"]["start_commit"], spec["release"]["red_tag"]) == (PUSHED, None)
+    for said in (
+        f"the branch release run #{cut_id} pushed for version 0.25.0",
+        "The version is 0.25.0",
+        "do not bump it",
+        f"https://github.com/{MINE}/{REPO}/actions/runs/{run.id}",
+        f"  - {TEST_A}",
+    ):
+        assert said in spec["prompt"], said
+    wrong = pushed(world, fix_id, "0.25.1", head=FIXED)
+    assert wrong.status_code == 422 and "0.25.0" in wrong.text
+    assert pushed(world, fix_id, "0.25.0", head=FIXED).status_code == 201
+    done(world, fix_id)
+    assert land(world) == {"dispatched": 1}
+    assert world.github.dispatches[-1] == (MINE, REPO, PRETAG, BRANCH, "workers") and len(world.github.dispatches) == 2
+    branch_ci(world, sha=FIXED)
+    assert land(world) == {"tagged": 1}
+    assert landed_row(world.db, fix_id)["tagged"] == "v0.25.0" and tag_of(world.github, "v0.25.0") is not None
+    assert candidate_ci(world.db, cut_id)["land_state"] is None
+
+
+def test_an_infra_failure_of_the_branch_runs_its_failed_jobs_again_once_then_queues_a_fix(world):
+    cut_id = candidate(world)
+    run = branch_ci(world, conclusion="failure", jobs=red_jobs(INFRA_LOG, "build"))
+    assert land(world) == {"rerun": 1}
+    assert world.github.reruns == [(MINE, REPO, run.id, "workers")]
+    found = candidate_ci(world.db, cut_id)
+    assert (found["ci_state"], found["ci_reruns"]) == ("running", 1)
+    assert land(world) == {"waiting": 1}, "the next attempt is queued"
+    world.github.attempt(run.id, conclusion="failure", jobs=red_jobs(INFRA_LOG, "build"))
+    assert land(world) == {"fix": 1}, "run again once only"
+    assert len(world.github.reruns) == 1
+
+
+def test_the_same_test_red_on_the_branch_before_and_after_its_fix_stops_the_cycle(world):
+    cut_id = candidate(world)
+    branch_ci(world, conclusion="failure", jobs=red_jobs())
+    assert land(world) == {"fix": 1}
+    fix_id = claimed(world)["id"]
+    assert pushed(world, fix_id, "0.25.0", head=FIXED).status_code == 201
+    done(world, fix_id)
+    assert land(world) == {"dispatched": 1}
+    branch_ci(world, sha=FIXED, conclusion="failure", jobs=red_jobs(logged(f"FAILED {TEST_B} - PermissionError")))
+    assert land(world) == {"stopped": 1}
+    found = cycle(world.db)
+    assert found["stop_cause"] == "same_test" and TEST_B in found["stop_reason"] and BRANCH in found["stop_reason"]
+    assert len(release_rows(world.db)) == 2, "no third run"
+    assert tag_of(world.github, "v0.25.0") is None and candidate_ci(world.db, cut_id)["land_state"] is None
+
+
+def test_no_run_of_the_pretag_workflow_is_dispatched_again_twice_then_stops_and_continue_dispatches_it(world):
+    cut_id = candidate(world)
+    rr = tables.release_runs
+    late = update(rr).where(rr.c.run_id == cut_id).values(ci_since=func.now() - timedelta(minutes=31))
+    for n in range(1, release_ci.AUTO_RETRIES + 1):
+        sql(world.db, late)
+        assert land(world) == {"retried": 1}
+        assert cycle(world.db)["state"] == "open" and candidate_ci(world.db, cut_id)["ci_state"] is None
+        assert land(world) == {"dispatched": 1} and len(world.github.dispatches) == n + 1
+    sql(world.db, late)
+    assert land(world) == {"stopped": 1}
+    found = cycle(world.db)
+    assert found["stop_cause"] == "timeout" and PRETAG in found["stop_reason"]
+    assert land(world) == {}, "a stopped cycle lands nothing"
+    assert answer(world, found["decision_id"], "continue").status_code == 200
+    assert cycle(world.db)["state"] == "open" and candidate_ci(world.db, cut_id)["ci_state"] is None
+    assert land(world) == {"dispatched": 1}
+    assert len(world.github.dispatches) == release_ci.AUTO_RETRIES + 2
+
+
+def test_an_installation_without_actions_write_stops_the_cycle_before_the_tag_with_actions_permission(blind):
+    set_schedule(blind, repo=REPO, pretag_workflow=PRETAG)
+    cut_id = cut(blind)
+    assert land(blind) == {"stopped": 1}
+    found = cycle(blind.db)
+    assert found["stop_cause"] == "ci" and "actions_permission" in found["stop_reason"]
+    assert candidate_ci(blind.db, cut_id)["ci_problem"].startswith("actions_permission")
+    [(_, _, _, details, _, _)] = notifications(blind.db, "notice", "release")
+    assert details["event"] == "actions_permission"
+    assert blind.github.dispatches == [] and blind.github.pull_of(MINE, REPO, BRANCH) is None
+
+
 def test_the_release_job_checks_lands_then_watches(world):
     cut_id = cut(world)
     state = world.app.state
@@ -1022,3 +1204,105 @@ def test_the_release_job_checks_lands_then_watches(world):
     found = world.client.portal.call(partial(release_pass, state.engine, state.github_app, now=SIX))
     assert found == {"done": 1, "watched_published": 1}
     assert landed_row(world.db, cut_id)["tagged"] == "v0.25.0"
+
+
+# Retries before a stop: a cause with a machine answer (release_ci.RETRY_KINDS)
+
+
+def lease_lapsed(world, run_id: int) -> None:
+    """The lease of run ``run_id`` ran out, and the reaper's pass ended it (failed: a release run has one attempt)."""
+    r = tables.runs
+    sql(world.db, update(r).where(r.c.id == run_id).values(lease_expires_at=func.now() - timedelta(minutes=1)))
+    world.client.portal.call(partial(end_lease_expired, world.app.state.engine, 10, Counter()))
+    assert sql(world.db, select(r.c.state).where(r.c.id == run_id)) == [("failed",)]
+
+
+def test_a_run_that_lost_its_worker_is_queued_again_twice_said_in_the_thread_then_the_cycle_stops(world):
+    run_id = opened(world)["id"]
+    for n in range(1, release_ci.AUTO_RETRIES + 1):
+        lease_lapsed(world, run_id)
+        found = cycle(world.db)
+        assert (found["state"], found["decision_id"]) == ("open", None), "no decision: the hub answers it itself"
+        [*_, (queued, mode, _)] = release_rows(world.db)
+        assert queued != run_id and mode == "cut" and len(release_rows(world.db)) == n + 1
+        said = thread_messages(world, found["triage_chat_id"])[-1]
+        assert f"release run #{run_id} failed" in said and f"retry {n} of 2 for lost" in said
+        # A worker that lost 2 runs claims none for a while (docs/workers.md, Quarantine): each retry goes to another.
+        world.worker = credential_worker(world.client, world.headers["owner"], f"mac-{n}")
+        run_id = claimed(world, "cut")["id"]
+        assert run_id == queued
+    lease_lapsed(world, run_id)
+    found = cycle(world.db)
+    assert (found["state"], found["stop_cause"]) == ("stopped", "run_failed") and found["decision_id"] is not None
+    assert "stopped extending the lease" in found["stop_reason"]
+    assert len(release_rows(world.db)) == release_ci.AUTO_RETRIES + 1 and retries(world.db) == {"lost": 2}
+
+
+def test_a_run_failed_of_another_cause_stops_the_cycle_at_once(world):
+    spec = opened(world)
+    assert report(world.client, world.worker, spec["id"], "failed", error="the bump script failed").status_code == 200
+    assert cycle(world.db)["stop_cause"] == "run_failed" and retries(world.db) == {}
+    assert len(release_rows(world.db)) == 1
+
+
+def conflicted(world) -> tuple[int, int]:
+    """The cut run pushed release/0.25.0 at PUSHED and lost its worker; the run queued in its place found that branch
+    on origin and failed push_conflict; (the first run's id, the second's)."""
+    first = opened(world)["id"]
+    assert pushed(world, first, "0.25.0").status_code == 201
+    lease_lapsed(world, first)
+    second = claimed(world, "cut")["id"]
+    error = (
+        f"git push of {REPO} to release/0.25.0 failed: ! [rejected] HEAD -> release/0.25.0 (non-fast-forward); origin "
+        "holds release/0.25.0 at another commit"
+    )
+    failed = report(world.client, world.worker, second, "failed", error=error, failure_cause="push_conflict")
+    assert failed.status_code == 200, failed.text
+    found = cycle(world.db)
+    assert found["state"] == "open" and retries(world.db) == {"lost": 1, "push_conflict": 1}
+    assert "retry 1 of 2 for push_conflict" in thread_messages(world, found["triage_chat_id"])[-1]
+    return first, second
+
+
+def test_a_push_refused_on_a_branch_an_earlier_release_run_left_frees_the_branch_and_queues_the_run_again(world):
+    first, second = conflicted(world)
+    assert settle(world) == {"requeued": 1}
+    assert world.github.deleted_branches == [(MINE, REPO, "release/0.25.0")]
+    [*_, (third, mode, _)] = release_rows(world.db)
+    assert third not in (first, second) and mode == "cut" and cycle(world.db)["state"] == "open"
+    assert settle(world) == {}, "the run queued again is the cycle's newest: nothing left to free"
+    assert claimed(world, "cut")["id"] == third
+
+
+def test_a_push_refused_on_a_branch_a_person_moved_stops_the_cycle_and_leaves_the_branch(world):
+    _, second = conflicted(world)
+    world.github.push(MINE, REPO, "release/0.25.0", PERSON)
+    rows = release_rows(world.db)
+    assert settle(world) == {"stopped": 1}
+    found = cycle(world.db)
+    assert (found["state"], found["stop_cause"]) == ("stopped", "refused") and "a person moved it" in found[
+        "stop_reason"
+    ]
+    assert world.github.deleted_branches == [] and release_rows(world.db) == rows
+    assert world.github.repos[(MINE.lower(), REPO.lower())].heads["release/0.25.0"] == PERSON
+
+
+def test_the_status_counts_the_tags_of_the_last_days_green_at_the_first_try_and_the_release_decisions(world):
+    _, merge = tagged(world)
+    assert status_of(world)["stats"] == {
+        "days": release_ci.STATS_DAYS,
+        "tags": 1,
+        "settled": 0,
+        "green_first": 0,
+        "green_first_rate": None,
+        "decisions": 0,
+    }
+    ci(world, "v0.25.0", merge)
+    assert watch(world) == {"published": 1}
+    stats = status_of(world)["stats"]
+    assert (stats["tags"], stats["settled"], stats["green_first"], stats["green_first_rate"]) == (1, 1, 1, 1.0)
+    t = tables.release_tags
+    sql(world.db, update(t).values(reruns=1))
+    assert status_of(world)["stats"]["green_first_rate"] == 0.0, "green only once its failed jobs ran again"
+    sql(world.db, update(t).values(created_at=func.now() - timedelta(days=release_ci.STATS_DAYS, hours=1)))
+    assert status_of(world)["stats"]["tags"] == 0, "a tag older than the days counted"

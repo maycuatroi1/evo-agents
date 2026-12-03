@@ -69,6 +69,7 @@ def test_health_reports_version_schema_and_db(client, tmp_path):
     assert (tmp_path / "cache").is_dir()
 
 
+@pytest.mark.wall_clock
 def test_health_is_503_with_a_json_body_while_postgres_is_down(client, hub_db):
     pg.set_reachable(hub_db, False)
     try:

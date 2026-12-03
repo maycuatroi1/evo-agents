@@ -316,6 +316,7 @@ def test_a_hub_another_hook_found_silent_holds_local_sync_back_for_its_own_short
     assert [e["seq"] for e in fake.events] == [1, 2] and session_file(own_home)["events"] == []
 
 
+@pytest.mark.wall_clock
 def test_a_hub_that_hangs_costs_a_hook_at_most_its_own_limits(own_home, monkeypatch, capsys):
     server = socket.socket()
     server.bind(("127.0.0.1", 0))

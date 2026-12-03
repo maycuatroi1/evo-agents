@@ -1,10 +1,11 @@
 """The SQL of the release cycles: one with its schedule's repo, project, owner and cost, the one of a schedule that is
 open or stopped, the open ones, the ended ones of a project, whether a run of one is active, and each move of its
-state (opened, stopped, asked, open again, closed, published), with the decision a stop asks."""
+state (opened, stopped, asked, open again, closed, published), with the decision a stop asks and the retries it made
+on its own before it stops (``count_retry``)."""
 
 from __future__ import annotations
 
-from sqlalchemy import Text, and_, cast, exists, func, insert, literal, select, update
+from sqlalchemy import Integer, Text, and_, cast, exists, func, insert, literal, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub.releases import core as releases
@@ -97,6 +98,27 @@ async def set_asked(
         .where(c.c.id == cycle_id)
         .values(decision_id=decision_id, triage_chat_id=chat_id, triage_root_id=root_id)
     )
+
+
+async def count_retry(conn: AsyncConnection, cycle_id: int, kind: str, limit: int) -> int | None:
+    """Count one more retry of ``kind`` on cycle ``cycle_id`` while it is open and has made fewer than ``limit`` of
+    them; how many it made now, or None when it is not open or has none left."""
+    c = tables.release_cycles
+    made = func.coalesce(cast(c.c.retries[kind].astext, Integer), 0)
+    counted = c.c.retries.op("||")(func.jsonb_build_object(cast(literal(kind), Text), made + 1))
+    statement = (
+        update(c)
+        .values(retries=counted, updated_at=func.now())
+        .where(c.c.id == cycle_id, c.c.state == "open", made < limit)
+        .returning(cast(c.c.retries[kind].astext, Integer))
+    )
+    return (await conn.execute(statement)).scalar_one_or_none()
+
+
+async def set_thread(conn: AsyncConnection, cycle_id: int, chat_id: int, root_id: int) -> None:
+    """Keep the thread a retry of cycle ``cycle_id`` opened in the triage chat, where the next ones write."""
+    c = tables.release_cycles
+    await conn.execute(update(c).where(c.c.id == cycle_id).values(triage_chat_id=chat_id, triage_root_id=root_id))
 
 
 async def decision_state(conn: AsyncConnection, decision_id: int) -> str | None:

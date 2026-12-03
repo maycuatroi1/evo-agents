@@ -1038,6 +1038,7 @@ def next_line(lines: "queue.Queue[str | None]", timeout: float = 10.0) -> str | 
     return lines.get(timeout=timeout)
 
 
+@pytest.mark.wall_clock
 @needs_pg
 def test_logs_follow_prints_events_as_they_come_and_stops_at_the_end_of_the_run(hub):
     worker, run_id = started(hub, approval="auto")

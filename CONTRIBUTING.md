@@ -34,6 +34,11 @@ Run the tests for the behavior you change before opening a pull request. The cor
 python -m pytest -q
 ```
 
+Before you merge into main, run `python scripts/drift_check.py --fix` as well. The release tag is the only CI, and
+this command runs what turns a tag red: the global tests (CLI contract, raw SQL, structure, schema metadata, test
+hygiene), the tests of the modules you changed (against `--base`, `origin/main` by default) and an import of every
+module, in one `pytest -n auto` command that prints its time. `--fix` writes the golden CLI contract again first.
+
 Hub database tests need a test Postgres instance and `EVO_HUB_TEST_DSN`; see
 [tests/hub/pg.py](tests/hub/pg.py) for the test database setup. Tests that need unavailable optional dependencies or
 services may skip. Web setup and tests are in [web/README.md](web/README.md).

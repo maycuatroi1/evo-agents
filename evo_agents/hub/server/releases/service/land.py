@@ -7,7 +7,9 @@ the version on a tag is always the one the bump wrote.
 ``land_releases`` is one pass, made by the job ``hub.release_schedules`` after its checks (one pass at a time: the job
 holds its lock): each release run that is done, pushed its branch, waits to land and whose cycle is open gets
 ``land``. The cycle's owner must still hold the admin role on the project (``owner_is_admin``), else nothing of the run
-lands. One token of the App's installation on the repo, for that repo alone with contents and pull_requests write
+lands. When the schedule has a pre-tag workflow, the branch's CI must pass first (``service.pretag.gate``: the hub
+dispatches that workflow on the branch, follows it, and queues a fix run of the branch when it fails); nothing
+below happens before. One token of the App's installation on the repo, for that repo alone with contents and pull_requests write
 (``pulls.with_token``, use ``merge``), serves the whole landing and is revoked after it. Before the pull request
 merges, the hub reads the version VERSION_FILE names on the default branch's tip and on the run's commit and the
 release tags (``service.github.read_refs``), and refuses (``release_runs.land_problem``) a version that is not
@@ -26,8 +28,9 @@ base the default branch (``pull_problem``), and its files show no sign of test h
 
 A refusal (``land_problem``, a pull request closed, GitHub refusing a call, a tag elsewhere) marks the run refused and
 stops the cycle with the reason (``service.cycles.stop_cycle``, cause refused, or hacking for signs of test hacking,
-whose pull request stays open); GitHub failing marks a try, and LAND_TRIES in a row mark it failed and stop the cycle
-too (cause github). A run tagged is audited as release.tag, with the cycle's owner as actor and no token; its cycle
+whose pull request stays open); GitHub failing marks a try, and LAND_TRIES in a row count a retry of the cycle
+(``service.cycles.retry``, kind github: the tries start again, said in the cycle's thread) while it has one left,
+else mark the run failed and stop the cycle too (cause github). A run tagged is audited as release.tag, with the cycle's owner as actor and no token; its cycle
 stays open, and follows the tag (a row of release_tags) for the hub to watch its CI (``service.watch``).
 """
 
@@ -54,10 +57,12 @@ from evo_agents.hub.server.merge.service import trailers as pull_trailers
 from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.releases.models.github import TAGS, ReadFailed
 from evo_agents.hub.server.releases.models.land import TAG, Hacking, Landing, Refusal
+from evo_agents.hub.server.releases.repository import cycles as cycles_repo
 from evo_agents.hub.server.releases.repository import runs as runs_repo
 from evo_agents.hub.server.releases.repository import tags as tags_repo
 from evo_agents.hub.server.releases.repository.cycles import cycle_of
-from evo_agents.hub.server.releases.service.cycles import notify_release, stop_cycle
+from evo_agents.hub.server.releases.service import pretag
+from evo_agents.hub.server.releases.service.cycles import notify_release, retry, stop_cycle
 from evo_agents.hub.server.releases.service.github import read_refs
 from evo_agents.hub.server.runs.service.state import write_event
 from evo_agents.hub.server.security import MACHINE, Principal, holds
@@ -274,12 +279,22 @@ async def _refuse(
 
 
 async def _try_failed(engine: AsyncEngine, row: Landing, reason: str) -> str:
-    """Count a pass GitHub failed for ``row``: failed, the cycle stopped, once LAND_TRIES did in a row; else waiting."""
+    """Count a pass GitHub failed for ``row``: once LAND_TRIES did in a row, a retry of its open cycle starts the
+    tries again, and with none left the run is failed and the cycle stopped; else waiting."""
     async with engine.begin() as conn:
         tries = await runs_repo.count_try(conn, row.run_id, reason)
     log.warning("release landing tried again later", extra={"run_id": row.run_id, "tries": tries, "why": reason})
     if tries < release_runs.LAND_TRIES:
         return "waiting"
+    async with engine.begin() as conn:
+        if await cycles_repo.lock_state(conn, row.cycle_id) == "open":
+            text = (
+                f"GitHub failed {tries} passes in a row while the hub landed {row.branch} of release run #{row.run_id} "
+                f"({reason}): the hub tries {release_runs.LAND_TRIES} passes more"
+            )
+            if await retry(conn, row.cycle_id, "github", text):
+                await runs_repo.save_release_run(conn, row.run_id, land_tries=0)
+                return "waiting"
     return await _refuse(engine, row, f"GitHub failed {tries} passes in a row: {reason}", "failed", "github")
 
 
@@ -323,6 +338,12 @@ async def land(engine: AsyncEngine, app: GitHubApp | None, row: Landing) -> str:
         return await _refuse(engine, row, "this hub has no GitHub App: it opens, merges and tags nothing")
     if where is None:
         return await _refuse(engine, row, f"repo {row.repo} of project {row.project} has no origin on GitHub")
+    try:
+        gated = await pretag.gate(engine, app, where, row)
+    except GitHubUnavailable as exc:
+        return await _try_failed(engine, row, str(exc))
+    if gated is not None:
+        return gated
     held = await _autonomy(engine, row)
     if held is not None:
         return held

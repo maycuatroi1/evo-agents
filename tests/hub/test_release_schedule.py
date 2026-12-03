@@ -243,6 +243,7 @@ def test_an_admin_sets_the_schedule_with_its_defaults_and_becomes_its_owner(worl
         "last_check": None,
         "checks": [],
         "cycle": None,
+        "stats": {"days": 14, "tags": 0, "settled": 0, "green_first": 0, "green_first_rate": None, "decisions": 0},
     }
     refused = world.client.put(path("schedule"), json={"repo": REPO}, headers=world.headers["other"])
     assert refused.status_code == 403 and "needs the admin role" in refused.text
@@ -270,9 +271,26 @@ def test_an_admin_sets_the_schedule_with_its_defaults_and_becomes_its_owner(worl
     assert (again["repo"], again["at"], again["paths"]) == (REPO, "05:30", ["evo_agents/", "uv.lock"])
     assert "cycle_budget_usd" not in again
     assert again["timezone"] == "Asia/Ho_Chi_Minh" and again["target_ref"] == "nightly"  # kept
+    assert again["check_command"] is None
+    for checked in ("", "a\nb", "x" * (releases.MAX_CHECK_CHARS + 1)):
+        response = world.client.put(path("schedule"), json={"check_command": checked}, headers=world.headers["owner"])
+        assert (response.status_code == 200) == (checked == ""), (checked, response.text)
+    command = 'python scripts/check.py --base "$RELEASE_BASE_TAG"'
+    assert set_schedule(world, check_command=f" {command} ")["schedule"]["check_command"] == command
+    assert set_schedule(world, at="06:00")["schedule"]["check_command"] == command, "kept when left out"
+    assert set_schedule(world, check_command="")["schedule"]["check_command"] is None, "the empty text drops it"
+    assert again["pretag_workflow"] is None
+    for workflow in ("ci", "../ci.yml", "a b.yml", ".github/workflows/ci.yml"):
+        response = world.client.put(
+            path("schedule"), json={"pretag_workflow": workflow}, headers=world.headers["owner"]
+        )
+        assert response.status_code == 422, (workflow, response.text)
+    assert set_schedule(world, pretag_workflow="ci.yml")["schedule"]["pretag_workflow"] == "ci.yml"
+    assert set_schedule(world, at="06:00")["schedule"]["pretag_workflow"] == "ci.yml", "kept when left out"
+    assert set_schedule(world, pretag_workflow="")["schedule"]["pretag_workflow"] is None, "the empty text drops it"
     a = tables.audit
     targets = sql(world.db, select(a.c.target).where(a.c.action == "release.set").order_by(a.c.id))
-    assert [row[0] for row in targets] == [
+    assert [row[0] for row in targets][:2] == [
         f"{PROJECT} repo={REPO} at=06:00 Asia/Ho_Chi_Minh",
         f"{PROJECT} repo={REPO} at=05:30 Asia/Ho_Chi_Minh",
     ]
@@ -326,6 +344,9 @@ def test_the_check_at_six_opens_one_cycle_and_queues_its_cut_run_as_the_owner(wo
             "state": "queued",
             "cost_usd": 0.0,
             **dict.fromkeys((*landed, "land_reason")),  # nothing pushed or landed yet
+            **dict.fromkeys(("fixes_run", "ci_state", "ci_url", "ci_problem")),  # no CI before the tag either
+            "ci_reruns": 0,
+            "ci_failed_tests": [],
         }
     ]
     assert found["cycle"]["cost_usd"] == 0.0 and "budget_usd" not in found["cycle"]
@@ -637,6 +658,16 @@ def test_release_status_set_pause_resume_and_run_from_the_command_line(served, m
     assert (printed["schedule"]["at"], printed["schedule"]["paths"]) == ("06:30", ["evo_agents/", "uv.lock"])
     shown = ok(release_cli(served, monkeypatch, capsys, "other", "status")).out
     assert "06:30 Asia/Ho_Chi_Minh" in shown and "evo_agents/, uv.lock" in shown and "no cost cap" in shown
+    assert "pre-check none" in shown
+    command = "python scripts/check.py --base $RELEASE_BASE_TAG"
+    ok(release_cli(served, monkeypatch, capsys, "owner", "set", "--check", command))
+    assert f"pre-check {command}" in ok(release_cli(served, monkeypatch, capsys, "other", "status")).out
+    dropped = as_json(release_cli(served, monkeypatch, capsys, "owner", "set", "--check", "", "--json"))
+    assert dropped["schedule"]["check_command"] is None
+    ok(release_cli(served, monkeypatch, capsys, "owner", "set", "--pretag-workflow", "ci.yml"))
+    assert "pre-tag   ci.yml" in ok(release_cli(served, monkeypatch, capsys, "other", "status")).out
+    dropped = as_json(release_cli(served, monkeypatch, capsys, "owner", "set", "--pretag-workflow", "", "--json"))
+    assert dropped["schedule"]["pretag_workflow"] is None
     checked = as_json(release_cli(served, monkeypatch, capsys, "owner", "run", "--json"))
     assert_json_keys("hub release run", checked)
     assert checked["outcome"] == "opened" and checked["changed_paths"] == ["evo_agents/"]

@@ -1,7 +1,8 @@
 """The moves of a release cycle that the check, the landing, the watch of its CI and its owner's answer share
 (``evo_agents.hub.releases.core`` describes the cycle, ``evo_agents.hub.releases.ci`` why it stops).
 
-``queue_run`` queues the next run of an open cycle, a cut or the fix of a red tag, dispatched as the cycle's owner,
+``queue_run`` queues the next run of an open cycle, a cut, the fix of a red tag or the fix of a release branch whose
+CI failed before its tag (``service.pretag``), dispatched as the cycle's owner,
 pinned to no worker, with no cost cap (``releases.run_budget``). Audited as release.dispatch, with the owner as actor
 and no token. ``go_on`` is the next move of a cycle that goes on (the owner's continue, or ``releases.service.settle`` once the
 branch a refused landing left is settled), and ``left_behind`` the run whose branch must be settled first.
@@ -16,6 +17,11 @@ decision. The decision is the cycle's: the end of the run it hangs on leaves it 
 another cycle while it is there, unless a newer tag made outside it supersedes it (``releases.service.check.supersede``) or it
 waits on no open decision any more (``releases.service.check.close_unanswerable``). Asking happens in a savepoint: a thread or a decision that cannot be made leaves the cycle stopped, saying so in
 the log.
+
+``retry`` is the hub's own answer to a cause with a machine answer (``release_ci.RETRY_KINDS``): counted on the cycle,
+AUTO_RETRIES times per kind at most, and said in the cycle's thread of the triage chat (the one its last stop or retry
+opened, else a new one); once a kind has none left, the caller stops the cycle. ``queue_again`` queues a release run
+that lost its worker, or whose push was refused, once more, as it was.
 
 ``notify_release`` sends the owner a notice of kind release: a version published, or a CI the hub cannot read.
 """
@@ -32,6 +38,7 @@ from evo_agents.hub.releases import ci as release_ci
 from evo_agents.hub.releases import core as releases
 from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server import audit
+from evo_agents.hub.server.chats.service.runs import hub_reply
 from evo_agents.hub.server.notifications.service.notifier import NOTIFIER
 from evo_agents.hub.server.releases.models.cycles import (
     CLOSE_REASON,
@@ -51,12 +58,23 @@ from evo_agents.hub.server.triage.service import threads as triage
 log = logging.getLogger(__name__)
 
 
-async def queue_run(conn: AsyncConnection, cycle_id: int, mode: str, *, red_tag: str | None = None) -> int | None:
-    """Queue the next run of open cycle ``cycle_id`` in ``mode``, a fix of ``red_tag`` (see the module); its id, or
-    None when another release run of the project is active."""
+async def queue_run(
+    conn: AsyncConnection,
+    cycle_id: int,
+    mode: str,
+    *,
+    red_tag: str | None = None,
+    fixes: int | None = None,
+    branch: str | None = None,
+) -> int | None:
+    """Queue the next run of open cycle ``cycle_id`` in ``mode``, a fix of ``red_tag``, or of ``branch``, the release
+    branch run ``fixes`` pushed whose CI before the tag failed (see the module); its id, or None when another release
+    run of the project is active."""
     found = await cycle_of(conn, cycle_id)
     budget = releases.run_budget()
-    if mode == "fix":
+    if mode == "fix" and fixes is not None:
+        title = releases.branch_fix_title(found.repo, branch or "")
+    elif mode == "fix":
         title = releases.fix_title(found.repo, red_tag or "")
     else:
         title = releases.cut_title(found.repo, found.base_tag, found.target_ref, found.target_commit or "")
@@ -66,10 +84,15 @@ async def queue_run(conn: AsyncConnection, cycle_id: int, mode: str, *, red_tag:
     try:
         async with conn.begin_nested():
             run_id = await insert_run(conn, values)
-            await runs_repo.insert_release_run(conn, run_id, cycle_id, mode, tag=red_tag)
+            await runs_repo.insert_release_run(conn, run_id, cycle_id, mode, tag=red_tag, fixes=fixes)
     except IntegrityError:  # runs_active_release_key: another release run of the project is active
         return None
-    what = f"fixes {red_tag} forward with the next patch" if mode == "fix" else f"cuts {found.target_ref}"
+    if fixes is not None:
+        what = f"fixes the CI of {branch} of run #{fixes} on that branch, before its tag"
+    elif mode == "fix":
+        what = f"fixes {red_tag} forward with the next patch"
+    else:
+        what = f"cuts {found.target_ref}"
     text = (
         f"Queued by cycle #{cycle_id} of the release of project {found.project}, as {found.owner}: it {what}, with "
         "no cost cap."
@@ -119,10 +142,28 @@ async def held_by(conn: AsyncConnection, found):
     return await left_behind(conn, found.id)
 
 
+async def _go_on_candidate(conn: AsyncConnection, found, candidate) -> str:
+    """The next move of open cycle ``found`` whose run ``candidate`` waits behind the CI before its tag: a fix run of
+    its branch when that CI failed with a failed job; else the CI followed, or the workflow dispatched, again."""
+    if candidate.ci_state == "failed" and (candidate.ci_failures or {}).get("jobs"):
+        run_id = await queue_run(conn, found.id, "fix", fixes=candidate.run_id, branch=candidate.branch)
+        if run_id is None:
+            return "no fix run could be queued: see the cycle"
+        return f"run #{run_id} fixes the CI of {candidate.branch} on that branch"
+    dispatch = candidate.ci_state in (None, "failed") or candidate.ci_run_id is None
+    await runs_repo.watch_candidate_again(conn, candidate.run_id, dispatch=dispatch)
+    how = "dispatches" if dispatch else "follows"
+    return f"the hub {how} {candidate.pretag_workflow} on {candidate.branch} again from now"
+
+
 async def go_on(conn: AsyncConnection, found) -> str:
-    """The next move of open cycle ``found`` (``cycle_of``) that nothing holds, in words: the CI of its newest tag
-    followed again from now when it was pending, running or overdue; else the fix of its red newest tag, or a new cut
-    when it has no tag of its own yet, queued."""
+    """The next move of open cycle ``found`` (``cycle_of``) that nothing holds, in words: for a run whose branch waits
+    behind the CI before its tag (``runs_repo.candidate``), that CI's next move (``_go_on_candidate``); else the CI of
+    its newest tag followed again from now when it was pending, running or overdue; else the fix of its red newest tag,
+    or a new cut when it has no tag of its own yet, queued."""
+    candidate = await runs_repo.candidate(conn, found.id)
+    if candidate is not None:
+        return await _go_on_candidate(conn, found, candidate)
     tag = await newest_tag(conn, found)
     if tag is not None and tag.ci_state in (*release_ci.WATCHED, "timeout"):
         await tags_repo.watch_again(conn, tag.id, "running" if tag.workflow_run_id else "pending")
@@ -132,6 +173,45 @@ async def go_on(conn: AsyncConnection, found) -> str:
     if run_id is None:
         return f"no {mode} run could be queued: see the cycle"
     return f"run #{run_id} " + (f"fixes {red} forward" if red else f"cuts {found.target_ref} again")
+
+
+# Retrying
+
+
+async def retry(conn: AsyncConnection, cycle_id: int, kind: str, text: str) -> bool:
+    """Count a retry of ``kind`` (``release_ci.RETRY_KINDS``) on open cycle ``cycle_id`` and say ``text``, what the
+    hub does again, in the cycle's thread; whether one was left. The thread is written in a savepoint: one that
+    cannot be written leaves the retry counted, saying so in the log."""
+    made = await cycles_repo.count_retry(conn, cycle_id, kind, release_ci.AUTO_RETRIES)
+    if made is None:
+        return False
+    said = f"{text} (retry {made} of {release_ci.AUTO_RETRIES} for {kind}; the cycle stops for its owner after that)"
+    log.info("release cycle retried", extra={"cycle_id": cycle_id, "kind": kind, "retry": made})
+    try:
+        async with conn.begin_nested():
+            await _say(conn, cycle_id, said)
+    except Exception as exc:  # the retry holds even when the hub cannot write the thread
+        log.warning("release retry not said", extra={"cycle_id": cycle_id, "error": f"{type(exc).__name__}: {exc}"})
+    return True
+
+
+async def _say(conn: AsyncConnection, cycle_id: int, text: str) -> None:
+    found = await cycle_of(conn, cycle_id)
+    if found.triage_chat_id and found.triage_root_id:
+        await hub_reply(conn, found.triage_chat_id, found.triage_root_id, text)
+        return
+    first = f"Release cycle #{cycle_id} of {found.project} goes on by itself: {text}"
+    thread = await triage.project_thread(conn, found.project_id, found.project, found.owner_id, first)
+    if thread is not None:
+        await cycles_repo.set_thread(conn, cycle_id, thread.chat_id, thread.root_id)
+
+
+async def queue_again(conn: AsyncConnection, row) -> int | None:
+    """Queue release run ``row`` (``runs_repo.release_run``) of an open cycle once more, in its mode, of its red tag
+    or of the branch it fixes; the new run's id, or None when another release run of the project is active."""
+    if row.fixes_run is not None:
+        return await queue_run(conn, row.cycle_id, "fix", fixes=row.fixes_run, branch=row.fixed_branch)
+    return await queue_run(conn, row.cycle_id, row.mode, red_tag=row.red_tag)
 
 
 # Stopping
@@ -169,6 +249,13 @@ async def _facts(conn: AsyncConnection, found) -> tuple[list[str], int]:
         f"Cost so far: {curator.money(float(found.cost))}.",
         "Tags it follows:" if tags else f"It made no tag since {found.base_tag or 'the first commit'}.",
         *(_tag_line(row) for row in tags),
+        *(
+            [
+                f"Retries the hub made on its own: {', '.join(f'{kind} {n}' for kind, n in sorted(found.retries.items()))}."
+            ]
+            if found.retries
+            else []
+        ),
         "Runs:",
         *(
             f"- #{item.run_id} {item.mode}{' of ' + item.tag if item.tag else ''}: {item.state}"

@@ -540,6 +540,7 @@ def fire_register(own_home: Path, monkeypatch) -> None:
     main(["hub", "hook", "user-prompt"])
 
 
+@pytest.mark.wall_clock
 def test_a_question_waits_for_its_files_at_most_ask_wait(own_home, hub, spawned, monkeypatch, capsys):
     _, report = files(own_home)
     fire("local-tool", send_user_file(own_home, [report], "pending"), monkeypatch, capsys)

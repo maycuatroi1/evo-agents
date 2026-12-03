@@ -519,6 +519,7 @@ def test_plugin_event_is_delivered_at_least_once_retried_and_checked_again_at_de
     assert len(fake.calls) == 2
 
 
+@pytest.mark.wall_clock
 def test_plugin_host_hung_costs_one_timeout_a_pass_and_holds_no_row_lock_while_it_waits(
     client, hub, hub_db, fake, monkeypatch
 ):

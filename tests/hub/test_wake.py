@@ -100,6 +100,7 @@ async def _until(condition, timeout: float, what: str) -> None:
         await asyncio.sleep(0.02)
 
 
+@pytest.mark.wall_clock
 def test_with_the_broker_every_listener_gets_a_wake_up_after_the_commit_and_none_of_a_rollback(hub_db, rabbit):
     async def main():
         engine = _engine(hub_db)

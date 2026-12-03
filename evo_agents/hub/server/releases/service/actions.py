@@ -12,7 +12,8 @@ head_sha and event push, its head_branch the tag), or, once known, that run by i
 which follows a run again; its jobs are those of its latest attempt (GET .../actions/runs/{id}/jobs, filter latest). A
 job's log is the redirect GET .../actions/jobs/{id}/logs answers, read without the token and only its last
 LOG_TAIL_BYTES kept (``GitHubClient.tail_of``); a log GitHub no longer keeps, or that cannot be read, is left out and
-the job's name and failed step stand for it. POST .../actions/runs/{id}/rerun-failed-jobs runs the failed jobs again.
+the job's name and failed step stand for it. POST .../actions/runs/{id}/rerun-failed-jobs runs the failed jobs again; POST
+.../actions/workflows/{workflow}/dispatches runs a schedule's pre-tag workflow on a release branch (``dispatch``).
 
 GitHub failing is ``GitHubUnavailable``, refusing a ``GitHubRefused``, as ``evo_agents.hub.server.merge.service.pulls`` raises them.
 """
@@ -105,14 +106,25 @@ async def run_by_id(app: GitHubApp, token: str, owner: str, repo: str, run_id: i
 
 
 async def tag_run(
-    app: GitHubApp, token: str, owner: str, repo: str, *, workflow: str, tag: str, commit: str, run_id: int | None
+    app: GitHubApp,
+    token: str,
+    owner: str,
+    repo: str,
+    *,
+    workflow: str,
+    tag: str,
+    commit: str,
+    run_id: int | None,
+    event: str = "push",
 ) -> WorkflowRun | None:
-    """The run of ``workflow`` for ``tag`` at ``commit`` (see the module), or None before there is one."""
+    """The run of ``workflow`` for ``tag`` at ``commit`` (see the module), or None before there is one. ``tag`` is
+    the ref the run names as its head_branch: a release branch, with ``event`` workflow_dispatch, for the CI the hub
+    dispatched there before the tag."""
     if run_id is not None and (data := await run_by_id(app, token, owner, repo, run_id)) is not None:
         return _run(data)
     doing = f"listing the runs of {workflow} for {tag} on {owner}/{repo}"
     path = _path("repos", owner, repo, "actions", "workflows", workflow, "runs")
-    params = {"head_sha": commit, "event": "push", "per_page": RUNS_PAGE}
+    params = {"head_sha": commit, "event": event, "per_page": RUNS_PAGE}
     response = await _call(app, token, "GET", path, doing, params=params)
     if response.status_code == 404:  # GitHub knows no such workflow yet
         return None
@@ -205,3 +217,20 @@ async def rerun_failed(app: GitHubApp, owner: str, repo: str, run_id: int) -> No
             raise _refused(response, doing, owner, repo)
 
     await with_actions(app, owner, repo, "rerun", rerun)
+
+
+async def dispatch(app: GitHubApp, owner: str, repo: str, workflow: str, ref: str) -> None:
+    """Run ``workflow`` (its file name) on branch ``ref`` (POST .../actions/workflows/{workflow}/dispatches), with
+    the token of use ``rerun``, actions write. GitHub answers 204 and makes the run later: ``tag_run`` with event
+    workflow_dispatch finds it."""
+
+    async def run(token: str) -> None:
+        doing = f"dispatching {workflow} on {ref} of {owner}/{repo}"
+        path = _path("repos", owner, repo, "actions", "workflows", workflow, "dispatches")
+        response = await _call(app, token, "POST", path, doing, json={"ref": ref})
+        if response.status_code == 403:
+            raise NoActions(actions_problem(owner, repo, "write"))
+        if response.status_code not in (201, 204):
+            raise GitHubRefused(f"GitHub answered {response.status_code} while {doing}")
+
+    await with_actions(app, owner, repo, "rerun", run)

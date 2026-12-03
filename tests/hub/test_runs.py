@@ -408,6 +408,7 @@ def test_two_workers_claiming_at_once_get_the_run_once(client, hub, hub_db):
     assert moves(hub_db, run["id"]) == [(1, "queued", "leased", "worker")]
 
 
+@pytest.mark.wall_clock
 def test_a_claim_skips_a_run_another_claim_holds_locked_instead_of_waiting(client, hub, hub_db):
     worker = add_worker(client, hub["owner"], "mac-mini")
     run = dispatched(client, hub["owner"], [2])[0]
@@ -546,6 +547,7 @@ def test_a_claim_needs_the_runtime_a_checkout_a_free_slot_and_no_drain(client, h
     assert claim(client, codex)["id"] == pinned["id"]
 
 
+@pytest.mark.wall_clock
 def test_a_waiting_claim_wakes_when_a_run_is_queued(client, hub, monkeypatch):
     monkeypatch.setattr(run_claims, "CLAIM_POLL_SECONDS", 60.0)  # only the notification can wake it in time
     worker = add_worker(client, hub["owner"], "mac-mini")

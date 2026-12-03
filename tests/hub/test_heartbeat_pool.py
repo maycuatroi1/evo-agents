@@ -35,6 +35,7 @@ def client(hub_db, tmp_path, github):
         yield client
 
 
+@pytest.mark.wall_clock
 def test_heartbeats_and_claims_get_a_connection_while_the_main_pool_is_held(client, hub):  # noqa: F811
     worker = add_worker(client, hub["owner"], "mac-mini")
     pool = client.app.state.pool

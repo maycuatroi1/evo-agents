@@ -21876,7 +21876,8 @@
           "next_check_at",
           "last_check",
           "checks",
-          "cycle"
+          "cycle",
+          "stats"
         ],
         "schema": "ReleaseStatus"
       }
@@ -21910,7 +21911,8 @@
           "next_check_at",
           "last_check",
           "checks",
-          "cycle"
+          "cycle",
+          "stats"
         ],
         "schema": "ReleaseStatus"
       }
@@ -22024,6 +22026,22 @@
         },
         {
           "flags": [
+            "--check"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--pretag-workflow"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
             "--json"
           ],
           "value": null,
@@ -22040,7 +22058,8 @@
           "next_check_at",
           "last_check",
           "checks",
-          "cycle"
+          "cycle",
+          "stats"
         ],
         "schema": "ReleaseStatus"
       }
@@ -22074,7 +22093,8 @@
           "next_check_at",
           "last_check",
           "checks",
-          "cycle"
+          "cycle",
+          "stats"
         ],
         "schema": "ReleaseStatus"
       }
@@ -30853,7 +30873,7 @@
     "openapi": "3.1.0",
     "info": {
       "title": "evo-agents hub",
-      "version": "0.77.7"
+      "version": "0.78.1"
     },
     "paths": {
       "/v1/health": {
@@ -179579,6 +179599,75 @@
                 }
               ],
               "title": "Land Reason"
+            },
+            "fixes_run": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Fixes Run",
+              "description": "the run whose red release branch this fix run continues"
+            },
+            "ci_state": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "pending",
+                    "running",
+                    "passed",
+                    "failed",
+                    "timeout"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ci State",
+              "description": "the CI of the schedule's pre-tag workflow on the branch it pushed, before the tag; null before the hub dispatched it, or when the schedule has none"
+            },
+            "ci_url": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ci Url",
+              "description": "the run of the pre-tag workflow on the branch"
+            },
+            "ci_reruns": {
+              "type": "integer",
+              "title": "Ci Reruns",
+              "description": "times the hub ran its failed jobs again, for a fault of the infrastructure",
+              "default": 0
+            },
+            "ci_failed_tests": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array",
+              "title": "Ci Failed Tests",
+              "description": "the test ids that failed there"
+            },
+            "ci_problem": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ci Problem",
+              "description": "what kept the hub from dispatching or reading that CI"
             }
           },
           "type": "object",
@@ -179692,6 +179781,30 @@
               "title": "Paths",
               "description": "the packaging paths: a check opens a cycle when one of them changed"
             },
+            "check_command": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Check Command",
+              "description": "the release check the cut and fix runs run before they commit; null for none"
+            },
+            "pretag_workflow": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Pretag Workflow",
+              "description": "the workflow that must pass on release/<version> before the hub tags it; null for none"
+            },
             "owner": {
               "type": "string",
               "title": "Owner",
@@ -179745,6 +179858,8 @@
             "tag_pattern",
             "workflow",
             "paths",
+            "check_command",
+            "pretag_workflow",
             "owner",
             "updated_by",
             "created_at",
@@ -179852,6 +179967,32 @@
               ],
               "title": "Paths",
               "description": "packaging paths"
+            },
+            "check_command": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 500
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Check Command",
+              "description": "the release check its cut and fix runs run in their worktree, RELEASE_BASE_TAG naming the base tag of the release; the empty text drops it"
+            },
+            "pretag_workflow": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^([A-Za-z0-9._-]{1,100}\\.ya?ml)?$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Pretag Workflow",
+              "description": "the workflow the hub dispatches on release/<version> and that must pass before it merges and tags; the empty text drops it"
             }
           },
           "additionalProperties": false,
@@ -179926,6 +180067,57 @@
           "title": "ReleaseSpec",
           "description": "What the worker of a release run is told (``evo_agents.hub.server.release_claims``): its cycle and mode, the\nrepo and the commit its worktree starts at, and the release tags' prefix; it pushes release/<version> alone."
         },
+        "ReleaseStats": {
+          "properties": {
+            "days": {
+              "type": "integer",
+              "title": "Days",
+              "description": "the days counted, up to now"
+            },
+            "tags": {
+              "type": "integer",
+              "title": "Tags",
+              "description": "the tags the hub made in them"
+            },
+            "settled": {
+              "type": "integer",
+              "title": "Settled",
+              "description": "of those, the tags whose CI ended: passed, failed or timeout"
+            },
+            "green_first": {
+              "type": "integer",
+              "title": "Green First",
+              "description": "of those, the tags whose CI passed at its first attempt, no job run again"
+            },
+            "green_first_rate": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Green First Rate",
+              "description": "green_first over settled; null when none settled"
+            },
+            "decisions": {
+              "type": "integer",
+              "title": "Decisions",
+              "description": "the release decisions a stop of a cycle asked the owner in them"
+            }
+          },
+          "type": "object",
+          "required": [
+            "days",
+            "tags",
+            "settled",
+            "green_first",
+            "green_first_rate",
+            "decisions"
+          ],
+          "title": "ReleaseStats"
+        },
         "ReleaseStatus": {
           "properties": {
             "project": {
@@ -179988,6 +180180,10 @@
                 }
               ],
               "description": "the cycle that is open or stopped, if any"
+            },
+            "stats": {
+              "$ref": "#/components/schemas/ReleaseStats",
+              "description": "the release of the last 14 days in figures"
             }
           },
           "type": "object",
@@ -179998,7 +180194,8 @@
             "next_check_at",
             "last_check",
             "checks",
-            "cycle"
+            "cycle",
+            "stats"
           ],
           "title": "ReleaseStatus"
         },

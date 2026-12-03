@@ -33,6 +33,18 @@ class ReleaseScheduleWrite(StrictModel):
     tag_pattern: str | None = Field(None, pattern=releases.TAG_PATTERN.pattern, description="a prefix, then *")
     workflow: str | None = Field(None, pattern=releases.WORKFLOW.pattern, description="the workflow that publishes")
     paths: list[str] | None = Field(None, min_length=1, max_length=releases.MAX_PATHS, description="packaging paths")
+    check_command: str | None = Field(
+        None,
+        max_length=releases.MAX_CHECK_CHARS,
+        description=f"the release check its cut and fix runs run in their worktree, {releases.BASE_TAG_VARIABLE} "
+        "naming the base tag of the release; the empty text drops it",
+    )
+    pretag_workflow: str | None = Field(
+        None,
+        pattern=releases.PRETAG_WORKFLOW.pattern,
+        description="the workflow the hub dispatches on release/<version> and that must pass before it merges and "
+        "tags; the empty text drops it",
+    )
 
     @field_validator("target_ref")
     @classmethod
@@ -50,6 +62,17 @@ class ReleaseScheduleWrite(StrictModel):
             raise ValueError(problem)
         return value
 
+    @field_validator("check_command")
+    @classmethod
+    def _check_command(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        value = value.strip()
+        problem = releases.check_problem(value)
+        if problem:
+            raise ValueError(problem)
+        return value
+
 
 class ReleaseSchedule(BaseModel):
     repo: str
@@ -60,6 +83,12 @@ class ReleaseSchedule(BaseModel):
     tag_pattern: str = Field(description="the release tags: a literal prefix, then *, before a version X.Y.Z")
     workflow: str = Field(description="the workflow that publishes a tag")
     paths: list[str] = Field(description="the packaging paths: a check opens a cycle when one of them changed")
+    check_command: str | None = Field(
+        description="the release check the cut and fix runs run before they commit; null for none"
+    )
+    pretag_workflow: str | None = Field(
+        description="the workflow that must pass on release/<version> before the hub tags it; null for none"
+    )
     owner: str = Field(description="the admin who set the schedule last, whom its runs are dispatched as")
     updated_by: str
     created_at: datetime
@@ -105,6 +134,16 @@ class ReleaseCycleRun(BaseModel):
         None, description="tagged; refused, with the reason; failed, GitHub failing; null while it waits to land"
     )
     land_reason: str | None = None
+    fixes_run: int | None = Field(None, description="the run whose red release branch this fix run continues")
+    ci_state: Literal[release_ci.CI_STATES] | None = Field(  # pyright: ignore[reportInvalidTypeForm]
+        None,
+        description="the CI of the schedule's pre-tag workflow on the branch it pushed, before the tag; null before "
+        "the hub dispatched it, or when the schedule has none",
+    )
+    ci_url: str | None = Field(None, description="the run of the pre-tag workflow on the branch")
+    ci_reruns: int = Field(0, description="times the hub ran its failed jobs again, for a fault of the infrastructure")
+    ci_failed_tests: list[str] = Field(default_factory=list, description="the test ids that failed there")
+    ci_problem: str | None = Field(None, description="what kept the hub from dispatching or reading that CI")
 
 
 class ReleaseTag(BaseModel):
@@ -153,6 +192,15 @@ class ReleaseCycleList(BaseModel):
     offset: int
 
 
+class ReleaseStats(BaseModel):
+    days: int = Field(description="the days counted, up to now")
+    tags: int = Field(description="the tags the hub made in them")
+    settled: int = Field(description="of those, the tags whose CI ended: passed, failed or timeout")
+    green_first: int = Field(description="of those, the tags whose CI passed at its first attempt, no job run again")
+    green_first_rate: float | None = Field(description="green_first over settled; null when none settled")
+    decisions: int = Field(description="the release decisions a stop of a cycle asked the owner in them")
+
+
 class ReleaseStatus(BaseModel):
     project: str
     schedule: ReleaseSchedule | None = Field(description="null before an admin sets one")
@@ -161,3 +209,4 @@ class ReleaseStatus(BaseModel):
     last_check: ReleaseCheck | None
     checks: list[ReleaseCheck] = Field(description=f"the latest {releases.SHOWN_CHECKS} checks, newest first")
     cycle: ReleaseCycle | None = Field(description="the cycle that is open or stopped, if any")
+    stats: ReleaseStats = Field(description=f"the release of the last {release_ci.STATS_DAYS} days in figures")

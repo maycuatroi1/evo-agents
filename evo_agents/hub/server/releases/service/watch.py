@@ -14,8 +14,9 @@ outside any transaction; then, under the cycle's row lock, with the cycle still 
 - failed otherwise: the failures are kept on the tag; the cycle stops when a test id failed at the tag it followed
   before too (same_test), else a fix run of the tag is queued with what is left of the cap (``releases.service.cycles.queue_run``,
   which stops the cycle on its budget instead);
-- no run of the workflow NO_RUN_MINUTES after the hub began to follow the tag, or a run going MAX_RUN_HOURS: the cycle
-  stops (timeout); a run that ended cancelled, or red with no job failed, stops it too (ci).
+- no run of the workflow NO_RUN_MINUTES after the hub began to follow the tag: the hub follows it again from now, as
+  a retry of the cycle (``service.cycles.retry``, kind no_run), and once those are used up, for a CI it could not
+  read, or for a run going MAX_RUN_HOURS, the cycle stops (timeout); a run that ended cancelled, or red with no job failed, stops it too (ci).
 
 An installation that does not grant actions keeps the CI unread: the tag says why (``actions_permission``), the owner
 is told once, and the deadlines still count. A red tag a fix run was not queued for (another release run was active)
@@ -45,7 +46,7 @@ from evo_agents.hub.server.releases.repository import runs as runs_repo
 from evo_agents.hub.server.releases.repository import tags as tags_repo
 from evo_agents.hub.server.releases.repository.cycles import cycle_of
 from evo_agents.hub.server.releases.service.actions import failures, rerun_failed, run_jobs, tag_run, with_actions
-from evo_agents.hub.server.releases.service.cycles import notify_release, queue_run, stop_cycle
+from evo_agents.hub.server.releases.service.cycles import notify_release, queue_run, retry, stop_cycle
 from evo_agents.hub.server.releases.service.github import read_refs
 from evo_agents.infra.times import instant
 
@@ -71,17 +72,23 @@ async def read_ci(
     commit: str,
     run_id: int | None = None,
     after_attempt: int | None = None,
+    event: str = "push",
 ) -> Read:
     """What the hub reads of the CI of ``tag`` at ``commit`` (see the module); a run whose attempt is not past
-    ``after_attempt`` is read as one going on."""
+    ``after_attempt`` is read as one going on. With ``event`` workflow_dispatch, ``tag`` is a release branch and the run
+    the pre-tag workflow the hub dispatched there: it passes when it succeeds, with no publish job."""
     owner, name = where
 
     async def read(token: str) -> Read:
-        found = await tag_run(app, token, owner, name, workflow=workflow, tag=tag, commit=commit, run_id=run_id)
+        found = await tag_run(
+            app, token, owner, name, workflow=workflow, tag=tag, commit=commit, run_id=run_id, event=event
+        )
         if found is None or not found.completed or (after_attempt and (found.attempt or 0) <= after_attempt):
             return Read(found)
         jobs = await run_jobs(app, token, owner, name, found.id)
-        if release_ci.published({"conclusion": found.conclusion}, jobs):
+        if event != "push" and found.conclusion == "success":
+            return Read(found, jobs)
+        if event == "push" and release_ci.published({"conclusion": found.conclusion}, jobs):
             return Read(found, jobs)
         return Read(found, jobs, await failures(app, token, owner, name, jobs))
 
@@ -272,6 +279,13 @@ async def _decide(conn: AsyncConnection, row, tag, read: Read, now: datetime) ->
         overdue = _overdue(row, tag, read, now)
         if overdue is None:
             return "waiting"
+        if (
+            read.run is None
+            and not read.problem
+            and await retry(conn, row.id, "no_run", f"{overdue}: the hub follows its CI again from now")
+        ):
+            await tags_repo.watch_again(conn, tag.id, "pending")
+            return "retried"
         await tags_repo.save_tag(conn, tag.id, ci_state="timeout")
         await stop_cycle(conn, row.id, overdue, "timeout")
         return "stopped"

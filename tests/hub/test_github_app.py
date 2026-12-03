@@ -545,6 +545,7 @@ def test_a_token_is_revoked_with_itself(fake, app_key):
 # GitHub refusing, failing or not answering
 
 
+@pytest.mark.wall_clock
 def test_github_refusals_and_outages_become_reasons_and_stop_the_asking(fake, app_key):
     fake.install(OWNER, "evo-agents")
     fake.install(THEIRS, "lumen-identity", permissions={"contents": "read", "metadata": "read"})

@@ -9,7 +9,9 @@ and how the hub landed it (``evo_agents.hub.releases.runs``); release_tags (0067
 its workflow there (``evo_agents.hub.releases.ci``), one row a tag; release_checks (0067) every check, the scheduled one
 of a local day once (``release_checks_day_key``, a check that failed aside). runs gains ``runs_active_release_key``: a
 project has one release run active at a time. 0176 dropped the cost cap of a schedule (cycle_budget_usd) and of a cycle
-(budget_usd). ``evo_agents.hub.releases.core`` describes the model.
+(budget_usd); 0282 added the release check of a schedule (check_command); 0283 the workflow a schedule runs on a
+release branch before the hub tags it (pretag_workflow), that CI on each run's row (ci_*) and the run a fix run
+continues the branch of (fixes_run). ``evo_agents.hub.releases.core`` describes the model.
 """
 
 from __future__ import annotations
@@ -52,6 +54,8 @@ def _schedules(metadata: MetaData) -> Table:
         stamp("updated_at"),
         when("paused_at"),
         Column("paused_by", BigInteger),
+        Column("check_command", Text),  # 0282: the release check its cut and fix runs run, null for none
+        Column("pretag_workflow", Text),  # 0283: the workflow run on release/<version> before the tag, null for none
         ForeignKeyConstraint(["owner_id"], ["users.id"], ondelete="RESTRICT", name="release_schedules_owner_id_fkey"),
         ForeignKeyConstraint(["paused_by"], ["users.id"], ondelete="RESTRICT", name="release_schedules_paused_by_fkey"),
         ForeignKeyConstraint(
@@ -90,6 +94,7 @@ def _cycles(metadata: MetaData) -> Table:
         Column("decision_id", BigInteger),  # what its last stop asked the owner, on its last run
         Column("triage_chat_id", BigInteger),  # the thread its last stop opened in the project's triage chat
         Column("triage_root_id", BigInteger),
+        Column("retries", JSONB, nullable=False, server_default="{}"),  # release_ci.RETRY_KINDS: retries made (0284)
         ForeignKeyConstraint(
             ["decision_id"], ["decisions.id"], ondelete="SET NULL", name="release_cycles_decision_id_fkey"
         ),
@@ -139,10 +144,24 @@ def _runs(metadata: MetaData) -> Table:
         Column("land_state", Text),  # tagged, refused or failed; null while it waits to land
         Column("land_reason", Text),
         Column("land_tries", Integer, nullable=False, server_default="0"),
+        # 0283: the run whose red branch this fix run continues, and the CI of the schedule's pretag_workflow on the
+        # branch at head_commit (release_ci.CI_STATES; null before the hub dispatched it)
+        Column("fixes_run", BigInteger),
+        Column("ci_state", Text),
+        when("ci_since"),  # what the deadlines of that CI count from
+        Column("ci_run_id", BigInteger),
+        Column("ci_url", Text),
+        Column("ci_attempt", Integer),
+        Column("ci_reruns", Integer, nullable=False, server_default="0"),
+        Column("ci_rerun_of_attempt", Integer),
+        when("ci_started_at"),
+        Column("ci_failures", JSONB),
+        Column("ci_problem", Text),
         ForeignKeyConstraint(
             ["cycle_id"], ["release_cycles.id"], ondelete="CASCADE", name="release_runs_cycle_id_fkey"
         ),
         ForeignKeyConstraint(["run_id"], ["runs.id"], ondelete="CASCADE", name="release_runs_run_id_fkey"),
+        ForeignKeyConstraint(["fixes_run"], ["runs.id"], ondelete="SET NULL", name="release_runs_fixes_run_fkey"),
         PrimaryKeyConstraint("run_id", name="release_runs_pkey"),
         Index("release_runs_cycle_idx", "cycle_id", "run_id"),
     )

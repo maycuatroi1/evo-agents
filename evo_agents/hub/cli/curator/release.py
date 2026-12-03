@@ -1,10 +1,13 @@
 """``evo-agents hub release``: the daily release of a project (``evo_agents.hub.releases.core``).
 
 ``release status`` shows the schedule, whether it is paused, its next check, the latest checks and the cycle open now,
-with its runs, the tags it follows and their CI, and for a stopped cycle why and the decision it waits for (GET
-/v1/projects/{p}/releases). ``release set`` sets the schedule, which only an admin of the project may, and makes
+with its runs, the tags it follows and their CI, and for a stopped cycle why and the decision it waits for, then the
+figures of the last days: the tags the hub made, the share of them green at the first try and the release decisions
+asked (GET /v1/projects/{p}/releases). ``release set`` sets the schedule, which only an admin of the project may, and makes
 that admin its owner (PUT .../releases/schedule): each option left out keeps what the schedule holds, or its default
-the first time; ``--path`` repeats and replaces the packaging paths whole. ``release pause`` pauses it, cancels the
+the first time; ``--path`` repeats and replaces the packaging paths whole; ``--check`` sets the release check the cut and fix runs run
+before they commit, and an empty one drops it; ``--pretag-workflow`` sets the workflow the hub dispatches on
+release/<version> and that must pass before it merges and tags, and an empty one drops it. ``release pause`` pauses it, cancels the
 release runs still queued and closes an open cycle left idle; ``release resume`` lets it check again; ``release run``
 checks now, through the same gates as the daily check, and prints the check. Each of these three needs the admin role
 too. None of them touches the night shift (``hub curator``).
@@ -23,10 +26,10 @@ import argparse
 from evo_agents.clikit import Arg, Group, Result, Text, returns_object
 from evo_agents.hub.cli.base import PROJECT, HubCommand, HubContext, ProjectResource, when
 from evo_agents.hub.curator.core import money
-from evo_agents.hub.releases.core import DEFAULT_AT, DEFAULT_TIMEZONE, MAX_PATHS, short
+from evo_agents.hub.releases.core import BASE_TAG_VARIABLE, DEFAULT_AT, DEFAULT_TIMEZONE, MAX_PATHS, short
 
 # The keys of the hub's answers these commands print with --json (the contract, `evo-agents hub contract print`).
-STATUS_KEYS = ("project", "schedule", "paused", "next_check_at", "last_check", "checks", "cycle")
+STATUS_KEYS = ("project", "schedule", "paused", "next_check_at", "last_check", "checks", "cycle", "stats")
 CHECK_KEYS = (
     "id",
     "trigger",
@@ -52,6 +55,8 @@ SET_OPTIONS = {  # option, its key in the body
     "tag_pattern": "tag_pattern",
     "workflow": "workflow",
     "paths": "paths",
+    "check": "check_command",
+    "pretag_workflow": "pretag_workflow",
 }
 
 
@@ -109,6 +114,19 @@ def landed_text(run: dict) -> str:
     return f"{said}, waiting to land"
 
 
+def candidate_text(run: dict) -> str:
+    """The CI of the pre-tag workflow on the branch a cycle's run pushed, for its line of `release status`."""
+    if not run.get("ci_state") and not run.get("ci_problem"):
+        return ""
+    found = {
+        "workflow_url": run.get("ci_url"),
+        "failed_tests": run.get("ci_failed_tests") or [],
+        "reruns": run.get("ci_reruns"),
+        "problem": run.get("ci_problem"),
+    }
+    return f", candidate CI {run.get('ci_state') or 'not dispatched'}{ci_text(found)}"
+
+
 def cycle_lines(cycle: dict) -> list[str]:
     """The cycle open now, for `release status`: its state, why it stopped, its runs and its tags."""
     lines = [
@@ -120,19 +138,37 @@ def cycle_lines(cycle: dict) -> list[str]:
     if cycle["state"] == "stopped" and cycle.get("decision_id"):
         lines.append(f"    waits for the owner's answer to decision #{cycle['decision_id']}")
     lines += [
-        f"    run #{run['run_id']} {run['mode']}: {run['state']}, {money(run['cost_usd'])}{landed_text(run)}"
+        f"    run #{run['run_id']} {run['mode']}"
+        + (f" of run #{run['fixes_run']}" if run.get("fixes_run") else "")
+        + f": {run['state']}, {money(run['cost_usd'])}{landed_text(run)}{candidate_text(run)}"
         for run in cycle["runs"]
     ]
     lines += [f"    tag {tag['tag']}: CI {tag['ci_state']}{ci_text(tag)}" for tag in cycle.get("tags") or []]
     return lines
 
 
+def stats_line(stats: dict | None) -> str | None:
+    """The tags, the first-time greens and the release decisions of the last days, on one line."""
+    if not stats:
+        return None
+    rate = stats["green_first_rate"]
+    green = "none settled"
+    if rate is not None:
+        green = f"{rate:.0%} green at the first try ({stats['green_first']} of {stats['settled']} settled)"
+    return (
+        f"  last {stats['days']} days: {stats['tags']} tag(s) made, {green}, "
+        f"{stats['decisions']} release decision(s) asked"
+    )
+
+
 def status_lines(status: dict) -> list[str]:
-    """The release schedule of a project, its cycle open now and its last check."""
+    """The release schedule of a project, its cycle open now, its last check and its figures of the last days."""
     schedule = status["schedule"]
+    figures = stats_line(status.get("stats"))
     if schedule is None:
         return [
-            f"Project {status['project']} has no release schedule: an admin sets one with `evo-agents hub release set`"
+            f"Project {status['project']} has no release schedule: an admin sets one with `evo-agents hub release set`",
+            *([figures] if figures else []),
         ]
     state = f"paused by {schedule['paused_by']} at {when(schedule['paused_at'])} UTC" if status["paused"] else "on"
     lines = [
@@ -141,6 +177,8 @@ def status_lines(status: dict) -> list[str]:
         f"  compares  the newest tag {schedule['tag_pattern']} with {schedule['target_ref']}",
         f"  paths     {', '.join(schedule['paths'])}",
         f"  workflow  {schedule['workflow']}",
+        f"  pre-check {schedule.get('check_command') or 'none'}",
+        f"  pre-tag   {schedule.get('pretag_workflow') or 'none'}",
         f"  runs      dispatched as {schedule['owner']}, no cost cap",
     ]
     if status["cycle"] is not None:
@@ -149,12 +187,14 @@ def status_lines(status: dict) -> list[str]:
         lines.append(f"  last check {check_line(status['last_check'])}")
     else:
         lines.append("  no check yet")
+    if figures:
+        lines.append(figures)
     return lines
 
 
 class ReleaseStatus(HubCommand):
     name = "status"
-    help = "the schedule, its latest checks and the cycle open now"
+    help = "the schedule, its latest checks, the cycle open now and the figures of the last days"
     arguments = (PROJECT,)
     output = STATUS
 
@@ -181,6 +221,18 @@ class ReleaseSet(HubCommand):
             action="append",
             metavar="PATH",
             help=f"a packaging path, repeated up to {MAX_PATHS} times; replaces them all (a directory ends in /)",
+        ),
+        Arg(
+            "--check",
+            metavar="CMD",
+            help="the release check its cut and fix runs run in their worktree before they commit, "
+            f"{BASE_TAG_VARIABLE} naming the release's base tag; an empty CMD drops it",
+        ),
+        Arg(
+            "--pretag-workflow",
+            metavar="FILE",
+            help="the workflow the hub dispatches on release/<version> once a cut or fix run pushed it, and that must "
+            "pass before the hub merges and tags it; an empty FILE drops it",
         ),
     )
     output = STATUS
