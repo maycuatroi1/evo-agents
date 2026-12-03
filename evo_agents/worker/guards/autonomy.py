@@ -36,7 +36,8 @@ The file floor (``Floor``, plan super-board-parity-1, step 2) holds in every cla
 snapshot or without one, like S2 and S3: Edit, Write, MultiEdit and NotebookEdit only into the run's directory, the
 system's temporary directories and the run's own Claude configuration (CLAUDE_CONFIG_DIR, else the memory directories
 under ``~/.claude/projects``); Read, Grep, Glob and the Bash commands that read or copy a file (READERS) never on a
-secret file (``secret_file``). A path is resolved to the real one, symlinks and ``..`` followed, before it is compared.
+secret file (``secret_file``); and, while the run holds an env lease, no Bash command that dumps the environment
+(``environment_dump``). A path is resolved to the real one, symlinks and ``..`` followed, before it is compared.
 Each refusal is a ``system`` event of the run (its ``floor`` body), and a check that fails refuses the call. A program
 the agent runs that reads ``.env`` itself is not the floor's business.
 
@@ -57,7 +58,7 @@ import logging
 import os
 import re
 import tempfile
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Awaitable, Callable, Collection, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -66,7 +67,16 @@ from evo_agents.hub.autonomy.card import CLASS_CATEGORIES
 from evo_agents.hub.autonomy.levels import ASK, AUTO, CLASS_NAMES, DENY, NOTIFY
 from evo_agents.infra.git import Git
 from evo_agents.worker import pull_heads
-from evo_agents.worker.guards.command_classes import SHELLS, Hit, classify, repo_slug, shell_script, simple_commands
+from evo_agents.worker.guards.command_classes import (
+    CHECK_HINT,
+    SHELLS,
+    Hit,
+    classify,
+    environment_dump,
+    repo_slug,
+    shell_script,
+    simple_commands,
+)
 
 BACKUPS_FILE = "backups.jsonl"
 BACKUP_FRESH = timedelta(hours=24)
@@ -315,7 +325,7 @@ READERS = frozenset(
         *("openssl", "gpg", "sha256sum", "md5sum", "column", "fold", "tr", "iconv", "envsubst", "gh"),
     }
 )
-WRITE_OUTSIDE, SECRET_FILE = "write_outside", "secret_file"
+WRITE_OUTSIDE, SECRET_FILE, ENVIRONMENT_DUMP = "write_outside", "secret_file", "environment_dump"
 
 
 def real(path: str | os.PathLike, base: Path) -> Path:
@@ -378,6 +388,9 @@ class Floor:
     record: Callable[[str, dict], None] = field(default=lambda text, body: None)
     run_id: int | None = None
     agent: str | None = None
+    # the variables of the agent's environment the run's env leases set, now: while there are some, the agent does not
+    # dump the environment (``command_classes.environment_dump``)
+    leased: Callable[[], Collection[str]] = field(default=lambda: ())
 
     @classmethod
     def of(
@@ -436,6 +449,11 @@ class Floor:
         return None
 
     def _command(self, command: str, depth: int = 0) -> tuple[str, str, str] | None:
+        if depth == 0 and (names := self.leased()):
+            dump = environment_dump(command, names)
+            if dump:
+                why = f"`{dump}` prints the run's environment, which holds its leases; {CHECK_HINT}"
+                return ENVIRONMENT_DUMP, dump, why
         for words in simple_commands(command):
             script = shell_script(words) if Path(words[0]).name in SHELLS and depth < 3 else None
             found = self._command(script, depth + 1) if script else None
@@ -515,12 +533,18 @@ def floor_for_run(run, env: Mapping[str, str]) -> Floor | None:
     if run.worktree is None:
         return None
     profile = run.spec.get("profile")
+
+    def leased() -> frozenset[str]:
+        held = getattr(getattr(run, "credentials", None), "leases", None) or ()
+        return frozenset(lease.env_var for lease in held if lease.is_env and lease.env_var)
+
     return Floor.of(
         Path(run.worktree),
         env,
         record=lambda text, body: run.note(text, floor=body),
         run_id=run.id,
         agent=profile.get("handle") if isinstance(profile, Mapping) else None,
+        leased=leased,
     )
 
 
