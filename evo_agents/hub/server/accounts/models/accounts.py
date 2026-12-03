@@ -33,12 +33,14 @@ from evo_agents.hub.server.credentials.models.shares import CredentialShare
 from evo_agents.hub.server.errors import ErrorBody
 
 NO_ACCOUNT = "you have no env secret named {name} on this hub: see GET /v1/accounts"
+NAME_TAKEN = "you have a secret named {name} already: pick another name"
 AccountName = Annotated[str, Path(pattern=f"^{SECRET_NAME.pattern}$", description="one of the caller's env secrets")]
 OwnerLogin = Annotated[
     str | None,
     Query(pattern=LOGIN_NAME, description="the member who shared the account with the caller; omit for one's own"),
 ]
 REFUSALS: dict[int | str, dict[str, Any]] = {403: {"model": ErrorBody}, 404: {"model": ErrorBody}}
+CHANGE_REFUSALS: dict[int | str, dict[str, Any]] = {**REFUSALS, 409: {"model": ErrorBody}}  # a new name taken
 FAILING = ("error", "unavailable", "expired", "banned", "credits_exhausted")  # testStatus of a connection that fails
 MAX_BUDGET_USD = 1_000_000
 REASON, MAX_REASON = re.compile(r"[^A-Za-z0-9_.:-]+"), 80  # a reason as shown: a code, never the provider's text
@@ -118,6 +120,11 @@ class SharedAccount(Account):
 
 
 class AccountChange(StrictModel):
+    name: str | None = Field(
+        None,
+        pattern=f"^{SECRET_NAME.pattern}$",
+        description="a new name for it, free among the caller's secrets; its bindings, shares and pools stay",
+    )
     weight: int | None = Field(None, ge=0, le=MAX_WEIGHT, description="its share in a weighted pool; 0 leaves it")
     priority: int | None = Field(None, ge=0, le=MAX_PRIORITY, description="the lower, the sooner in a fill-first pool")
     paused: bool | None = Field(None, description="true pauses it, so no new run takes it; false resumes it")

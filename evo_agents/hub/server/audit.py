@@ -208,7 +208,8 @@ SHARE_REVOKE = "share.revoke"
 # A member's accounts (docs/credentials.md, section Accounts): an env secret's settings, by its id ("secret:<id>
 # weight=<n> priority=<n> paused=<yes|no>"), and the member's policy for a project, in that project ("<project>
 # strategy=<s> cooldown=<seconds> failover=<yes|no> max_failovers=<n>", or the project alone when it was dropped).
-ACCOUNT_SET = "account.set"  # the owner changed the weight or priority of an account, or paused or resumed it
+# the owner changed the weight or priority of an account, paused or resumed it, or renamed it (" renamed=yes")
+ACCOUNT_SET = "account.set"
 ACCOUNT_POLICY_PUT = "account.policy-put"  # the member set their policy for the project
 ACCOUNT_POLICY_DELETE = "account.policy-delete"  # the member dropped it: the defaults hold again
 # A provider account (evo_agents.hub.server.accounts.service.provider_accounts), a member's in no project and an agent's in its project:

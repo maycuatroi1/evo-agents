@@ -3,7 +3,7 @@ variable, and their policy per project (``docs/credentials.md``, section "Accoun
 
 ``account list`` prints them and the provider accounts, never a value (GET /v1/accounts); ``account show`` prints one
 (GET /v1/accounts/{name}), and with ``--owner LOGIN`` one that member shares with the caller. ``account set`` changes
-the weight, priority or weekly budget of one, ``account pause`` and ``account resume`` keep new runs off it or let
+the weight, priority or weekly budget of one, or renames it (``--name NEW``), ``account pause`` and ``account resume`` keep new runs off it or let
 them back (PATCH /v1/accounts/{name}); a resume also ends a cooldown, save one that needs a new sign-in. ``account list``
 and ``account show`` remind the member to renew an account that ends within RENEW_WITHIN_DAYS days, or has ended
 (``cli.account.views``).
@@ -87,6 +87,9 @@ def budget_body(args: argparse.Namespace) -> dict:
 def account_change(args: argparse.Namespace) -> dict:
     """The body of PATCH /v1/accounts/{name} for ``account set``; UsageError for options that cannot make one."""
     body = {key: getattr(args, key) for key in ("weight", "priority") if getattr(args, key) is not None}
+    if getattr(args, "new_name", None) is not None:
+        check_secret_name(args.new_name)
+        body["name"] = args.new_name
     if args.no_weekly_budget and args.weekly_budget_usd is not None:
         raise UsageError("give --weekly-budget-usd or --no-weekly-budget, not both")
     if args.weekly_budget_usd is not None and not 0 < args.weekly_budget_usd <= MAX_BUDGET_USD:
@@ -96,7 +99,9 @@ def account_change(args: argparse.Namespace) -> dict:
     except ValueError:
         raise UsageError("--weekly-reset-at is an ISO 8601 instant, such as 2026-11-16T00:00:00Z") from None
     if not body:
-        raise UsageError("give --weight, --priority, --weekly-budget-usd, --no-weekly-budget or --weekly-reset-at")
+        raise UsageError(
+            "give --name, --weight, --priority, --weekly-budget-usd, --no-weekly-budget or --weekly-reset-at"
+        )
     if (refusal := out_of_bounds(body)) is not None:
         raise UsageError(refusal)
     return body
@@ -150,8 +155,14 @@ class AccountShow(HubCommand):
 
 class AccountSet(HubCommand):
     name = "set"
-    help = "change the weight or priority of an account"
+    help = "rename an account of yours or change its weight, priority or weekly budget"
     arguments = (
+        Arg(
+            "--name",
+            dest="new_name",
+            metavar="NEW",
+            help="a new name for it, free among your secrets; its bindings, shares and pools stay",
+        ),
         Arg(
             "--weight",
             type=int,

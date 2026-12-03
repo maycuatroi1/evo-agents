@@ -467,6 +467,14 @@
         },
         {
           "flags": [
+            "--name"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
             "--weight"
           ],
           "value": "integer",
@@ -87156,7 +87164,7 @@
             "accounts"
           ],
           "summary": "Change Account",
-          "description": "Change the weight, priority or weekly budget of the caller's account ``name``, or pause or resume it; a resume\nalso ends its cooldown, save one that needs a new sign-in (``end_cooldown``).",
+          "description": "Rename the caller's account ``name`` or change its weight, priority or weekly budget, or pause or resume it; a\nresume also ends its cooldown, save one that needs a new sign-in (``end_cooldown``).",
           "operationId": "change_account_v1_accounts__name__patch",
           "parameters": [
             {
@@ -87222,6 +87230,16 @@
                 }
               },
               "description": "Not Found"
+            },
+            "409": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Conflict"
             },
             "422": {
               "description": "Validation Error",
@@ -118363,6 +118381,19 @@
         },
         "AccountChange": {
           "properties": {
+            "name": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Name",
+              "description": "a new name for it, free among the caller's secrets; its bindings, shares and pools stay"
+            },
             "weight": {
               "anyOf": [
                 {

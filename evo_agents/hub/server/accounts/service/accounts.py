@@ -43,6 +43,7 @@ from evo_agents.hub.server import audit
 from evo_agents.hub.server.accounts.models.accounts import (
     FAILING,
     MAX_REASON,
+    NAME_TAKEN,
     NO_ACCOUNT,
     REASON,
     Account,
@@ -57,7 +58,7 @@ from evo_agents.hub.server.accounts.models.views import Figures
 from evo_agents.hub.server.accounts.repository import accounts as repository
 from evo_agents.hub.server.accounts.repository.choice import end_cooldown
 from evo_agents.hub.server.accounts.service.views import account_figures, figured
-from evo_agents.hub.server.base.errors import Forbidden, NotFound
+from evo_agents.hub.server.base.errors import Conflict, Forbidden, NotFound
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.credentials.models.shares import CredentialShare
 from evo_agents.hub.server.credentials.repository.share_views import shares_of
@@ -212,12 +213,18 @@ async def list_shared(engine: AsyncEngine, user: Principal, seen: dict | None) -
 
 
 async def change(engine: AsyncEngine, user: Principal, name: str, body: AccountChange, seen: dict | None) -> Account:
-    """The caller's account ``name`` with its weight, priority or weekly budget changed, or paused or resumed; a
-    resume also ends its cooldown, save one that needs a new sign-in (``end_cooldown``)."""
+    """The caller's account ``name`` renamed, with its weight, priority or weekly budget changed, or paused or resumed;
+    a resume also ends its cooldown, save one that needs a new sign-in (``end_cooldown``). A new name another secret of
+    the caller has is 409; the audit row says it was renamed, never the names, which are the owner's to see."""
     async with UnitOfWork(engine) as conn:
         row = await repository.account(conn, user.user_id, name)
         if row is None:
             raise NotFound(NO_ACCOUNT.format(name=name))
+        renamed = body.name is not None and body.name != name
+        if renamed:
+            if not await repository.rename(conn, user.user_id, row.id, body.name):
+                raise Conflict(NAME_TAKEN.format(name=body.name))
+            name = body.name
         values = body.model_dump(include={"weight", "priority"}, exclude_none=True)
         values |= body.model_dump(include={"weekly_budget_usd", "weekly_reset_at"} & body.model_fields_set)
         await repository.write_account(conn, row.id, values, body.paused)
@@ -233,6 +240,8 @@ async def change(engine: AsyncEngine, user: Principal, name: str, body: AccountC
             target += f" weekly_budget_usd={found.weekly_budget_usd}"
         if cooled:
             target += " cooldown=ended"
+        if renamed:
+            target += " renamed=yes"
         await audit.record(conn, actor_id=user.user_id, token_id=user.token_id, action=audit.ACCOUNT_SET, target=target)
         return found
 

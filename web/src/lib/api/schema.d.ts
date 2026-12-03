@@ -9697,8 +9697,8 @@ export interface paths {
         head?: never;
         /**
          * Change Account
-         * @description Change the weight, priority or weekly budget of the caller's account ``name``, or pause or resume it; a resume
-         *     also ends its cooldown, save one that needs a new sign-in (``end_cooldown``).
+         * @description Rename the caller's account ``name`` or change its weight, priority or weekly budget, or pause or resume it; a
+         *     resume also ends its cooldown, save one that needs a new sign-in (``end_cooldown``).
          */
         patch: operations["change_account_v1_accounts__name__patch"];
         trace?: never;
@@ -15473,6 +15473,11 @@ export interface components {
         };
         /** AccountChange */
         AccountChange: {
+            /**
+             * Name
+             * @description a new name for it, free among the caller's secrets; its bindings, shares and pools stay
+             */
+            name?: string | null;
             /**
              * Weight
              * @description its share in a weighted pool; 0 leaves it
@@ -91139,6 +91144,15 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
