@@ -7012,3 +7012,20 @@ def test_0284_counts_the_retries_of_a_release_cycle_and_going_back_drops_them(hu
     move_to(hub_db, "0283", down=True)
     assert "retries" not in columns(hub_db, "release_cycles")
     assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0284") :]
+
+
+def test_0285_keeps_the_version_at_nightly_and_since_when_the_hub_runs_behind_and_going_back_drops_them(hub_db):
+    """0285 adds hub_nightly.version, behind_since and behind_told_at, null on the row it finds; going back deletes the
+    notices hub_behind and drops the columns."""
+    added = {"version", "behind_since", "behind_told_at"}
+    move_to(hub_db, "0284")
+    n = table("hub_nightly", column("id"), column("commit_sha"), column("read_at"))
+    with live.connect(hub_db) as conn:
+        conn.execute(insert(n).values(id=1, commit_sha="a" * 40, read_at=func.now()))
+    assert not added & columns(hub_db, "hub_nightly")
+    move_to(hub_db, "0285")
+    t = hub_tables.hub_nightly
+    assert query(hub_db, select(t.c.version, t.c.behind_since, t.c.behind_told_at)) == [(None, None, None)]
+    move_to(hub_db, "0284", down=True)
+    assert not added & columns(hub_db, "hub_nightly")
+    assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0285") :]

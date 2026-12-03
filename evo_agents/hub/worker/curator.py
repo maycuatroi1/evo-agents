@@ -104,8 +104,10 @@ class ReadNightly(Job):
 
     async def run(self, context: JobContext, timestamp: int | None = None) -> dict:
         from evo_agents.hub.nightly import refresh
+        from evo_agents.hub.server.health import tell_behind
 
-        return await refresh(hub_engine(context))
+        found = await refresh(hub_engine(context))
+        return found | await tell_behind(hub_engine(context), hub(context).config.admins)
 
 
 class OpportunityDeadlines(Job):

@@ -52,6 +52,8 @@ def test_health_reports_version_schema_and_db(client, tmp_path):
     assert response.status_code == 200
     body = response.json()
     assert set(body.pop("pools")) == {"api", "heartbeat"}
+    built = {key: body.pop(key) for key in ("commit", "nightly", "behind_nightly", "behind_nightly_since")}
+    assert built == dict.fromkeys(built)  # no EVO_HUB_COMMIT, nightly unread: tests/hub/test_hub_behind.py
     assert body == {
         "status": "ok",
         "version": __version__,

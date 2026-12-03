@@ -489,6 +489,9 @@ MACHINE_STOPPED_NOTICE = "machine_stopped"
 # trace ever took, told once a revision to its writer in a project whose default system has ops off (same)
 RUN_STUCK_NOTICE = "run_stuck"
 PLAN_IDLE_NOTICE = "plan_idle"
+# hub_behind: the hub has run behind the tag nightly for 24 hours, told once to each hub admin and read by the hub once
+# it caught up (``server.health``)
+HUB_BEHIND_NOTICE = "hub_behind"
 NOTICE_KINDS = (
     *WORKER_NOTICE_KINDS,
     "curator_brief",
@@ -533,6 +536,7 @@ NOTICE_KINDS = (
     MACHINE_STOPPED_NOTICE,
     RUN_STUCK_NOTICE,
     PLAN_IDLE_NOTICE,
+    HUB_BEHIND_NOTICE,
 )
 # The notices that only report what went as it should (plan hub-attention-runtime, criterion a4): a push or merge into a
 # default branch, a plan finished, a run's files. Stored read, delivered on the web alone (no channel, no device), and
