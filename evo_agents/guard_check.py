@@ -16,6 +16,9 @@ names in EVO_GUARD_POLICY; a missing or unreadable file, or one without a term o
   ``--input``; ``{owner}/{repo}`` reads as the checkout's repo, as gh fills it) and ``api graphql`` mutations (the
   query and its variables, the repo of ``owner`` and ``name`` or ``repo`` fields, else the checkout's) on a guarded
   repo are refused when the text holds a name; the rest runs the real ``gh`` as it was.
+- ``check_language``: a guarded repo that declares ``language: en`` (``Policy.language``) also refuses, at each of
+  these points, a commit message and the text ``gh`` writes with Vietnamese diacritics (``private_names.language_hits``);
+  a push reads only the messages of its commits for it, never their lines.
 
 Standard library only, besides ``evo_agents.private_names``: a git hook starts a Python for each commit and push.
 Run as ``python -m evo_agents.guard_check hook NAME ...``, ``... gh ARGS`` or ``... check [--repo URL] [FILE]``.
@@ -32,7 +35,7 @@ import sys
 from pathlib import Path
 
 from evo_agents.infra.git import Git, GitError, GitFailed, GitTimeout
-from evo_agents.private_names import Hit, Policy, refusal
+from evo_agents.private_names import Hit, Policy, language_hits, language_refusal, refusal
 
 ENV = "EVO_GUARD_POLICY"
 SHIM_ENV = "EVO_GUARD_SHIM"  # the directory of the gh shim, which the shim leaves out when it looks for the real gh
@@ -62,7 +65,7 @@ def load(path: str | os.PathLike | None = None) -> Policy | None:
         found = Policy.from_json(json.loads(Path(name).read_text(encoding="utf-8")))
     except (OSError, ValueError, KeyError, TypeError):
         return None
-    return found if found.terms and found.targets else None
+    return found if found.applies() else None
 
 
 def _repo(cwd: str | os.PathLike) -> Git:
@@ -106,6 +109,14 @@ def outgoing(cwd: str | os.PathLike, source: str, *, remote: str | None = None, 
     """The messages, paths and added lines of the commits ``source`` would send: those after ``base`` when it is a
     commit of this checkout, else those no ref of ``remote`` (the push remote of the current branch when None) has,
     a commit only another remote has still read. Raises Unread when git fails or runs out of time."""
+    messages, lines = outgoing_parts(cwd, source, remote=remote, base=base)
+    return _clip("\n".join(messages + lines))
+
+
+def outgoing_parts(
+    cwd: str | os.PathLike, source: str, *, remote: str | None = None, base: str | None = None
+) -> tuple[list[str], list[str]]:
+    """What ``outgoing`` reads, as (the messages of the commits, their paths and added lines)."""
     if base and base != ZERO and _repo(cwd).ok("cat-file", "-e", f"{base}^{{commit}}"):
         since = [f"{base}..{source}"]
     else:  # a remote URL as ``remote`` matches no ref: every commit of source, up to MAX_COMMITS, is read
@@ -118,22 +129,37 @@ def outgoing(cwd: str | os.PathLike, source: str, *, remote: str | None = None, 
         raise Unread(
             f"the guard could not read what the push of {source} sends: git log {reason}; push refused"
         ) from None
-    kept = []
+    messages, kept = [], []
     for chunk in out.split(MARK)[1:]:
         message, diff_start, diff = chunk.partition("\ndiff --git ")
-        kept.append(message.partition("\n")[2])  # the sha's line is no text of the commit
+        messages.append(message.partition("\n")[2])  # the sha's line is no text of the commit
         for line in (diff_start + diff).splitlines():
             if line.startswith("+"):  # an added line, and +++ b/<path>
                 kept.append(line[1:])
             elif line.startswith(("rename to ", "copy to ")):
                 kept.append(line)
-    return _clip("\n".join(kept))
+    return messages, kept
 
 
 def check_text(policy: Policy, text: str, where: str) -> None:
     hits: list[Hit] = policy.matcher().find(text)
     if hits:
         raise Refused(refusal(hits, where))
+
+
+def check_language(policy: Policy, url: str, text: str, where: str) -> None:
+    """Refused when ``text`` bound for ``url`` is not in the language the repo declares."""
+    language = policy.language(url)
+    hits = language_hits(text, language)
+    if hits and language:
+        raise Refused(language_refusal(hits, where, language))
+
+
+def check_sent(policy: Policy, url: str, ref: str, messages: list[str], lines: list[str], where: str) -> None:
+    """Refused when the ref or the commits a push sends to ``url`` hold a name, or a message is not in the language
+    the repo declares."""
+    check_text(policy, _clip("\n".join([ref, *messages, *lines])), where)
+    check_language(policy, url, "\n".join(messages), f"a commit message of {where}")
 
 
 def check_push(
@@ -152,8 +178,10 @@ def check_push(
     for local_ref, local_sha, remote_ref, remote_sha in updates:
         if local_sha == ZERO:  # a branch deleted sends nothing
             continue
-        text = outgoing(cwd, local_sha, remote=remote or url, base=remote_sha if remote_sha != ZERO else None)
-        check_text(policy, f"{remote_ref}\n{text}", f"the push of {local_ref} to {url}")
+        messages, lines = outgoing_parts(
+            cwd, local_sha, remote=remote or url, base=remote_sha if remote_sha != ZERO else None
+        )
+        check_sent(policy, url, remote_ref, messages, lines, f"the push of {local_ref} to {url}")
 
 
 def check_message(policy: Policy, cwd: str | os.PathLike, path: str) -> None:
@@ -167,6 +195,7 @@ def check_message(policy: Policy, cwd: str | os.PathLike, path: str) -> None:
         return
     text = "\n".join(line for line in message.splitlines() if not line.startswith("#"))
     check_text(policy, text, f"the commit message (the checkout pushes to {url})")
+    check_language(policy, url, text, f"the commit message (the checkout pushes to {url})")
 
 
 def hook(name: str, args: list[str], stdin: str) -> int:
@@ -305,7 +334,9 @@ def gh_check(policy: Policy, args: list[str], cwd: str | os.PathLike, stdin: lis
     url = repo if repo and policy.guards(repo) else (None if repo else guarded_remote(policy, cwd))
     if url is None:
         return
-    check_text(policy, "\n".join(texts), f"the text of `gh {' '.join(args[:2])}` for {url}")
+    where = f"the text of `gh {' '.join(args[:2])}` for {url}"
+    check_text(policy, "\n".join(texts), where)
+    check_language(policy, url, "\n".join(texts), where)
 
 
 def real_gh() -> str | None:
@@ -355,6 +386,8 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         try:
             check_text(policy, text, "the text")
+            if repo is not None:
+                check_language(policy, repo, text, "the text")
         except Refused as exc:
             print(str(exc), file=sys.stderr)
             return REFUSED

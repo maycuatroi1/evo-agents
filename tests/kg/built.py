@@ -18,7 +18,14 @@ from evo_agents.kg.build import BuildReport, build_rows, tuning_of, unchanged_ro
 from evo_agents.kg.clusters import Clusters  # noqa: E402
 from evo_agents.kg.project import Project, ProjectError  # noqa: E402
 from evo_agents.kg.rank import semantic
-from evo_agents.kg.snapshot.core import Snapshot, SnapshotView, StoreRows, edge_dict, node_dict, rows_clusters  # noqa: E402
+from evo_agents.kg.snapshot.core import (  # noqa: E402
+    Snapshot,
+    SnapshotView,
+    StoreRows,
+    edge_dict,
+    node_dict,
+    rows_clusters,
+)
 from evo_agents.kg.sync import sync_project  # noqa: E402
 
 

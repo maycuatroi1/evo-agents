@@ -7061,4 +7061,25 @@ def test_0285_keeps_rules_of_a_person_a_project_or_a_repo_and_going_back_drops_t
     assert query(hub_db, select(func.count()).select_from(recurrences)) == [(0,)]
     move_to(hub_db, "0284", down=True)
     assert not {"rules", "rule_revisions", "rule_recurrences"} & tables(hub_db)
-    assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0285") :]
+
+
+def test_0286_lets_a_guarded_repo_declare_its_language_and_evo_agents_declares_en(hub_db):
+    """0286 adds guard_targets.language, en or none, under guard_targets_language_check; the row of evo-agents itself
+    gets en and every other row none; going back drops it."""
+    move_to(hub_db, "0285")
+    g = table("guard_targets", column("id"), column("project_id"), column("pattern"), column("created_by"))
+    with live.connect(hub_db) as conn:
+        ids = seed(conn)
+        for pattern in ("github.com/maycuatroi1/evo-agents", "github.com/acme/*"):
+            conn.execute(insert(g).values(project_id=ids["project"], pattern=pattern, created_by=ids["user"]))
+    move_to(hub_db, "0286")
+    t = hub_tables.guard_targets
+    assert dict(query(hub_db, select(t.c.pattern, t.c.language))) == {
+        "github.com/maycuatroi1/evo-agents": "en",
+        "github.com/acme/*": None,
+    }
+    with live.connect(hub_db) as conn, pytest.raises(errors.CheckViolation):
+        conn.execute(update(t).values(language="vi"))
+    move_to(hub_db, "0285", down=True)
+    assert "language" not in columns(hub_db, "guard_targets")
+    assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0286") :]

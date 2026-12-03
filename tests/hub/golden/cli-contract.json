@@ -10594,6 +10594,17 @@
         },
         {
           "flags": [
+            "--language"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": false,
+          "choices": [
+            "en"
+          ]
+        },
+        {
+          "flags": [
             "--json"
           ],
           "value": null,
@@ -10606,6 +10617,7 @@
         "keys": [
           "id",
           "pattern",
+          "language",
           "note",
           "created_by",
           "created_at"
@@ -10740,6 +10752,7 @@
         "keys": [
           "id",
           "pattern",
+          "language",
           "note",
           "created_by",
           "created_at"
@@ -10788,6 +10801,59 @@
         "schema": "GuardTerm"
       }
     },
+    "hub guard set-target": {
+      "positionals": [
+        {
+          "name": "id",
+          "metavar": "ID",
+          "value": "integer",
+          "required": true,
+          "repeatable": false
+        }
+      ],
+      "options": [
+        {
+          "flags": [
+            "--project"
+          ],
+          "value": "string",
+          "required": true,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--language"
+          ],
+          "value": "string",
+          "required": true,
+          "repeatable": false,
+          "choices": [
+            "en",
+            "none"
+          ]
+        },
+        {
+          "flags": [
+            "--json"
+          ],
+          "value": null,
+          "required": false,
+          "repeatable": false
+        }
+      ],
+      "json": {
+        "kind": "object",
+        "keys": [
+          "id",
+          "pattern",
+          "language",
+          "note",
+          "created_by",
+          "created_at"
+        ],
+        "schema": "GuardTarget"
+      }
+    },
     "hub guard targets": {
       "positionals": [],
       "options": [
@@ -10813,6 +10879,7 @@
         "keys": [
           "id",
           "pattern",
+          "language",
           "note",
           "created_by",
           "created_at"
@@ -75727,6 +75794,108 @@
         }
       },
       "/v1/x/guard/{project}/targets/{target_id}": {
+        "patch": {
+          "tags": [
+            "guard"
+          ],
+          "summary": "Set Target",
+          "description": "Set the language a repo the project publishes declares, or none (an admin of the project or of the hub).",
+          "operationId": "set_target_v1_x_guard__project__targets__target_id__patch",
+          "parameters": [
+            {
+              "name": "project",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,99}$",
+                "title": "Project"
+              }
+            },
+            {
+              "name": "target_id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "integer",
+                "minimum": 1,
+                "title": "Target Id"
+              }
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GuardTargetSet"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/GuardTarget"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "403": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Forbidden"
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Not Found"
+            },
+            "409": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Conflict"
+            },
+            "422": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unprocessable Entity"
+            }
+          }
+        },
         "delete": {
           "tags": [
             "guard"
@@ -141531,7 +141700,7 @@
             "stored": {
               "type": "integer",
               "title": "Stored",
-              "description": "events of this batch stored now; the others were resends or after a gap"
+              "description": "events of this batch stored now; the others were resends, after a gap or past the cap"
             }
           },
           "type": "object",
@@ -144385,6 +144554,21 @@
               },
               "type": "array",
               "title": "Targets"
+            },
+            "languages": {
+              "anyOf": [
+                {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Languages",
+              "description": "the targets that declare a language: pattern to code"
             }
           },
           "type": "object",
@@ -144418,6 +144602,18 @@
               ],
               "title": "Note"
             },
+            "language": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Language",
+              "description": "the language its pull requests and commit messages must be in; en refuses Vietnamese diacritics"
+            },
             "created_by": {
               "type": "string",
               "title": "Created By"
@@ -144433,10 +144629,37 @@
             "id",
             "pattern",
             "note",
+            "language",
             "created_by",
             "created_at"
           ],
           "title": "GuardTarget"
+        },
+        "GuardTargetSet": {
+          "properties": {
+            "language": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "en",
+                    "none"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Language",
+              "description": "the language its pull requests and commit messages must be in; en refuses Vietnamese diacritics; none or null for none"
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "language"
+          ],
+          "title": "GuardTargetSet"
         },
         "GuardTargetWrite": {
           "properties": {
@@ -144458,6 +144681,19 @@
                 }
               ],
               "title": "Note"
+            },
+            "language": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "en"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Language",
+              "description": "the language its pull requests and commit messages must be in; en refuses Vietnamese diacritics"
             }
           },
           "additionalProperties": false,

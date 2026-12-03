@@ -71,6 +71,14 @@ def test_a_body_file_and_the_commits_of_a_push_are_read_too(repo, tmp_path):
     assert "lumen ops" in guard_hook.check_command(POLICY, "git push origin main", str(repo))
 
 
+def test_a_repo_that_declares_en_denies_a_vietnamese_pr_or_commit_message(repo):
+    policy = Policy(targets=["github.com/acme/public"], languages={"github.com/acme/public": "en"})
+    assert "not in en" in guard_hook.check_command(policy, 'gh pr create --title "Sửa guard" --body b', str(repo))
+    assert guard_hook.check_command(policy, 'git commit -m "Thêm luật"', str(repo)) is not None
+    assert guard_hook.check_command(policy, 'git commit -m "Add the rule"', str(repo)) is None
+    assert guard_hook.check_command(policy, 'git commit -m "Thêm luật"', str(repo.parent / "internal")) is None
+
+
 def test_the_hook_denies_through_claude_codes_answer_and_never_fails_the_session(repo, tmp_path, monkeypatch, capsys):
     monkeypatch.setenv("EVO_HUB_HOME", str(tmp_path / "hub"))
     path = guard_hook.policy_path()

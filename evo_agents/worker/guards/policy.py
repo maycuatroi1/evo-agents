@@ -133,8 +133,8 @@ async def _fetch(hub, root: Path, digest: str) -> None:
 
 def check_push(cwd: Path, source: str, branch: str, remote: str, env: Mapping[str, str] | None) -> None:
     """``gitops.PushRefused`` when the remote is a repo the policy EVO_GUARD_POLICY of ``env`` guards and a commit
-    ``source`` would send holds a private name, in its message, a path or a line it adds: every push of the daemon
-    goes through it (``gitops.send``)."""
+    ``source`` would send holds a private name, in its message, a path or a line it adds, or, for a repo that declares
+    a language, a message in another: every push of the daemon goes through it (``gitops.send``)."""
     from evo_agents import guard_check
     from evo_agents.worker.gitops import PushRefused
 
@@ -148,7 +148,7 @@ def check_push(cwd: Path, source: str, branch: str, remote: str, env: Mapping[st
     if not policy.guards(url):
         return
     try:
-        text = guard_check.outgoing(cwd, source, remote=remote)
-        guard_check.check_text(policy, f"{branch}\n{text}", f"the push of {branch} to {url}")
+        messages, lines = guard_check.outgoing_parts(cwd, source, remote=remote)
+        guard_check.check_sent(policy, url, branch, messages, lines, f"the push of {branch} to {url}")
     except guard_check.Refused as exc:
         raise PushRefused(str(exc)) from None
