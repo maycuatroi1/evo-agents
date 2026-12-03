@@ -8979,6 +8979,8 @@
           "answered_at",
           "delivered_at",
           "held_at",
+          "reminded_at",
+          "reversed_at",
           "wake_at",
           "wake_on",
           "waiting_on",
@@ -9071,6 +9073,95 @@
         "schema": "DecisionList"
       }
     },
+    "hub decision reverse": {
+      "positionals": [
+        {
+          "name": "decision",
+          "metavar": "DECISION",
+          "value": "integer",
+          "required": true,
+          "repeatable": false
+        }
+      ],
+      "options": [
+        {
+          "flags": [
+            "--option"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--text"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--project"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--json"
+          ],
+          "value": null,
+          "required": false,
+          "repeatable": false
+        }
+      ],
+      "json": {
+        "kind": "object",
+        "keys": [
+          "id",
+          "project",
+          "run_id",
+          "run_state",
+          "plan_id",
+          "step_key",
+          "category",
+          "question",
+          "context",
+          "options",
+          "recommended",
+          "recommended_reason",
+          "reversible",
+          "undo",
+          "evidence",
+          "state",
+          "owner",
+          "asked_of",
+          "answer_option",
+          "answer_text",
+          "answered_by",
+          "answered_via",
+          "answer_run_id",
+          "asked_at",
+          "answered_at",
+          "delivered_at",
+          "held_at",
+          "reminded_at",
+          "reversed_at",
+          "wake_at",
+          "wake_on",
+          "waiting_on",
+          "outputs",
+          "credential_request",
+          "approval",
+          "label",
+          "label_given",
+          "channel_deliveries"
+        ],
+        "schema": "Decision"
+      }
+    },
     "hub decision show": {
       "positionals": [
         {
@@ -9129,6 +9220,8 @@
           "answered_at",
           "delivered_at",
           "held_at",
+          "reminded_at",
+          "reversed_at",
           "wake_at",
           "wake_on",
           "waiting_on",
@@ -52422,6 +52515,111 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/AnswerIn"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Decision"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "403": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Forbidden"
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Not Found"
+            },
+            "409": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Conflict"
+            },
+            "422": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unprocessable Entity"
+            }
+          }
+        }
+      },
+      "/v1/projects/{project}/decisions/{decision_id}/reverse": {
+        "post": {
+          "tags": [
+            "decisions"
+          ],
+          "summary": "Reverse",
+          "description": "Reverse the answer the hub gave in the person's place (autopilot or a rule): the decision keeps the new answer,\nand the run that goes on from the one that took the hub's answer gets it with the decision's undo, through its\ninbox, the run that resumes it, or a follow-up of a run that ended.",
+          "operationId": "reverse_v1_projects__project__decisions__decision_id__reverse_post",
+          "parameters": [
+            {
+              "name": "project",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,99}$",
+                "title": "Project"
+              }
+            },
+            {
+              "name": "decision_id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "integer",
+                "maximum": 9223372036854775807,
+                "minimum": 1,
+                "title": "Decision Id"
+              }
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReverseIn"
                 }
               }
             }
@@ -136121,7 +136319,7 @@
                 }
               ],
               "title": "Answered Via",
-              "description": "the kind of channel of a core plugin the answer came through, such as telegram; null for an answer from the web or the CLI, one the hub gave, one given before schema 0259, and an open decision"
+              "description": "the kind of channel of a core plugin the answer came through, such as telegram; autopilot or rule for an answer the hub gave in the place of the person asked; null for an answer from the web or the CLI, a credential request the hub answered, one given before schema 0259, and an open decision"
             },
             "answer_run_id": {
               "anyOf": [
@@ -136177,6 +136375,32 @@
               ],
               "title": "Held At",
               "description": "when the person asked last chose an option that waits, leaving the decision open"
+            },
+            "reminded_at": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Reminded At",
+              "description": "when the hub reminded the person asked and asked the project's backup answerers"
+            },
+            "reversed_at": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Reversed At",
+              "description": "when a person reversed the answer the hub gave in their place; the answer is theirs since"
             },
             "wake_at": {
               "anyOf": [
@@ -138769,12 +138993,12 @@
                 }
               ],
               "title": "Check",
-              "description": "the Kiểm line: how the rule is checked"
+              "description": "the Ki\u1ec3m line: how the rule is checked"
             },
             "seen": {
               "type": "integer",
               "title": "Seen",
-              "description": "Lần gặp: how many times it was seen"
+              "description": "L\u1ea7n g\u1eb7p: how many times it was seen"
             },
             "probe_id": {
               "anyOf": [
@@ -141531,7 +141755,7 @@
             "stored": {
               "type": "integer",
               "title": "Stored",
-              "description": "events of this batch stored now; the others were resends or after a gap"
+              "description": "events of this batch stored now; the others were resends, after a gap or past the cap"
             }
           },
           "type": "object",
@@ -145397,7 +145621,7 @@
             "text": {
               "type": "string",
               "title": "Text",
-              "description": "the words around the match, the matched ones between « and »"
+              "description": "the words around the match, the matched ones between \u00ab and \u00bb"
             },
             "rank": {
               "type": "number",
@@ -168729,7 +168953,7 @@
                 }
               ],
               "title": "Outcome",
-              "description": "its outcome_md, else the section `## Kết quả` or `## Outcome` that ends its description"
+              "description": "its outcome_md, else the section `## K\u1ebft qu\u1ea3` or `## Outcome` that ends its description"
             }
           },
           "type": "object",
@@ -169372,7 +169596,7 @@
               "additionalProperties": true,
               "type": "object",
               "title": "Policy",
-              "description": "sections repos, merge, judge, breaker, audit, loop, context, routing; a key left out reads as its default"
+              "description": "sections repos, merge, judge, breaker, audit, loop, context, routing, decisions; a key left out reads as its default"
             },
             "note": {
               "anyOf": [
@@ -181358,6 +181582,40 @@
             "platform_usd"
           ],
           "title": "RevenueLine"
+        },
+        "ReverseIn": {
+          "properties": {
+            "option": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$",
+                  "description": "letters, digits, _ and -, at most 32"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Option",
+              "description": "the key of the option the person chooses instead of the one the hub chose for them"
+            },
+            "text": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 4096,
+                  "minLength": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Text",
+              "description": "the person's own words, at most 4 KiB"
+            }
+          },
+          "type": "object",
+          "title": "ReverseIn"
         },
         "ReviewItem": {
           "properties": {
