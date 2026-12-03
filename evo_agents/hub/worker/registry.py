@@ -56,6 +56,7 @@ JOBS: tuple[Job, ...] = (
     curator.IndexHistory(),
     runs.RecordSpend(),
     runs.LocalSpend(),
+    upkeep.SecretScrubScan(),
     upkeep.PruneJobs(),
 )
 

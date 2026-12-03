@@ -105,6 +105,11 @@ def market_purchase_aad(seller_url: str, number: str) -> bytes:
     return f"market-purchase:{seller_url}:{number}".encode()
 
 
+def scrub_aad(scrub_id: int) -> bytes:
+    """The associated data of the value a scrub's transcript scan reads: it opens only as that scrub's."""
+    return f"secret-scrub:{scrub_id}".encode()
+
+
 def auth_app_aad(name: str) -> bytes:
     """The associated data of the secret of first-party app ``name``: it opens only as that app's."""
     return f"auth-app:{name}".encode()
