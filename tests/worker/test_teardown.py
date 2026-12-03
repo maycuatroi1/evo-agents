@@ -55,6 +55,9 @@ def stub_run(home: WorkerHome, done: list) -> SimpleNamespace:
         log_bytes=0,
         log_path=home.run_dir(RUN_ID) / "events.jsonl",
         spool_failed=0,
+        end_pending=False,
+        _move_keys=full,  # the key manifest cannot be written either
+        _stop_scope=lambda: asyncio.sleep(0),
     )
     run._part = functools.partial(Run._part, run)
     run.event = functools.partial(Run.event, run)
