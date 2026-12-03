@@ -1,0 +1,7 @@
+# Advisories a v* release accepts (scripts/audit_gate.py, docs/releases.md, section Audit gate), one per line:
+#
+#   ID          EXPIRES     REASON
+#   GHSA-xxxx-xxxx-xxxx 2027-01-31 lumen-parser: no release fixes it yet; the hub never parses untrusted input with it
+#
+# ID is the advisory's (GHSA-..., PYSEC-... or CVE-...), for pip-audit and pnpm audit alike. A line past EXPIRES turns
+# the audit job red, and so does a line without a date or a reason: fix the dependency, or renew the line with why.
