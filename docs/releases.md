@@ -243,6 +243,36 @@ An installation that grants no Actions write stops the cycle at the dispatch (ca
 candidate on its run's line. The owner's `continue` dispatches the workflow again from now, or queues the fix of a red
 branch. A schedule without a pre-tag workflow lands as before, the tag's CI alone.
 
+## The audit gate
+
+`release.yml` runs `audit.yml` beside `ci.yml` at a v* tag, and builds the wheel only once both pass; `images.yml`
+pushes the hub's images only after the same audit. A red audit publishes nothing. It runs on no pull request and no
+push to main.
+
+- **Python**: `uv lock --check`, then `pip-audit` over `uv export --frozen --all-extras` with hashes, every extra a
+  user of the wheel may install and the five the hub's image installs. Any known advisory fails.
+- **Web**: `pnpm audit --prod --audit-level=critical` in `web/`. A critical advisory fails; the high ones show as
+  annotations of the run and fail nothing.
+- **Accepted advisories**: `.github/audit-ignore.txt`, one line per advisory, its id (`GHSA-...`, `PYSEC-...` or
+  `CVE-...`), the date it expires and the reason. `scripts/audit_gate.py` reads it for both checks. A line past its
+  date, or without a date or a reason, fails the audit: fix the dependency or renew the line with why.
+
+```text
+GHSA-xxxx-xxxx-xxxx 2027-01-31 lumen-parser: no release fixes it yet; the hub never parses untrusted input with it
+```
+
+Run it by hand on any branch with `gh workflow run audit.yml --ref <branch>`, or locally:
+
+```sh
+python scripts/audit_gate.py check
+uv export --frozen --all-extras --no-emit-project --no-dev -o locked.txt
+uvx pip-audit -r locked.txt --require-hashes --disable-pip $(python scripts/audit_gate.py pip-args)
+(cd web && pnpm audit --prod --audit-level=critical --json > ../web-audit.json; python ../scripts/audit_gate.py web ../web-audit.json)
+```
+
+A red audit at a tag is fixed forward like a red CI: move the dependency in `uv.lock` or `web/pnpm-lock.yaml`
+(`docs/hub-deployment.md`, section Dependencies from uv.lock) and cut the next patch release.
+
 ## Following the CI
 
 The hub reads the runs of the schedule's workflow for the tag's commit, pushed as that tag, then the jobs of the run's
