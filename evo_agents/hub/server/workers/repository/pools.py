@@ -156,6 +156,28 @@ async def delete_pool(conn: AsyncConnection, pool_id: int) -> None:
     await conn.execute(delete(p).where(p.c.id == pool_id))
 
 
+async def worker_to_add(conn: AsyncConnection, owner_ids: list[int], ref: str):
+    """(id, name, owner_id, pool_id, revoked_at) of the worker of one of ``owner_ids`` whose id is ``ref`` (digits) or
+    the live one whose name is ``ref`` in any case, its row locked as a worker's PATCH locks it; None for none."""
+    w = tables.workers
+    found = w.c.owner_id.in_(owner_ids)
+    if ref.isdigit():
+        found &= w.c.id == int(ref)
+    else:
+        found &= (func.lower(w.c.name) == ref.lower()) & w.c.revoked_at.is_(None)
+    statement = select(w.c.id, w.c.name, w.c.owner_id, w.c.pool_id, w.c.revoked_at).where(found).order_by(w.c.id)
+    return (await conn.execute(statement.limit(1).with_for_update())).one_or_none()
+
+
+async def set_node_pool(conn: AsyncConnection, worker_id: int, pool_id: int | None, slots: int | None = None) -> None:
+    """Put the worker in the pool (with its slots), or in none for ``pool_id`` None; its leases stay as they are."""
+    w = tables.workers
+    values: dict[str, Any] = {"pool_id": pool_id}
+    if slots is not None:
+        values["slots"] = slots
+    await conn.execute(update(w).values(**values).where(w.c.id == worker_id))
+
+
 async def node_names(conn: AsyncConnection, owner_id: int, base: str) -> set[str]:
     """The names, lowercase, of the live workers of ``owner_id`` that start with ``base`` in any case."""
     w = tables.workers

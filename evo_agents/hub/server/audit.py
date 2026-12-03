@@ -105,6 +105,10 @@ WORKER_POOL_UPDATE = "worker_pool.update"
 WORKER_POOL_TOKEN = "worker_pool.token"
 WORKER_POOL_TOKEN_REVOKE = "worker_pool.token_revoke"
 WORKER_POOL_DELETE = "worker_pool.delete"
+# The owner of a pool added a worker of theirs to it, or took one out of it: "pool:<id> name=<n> worker:<id>
+# name=<n>" (evo_agents.hub.server.workers.service.pools.add_node, remove_node)
+WORKER_POOL_NODE_ADD = "worker_pool.node_add"
+WORKER_POOL_NODE_REMOVE = "worker_pool.node_remove"
 # A hub admin named the shared KG pool, "pool:<id> name=<n> owner=<login>", or cleared it, "pool:<id> name=<n>
 # kg_shared=off"; the hub added a project to it, "pool:<id> name=<n> project=<name>" (evo_agents.hub.server.kg.repository.shared_pool)
 WORKER_POOL_KG_SHARED = "worker_pool.kg_shared"

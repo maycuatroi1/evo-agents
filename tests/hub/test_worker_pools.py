@@ -354,3 +354,39 @@ def test_no_log_record_holds_a_join_token(client, hub, caplog):
 def test_a_join_token_in_any_log_line_is_masked():
     token = "evj_" + "Jn-_9" * 8 + "abc"
     assert scrub(f"joined with {token} now") == "joined with evj_*** now"
+
+
+def test_the_owner_adds_a_worker_of_theirs_to_a_pool_and_takes_it_out_and_it_keeps_its_projects(client, hub, hub_db):
+    pool = created(client, hub["owner"], projects=["demo"], slots=3)
+    worker = joined(client, paired(client, hub["owner"], name="box", projects=["docs"])["code"])["worker"]
+    other = joined(client, paired(client, hub["other"], name="theirs")["code"])["worker"]
+    nodes = f"{POOLS}/ci/nodes"
+    # another member's worker is 404 to the owner, and the owner's pool is 404 to another member
+    assert client.post(nodes, json={"worker": "theirs"}, headers=hub["owner"]).status_code == 404
+    assert client.post(nodes, json={"worker": str(other["id"])}, headers=hub["owner"]).status_code == 404
+    assert client.post(nodes, json={"worker": "box"}, headers=hub["other"]).status_code == 404
+
+    response = client.post(nodes, json={"worker": "BOX"}, headers=hub["owner"])
+    assert response.status_code == 200, response.text
+    assert [node["name"] for node in response.json()["nodes"]] == ["box"]
+    w = tables.workers
+    assert sql(hub_db, select(w.c.pool_id, w.c.slots).where(w.c.id == worker["id"])) == [(pool["id"], 3)]
+    shown = client.get(f"/v1/workers/{worker['id']}", headers=hub["owner"]).json()
+    assert sorted(shown["projects"]) == ["demo", "docs"] and "pool=ci" in shown["labels"]
+    # once more changes nothing; a second pool refuses a node of the first
+    assert client.post(nodes, json={"worker": str(worker["id"])}, headers=hub["owner"]).status_code == 200
+    created(client, hub["owner"], name="gpu")
+    refused = client.post(f"{POOLS}/gpu/nodes", json={"worker": "box"}, headers=hub["owner"])
+    assert refused.status_code == 409 and "remove-node" in refused.text, refused.text
+    target = f"pool:{pool['id']} name=ci worker:{worker['id']} name=box"
+    assert audit_rows(hub_db, audit.WORKER_POOL_NODE_ADD) == [(target, OWNER)]
+
+    assert client.delete(f"{nodes}/{other['id']}", headers=hub["owner"]).status_code == 404
+    response = client.delete(f"{nodes}/box", headers=hub["owner"])
+    assert response.status_code == 200, response.text
+    assert response.json()["nodes"] == []
+    assert sql(hub_db, select(w.c.pool_id, w.c.revoked_at).where(w.c.id == worker["id"])) == [(None, None)]
+    shown = client.get(f"/v1/workers/{worker['id']}", headers=hub["owner"]).json()
+    assert sorted(shown["projects"]) == ["demo", "docs"] and "pool=ci" not in shown["labels"]
+    assert audit_rows(hub_db, audit.WORKER_POOL_NODE_REMOVE) == [(target, OWNER)]
+    assert client.delete(f"{nodes}/box", headers=hub["owner"]).status_code == 404

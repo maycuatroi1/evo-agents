@@ -8,7 +8,9 @@ caller's pools, GET /v1/worker-pools/{name} shows one with its nodes, and PATCH 
 settings: the nodes take the new slots and projects in their rows (``projects.serve`` for each, with its
 refusals) and the new labels through ``node_labels``, so each daemon learns them from its next heartbeat answer as it
 learns a worker's settings. DELETE /v1/worker-pools/{name} deletes a pool with no live node, and its join tokens; its
-revoked nodes stay revoked, in no pool. A pool belongs to the member who made it, as a worker does; only they see or change it, and
+revoked nodes stay revoked, in no pool. POST /v1/worker-pools/{name}/nodes makes a live worker of the pool's owner a
+node (``add_node``: the pool's slots, its projects added to the worker's own), and DELETE .../nodes/{worker} takes one
+out (``remove_node``); neither cuts a run the worker holds. A pool belongs to the member who made it, as a worker does; only they see or change it, and
 another member's pool is 404, as a name the hub never had. Each of its nodes is a worker of that member, shared or not
 by the rules of shared workers.
 
@@ -222,3 +224,58 @@ async def delete(engine: AsyncEngine, user: Principal, name: str) -> int:
         await store.delete_pool(conn, row.id)
         await Auditor(conn, None, user).record(audit.WORKER_POOL_DELETE, target(row.id, row.name))
         return row.id
+
+
+# Adding and removing nodes
+
+
+def node_target(row, worker) -> str:
+    return f"{target(row.id, row.name)} worker:{worker.id} name={worker.name}"
+
+
+async def node_row(conn: AsyncConnection, user: Principal, row, ref: str):
+    """The live worker ``ref`` (an id, or a name in any case) that may be a node of the pool ``row``: a worker of the
+    pool's owner, or of the caller for the pool of an agent, whose nodes are their token creator's workers; 404 for
+    none, as for a worker the hub never had."""
+    owners = [row.owner_id] if row.agent_id is None else sorted({row.owner_id, user.user_id})
+    worker = await store.worker_to_add(conn, owners, ref)
+    if worker is None or worker.revoked_at is not None:
+        raise NotFound(f"no live worker {ref} of the pool's owner: see `evo-agents worker list`")
+    return worker
+
+
+async def add_node(engine: AsyncEngine, user: Principal, name: str, ref: str) -> Pool:
+    """Make the live worker ``ref`` a node of the pool ``name``: it takes the pool's slots and serves the pool's projects
+    besides its own (the writer role on each one added), so it drops no project and no run it holds is cut. 409 for a
+    worker of another pool; a worker of the pool already changes nothing and is not audited."""
+    async with UnitOfWork(engine) as conn:
+        row = await pool_row(conn, user, name, lock=True)
+        worker = await node_row(conn, user, row, ref)
+        if worker.pool_id == row.id:
+            return await one_pool(conn, user, name)
+        if worker.pool_id is not None:
+            raise Conflict(
+                f"worker {worker.name} is a node of another pool: take it out first "
+                f"(`evo-agents worker pool remove-node`)"
+            )
+        served = await project_store.served(conn, worker.id)
+        wanted = sorted({*served, *await store.pool_projects(conn, row.id)})
+        await serve(conn, user, worker.id, worker.name, served, wanted)
+        await store.set_node_pool(conn, worker.id, row.id, row.slots)
+        await Auditor(conn, None, user).record(audit.WORKER_POOL_NODE_ADD, node_target(row, worker))
+        log.info("worker pool node added", extra={"pool_id": row.id, "worker_id": worker.id})
+        return await one_pool(conn, user, name)
+
+
+async def remove_node(engine: AsyncEngine, user: Principal, name: str, ref: str) -> Pool:
+    """Take the worker ``ref`` out of the pool ``name``: it stays live, in no pool, with its slots, projects and the
+    runs it holds, which go on to their end. 404 for a worker that is no node of the pool."""
+    async with UnitOfWork(engine) as conn:
+        row = await pool_row(conn, user, name, lock=True)
+        worker = await store.worker_to_add(conn, [row.owner_id, user.user_id], ref)
+        if worker is None or worker.pool_id != row.id:
+            raise NotFound(f"worker {ref} is no node of pool {row.name}: see `evo-agents worker pool show {row.name}`")
+        await store.set_node_pool(conn, worker.id, None)
+        await Auditor(conn, None, user).record(audit.WORKER_POOL_NODE_REMOVE, node_target(row, worker))
+        log.info("worker pool node removed", extra={"pool_id": row.id, "worker_id": worker.id})
+        return await one_pool(conn, user, name)
