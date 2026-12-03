@@ -43,6 +43,7 @@ JOBS: tuple[Job, ...] = (
     curator.OpportunityDeadlines(),
     curator.TodayDigest(),
     runs.LoopTick(),
+    runs.SrsProofs(),
     upkeep.PruneRunEvents(),
     upkeep.PruneAudit(),
     upkeep.PruneDigests(),

@@ -186998,6 +186998,21 @@
               "title": "Criteria",
               "description": "the ids of the criteria of the plan's acceptance that the step of a run of one step names: its result file proves each (proofs.RESULT_KEY), or the run fails; absent for any other kind, and for a step that names none"
             },
+            "use_case_criteria": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Use Case Criteria",
+              "description": "of criteria, the ids of those whose words name a criterion of a use case (UC ORD-1 ac2): each is proved by an output of the run or a URL with its environment, never n/a (proofs.linked); absent when none does"
+            },
             "session_per_step": {
               "type": "boolean",
               "title": "Session Per Step",
@@ -196713,10 +196728,12 @@
               "enum": [
                 "test",
                 "command",
-                "n/a"
+                "n/a",
+                "output",
+                "url"
               ],
               "title": "Kind",
-              "description": "test (path::name), command, or n/a"
+              "description": "test (path::name), command, n/a, output (a file of the run) or url"
             },
             "locator": {
               "anyOf": [
@@ -196731,7 +196748,7 @@
                 }
               ],
               "title": "Locator",
-              "description": "the test or the command"
+              "description": "the test, the command, the output's path under .evo-run/outputs/ or the URL"
             },
             "reason": {
               "anyOf": [
@@ -196747,6 +196764,34 @@
               ],
               "title": "Reason",
               "description": "with n/a: why"
+            },
+            "environment": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "pattern": "^[^\\x00-\\x1f\\x7f]+$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Environment",
+              "description": "with output and url: the environment it was checked on"
+            },
+            "output_id": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1.0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Output Id",
+              "description": "with output: the run's output, when the worker sent it"
             }
           },
           "type": "object",

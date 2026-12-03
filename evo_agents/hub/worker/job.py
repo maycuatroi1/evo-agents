@@ -60,6 +60,9 @@ class HubContext:
     # the server's pass over the cron jobs of projects (evo_agents.hub.server.cron.service.fire.cron_pass), handed down the
     # same way; None fires no cron job
     cron_pass: Callable[[AsyncEngine], Awaitable[dict]] | None = None
+    # the server's record of the use case results that a step done proves (evo_agents.hub.server.srs.service.acceptance.
+    # record_step_proofs), handed down the same way; None records none
+    srs_proofs: Callable[..., Awaitable[dict]] | None = None
 
     def __post_init__(self):
         if self.engine is None:  # an engine keeps no connection of its own (NullPool): nothing to dispose of

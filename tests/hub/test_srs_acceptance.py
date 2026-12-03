@@ -133,3 +133,56 @@ def test_the_agent_of_a_run_never_waives_a_criterion():
             )
         )
     assert refused.value.status == 403
+
+
+def test_output_proof_records_a_result(client, hub, hub_db):
+    """A step done with an output proving a criterion of the plan that names ``UC ORD-1 ac1`` records ac1 passed,
+    with that output as its evidence and the run as its recorder (``record_step_proofs``, the job
+    ``hub.srs_proofs``); a URL proves ac2 the same way, and a use case the project has not is left out."""
+    from sqlalchemy import func, insert, select
+    from sqlalchemy.ext.asyncio import create_async_engine
+
+    from evo_agents.hub import proofs
+    from evo_agents.hub.tables import core as tables
+    from tests.hub.live import sql
+
+    imported(client, hub["alice"], with_expectation("The order shows in My orders", "Stock is held"), slug="demo-shop")
+    p, u, r, o = tables.projects, tables.users, tables.runs, tables.run_outputs
+    project_id = sql(hub_db, select(p.c.id).where(p.c.name == PROJECT))[0][0]
+    alice = sql(hub_db, select(u.c.id).where(func.lower(u.c.login) == "alice"))[0][0]
+    run = dict(project_id=project_id, dispatched_by=alice, requested_runtime="claude-code", runtime="claude-code")
+    run |= dict(
+        mode="headless", approval="review", timeout_s=3600, title="Step 4", kind="task", request="Check UC ORD-1."
+    )
+    run_id = sql(hub_db, insert(r).values(run).returning(r.c.id))[0][0]
+    output = dict(run_id=run_id, project_id=project_id, source="outputs", name="orders.png", media_type="image/png")
+    sql(hub_db, insert(o).values(output | dict(size=3, sha256="a" * 64)))
+    plan = {
+        "acceptance": [
+            {"id": "a4", "criterion": "UC ORD-1 ac1 holds on staging."},
+            {"id": "a5", "criterion": "UC ORD-1 ac2 holds on staging."},
+            {"id": "a6", "criterion": "UC NOPE-9 ac1 holds on staging."},
+        ]
+    }
+    given = [
+        proofs.proof("a4", "output:orders.png env: staging"),
+        proofs.proof("a5", "https://ci.lumenops.example/runs/41 env: staging"),
+        proofs.proof("a6", "https://ci.lumenops.example/runs/42 env: staging"),
+    ]
+    found = [list(item) for item in proofs.use_case_results(plan, {"acceptance": ["a4", "a5", "a6"]}, given)]
+    assert [item[:2] for item in found] == [["UC ORD-1", "ac1"], ["UC ORD-1", "ac2"], ["UC NOPE-9", "ac1"]]
+
+    async def recorded() -> dict:
+        engine = create_async_engine(hub_db.dsn.replace("postgresql://", "postgresql+psycopg://", 1))
+        try:
+            return await acceptance.record_step_proofs(engine, project_id, run_id, alice, found, "step 4")
+        finally:
+            await engine.dispose()
+
+    assert asyncio.run(recorded()) == {"recorded": 2, "left": 1}
+    now = client.get(CASE, headers=hub["eve"]).json()
+    assert states(now) == {"ac1": "passed", "ac2": "passed"}
+    first, second = (one["result"] for one in now["criteria"])
+    assert first["evidence"][0]["kind"] == "output" and first["evidence"][0]["name"] == "orders.png"
+    assert first["run_id"] == run_id and first["environment"] == "staging"
+    assert [(one["kind"], one["ref"]) for one in second["evidence"]] == [("url", "https://ci.lumenops.example/runs/41")]

@@ -524,6 +524,10 @@ evo-agents hub srs ac waive orders "UC ORD-1" ac2 --project evo-agents --reason 
 `--evidence` takes a URL, `file=ID` or `output=ID`, once per piece; `--version N` names a criterion of another
 version than the latest.
 
+A plan run or a step run records them as well: a step reported done whose criterion names `UC ORD-1 ac1` with an
+`output:FILE env: ENV` or `URL env: ENV` proof records `ac1` passed through the job `hub.srs_proofs`, with that output
+or URL as its evidence and the run as its recorder ([Proof of a step's criteria](hub.md#proof-of-a-steps-criteria)).
+
 ## Markdown: import and export
 
 An import reads Markdown whose headings follow the template, as a new document or as the next version of one, after a
