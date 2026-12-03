@@ -15,11 +15,13 @@ COPY . .
 ENV NEXT_TELEMETRY_DISABLED=1
 RUN pnpm build
 
-# Migrations and seed: the full dependencies, the SQL under drizzle/ and the preset directories.
+# Migrations and seed: the full dependencies, the SQL under drizzle/ and drizzle-control/, and the preset directories.
+# A private installation (WORKSPACE_SINGLE_ORG) runs pnpm org:import, which migrates the control plane and its one
+# organization; SaaS migrates the control plane and every organization.
 FROM deps AS tools
 COPY . .
 ENV NODE_ENV=production
-CMD ["sh", "-c", "pnpm migrate && if [ -n \"$PRESET\" ]; then pnpm seed \"$PRESET\"; fi"]
+CMD ["sh", "-c", "if [ -n \"$WORKSPACE_SINGLE_ORG\" ]; then pnpm org:import; else pnpm migrate --control && pnpm migrate --all-orgs; fi && if [ -n \"$PRESET\" ]; then pnpm seed \"$PRESET\"; fi"]
 
 FROM node:22-alpine AS app
 WORKDIR /app

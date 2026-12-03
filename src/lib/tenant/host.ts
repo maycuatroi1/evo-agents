@@ -1,6 +1,8 @@
 // Which organization a request is for, from its Host alone: <org>.<root domain> is the organization's workspace,
 // the root domain itself serves sign-up, the organization-name entry and the platform console, and any other host
-// is nobody's. Pure: the middleware and the tests use it, and nothing here reaches a database.
+// is nobody's. A private installation (WORKSPACE_SINGLE_ORG=<slug>, inside a customer's network) serves that one
+// organization on the root domain itself, and has no sign-up, organization-name entry or platform console. Nothing
+// here reaches a database: the middleware and the tests use it.
 
 /** An organization's slug, under the hub's rule for app names, since its hub app is named after it. */
 export const SLUG = /^[a-z][a-z0-9-]{1,35}$/;
@@ -21,6 +23,15 @@ const ANY_HOST = ["/api/health", "/api/render/callback"] as const;
 
 const under = (path: string, prefix: string) => path === prefix || path.startsWith(prefix.endsWith("/") ? prefix : `${prefix}/`);
 
+/** The one organization of a private installation (WORKSPACE_SINGLE_ORG), or null on the SaaS. A value that is not a
+ * slug is refused rather than ignored: the installation would otherwise open its sign-up and console. */
+export function singleOrgOf(env: Record<string, string | undefined> = process.env): string | null {
+  const raw = env.WORKSPACE_SINGLE_ORG?.trim();
+  if (!raw) return null;
+  if (!SLUG.test(raw)) throw new Error("WORKSPACE_SINGLE_ORG is not an organization's slug");
+  return raw;
+}
+
 /** The host a request names (X-Forwarded-Host behind a proxy, else Host), lower case. */
 export function requestHost(headers: Headers): string {
   return (headers.get("x-forwarded-host")?.split(",")[0] ?? headers.get("host") ?? "").trim().toLowerCase();
@@ -33,10 +44,12 @@ export function hostName(host: string): string {
 
 export type HostKind = { kind: "root" } | { kind: "org"; slug: string } | { kind: "none" };
 
-/** What a host is under the root domain: the root itself, one organization's subdomain, or nothing. */
-export function classifyHost(host: string, rootDomain: string): HostKind {
+/** What a host is under the root domain: the root itself, one organization's subdomain, or nothing. In a private
+ * installation (`single`) the root domain is its organization's, and nothing else is anyone's. */
+export function classifyHost(host: string, rootDomain: string, single: string | null = singleOrgOf()): HostKind {
   const name = hostName(host.toLowerCase());
   if (!name) return { kind: "none" };
+  if (single) return name === rootDomain ? { kind: "org", slug: single } : { kind: "none" };
   if (name === rootDomain) return { kind: "root" };
   const suffix = `.${rootDomain}`;
   if (!name.endsWith(suffix)) return { kind: "none" };
@@ -44,9 +57,9 @@ export function classifyHost(host: string, rootDomain: string): HostKind {
   return SLUG.test(slug) ? { kind: "org", slug } : { kind: "none" };
 }
 
-/** The host name of an organization's workspace. */
-export function orgHost(slug: string, rootDomain: string): string {
-  return `${slug}.${rootDomain}`;
+/** The host name of an organization's workspace: the root domain itself in a private installation. */
+export function orgHost(slug: string, rootDomain: string, single: string | null = singleOrgOf()): string {
+  return single === slug ? rootDomain : `${slug}.${rootDomain}`;
 }
 
 /** Where an organization's workspace is, on the scheme and port the root domain was reached on. */
@@ -75,8 +88,9 @@ export async function routeRequest(
   path: string,
   rootDomain: string,
   statusOf: (slug: string) => Promise<OrgStatus | null>,
+  single: string | null = singleOrgOf(),
 ): Promise<Routing> {
-  const at = classifyHost(host, rootDomain);
+  const at = classifyHost(host, rootDomain, single);
   if (at.kind === "none") return ANY_HOST.some((p) => under(path, p)) ? { action: "platform" } : { action: "not-found" };
   if (at.kind === "root") {
     if (path === "/") return { action: "platform", rewrite: "/start" };

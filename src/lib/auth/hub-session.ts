@@ -24,12 +24,16 @@ export interface HubSession {
   expiresAt: string;
 }
 
-type Member = Pick<typeof members.$inferSelect, "id" | "hubLogin" | "hubSubject" | "authUserId">;
+type Member = Pick<typeof members.$inferSelect, "id" | "hubLogin" | "hubSubject" | "authUserId"> & { awaitsIdpSubject?: boolean };
 
 /** The subject a member is known by on the hub: the one fixed on their row, else the one their first exchange will fix
- * (the SSO subject is fixed by the SSO sign-in before; a password-only member gets one of their account). */
-export function hubSubjectOf(member: Pick<Member, "hubSubject" | "authUserId">): string | null {
-  return member.hubSubject ?? (member.authUserId ? `cw:${member.authUserId}` : null);
+ * (the SSO subject is fixed by the SSO sign-in before; a password-only member gets one of their account). A member
+ * brought in by the legacy import has none until their first SSO sign-in: the hub already knows them by their IdP's
+ * `sub`, and a subject of their account would be refused (409) on the login that `sub` holds. */
+export function hubSubjectOf(member: Pick<Member, "hubSubject" | "authUserId" | "awaitsIdpSubject">): string | null {
+  if (member.hubSubject) return member.hubSubject;
+  if (member.awaitsIdpSubject) return null;
+  return member.authUserId ? `cw:${member.authUserId}` : null;
 }
 
 /** The handle sent with the exchange: the member's login without the app's suffix. The hub keeps the login it gave at

@@ -193,6 +193,9 @@ export const members = pgTable("members", {
   /** The subject the hub knows this person by, fixed at their first hub session and sent at every one after, so a
    * password sign-in and an SSO sign-in reach the same hub login. */
   hubSubject: text("hub_subject").unique(),
+  /** A member brought in from a deployment of one organization (pnpm org:import) before subjects were kept: the hub
+   * knows them by their IdP's `sub`, which their first SSO sign-in fixes. Until then no other subject goes to the hub. */
+  awaitsIdpSubject: boolean("awaits_idp_subject").notNull().default(false),
   deactivatedAt: timestamp("deactivated_at", { withTimezone: true }),
   createdAt: createdAt(),
 });

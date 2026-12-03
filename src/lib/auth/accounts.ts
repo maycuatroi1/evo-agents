@@ -76,8 +76,10 @@ export async function memberForSso(db: Db, org: Pick<Org, "hubApp">, who: Identi
   const found = bySubject ?? byEmail ?? byLogin;
   if (found) {
     if (!found.hubSubject) {
-      await db.update(members).set({ hubSubject: who.subject }).where(and(eq(members.id, found.id), isNull(members.hubSubject)));
+      // A member of the legacy import gets here their IdP's `sub`, the subject the hub has known them by all along.
+      await db.update(members).set({ hubSubject: who.subject, awaitsIdpSubject: false }).where(and(eq(members.id, found.id), isNull(members.hubSubject)));
       found.hubSubject = who.subject;
+      found.awaitsIdpSubject = false;
     }
     return found;
   }

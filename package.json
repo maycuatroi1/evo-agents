@@ -17,6 +17,7 @@
     "kg:sync": "tsx scripts/kg-sync.ts",
     "connector:key": "tsx scripts/connector-key.ts",
     "org:add": "tsx scripts/org-add.ts",
+    "org:import": "tsx scripts/org-import.ts",
     "org:provision": "tsx scripts/org-provision.ts",
     "org:rekey": "tsx scripts/org-rekey.ts",
     "platform:admin": "tsx scripts/platform-admin.ts"

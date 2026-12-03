@@ -2,19 +2,19 @@ import { NextResponse } from "next/server";
 import { controlDb } from "@/db/control/client";
 import { config } from "../config";
 import { sameOrigin } from "../same-origin";
-import { ORG_HEADER } from "../tenant/host";
+import { ORG_HEADER, singleOrgOf } from "../tenant/host";
 import { masterKeysFrom } from "../tenant/keys";
 import { PLATFORM_COOKIE, platformAdminOf } from "./admins";
 
 // What the root domain's API routes share: they answer on the root domain alone (the middleware gives them a 404 on a
 // subdomain; ORG_HEADER is checked here as well), a write must come from a page of the root domain, and the console's
-// routes want a platform admin's session.
+// routes want a platform admin's session. A private installation (WORKSPACE_SINGLE_ORG) has none of them.
 
 const refuse = (error: string, status: number) => NextResponse.json({ error }, { status });
 
 /** The refusal of a request that is not the root domain's, or of a write from elsewhere; null when it may go on. */
 export function rootOnly(req: Request, opts: { write?: boolean } = {}): NextResponse | null {
-  if (req.headers.get(ORG_HEADER)) return refuse("not found", 404);
+  if (req.headers.get(ORG_HEADER) || singleOrgOf()) return refuse("not found", 404);
   if (opts.write && !sameOrigin(req)) return refuse("cross-origin request refused", 403);
   return null;
 }

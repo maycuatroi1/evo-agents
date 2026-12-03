@@ -3,7 +3,7 @@ import { orgDb, type Db } from "../src/db/client";
 import { orgPools } from "../src/db/pools";
 import { runInOrg, type Org } from "../src/lib/tenant/context";
 import { pgDirectory } from "../src/lib/tenant/directory";
-import { SERVED } from "../src/lib/tenant/host";
+import { SERVED, singleOrgOf } from "../src/lib/tenant/host";
 
 // Which organizations a script runs for, read from the control plane (CONTROL_DATABASE_URL): `--org <slug>` names one
 // in any status, `--all-orgs` takes every organization a subdomain serves (waiting for approval or active), and
@@ -30,6 +30,12 @@ export function orgScope(argv: string[]): OrgScope {
       if (at >= 0 && (!slug || slug.startsWith("--"))) throw new Error(`--org takes a slug (${ORG_USAGE})`);
       if (slug && all) throw new Error(`give one of ${ORG_USAGE}`);
       const dir = pgDirectory(controlDb());
+      // A private installation runs its scripts for its one organization (WORKSPACE_SINGLE_ORG) unless told otherwise.
+      if (!slug && !all && singleOrgOf()) {
+        const only = await dir.bySlug(singleOrgOf()!);
+        if (!only) throw new Error(`${singleOrgOf()}: no such organization in the control plane (pnpm org:import)`);
+        return [only];
+      }
       if (slug) {
         const org = await dir.bySlug(slug);
         if (!org) throw new Error(`${slug}: no such organization in the control plane`);
