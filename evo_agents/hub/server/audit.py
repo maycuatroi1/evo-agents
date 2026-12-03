@@ -133,6 +133,8 @@ RUN_CAUSE = (
 RUN_PRIORITY = "run.priority"  # a writer changed a queued run's priority: "<project> run:<id> priority=<was>-><new>"
 # a writer moved a queued run to another agent profile: "<project> run:<id> profile=@<was>:v<n>->@<new>:v<n>"
 RUN_PROFILE = "run.profile"
+# a writer set the state of a work item of the Loop: "<project> loop_item:<id> state=<was>-><new>"
+LOOP_ITEM_STATE = "loop.item_state"
 RUN_DISPATCH = "run.dispatch"  # a member queued a run of a ready step
 RUN_DISPATCH_PLAN = "run.dispatch_plan"  # a member queued a plan run: "<project>/<plan> run:<id>", no step
 # a member handed a plan to a system's entry agent (``plan_systems``): "<project>/<plan> run:<id> system:<slug>

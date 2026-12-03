@@ -1,11 +1,12 @@
-"""``evo-agents hub loop status|resume|baseline|adopt``: the Loop of a project (plan loop-engine), over GET /v1/projects/{p}/loop and
+"""``evo-agents hub loop status|resume|item|baseline|adopt``: the Loop of a project (plan loop-engine), over GET /v1/projects/{p}/loop and
 POST .../loop/resume; ``baseline`` is the baseline of a goal that aims at an SRS document (plan srs-backlog-loop);
 ``adopt PLAN --goal G-n --use-cases CODE...`` makes a plan of the hub a deliver of the Loop for those use cases.
 
 ``status`` prints whether the Loop is on, its breaker, its cursor and last tick, and its work items by state; every
 member of the project reads it. ``resume`` resets a breaker that tripped on too many work items in an hour, which takes
 the admin role on the project: the Loop reads its events again and hands out runs from its next tick. The Loop is
-turned on and off with the policy's ``loop.enabled`` (``evo-agents hub policy``).
+turned on and off with the policy's ``loop.enabled`` (``evo-agents hub policy``). ``item ITEM --state STATE`` sets a
+work item queued (handed out again), done or cancelled, which takes the writer role on the project.
 
 ``baseline --goal G-n`` previews what the hub proposes of each approved use case of the goal's document: delivered,
 undelivered or unknown, with the evidence the knowledge graph gives. ``--set CODE=STATE`` and ``--heading HEADING=STATE``
@@ -59,6 +60,8 @@ BASELINE_KEYS = (
     "items",
     "cancelled",
 )
+ITEM_STATES = ("queued", "done", "cancelled")  # loop.item_state.SETTABLE
+ITEM_KEYS = ("project", "id", "kind", "key", "state", "reason", "was")
 ADOPT_KEYS = ("project", "goal", "plan", "item", "state", "reason", "use_cases", "delivered")
 SHOWN_EVIDENCE = 3  # lines of evidence printed under a use case
 GOAL = Arg("--goal", required=True, metavar="G-N", help="the goal's code (G-<number>) or alias")
@@ -77,6 +80,9 @@ class Loop(ProjectResource):
 
     def adopt(self, body: dict) -> Any:
         return self.call("POST", "adopt", body=body)
+
+    def set_item(self, item: int, state: str) -> Any:
+        return self.call("POST", f"items/{item}/state", body={"state": state})
 
 
 class Baselines(ProjectResource):
@@ -178,6 +184,34 @@ class LoopResume(HubCommand):
         )
 
 
+class LoopItem(HubCommand):
+    name = "item"
+    help = "set a work item of the Loop queued, done or cancelled (the writer role on the project)"
+    arguments = (
+        Arg(
+            "item", metavar="ITEM", type=int, help="the work item's id (`evo-agents hub loop status`, the Loop's page)"
+        ),
+        Arg(
+            "--state", required=True, choices=ITEM_STATES, help="queued: hand it out again; done or cancelled: close it"
+        ),
+        PROJECT,
+    )
+    output = returns_object(*ITEM_KEYS, schema="LoopItemState")
+
+    def run(self, ctx: HubContext) -> Result:
+        found = Loop.of(ctx).set_item(ctx.args.item, ctx.args.state)
+        if found["state"] == found["was"]:
+            line = (
+                f"Work item #{found['id']} ({found['kind']}) of project {found['project']} is {found['state']} already."
+            )
+        else:
+            line = (
+                f"Work item #{found['id']} ({found['kind']}) of project {found['project']} is {found['state']} now, "
+                f"was {found['was']}."
+            )
+        return Result(found, Text(line))
+
+
 class LoopBaseline(HubCommand):
     name = "baseline"
     help = "the baseline of a goal that aims at an SRS document: preview, fix by code or heading, confirm once"
@@ -246,6 +280,6 @@ class LoopAdopt(HubCommand):
 
 LOOP = Group(
     "loop",
-    "the Loop of a project: its state, the reset of its breaker and the baseline of a goal",
-    [LoopStatus(), LoopResume(), LoopBaseline(), LoopAdopt()],
+    "the Loop of a project: its state, the reset of its breaker, the state of a work item and the baseline of a goal",
+    [LoopStatus(), LoopResume(), LoopItem(), LoopBaseline(), LoopAdopt()],
 )

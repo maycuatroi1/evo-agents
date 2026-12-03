@@ -14889,6 +14889,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/projects/{project}/loop/items/{item_id}/state": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set Item State
+         * @description Set a work item of the project's Loop queued (handed out again), done or cancelled, for a writer of the project;
+         *     audited as loop.item_state.
+         */
+        post: operations["set_item_state_v1_projects__project__loop_items__item_id__state_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/projects/{project}/loop/goals": {
         parameters: {
             query?: never;
@@ -30809,6 +30830,42 @@ export interface components {
              * Format: date-time
              */
             at: string;
+        };
+        /**
+         * LoopItemState
+         * @description A work item of the Loop after a person set its state.
+         */
+        LoopItemState: {
+            /** Project */
+            project: string;
+            /** Id */
+            id: number;
+            /** Kind */
+            kind: string;
+            /** Key */
+            key: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "queued" | "running" | "watching" | "waiting_human" | "done" | "cancelled";
+            /** Reason */
+            reason: string | null;
+            /**
+             * Was
+             * @description the state it had before
+             * @enum {string}
+             */
+            was: "queued" | "running" | "watching" | "waiting_human" | "done" | "cancelled";
+        };
+        /** LoopItemStateIn */
+        LoopItemStateIn: {
+            /**
+             * State
+             * @description queued: hand it out again; done: close it as delivered; cancelled: close it, by a person
+             * @enum {string}
+             */
+            state: "queued" | "done" | "cancelled";
         };
         /** LoopItems */
         LoopItems: {
@@ -111529,6 +111586,78 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_item_state_v1_projects__project__loop_items__item_id__state_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+                item_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoopItemStateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoopItemState"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

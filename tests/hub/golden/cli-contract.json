@@ -14134,6 +14134,61 @@
         "schema": "SrsBaseline"
       }
     },
+    "hub loop item": {
+      "positionals": [
+        {
+          "name": "item",
+          "metavar": "ITEM",
+          "value": "integer",
+          "required": true,
+          "repeatable": false
+        }
+      ],
+      "options": [
+        {
+          "flags": [
+            "--state"
+          ],
+          "value": "string",
+          "required": true,
+          "repeatable": false,
+          "choices": [
+            "queued",
+            "done",
+            "cancelled"
+          ]
+        },
+        {
+          "flags": [
+            "--project"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--json"
+          ],
+          "value": null,
+          "required": false,
+          "repeatable": false
+        }
+      ],
+      "json": {
+        "kind": "object",
+        "keys": [
+          "project",
+          "id",
+          "kind",
+          "key",
+          "state",
+          "reason",
+          "was"
+        ],
+        "schema": "LoopItemState"
+      }
+    },
     "hub loop resume": {
       "positionals": [],
       "options": [
@@ -116048,6 +116103,111 @@
           }
         }
       },
+      "/v1/projects/{project}/loop/items/{item_id}/state": {
+        "post": {
+          "tags": [
+            "loop"
+          ],
+          "summary": "Set Item State",
+          "description": "Set a work item of the project's Loop queued (handed out again), done or cancelled, for a writer of the project;\naudited as loop.item_state.",
+          "operationId": "set_item_state_v1_projects__project__loop_items__item_id__state_post",
+          "parameters": [
+            {
+              "name": "project",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,99}$",
+                "title": "Project"
+              }
+            },
+            {
+              "name": "item_id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "integer",
+                "maximum": 9223372036854775807,
+                "minimum": 1,
+                "title": "Item Id"
+              }
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoopItemStateIn"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/LoopItemState"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "403": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Forbidden"
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Not Found"
+            },
+            "409": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Conflict"
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
       "/v1/projects/{project}/loop/goals": {
         "get": {
           "tags": [
@@ -153702,6 +153862,93 @@
             "at"
           ],
           "title": "LoopItemEvent"
+        },
+        "LoopItemState": {
+          "properties": {
+            "project": {
+              "type": "string",
+              "title": "Project"
+            },
+            "id": {
+              "type": "integer",
+              "title": "Id"
+            },
+            "kind": {
+              "type": "string",
+              "title": "Kind"
+            },
+            "key": {
+              "type": "string",
+              "title": "Key"
+            },
+            "state": {
+              "type": "string",
+              "enum": [
+                "queued",
+                "running",
+                "watching",
+                "waiting_human",
+                "done",
+                "cancelled"
+              ],
+              "title": "State"
+            },
+            "reason": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Reason"
+            },
+            "was": {
+              "type": "string",
+              "enum": [
+                "queued",
+                "running",
+                "watching",
+                "waiting_human",
+                "done",
+                "cancelled"
+              ],
+              "title": "Was",
+              "description": "the state it had before"
+            }
+          },
+          "type": "object",
+          "required": [
+            "project",
+            "id",
+            "kind",
+            "key",
+            "state",
+            "reason",
+            "was"
+          ],
+          "title": "LoopItemState",
+          "description": "A work item of the Loop after a person set its state."
+        },
+        "LoopItemStateIn": {
+          "properties": {
+            "state": {
+              "type": "string",
+              "enum": [
+                "queued",
+                "done",
+                "cancelled"
+              ],
+              "title": "State",
+              "description": "queued: hand it out again; done: close it as delivered; cancelled: close it, by a person"
+            }
+          },
+          "type": "object",
+          "required": [
+            "state"
+          ],
+          "title": "LoopItemStateIn"
         },
         "LoopItems": {
           "properties": {
