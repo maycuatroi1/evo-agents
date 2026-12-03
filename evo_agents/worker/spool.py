@@ -264,11 +264,8 @@ class Spool:
 
     def load_end(self) -> dict | None:
         """The report that ends the run, kept by ``save_end``; None when there is none, or it cannot be read."""
-        with contextlib.suppress(OSError, ValueError):
-            body = json.loads(self.end_path.read_text(encoding="utf-8"))
-            if isinstance(body, dict) and isinstance(body.get("state"), str):
-                return body
-        return None
+        body = JsonFile(self.end_path).read_object()
+        return body if isinstance(body.get("state"), str) else None
 
     def clear_end(self) -> None:
         """The hub took the report that ends the run, or will never take it."""
