@@ -182,6 +182,12 @@ RUN_OPEN_REPO = "run.open_repo"
 # Decisions and notifications; a target names the decision or the notifications by id, and an answer's option, never
 # the question, the answer's text or a notification's title.
 DECISION_ANSWER = "decision.answer"  # the owner answered: "<project>/<plan>[#<step>] decision:<id> run:<id> option=<k>"
+# The hub reminded the person asked of a decision open past decisions.escalate_after_hours, and asked the project's
+# backup answerers: "decision:<id> run:<id> backups=<count>" (decisions.service.reminders).
+DECISION_REMIND = "decision.remind"
+# A person reversed the answer the hub gave in their place: "<project>/<plan>[#<step>] decision:<id> run:<id>
+# option=<k> reverses=<via>:<option> sent=<inbox|resumed|follow_up> run:<id>" (decisions.service.reversals).
+DECISION_REVERSE = "decision.reverse"
 NOTIFICATION_READ = "notification.read"  # a member marked notifications read: "notifications:<id>,<id>" or ":all"
 NOTIFICATION_UNREAD = "notification.unread"  # a member marked notifications unread again: "notifications:<id>,<id>"
 # A member turned kinds of notice on or off: "notifications:settings run_outputs=off" (server.outputs.service.notices).

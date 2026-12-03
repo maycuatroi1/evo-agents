@@ -1,4 +1,4 @@
-"""``evo-agents hub decision list|show|answer``: the decisions the agents of your plan runs and author runs ask you.
+"""``evo-agents hub decision list|show|answer|reverse``: the decisions the agents of your plan runs and author runs ask you.
 
 ``decision list`` and ``decision show`` read a project's decisions (GET /v1/projects/{p}/decisions, .../{id}), as any
 reader of the run may; a decision of a run that has put no plan (an author run before its plan, a local session)
@@ -13,6 +13,11 @@ secret and the answer says its name, never the value (an admin's, for another me
 An option marked waits leaves the decision open and tells the agent nothing; a decision of category wait is a wait of
 the agent's for a time or an event, which the hub answers itself, and ``decision show`` says what it waits for, and for
 any decision why the agent recommends its option, whether the act can be undone and how, and the refs of its evidence.
+A project whose policy turns on ``decisions.autopilot`` has the hub answer a reversible decision nobody answered in
+time with the option the agent recommended (``answered_via`` autopilot); ``decision reverse ID`` (POST
+.../decisions/{id}/reverse) gives your own answer instead, once, with ``--option KEY``, ``--text`` or both, and the
+run that goes on gets it with the decision's undo. A decision open past ``decisions.escalate_after_hours`` is reminded
+to you, and the project's ``decisions.backup_answerers`` may answer it from then on; the first answer wins.
 ``docs/notifications.md`` describes decisions, their categories and their life. ``evo-agents hub notifications`` is in
 ``evo_agents.hub.cli.notifications``.
 
@@ -72,6 +77,8 @@ DECISION_KEYS = (
     "answered_at",
     "delivered_at",
     "held_at",
+    "reminded_at",
+    "reversed_at",
     "wake_at",
     "wake_on",
     "waiting_on",
@@ -87,7 +94,7 @@ DECISION_OUTPUT = returns_object(*DECISION_KEYS, schema="Decision")
 
 
 class Decisions(ProjectResource):
-    """The decisions of a project: GET /v1/projects/{p}/decisions, .../{id} and POST .../{id}/answer."""
+    """The decisions of a project: GET /v1/projects/{p}/decisions, .../{id}, POST .../{id}/answer and .../{id}/reverse."""
 
     collection = "decisions"
 
@@ -110,6 +117,9 @@ class Decisions(ProjectResource):
 
     def answer(self, decision_id: int, body: dict) -> dict:
         return self.call("POST", decision_id, "answer", body=body)
+
+    def reverse(self, decision_id: int, body: dict) -> dict:
+        return self.call("POST", decision_id, "reverse", body=body)
 
 
 def one_line(text: str | None, limit: int) -> str:
@@ -186,7 +196,7 @@ class DecisionList(HubCommand):
     def row(decision: dict) -> tuple:
         return (
             f"#{decision['id']}",
-            decision["state"],
+            state_text(decision),
             decision["category"],
             f"#{decision['run_id']}",
             decision["plan_id"] or "-",
@@ -197,14 +207,35 @@ class DecisionList(HubCommand):
         )
 
 
+def state_text(decision: dict) -> str:
+    """A decision's state, with ``answered_via`` when the hub answered it in the person's place, or a reversal."""
+    state = decision["state"]
+    if state != "answered":
+        return state
+    if decision.get("reversed_at"):
+        return "answered (reversed)"
+    via = decision.get("answered_via")
+    return f"answered ({via})" if via else state
+
+
 def answer_lines(decision: dict) -> list[tuple[str, str]]:
-    """Who answered a decision, how and with what, and whether the agent has the answer yet."""
+    """Who answered a decision, how and with what, and whether the agent has the answer yet; when the hub reminded it,
+    and when a person reversed the hub's answer."""
+    reminded = decision.get("reminded_at")  # a hub before schema 0285 has none
+    lines = [("reminded", f"at {when(reminded)} UTC, and the backup answerers asked")] if reminded else []
     if decision["state"] != "answered":
-        return []
-    who = decision["answered_by"] or "the hub, as what it waited for came"
+        return lines
     via = decision.get("answered_via")  # a hub before schema 0259 has none
+    if decision["answered_by"]:
+        who = decision["answered_by"]
+    elif via:
+        who = "the hub in the place of the person asked"
+    else:
+        who = "the hub, as what it waited for came"
     through = f" through {via}" if via else ""
-    lines = [("answered", f"by {who}{through} at {when(decision['answered_at'])} UTC")]
+    if decision.get("reversed_at"):
+        lines.append(("reversed", f"at {when(decision['reversed_at'])} UTC: the hub's answer was replaced"))
+    lines.append(("answered", f"by {who}{through} at {when(decision['answered_at'])} UTC"))
     if decision["answer_option"]:
         label = option_label(decision, decision["answer_option"])
         lines.append(("option", decision["answer_option"] + (f", {label}" if label else "")))
@@ -384,6 +415,11 @@ class DecisionShow(HubCommand):
         if decision["context"]:
             lines += block_lines("Context", decision["context"])
         lines += option_lines(decision) + grounds_lines(decision)
+        if decision["state"] == "answered" and decision.get("answered_via") and not decision.get("reversed_at"):
+            lines.append(
+                f"The hub answered it in your place: choose otherwise with `evo-agents hub decision reverse "
+                f"{decision['id']} --option KEY{where}`."
+            )
         if decision["state"] == "open":
             asks_value = (decision.get("credential_request") or {}).get("env_var")
             secret = " (--secret pastes the value it asks for)" if asks_value else ""
@@ -506,8 +542,41 @@ class DecisionAnswer(HubCommand):
         return lines
 
 
+class DecisionReverse(HubCommand):
+    name = "reverse"
+    help = (
+        "reverse the answer the hub gave in your place (autopilot or a rule): your option, words or both go to the "
+        "run that goes on, with how to undo the hub's answer"
+    )
+    arguments = (
+        DECISION_ARG,
+        Arg("--option", metavar="KEY", help="the key of the option you choose instead"),
+        Arg("--text", metavar="TEXT", help="your own words, at most 4 KiB; - reads them from stdin"),
+        PROJECT,
+    )
+    output = DECISION_OUTPUT
+
+    def check(self, args: argparse.Namespace) -> None:
+        if args.option is None and args.text is None:
+            raise UsageError("a reversal names another option with --option KEY, gives words with --text TEXT, or both")
+
+    def run(self, ctx: HubContext) -> Result:
+        text = sys.stdin.read() if ctx.args.text == "-" else ctx.args.text
+        given = (("option", ctx.args.option), ("text", text))
+        decision = Decisions.of(ctx).reverse(ctx.args.decision, {k: v for k, v in given if v is not None})
+        if ctx.args.json:
+            return Result(decision)
+        chosen = decision["answer_option"]
+        with_what = f"option {chosen}" if chosen else "your words"
+        lines = [
+            f"Reversed the hub's answer to decision #{decision['id']} with {with_what}: the run that goes on gets it "
+            "with how to undo the hub's answer."
+        ]
+        return Result(decision, Text(*lines))
+
+
 DECISION = Group(
     "decision",
     "the decisions the agents of your plan runs and author runs ask you, and your answers",
-    [DecisionList(), DecisionShow(), DecisionAnswer()],
+    [DecisionList(), DecisionShow(), DecisionAnswer(), DecisionReverse()],
 )

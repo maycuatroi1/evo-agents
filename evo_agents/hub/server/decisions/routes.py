@@ -1,4 +1,5 @@
-"""The routes of decisions: a project's list and one decision (``reads``), its answer (``answers``), and the question
+"""The routes of decisions: a project's list and one decision (``reads``), its answer (``answers``), the reversal of
+the hub's answer in a person's place (``reversals``), and the question
 the worker of a run asks (``asks``). Each reads its scope and hands the request to the service."""
 
 from __future__ import annotations
@@ -19,8 +20,9 @@ from evo_agents.hub.server.decisions.models import (
     DecisionAsk,
     DecisionId,
     DecisionList,
+    ReverseIn,
 )
-from evo_agents.hub.server.decisions.service import answers, asks, reads
+from evo_agents.hub.server.decisions.service import answers, asks, reads, reversals
 from evo_agents.hub.server.errors import ErrorBody
 from evo_agents.hub.server.plans.models import SINK_HEADER
 from evo_agents.hub.server.runs.models import MAX_ID, REFUSALS, RunId
@@ -78,6 +80,18 @@ async def answer(project: ProjectName, decision_id: DecisionId, body: AnswerIn, 
     """Answer a decision of a run one dispatched: the answer goes to the agent through the run's inbox, and a parked
     run is resumed on its worker in its session."""
     return (await answers.answer(scope, decision_id, body)).decision
+
+
+@router.post(
+    "/{project}/decisions/{decision_id}/reverse",
+    response_model=Decision,
+    responses={**REFUSALS, 422: {"model": ErrorBody}},
+)
+async def reverse(project: ProjectName, decision_id: DecisionId, body: ReverseIn, scope: Reading) -> Decision:
+    """Reverse the answer the hub gave in the person's place (autopilot or a rule): the decision keeps the new answer,
+    and the run that goes on from the one that took the hub's answer gets it with the decision's undo, through its
+    inbox, the run that resumes it, or a follow-up of a run that ended."""
+    return await reversals.reverse(scope, decision_id, body)
 
 
 @worker_router.post(

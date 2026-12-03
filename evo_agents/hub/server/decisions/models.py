@@ -335,8 +335,9 @@ class Decision(BaseModel):
     answered_by: str | None
     answered_via: str | None = Field(
         None,
-        description="the kind of channel of a core plugin the answer came through, such as telegram; null for an "
-        "answer from the web or the CLI, one the hub gave, one given before schema 0259, and an open decision",
+        description="the kind of channel of a core plugin the answer came through, such as telegram; autopilot or "
+        "rule for an answer the hub gave in the place of the person asked; null for an answer from the web or the "
+        "CLI, a credential request the hub answered, one given before schema 0259, and an open decision",
     )
     answer_run_id: int | None = Field(
         description="the run whose inbox the answer went to: the decision's run, or the run that resumed it"
@@ -346,6 +347,12 @@ class Decision(BaseModel):
     delivered_at: datetime | None = Field(description="when the worker handed the answer to the agent")
     held_at: datetime | None = Field(
         None, description="when the person asked last chose an option that waits, leaving the decision open"
+    )
+    reminded_at: datetime | None = Field(
+        None, description="when the hub reminded the person asked and asked the project's backup answerers"
+    )
+    reversed_at: datetime | None = Field(
+        None, description="when a person reversed the answer the hub gave in their place; the answer is theirs since"
     )
     wake_at: datetime | None = Field(
         None, description="a wait (category wait): when the hub answers it at the latest, its time come"
@@ -388,6 +395,25 @@ class DecisionList(BaseModel):
     total: int = Field(description="decisions that match the filters")
     limit: int
     offset: int
+
+
+class ReverseIn(BaseModel):
+    option: OptionKey | None = Field(
+        None, description="the key of the option the person chooses instead of the one the hub chose for them"
+    )
+    text: str | None = Field(
+        None, min_length=1, max_length=runs.MAX_ANSWER_BYTES, description="the person's own words, at most 4 KiB"
+    )
+
+    @model_validator(mode="after")
+    def _something(self):
+        if self.text is not None and not self.text.strip():
+            raise ValueError("a reversal's text needs some words")
+        if self.text is not None and len(self.text.encode()) > runs.MAX_ANSWER_BYTES:
+            raise ValueError(f"a reversal's text is at most {runs.MAX_ANSWER_BYTES} bytes of UTF-8")
+        if self.option is None and self.text is None:
+            raise ValueError("a reversal names another option, gives text, or both")
+        return self
 
 
 class AnswerIn(BaseModel):
