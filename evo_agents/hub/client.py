@@ -1,9 +1,15 @@
 """The hub client behind ``evo-agents hub login``, ``logout``, ``whoami``, ``token`` and ``admin``.
 
-Standard library only: the core package keeps PyYAML as its only dependency. Credentials live in ~/.evo/hub, or in
-$EVO_HUB_HOME when it is set, where ``config.json`` holds ``{url, login}`` and ``token`` the machine token; the
-directory is mode 0700 and both files 0600. One machine keeps a login per hub that way: a harness whose project lives
-on another hub sets EVO_HUB_HOME (in the ``env`` of its .claude/settings.json, say) to the directory of that login.
+Standard library only, but for the harness.yaml read through ``evo_agents.harness`` (PyYAML, the core package's only
+dependency) when there is one. A login lives in a directory, mode 0700, where ``config.json`` holds ``{url, login}``
+and ``token`` the machine token, both files 0600. One machine keeps a login per hub: ``hub login --url`` writes the
+login of a hub into the directory that already holds that hub's login, else into ~/.evo/hub when it holds none, else
+into a new ~/.evo/hub-HOST (``login_dir``), so a second hub's login keeps the first. A command signs in with, first
+to last: EVO_HUB_TOKEN with EVO_HUB_URL (below); the login of $EVO_HUB_HOME when it is set; inside a harness whose
+harness.yaml names ``hub: {url: https://agents.northwind.example}``, the login whose URL is exactly that one after
+``check_url`` (``harness_hub_url``), and no other: with none, NotSignedIn names the ``hub login --url`` to run; else
+the login of ~/.evo/hub. A harness without ``hub.url`` signs in as it did before it had one. The harness is the one at
+or above CLAUDE_PROJECT_DIR, the directory a hook names (``look_from``) or the current directory.
 Each file is written to a temporary file in the same directory, flushed to disk and renamed over the old one, so a
 crash leaves the old file or the new one, never half a token. EVO_HUB_TOKEN and EVO_HUB_URL, both set, come before any
 login on disk (``env_credentials``): the worker daemon sets them for the agent of a run its owner lets run as them
@@ -44,7 +50,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from evo_agents import __version__
@@ -136,6 +142,7 @@ class Credentials:
     token: str
     run: int | None = None  # a worker token's, for the agent of this run (``evo_agents.hub.mcp.proxy``)
     from_env: bool = False  # read from TOKEN_VARIABLE and URL_VARIABLE, not from a login directory
+    source: str = field(default="", compare=False)  # where the login came from, as ``hub whoami`` says it (``login_source``)
 
     def __repr__(self) -> str:  # the token stays out of tracebacks
         run = "" if self.run is None else f", run={self.run}"
@@ -144,16 +151,129 @@ class Credentials:
 
 
 def hub_dir() -> Path:
-    """``$EVO_HUB_HOME`` with ``~`` expanded, else ``~/.evo/hub``; a blank value is unset. A relative value raises
-    HubError: hooks and the MCP proxy start in whatever directory the session is in, so a relative login directory
-    would move with it, into a checkout perhaps."""
+    """The login directory a command uses: ``$EVO_HUB_HOME`` with ``~`` expanded when it is set (a blank value is
+    unset), else the directory of the login of the harness's ``hub.url`` (``login_dir``), else ``~/.evo/hub``. A
+    relative EVO_HUB_HOME raises HubError: hooks and the MCP proxy start in whatever directory the session is in, so a
+    relative login directory would move with it, into a checkout perhaps."""
+    return _selected()[0]
+
+
+def _home_variable() -> Path | None:
     value = os.environ.get(HOME_VARIABLE, "").strip()
     if not value:
-        return Path.home() / ".evo" / "hub"
+        return None
     directory = Path(value).expanduser()
     if not directory.is_absolute():
         raise HubError(f"{HOME_VARIABLE} must be an absolute path or start with ~/, not {value!r}")
     return directory
+
+
+def _selected() -> tuple[Path, str, str | None]:
+    """The login directory, where it was chosen from, and the hub URL the harness asks for (None unless it does)."""
+    directory = _home_variable()
+    if directory is not None:
+        return directory, f"{HOME_VARIABLE} ({directory})", None
+    named = harness_hub_url()
+    if named is not None:
+        url, manifest = named
+        directory = login_dir(url)
+        return directory, f"hub.url of {manifest} ({directory})", url
+    directory = Path.home() / ".evo" / "hub"
+    return directory, str(directory), None
+
+
+_start: Path | None = None  # where a hook's session is (``look_from``), before CLAUDE_PROJECT_DIR and the cwd
+
+
+def look_from(directory: Path | str | None) -> None:
+    """Look for the harness, and so its ``hub.url``, at or above ``directory`` from now on; None goes back to
+    CLAUDE_PROJECT_DIR, else the current directory. A hook calls it with the session's directory."""
+    global _start
+    _start = Path(directory) if directory else None
+
+
+def _harness_start() -> Path:
+    project = os.environ.get("CLAUDE_PROJECT_DIR", "")
+    if _start is not None:
+        return _start
+    return Path(project) if project and os.path.isabs(project) else Path.cwd()
+
+
+def harness_hub_url(start: Path | None = None) -> tuple[str, Path] | None:
+    """The ``hub.url`` of the harness.yaml at or above ``start`` (default ``_harness_start``), as ``check_url``
+    gives it, with that harness.yaml; None when there is no harness.yaml, it cannot be read, or it names no
+    ``hub.url``, so that harness signs in as before. A ``hub.url`` ``check_url`` refuses raises HubError rather than
+    falling back to another hub's login."""
+    try:
+        here = (start or _harness_start()).expanduser().resolve()
+    except OSError:
+        return None
+    for candidate in (here, *here.parents):
+        manifest = candidate / "harness.yaml"
+        if manifest.is_file():
+            break
+    else:
+        return None
+    try:
+        stat = manifest.stat()
+    except OSError:
+        return None
+    url = _manifest_hub_url(manifest, stat.st_mtime_ns, stat.st_size)
+    return None if url is None else (check_url(url, f"hub.url in {manifest}"), manifest)
+
+
+@functools.lru_cache(maxsize=8)
+def _manifest_hub_url(manifest: Path, mtime_ns: int, size: int) -> str | None:
+    """The ``hub.url`` string of ``manifest``, read once per version of the file (a hook asks many times)."""
+    from evo_agents.harness import load_yaml  # PyYAML, imported only where there is a harness.yaml
+
+    try:
+        data = load_yaml(manifest)
+    except Exception:  # noqa: BLE001 - an unreadable harness.yaml leaves the sign-in as it was before hub.url
+        return None
+    hub = data.get("hub") if isinstance(data, dict) else None
+    url = hub.get("url") if isinstance(hub, dict) else None
+    return url if isinstance(url, str) and url.strip() else None
+
+
+def _saved_url(directory: Path) -> str | None:
+    """The hub URL of the login in ``directory`` as ``check_url`` gives it; None when it holds none or a bad one."""
+    try:
+        config = json.loads((directory / "config.json").read_text(encoding="utf-8"))
+        return check_url(config["url"]) if isinstance(config, dict) and isinstance(config.get("url"), str) else None
+    except (OSError, ValueError, HubError):
+        return None
+
+
+def _host_dir_name(url: str) -> str:
+    parts = urllib.parse.urlsplit(url)
+    name = f"hub-{parts.hostname}" + (f"-{parts.port}" if parts.port else "")
+    return "".join(ch if ch.isalnum() or ch in ".-" else "-" for ch in name)
+
+
+def login_dir(url: str) -> Path:
+    """The directory of this machine's login to the hub at ``url`` (as ``check_url`` gives it): the one among
+    ``~/.evo/hub`` and ``~/.evo/hub-*`` whose saved URL is exactly ``url``; else where ``hub login --url`` puts it,
+    ``~/.evo/hub`` when that holds no login, else ``~/.evo/hub-HOST`` (with ``-2``, ``-3``... when that one holds
+    another hub's), so no login of another hub is overwritten."""
+    home = Path.home() / ".evo"
+    default = home / "hub"
+    for directory in (default, *sorted(home.glob("hub-*"))):
+        if _saved_url(directory) == url:
+            return directory
+    if not (default / "config.json").is_file():
+        return default
+    name, number = _host_dir_name(url), 1
+    while True:
+        directory = home / (name if number == 1 else f"{name}-{number}")
+        if not (directory / "config.json").is_file():
+            return directory
+        number += 1
+
+
+def login_target(url: str) -> Path:
+    """Where ``hub login --url`` saves the login of ``url``: ``$EVO_HUB_HOME`` when it is set, else ``login_dir``."""
+    return _home_variable() or login_dir(url)
 
 
 def check_url(url: str, what: str = "the hub URL") -> str:
@@ -170,18 +290,18 @@ def check_url(url: str, what: str = "the hub URL") -> str:
 # Credentials on disk
 
 
-def _private_dir() -> Path:
-    directory = hub_dir()
+def _private_dir(directory: Path | None = None) -> Path:
+    directory = directory or hub_dir()
     directory.mkdir(mode=DIR_MODE, parents=True, exist_ok=True)
     os.chmod(directory, DIR_MODE)  # mkdir's mode goes through the umask, and an older directory may be wider
     return directory
 
 
-def save_credentials(url: str, login: str, token: str) -> Path:
-    """Save the login of the hub at ``url``. config.json takes the URL and the token together in one atomic write,
+def save_credentials(url: str, login: str, token: str, directory: Path | None = None) -> Path:
+    """Save the login of the hub at ``url`` in ``directory`` (default ``hub_dir``). config.json takes the URL and the token together in one atomic write,
     which is what ``credentials_in`` reads, so a Ctrl-C at any point leaves the old login or the new one, never the
     token of one hub beside the URL of another. ``token`` is written after it, a copy for scripts that read it."""
-    directory = _private_dir()
+    directory = _private_dir(directory)
     saved = {"url": url, "login": login, "token": token}
     write_private(directory / "config.json", json.dumps(saved, indent=2).encode() + b"\n")
     write_private(directory / "token", token.encode() + b"\n")
@@ -202,12 +322,27 @@ def env_credentials(environ: Mapping[str, str] | None = None) -> Credentials | N
 def load_credentials() -> Credentials:
     """What a command signs in with: ``env_credentials`` when both variables are set, else the login of ``hub_dir``
     (``saved_credentials``). Raises NotSignedIn when there is neither."""
-    return env_credentials() or saved_credentials()
+    found = env_credentials()
+    if found is not None:
+        return replace(found, source=f"{TOKEN_VARIABLE} and {URL_VARIABLE}")
+    return saved_credentials()
 
 
 def saved_credentials() -> Credentials:
-    """The login ``evo-agents hub login`` saved in ``hub_dir``, whatever TOKEN_VARIABLE says."""
-    return credentials_in(hub_dir())
+    """The login ``evo-agents hub login`` saved in ``hub_dir``, whatever TOKEN_VARIABLE says. Inside a harness whose
+    harness.yaml names ``hub.url``, only the login of exactly that URL: NotSignedIn, naming the login command,
+    when the machine has none, so no token goes to a hub it was not issued by."""
+    directory, source, wanted = _selected()
+    if wanted is None:
+        return replace(credentials_in(directory), source=source)
+    hint = f"this harness's hub.url is {wanted} and this machine has no login for it: run `evo-agents hub login --url {wanted}`"
+    try:
+        found = credentials_in(directory)
+    except NotSignedIn:
+        raise NotSignedIn(f"not signed in to a hub: {hint}") from None
+    if found.url.strip().rstrip("/") != wanted:  # login_dir matched it; a login rewritten since must not answer for it
+        raise NotSignedIn(f"not signed in to a hub: {hint}")
+    return replace(found, url=wanted, source=source)
 
 
 def login_dirs() -> list[Path]:
@@ -666,11 +801,12 @@ def login(
     signed = hub.call("POST", paths.AUTH_GITHUB, {"github_token": github_token, "host": host_name()})
     if not isinstance(signed, dict) or not isinstance(signed.get("token"), str) or not signed.get("login"):
         raise HubError(f"the hub at {hub.url} did not answer the sign-in with a token")
+    directory = login_target(hub.url)
     try:
-        previous = saved_credentials()
+        previous = credentials_in(directory)
     except HubError:
         previous = None
-    save_credentials(hub.url, signed["login"], signed["token"])
+    save_credentials(hub.url, signed["login"], signed["token"], directory)
     if previous is not None and previous.url == hub.url and previous.token != signed["token"]:
         with contextlib.suppress(HubError):  # revoked or expired already, or the hub is busy: it expires unused
             Hub(hub.url, previous.token).call("POST", paths.AUTH_LOGOUT)

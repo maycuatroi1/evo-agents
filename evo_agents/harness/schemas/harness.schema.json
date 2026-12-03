@@ -28,7 +28,12 @@
       "additionalProperties": false,
       "x-unknown": "warn",
       "properties": {
-        "project": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$"}
+        "project": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$"},
+        "url": {
+          "description": "The hub this harness's project lives on; every evo-agents command inside the harness signs in with this machine's login for exactly this URL (docs/hub.md, One machine, several hubs).",
+          "type": "string",
+          "pattern": "^(https://[^/?#\\s]+|http://(localhost|127\\.0\\.0\\.1|\\[::1\\])(:[0-9]+)?)(/[^?#\\s]*)?$"
+        }
       }
     },
     "repo": {
