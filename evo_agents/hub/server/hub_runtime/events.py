@@ -10,7 +10,7 @@ answered with an error or a refusal. A turn writes so a few events a round, neve
 The bodies are the worker's: the ACP update without its ``sessionUpdate``. The hub numbers them as it numbers the
 events of a worker (``runs.event_seq``, under the run's row lock), masks every value of the agent's accounts and of the
 run's leases (``agent_account_mask``), and cuts a body over MAX_EVENT_BODY_BYTES (``runs.fit_event_body``). A run that
-holds MAX_RUN_EVENTS events takes no more of them. ``run_spend`` reads a ``usage_update`` of runtime hub as an ACP
+holds MAX_RUN_EVENTS events takes only its ``usage_update`` events, up to RESERVED_RUN_EVENTS more. ``run_spend`` reads a ``usage_update`` of runtime hub as an ACP
 agent's; the turn's own row (``spend_store.write_figures``) replaces what it read once the turn ends.
 """
 
@@ -113,7 +113,7 @@ async def _write(
     r, e = tables.runs, tables.run_events
     async with engine.begin() as conn:
         last = (await conn.execute(select(r.c.event_seq).where(r.c.id == run_id).with_for_update())).scalar_one()
-        events = events[: max(0, runs.MAX_RUN_EVENTS - last)]
+        events = runs.fitting_events(events, lambda event: event[0], last)  # past the cap, only its spend
         if not events:
             return 0
         values = sorted(

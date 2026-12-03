@@ -47,7 +47,9 @@ class EventBatch(BaseModel):
 
 class EventsAck(BaseModel):
     ack_seq: int = Field(description="the worker's highest seq stored with none missing below: drop the spool to it")
-    stored: int = Field(description="events of this batch stored now; the others were resends or after a gap")
+    stored: int = Field(
+        description="events of this batch stored now; the others were resends, after a gap or past the cap"
+    )
 
 
 class RunEvent(BaseModel):

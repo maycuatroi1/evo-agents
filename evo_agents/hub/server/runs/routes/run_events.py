@@ -11,10 +11,12 @@ the run ended write its tool figures again (``tool_stats.record``). The hub numb
 (``run_events.seq``, which ``runs.event_seq`` counts): the worker's events and its own (``state`` on each move,
 ``user_message`` for each message), under the run's row lock, so a reader never sees a number before the ones below
 it. A NUL character in a body is stored as U+FFFD (``runs.without_nul``), since jsonb holds none. A body whose JSON
-is over MAX_EVENT_BODY_BYTES is cut (``runs.fit_event_body``) and the event marked truncated. A run keeps at most MAX_RUN_EVENTS events of the worker and the owner: a batch that would
-pass it stores nothing and gets 413 with the ack in its detail; the hub's state events are written past it. A note
-that names a step of a chat run's setup (``chat_runs.SETUP_FIELD``) wakes its chat's streams, as the worker taking the
-run's inbox does, since the thread shows that step (``chats.service.progress``).
+is over MAX_EVENT_BODY_BYTES is cut (``runs.fit_event_body``) and the event marked truncated. A run keeps at most
+MAX_RUN_EVENTS events of the worker and the owner, and past them RESERVED_RUN_EVENTS more of the kinds that carry its
+spend and state (``runs.RESERVED_EVENT_KINDS``): the other events of a batch past the cap are dropped and
+acknowledged, and a run with no room left at all gets 413 with the ack in its detail; the hub's state events are
+written past it. A note that names a step of a chat run's setup (``chat_runs.SETUP_FIELD``) wakes its chat's streams,
+as the worker taking the run's inbox does, since the thread shows that step (``chats.service.progress``).
 
 Readers of the project read a run's events (GET .../runs/{id}/events?after=SEQ) and stream them (GET
 .../runs/{id}/stream), for the runs of plans they may read (``runs.readable_run``). The stream is server-sent events

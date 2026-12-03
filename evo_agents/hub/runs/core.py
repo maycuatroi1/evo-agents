@@ -76,9 +76,9 @@ import argparse
 import json
 import math
 import re
-from collections.abc import Collection
+from collections.abc import Callable, Collection, Sequence
 from datetime import datetime, timedelta
-from typing import Literal, get_args
+from typing import Literal, TypeVar, get_args
 
 from evo_agents.hub.autonomy.card import DECISION_CATEGORIES
 from evo_agents.hub.plans.core import CLOSED_STEP_STATUSES, step_key
@@ -153,7 +153,9 @@ FAILURE_CAUSE = r"^[a-z][a-z0-9_]{0,31}$"  # a cause a worker may send, known to
 MAX_BATCH_EVENTS = 500  # events in one POST of a run's events
 MAX_BATCH_BYTES = 1024 * 1024  # body of that POST
 MAX_EVENT_BODY_BYTES = 64 * 1024  # one event's body as JSON; a longer one is cut and marked truncated
-MAX_RUN_EVENTS = 20_000  # events the hub keeps for one run
+MAX_RUN_EVENTS = 20_000  # events the hub keeps for one run, of any kind
+RESERVED_RUN_EVENTS = 2_000  # more events a run keeps past MAX_RUN_EVENTS, of RESERVED_EVENT_KINDS only
+RESERVED_EVENT_KINDS = frozenset({"usage_update", "state", "system"})  # spend and state outlive the cap of the rest
 MAX_RUN_REPOS = 50  # the repos of one run (runs.repos, as schema 0010 bounds it)
 MAX_MESSAGE_BYTES = 8 * 1024  # one message from the owner to a running agent
 # One message of a run's inbox (run_inbox.body, as schema 0261 bounds it): a message of its thread or the answer of an
@@ -741,6 +743,26 @@ def _cut_strings(body: dict, limit: int) -> bool:
         drop = math.ceil((size + mark_size - limit) / ratio)
         node[key] = data[: max(0, len(data) - drop)].decode("utf-8", "ignore") + mark
     return _json_size(body) <= limit
+
+
+_Event = TypeVar("_Event")
+
+
+def event_room(kind: str, last_seq: int) -> bool:
+    """Whether an event of ``kind`` fits in a run whose last event number is ``last_seq``: any kind up to
+    MAX_RUN_EVENTS, the reserved kinds up to RESERVED_RUN_EVENTS more."""
+    return last_seq < MAX_RUN_EVENTS + (RESERVED_RUN_EVENTS if kind in RESERVED_EVENT_KINDS else 0)
+
+
+def fitting_events(events: Sequence[_Event], kind: Callable[[_Event], str], last_seq: int) -> list[_Event]:
+    """The ``events`` that fit, in order, in a run whose last event number is ``last_seq`` (``event_room``): past
+    MAX_RUN_EVENTS only those of the reserved kinds."""
+    kept, count = [], last_seq
+    for event in events:
+        if event_room(kind(event), count):
+            kept.append(event)
+            count += 1
+    return kept
 
 
 def fit_event_body(body: dict, limit: int = MAX_EVENT_BODY_BYTES) -> tuple[dict, bool]:

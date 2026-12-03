@@ -38,6 +38,7 @@ from evo_agents.hub.server import listen
 from evo_agents.hub.server.app import create_app
 from evo_agents.hub.server.runs.routes import run_events
 from evo_agents.hub.server.runs.service import claims as run_claims
+from evo_agents.hub.server.runs.service import run_events as run_events_service
 from evo_agents.hub.tables import core as tables
 from tests.hub.account_pool_setup import give_account_pool
 from tests.hub.live import ADMIN, bearer, sql
@@ -444,16 +445,53 @@ def test_a_batch_sent_again_is_stored_once_and_ack_seq_stops_at_a_gap(hub):
         hub.client.post(f"/v1/worker/runs/{run_id}/events", json={"events": []}, headers=as_member).status_code == 403
     )
 
-    # a run keeps at most 20,000 events: a batch beyond refuses everything and says where the ack stands
+    # a run keeps 20,000 events of any kind: the rest of a batch beyond is dropped, and the ack covers it
     sql(hub.db, update(r).values(event_seq=runs.MAX_RUN_EVENTS - 1).where(r.c.id == run_id))
-    full = send(hub, worker, run_id, event(9), event(10))
+    assert sent(hub, worker, run_id, event(9), event(10)) == {"ack_seq": 10, "stored": 1}  # one more still fit
+    # a run with no room left even for its spend and state refuses everything and says where the ack stands
+    ceiling = runs.MAX_RUN_EVENTS + runs.RESERVED_RUN_EVENTS
+    sql(hub.db, update(r).values(event_seq=ceiling).where(r.c.id == run_id))
+    full = send(hub, worker, run_id, event(11), event(12, kind="usage_update"))
     assert full.status_code == 413
-    assert full.json()["detail"] == [{"limit": "events_per_run", "max": runs.MAX_RUN_EVENTS, "ack_seq": 8}]
-    assert sent(hub, worker, run_id, event(9)) == {"ack_seq": 9, "stored": 1}  # one more still fits
+    assert full.json()["detail"] == [{"limit": "events_per_run", "max": ceiling, "ack_seq": 10}]
     # the spool may be sent once the run ended, by the worker that held it
     moved(hub.client, worker, run_id, "failed", error="the agent stopped")
     sql(hub.db, update(r).values(event_seq=20).where(r.c.id == run_id))
-    assert sent(hub, worker, run_id, event(10)) == {"ack_seq": 10, "stored": 1}
+    assert sent(hub, worker, run_id, event(11)) == {"ack_seq": 11, "stored": 1}
+
+
+def test_past_the_event_cap_a_run_keeps_its_spend_state_and_system_events(hub, monkeypatch):
+    worker, run_id = running(hub)
+    r, e = tables.runs, tables.run_events
+    sql(hub.db, update(r).values(event_seq=runs.MAX_RUN_EVENTS).where(r.c.id == run_id))
+    recorded = []
+
+    async def record(conn, run):
+        recorded.append(run)
+
+    monkeypatch.setattr(run_events_service.spend_store, "record_safely", record)
+    # a batch of the other kinds is dropped, and acknowledged, so the worker goes on sending
+    assert sent(hub, worker, run_id, event(1), event(2, kind="tool_call")) == {"ack_seq": 2, "stored": 0}
+    assert recorded == []
+    # a usage_update past the cap is stored and its spend recorded
+    usage = event(3, kind="usage_update", usage={"input_tokens": 1})
+    assert sent(hub, worker, run_id, usage) == {"ack_seq": 3, "stored": 1}
+    assert recorded == [run_id]
+    # of a mixed batch only the system event is kept, and the ack covers the whole batch
+    mixed = sent(hub, worker, run_id, event(4), event(5, kind="system", note="x"), event(6, kind="tool_call"))
+    assert mixed == {"ack_seq": 6, "stored": 1}
+    past = select(e.c.seq, e.c.kind).where(e.c.run_id == run_id, e.c.seq > runs.MAX_RUN_EVENTS).order_by(e.c.seq)
+    assert sql(hub.db, past) == [(runs.MAX_RUN_EVENTS + 1, "usage_update"), (runs.MAX_RUN_EVENTS + 2, "system")]
+    counted = select(r.c.event_seq, r.c.events_acked).where(r.c.id == run_id)
+    assert sql(hub.db, counted) == [(runs.MAX_RUN_EVENTS + 2, 6)]
+    # the reserved kinds have a cap of their own
+    ceiling = runs.MAX_RUN_EVENTS + runs.RESERVED_RUN_EVENTS
+    sql(hub.db, update(r).values(event_seq=ceiling - 1).where(r.c.id == run_id))
+    two = sent(hub, worker, run_id, event(7, kind="usage_update"), event(8, kind="system", note="y"))
+    assert two == {"ack_seq": 8, "stored": 1}
+    full = send(hub, worker, run_id, event(9, kind="usage_update"))
+    assert full.status_code == 413
+    assert full.json()["detail"] == [{"limit": "events_per_run", "max": ceiling, "ack_seq": 8}]
 
 
 def test_a_body_over_64_kib_is_cut_and_marked_truncated(hub):
