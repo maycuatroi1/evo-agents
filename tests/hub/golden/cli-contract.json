@@ -26070,6 +26070,310 @@
         ]
       }
     },
+    "hub srs ac clear": {
+      "positionals": [
+        {
+          "name": "slug",
+          "metavar": "SLUG",
+          "value": "string",
+          "required": true,
+          "repeatable": false
+        },
+        {
+          "name": "code",
+          "metavar": "CODE",
+          "value": "string",
+          "required": true,
+          "repeatable": false
+        },
+        {
+          "name": "criterion",
+          "metavar": "CRITERION",
+          "value": "string",
+          "required": true,
+          "repeatable": false
+        }
+      ],
+      "options": [
+        {
+          "flags": [
+            "--project"
+          ],
+          "value": "string",
+          "required": true,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--note"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": false,
+          "default": ""
+        },
+        {
+          "flags": [
+            "--version"
+          ],
+          "value": "integer",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--json"
+          ],
+          "value": null,
+          "required": false,
+          "repeatable": false
+        }
+      ],
+      "json": {
+        "kind": "object",
+        "keys": [
+          "document",
+          "version",
+          "key",
+          "code",
+          "title",
+          "criteria",
+          "history"
+        ],
+        "schema": "SrsUseCaseAcceptance"
+      }
+    },
+    "hub srs ac list": {
+      "positionals": [
+        {
+          "name": "slug",
+          "metavar": "SLUG",
+          "value": "string",
+          "required": true,
+          "repeatable": false
+        }
+      ],
+      "options": [
+        {
+          "flags": [
+            "--project"
+          ],
+          "value": "string",
+          "required": true,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--item"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--version"
+          ],
+          "value": "integer",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--json"
+          ],
+          "value": null,
+          "required": false,
+          "repeatable": false
+        }
+      ],
+      "json": {
+        "kind": "array",
+        "keys": [
+          "document",
+          "version",
+          "key",
+          "code",
+          "title",
+          "criteria",
+          "history"
+        ],
+        "schema": "SrsUseCaseAcceptance"
+      }
+    },
+    "hub srs ac record": {
+      "positionals": [
+        {
+          "name": "slug",
+          "metavar": "SLUG",
+          "value": "string",
+          "required": true,
+          "repeatable": false
+        },
+        {
+          "name": "code",
+          "metavar": "CODE",
+          "value": "string",
+          "required": true,
+          "repeatable": false
+        },
+        {
+          "name": "criterion",
+          "metavar": "CRITERION",
+          "value": "string",
+          "required": true,
+          "repeatable": false
+        }
+      ],
+      "options": [
+        {
+          "flags": [
+            "--project"
+          ],
+          "value": "string",
+          "required": true,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--outcome"
+          ],
+          "value": "string",
+          "required": true,
+          "repeatable": false,
+          "choices": [
+            "passed",
+            "failed"
+          ]
+        },
+        {
+          "flags": [
+            "--evidence"
+          ],
+          "value": "string",
+          "required": true,
+          "repeatable": true
+        },
+        {
+          "flags": [
+            "--env"
+          ],
+          "value": "string",
+          "required": true,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--note"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": false,
+          "default": ""
+        },
+        {
+          "flags": [
+            "--version"
+          ],
+          "value": "integer",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--json"
+          ],
+          "value": null,
+          "required": false,
+          "repeatable": false
+        }
+      ],
+      "json": {
+        "kind": "object",
+        "keys": [
+          "document",
+          "version",
+          "key",
+          "code",
+          "title",
+          "criteria",
+          "history"
+        ],
+        "schema": "SrsUseCaseAcceptance"
+      }
+    },
+    "hub srs ac waive": {
+      "positionals": [
+        {
+          "name": "slug",
+          "metavar": "SLUG",
+          "value": "string",
+          "required": true,
+          "repeatable": false
+        },
+        {
+          "name": "code",
+          "metavar": "CODE",
+          "value": "string",
+          "required": true,
+          "repeatable": false
+        },
+        {
+          "name": "criterion",
+          "metavar": "CRITERION",
+          "value": "string",
+          "required": true,
+          "repeatable": false
+        }
+      ],
+      "options": [
+        {
+          "flags": [
+            "--project"
+          ],
+          "value": "string",
+          "required": true,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--reason"
+          ],
+          "value": "string",
+          "required": true,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--version"
+          ],
+          "value": "integer",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--json"
+          ],
+          "value": null,
+          "required": false,
+          "repeatable": false
+        }
+      ],
+      "json": {
+        "kind": "object",
+        "keys": [
+          "document",
+          "version",
+          "key",
+          "code",
+          "title",
+          "criteria",
+          "history"
+        ],
+        "schema": "SrsUseCaseAcceptance"
+      }
+    },
     "hub srs approve": {
       "positionals": [
         {
@@ -83438,6 +83742,793 @@
                 "application/json": {
                   "schema": {
                     "$ref": "#/components/schemas/SrsFinding"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "403": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Forbidden"
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Not Found"
+            },
+            "409": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Conflict"
+            },
+            "413": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Request Entity Too Large"
+            },
+            "422": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unprocessable Entity"
+            }
+          }
+        }
+      },
+      "/v1/x/srs/{project}/documents/{slug}/acceptance": {
+        "get": {
+          "tags": [
+            "plugins"
+          ],
+          "summary": "List Acceptance",
+          "description": "The acceptance criteria of every use case of a version (the latest unless asked), or of ``item``: ac1 and up,\nread from its expectation, each with the digest of its words, its state (unchecked, passed, failed, waived) and its\nresult, and the results that are history (cleared, replaced, or of words the version no longer has).",
+          "operationId": "list_acceptance_v1_x_srs__project__documents__slug__acceptance_get",
+          "parameters": [
+            {
+              "name": "project",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,99}$",
+                "title": "Project"
+              }
+            },
+            {
+              "name": "slug",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,99}$",
+                "title": "Slug"
+              }
+            },
+            {
+              "name": "version",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "a version's number; the latest when left out",
+                "title": "Version"
+              },
+              "description": "a version's number; the latest when left out"
+            },
+            {
+              "name": "item",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "only this use case",
+                "title": "Item"
+              },
+              "description": "only this use case"
+            },
+            {
+              "name": "X-Evo-Sink",
+              "in": "header",
+              "required": false,
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "X-Evo-Sink"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/SrsUseCaseAcceptance"
+                    },
+                    "title": "Response List Acceptance V1 X Srs  Project  Documents  Slug  Acceptance Get"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "403": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Forbidden"
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Not Found"
+            },
+            "409": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Conflict"
+            },
+            "413": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Request Entity Too Large"
+            },
+            "422": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unprocessable Entity"
+            }
+          }
+        }
+      },
+      "/v1/x/srs/{project}/documents/{slug}/use-cases/{ref}/acceptance": {
+        "get": {
+          "tags": [
+            "plugins"
+          ],
+          "summary": "Show Acceptance",
+          "description": "The acceptance criteria of one use case in a version (the latest unless asked), with their results.",
+          "operationId": "show_acceptance_v1_x_srs__project__documents__slug__use_cases__ref__acceptance_get",
+          "parameters": [
+            {
+              "name": "project",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,99}$",
+                "title": "Project"
+              }
+            },
+            {
+              "name": "slug",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,99}$",
+                "title": "Slug"
+              }
+            },
+            {
+              "name": "ref",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100,
+                "description": "the use case's code, an alias or its key",
+                "title": "Ref"
+              },
+              "description": "the use case's code, an alias or its key"
+            },
+            {
+              "name": "version",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "a version's number; the latest when left out",
+                "title": "Version"
+              },
+              "description": "a version's number; the latest when left out"
+            },
+            {
+              "name": "X-Evo-Sink",
+              "in": "header",
+              "required": false,
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "X-Evo-Sink"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/SrsUseCaseAcceptance"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "403": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Forbidden"
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Not Found"
+            },
+            "409": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Conflict"
+            },
+            "413": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Request Entity Too Large"
+            },
+            "422": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unprocessable Entity"
+            }
+          }
+        }
+      },
+      "/v1/x/srs/{project}/documents/{slug}/use-cases/{ref}/acceptance/{criterion}": {
+        "post": {
+          "tags": [
+            "plugins"
+          ],
+          "summary": "Record Acceptance",
+          "description": "Record a result of a criterion, passed or failed, as a writer of the project or the agent of a run: at least one\npiece of evidence (a URL, a file you uploaded to the hub, an output of a run of the project) and the environment it\nwas checked on; 422 without evidence or for evidence the hub does not hold. It is the criterion's result until a\nnewer one, or until the criterion's words change. Answers the use case's criteria.",
+          "operationId": "record_acceptance_v1_x_srs__project__documents__slug__use_cases__ref__acceptance__criterion__post",
+          "parameters": [
+            {
+              "name": "project",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,99}$",
+                "title": "Project"
+              }
+            },
+            {
+              "name": "slug",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,99}$",
+                "title": "Slug"
+              }
+            },
+            {
+              "name": "ref",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100,
+                "description": "the use case's code, an alias or its key",
+                "title": "Ref"
+              },
+              "description": "the use case's code, an alias or its key"
+            },
+            {
+              "name": "criterion",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^ac[1-9][0-9]{0,3}$",
+                "description": "the criterion's id in the version: ac1 and up",
+                "title": "Criterion"
+              },
+              "description": "the criterion's id in the version: ac1 and up"
+            },
+            {
+              "name": "X-Evo-Sink",
+              "in": "header",
+              "required": false,
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "X-Evo-Sink"
+              }
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SrsAcceptanceIn"
+                }
+              }
+            }
+          },
+          "responses": {
+            "201": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/SrsUseCaseAcceptance"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "403": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Forbidden"
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Not Found"
+            },
+            "409": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Conflict"
+            },
+            "413": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Request Entity Too Large"
+            },
+            "422": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unprocessable Entity"
+            }
+          }
+        }
+      },
+      "/v1/x/srs/{project}/documents/{slug}/use-cases/{ref}/acceptance/{criterion}/clear": {
+        "post": {
+          "tags": [
+            "plugins"
+          ],
+          "summary": "Clear Acceptance",
+          "description": "Make a criterion unchecked again, as a writer of the project; its result becomes history.",
+          "operationId": "clear_acceptance_v1_x_srs__project__documents__slug__use_cases__ref__acceptance__criterion__clear_post",
+          "parameters": [
+            {
+              "name": "project",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,99}$",
+                "title": "Project"
+              }
+            },
+            {
+              "name": "slug",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,99}$",
+                "title": "Slug"
+              }
+            },
+            {
+              "name": "ref",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100,
+                "description": "the use case's code, an alias or its key",
+                "title": "Ref"
+              },
+              "description": "the use case's code, an alias or its key"
+            },
+            {
+              "name": "criterion",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^ac[1-9][0-9]{0,3}$",
+                "description": "the criterion's id in the version: ac1 and up",
+                "title": "Criterion"
+              },
+              "description": "the criterion's id in the version: ac1 and up"
+            },
+            {
+              "name": "X-Evo-Sink",
+              "in": "header",
+              "required": false,
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "X-Evo-Sink"
+              }
+            }
+          ],
+          "requestBody": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/SrsAcceptanceClearIn"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Body"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/SrsUseCaseAcceptance"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "403": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Forbidden"
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Not Found"
+            },
+            "409": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Conflict"
+            },
+            "413": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Request Entity Too Large"
+            },
+            "422": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unprocessable Entity"
+            }
+          }
+        }
+      },
+      "/v1/x/srs/{project}/documents/{slug}/use-cases/{ref}/acceptance/{criterion}/waive": {
+        "post": {
+          "tags": [
+            "plugins"
+          ],
+          "summary": "Waive Acceptance",
+          "description": "Waive a criterion for its words with ``reason``, as a writer of the project, never the agent of a run.",
+          "operationId": "waive_acceptance_v1_x_srs__project__documents__slug__use_cases__ref__acceptance__criterion__waive_post",
+          "parameters": [
+            {
+              "name": "project",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,99}$",
+                "title": "Project"
+              }
+            },
+            {
+              "name": "slug",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,99}$",
+                "title": "Slug"
+              }
+            },
+            {
+              "name": "ref",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100,
+                "description": "the use case's code, an alias or its key",
+                "title": "Ref"
+              },
+              "description": "the use case's code, an alias or its key"
+            },
+            {
+              "name": "criterion",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^ac[1-9][0-9]{0,3}$",
+                "description": "the criterion's id in the version: ac1 and up",
+                "title": "Criterion"
+              },
+              "description": "the criterion's id in the version: ac1 and up"
+            },
+            {
+              "name": "X-Evo-Sink",
+              "in": "header",
+              "required": false,
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "X-Evo-Sink"
+              }
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SrsAcceptanceWaiveIn"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/SrsUseCaseAcceptance"
                   }
                 }
               }
@@ -141531,7 +142622,7 @@
             "stored": {
               "type": "integer",
               "title": "Stored",
-              "description": "events of this batch stored now; the others were resends or after a gap"
+              "description": "events of this batch stored now; the others were resends, after a gap or past the cap"
             }
           },
           "type": "object",
@@ -191318,6 +192409,219 @@
           ],
           "title": "Spread"
         },
+        "SrsAcceptanceClearIn": {
+          "properties": {
+            "note": {
+              "type": "string",
+              "maxLength": 10000,
+              "title": "Note",
+              "default": ""
+            },
+            "version": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1.0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Version",
+              "description": "the version whose criterion it is; the latest when left out"
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "title": "SrsAcceptanceClearIn"
+        },
+        "SrsAcceptanceIn": {
+          "properties": {
+            "outcome": {
+              "type": "string",
+              "enum": [
+                "passed",
+                "failed"
+              ],
+              "title": "Outcome"
+            },
+            "evidence": {
+              "items": {
+                "$ref": "#/components/schemas/SrsEvidenceIn"
+              },
+              "type": "array",
+              "maxItems": 20,
+              "minItems": 1,
+              "title": "Evidence",
+              "description": "at least one"
+            },
+            "environment": {
+              "type": "string",
+              "maxLength": 200,
+              "minLength": 1,
+              "title": "Environment",
+              "description": "where it was checked"
+            },
+            "note": {
+              "type": "string",
+              "maxLength": 10000,
+              "title": "Note",
+              "default": ""
+            },
+            "version": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1.0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Version",
+              "description": "the version whose criterion it is; the latest when left out"
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "outcome",
+            "evidence",
+            "environment"
+          ],
+          "title": "SrsAcceptanceIn"
+        },
+        "SrsAcceptanceResult": {
+          "properties": {
+            "id": {
+              "type": "integer",
+              "title": "Id"
+            },
+            "criterion": {
+              "type": "string",
+              "title": "Criterion",
+              "description": "the criterion's id in the version it was recorded on"
+            },
+            "digest": {
+              "type": "string",
+              "title": "Digest",
+              "description": "the SHA-256 of the criterion's words when it was recorded"
+            },
+            "words": {
+              "type": "string",
+              "title": "Words",
+              "description": "the criterion's words when it was recorded"
+            },
+            "outcome": {
+              "type": "string",
+              "enum": [
+                "passed",
+                "failed",
+                "waived",
+                "cleared"
+              ],
+              "title": "Outcome"
+            },
+            "evidence": {
+              "items": {
+                "$ref": "#/components/schemas/SrsEvidence"
+              },
+              "type": "array",
+              "title": "Evidence"
+            },
+            "environment": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Environment",
+              "description": "where it was checked"
+            },
+            "note": {
+              "type": "string",
+              "title": "Note",
+              "description": "what the recorder added; why, for a waiver"
+            },
+            "version": {
+              "type": "integer",
+              "title": "Version",
+              "description": "the version it was recorded on"
+            },
+            "recorded_by": {
+              "type": "string",
+              "title": "Recorded By",
+              "description": "the member who recorded it, or whose run did"
+            },
+            "run_id": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Run Id",
+              "description": "the run whose agent recorded it"
+            },
+            "created_at": {
+              "type": "string",
+              "format": "date-time",
+              "title": "Created At"
+            }
+          },
+          "type": "object",
+          "required": [
+            "id",
+            "criterion",
+            "digest",
+            "words",
+            "outcome",
+            "evidence",
+            "environment",
+            "note",
+            "version",
+            "recorded_by",
+            "run_id",
+            "created_at"
+          ],
+          "title": "SrsAcceptanceResult",
+          "description": "A result of a criterion, as recorded: on which version, for which words, what it found and on what evidence."
+        },
+        "SrsAcceptanceWaiveIn": {
+          "properties": {
+            "reason": {
+              "type": "string",
+              "maxLength": 10000,
+              "minLength": 1,
+              "title": "Reason",
+              "description": "why the criterion needs no result"
+            },
+            "version": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1.0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Version",
+              "description": "the version whose criterion it is; the latest when left out"
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "reason"
+          ],
+          "title": "SrsAcceptanceWaiveIn"
+        },
         "SrsBaseline": {
           "properties": {
             "project": {
@@ -191857,6 +193161,56 @@
           "title": "SrsCommentIn",
           "description": "A comment to write: ``@ba`` in its body asks @ba to answer in the thread."
         },
+        "SrsCriterion": {
+          "properties": {
+            "id": {
+              "type": "string",
+              "title": "Id",
+              "description": "ac1 and up, in the order of the use case's expectation"
+            },
+            "text": {
+              "type": "string",
+              "title": "Text"
+            },
+            "digest": {
+              "type": "string",
+              "title": "Digest",
+              "description": "the SHA-256 of its words: a result is kept by it"
+            },
+            "state": {
+              "type": "string",
+              "enum": [
+                "unchecked",
+                "passed",
+                "failed",
+                "waived"
+              ],
+              "title": "State",
+              "description": "unchecked until a result of these words is recorded, or once it is cleared"
+            },
+            "result": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/SrsAcceptanceResult"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "the newest result of these words; null when unchecked"
+            }
+          },
+          "type": "object",
+          "required": [
+            "id",
+            "text",
+            "digest",
+            "state",
+            "result"
+          ],
+          "title": "SrsCriterion",
+          "description": "An acceptance criterion of a use case in a version, with its result."
+        },
         "SrsDiff": {
           "properties": {
             "document": {
@@ -192216,6 +193570,95 @@
           ],
           "title": "SrsDocumentSummary",
           "description": "A BA document of a project, with its latest version."
+        },
+        "SrsEvidence": {
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "url",
+                "file",
+                "output"
+              ],
+              "title": "Kind"
+            },
+            "ref": {
+              "type": "string",
+              "title": "Ref",
+              "description": "the URL, the attachment's id or the output's id"
+            },
+            "name": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Name",
+              "description": "the file's name, for a file or an output"
+            },
+            "sha256": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sha256",
+              "description": "the SHA-256 of the file when it was recorded, for a file or an output"
+            },
+            "run_id": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Run Id",
+              "description": "the run whose output it is"
+            }
+          },
+          "type": "object",
+          "required": [
+            "kind",
+            "ref"
+          ],
+          "title": "SrsEvidence",
+          "description": "A piece of evidence of a result: a URL, a file of the hub's blob store or an output of a run."
+        },
+        "SrsEvidenceIn": {
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "url",
+                "file",
+                "output"
+              ],
+              "title": "Kind",
+              "description": "url: a link (http or https); file: a file you uploaded to the hub, by its attachment id; output: an output of a run of the project, by its id"
+            },
+            "ref": {
+              "type": "string",
+              "maxLength": 2000,
+              "minLength": 1,
+              "title": "Ref",
+              "description": "the URL, or the id"
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "kind",
+            "ref"
+          ],
+          "title": "SrsEvidenceIn"
         },
         "SrsExport": {
           "properties": {
@@ -194092,6 +195535,65 @@
           ],
           "title": "SrsUseCase",
           "description": "A use case a version needs reviewed, with its state, its revision and the reviews that count."
+        },
+        "SrsUseCaseAcceptance": {
+          "properties": {
+            "document": {
+              "type": "string",
+              "title": "Document"
+            },
+            "version": {
+              "type": "integer",
+              "title": "Version"
+            },
+            "key": {
+              "type": "string",
+              "title": "Key"
+            },
+            "code": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Code"
+            },
+            "title": {
+              "type": "string",
+              "title": "Title"
+            },
+            "criteria": {
+              "items": {
+                "$ref": "#/components/schemas/SrsCriterion"
+              },
+              "type": "array",
+              "title": "Criteria",
+              "description": "empty when its expectation is empty"
+            },
+            "history": {
+              "items": {
+                "$ref": "#/components/schemas/SrsAcceptanceResult"
+              },
+              "type": "array",
+              "title": "History",
+              "description": "the results that are no criterion's now, newest first: cleared, replaced by a newer one, or of words the version no longer has"
+            }
+          },
+          "type": "object",
+          "required": [
+            "document",
+            "version",
+            "key",
+            "code",
+            "title",
+            "criteria",
+            "history"
+          ],
+          "title": "SrsUseCaseAcceptance",
+          "description": "The acceptance criteria of a use case in a version, each with its result, and the results that are history."
         },
         "SrsUseCaseReview": {
           "properties": {

@@ -107,10 +107,10 @@ The routes answer a member with a grant on a project that enabled the plugin, an
 
 | Who | May |
 | --- | --- |
-| a reader | read the documents, their versions, items, comparisons, exports, comments and findings (`srs findings`), archived documents included; settle a finding in its settle chat |
-| a writer | import Markdown, save a version, submit a draft or one use case of the latest version, review a version (section Approval: one they wrote only with `self_approval` on) or a use case (one they wrote a revision of since its last approval only with `self_approval` on), withdraw a version of their own in review, comment and close a thread |
+| a reader | read the documents, their versions, items, comparisons, exports, comments, findings (`srs findings`) and acceptance criteria with their results (`srs ac list`), archived documents included; settle a finding in its settle chat |
+| a writer | import Markdown, save a version, submit a draft or one use case of the latest version, review a version (section Approval: one they wrote only with `self_approval` on) or a use case (one they wrote a revision of since its last approval only with `self_approval` on), withdraw a version of their own in review, comment and close a thread, record, clear and waive a result of an acceptance criterion (`srs ac`) |
 | an admin | what a writer may, plus drop a coded item, retire items by their codes (`retire`), withdraw any version in review (`withdraw`), waive an open finding (`srs waive`), archive a document (`archive`) and open it again (`unarchive`), and give a new document a label of its own |
-| the agent of a run | what the tools of @ba allow (section @ba): record, resolve, waive and reopen findings with `srs__finding`; never approve, return or withdraw a version, waive a finding through the route, retire items, archive or unarchive a document |
+| the agent of a run | what the tools of @ba allow (section @ba): record, resolve, waive and reopen findings with `srs__finding`; record and clear a result of an acceptance criterion as a writer may, never waive one; never approve, return or withdraw a version, waive a finding through the route, retire items, archive or unarchive a document |
 
 Reads go through the sink `X-Evo-Sink` names, else the project's hub sink. A refusal is the hub's error body, with the
 problems that refused it in `detail`; nothing is written.
@@ -488,6 +488,42 @@ unarchives it. Its codes stay held in the project, so an import or a save in ano
 refused as before, and its slug stays taken. Archiving an archived document, or unarchiving one that is not, is a
 409; a writer, a reader and the agent of a run get 403.
 
+## Acceptance criteria
+
+Each use case has acceptance criteria in a version, read from its `expectation` field (section Markdown, the rows a
+use case may have): one criterion per line, a line being what a `<br>` or a new line splits, or a ` • ` inside one,
+with a leading `-`, `*`, `1.`, `2)` or `ac3:` taken off. They are `ac1` and up, in that order, each with the digest
+(SHA-256) of its words once Markdown marks and runs of white space are left out. A use case with no expectation has
+none. Nothing is stored for a criterion itself: the version's items are the source.
+
+A result is one row of `srs_acceptance_results` (migration 0285), kept by the use case and the digest of the words, so
+a criterion that only moves (`ac2` becomes `ac1`) keeps its result, and one whose words change is unchecked again, its
+old results history. Its outcome is:
+
+- `passed` or `failed`, recorded by a writer or the agent of a run, with at least one piece of evidence and the
+  environment it was checked on; without evidence the hub answers 422 and writes nothing. A piece of evidence is a URL
+  (`http` or `https`), a file the caller uploaded to the hub's blob store (`file`, by its attachment id) or an output
+  of a run of the project (`output`, by its id); the hub keeps a file's or an output's name and SHA-256 with it.
+- `cleared`: the criterion is unchecked again; its results stay as history.
+- `waived`: a writer, never the agent of a run, says with a reason that the criterion needs no result.
+
+The newest result of a criterion's words is its result, and its state is `passed`, `failed` or `waived`; `unchecked`
+when it has none or the newest is `cleared`. Every other result of the use case is history, newest first, with who
+recorded it (the member, and the run whose agent did) and when. A write takes the document's lock and is refused (409)
+on an archived document; a reader gets 403.
+
+```sh
+evo-agents hub srs ac list orders --project evo-agents --item "UC ORD-1"           # criteria, states, evidence
+evo-agents hub srs ac list orders --project evo-agents --version 2 --json          # every use case of version 2
+evo-agents hub srs ac record orders "UC ORD-1" ac1 --project evo-agents --outcome passed \
+  --evidence https://ci.lumenops.example/runs/41 --evidence output=7 --env staging
+evo-agents hub srs ac clear orders "UC ORD-1" ac1 --project evo-agents --note "Checked again after the fix"
+evo-agents hub srs ac waive orders "UC ORD-1" ac2 --project evo-agents --reason "No mail server in staging"
+```
+
+`--evidence` takes a URL, `file=ID` or `output=ID`, once per piece; `--version N` names a criterion of another
+version than the latest.
+
 ## Markdown: import and export
 
 An import reads Markdown whose headings follow the template, as a new document or as the next version of one, after a
@@ -549,6 +585,8 @@ evo-agents hub srs queue --project evo-agents                         # what wai
 evo-agents hub srs withdraw orders 2 --project evo-agents --comment "Not ready" # out of review for good
 evo-agents hub srs findings orders --project evo-agents --status open # the conflicts @ba found
 evo-agents hub srs waive orders 12 --project evo-agents --reason "Kept on purpose" # an admin, an open finding
+evo-agents hub srs ac list orders --project evo-agents                # acceptance criteria and their results
+evo-agents hub srs ac record orders "UC ORD-1" ac1 --project evo-agents --outcome passed --evidence output=7 --env staging
 evo-agents hub srs retire orders "UC ORD-1" --project evo-agents --dry-run # what retiring would drop
 evo-agents hub srs retire orders "UC ORD-1" --project evo-agents      # the next version, a draft, without it
 evo-agents hub srs export orders --project evo-agents --version 2 --output orders-v2.md
@@ -586,6 +624,10 @@ Under `/v1/x/srs/{project}/`:
 | `GET documents/{slug}/findings` (`?status=open`) | the findings of a document, oldest first, each with its sources and how it was settled; a code source names the `document` whose item holds it, when the caller sees that document |
 | `POST documents/{slug}/findings/{id}/settle` | `{"option", "note"}`: a writer settles an open finding from the review of a use case, by picking one of its `options` (0 for A), which becomes its resolution with the note, or, for a finding with no option, by the note alone; never a run's token |
 | `POST documents/{slug}/findings/{id}/waive` | `{"reason"}`: an admin waives an open finding |
+| `GET documents/{slug}/acceptance` (`?item=REF&version=N`) | the acceptance criteria of every use case of a version, or of one: each with its digest, state and result, and the use case's history (section Acceptance criteria) |
+| `GET documents/{slug}/use-cases/{ref}/acceptance` (`?version=N`) | the same for one use case |
+| `POST documents/{slug}/use-cases/{ref}/acceptance/{criterion}` | `{"outcome": "passed" \| "failed", "evidence": [{"kind", "ref"}], "environment", "note", "version"}`: a result (201); 422 without evidence |
+| `POST .../acceptance/{criterion}/clear`, `POST .../acceptance/{criterion}/waive` | `{"note", "version"}`, optional, unchecks it; `{"reason", "version"}` waives it, a writer, never the agent of a run |
 
 The web shows them on the plugin's pages, in the Business cycle of the project's menu: at `/p/{project}/x/srs/documents`
 (SRS) the documents, the review queue (`/p/{project}/x/srs/reviews`, SRS reviews: the use cases of every version in
