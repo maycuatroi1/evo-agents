@@ -441,3 +441,80 @@ def test_srs_comments_list_add_reply_resolve_and_reopen_from_the_command_line(hu
     assert listed == []
     opened = ok(srs(hub, monkeypatch, capsys, "bao", "comments", "reopen", "demo-shop", str(added["id"])))
     assert f"Thread {added['id']} of demo-shop is open." in opened.out
+
+
+def test_srs_ac_is_in_the_contract_and_takes_evidence_as_a_url_file_or_output(monkeypatch, capsys, tmp_path):
+    printed = commands()
+    record = printed["hub srs ac record"]
+    assert [p["metavar"] for p in record["positionals"]] == ["SLUG", "CODE", "CRITERION"]
+    options = {o["flags"][0]: o for o in record["options"]}
+    assert options["--evidence"]["repeatable"] and options["--evidence"]["required"] and options["--env"]["required"]
+    assert (record["json"]["kind"], record["json"]["schema"]) == ("object", "SrsUseCaseAcceptance")
+    assert (printed["hub srs ac list"]["json"]["kind"], printed["hub srs ac waive"]["json"]["schema"]) == (
+        "array",
+        "SrsUseCaseAcceptance",
+    )
+    home = write_credentials(tmp_path / "home", "https://hub.example.org", "alice", "evh_unused")
+    args = ("hub", "srs", "ac", "record", "demo-shop", "UC ORD-1", "ac1", "--project", PROJECT, "--outcome", "passed")
+    refused = run_cli(monkeypatch, capsys, home, *args, "--evidence", "screenshot.png", "--env", "staging")
+    assert refused.code == 2 and "give a URL, file=ID or output=ID" in refused.err
+
+
+@needs_pg
+def test_srs_ac_records_clears_and_waives_a_criterion_from_the_command_line(hub, monkeypatch, capsys, tmp_path):
+    post = "| Post-condition | The order exists and its stock is held |"
+    given = tmp_path / "srs.md"
+    given.write_text(
+        SAMPLE.read_text(encoding="utf-8").replace(
+            post, f"{post}\n| Expectation | - Shows the order<br>- Holds stock |"
+        )
+    )
+    ok(srs(hub, monkeypatch, capsys, "alice", "import", str(given), "--slug", "demo-shop"))
+    case = ("demo-shop", "UC ORD-1")
+    shot = "https://ci.lumenops.example/runs/41"
+    recorded = as_json(
+        srs(
+            hub,
+            monkeypatch,
+            capsys,
+            "bao",
+            "ac",
+            "record",
+            *case,
+            "ac1",
+            "--outcome",
+            "passed",
+            "--evidence",
+            shot,
+            "--env",
+            "staging",
+            "--json",
+        )
+    )
+    assert_json_keys("hub srs ac record", recorded)
+    assert [(c["id"], c["state"]) for c in recorded["criteria"]] == [("ac1", "passed"), ("ac2", "unchecked")]
+    listed = ok(srs(hub, monkeypatch, capsys, "alice", "ac", "list", "demo-shop", "--item", "UC ORD-1"))
+    assert "ac1 [passed] by bao on staging: Shows the order" in listed.out and f"url: {shot}" in listed.out
+    everything = as_json(srs(hub, monkeypatch, capsys, "alice", "ac", "list", "demo-shop", "--json"))
+    assert_json_keys("hub srs ac list", everything)
+    waived = ok(srs(hub, monkeypatch, capsys, "alice", "ac", "waive", *case, "ac2", "--reason", "no stock in staging"))
+    assert "ac2 of UC ORD-1 in demo-shop is waived." in waived.out
+    cleared = ok(srs(hub, monkeypatch, capsys, "alice", "ac", "clear", *case, "ac1"))
+    assert "ac1 of UC ORD-1 in demo-shop is unchecked." in cleared.out
+    missing = srs(
+        hub,
+        monkeypatch,
+        capsys,
+        "alice",
+        "ac",
+        "record",
+        *case,
+        "ac1",
+        "--outcome",
+        "failed",
+        "--evidence",
+        "output=999",
+        "--env",
+        "staging",
+    )
+    assert missing.code == 1 and "output" in missing.err

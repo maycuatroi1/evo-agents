@@ -1,4 +1,4 @@
-"""``evo-agents hub srs list|show|import|export|submit|approve|reviews|withdraw|retire|archive|unarchive|findings|waive``: the
+"""``evo-agents hub srs list|show|import|export|submit|approve|reviews|withdraw|retire|archive|unarchive|findings|waive|ac``: the
 BA documents of a project that enabled the core plugin srs, through its routes under /v1/x/srs/<project>/ (``docs/plugins.md``, Core
 plugins). The plugin's code is ``evo_agents.hub.server.srs``, which this client never imports: it speaks HTTP only.
 
@@ -21,12 +21,13 @@ prints its number and every item dropped; ``--dry-run`` prints the items only an
 admin's, takes a document out of the list, @ba's search and the knowledge graph and closes it to changes;
 ``unarchive SLUG`` opens it again. ``findings SLUG`` prints the conflicts @ba found in a document, with their sources
 and how each was settled (``--status`` keeps one status); an open one of level decide holds approval. ``waive SLUG
-FINDING``, an admin's, waives an open one with ``--reason``. ``--json`` prints what the hub answered. A refusal prints the hub's reason and each
+FINDING``, an admin's, waives an open one with ``--reason``. ``ac list|record|clear|waive SLUG`` reads the acceptance
+criteria of the use cases (ac1 and up from each expectation) and records, clears or waives a result of one. ``--json`` prints what the hub answered. A refusal prints the hub's reason and each
 problem it listed.
 
 The commands are classes of ``evo_agents.clikit`` (docs/structure.md, section Command classes), listed by hand in
 :data:`SRS`: ``documents`` (list, show, import, export, retire, archive, unarchive), ``review`` (submit, approve,
-queue, reviews, withdraw), ``findings`` (findings, waive) and ``comments``;
+queue, reviews, withdraw), ``findings`` (findings, waive), ``comments`` and ``acceptance`` (ac);
 :class:`~evo_agents.hub.cli.srs.resources.Documents` is the gateway to the plugin's routes. Standard library only,
 like the rest of the client.
 """
@@ -34,6 +35,7 @@ like the rest of the client.
 from __future__ import annotations
 
 from evo_agents.clikit import Group
+from evo_agents.hub.cli.srs.acceptance import ACCEPTANCE
 from evo_agents.hub.cli.srs.comments import COMMENTS
 from evo_agents.hub.cli.srs.documents import Archive, Retire, SrsExport, SrsImport, SrsList, SrsShow, Unarchive
 from evo_agents.hub.cli.srs.findings import Findings, Waive
@@ -58,5 +60,6 @@ SRS = Group(
         Findings(),
         Waive(),
         COMMENTS,
+        ACCEPTANCE,
     ],
 )
