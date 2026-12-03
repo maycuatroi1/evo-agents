@@ -356,3 +356,136 @@ def _sql(command: str) -> list[Hit]:
         if not re.search(r"\bwhere\b", found.group(0), re.I):
             return [Hit("K9", _what([found.group(0).strip()]))]
     return []
+
+
+# The environment dump (plan secrets-stay-out-of-transcripts, a3): the commands that print every variable of the shell,
+# which a run holding an env lease must not run, since the lease's value would reach the transcript.
+PROC_ENVIRON = re.compile(r"/proc/[^\s/'\"]+(?:/task/[^\s/'\"]+)?/environ\b")
+WRAPPERS = SKIPPED - {"env"}
+LISTERS = frozenset({"set", "export", "declare", "typeset"})
+ENV_OPTIONS_WITH_VALUE = frozenset({"-u", "--unset", "-C", "--chdir", "-S", "--split-string"})
+REDIRECT = re.compile(r"^(?:\d*|&)[<>]+&?")
+ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
+CHECK_HINT = "check a variable without printing it: `printenv NAME | wc -c` gives its length, `env | cut -d= -f1` the names alone"
+
+
+def _pipeline(command: str) -> list[tuple[list[str], list[str] | None]]:
+    """The simple commands of ``command``, each its raw words with the words of the command its output is piped
+    into (None when it is not piped)."""
+    found: list[tuple[list[str], str]] = []
+    current: list[str] = []
+    skip = False
+    for token in _tokens(command):
+        if token in SEPARATORS or set(token) <= set(";&|()"):
+            skip = False
+            if current:
+                found.append((current, token))
+            current = []
+            continue
+        if skip:
+            skip = False
+        elif REDIRECT.match(token):
+            skip = REDIRECT.match(token).end() == len(token)  # `>` alone: the next word is its target
+        else:
+            current.append(token)
+    if current:
+        found.append((current, ""))
+    return [
+        (words, found[index + 1][0] if sep in ("|", "|&") and index + 1 < len(found) else None)
+        for index, (words, sep) in enumerate(found)
+    ]
+
+
+def _bare(words: list[str]) -> list[str]:
+    """``words`` from the program on, ``env`` read as a wrapper too (``env -i FOO=1 printenv``): the program the
+    wrapper runs, or ``["env"]`` alone when it runs none (it prints the environment)."""
+    while True:
+        index = 0
+        while index < len(words):
+            word = words[index]
+            if ASSIGNMENT.match(word):
+                index += 1
+            elif word in WRAPPERS or (index > 0 and words[index - 1] in WRAPPERS and word.startswith("-")):
+                index += 1
+            else:
+                break
+        words = words[index:]
+        if not words or _base(words[0]) != "env":
+            return words
+        rest = words[1:]
+        index = 0
+        while index < len(rest):
+            word = rest[index]
+            if word in ENV_OPTIONS_WITH_VALUE:
+                index += 2
+            elif word.startswith("-") or ASSIGNMENT.match(word):
+                index += 1
+            else:
+                break
+        if index >= len(rest):
+            return ["env"]
+        words = rest[index:]
+
+
+def _counts(following: list[str] | None) -> bool:
+    """Whether the output goes into ``wc``, which prints a count."""
+    return bool(following) and _base(following[0]) == "wc"
+
+
+def _names_only(following: list[str] | None) -> bool:
+    """Whether the output goes into a command that prints no value: ``wc``, or ``cut -d= -f1``."""
+    if not following:
+        return False
+    if _counts(following):
+        return True
+    text = " ".join(following[1:])
+    return (
+        _base(following[0]) == "cut"
+        and re.search(r"-d\s*=", text) is not None
+        and re.search(r"-f\s*1\b", text) is not None
+    )
+
+
+def environment_dump(command: str, leased: Collection[str] = (), depth: int = 0) -> str | None:
+    """What of ``command`` prints the whole environment, or a variable named in ``leased``, to its output: ``env`` and
+    ``printenv`` without a name, ``set``, ``export`` and ``declare|typeset -p|-x`` without names, a read of
+    ``/proc/<pid>/environ``, also inside a pipeline or the script of ``bash -c``. A dump piped into ``wc`` or ``cut -d=
+    -f1`` and ``printenv NAME`` of a variable outside ``leased`` are let through. None when it has none."""
+    found = PROC_ENVIRON.search(command)
+    if found:
+        return found.group(0)
+    for raw, following in _pipeline(command):
+        words = _bare(raw)
+        if not words:
+            continue
+        name = _base(words[0])
+        if name in SHELLS:
+            script = shell_script(words) if depth < 3 else None
+            inner = environment_dump(script, leased, depth + 1) if script else None
+            if inner:
+                return inner
+            continue
+        args = words[1:]
+        names = [word for word in args if not word.startswith("-")]
+        named = " ".join(word for word in names if word in leased)
+        if name == "env":
+            if not _names_only(following):
+                return "env"
+        elif name == "printenv":
+            if not names and not _names_only(following):
+                return "printenv"
+            if named and not _counts(following):
+                return f"printenv {named}"
+        elif name in LISTERS:
+            flags = "".join(word.lstrip("-") for word in args if word.startswith("-") and not word.startswith("--"))
+            if name == "set":
+                dumps = not args
+            elif name == "export":
+                dumps = not names and (not args or "p" in flags)
+            else:
+                dumps = not names and (not args or "p" in flags or "x" in flags)
+            if dumps and not _names_only(following):
+                return f"{name} {' '.join(args)}".strip()
+            if name != "set" and "p" in flags and named and not _counts(following):
+                return f"{name} -p {named}"
+    return None

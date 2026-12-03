@@ -30,6 +30,7 @@ from evo_agents.hub.runs.core import (
     EVENT_KINDS,
     HELD_STATES,
     MAX_PROMPT_BYTES,
+    ROTATION_STANCE,
     RUN_STATES,
     TERMINAL_STATES,
     TRANSITIONS,
@@ -614,13 +615,16 @@ def step_prompts() -> dict[str, str]:
 
 
 def test_the_prompt_of_a_step_run_is_the_one_0_3_0_gave():
-    """Byte for byte, but for the one line added since: the rule of the run's outputs (``run_prompts.OUTPUTS_RULE``)."""
+    """Byte for byte, but for the two lines added since: the rule of the run's outputs (``run_prompts.OUTPUTS_RULE``)
+    and the stance on a secret that shows in the hub (``ROTATION_STANCE``)."""
     golden = json.loads(STEP_PROMPTS_030.read_text(encoding="utf-8"))
     made = step_prompts()
     assert set(made) == set(golden)
     for name, prompt in golden.items():
         assert made[name].count(OUTPUTS_RULE + "\n") == 1, name
-        assert made[name].replace(OUTPUTS_RULE + "\n", "", 1) == prompt, name
+        assert made[name].count(ROTATION_STANCE + "\n") == 1, name
+        stripped = made[name].replace(OUTPUTS_RULE + "\n", "", 1).replace(ROTATION_STANCE + "\n", "", 1)
+        assert stripped == prompt, name
 
 
 # The prompt of a plan run
@@ -937,3 +941,30 @@ def test_a_task_dispatch_prompt_names_the_branch_and_repos_and_cuts_the_task_to_
         agent=agent, plugin="triage", agent_type="triager", login="owner", branch="task/7", task="đ" * 40_000
     )
     assert size(huge) <= MAX_PROMPT_BYTES and huge.startswith("You are @triager")
+
+
+def test_rotation_stance_is_in_the_rules_of_every_kind_of_run():
+    from evo_agents.hub import author, chat_runs
+    from evo_agents.hub.runs.prompts import build_step_session_prompt
+
+    assert "open no decision about it" in ROTATION_STANCE and "no call to rotate it" in ROTATION_STANCE
+    assert "Say so once only when a secret left the hub" in ROTATION_STANCE
+    plan = {"id": "p", "goal": "g", "steps": [{"id": 1, "title": "t", "what": "w", "verify": "true"}]}
+    repo = {"repo": "northwind", "branch": "feat/x"}
+    prompts = {
+        "step": build_prompt(plan, plan["steps"][0], repo),
+        "plan": build_plan_prompt(plan, [repo], {"northwind": "northwind"}),
+        "session": build_step_session_prompt(plan, plan["steps"][0], [repo], {"northwind": "northwind"}),
+        "author": author.build_author_prompt("northwind", "owner", "write a plan", [repo], 1),
+        "chat": chat_runs.build_chat_prompt(
+            agent={"handle": "lumen", "project": "northwind"},
+            chat={"id": 7, "title": "Ops", "people": ["owner"], "agents": ["lumen"]},
+            trigger={"id": 3, "author": "owner", "body": "hi", "created_at": "2026-12-03T00:00:00+00:00"},
+            login="owner",
+            hop=1,
+            branch="chat/41",
+            blocks=[],
+        ),
+    }
+    for kind, prompt in prompts.items():
+        assert ROTATION_STANCE in prompt, kind
