@@ -513,7 +513,14 @@ the build's in-RAM snapshot (`SnapshotView.search`: `evo_agents/kg/snapshot/text
 - `matched` in the structured result counts the query's words each result `kg_search` found by its words holds whole in
   its name, path or body, and a query of two words or more whose results hold none of them all says so in the header
   (`none holds all N words, label public,U`): the reader can tell a question the graph does not answer from one it does,
-  instead of opening one file after another. Such a query still gets `limit` results: a question in plain words that
+  instead of opening one file after another. When one or more words of the query (as the index folds them: stop words
+  out, `đ` as `d`, camelCase split) are in no shown result, the header names them in place of that count
+  (`no shown result holds: zebra, label public,U`, at most 5 words, about 6 tokens) and `uncovered` in the structured
+  result lists them. A word counts as held by a shown result when its name, path or body holds it whole, as a prefix or
+  as a substring, when the code lines of a listed file hold it, or when the glossary's English term for it is held; a
+  node the reader's label hides is not counted. A query with every word held reads as before. The facet of a session
+  marks the lookups with the line (`uncovered`), and the nightly `retrieval` figure splits its `grep_after` chains:
+  `grep_after_uncovered` and `grep_after_covered`, with `chains_uncovered`, `chains_covered` and the two rates. Such a query still gets `limit` results: a question in plain words that
   chains facts finds each fact in a node holding only some of its words, and the 5-result cap it had until 0.53.3 kept
   recall@10 at recall@5 on a MuSiQue bench (200 answerable questions: 0.468 to 0.541 once lifted, at 94 more tokens a
   search). A document, named by its path, is also quoted: the passage of its body where the query's words gather, about

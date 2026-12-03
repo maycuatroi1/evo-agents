@@ -56,6 +56,7 @@ from evo_agents.infra.times import instant
 from evo_agents.kg import refs
 from evo_agents.kg.budget import Budget
 from evo_agents.kg.rank import explore
+from evo_agents.kg.refs import UNCOVERED_MARK
 
 FACET_VERSION = 3  # 2: sources.skills_again, sources.skill_bodies and skills[].chars; 3: kg read from text, labels
 KINDS = ("session", "run")
@@ -63,6 +64,7 @@ SOURCES = ("transcript", "digest", "run_log", "events")
 WORK = "work"  # the cause of a failure of the work itself, not of its environment
 BUCKETS_MS = (100, 300, 1000, 3000, 10_000, 30_000, 100_000, 300_000)  # the upper bounds; the last bucket is above
 KG_TOP = 5
+HEADER_CHARS = 400  # where a kg_search result's header ends, for the mark of uncovered words
 KG_TOOL = re.compile(r"(?:^|__|/)(kg_[a-z_]+)$")  # mcp__<server>__kg_search, or <server>/kg_search in a run
 KG_LOOKUPS = frozenset({"kg_search", "kg_context", "kg_node", "kg_impact", "kg_path", "kg_more"})
 KG_HANDLE = re.compile(r"kg_more with handle '?([\w-]+)|\"handle\": ?\"([\w-]+)")  # a cut result's note, or its data
@@ -343,6 +345,7 @@ class QueryLabel:
     after_grep: list[str] = field(default_factory=list)
     left: int = KG_WINDOW
     grepped: bool = False
+    uncovered: bool = False  # the header said no shown result holds a word of the query (UNCOVERED_MARK)
 
     def touch(self, path: str, how: str) -> None:
         clicked = [r for r in self.results if r["path"] and _same_file(path, r["path"])]
@@ -363,6 +366,7 @@ class QueryLabel:
             "clicks": self.clicks,
             "grep_after": self.grep_after,
             "after_grep": self.after_grep,
+            "uncovered": self.uncovered,
         }
 
 
@@ -384,6 +388,10 @@ class KgTrail:
         self.answer: dict | None = None  # the lookups and their tokens until a file a result named was read or edited
         self.chains = 0
         self.grep_after = 0
+        self.chains_uncovered = 0  # chains with a kg_search that named uncovered words, and the rest of the chains
+        self.chains_covered = 0
+        self.grep_after_uncovered = 0
+        self.grep_after_covered = 0
         self.labels: list[QueryLabel] = []
         self._chain: list[QueryLabel] | None = None  # the lookups since the last other call; None outside a chain
         self._queries: dict[str, str] = {}  # a kg_search call: its query
@@ -442,7 +450,9 @@ class KgTrail:
             for item in results if trial is not None else ():
                 if item["id"] == trial[2]:
                     item |= {"explored": trial[0], "p": trial[1]}
-            label = QueryLabel(len(self.labels), at, when, query, results)
+            label = QueryLabel(
+                len(self.labels), at, when, query, results, uncovered=UNCOVERED_MARK in str(text or "")[:HEADER_CHARS]
+            )
             self.labels.append(label)
             self._chain.append(label)
 
@@ -459,8 +469,13 @@ class KgTrail:
             label.left -= 1
         if op is not None or self._chain is None:
             return
+        uncovered = any(label.uncovered for label in self._chain)
+        self.chains_uncovered += uncovered
+        self.chains_covered += not uncovered
         if search:
             self.grep_after += 1
+            self.grep_after_uncovered += uncovered
+            self.grep_after_covered += not uncovered
             for label in self._chain:
                 label.grep_after = label.grepped = True
         self._chain = None
@@ -516,6 +531,10 @@ class KgTrail:
             "answer": self.answer,
             "chains": self.chains,
             "grep_after": self.grep_after,
+            "chains_uncovered": self.chains_uncovered,
+            "chains_covered": self.chains_covered,
+            "grep_after_uncovered": self.grep_after_uncovered,
+            "grep_after_covered": self.grep_after_covered,
             "queries": len(answered),
             "clicked": len(clicked),
             "click_ranks": {str(rank): n for rank, n in sorted(click_ranks.items())},

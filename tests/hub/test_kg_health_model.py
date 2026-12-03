@@ -280,7 +280,13 @@ def test_retrieval_adds_up_what_the_facets_say_of_the_graphs_lookups():
         "grep_after": 1,
         "queries": 3,
         "clicked": 2,
+        "chains_uncovered": 0,
+        "chains_covered": 0,
+        "grep_after_uncovered": 0,
+        "grep_after_covered": 0,
         "grep_after_rate": 0.3333,
+        "grep_after_uncovered_rate": 0.0,
+        "grep_after_covered_rate": 0.0,
         "click_rate": 0.6667,
         "click_ranks": {"1": 1, "3": 1},
     }, "a facet before version 3 counts none of the labels' figures"

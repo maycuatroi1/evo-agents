@@ -349,6 +349,43 @@ class Ranker:
             out.update({rows[n].node_id: {"words": count, "of": len(query_words)} for n, count in held.items()})
         return out
 
+    def uncovered(self, ids: list[str], query: str) -> list[str]:
+        """The words of ``query`` (``query_words``) that no node of ``ids`` the reader reads holds in its name, path or
+        body, whole, as a prefix or as a substring (trigram): the words ``matched`` counts and the two looser matches."""
+        words = text_search.query_words(query)
+        if not ids or not words:
+            return words
+        wanted = set(ids)
+        pools = []
+        for name, table, rows in (
+            ("public", self.text.public, self.text.public_rows),
+            ("audience", self.text.audience, self.text.audience_rows),
+        ):
+            own = self.text.own_rows(name)
+            numbers = {n for nid in wanted for n in own.get(nid, ()) if self._readable(rows[n].aud)}
+            if numbers:
+                pools.append((table, numbers))
+        tri_rows = self.text.tri_rows
+        tri = {n for n, r in enumerate(tri_rows) if r.node_id in wanted} if tri_rows else set()
+        out = []
+        for word in words:
+            queries = list(text_search.fts_queries([word]))[:2]  # whole, then as a prefix
+            if any(self._holds(table, q, numbers) for table, numbers in pools for q in queries):
+                continue
+            fts_query = text_search.trigram_query([word]) if tri else None
+            if fts_query is not None and self._holds(self.text.tri, fts_query, tri):
+                continue
+            out.append(word)
+        return out
+
+    @staticmethod
+    def _holds(table, fts_query: str, among: set[int]) -> bool:
+        try:
+            phrases, tree = parse(fts_query)
+        except QueryError:
+            return False
+        return bool(table.matching_rows(phrases, tree, among))
+
     def _readable(self, aud: str | None) -> bool:
         return aud is None or (bool(self.view.reader) and within(self.view.reader, aud))
 
