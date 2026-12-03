@@ -376,9 +376,7 @@ class RepoPass:
                 await hold(conn, row, 2, problem, blocked=True)
                 return
         files = merge_gate.files_of(await self.gl.merge_request_diffs(self.path, mr.iid))
-        if (
-            row.source == "revert"
-        ):  # its diff must undo the one merged, in the place of gate 3 and the Judges  # pyright: ignore[reportOptionalMemberAccess]
+        if row.source == "revert":  # its diff must undo the one merged, in the place of gate 3 and the Judges  # pyright: ignore[reportOptionalMemberAccess]
             await post_merge.revert_gated(self, row_id, mr, files)
             return
         hacked = self.hacked(files, body)
