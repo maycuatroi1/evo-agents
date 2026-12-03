@@ -381,9 +381,14 @@ spread is the host's, not the questions'), and `GET /v1/health/live` every 0.5 s
   past 60 s the two runs matched (183 against 196 ms). terms (97 against 26 ms) and rank (159 against 73 ms) carry
   most of it. By the code, the per-reader masks and walk caches of a new snapshot are made on first use, in the calls,
   and the old snapshot is freed meanwhile; that cause was read from the code, not measured in the process.
-- No call waited for a newer build in `SnapshotCoordinator.current`: the `snapshot` phase stayed at 0.0 ms p95 in
-  every run, the delta run included. The 19.7 s wait that round 3 saw needs a call that already reads the new head
-  (`held_reads` caches the graphs 10 s); the plan's poll script can show it, the phase script did not.
+- A call waits in `SnapshotCoordinator.current` when it reads the new head before the snapshot holds it. The phase
+  runs never did (`snapshot` 0.0 ms p95, the delta run included). A second delta probe (build 50097, one fixed
+  question back to back and `/v1/health/live` every 0.25 s, 836 calls from 20:42:30 to 20:47:30) caught one: a call
+  sent 23 ms after the build finished waited 4,985 ms in `snapshot`, the whole FRESH_WAIT, and was then answered from
+  the old build (6,442 ms over HTTP). The apply took 13.7 s (read 4.5 s, apply 9.1 s); the five calls inside it had a
+  median total of 1,153 ms (p95 3,503) against 216 ms (p95 406) before, health p95 was 1,192 ms (max 1,436) against
+  75 ms, and the totals came back to 463, 416 and 213 ms at the median in the 0 to 30 s, 30 to 60 s and later windows
+  after the swap. Calls that do not read the new head never wait, so the wait is rare but costs the full 5 s.
 - After the api starts the graph is not served for the length of a whole read from Postgres: 997.5 s on 2026-12-03
   (an api start at 18:55; the REST API does not say why, and the last merge into main was at 16:18), 636.4 s after
   the deploy of 2026-11-30. The api then sat above its memory pressure line and dropped the graph it had just read (19:21),
@@ -486,5 +491,5 @@ once it is started, not healthy, so that a slow first read never holds a deploy.
   this measure had no access to the hub machine's logs, only to its REST API.
 - The api's RSS without the graph, and the RSS of a snapshot alone: `kg_status` gives the process's RSS only. Step 2
   measures both locally before lowering the api's `mem_limit`.
-- A call that waits in `SnapshotCoordinator.current`: none of the 240 calls around the delta did (`snapshot` 0.1 ms
-  p95). The phase script does not send a call during the 10 s the graphs cache needs to see the new head.
+- How often a call waits in `SnapshotCoordinator.current` under real traffic: the probes saw one wait (4,985 ms) in
+  1,076 calls around two deltas; the rate depends on how many calls arrive between a build's end and its hold.
