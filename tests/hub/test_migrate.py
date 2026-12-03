@@ -206,6 +206,7 @@ TABLES |= {"cron_offers"}  # migration 0274
 TABLES |= {"machine_samples"}  # migration 0278
 TABLES |= {"machine_stops"}  # migration 0279
 TABLES |= {"remote_outages"}  # migration 0281
+TABLES |= {"secret_scrubs"}  # migration 0285
 ALL = revisions()  # every revision the package ships, in order
 HEAD = ALL[-1]
 # The catalogs the tests read, as much of each as they use.
@@ -296,8 +297,8 @@ def plugin_tables(db, *names: str) -> SimpleNamespace:
     return SimpleNamespace(**metadata.tables)
 
 
-def test_a_fresh_database_gets_the_two_hundred_and_seventy_two_tables(hub_db):
-    assert len(TABLES) == 272  # the name of this test counts them: a new table renames it
+def test_a_fresh_database_gets_the_two_hundred_and_seventy_three_tables(hub_db):
+    assert len(TABLES) == 273  # the name of this test counts them: a new table renames it
     result = migrate(hub_db.dsn)
     assert result.before == ()
     assert result.applied == ALL and result.after == (head_revision(),) == (HEAD,)
@@ -306,7 +307,8 @@ def test_a_fresh_database_gets_the_two_hundred_and_seventy_two_tables(hub_db):
     # skills and skill_versions keep metadata and the blob key, never the bundle's bytes: the only bytes the hub keeps
     # are the sealed values of credentials (0011) and their nonces, the sealed tokens of OAuth accounts (0066), the
     # sealed data keys of browser profiles (0117), whose profiles are in the bucket, sealed, and the screenshot (at
-    # most 2 MiB) a browser script took of a marketing post (0126)
+    # most 2 MiB) a browser script took of a marketing post (0126), and the value of a scrub, sealed until its scan
+    # ends (0285)
     columns = INFO_COLUMNS.c
     public = select(columns.table_name, columns.column_name).where(columns.table_schema == "public")
     assert sorted(query(hub_db, public.where(columns.data_type == "bytea"))) == [
@@ -322,6 +324,8 @@ def test_a_fresh_database_gets_the_two_hundred_and_seventy_two_tables(hub_db):
         ("kg_embeddings", "vector"),  # a float16 vector, as the store file's node_vec holds it
         ("kg_vector_cache", "vector"),  # the same, kept by digest of its text for the next build (0254)
         ("marketing_posts", "screenshot"),
+        ("secret_scrubs", "nonce"),
+        ("secret_scrubs", "sealed"),
         ("secrets", "nonce"),
         ("secrets", "sealed"),
     ]
@@ -7012,3 +7016,42 @@ def test_0284_counts_the_retries_of_a_release_cycle_and_going_back_drops_them(hu
     move_to(hub_db, "0283", down=True)
     assert "retries" not in columns(hub_db, "release_cycles")
     assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0284") :]
+
+
+def test_0285_keeps_the_scrubs_of_a_leaked_value_and_going_back_drops_the_table(hub_db):
+    """0285 adds the table secret_scrubs, its states checked and 8 hex digits of the value's SHA-256 at most; going
+    back drops its index and the table, and going up again makes them anew."""
+    move_to(hub_db, "0284")
+    assert columns(hub_db, "secret_scrubs") == set()
+    move_to(hub_db, "0285")
+    assert columns(hub_db, "secret_scrubs") == {
+        "id",
+        "project_id",
+        "requested_by",
+        "value_sha256",
+        "counts",
+        "kg_build_id",
+        "state",
+        "sealed",
+        "nonce",
+        "key_id",
+        "sessions",
+        "error",
+        "created_at",
+        "scanned_at",
+    }
+    assert _index_named(hub_db, "secret_scrubs_project_idx")
+    s = hub_tables.secret_scrubs
+    with live.connect(hub_db) as conn:
+        ids = seed(conn)
+        row = {"project_id": ids["project"], "requested_by": ids["user"], "value_sha256": "0a1b2c3d"}
+        conn.execute(insert(s).values(row))
+    for refused in ({"value_sha256": "0a1b2c3d4e5f"}, {"state": "scrubbed"}):
+        with live.connect(hub_db) as conn, pytest.raises(errors.CheckViolation):
+            conn.execute(insert(s).values(row | refused))
+    assert query(hub_db, select(s.c.state, s.c.counts, s.c.sealed)) == [("scanning", {}, None)]
+    move_to(hub_db, "0284", down=True)
+    assert columns(hub_db, "secret_scrubs") == set()
+    assert not _index_named(hub_db, "secret_scrubs_project_idx")
+    assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0285") :]
+    assert columns(hub_db, "secret_scrubs") and _index_named(hub_db, "secret_scrubs_project_idx")

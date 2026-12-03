@@ -257,6 +257,7 @@ ignore_imports = [
     "evo_agents.hub.worker.** -> evo_agents.hub.server.runs.service.reaper",
     "evo_agents.hub.worker.** -> evo_agents.hub.server.credentials.models.sealing",
     "evo_agents.hub.worker -> evo_agents.hub.server.credentials.models.sealing",
+    "evo_agents.hub.worker.** -> evo_agents.hub.server.credentials.service.scrubs",
     "evo_agents.hub.worker.** -> evo_agents.hub.server.seller.service.signals",
     "evo_agents.hub.worker.** -> evo_agents.hub.server.webhooks.service.delivery",
     "evo_agents.hub.worker.** -> evo_agents.hub.server.workers.service.machine_notices",

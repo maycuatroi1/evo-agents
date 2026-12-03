@@ -24658,6 +24658,60 @@
         "schema": "Secret"
       }
     },
+    "hub secret scrub": {
+      "positionals": [],
+      "options": [
+        {
+          "flags": [
+            "--project"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--wait"
+          ],
+          "value": "integer",
+          "required": false,
+          "repeatable": false,
+          "default": 120
+        },
+        {
+          "flags": [
+            "--scrub"
+          ],
+          "value": "integer",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--json"
+          ],
+          "value": null,
+          "required": false,
+          "repeatable": false
+        }
+      ],
+      "json": {
+        "kind": "object",
+        "keys": [
+          "id",
+          "project",
+          "value_sha256",
+          "counts",
+          "kg_build",
+          "state",
+          "sessions",
+          "error",
+          "created_at",
+          "scanned_at"
+        ],
+        "schema": "SecretScrub"
+      }
+    },
     "hub secret set": {
       "positionals": [
         {
@@ -85799,6 +85853,186 @@
           }
         }
       },
+      "/v1/projects/{project}/secret-scrubs": {
+        "post": {
+          "tags": [
+            "secrets"
+          ],
+          "summary": "Scrub Value",
+          "description": "Replace a leaked value with *** in what the hub keeps of the project, and scan its transcripts for it.",
+          "operationId": "scrub_value_v1_projects__project__secret_scrubs_post",
+          "parameters": [
+            {
+              "name": "project",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,99}$",
+                "title": "Project"
+              }
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SecretScrubRequest"
+                }
+              }
+            }
+          },
+          "responses": {
+            "201": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/SecretScrub"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "403": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Forbidden"
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Not Found"
+            },
+            "422": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unprocessable Entity"
+            },
+            "503": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Service Unavailable"
+            }
+          }
+        }
+      },
+      "/v1/projects/{project}/secret-scrubs/{scrub_id}": {
+        "get": {
+          "tags": [
+            "secrets"
+          ],
+          "summary": "Show Scrub",
+          "description": "A scrub of the project: the rows it masked and, once its scan is done, the sessions that hold the value.",
+          "operationId": "show_scrub_v1_projects__project__secret_scrubs__scrub_id__get",
+          "parameters": [
+            {
+              "name": "project",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,99}$",
+                "title": "Project"
+              }
+            },
+            {
+              "name": "scrub_id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "the scrub's id",
+                "title": "Scrub Id"
+              },
+              "description": "the scrub's id"
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/SecretScrub"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "403": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Forbidden"
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Not Found"
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
       "/v1/secrets/{name}/shares": {
         "get": {
           "tags": [
@@ -141531,7 +141765,7 @@
             "stored": {
               "type": "integer",
               "title": "Stored",
-              "description": "events of this batch stored now; the others were resends or after a gap"
+              "description": "events of this batch stored now; the others were resends, after a gap or past the cap"
             }
           },
           "type": "object",
@@ -187299,6 +187533,131 @@
           "type": "object",
           "title": "SecretRebind",
           "description": "The binding a PATCH puts in place of the secret's: workers or pools, exactly one of them."
+        },
+        "SecretScrub": {
+          "properties": {
+            "id": {
+              "type": "integer",
+              "title": "Id"
+            },
+            "project": {
+              "type": "string",
+              "title": "Project"
+            },
+            "value_sha256": {
+              "type": "string",
+              "title": "Value Sha256",
+              "description": "the first 8 hex digits of the SHA-256 of the value"
+            },
+            "counts": {
+              "additionalProperties": {
+                "type": "integer"
+              },
+              "type": "object",
+              "title": "Counts",
+              "description": "the rows it masked by kind, of run_events, runs, chat_messages, inbox, notifications, decisions, answers"
+            },
+            "kg_build": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kg Build",
+              "description": "the build of the project's graph it queued; null when none was"
+            },
+            "state": {
+              "type": "string",
+              "enum": [
+                "scanning",
+                "done",
+                "failed"
+              ],
+              "title": "State",
+              "description": "where its scan of the project's transcripts is: scanning, done or failed"
+            },
+            "sessions": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sessions",
+              "description": "the sessions whose transcripts hold the value, which `hub sessions delete` deletes; null until the scan is done"
+            },
+            "error": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Error",
+              "description": "why the scan failed; null unless it did"
+            },
+            "created_at": {
+              "type": "string",
+              "format": "date-time",
+              "title": "Created At"
+            },
+            "scanned_at": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Scanned At"
+            }
+          },
+          "type": "object",
+          "required": [
+            "id",
+            "project",
+            "value_sha256",
+            "counts",
+            "kg_build",
+            "state",
+            "sessions",
+            "error",
+            "created_at",
+            "scanned_at"
+          ],
+          "title": "SecretScrub",
+          "description": "A scrub as its project's admins see it: what it masked, never the value."
+        },
+        "SecretScrubRequest": {
+          "properties": {
+            "value": {
+              "type": "string",
+              "maxLength": 16384,
+              "minLength": 8,
+              "format": "password",
+              "title": "Value",
+              "description": "the leaked value, 8 to 16384 bytes of UTF-8; never stored in the clear, never shown again",
+              "writeOnly": true
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "value"
+          ],
+          "title": "SecretScrubRequest"
         },
         "SecretWrite": {
           "properties": {

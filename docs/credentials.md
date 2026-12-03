@@ -1470,6 +1470,38 @@ medium findings as `warning:` lines; they never stop the install.
 | a GitHub App token | it ends within the hour; to end all at once, suspend or uninstall the App, or rotate its private key |
 | `EVO_HUB_SECRETS_KEY` | rotate the key, then have every owner set their secrets again |
 
+### Scrubbing a leaked value
+
+Revoking a credential stops it working; the value can still sit in what the hub keeps of a project. An admin of the
+project scrubs it:
+
+```bash
+evo-agents hub secret scrub --project lumen-ops < leaked.txt
+```
+
+The value comes from stdin, or from a prompt that does not echo it when stdin is a terminal, never from the command
+line. It has at least 8 characters, so a short one does not mask ordinary words. The hub
+(`POST /v1/projects/{project}/secret-scrubs`) then, in one transaction:
+
+- replaces the value with `***` in the project's run events, runs (title, request, evidence, error, follow-up), chat
+  messages, inbox, notices, decisions and answers. That covers the value as written, its URL-encoded and URL-decoded
+  forms, and each line of 16 characters or more of a value of several lines, in text and in JSON;
+- queues a build of the project's knowledge graph, when the project has one on the hub, so the next snapshot holds the
+  masked texts;
+- writes the audit row `secret.scrub`: the caller, the project, the rows masked by kind and the first 8 hex digits of
+  the value's SHA-256, never the value;
+- queues the job `hub.secret_scrub_scan`, which reads every transcript of the project on the blob store and lists the
+  sessions whose transcripts hold the value.
+
+The value is masked in the hub's logs while the scrub runs. The job gets it sealed with `EVO_HUB_SECRETS_KEY` in the
+scrub's row (`secret_scrubs`), and the sealed value leaves the row when the scan ends. A transcript is not rewritten:
+its parts are chained by their hashes, so the command prints one `evo-agents hub sessions delete SESSION --project P`
+for each session that holds the value. It waits up to `--wait` seconds (120 by default) for the scan; read a scrub
+again with `--scrub ID`.
+
+A scrub cannot be undone: the rows it masked keep `***`. A member below admin gets 403, and a hub without
+`EVO_HUB_SECRETS_KEY` answers 503 and masks nothing.
+
 ## Browser identities
 
 A browser identity is a Chromium profile kept logged in for one worker (see [docs/browser.md](browser.md)). Each version
