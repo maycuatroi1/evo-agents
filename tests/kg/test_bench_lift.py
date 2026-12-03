@@ -104,6 +104,7 @@ def _stub(costs: dict[str, float], calls: list):
             "turns": 2,
             "seconds": 1.0,
             "stop": "success",
+            "mcp": {"kg": "connected"} if mcp else {},
             "tokens": 85,
             "ms": 1000.0,
             "error": None,
@@ -118,6 +119,12 @@ def test_lift_stops_at_the_budget_goes_on_from_its_results_and_compare_pairs_its
     tasks = [lift.LiftTask(f"p#{i}", "t", "t", base, (step,), ("app/core.py",)) for i in range(6)]
     calls: list = []
     work = tmp_path / "work"
+    work.mkdir()
+    failed = {**lift._failed(tasks[0], lift.BARE), "error": "git fetch failed"}  # a try that failed before the arm ran
+    # a kg arm whose server failed was a bare arm: it runs again
+    unserved = {**lift._failed(tasks[1], lift.KG), "metrics": {}, "mcp": {"kg": "failed"}, "error": None}
+    assert not lift.usable(unserved) and lift.usable({**unserved, "mcp": {"kg": "connected"}})
+    (work / "results.jsonl").write_text(json.dumps(failed) + "\n" + json.dumps(unserved) + "\n")
     built: list = []
 
     def builder(lay, task):

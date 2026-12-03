@@ -293,7 +293,8 @@ def mcp_config(harness: Path, home: Path) -> dict:
         "mcpServers": {
             SERVER: {
                 "command": sys.executable,
-                "args": ["-m", __name__, str(harness)],
+                # -I: the session's directory is a checkout of evo-agents at an older commit, never on sys.path
+                "args": ["-I", "-m", __name__, str(harness)],
                 "env": {"EVO_KG_HOME": str(home)},
             }
         }
@@ -396,6 +397,8 @@ def run_arm(
     refused = claude_code._refusal(f"{error or ''} {session.error or ''}") if (error or session.error) else None
     if refused is not None:
         raise refused
+    if mcp and session.mcp.get(SERVER) != "connected" and not error:
+        error = f"the kg server did not connect: {session.mcp.get(SERVER) or 'not started'}"
     predicted = answered(session.text, str(root))
     tokens = sum(session.usage.values())
     return {
@@ -488,7 +491,7 @@ def build_apart(lay: graphs.Layout, task: Task, git_url: str) -> tuple[graphs.Bu
     spec = json.dumps({"cache": str(lay.cache), "task": asdict(task), "git_url": git_url})
     try:
         done = subprocess.run(
-            [sys.executable, "-m", __name__, "build", spec],
+            [sys.executable, "-I", "-m", __name__, "build", spec],
             capture_output=True,
             text=True,
             timeout=BUILD_TIMEOUT,
@@ -578,6 +581,13 @@ class Outcome:
     spent: float
 
 
+def usable(row: dict) -> bool:
+    """A result to keep: the arm ran without error, and a kg arm had its server (a kg arm without it is a bare arm)."""
+    if row.get("error"):
+        return False
+    return row.get("method") != KG or (row.get("mcp") or {}).get(SERVER) == "connected"
+
+
 def read_results(path: Path) -> list[dict]:
     if not path.is_file():
         return []
@@ -601,8 +611,9 @@ def run_lift(
     work.mkdir(parents=True, exist_ok=True)
     results = work / "results.jsonl"
     kept = read_results(results)
-    done = {(r["id"], r["method"]) for r in kept if not r.get("error")}
-    records = [r for r in kept if (r["id"], r["method"]) in done]
+    done = {(r["id"], r["method"]) for r in kept if usable(r)}
+    # the last record of each task and arm that ran without error: a failed try left before it is not a result
+    records = list({(r["id"], r["method"]): r for r in kept if usable(r)}.values())
     budget = Budget(options.cost_max, sum(r.get("cost_usd") or 0.0 for r in kept), options.call_max)
     lay = graphs.layout(work / "cache")
     write_lock, graph_lock = threading.Lock(), threading.Lock()
@@ -618,7 +629,7 @@ def run_lift(
         with write_lock:
             with results.open("a", encoding="utf-8") as f:
                 f.write(json.dumps(row, ensure_ascii=False) + "\n")
-            if not row.get("error"):
+            if usable(row):
                 records.append(row)
 
     def one(task: LiftTask) -> None:
