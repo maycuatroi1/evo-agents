@@ -31,7 +31,7 @@ import { profileOf } from "@/lib/sso";
 
 const h = vi.hoisted(() => ({
   pool: null as unknown as import("pg").Pool | null,
-  session: null as null | { token: string; login: string; name?: string; admin: boolean; expiresAt: string },
+  session: null as null | { org: string; token: string; login: string; name?: string; admin: boolean; expiresAt: string },
   /** When set, the store's permission answers come from here instead of the database. */
   fake: null as null | { admin: boolean; allowed: boolean },
   audits: [] as { action: string; result: string; target: string }[],
@@ -229,7 +229,7 @@ describe("every server route checks the permission", () => {
 
   describe("with the store's answers faked", () => {
     beforeEach(() => {
-      h.session = { token: "t", login: "duc.bui", admin: false, expiresAt: "" };
+      h.session = { org: "northwind", token: "t", login: "duc.bui", admin: false, expiresAt: "" };
       h.fake = { admin: false, allowed: false };
       h.audits = [];
     });
@@ -241,6 +241,11 @@ describe("every server route checks the permission", () => {
     it.each([
       ["users GET", () => import("@/app/api/access/users/route").then((m) => m.GET(req("GET")))],
       ["users POST", () => import("@/app/api/access/users/route").then((m) => m.POST(req("POST", {})))],
+      ["invites GET", () => import("@/app/api/access/invites/route").then((m) => m.GET(req("GET")))],
+      ["invites/[id] DELETE", () => import("@/app/api/access/invites/[id]/route").then((m) => m.DELETE(req("DELETE"), ctx({ id: randomUUID() })))],
+      ["sso GET", () => import("@/app/api/access/sso/route").then((m) => m.GET(req("GET")))],
+      ["sso PUT", () => import("@/app/api/access/sso/route").then((m) => m.PUT(req("PUT", {})))],
+      ["sso test", () => import("@/app/api/access/sso/test/route").then((m) => m.POST(req("POST", {})))],
       ["users/[login] PATCH", () => import("@/app/api/access/users/[login]/route").then((m) => m.PATCH(req("PATCH", { role: "admin" }), ctx({ login: "duc.bui" })))],
       ["deactivate", () => import("@/app/api/access/users/[login]/deactivate/route").then((m) => m.POST(req("POST", {}), ctx({ login: "x" })))],
       ["reactivate", () => import("@/app/api/access/users/[login]/reactivate/route").then((m) => m.POST(req("POST", {}), ctx({ login: "x" })))],
@@ -331,14 +336,15 @@ describe.skipIf(!admin)("access store on PostgreSQL", () => {
       ids[login] = m!.id;
       await db().insert(schema.spaceMembers).values({ spaceId: ids.retail, memberId: m!.id, role: "member" });
     }
-  });
+    // A fresh database takes every migration: give it the time the other PostgreSQL suites have when they run alongside.
+  }, 120_000);
 
   afterAll(async () => {
     await h.pool?.end();
     h.pool = null;
     await adminPool.query(`DROP DATABASE IF EXISTS ${scratch} WITH (FORCE)`);
     await adminPool.end();
-  });
+  }, 60_000);
 
   it("maps IdP groups to roles and spaces at sign-in, keeps a role set by hand, and takes back what a group gave", async () => {
     const { addMapping, signIn } = await store();
@@ -401,11 +407,18 @@ describe.skipIf(!admin)("access store on PostgreSQL", () => {
   });
 
   it("turns an invitation into a member at the first sign-in", async () => {
-    const { invite, signIn } = await store();
-    await invite(db(), by, { login: "duc.bui", email: "duc.bui@agency.example", name: "Đức Bui", role: "reader" });
-    await expect(invite(db(), by, { login: "duc.bui", email: "x@y", name: "x", role: "reader" })).rejects.toMatchObject({ status: 409 });
-    await signIn(db(), { login: "duc.bui", groups: [] });
-    const [duc] = await db().select().from(schema.members).where(eq(schema.members.hubLogin, "duc.bui"));
+    const { signIn } = await store();
+    const { createInvite } = await import("@/lib/auth/invites");
+    const org = { id: "org-northwind", dataKey: null, hubApp: "cw", name: "Northwind" };
+    const mails: string[] = [];
+    const deps = { sessionKey: "k", baseUrl: "https://northwind.creative.test", sendMail: async (m: { to: string }) => void mails.push(m.to) };
+    await createInvite(db(), org, deps, by, { email: "Duc.Bui@agency.example", name: "Đức Bui", role: "reader" });
+    expect(mails).toEqual(["duc.bui@agency.example"]);
+    await expect(createInvite(db(), org, deps, by, { email: "duc.bui@agency.example", role: "reader" })).rejects.toMatchObject({ status: 409 });
+    const [held] = await db().select().from(schema.members).where(eq(schema.members.email, "duc.bui@agency.example"));
+    expect(held).toMatchObject({ status: "invited", source: "invite", workspaceRole: "reader", hubLogin: "duc-bui_cw" });
+    await signIn(db(), { login: held!.hubLogin, groups: [] });
+    const [duc] = await db().select().from(schema.members).where(eq(schema.members.id, held!.id));
     expect(duc).toMatchObject({ status: "active", source: "invite", workspaceRole: "reader", displayName: "Đức Bui" });
   });
 
@@ -465,10 +478,10 @@ describe.skipIf(!admin)("access store on PostgreSQL", () => {
   });
 
   it("serves the admin routes to a workspace admin and refuses an author", async () => {
-    h.session = { token: "t", login: "linh.tran", admin: false, expiresAt: "" };
+    h.session = { org: "northwind", token: "t", login: "linh.tran", admin: false, expiresAt: "" };
     const users = await import("@/app/api/access/users/route");
     expect((await users.GET(req("GET"))).status).toBe(403);
-    h.session = { token: "t", login: "mai.hoang", admin: false, expiresAt: "" };
+    h.session = { org: "northwind", token: "t", login: "mai.hoang", admin: false, expiresAt: "" };
     const res = await users.GET(req("GET"));
     expect(res.status).toBe(200);
     const body = (await res.json()) as { users: { login: string }[] };
@@ -486,7 +499,7 @@ describe.skipIf(!admin)("access store on PostgreSQL", () => {
     await expect(h.pool!.query("UPDATE audit_log SET result = 'ok'")).rejects.toThrow(/cannot be edited or deleted/);
     await expect(h.pool!.query("DELETE FROM audit_log")).rejects.toThrow(/cannot be edited or deleted/);
 
-    h.session = { token: "t", login: "mai.hoang", admin: false, expiresAt: "" };
+    h.session = { org: "northwind", token: "t", login: "mai.hoang", admin: false, expiresAt: "" };
     const route = await import("@/app/api/access/audit/route");
     const shown = (await (await route.GET(new Request("https://app.test/x?category=access&q=khoa"))).json()) as { rows: AuditRow[] };
     const csv = await (await route.GET(new Request("https://app.test/x?category=access&q=khoa&format=csv"))).text();

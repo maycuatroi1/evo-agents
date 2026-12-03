@@ -1,10 +1,10 @@
 import { db } from "@/db/client";
 import { notifier } from "@/lib/agui/notify";
 import { resumeAfter, SSE_HEADERS, threadStream } from "@/lib/agui/sse";
-import { config } from "@/lib/config";
 import { crewRuntimeFor, syncIfDue } from "@/lib/crew/campaign";
 import { guardCampaign } from "@/lib/guard";
 import { hubAs } from "@/lib/hub-as";
+import { currentOrg } from "@/lib/tenant/request";
 
 export const dynamic = "force-dynamic";
 
@@ -15,10 +15,11 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
   const guard = await guardCampaign(req, (await ctx.params).id, "viewer");
   if (!guard.ok) return guard.response;
   const { threadId, runtime } = await crewRuntimeFor(db(), guard.campaign, hubAs(guard.session.token));
+  const org = await currentOrg();
   const watcher = guard.role !== "viewer" && guard.campaign.hubProject;
   const body = threadStream({
     db: db(),
-    notifier: notifier(config().databaseUrl),
+    notifier: notifier(org),
     threadId,
     after: resumeAfter(req),
     signal: req.signal,

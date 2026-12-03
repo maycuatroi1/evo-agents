@@ -6,12 +6,15 @@ import { CrewError } from "@/lib/crew/runtime";
 import { guardCampaign } from "@/lib/guard";
 import { forgetDriver, rememberDriver } from "@/lib/crew/driver";
 import { hubAs } from "@/lib/hub-as";
+import { aiClosed } from "@/lib/tenant/approval";
 
 // The whole crew at once: `stop` cancels every hub run it has going and ends the run; `resume` starts the stopped
 // tasks again in a new run; `sync` reads the hub's runs now.
 const Body = z.object({ action: z.enum(["stop", "resume", "sync"]) });
 
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
+  const closed = await aiClosed();
+  if (closed) return closed;
   const guard = await guardCampaign(req, (await ctx.params).id, "member");
   if (!guard.ok) return guard.response;
   const parsed = Body.safeParse(await req.json().catch(() => null));

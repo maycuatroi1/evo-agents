@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { db } from "@/db/client";
-import { vaultFrom } from "@/lib/connectors/vault";
+import { currentVault } from "@/lib/connectors/vault";
 import { memberId } from "@/lib/create/store";
 import { bucket } from "@/lib/dam/bucket";
 import { guardImportRun } from "@/lib/drive/guard";
@@ -20,7 +20,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ slug: string; 
   const d = db();
   const me = await memberId(d, guard.session.login);
   if (!me) return NextResponse.json({ error: "not a member of this workspace" }, { status: 403 });
-  const run = await runImport(d, { bucket, vault: vaultFrom() }, guard.space.id, id, me);
+  const run = await runImport(d, { bucket, vault: (await currentVault()) }, guard.space.id, id, me);
   if ("error" in run && !("added" in run)) return NextResponse.json({ error: run.error }, { status: run.status });
   let graph: { status: string; documents: number; skipped?: string } | null = null;
   const space = await graphSpace(d, slug);

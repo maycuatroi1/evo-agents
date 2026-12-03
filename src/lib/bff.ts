@@ -47,3 +47,45 @@ export function checkProxy(req: Request, segments: string[], search: string): Ve
   }
   return { ok: true, path: path + search };
 }
+
+// The organization's bounds on top of the hub's own checks: the hub knows no organizations, so the BFF keeps a person
+// to their organization's hub projects, and adds to a hub chat only members of their organization.
+
+export interface Tenancy {
+  /** The organization's hub projects: its own and its spaces'. */
+  projects: ReadonlySet<string>;
+  /** Which of these logins are members of the organization (deactivated ones are not). */
+  members(logins: string[]): Promise<ReadonlySet<string>>;
+}
+
+/** The hub project a hub path names, if any: /v1/projects/<p>/... and /v1/kg/<p>/... */
+export function projectOf(path: string): string | null {
+  return /^\/v1\/(?:projects|kg)\/([^/?#]+)/.exec(path)?.[1] ?? null;
+}
+
+const refuse = (status: number, error: string): Verdict => ({ ok: false, status, error });
+
+/** Refuses a hub call outside the organization: a path or a body naming a project not its own, or a person added to a
+ * chat (PUT /v1/chats/{id}/people/{login}, or POST /v1/chats with `people`) who is not its member. Null when the call
+ * stays inside. */
+export async function checkTenant(method: string, path: string, body: unknown, t: Tenancy): Promise<Verdict | null> {
+  const bare = path.split("?")[0] ?? path;
+  const project = projectOf(bare);
+  if (project !== null && !t.projects.has(decodeURIComponent(project))) return refuse(403, "this project is not your organization's");
+  const b = body && typeof body === "object" && !Array.isArray(body) ? (body as Record<string, unknown>) : null;
+  if (b && typeof b.project === "string" && !t.projects.has(b.project)) return refuse(403, "this project is not your organization's");
+  const added: string[] = [];
+  const person = /^\/v1\/chats\/[^/]+\/people\/([^/]+)$/.exec(bare)?.[1];
+  if (person && method === "PUT") added.push(decodeURIComponent(person));
+  if (method === "POST" && bare === "/v1/chats" && b && Array.isArray(b.people)) {
+    for (const p of b.people) {
+      if (typeof p !== "string") return refuse(400, "people must be logins");
+      added.push(p);
+    }
+  }
+  if (added.length) {
+    const known = await t.members(added);
+    if (added.some((l) => !known.has(l))) return refuse(403, "only members of your organization can be added to a chat");
+  }
+  return null;
+}

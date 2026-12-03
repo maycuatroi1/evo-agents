@@ -1,0 +1,1 @@
+ALTER TABLE "members" ADD COLUMN "awaits_idp_subject" boolean DEFAULT false NOT NULL;

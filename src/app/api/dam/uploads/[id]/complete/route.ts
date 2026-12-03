@@ -25,9 +25,9 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   if (!guard.ok) return guard.response;
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "bad request" }, { status: 400 });
-  await completeUpload(bucket(), asset.objectKey, asset.uploadId, parsed.data.parts);
+  await completeUpload(await bucket(), asset.objectKey, asset.uploadId, parsed.data.parts);
   await d.update(assets).set({ status: "ready", uploadId: null }).where(eq(assets.id, asset.id));
   // A document's text is read now, kept with the asset; the upload is done whether or not its text could be read.
-  const text = await extractAssetText(d, bucket(), asset.id).catch(() => null);
+  const text = await extractAssetText(d, await bucket(), asset.id).catch(() => null);
   return NextResponse.json({ ok: true, text: text ? { status: text.status, length: text.text.length, cut: text.cut } : null });
 }

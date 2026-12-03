@@ -11,8 +11,16 @@ Curator, Graph, Library), dark theme by default and a light one, Vietnamese by d
 person; laid out for 1440, 840 and 390 px. Colour tokens live in `src/lib/design/tokens.ts`, the catalogs in
 `src/lib/i18n/`, the shared blocks in `src/components/ui/`.
 
-- `src/app/api/auth/*`: enterprise sign-in (OpenID Connect, or `WORKSPACE_SSO=dev` with `NODE_ENV` development or test), then the Same-Origin
-  BFF trades the person for a hub session at `POST /v1/auth/app-session`. The hub token stays in a sealed httpOnly cookie.
+- `src/lib/tenant`, `src/middleware.ts`: organizations. A control plane (`CONTROL_DATABASE_URL`, `drizzle-control/`)
+  holds their directory; each has its own database, bucket, hub app and data key, and a request's organization comes
+  from its host. Two modes: SaaS, where people sign up on the root domain and a platform admin approves them in the
+  console, each organization at `<slug>.<root domain>`; and a private installation of one organization
+  (`WORKSPACE_SINGLE_ORG`), served on the root domain with no sign-up and no console. `pnpm org:import` brings a
+  deployment of one organization in, its data, hub logins and grants kept.
+- `src/app/api/auth/*`: each organization's own sign-in on Better Auth: email and password with TOTP, invitations, and
+  the OIDC or SAML connection its admin sets (or `WORKSPACE_SSO=dev` with `NODE_ENV` development or test). The
+  Same-Origin BFF trades the person for a hub session at `POST /v1/auth/app-session` with the organization's hub app;
+  the hub token stays server-side, sealed.
 - `src/app/api/hub/[...path]`: allow-listed proxy to the hub as the signed-in person; writes need the app's own Origin.
 - `src/app/api/stream/{chat,run}/[id]`: pipes the hub's SSE streams to the browser.
 - `src/app/api/webhooks/hub`: receives the hub's Outbound Webhooks, checks the HMAC-SHA256 signature and timestamp.
@@ -49,8 +57,8 @@ Execute.
   (`evo-agents hub provider-account`), and the Routing table writes each crew agent's model allowlist. Image, video,
   voice and the aggregators are adapters in the app, one per provider API: Adobe Firefly, OpenAI gpt-image, Google
   Imagen and Gemini image, FLUX, Google Veo, Runway, Kling, Luma, ElevenLabs, FPT.AI TTS, Viettel AI TTS, fal.ai and
-  Replicate. Their keys are sealed with AES-256-GCM under `CONNECTOR_MASTER_KEY`, never sent to a page and never
-  logged. Each connector carries its processing region, prompt retention and training terms, IP indemnity, and IT,
+  Replicate. Their keys are sealed with AES-256-GCM under the organization's own key, itself wrapped by
+  `PLATFORM_MASTER_KEY`, never sent to a page and never logged. Each connector carries its processing region, prompt retention and training terms, IP indemnity, and IT,
   Legal (and, for DeepSeek, Qwen, Kimi and GLM, region) approvals with a review-by date: with a key and no approval
   every call is refused. A connector is on per brand space, with a monthly cap per connector and per agent task; a
   cap or a provider error moves the call to the route's fallback, and the reason goes into the campaign thread's
@@ -128,11 +136,13 @@ Execute.
 - **Events**: `GET /api/spaces/[slug]/events` streams the hub's webhook events of the space's own hub project, with
   their ids only.
 
-## Deploying in a VPC
+## Deploying
 
-`Dockerfile` builds the app (Next.js standalone), a `tools` image that runs `pnpm migrate` and the preset seed, and a
-`render` image (Node and a digest-pinned static ffmpeg) for the MP4 export. `deploy/docker-compose.vpc.yml` runs them
-with PostgreSQL and MinIO; `docs/ops-handover.md` is the operator's guide.
+`Dockerfile` builds the app (Next.js standalone), a `tools` image that runs the migrations (`pnpm org:import` in a
+private installation, `pnpm migrate --control` and `--all-orgs` in SaaS) and the preset seed, and a `render` image
+(Node and a digest-pinned static ffmpeg) for the MP4 export. `deploy/docker-compose.vpc.yml` runs them as a private
+installation with PostgreSQL and MinIO; `docs/ops-handover.md` is the operator's guide to both modes: platform secrets,
+wildcard DNS and DNS-01 certificates, Mailgun, the SaaS worker, and the upgrade of a deployment of one organization.
 
 ## Contract with the hub
 

@@ -19,6 +19,6 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   if (!guard.ok) return guard.response;
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "bad request" }, { status: 400 });
-  const urls = await presignParts(bucket(), asset.objectKey, asset.uploadId, parsed.data.partNumbers);
+  const urls = await presignParts(await bucket(), asset.objectKey, asset.uploadId, parsed.data.partNumbers);
   return NextResponse.json({ parts: urls });
 }

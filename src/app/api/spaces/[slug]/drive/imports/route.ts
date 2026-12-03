@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/db/client";
 import { audit } from "@/lib/access/store";
-import { vaultFrom } from "@/lib/connectors/vault";
+import { currentVault } from "@/lib/connectors/vault";
 import { guardImportAdmin } from "@/lib/drive/guard";
 import { cleanName, parseCredential, parseScope, PROVIDERS } from "@/lib/drive/model";
 import { createImport } from "@/lib/drive/store";
@@ -28,7 +28,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ slug: string }
   const credential = parseCredential(parsed.data.provider, parsed.data.credential);
   if (!credential.ok) return NextResponse.json({ error: credential.error }, { status: 400 });
   const d = db();
-  const out = await createImport(d, vaultFrom(), {
+  const out = await createImport(d, (await currentVault()), {
     spaceId: guard.space.id,
     provider: parsed.data.provider,
     name,

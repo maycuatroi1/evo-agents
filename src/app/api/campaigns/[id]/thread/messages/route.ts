@@ -7,12 +7,15 @@ import { CREW_ROLES } from "@/lib/crew/roles";
 import { guardCampaign } from "@/lib/guard";
 import { HubError } from "@/lib/hub";
 import { hubAs } from "@/lib/hub-as";
+import { aiClosed } from "@/lib/tenant/approval";
 
 // A message from the person to one agent of the crew, the Lead by default: it goes into the thread at once, and to
 // the agent's hub run when the hub lets it take one, or into the prompt of the agent's next task.
 const Body = z.object({ text: z.string().trim().min(1).max(4000), to: z.enum(CREW_ROLES).default("lead") });
 
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
+  const closed = await aiClosed();
+  if (closed) return closed;
   const guard = await guardCampaign(req, (await ctx.params).id, "member");
   if (!guard.ok) return guard.response;
   const parsed = Body.safeParse(await req.json().catch(() => null));

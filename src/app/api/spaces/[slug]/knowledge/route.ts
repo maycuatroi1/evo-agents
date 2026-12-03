@@ -31,7 +31,7 @@ export async function POST(req: Request, ctx: Ctx) {
   if (!parsed.success) return NextResponse.json({ error: "name an asset or a Drive file" }, { status: 400 });
   const d = db();
   const actor = await actorOf(d, guard.session.login);
-  const out = await attachDoc(d, bucket(), guard.space.id, parsed.data, { memberId: actor.id, login: actor.login, name: actor.name, role: guard.role });
+  const out = await attachDoc(d, await bucket(), guard.space.id, parsed.data, { memberId: actor.id, login: actor.login, name: actor.name, role: guard.role });
   if (!out.ok) return NextResponse.json({ error: out.error }, { status: out.status });
   return NextResponse.json(out, { status: 201 });
 }

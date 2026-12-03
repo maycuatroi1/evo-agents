@@ -6,6 +6,7 @@ import { loadCampaign, type Campaign } from "../create/store";
 import { hubAs } from "../hub-as";
 import { seal, unseal } from "../seal";
 import { crewRuntimeFor, syncIfDue } from "./campaign";
+import type { EachOrg } from "../tenant/each";
 
 // The crew goes on while nobody watches its thread. A viewer's stream reads the hub's runs and hands out the next
 // tasks; without one, a crew whose hub run ended waited for the next person to open the thread. Whoever starts or
@@ -65,14 +66,14 @@ export async function driveOnce(db: Db, key = config().sessionKey, run: FollowCr
 
 const g = globalThis as typeof globalThis & { __wsCrewDriver?: ReturnType<typeof setInterval> };
 
-/** Follow the running crews every `everyMs`, once per process. */
-export function startCrewDriver(db: () => Db, everyMs = 5000): void {
+/** Follow the running crews of every organization `each` lists every `everyMs`, once per process. */
+export function startCrewDriver(db: () => Db, each: EachOrg, everyMs = 5000): void {
   if (g.__wsCrewDriver) return;
   let busy = false;
   g.__wsCrewDriver = setInterval(() => {
     if (busy) return;
     busy = true;
-    driveOnce(db())
+    each(() => driveOnce(db()))
       .catch((e: unknown) => console.error(`crew driver: ${e instanceof Error ? e.message : "failed"}`))
       .finally(() => {
         busy = false;

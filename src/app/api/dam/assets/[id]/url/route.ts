@@ -13,6 +13,6 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
   if (!asset || asset.status !== "ready") return NextResponse.json({ error: "no such asset" }, { status: 404 });
   const guard = await guardSpace(req, asset.space, "viewer");
   if (!guard.ok) return guard.response;
-  const url = await presignDownload(bucket(), asset.objectKey);
+  const url = await presignDownload(await bucket(), asset.objectKey);
   return NextResponse.json({ url, expiresIn: 900 }, { headers: { "Cache-Control": "no-store" } });
 }

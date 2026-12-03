@@ -18,7 +18,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
   const guard = await guardSpace(req, asset.space, "viewer");
   if (!guard.ok) return guard.response;
   const [space] = await d.select({ id: spaces.id }).from(spaces).where(eq(spaces.slug, asset.space));
-  const out = await assetText(d, bucket(), space!.id, asset.id);
+  const out = await assetText(d, await bucket(), space!.id, asset.id);
   if (!out) return NextResponse.json({ error: "no such asset" }, { status: 404 });
   return NextResponse.json(out, { headers: { "Cache-Control": "no-store" } });
 }

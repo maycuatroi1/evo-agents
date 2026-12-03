@@ -1,9 +1,9 @@
 import { db } from "@/db/client";
 import { notifier } from "@/lib/agui/notify";
-import { config } from "@/lib/config";
 import { ensureRelay } from "@/lib/deliveries";
-import { bus, forSpace } from "@/lib/events";
+import { forSpace, orgBus } from "@/lib/events";
 import { guardSpaceRow } from "@/lib/guard";
+import { currentOrg } from "@/lib/tenant/request";
 
 export const dynamic = "force-dynamic";
 
@@ -14,7 +14,9 @@ export async function GET(req: Request, ctx: { params: Promise<{ slug: string }>
   if (!guard.ok) return guard.response;
   const project = guard.space.hubProject;
   // This replica hears every delivery, whichever replica the hub's webhook reached.
-  await ensureRelay(db(), notifier(config().databaseUrl), bus).catch(() => {});
+  const org = await currentOrg();
+  const bus = orgBus(org.slug);
+  await ensureRelay(org.slug, db(), notifier(org), bus).catch(() => {});
   const enc = new TextEncoder();
   let stop = () => {};
   const body = new ReadableStream<Uint8Array>({

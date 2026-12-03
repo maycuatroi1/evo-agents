@@ -11,7 +11,8 @@ export async function serverPrefs(): Promise<Prefs & { login: string | null; nam
   const login = session?.login ?? null;
   const prefs = readPrefs(jar.get(PREFS_COOKIE)?.value, login);
   const [admin, budget] = session ? await Promise.all([isWorkspaceAdmin(db(), session), can(db(), session, "budget").then((r) => r.allowed)]) : [false, false];
-  // The connector keys and routing stay with the hub's admins; an admin of the app runs the Access screen; the
-  // Budgets screen is for whoever holds the budget permission.
+  // hubAdmin (the connector keys and routing screens) is Session.admin, the organization's own admin role: the hub's
+  // admin flag plays no part. An admin of the app runs the Access screen; the Budgets screen is for whoever holds the
+  // budget permission.
   return { ...prefs, login, name: session?.name || login, admin, hubAdmin: session?.admin ?? false, budget, t: translator(prefs.locale) };
 }

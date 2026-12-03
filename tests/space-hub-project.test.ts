@@ -34,6 +34,9 @@ beforeEach(() => {
   h.row = { id: "s1", slug: "lumen", name: "Lumen", hubProject: null };
 });
 
+/** The organization's own projects, the only ones a space may be bound to. */
+const OWN = new Set(["lumen-retail", "nope", "theirs", "p"]);
+
 describe("setHubProject", () => {
   it("saves the project when the hub shows it to the admin, and writes the audit log", async () => {
     const calls: string[] = [];
@@ -41,25 +44,37 @@ describe("setHubProject", () => {
       calls.push(p);
       return res(200);
     };
-    expect(await setHubProject(db, hub, by, "lumen", " lumen-retail ")).toEqual({ slug: "lumen", name: "Lumen", hubProject: "lumen-retail" });
+    expect(await setHubProject(db, hub, by, "lumen", " lumen-retail ", OWN)).toEqual({ slug: "lumen", name: "Lumen", hubProject: "lumen-retail" });
     expect(calls).toEqual(["/v1/projects/lumen-retail/admin"]);
     expect(h.sets).toEqual([{ hubProject: "lumen-retail" }]);
     expect(h.audits).toEqual([expect.objectContaining({ action: "space.hub-project.set", target: "lumen", result: "ok" })]);
   });
 
   it("refuses a project the hub does not know (404) and one the admin may not manage (403), saving nothing", async () => {
-    await expect(setHubProject(db, async () => res(404), by, "lumen", "nope")).rejects.toMatchObject({ status: 404 });
-    await expect(setHubProject(db, async () => res(403), by, "lumen", "theirs")).rejects.toMatchObject({ status: 403 });
-    await expect(setHubProject(db, async () => res(500), by, "lumen", "p")).rejects.toMatchObject({ status: 502 });
-    await expect(setHubProject(db, async () => res(200), by, "lumen", "bad name!")).rejects.toMatchObject({ status: 400 });
+    await expect(setHubProject(db, async () => res(404), by, "lumen", "nope", OWN)).rejects.toMatchObject({ status: 404 });
+    await expect(setHubProject(db, async () => res(403), by, "lumen", "theirs", OWN)).rejects.toMatchObject({ status: 403 });
+    await expect(setHubProject(db, async () => res(500), by, "lumen", "p", OWN)).rejects.toMatchObject({ status: 502 });
+    await expect(setHubProject(db, async () => res(200), by, "lumen", "bad name!", OWN)).rejects.toMatchObject({ status: 400 });
     expect(h.sets).toEqual([]);
     expect(h.audits).toEqual([]);
+  });
+
+  it("refuses a project that is not the organization's own, even one the hub shows the admin, without calling the hub", async () => {
+    const hub = vi.fn(async () => res(200));
+    await expect(setHubProject(db, hub, by, "lumen", "another-orgs-project", OWN)).rejects.toMatchObject({ status: 403 });
+    expect(hub).not.toHaveBeenCalled();
+    expect(h.sets).toEqual([]);
+  });
+
+  it("keeps the space's current project allowed", async () => {
+    h.row = { id: "s1", slug: "lumen", name: "Lumen", hubProject: "legacy" };
+    expect((await setHubProject(db, async () => res(200), by, "lumen", "legacy", new Set<string>())).hubProject).toBe("legacy");
   });
 
   it("clears the binding with an empty name without calling the hub", async () => {
     const hub = vi.fn();
     h.row = { id: "s1", slug: "lumen", name: "Lumen", hubProject: "old" };
-    expect((await setHubProject(db, hub, by, "lumen", "")).hubProject).toBeNull();
+    expect((await setHubProject(db, hub, by, "lumen", "", OWN)).hubProject).toBeNull();
     expect(hub).not.toHaveBeenCalled();
     expect(h.audits[0]).toMatchObject({ action: "space.hub-project.clear" });
   });

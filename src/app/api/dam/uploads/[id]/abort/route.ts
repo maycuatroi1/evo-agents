@@ -17,7 +17,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   }
   const guard = await guardUploadOwner(req, asset);
   if (!guard.ok) return guard.response;
-  await abortUpload(bucket(), asset.objectKey, asset.uploadId);
+  await abortUpload(await bucket(), asset.objectKey, asset.uploadId);
   await d.update(assets).set({ status: "aborted", uploadId: null }).where(eq(assets.id, asset.id));
   return NextResponse.json({ ok: true });
 }

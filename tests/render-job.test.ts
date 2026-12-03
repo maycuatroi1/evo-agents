@@ -278,7 +278,7 @@ describe.skipIf(!admin)("export jobs on PostgreSQL", () => {
   const db = () => drizzle(h.pool, { schema });
   const ids: Record<string, string> = {};
   let size: number | null = 4321;
-  const bucket: Bucket = { s3: makeS3({ endpoint: "http://bucket.test", region: "us-east-1", bucket: "media", accessKeyId: "k", secretAccessKey: "s" }), bucket: "media" };
+  const bucket: Bucket = { s3: makeS3({ endpoint: "http://bucket.test", region: "us-east-1", accessKeyId: "k", secretAccessKey: "s" }), bucket: "media" };
   bucket.s3.send = (async () => {
     if (size === null) throw new Error("NotFound");
     return { ContentLength: size };

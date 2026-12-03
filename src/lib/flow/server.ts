@@ -61,7 +61,7 @@ async function readAsset(d: Db, spaceId: string, assetId: string): Promise<Embed
     .from(assets)
     .where(and(eq(assets.id, assetId), eq(assets.spaceId, spaceId), eq(assets.status, "ready")));
   if (!a || !a.contentType.startsWith("image/") || Number(a.size) > MAX_EMBED) return null;
-  const b = bucket();
+  const b = await bucket();
   const res = await b.s3.send(new GetObjectCommand({ Bucket: b.bucket, Key: a.key }));
   if (!res.Body) return null;
   return { bytes: await res.Body.transformToByteArray(), contentType: a.contentType };
@@ -280,7 +280,7 @@ export async function flowView(d: Db, campaign: Campaign, actor: FlowActor, stor
       .select({ id: assets.id, key: assets.objectKey, contentType: assets.contentType, name: assets.name })
       .from(assets)
       .where(and(inArray(assets.id, [...ids].slice(0, 200)), eq(assets.spaceId, campaign.spaceId), eq(assets.status, "ready")));
-    for (const a of rows) urls[a.id] = { url: await presignDownload(bucket(), a.key, 900), contentType: a.contentType, name: a.name };
+    for (const a of rows) urls[a.id] = { url: await presignDownload(await bucket(), a.key, 900), contentType: a.contentType, name: a.name };
   }
   const choices = Object.fromEntries(MODEL_KINDS.map((k) => [k, modelChoices(k)])) as Record<ModelKind, ModelChoice[]>;
   const routeOf = Object.fromEntries(MODEL_KINDS.map((k) => [k, route(SLOT_OF[k])]));

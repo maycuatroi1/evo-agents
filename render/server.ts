@@ -164,7 +164,7 @@ export function renderHandler(e: ServiceEnv, queue: RenderQueue) {
         if (!out.accepted) return send(res, 429, { error: "the render queue is full, try again later", ...queue.stats() });
         return send(res, out.duplicate ? 200 : 202, { job: out.job, ...queue.stats() });
       }
-      const m = /^\/jobs\/([A-Za-z0-9-]{1,64})$/.exec(url.pathname);
+      const m = /^\/jobs\/([A-Za-z0-9-]{1,80})$/.exec(url.pathname);
       if (req.method === "GET" && m) {
         const job = queue.status(m[1]!);
         return job ? send(res, 200, { job }) : send(res, 404, { error: "no such job" });

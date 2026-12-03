@@ -63,14 +63,15 @@ export async function loadSettings(db: Db): Promise<Setting[]> {
   return rows.filter((r): r is typeof r & { permission: Permission } => (PERMISSIONS as readonly string[]).includes(r.permission));
 }
 
-/** May this person do `permission`? An admin of the hub may do everything. */
+/** May this person do `permission`? An admin of the organization (Session.admin, from their workspace role) may do
+ * everything. */
 export async function can(db: Db, who: { login: string; admin: boolean }, permission: Permission): Promise<Resolved & { actor: Actor }> {
   const actor = await actorOf(db, who.login);
   if (who.admin && actor.status !== "deactivated") return { allowed: true, source: "builtin", actor };
   return { ...resolve(await loadSettings(db), { id: actor.id ?? "", role: actor.role, status: actor.status }, permission), actor };
 }
 
-/** An admin of the app: an admin of the hub, or an active member whose workspace role is admin. */
+/** An admin of the app: an active member whose workspace role is admin (Session.admin says the same). */
 export async function isWorkspaceAdmin(db: Db, who: { login: string; admin: boolean }): Promise<boolean> {
   const actor = await actorOf(db, who.login);
   if (actor.status === "deactivated") return false;
@@ -203,16 +204,6 @@ export class AccessError extends Error {
 
 /** The workspace role of a person whose IdP groups map to none: the default of the members table. */
 const DEFAULT_ROLE: WorkspaceRole = "author";
-
-/** Invite a person by hand: their role does not follow an IdP group, and they get access at their first sign-in. */
-export async function invite(db: Db, by: Actor, input: { login: string; email: string; name: string; role: WorkspaceRole }): Promise<void> {
-  await db.transaction(async (tx) => {
-    const [held] = await tx.select({ id: members.id }).from(members).where(eq(members.hubLogin, input.login));
-    if (held) throw new AccessError(409, `${input.login} is already a member`);
-    await tx.insert(members).values({ hubLogin: input.login, displayName: input.name, email: input.email, workspaceRole: input.role, status: "invited", source: "invite" });
-    await audit(tx, { actor: by, category: "access", action: "user.invite", target: `${input.name} (${input.login}), ${input.role}`, result: "ok" });
-  });
-}
 
 async function memberOf(db: Pick<Db, "select">, login: string) {
   const [m] = await db.select().from(members).where(eq(members.hubLogin, login));

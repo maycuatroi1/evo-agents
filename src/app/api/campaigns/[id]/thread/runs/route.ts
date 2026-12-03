@@ -7,6 +7,7 @@ import { guardCampaign } from "@/lib/guard";
 import { hubAs } from "@/lib/hub-as";
 import { rememberDriver } from "@/lib/crew/driver";
 import { displayName, recordSafely, type DeskStore } from "@/lib/thread/record";
+import { aiClosed } from "@/lib/tenant/approval";
 
 // A run of the campaign's crew, as AG-UI's RunAgentInput asks for one: `resume` answers the interrupts the last run
 // ended with (an angle under the mark, a prompt the DLP policy blocked, the final approval). The run's events go to
@@ -21,6 +22,8 @@ const Body = z.object({
 });
 
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
+  const closed = await aiClosed();
+  if (closed) return closed;
   const guard = await guardCampaign(req, (await ctx.params).id, "member");
   if (!guard.ok) return guard.response;
   const parsed = Body.safeParse(await req.json().catch(() => null));

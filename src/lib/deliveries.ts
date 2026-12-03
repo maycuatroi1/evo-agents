@@ -60,13 +60,18 @@ export async function relayDeliveries(db: Db, notifier: Subscriber, bus: EventBu
   });
 }
 
-const g = globalThis as unknown as { __wsRelay?: Promise<unknown> };
+const g = globalThis as unknown as { __wsRelays?: Map<string, Promise<unknown>> };
 
-/** Start the replica's relay once. */
-export function ensureRelay(db: Db, notifier: Subscriber, bus: EventBus): Promise<unknown> {
-  g.__wsRelay ??= relayDeliveries(db, notifier, bus).catch((e) => {
-    g.__wsRelay = undefined;
-    throw e;
-  });
-  return g.__wsRelay;
+/** Start the replica's relay of an organization once. */
+export function ensureRelay(org: string, db: Db, notifier: Subscriber, bus: EventBus): Promise<unknown> {
+  const relays = (g.__wsRelays ??= new Map());
+  let relay = relays.get(org);
+  if (!relay) {
+    relay = relayDeliveries(db, notifier, bus).catch((e) => {
+      relays.delete(org);
+      throw e;
+    });
+    relays.set(org, relay);
+  }
+  return relay;
 }

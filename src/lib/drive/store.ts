@@ -3,8 +3,9 @@ import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, or, sql } from "dri
 import type { Db } from "@/db/client";
 import { assets, campaigns, driveFiles, driveFileVersions, driveFolders, driveImports, members, spaces } from "@/db/schema";
 import type { Http } from "../connectors/adapters/types";
-import type { Vault } from "../connectors/vault";
-import { objectKey, putStream, type Bucket } from "../dam/s3";
+import { vaultOf, type Vault, type VaultOf } from "../connectors/vault";
+import { objectKey, putStream, type BucketOf } from "../dam/s3";
+import type { EachOrg } from "../tenant/each";
 import { madeAssetFields } from "../assets/store";
 import { extractAssetText } from "../docs/store";
 import { MAX_IMPORT_FILE, MAX_IMPORT_FILES, planImport, type DriveProvider, type DriveScope } from "./model";
@@ -276,7 +277,7 @@ export async function createImport(
   vault: Vault,
   f: { spaceId: string; provider: DriveProvider; name: string; scope: DriveScope; credential: Record<string, string>; everyHours: number; login: string },
 ): Promise<{ id: string; folderId: string } | Fail> {
-  if (!vault.ready) return { error: "CONNECTOR_MASTER_KEY is not set: no credential can be stored", status: 503 };
+  if (!vault.ready) return { error: "this organization has no key yet: no credential can be stored", status: 503 };
   const id = randomUUID();
   const credential = vault.seal(vaultId(id), f.credential);
   return db.transaction(async (tx) => {
@@ -314,8 +315,9 @@ export interface ImportRun {
 }
 
 export interface ImportDeps {
-  bucket: () => Bucket;
-  vault: Vault;
+  bucket: BucketOf;
+  /** The organization's vault, or where a worker gets the one of the organization it runs for. */
+  vault: VaultOf;
   http?: Http;
   /** The source to read; the real one unless a test gives its own. */
   source?: (scope: DriveScope, credential: Record<string, string>) => Source;
@@ -362,7 +364,7 @@ async function runClaimed(db: Db, deps: ImportDeps, imp: typeof driveImports.$in
   }
   let credential: Record<string, string>;
   try {
-    credential = deps.vault.open(vaultId(imp.id), imp.credential);
+    credential = (await vaultOf(deps.vault)).open(vaultId(imp.id), imp.credential);
   } catch {
     run.status = "needs_sign_in";
     run.error = "the stored credential does not open";
@@ -410,10 +412,10 @@ async function runClaimed(db: Db, deps: ImportDeps, imp: typeof driveImports.$in
           createdBy: memberId,
           ...madeAssetFields("import", space?.rights ?? null, { source: { provider: imp.provider, path: item.path } }),
         });
-        const size = await putStream(deps.bucket(), key, got.contentType, got.body, MAX_IMPORT_FILE);
+        const size = await putStream(await deps.bucket(), key, got.contentType, got.body, MAX_IMPORT_FILE);
         await db.update(assets).set({ status: "ready", size }).where(eq(assets.id, assetId));
         // The text of a document, for the space's knowledge; a file whose text cannot be read is still copied.
-        await extractAssetText(db, deps.bucket(), assetId).catch(() => undefined);
+        await extractAssetText(db, await deps.bucket(), assetId).catch(() => undefined);
         const fileId = fileOf.get(item.id);
         if (fileId) {
           const out = await pushVersion(db, { spaceId, fileId, assetId, memberId, note: "changed in the source", restoredFrom: null, allowReadOnly: true, externalTag: item.tag });
@@ -480,14 +482,14 @@ const g = globalThis as unknown as { __wsDriveImports?: ReturnType<typeof setInt
 
 /** Run the imports due by their schedule, one at a time, as the member who created each. The graph takes the copied
  * files at the space's next graph sync; "Sync now" indexes them at once with the person's session. */
-export function startImportWorker(db: () => Db, deps: Omit<ImportDeps, "now">, everyMs = 10 * 60_000): void {
+export function startImportWorker(db: () => Db, deps: Omit<ImportDeps, "now">, each: EachOrg, everyMs = 10 * 60_000): void {
   if (g.__wsDriveImports) return;
   let busy = false;
   g.__wsDriveImports = setInterval(() => {
     if (busy) return;
     busy = true;
-    const d = db();
-    (async () => {
+    each(async () => {
+      const d = db();
       for (let i = 0; i < 5; i++) {
         const due = await claimDueImport(d);
         if (!due) return;
@@ -495,7 +497,7 @@ export function startImportWorker(db: () => Db, deps: Omit<ImportDeps, "now">, e
         if (runner) await runImport(d, deps, due.spaceId, due.id, runner);
         else await d.update(driveImports).set({ status: "error", lastError: "the member who set up the import is no longer active" }).where(eq(driveImports.id, due.id));
       }
-    })()
+    })
       .catch(() => undefined)
       .finally(() => {
         busy = false;

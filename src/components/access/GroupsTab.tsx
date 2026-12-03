@@ -14,6 +14,7 @@ export interface GroupsData {
   mappings: MappingView[];
   spaces: { slug: string; name: string }[];
   issuer: string | null;
+  dev?: boolean;
 }
 
 const GRID = "md:grid-cols-[minmax(0,1.6fr)_90px_minmax(0,1.6fr)_80px_48px]";
@@ -75,7 +76,7 @@ export function GroupsTab({ data, reload }: { data: GroupsData; reload: () => Pr
           <Button className="min-h-11" onClick={() => setAdding(true)}>
             {t("acc.groups.add")}
           </Button>
-          <span className="text-xs text-ink-3">{data.issuer ? t("acc.groups.issuer", { issuer: data.issuer }) : t("acc.groups.dev")}</span>
+          <span className="text-xs text-ink-3">{data.issuer ? t("acc.groups.issuer", { issuer: data.issuer }) : t(data.dev ? "acc.groups.dev" : "acc.groups.noConnection")}</span>
         </div>
       )}
     </div>

@@ -16,6 +16,7 @@ import { postExchange } from "@/lib/video/thread";
 import { MAX_EXTEND_MS, MAX_TOTAL_MS, readTimeline } from "@/lib/video/timeline";
 import { videoError } from "@/lib/video/view";
 import { refuseWithout } from "@/lib/access/guard";
+import { aiClosed } from "@/lib/tenant/approval";
 
 export const dynamic = "force-dynamic";
 
@@ -40,6 +41,8 @@ const Body = z.object({
 });
 
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
+  const closed = await aiClosed();
+  if (closed) return closed;
   const guard = await guardCampaign(req, (await ctx.params).id, "member");
   if (!guard.ok) return guard.response;
   const refused = await refuseWithout(guard.session, "connector", `${guard.campaign.title}: video crew`);

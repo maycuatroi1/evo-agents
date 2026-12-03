@@ -33,7 +33,7 @@ import type { Inspection } from "@/lib/dlp";
 
 const h = vi.hoisted(() => ({
   pool: null as unknown as import("pg").Pool | null,
-  session: { token: "t", login: "linh.tran", name: "Linh Tran", admin: false, expiresAt: "2099-01-01T00:00:00Z" },
+  session: { org: "northwind", token: "t", login: "linh.tran", name: "Linh Tran", admin: false, expiresAt: "2099-01-01T00:00:00Z" },
   role: "member",
   space: { id: "", slug: "northwind-retail", name: "Northwind Retail", hubProject: null as string | null },
   campaign: { id: "", title: "Spring card launch", spaceId: "" },

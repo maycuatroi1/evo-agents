@@ -5,7 +5,10 @@ import { connectorCalls, connectorJobs, connectorKeys, connectorRoutes, connecto
 import { blankGovernance, type Governance } from "./governance";
 import { DATA_LEVELS, defaultRoute, type DataLevel, type Region, type Route } from "./registry";
 import type { ConnectorStore } from "./service";
-import { VaultError, vaultFrom, type Vault } from "./vault";
+import { currentVault, VaultError, type Vault } from "./vault";
+import { orgHost } from "../tenant/host";
+import { currentOrgSlug } from "../tenant/request";
+import { rootDomainOf } from "../config";
 
 // The connectors' tables on Postgres, as the service reads them. The key's box is selected only by `credentials`,
 // which opens it for one call; nothing here returns it to a page.
@@ -38,13 +41,16 @@ export function routeOf(row: typeof connectorRoutes.$inferSelect | undefined, sl
   return { slot, primary: row.primary ?? null, fallback: row.fallback ?? null, maxLevel: level, monthlyCapUsd: row.monthlyCapUsd };
 }
 
-/** The https origin providers call back on (CONNECTOR_WEBHOOK_BASE); none, and long jobs are polled only. */
-export function webhookBase(env: Record<string, string | undefined> = process.env): string | null {
+/** The https origin providers call back on (CONNECTOR_WEBHOOK_BASE); none, and long jobs are polled only. For an
+ * organization, the callback goes to its own subdomain under WORKSPACE_ROOT_DOMAIN, where its job is. */
+export function webhookBase(env: Record<string, string | undefined> = process.env, org: string | null = null): string | null {
   const raw = env.CONNECTOR_WEBHOOK_BASE;
   if (!raw) return null;
   try {
     const u = new URL(raw);
-    return u.protocol === "https:" ? u.origin : null;
+    if (u.protocol !== "https:") return null;
+    if (org && env.WORKSPACE_ROOT_DOMAIN) return `https://${orgHost(org, rootDomainOf(env.WORKSPACE_ROOT_DOMAIN))}`;
+    return u.origin;
   } catch {
     return null;
   }
@@ -52,7 +58,8 @@ export function webhookBase(env: Record<string, string | undefined> = process.en
 
 export const tokenHash = (token: string) => createHash("sha256").update(token).digest("hex");
 
-export function pgConnectorStore(db: Db, vault: Vault = vaultFrom()): ConnectorStore {
+/** The connectors' store in `db`; their keys open with `vault`, else the vault of the organization the code runs for. */
+export function pgConnectorStore(db: Db, vault?: Vault): ConnectorStore {
   return {
     async governance(connector) {
       const [row] = await db.select().from(connectorSettings).where(eq(connectorSettings.connector, connector));
@@ -66,7 +73,7 @@ export function pgConnectorStore(db: Db, vault: Vault = vaultFrom()): ConnectorS
       const [row] = await db.select({ box: connectorKeys.box, masterId: connectorKeys.masterId }).from(connectorKeys).where(eq(connectorKeys.connector, connector));
       if (!row) return null;
       try {
-        return vault.open(connector, row);
+        return (vault ?? (await currentVault())).open(connector, row);
       } catch (e) {
         if (e instanceof VaultError) return null;
         throw e;
@@ -103,7 +110,7 @@ export function pgConnectorStore(db: Db, vault: Vault = vaultFrom()): ConnectorS
     },
     async enqueue(job, webhook) {
       const id = randomUUID();
-      const base = webhook ? webhookBase() : null;
+      const base = webhook ? webhookBase(process.env, await currentOrgSlug()) : null;
       const token = base ? randomBytes(24).toString("base64url") : null;
       const { webhookUrl: _drop, ...request } = job.request;
       void _drop;

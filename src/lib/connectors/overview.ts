@@ -9,7 +9,7 @@ import type { HubLanguage, HubModels } from "./hub-models";
 import { CONNECTORS, type Capability } from "./registry";
 import { routesWith } from "./routing";
 import { governanceOf, monthStart, routeOf } from "./store";
-import { vaultFrom } from "./vault";
+import { currentVault } from "./vault";
 
 // What the Connectors screen reads: every connector with its governance, its status, its key's dates (never the
 // key), the brand spaces it is on for, this month's spend and its recent calls with their DLP result; the Routing
@@ -77,7 +77,7 @@ export interface Overview {
 const iso = (d: Date | null | undefined) => (d ? d.toISOString() : null);
 
 export async function overview(db: Db, hub: HubModels | null, now = new Date()): Promise<Overview> {
-  const vault = vaultFrom();
+  const vault = await currentVault();
   const [settings, keys, spaceRows, enabled, routeRows, usage, recent] = await Promise.all([
     db.select().from(connectorSettings),
     db

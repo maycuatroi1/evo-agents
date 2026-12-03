@@ -119,10 +119,16 @@ function ident(channel: string): string {
   return channel;
 }
 
-const g = globalThis as unknown as { __wsNotifier?: PgNotifier };
+const g = globalThis as unknown as { __wsNotifiers?: Map<string, { url: string; notifier: PgNotifier }> };
 
-/** The replica's one listening connection. */
-export function notifier(connectionString: string): PgNotifier {
-  g.__wsNotifier ??= new PgNotifier(connectionString);
-  return g.__wsNotifier;
+/** The replica's one listening connection to an organization's database (each organization's notifications stay in
+ * its own database). */
+export function notifier(org: { slug: string; databaseUrl: string }): PgNotifier {
+  const all = (g.__wsNotifiers ??= new Map());
+  const held = all.get(org.slug);
+  if (held && held.url === org.databaseUrl) return held.notifier;
+  void held?.notifier.close();
+  const fresh = { url: org.databaseUrl, notifier: new PgNotifier(org.databaseUrl) };
+  all.set(org.slug, fresh);
+  return fresh.notifier;
 }

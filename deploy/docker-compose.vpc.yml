@@ -1,33 +1,40 @@
-# The workspace inside a customer VPC: PostgreSQL, a MinIO bucket for media, the migrations and seed, the app, and the
-# render service that exports MP4s.
+# The workspace inside a customer VPC, a private installation of one organization: PostgreSQL, a MinIO bucket for media,
+# the control plane's migrations and the organization's import (pnpm org:import), the app, and the render service that
+# exports MP4s. WORKSPACE_SINGLE_ORG makes the app serve that one organization on WORKSPACE_ROOT_DOMAIN itself, with no
+# self sign-up and no platform console (docs/ops-handover.md, "Two modes").
 # Settings come from deploy/.env (see docs/ops-handover.md). Every value below has a default so that
 # `docker compose -f deploy/docker-compose.vpc.yml config -q` checks the file without one, except the two passwords:
 # with POSTGRES_PASSWORD or MINIO_ROOT_PASSWORD unset, the database and the bucket refuse to start, so the stack never
 # runs on credentials anybody could guess. RENDER_TOKEN is the third: without it (16 characters or more) the render
-# service refuses to start and the app reports render as down.
+# service refuses to start and the app reports render as down. PLATFORM_MASTER_KEY is the fourth: without it (or the
+# CONNECTOR_MASTER_KEY of an installation from before, which it then takes) the import refuses to run.
+#
+# One Postgres holds two databases: `control`, the control plane (the directory of the one organization, its secrets
+# sealed under PLATFORM_MASTER_KEY), which the import makes; and `workspace`, the organization's own, the database an
+# installation from before already has. The organization's hub app, its secrets and the old OIDC_* are read by the
+# migrate service alone, as the import's input; the app reads them from the control plane.
 
 name: creative-workspace
 
 x-app-env: &app-env
   HUB_URL: ${HUB_URL:-https://hub.example.org}
-  HUB_APP_NAME: ${HUB_APP_NAME:-creative-workspace}
-  HUB_APP_SECRET: ${HUB_APP_SECRET:-}
-  HUB_WEBHOOK_SECRET: ${HUB_WEBHOOK_SECRET:-}
   EVO_HUB_TOKEN: ${EVO_HUB_TOKEN:-}
   SESSION_KEY: ${SESSION_KEY:-}
-  WORKSPACE_SSO: oidc
-  OIDC_ISSUER: ${OIDC_ISSUER:-}
-  OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
-  OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}
-  OIDC_REDIRECT_URI: ${OIDC_REDIRECT_URI:-https://workspace.lumenops.example/api/auth/callback}
-  DATABASE_URL: postgresql://workspace:${POSTGRES_PASSWORD:-}@postgres:5432/workspace
+  CONTROL_DATABASE_URL: postgresql://workspace:${POSTGRES_PASSWORD:-}@postgres:5432/control
+  PLATFORM_MASTER_KEY: ${PLATFORM_MASTER_KEY:-${CONNECTOR_MASTER_KEY:-}}
+  PLATFORM_MASTER_KEY_PREVIOUS: ${PLATFORM_MASTER_KEY_PREVIOUS:-}
+  WORKSPACE_ROOT_DOMAIN: ${WORKSPACE_ROOT_DOMAIN:-workspace.lumenops.example}
+  WORKSPACE_SINGLE_ORG: ${WORKSPACE_SINGLE_ORG:-workspace}
+  WORKSPACE_PUBLIC_SCHEME: ${WORKSPACE_PUBLIC_SCHEME:-https}
+  WORKSPACE_PUBLIC_PORT: ${WORKSPACE_PUBLIC_PORT:-}
+  MAILGUN_API_KEY: ${MAILGUN_API_KEY:-}
+  MAILGUN_DOMAIN: ${MAILGUN_DOMAIN:-}
+  MAILGUN_API_URL: ${MAILGUN_API_URL:-https://api.mailgun.net}
+  MAIL_FROM: ${MAIL_FROM:-}
   S3_ENDPOINT: ${S3_PUBLIC_ENDPOINT:-http://minio:9000}
   S3_REGION: ${S3_REGION:-us-east-1}
-  S3_BUCKET: ${S3_BUCKET:-workspace-media}
   S3_ACCESS_KEY_ID: ${MINIO_ROOT_USER:-workspace}
   S3_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD:-}
-  CONNECTOR_MASTER_KEY: ${CONNECTOR_MASTER_KEY:-}
-  CONNECTOR_MASTER_KEY_PREVIOUS: ${CONNECTOR_MASTER_KEY_PREVIOUS:-}
   CONNECTOR_WEBHOOK_BASE: ${CONNECTOR_WEBHOOK_BASE:-}
   CONNECTOR_WORKER: ${CONNECTOR_WORKER:-}
   # The render service, and the bucket's address on the stack's own network: the presigned addresses it is handed
@@ -101,8 +108,26 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+    # pnpm org:import: makes the control plane's database (with PROVISION_DATABASE_URL, the superuser of this Postgres)
+    # and migrates it, migrates the organization's database (adding the sign-in tables, no row changed), and puts the
+    # organization in the directory with its database, bucket, hub app and secrets; OIDC_* becomes its OIDC connection
+    # and the connector keys sealed under CONNECTOR_MASTER_KEY are sealed again under its key. Each run changes nothing
+    # it already did, so it runs at every start. Then the preset's seed, when PRESET names one.
     environment:
+      <<: *app-env
+      PROVISION_DATABASE_URL: postgresql://workspace:${POSTGRES_PASSWORD:-}@postgres:5432/workspace
       DATABASE_URL: postgresql://workspace:${POSTGRES_PASSWORD:-}@postgres:5432/workspace
+      S3_BUCKET: ${S3_BUCKET:-workspace-media}
+      ORG_NAME: ${ORG_NAME:-}
+      HUB_APP_NAME: ${HUB_APP_NAME:-creative-workspace}
+      HUB_APP_SECRET: ${HUB_APP_SECRET:-}
+      HUB_WEBHOOK_SECRET: ${HUB_WEBHOOK_SECRET:-}
+      HUB_PROJECT: ${HUB_PROJECT:-}
+      OIDC_ISSUER: ${OIDC_ISSUER:-}
+      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}
+      CONNECTOR_MASTER_KEY: ${CONNECTOR_MASTER_KEY:-}
+      CONNECTOR_MASTER_KEY_PREVIOUS: ${CONNECTOR_MASTER_KEY_PREVIOUS:-}
       PRESET: ${PRESET:-}
     restart: "no"
 

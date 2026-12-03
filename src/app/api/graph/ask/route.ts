@@ -10,6 +10,7 @@ import { kgClient } from "@/lib/kg/client";
 import { graphContext } from "@/lib/kg/context";
 import { sameOrigin } from "@/lib/same-origin";
 import { currentSession } from "@/lib/session";
+import { aiClosed } from "@/lib/tenant/approval";
 
 const AskInput = z.object({
   question: z.string().trim().max(500).default(""),
@@ -19,6 +20,8 @@ const AskInput = z.object({
 
 /** Ask the Graph agent: an AG-UI run over SSE, read from the graph with the person's own hub session. */
 export async function POST(req: Request) {
+  const closed = await aiClosed();
+  if (closed) return closed;
   const session = await currentSession();
   if (!session) return NextResponse.json({ error: "not signed in" }, { status: 401 });
   if (!sameOrigin(req)) return NextResponse.json({ error: "cross-origin write refused" }, { status: 403 });

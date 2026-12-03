@@ -5,9 +5,14 @@
 # Dokploy runs it as the raw compose "creative-demo-sso" of the project "Creative Workspace" (environment demo) on the
 # remote server creative-space, next to deploy/docker-compose.vpc.yml. Its domain is the app's host with the path
 # /dex (port 5556), so the issuer is https://creative-demo.omelet.tech/dex and no second certificate is needed.
+# Dex is the OIDC connection of the demo organization (slug demo, https://demo.creative-demo.omelet.tech): the
+# organization's admin set its issuer, client id and client secret on the Access screen, or pnpm org:import took them
+# from the old deployment's OIDC_*. The app reads no OIDC_* of its own any more.
 # Settings come from the .env Dokploy writes next to this file:
 #   DEX_ISSUER                     https://creative-demo.omelet.tech/dex
-#   OIDC_CLIENT_ID, OIDC_CLIENT_SECRET, OIDC_REDIRECT_URI   the same values as the app's
+#   OIDC_CLIENT_ID, OIDC_CLIENT_SECRET   the demo organization's OIDC connection's
+#   OIDC_REDIRECT_URI              the redirect URI its Access screen shows:
+#                                  https://demo.creative-demo.omelet.tech/api/auth/sso/callback/oidc
 #   DEX_HASH_<ROLE>                bcrypt hash of each demo account's password, in single quotes so that compose does
 #                                  not read its "$" as a variable
 # Storage is in memory: a restart signs everybody out and nothing else is lost, since the accounts live here.

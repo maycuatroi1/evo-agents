@@ -5,7 +5,8 @@ import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { assets, connectorJobs } from "@/db/schema";
 import { pgThreadStore, threadOf } from "../agui/store";
-import { objectKey, type Bucket } from "../dam/s3";
+import { objectKey, type BucketOf } from "../dam/s3";
+import type { EachOrg } from "../tenant/each";
 import type { HubCall, Inspection } from "../dlp";
 import { ADAPTERS } from "./adapters";
 import type { GenerateRequest, Http, Output, Step } from "./adapters/types";
@@ -88,7 +89,7 @@ export async function fetchMedia(http: Http, url: string, headers: Record<string
 }
 
 /** Put outputs in the media bucket, straight from the provider, as ready assets of the space. */
-export function ingestInto(db: Db, bucket: () => Bucket, http: Http) {
+export function ingestInto(db: Db, bucket: BucketOf, http: Http) {
   return async (outputs: Output[], into: { spaceId: string; memberId: string; name: string; provenance?: Provenance }): Promise<string[]> => {
     const ids: string[] = [];
     for (const [i, out] of outputs.entries()) {
@@ -97,7 +98,7 @@ export function ingestInto(db: Db, bucket: () => Bucket, http: Http) {
       const name = `${into.name}-${i + 1}.${EXT[contentType] ?? "bin"}`;
       const id = crypto.randomUUID();
       const key = objectKey(into.spaceId, id, name);
-      const b = bucket();
+      const b = await bucket();
       await b.s3.send(new PutObjectCommand({ Bucket: b.bucket, Key: key, Body: media.bytes, ContentType: contentType }));
       await db.insert(assets).values({ id, spaceId: into.spaceId, objectKey: key, name, contentType, size: media.bytes.byteLength, status: "ready", createdBy: into.memberId, ...madeAssetFields("generated", GENERATED_RIGHTS, into.provenance ?? null) });
       ids.push(id);
@@ -115,7 +116,7 @@ export function emitInto(db: Db) {
   };
 }
 
-export function serviceDeps(db: Db, bucket: () => Bucket, hub: HubCall | null, http: Http = fetch): ServiceDeps {
+export function serviceDeps(db: Db, bucket: BucketOf, hub: HubCall | null, http: Http = fetch): ServiceDeps {
   const emit = emitInto(db);
   return {
     store: pgConnectorStore(db),
@@ -345,15 +346,17 @@ export async function runDue(deps: ServiceDeps, db: Db): Promise<number> {
 
 const g = globalThis as unknown as { __wsConnectorWorker?: ReturnType<typeof setInterval> };
 
-/** Start this replica's worker once. */
-export function startWorker(db: () => Db, bucket: () => Bucket, everyMs = 5000): void {
+/** Start this replica's worker once; each round serves every organization `each` lists, in its own context. */
+export function startWorker(db: () => Db, bucket: BucketOf, each: EachOrg, everyMs = 5000): void {
   if (g.__wsConnectorWorker) return;
   let busy = false;
   g.__wsConnectorWorker = setInterval(() => {
     if (busy) return;
     busy = true;
-    const d = db();
-    runDue(serviceDeps(d, bucket, null), d)
+    each(async () => {
+      const d = db();
+      await runDue(serviceDeps(d, bucket, null), d);
+    })
       .catch(() => undefined)
       .finally(() => {
         busy = false;

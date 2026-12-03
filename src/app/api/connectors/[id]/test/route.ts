@@ -9,11 +9,14 @@ import { guardAdmin } from "@/lib/connectors/overview";
 import { adapterConnector } from "@/lib/connectors/registry";
 import { governedCall } from "@/lib/connectors/service";
 import { refuseWithout } from "@/lib/access/guard";
+import { aiClosed } from "@/lib/tenant/approval";
 
 const Body = z.object({ space: z.string().min(1).max(80), model: z.string().min(1).max(120), prompt: z.string().trim().min(1).max(4000) });
 
 // An admin's test call: the same gate and DLP inspection as an agent's, on the connector alone (no fallback).
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
+  const closed = await aiClosed();
+  if (closed) return closed;
   const guard = await guardAdmin(req);
   if (!guard.ok) return guard.response;
   const refused = await refuseWithout(guard.session, "connector", `${(await ctx.params).id}: test`);

@@ -33,13 +33,17 @@ export async function listSpaceHubs(db: Db): Promise<SpaceHubView[]> {
 }
 
 /** Set (or, with an empty name, clear) the hub project of a space. `hub` is the hub called as the signed-in admin, so
- * the hub's own answer says whether they may manage the project: 404 no such project, 401 or 403 not theirs. */
-export async function setHubProject(db: Db, hub: HubCall, by: Actor, slug: string, project: string): Promise<SpaceHubView> {
+ * the hub's own answer says whether they may manage the project: 404 no such project, 401 or 403 not theirs.
+ * `allowed` is the organization's own projects (the one the platform made for it, and those its spaces are bound to
+ * already): the BFF lets calls through to a space's project, so a name outside them would widen the organization's
+ * reach on the hub. */
+export async function setHubProject(db: Db, hub: HubCall, by: Actor, slug: string, project: string, allowed: ReadonlySet<string>): Promise<SpaceHubView> {
   const [space] = await db.select({ id: spaces.id, slug: spaces.slug, name: spaces.name, hubProject: spaces.hubProject }).from(spaces).where(eq(spaces.slug, slug));
   if (!space) throw new SpaceHubError(404, `no space ${slug}`);
   const next = project.trim();
   if (next) {
     if (!PROJECT.test(next)) throw new SpaceHubError(400, "the project name is not valid");
+    if (!allowed.has(next) && next !== space.hubProject) throw new SpaceHubError(403, `the project ${next} is not one of this organization's`);
     let res: Response;
     try {
       res = await hub(`/v1/projects/${encodeURIComponent(next)}/admin`, { method: "GET" });
