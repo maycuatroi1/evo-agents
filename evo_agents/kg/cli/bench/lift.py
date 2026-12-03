@@ -10,16 +10,16 @@ generated files left out, kept when there are 1 to MAX_FILES of them."""
 from __future__ import annotations
 
 import json
-import subprocess
 import sys
 from pathlib import Path
 
 from evo_agents.clikit import Arg, Result, Text
+from evo_agents.infra.git import Git
 from evo_agents.kg.cli.base import JSON, Failed, Json, KgCommand, KgContext, Shown
 
 
 def _git(checkout: Path, *args: str) -> tuple[int, str]:
-    done = subprocess.run(["git", "-C", str(checkout), *args], capture_output=True, text=True, timeout=120, check=False)
+    done = Git(checkout, timeout=120).run(*args, check=False)
     return done.returncode, done.stdout
 
 

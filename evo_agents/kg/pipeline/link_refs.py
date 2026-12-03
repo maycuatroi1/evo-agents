@@ -246,11 +246,9 @@ class RefResolver(PathResolver):
 
     def resolve_ref(self, f: dict) -> None:
         target, ttype = f["target"], f["target"]["type"]
-        if ttype == "call":
-            self.resolve_call(f)
-            return
-        if ttype == "tabledef":
-            self.resolve_table(f)
+        special = {"call": self.resolve_call, "tabledef": self.resolve_table}.get(ttype)
+        if special is not None:
+            special(f)
             return
         unit = f["units"][0]
         found, status = None, f.get("status", "parsed")

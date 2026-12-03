@@ -50,6 +50,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 from evo_agents import __version__
+from evo_agents.infra.git import Git, GitError, GitFailed
 from evo_agents.kg import claude_code
 from evo_agents.kg.bench import graphs
 from evo_agents.kg.bench.datasets import BenchError
@@ -219,28 +220,32 @@ def read_stream(lines: Iterable[str]) -> Session:
                 elif block.get("type") == "text":
                     texts.append(str(block.get("text") or ""))
         elif event.get("type") == "result":
-            used = event.get("usage") or {}
-
-            def number(key, used=used):
-                value = used.get(key)
-                return int(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else 0
-
-            session.usage = {
-                "input": number("input_tokens"),
-                "cache_read": number("cache_read_input_tokens"),
-                "cache_write": number("cache_creation_input_tokens"),
-                "output": number("output_tokens"),
-            }
-            cost = event.get("total_cost_usd")
-            session.cost = float(cost) if isinstance(cost, (int, float)) and not isinstance(cost, bool) else 0.0
-            session.turns = int(event.get("num_turns") or 0)
-            session.stop = str(event.get("subtype") or "") or None
-            if isinstance(event.get("result"), str):
-                texts.append(event["result"])
-            if event.get("is_error") and session.stop == "success":
-                session.error = claude_code._masked(str(event.get("result") or "error"))
+            _read_result(session, event, texts)
     session.text = "\n".join(texts)
     return session
+
+
+def _read_result(session: Session, event: dict, texts: list[str]) -> None:
+    used = event.get("usage") or {}
+
+    def number(key):
+        value = used.get(key)
+        return int(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else 0
+
+    session.usage = {
+        "input": number("input_tokens"),
+        "cache_read": number("cache_read_input_tokens"),
+        "cache_write": number("cache_creation_input_tokens"),
+        "output": number("output_tokens"),
+    }
+    cost = event.get("total_cost_usd")
+    session.cost = float(cost) if isinstance(cost, (int, float)) and not isinstance(cost, bool) else 0.0
+    session.turns = int(event.get("num_turns") or 0)
+    session.stop = str(event.get("subtype") or "") or None
+    if isinstance(event.get("result"), str):
+        texts.append(event["result"])
+    if event.get("is_error") and session.stop == "success":
+        session.error = claude_code._masked(str(event.get("result") or "error"))
 
 
 def tool_counts(tools: Mapping[str, int]) -> dict:
@@ -318,18 +323,12 @@ def arm_env(env: Mapping[str, str]) -> dict[str, str]:
 
 
 def _git(*args: str, cwd: Path | None = None) -> str:
-    done = subprocess.run(
-        ["git", *args],
-        cwd=cwd,
-        capture_output=True,
-        text=True,
-        timeout=600,
-        check=False,
-        env={**os.environ, "LC_ALL": "C"},
-    )
-    if done.returncode != 0:
-        raise BenchError(f"git {' '.join(args[:2])} failed: {' '.join(done.stderr.split())[-300:]}")
-    return done.stdout
+    try:
+        return Git(cwd, timeout=600, env={"LC_ALL": "C"}, chdir=True).out(*args)
+    except GitFailed as exc:
+        raise BenchError(f"git {' '.join(args[:2])} failed: {' '.join(exc.stderr.split())[-300:]}") from None
+    except GitError as exc:
+        raise BenchError(f"git {' '.join(args[:2])} failed: {exc}") from None
 
 
 def workspace(path: Path, clone: Path, base: str) -> Path:
@@ -602,6 +601,58 @@ def read_results(path: Path) -> list[dict]:
     return out
 
 
+class _Results:
+    """``work``/results.jsonl as a run appends to it from its threads, and the records of it that are results."""
+
+    def __init__(self, path: Path, records: list[dict]):
+        self.path, self.records, self.lock = path, records, threading.Lock()
+
+    def keep(self, row: dict) -> None:
+        with self.lock:
+            with self.path.open("a", encoding="utf-8") as f:
+                f.write(json.dumps(row, ensure_ascii=False) + "\n")
+            if usable(row):
+                self.records.append(row)
+
+
+def _run_arm(
+    task: LiftTask,
+    arm: str,
+    root: Path,
+    clone: Path,
+    mcp: dict | None,
+    build_mb: int | None,
+    *,
+    options: Options,
+    budget: Budget,
+    results: _Results,
+    arm_runner: Callable[..., dict],
+) -> bool:
+    """Run ``arm`` on ``task`` in a workspace at ``root`` with a share of ``budget`` and keep its row; False when the
+    budget has no share left."""
+    say = options.progress or (lambda line: None)
+    share = budget.take()
+    if share is None:
+        return False
+    cost = 0.0
+    try:
+        workspace(root, clone, task.base)
+        with Sampler() as sampler:
+            row = arm_runner(task, arm, root, model=options.model, max_turns=options.max_turns, budget=share, mcp=mcp)
+        cost = row.get("cost_usd") or 0.0
+    finally:
+        budget.settle(share, cost)
+    row["memory"] = {"build_mb": build_mb, "cgroup_anon_mb": sampler.mb}
+    results.keep(row)
+    m = row["metrics"]
+    say(
+        f"{task.id} {arm}: {PRIMARY} {m[PRIMARY]} precision {m['precision']} tools {row['tools']['total']} "
+        f"${cost:.3f} (spent {budget.spent:.2f}) memory {row['memory']}"
+        f"{' error: ' + row['error'] if row.get('error') else ''}"
+    )
+    return True
+
+
 def run_lift(
     tasks: list[LiftTask], work: Path, options: Options, *, arm_runner: Callable[..., dict] = run_arm
 ) -> Outcome:
@@ -609,15 +660,16 @@ def run_lift(
     budget, keeping each result in ``work``/results.jsonl as it ends (see the module)."""
     say = options.progress or (lambda line: None)
     work.mkdir(parents=True, exist_ok=True)
-    results = work / "results.jsonl"
     ids = {t.id for t in tasks}
-    kept = [r for r in read_results(results) if r.get("id") in ids]  # a smaller sample reads only its own tasks
+    kept = [
+        r for r in read_results(work / "results.jsonl") if r.get("id") in ids
+    ]  # a smaller sample reads only its own
     done = {(r["id"], r["method"]) for r in kept if usable(r)}
     # the last record of each task and arm that ran without error: a failed try left before it is not a result
-    records = list({(r["id"], r["method"]): r for r in kept if usable(r)}.values())
+    results = _Results(work / "results.jsonl", list({(r["id"], r["method"]): r for r in kept if usable(r)}.values()))
     budget = Budget(options.cost_max, sum(r.get("cost_usd") or 0.0 for r in kept), options.call_max)
     lay = graphs.layout(work / "cache")
-    write_lock, graph_lock = threading.Lock(), threading.Lock()
+    graph_lock = threading.Lock()
     stopped: list[str] = []
     wanted = {t.id: [a for a in options.arms] + ([RERUN] if i < options.rerun else []) for i, t in enumerate(tasks)}
 
@@ -625,13 +677,6 @@ def run_lift(
         return build_apart(lay, gtask, str(options.checkout or ""))
 
     builder = options.builder or build
-
-    def keep(row: dict) -> None:
-        with write_lock:
-            with results.open("a", encoding="utf-8") as f:
-                f.write(json.dumps(row, ensure_ascii=False) + "\n")
-            if usable(row):
-                records.append(row)
 
     def one(task: LiftTask) -> None:
         arms = [a for a in wanted[task.id] if (task.id, a) not in done]
@@ -651,36 +696,31 @@ def run_lift(
                         built, build_mb = builder(lay, gtask)
                     if built.error:
                         say(f"{task.id} {arm}: graph failed: {built.error}")
-                        keep({**_failed(task, arm), "error": f"graph: {built.error}", "memory": {"build_mb": build_mb}})
+                        results.keep(
+                            {**_failed(task, arm), "error": f"graph: {built.error}", "memory": {"build_mb": build_mb}}
+                        )
                         continue
                     mcp = mcp_config(lay.harness(gtask), lay.home)
-                share = budget.take()
-                if share is None:
+                ran = _run_arm(
+                    task,
+                    arm,
+                    root,
+                    clone,
+                    mcp,
+                    build_mb,
+                    options=options,
+                    budget=budget,
+                    results=results,
+                    arm_runner=arm_runner,
+                )
+                if not ran:
                     stopped.append(f"budget: {budget.spent:.2f} of {budget.cost_max:g} USD spent")
                     return
-                cost = 0.0
-                try:
-                    workspace(root, clone, task.base)
-                    with Sampler() as sampler:
-                        row = arm_runner(
-                            task, arm, root, model=options.model, max_turns=options.max_turns, budget=share, mcp=mcp
-                        )
-                    cost = row.get("cost_usd") or 0.0
-                finally:
-                    budget.settle(share, cost)
-                row["memory"] = {"build_mb": build_mb, "cgroup_anon_mb": sampler.mb}
-                keep(row)
-                m = row["metrics"]
-                say(
-                    f"{task.id} {arm}: {PRIMARY} {m[PRIMARY]} precision {m['precision']} tools {row['tools']['total']} "
-                    f"${cost:.3f} (spent {budget.spent:.2f}) memory {row['memory']}"
-                    f"{' error: ' + row['error'] if row.get('error') else ''}"
-                )
         except claude_code.ClaudeStop as stop:
             stopped.append(f"{stop.kind}: {stop}")
         except BenchError as exc:
             say(f"{task.id}: {exc}")
-            keep({**_failed(task, wanted[task.id][0]), "error": str(exc)[:300]})
+            results.keep({**_failed(task, wanted[task.id][0]), "error": str(exc)[:300]})
         finally:
             with graph_lock:
                 graphs.prune_graph(lay, gtask)
@@ -690,7 +730,7 @@ def run_lift(
         futures: list[Future] = [pool.submit(one, t) for t in tasks]
         for f in futures:
             f.result()
-    return Outcome(records, stopped[0] if stopped else None, round(budget.spent, 4))
+    return Outcome(results.records, stopped[0] if stopped else None, round(budget.spent, 4))
 
 
 def _failed(task: LiftTask, arm: str) -> dict:
