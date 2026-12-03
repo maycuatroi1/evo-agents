@@ -13,13 +13,15 @@ history; a criterion that only moved keeps its result. Readers read them; nothin
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from urllib.parse import urlsplit
 
-from sqlalchemy.ext.asyncio import AsyncConnection
+from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
+from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.security import Principal
@@ -44,6 +46,8 @@ USE_CASE = "use_case"
 PASSED, FAILED, WAIVED, CLEARED = "passed", "failed", "waived", "cleared"
 UNCHECKED = "unchecked"
 WEB_SCHEMES = ("http", "https")
+
+log = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -338,6 +342,76 @@ async def waive(
     return await _write(conn, user, project, target, body.version, sink, entry)
 
 
+# The proofs of a step (plan delivered-means-verified, criterion a4)
+
+
+async def _located(conn: AsyncConnection, project_id: int, use_case: str, held: dict):
+    """(document, version, index) of use case ``use_case`` (``UC ORD-1``) in the approved version of a document of
+    the project, else its latest, the first document by slug that has it; None when none does. ``held`` keeps the
+    versions read, by document."""
+    for doc in await store.kg_documents(conn, project_id):
+        if doc.id not in held:
+            number = doc.approved_version or doc.latest_version
+            held[doc.id] = await store.snapshot(conn, await store.version(conn, doc, number))
+        snap = held[doc.id]
+        try:
+            at = snap.doc.item_index(use_case, doc.slug)
+        except SrsError:
+            continue
+        if snap.doc.items[at].kind == USE_CASE:
+            return doc, snap, at
+    return None
+
+
+async def _proof_evidence(conn: AsyncConnection, project_id: int, run_id: int, proof) -> list:
+    """The evidence a proof of kind output or url is, as a result keeps it; empty for an output the run never sent."""
+    if proof.get("kind") == "url":
+        return [{"kind": "url", "ref": proof["locator"]}]
+    output_id = proof.get("output_id")
+    row = await rows.output(conn, project_id, output_id) if isinstance(output_id, int) else None
+    if row is None or row.run_id != run_id:
+        row = await rows.run_output(conn, project_id, run_id, proof["locator"])
+    if row is None:
+        return []
+    return [{"kind": "output", "ref": str(row.id), "name": row.name, "sha256": row.sha256, "run_id": row.run_id}]
+
+
+async def record_proofs(
+    conn: AsyncConnection, project_id: int, run_id: int, recorder_id: int, found: Sequence[tuple], note: str
+) -> list[str]:
+    """Record as passed each criterion of a use case of ``found`` (``proofs.use_case_results``: use case, criterion,
+    proof), its proof's output or URL as the evidence and its environment, as member ``recorder_id`` and the agent of
+    run ``run_id``; what was not recorded and why, one line each."""
+    held: dict = {}
+    left = []
+    for use_case, criterion_id, proof in found:
+        located = await _located(conn, project_id, use_case, held)
+        if located is None:
+            left.append(f"{use_case} {criterion_id}: no document of the project has the use case")
+            continue
+        evidence = await _proof_evidence(conn, project_id, run_id, proof)
+        if not evidence:
+            left.append(f"{use_case} {criterion_id}: run {run_id} has no output {proof.get('locator')}")
+            continue
+        entry = Entry(PASSED, evidence, proof.get("environment"), note)
+        try:
+            await keep(conn, *located, criterion_id, entry, recorder_id, run_id)
+        except SrsError as exc:
+            left.append(f"{use_case} {criterion_id}: {exc.message}")
+    return left
+
+
+async def record_step_proofs(
+    engine: AsyncEngine, project_id: int, run_id: int, recorder_id: int, found: Sequence[Sequence], note: str
+) -> dict:
+    """The job ``jobs.SRS_PROOFS``: ``record_proofs`` in a transaction of its own; what was not recorded is logged."""
+    async with UnitOfWork(engine) as conn:
+        left = await record_proofs(conn, project_id, run_id, recorder_id, [tuple(item) for item in found], note)
+    for line in left:
+        log.warning("use case result not recorded", extra={"run_id": run_id, "why": line})
+    return {"recorded": len(found) - len(left), "left": len(left)}
+
+
 __all__ = [
     "CLEARED",
     "FAILED",
@@ -354,6 +428,8 @@ __all__ = [
     "keep",
     "list_acceptance",
     "record",
+    "record_proofs",
+    "record_step_proofs",
     "show_acceptance",
     "use_cases",
     "waive",

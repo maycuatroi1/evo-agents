@@ -154,6 +154,21 @@ class LoopTick(Job):
         )
 
 
+class SrsProofs(Job):
+    name = jobs.SRS_PROOFS
+
+    async def run(
+        self, context: JobContext, project_id: int, run_id: int, recorder_id: int, found: list, note: str
+    ) -> dict:
+        record = hub(context).srs_proofs
+        if record is None:
+            log.warning(
+                "no srs_proofs was handed to this worker: no use case result recorded", extra={"run_id": run_id}
+            )
+            return {"no_srs_proofs": 1}
+        return await record(hub_engine(context), project_id, run_id, recorder_id, found, note)
+
+
 class RecordSpend(Job):
     name = jobs.RECORD_SPEND
     cron = "* * * * *"

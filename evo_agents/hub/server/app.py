@@ -68,6 +68,7 @@ from evo_agents.hub.server.memories.service.upkeep import upkeep as memory_upkee
 from evo_agents.hub.server.plugins.routes.bridge import bridge_gate
 from evo_agents.hub.server.releases.service.check import release_pass as release_pass
 from evo_agents.hub.server.security import Authenticate
+from evo_agents.hub.server.srs.service.acceptance import record_step_proofs as srs_proofs  # noqa: F401
 from evo_agents.hub.server.systems.routes import traces as system_trace_views
 from evo_agents.kg import pacing
 from evo_agents.plugins.signing import default_sigstore

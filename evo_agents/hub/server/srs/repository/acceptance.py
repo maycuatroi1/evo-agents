@@ -44,9 +44,23 @@ async def insert_result(conn: AsyncConnection, values: dict) -> int:
 
 
 async def output(conn: AsyncConnection, project_id: int, output_id: int):
-    """(name, sha256, run_id) of output ``output_id`` of a run of project ``project_id``; None when it has none such."""
+    """(id, name, sha256, run_id) of output ``output_id`` of a run of project ``project_id``; None when it has none
+    such."""
     o = tables.run_outputs
-    query = select(o.c.name, o.c.sha256, o.c.run_id).where(o.c.id == output_id, o.c.project_id == project_id)
+    query = select(o.c.id, o.c.name, o.c.sha256, o.c.run_id).where(o.c.id == output_id, o.c.project_id == project_id)
+    return (await conn.execute(query)).first()
+
+
+async def run_output(conn: AsyncConnection, project_id: int, run_id: int, name: str):
+    """(id, name, sha256, run_id) of the newest output ``name`` of run ``run_id`` of project ``project_id``; None when
+    it has none such."""
+    o = tables.run_outputs
+    query = (
+        select(o.c.id, o.c.name, o.c.sha256, o.c.run_id)
+        .where(o.c.project_id == project_id, o.c.run_id == run_id, o.c.name == name)
+        .order_by(o.c.id.desc())
+        .limit(1)
+    )
     return (await conn.execute(query)).first()
 
 
@@ -58,4 +72,4 @@ async def attachment(conn: AsyncConnection, user_id: int, attachment_id: int):
     return (await conn.execute(query)).first()
 
 
-__all__ = ["attachment", "insert_result", "output", "results"]
+__all__ = ["attachment", "insert_result", "output", "results", "run_output"]

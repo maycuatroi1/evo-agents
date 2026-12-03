@@ -46,13 +46,25 @@ class StepProof(BaseModel):
     """The proof of one criterion a step names (``evo_agents.hub.proofs``)."""
 
     id: str = Field(pattern=r"^a\d+$", max_length=20, description="the criterion's id in the plan's acceptance")
-    kind: proofs.Kind = Field(description="test (path::name), command, or n/a")
+    kind: proofs.Kind = Field(description="test (path::name), command, n/a, output (a file of the run) or url")
     locator: str | None = Field(
-        None, min_length=1, max_length=proofs.MAX_PROOF_CHARS, pattern=LINE, description="the test or the command"
+        None,
+        min_length=1,
+        max_length=proofs.MAX_PROOF_CHARS,
+        pattern=LINE,
+        description="the test, the command, the output's path under .evo-run/outputs/ or the URL",
     )
     reason: str | None = Field(
         None, min_length=1, max_length=proofs.MAX_PROOF_CHARS, pattern=LINE, description="with n/a: why"
     )
+    environment: str | None = Field(
+        None,
+        min_length=1,
+        max_length=proofs.MAX_ENVIRONMENT_CHARS,
+        pattern=LINE,
+        description="with output and url: the environment it was checked on",
+    )
+    output_id: int | None = Field(None, ge=1, description="with output: the run's output, when the worker sent it")
 
     @model_validator(mode="after")
     def _kind_has_its_key(self):
@@ -60,6 +72,8 @@ class StepProof(BaseModel):
             raise ValueError(f"the proof of {self.id} is n/a, which comes with a reason")
         if self.kind != proofs.NA and not self.locator:
             raise ValueError(f"the proof of {self.id} is a {self.kind}, which comes with its locator")
+        if self.kind in proofs.EVIDENCE and not self.environment:
+            raise ValueError(f"the proof of {self.id} is an {self.kind}, which comes with its environment")
         return self
 
 
