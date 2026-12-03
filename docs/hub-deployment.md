@@ -36,6 +36,28 @@ first when the release has a migration). As it starts, the api turns off every i
 longer covers the release, and every hub admin who has signed in gets the notice `plugin_disabled`: run
 `evo-agents hub plugin list` after an upgrade and upgrade those plugins.
 
+## Dependencies from uv.lock
+
+The hub's image installs the versions `uv.lock` holds, not what `pyproject.toml`'s ranges resolve to on the day of
+the build. `deploy/hub/Dockerfile` runs `uv export --frozen` of the extras `hub-server`, `graphify`, `semantic`,
+`ingest` and `entities`, pip installs that list with `--no-deps --require-hashes`, each file against its hash, then
+installs evo-ak itself with `--no-deps`; `pip check` and `core_install check` follow, as before. A new release of a
+dependency on PyPI therefore changes neither a hub built from source nor a published image until `uv.lock` names it,
+and the ci jobs (`.github/workflows/ci.yml`) install from the same lock. The smoke test of `images.yml` compares
+`pip freeze` of the image with `uv export --frozen` of those extras (`scripts/image_matches_lock.py`).
+
+To move a dependency, change `uv.lock` and merge it:
+
+```sh
+uv lock --upgrade-package lumen-client       # that package alone, and what uv pulls along
+uv lock --check                              # the lock matches pyproject.toml
+uv export --frozen --all-extras --no-emit-project --no-dev -o locked.txt
+uvx pip-audit -r locked.txt --require-hashes --disable-pip
+```
+
+A change of a range in `pyproject.toml` needs `uv lock` in the same commit: `--frozen` installs the lock as it is, and
+the audit of a release (`docs/releases.md`, section The audit gate) fails on a lock that no longer matches.
+
 ## Core plugins in the image
 
 Core plugins are Python packages that run in the hub's own processes (`docs/plugins.md`, section Core plugins). The

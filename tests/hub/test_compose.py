@@ -313,19 +313,45 @@ def _instructions(text: str) -> list[str]:
     return [" ".join(part.split()) for part in "\n".join(lines).replace("\\\n", " ").splitlines() if part.strip()]
 
 
-def test_dockerfile_installs_the_pinned_then_the_extra_core_plugins_into_the_venv_and_checks_them():
+def _stages() -> tuple[list[str], list[str]]:
+    """The build stage and the runtime stage of the Dockerfile, uv's stage left out."""
     instructions = _instructions(DOCKERFILE.read_text())
     stages = [index for index, line in enumerate(instructions) if line.startswith("FROM ")]
-    assert len(stages) == 2, "a build stage and the runtime stage"
-    build, runtime = instructions[stages[0] : stages[1]], instructions[stages[1] :]
+    assert [instructions[index] for index in stages] == [
+        "FROM ${UV_IMAGE} AS uv",
+        "FROM ${PYTHON_IMAGE} AS build",
+        "FROM ${PYTHON_IMAGE}",
+    ], "uv's stage, a build stage and the runtime stage"
+    return instructions[stages[1] : stages[2]], instructions[stages[2] :]
+
+
+def test_dockerfile_installs_the_locked_dependencies_with_hashes():
+    build, runtime = _stages()
+    joined = "\n".join(build)
+    assert "COPY pyproject.toml uv.lock README.md LICENSE MANIFEST.in ./" in build
+    assert "!uv.lock" in DOCKERIGNORE.read_text().splitlines(), "uv.lock must reach the build context"
+    [install] = [line for line in build if "uv export" in line]
+    export = "uv export --frozen --no-emit-project --no-dev --format requirements.txt"
+    extras = "--extra hub-server --extra graphify --extra semantic --extra ingest --extra entities"
+    assert f"{export} {extras} > /tmp/locked.txt" in install, "the image's extras, from uv.lock as it is"
+    assert install.index("pip install --no-deps --require-hashes -r /tmp/locked.txt") < install.index(
+        "pip install --no-deps ."
+    ), "the locked dependencies, each against its hash, then evo-ak without resolving its dependencies again"
+    assert "pip install '.[" not in joined, "pip would resolve the open ranges of pyproject.toml again"
+    assert joined.index("uv export") < joined.index("pip check") < joined.index("core_install check")
+    assert "uv" not in " ".join(line for line in runtime if line.startswith(("COPY", "RUN"))), "uv stays in the build"
+
+
+def test_dockerfile_installs_the_pinned_then_the_extra_core_plugins_into_the_venv_and_checks_them():
+    build, runtime = _stages()
     joined = "\n".join(build)
     pinned = joined.index("deploy/hub/core-plugins.txt /tmp/core-plugins.txt")  # copied into the build stage
-    hub = joined.index("pip install '.[hub-server,graphify,semantic,ingest,entities]'")
+    hub = joined.index("pip install --no-deps .")
     extra = joined.index(f'ARG {EXTRA}=""')
     secret = joined.index(f"RUN --mount=type=secret,id={INDEX_SECRET},required=false")
     check = joined.index("python -I -m evo_agents.plugins.core_install check")
     assert hub < pinned < extra < secret < check, "the hub, then the pinned plugins, then the extra ones, then check"
-    installs = [line for line in build if "-r /tmp/" in line]
+    installs = [line for line in build if "-r /tmp/pinned.txt" in line or "-r /tmp/extra.txt" in line]
     assert len(installs) == 2 and all(line.count(PIP_FLAGS) == 1 for line in installs), (
         f"pip installs the core plugins with {PIP_FLAGS}: exactly the lines core_install wrote, each against its hash"
     )
