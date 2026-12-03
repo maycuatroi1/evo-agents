@@ -17,6 +17,7 @@ from __future__ import annotations
 import json
 from datetime import UTC, datetime, timedelta
 from functools import partial
+from pathlib import Path
 
 import pytest
 
@@ -30,11 +31,13 @@ from sqlalchemy import delete, func, insert, select
 from evo_agents.hub.kg.client.push import Pusher
 from evo_agents.hub.kg.eval.coverage import REVIEW_WORDS
 from evo_agents.hub.kg.protocol import knowledge_config
+from evo_agents.hub.kg.serve.graph import BuiltGraph
 from evo_agents.hub.migrate import migrate
 from evo_agents.hub.server.collect import collect
 from evo_agents.hub.server.kg.routes import health as kg_health
 from evo_agents.hub.server.kg.service import health as health_service
 from evo_agents.hub.tables import core as tables
+from evo_agents.kg import health as graph_health
 from evo_agents.kg.project import load_project_at
 from evo_agents.kg.review import RULES
 from evo_agents.kg.sync import sync_project
@@ -635,6 +638,66 @@ def test_the_eval_asks_the_holdout_set_through_the_agent_sink_and_pushes_its_sig
     assert world.client.portal.call(again, {"methods": score}) == [], "the same measure pushes once"
     assert world.client.portal.call(again, {"why": "no graph"}) == []
     assert world.client.portal.call(again, {"methods": {"kg_search": {"hit@5": 0.0, "tokens_per_file": None}}}) == []
+
+
+def stale_eval(world, tmp_path, monkeypatch, files_of) -> dict:
+    """The eval of the night's measure of ``world``'s project, read from the graph of the demo project of
+    tests.kg.projects built in memory (it holds the live files of its repo app), with a stored set whose holdout
+    questions answer in ``files_of(live)``, a list of lists of "repo:path"; the body of the measure's ``eval``."""
+    from evo_agents.kg.evaluate import HOLDOUT, split_of
+    from tests.kg import built
+    from tests.kg.projects import make_project
+
+    monkeypatch.setenv("EVO_KG_HOME", str(tmp_path / "home"))
+    demo = make_project(tmp_path, tmp_path / "home")
+    built.sync_build(demo)
+    live = sorted(graph_health.source_files(demo)["app"]["files"])[0]
+    graph_of(world)
+    ids = [f"s{n}" for n in range(200) if split_of(f"s{n}") == HOLDOUT]
+    answers = files_of(live)
+    questions = [
+        {"id": ids[n], "question": Path(live).stem, "type": "where", "files": files} for n, files in enumerate(answers)
+    ]
+    assert put_set(world, questions=questions).status_code == 200
+    view = built.view_of(demo)
+    snap = built.snapshot_of(demo)
+
+    def read(loaded, graphs, ceiling):
+        graph = BuiltGraph(snap.build, None, None, snap.content_hash, 0, 0, datetime.now(UTC))
+        return view, graph
+
+    monkeypatch.setattr(health_service, "snapshot_of", read)
+    assert measured(world, tmp_path=tmp_path) == {"measured": 1}
+    ((_, _, body, _),) = health_rows(world.db)
+    return body["eval"]
+
+
+def test_a_holdout_question_whose_answer_files_left_the_graph_is_skipped_as_stale_by_the_night_measure(
+    world,
+    tmp_path,
+    monkeypatch,  # noqa: F811
+):
+    found = stale_eval(
+        world,
+        tmp_path,
+        monkeypatch,
+        lambda live: [["app:removed/old.py", "app:removed/older.py"], [f"app:{live}"]],
+    )
+    assert found["skipped_by"] == {"stale_answers": 1}
+    assert found["skipped_by_type"] == {"where": {"stale_answers": 1}}
+    assert found["questions"] == 1 and found["dropped"] == 0.0, "a stale stored question is no dropped plan step"
+
+
+def test_a_holdout_question_with_one_live_and_one_gone_file_is_scored_on_the_live_stale_one_by_the_night_measure(
+    world,
+    tmp_path,
+    monkeypatch,  # noqa: F811
+):
+    found = stale_eval(world, tmp_path, monkeypatch, lambda live: [[f"app:{live}", "app:removed/old.py"]])
+    assert not found.get("skipped_by"), "a question that keeps a live file is not skipped"
+    assert found["questions"] == 1
+    row = found["methods"]["kg_search"]
+    assert row["n"] == 1 and row["hit@5"] == 1.0, "the live file ranks within 5 and the gone one costs no recall"
 
 
 def test_the_review_queue_is_counted_on_the_snapshot_of_the_hubs_tables(world, tmp_path):  # noqa: F811
