@@ -20,7 +20,13 @@ from evo_agents.hub.server.base.errors import Forbidden, NotFound
 from evo_agents.hub.server.credentials.models.leases import MAX_TARGET_CHARS, RELEASE_OFF_GITHUB
 from evo_agents.hub.server.credentials.models.sealing import Sealed
 from evo_agents.hub.server.credentials.repository import leases as repository
-from evo_agents.hub.server.credentials.service.share_leases import Refusal, kg_pool_logins, own_secrets, shared_secrets
+from evo_agents.hub.server.credentials.service.share_leases import (
+    Refusal,
+    carried_secrets,
+    kg_pool_logins,
+    own_secrets,
+    shared_secrets,
+)
 from evo_agents.hub.server.orgs.repository.chart import ended_refusal
 from evo_agents.hub.server.repo_origins import RepoOrigin, repo_origins
 from evo_agents.hub.server.runs.models import NOT_HELD
@@ -125,6 +131,7 @@ class LeaseSecret:
     owner_id: int | None  # the member who owns it; None for an agent's account
     share_id: int | None = None  # the share another member lent it under (``share_leases``); None for the run's owner's
     for_run: bool = False  # that share is for this run alone: an admin gave its value for it (``credential_answers``)
+    for_project: bool = False  # that share is for everyone on the project: its read secret, taken last (``choose``)
     agent: str | None = None  # the handle of the agent profile that owns it (``agent_accounts``); None: a member's
     profile_id: int | None = None  # that profile
     pool: str | None = None  # the account pool it is leased from (``account_pools``); None: not from one
@@ -259,6 +266,12 @@ async def survey_run(
         rows += shared
     allowed = allowed_secrets(run.curator)
     rows = [row for row in rows if leasable(run, allowed, row)]
+    if run.curator is None and not run.release:  # what an earlier run of its chain held, whatever narrowed it since
+        held = {row.id for row in rows}
+        for row in await repository.rows(conn, carried_secrets(run, worker_id, lock=lock, refreshable=refreshable)):
+            if row.id not in held:
+                held.add(row.id)
+                rows.append(row)
     if run.command:  # no model is called: no model account of the owner's, a share's or a pool's
         rows = [row for row in rows if not (row.kind == "env" and row.env_var in MODEL_ENV_VARS)]
     else:
@@ -294,6 +307,7 @@ async def survey_run(
             owner_id=row.owner_id,
             share_id=getattr(row, "share_id", None),
             for_run=bool(getattr(row, "for_run", False)),
+            for_project=bool(getattr(row, "for_project", False)),
         )
         for row in rows
         if not (row.kind == "env" and row.env_var in claimed)
@@ -378,8 +392,12 @@ def choose(survey: Survey) -> None:
             continue
         covering = [secret for secret in git if matches(secret.url_prefix, origin)]  # pyright: ignore[reportArgumentType]
         if covering:
-            # the owner's own first, then the longest prefix; a stable sort keeps this worker's first, then the name
-            first = sorted(covering, key=lambda s: (s.share_id is not None, -len(normalize_origin(s.url_prefix))))  # pyright: ignore[reportArgumentType]
+            # the owner's own first, then one shared with them, then the project's read secret, then the longest
+            # prefix; a stable sort keeps this worker's first, then the name
+            first = sorted(
+                covering,
+                key=lambda s: (s.share_id is not None, s.for_project, -len(normalize_origin(s.url_prefix))),  # pyright: ignore[reportArgumentType]
+            )
             survey.git[repo] = first[0]
         elif on_github is not None and survey.run.allows(profiles.GITHUB_APP):
             survey.github[repo] = on_github

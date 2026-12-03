@@ -925,6 +925,32 @@ The share's `level` is source 6 of the autonomy levels (`docs/autonomy.md`): fro
 under the share acts at most at that level, the lowest level among its shares when it holds several
 (`run_autonomy.share_levels`); a share without a level limits nothing, and a level never raises a run.
 
+#### The project's read secret
+
+A git secret shared with everyone for one project is that project's read secret: any member's run there, one of a
+member with no git secret of their own or of a bot account, clones and fetches with it. It is taken for an origin
+last, after the dispatcher's own and one shared with them, so a push goes through those. The hub cannot tell a token
+that reads from one that writes: give one that only reads (a GitLab deploy token or a project access token with
+`read_repository`). It is leased and audited like any lease under a share.
+
+```sh
+evo-agents hub secret set lumen-read --kind git --url-prefix https://gitlab.lumenops.example/lumen/ --project northwind
+evo-agents hub secret share lumen-read --all --project northwind
+```
+
+A dispatch is refused at once (409, nothing queued) when a repo of the run is read by the project's runs with a git
+secret bound to the project, and the dispatcher holds none of them, neither their own nor one shared with them: the
+error names the repo and its origin and says how to add one or ask for a share
+(`runs/service/dispatch.py`, `credentials/service/coverage.py`). A repo on github.com (the GitHub App's) and one no
+git secret of the project covers go as before, left to the worker's own credentials.
+
+#### A run that goes on from another
+
+A run that resumes a run, or follows up in the same session (`runs.resume_of_run_id`), is leased again every secret an
+earlier run of that chain was leased for the same principal, on whatever worker it lands and whatever narrowed the
+secret's bindings or the agent's profile since, while the secret is live and the share it came under, if any, is.
+The principal's autonomy stops (K7) still apply (`share_leases.carried_secrets`).
+
 ### Copying a secret to another hub
 
 The owner of a secret may copy it to another hub where they have a login, without the value passing through their
@@ -1121,7 +1147,10 @@ evo-agents hub run access 41 --revoke                         # stop it: its tok
 
 `--as-me` sends `as_me: true` with `POST /v1/projects/{p}/runs` or `.../plan-runs`; `hub run access` is `PUT
 /v1/projects/{p}/runs/{id}/access` with `{"as_me": true|false}`, which only the member who dispatched the run may call,
-on a run that has not ended (409 otherwise). A rerun keeps the choice of the run it reruns unless its body names
+on a run that has not ended (409 otherwise). Letting a run, or stopping it, does the same for every run of its
+chain that the same member dispatched and that has not ended: the runs it resumes or retries and those that resume or
+retry it (`runs.resume_of_run_id`, `runs.parent_run_id`), each with its own audit row ending in `chain=<id>`; a run that
+has ended may be named when a run of its chain has not. A rerun keeps the choice of the run it reruns unless its body names
 `as_me`, and the run that resumes a parked run and the next attempt of a lost one keep it too. `hub run show` says
 "it runs as them on the hub's API" after who dispatched it, and its `--json`, like every Run the hub answers, carries
 `as_owner` and `as_owner_since`, when the owner let it (the time of the run before it for a run that resumes or retries

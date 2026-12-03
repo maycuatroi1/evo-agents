@@ -408,7 +408,8 @@ async def change_access(engine, user: Principal, project: str, run_id: int, body
     run's token at once, and either is audited; asking for what the run does already changes nothing and is not. Only
     the run's owner (403 for another member), never with a run's token (``runs.service.access.refuse_onward``, as the
     middleware's group run access refuses the route already); to let it, a run of a kind that may (409) that has not
-    ended (409), from a web session when the run is on a worker that takes runs dispatched from the web only."""
+    ended (409), from a web session when the run is on a worker that takes runs dispatched from the web only. Letting
+    or stopping it lets or stops the runs of its chain too (``let_run_as_owner``, ``_chain_to_let``)."""
     run_access.refuse_onward(user, True)
     async with engine.begin() as conn:
         access, row = await owned_run(conn, user, project, run_id, "change the access of")
@@ -424,6 +425,13 @@ async def change_access(engine, user: Principal, project: str, run_id: int, body
             ended = await run_access.end_access(conn, run_id)
             done = run_target(project, plan_id, key, run_id) + f" by=access tokens={ended}"
             await run_access.record(conn, user, access.project_id, done, granted=False)
+            for other in await _chain_to_let(conn, run_id, user.user_id, as_owner=True):
+                await conn.execute(update(r).values(as_owner=False, as_owner_since=None).where(r.c.id == other.id))
+                ended = await run_access.end_access(conn, other.id)
+                done = run_target(project, other.plan_id, other.step_key, other.id)
+                await run_access.record(
+                    conn, user, access.project_id, f"{done} by=access chain={run_id} tokens={ended}", granted=False
+                )
         view = await run_view(conn, run_id)
     log.info("run access changed", extra={"run_id": run_id, "as_owner": body.as_me, "login": user.login})
     return view
@@ -431,14 +439,19 @@ async def change_access(engine, user: Principal, project: str, run_id: int, body
 
 async def let_run_as_owner(conn: AsyncConnection, user: Principal, access, project: str, run_id: int, how: str) -> bool:
     """Let run ``run_id`` of ``project``, which ``user`` dispatched and whose row the caller holds locked, run as them
-    (``runs.service.access``), in the caller's transaction; whether its row changed (false when it ran as them already). Only a
-    run of a kind that may (409) that has not ended (409), from a web session when the run is on a worker that takes runs
-    dispatched from the web only. The audit row run_access.grant ends its target with ``how``, such as ``by=access``
-    or ``by=decision:12``."""
+    (``runs.service.access``), in the caller's transaction, and with it every run of its chain that they dispatched,
+    may run as them and has not ended (``_chain_to_let``); whether a row changed (false when they all ran as them
+    already). Only a run of a kind that may (409) that has not ended (409) unless a run of its chain has not, from a
+    web session when the run is on a worker that takes runs dispatched from the web only. The audit row
+    run_access.grant ends its target with ``how``, such as ``by=access`` or ``by=decision:12``, and ``chain=<run_id>``
+    for a run of the chain."""
     r = tables.runs
-    found = select(r.c.as_owner, r.c.state, r.c.kind, r.c.plan_id, r.c.step_key).where(r.c.id == run_id)
+    found = select(r.c.as_owner, r.c.state, r.c.kind, r.c.plan_id, r.c.step_key, r.c.dispatched_by).where(
+        r.c.id == run_id
+    )
     row = (await conn.execute(found)).one()
-    if row.as_owner:
+    others = await _chain_to_let(conn, run_id, row.dispatched_by)
+    if row.as_owner and not others:
         return False
     check_dispatcher(access)
     await check_seat(conn, user, "letting a run run as you")
@@ -446,14 +459,49 @@ async def let_run_as_owner(conn: AsyncConnection, user: Principal, access, proje
         curator_policy,  # it reads runs through the routes of this package
     )
 
-    curator = await curator_policy(conn, access.project_id, row.kind, row.plan_id) is not None
-    refusal = run_access.may_run_as_owner(row.kind, curator)
-    if refusal is not None:
-        raise HTTPException(409, f"run {run_id} cannot run as you: {refusal}")
-    if row.state not in runs.ACTIVE_STATES:
-        raise HTTPException(409, f"run {run_id} is {row.state}, which is final: it has no agent to run as you")
-    await web_only_steering(conn, user, run_id, "let it run as you", "do it on the web", "changed")
-    await conn.execute(update(r).values(as_owner=True, as_owner_since=func.now()).where(r.c.id == run_id))
-    done = f"{run_target(project, row.plan_id, row.step_key, run_id)} {how}"
-    await run_access.record(conn, user, access.project_id, done, granted=True)
-    return True
+    changed = False
+    if not row.as_owner:
+        curator = await curator_policy(conn, access.project_id, row.kind, row.plan_id) is not None
+        refusal = run_access.may_run_as_owner(row.kind, curator)
+        if refusal is not None:
+            raise HTTPException(409, f"run {run_id} cannot run as you: {refusal}")
+        if row.state in runs.ACTIVE_STATES:
+            await web_only_steering(conn, user, run_id, "let it run as you", "do it on the web", "changed")
+            await conn.execute(update(r).values(as_owner=True, as_owner_since=func.now()).where(r.c.id == run_id))
+            done = f"{run_target(project, row.plan_id, row.step_key, run_id)} {how}"
+            await run_access.record(conn, user, access.project_id, done, granted=True)
+            changed = True
+        elif not others:
+            raise HTTPException(409, f"run {run_id} is {row.state}, which is final: it has no agent to run as you")
+    for other in others:
+        if await curator_policy(conn, access.project_id, other.kind, other.plan_id) is not None:
+            continue
+        try:
+            await web_only_steering(conn, user, other.id, "let it run as you", "do it on the web", "changed")
+        except HTTPException:
+            continue  # its worker takes runs dispatched from the web only: a token lets the run it named alone
+        await conn.execute(update(r).values(as_owner=True, as_owner_since=func.now()).where(r.c.id == other.id))
+        done = f"{run_target(project, other.plan_id, other.step_key, other.id)} {how} chain={run_id}"
+        await run_access.record(conn, user, access.project_id, done, granted=True)
+        changed = True
+    return changed
+
+
+async def _chain_to_let(conn: AsyncConnection, run_id: int, dispatched_by: int, *, as_owner: bool = False) -> list:
+    """The other runs of run ``run_id``'s chain (``runs.service.access.run_chain``) that member ``dispatched_by``
+    dispatched, of a kind that may run as them and not ended, whose as_owner is ``as_owner``, locked, by id."""
+    r = tables.runs
+    found = (
+        select(r.c.id, r.c.kind, r.c.plan_id, r.c.step_key)
+        .where(
+            r.c.id.in_(run_access.run_chain(run_id)),
+            r.c.id != run_id,
+            r.c.dispatched_by == dispatched_by,
+            r.c.kind.in_(run_access.AS_OWNER_KINDS),
+            r.c.state.in_(runs.ACTIVE_STATES),
+            r.c.as_owner.is_(as_owner),
+        )
+        .order_by(r.c.id)
+        .with_for_update(of=r)
+    )
+    return list((await conn.execute(found)).all())
