@@ -8,10 +8,14 @@ the first call after a deploy finds it held. A build that writes the tables noti
 (``GraphStore.notify``); the coordinator, subscribed on the process's listener (``evo_agents.hub.server.listen``),
 then builds the project's new snapshot in a background task (from the rows the notice names changed, applied to
 the snapshot held, ``kg_graph_delta``, when it can; from every row otherwise) and swaps it in with one assignment: a reader holds the
-snapshot it was given until it is done. A reader that found a build newer than the snapshot held waits up to
-FRESH_WAIT for that load, so a graph read right after a build answers from it, and is given the older one after. After the listener (re)connects, every project
-held is read again, since a notification sent while nobody listened is lost. A snapshot is the whole graph: each
-reader sees it through its own clearance and audience (``evo_agents.kg.snapshot.search.SnapshotSearch``)."""
+snapshot it was given until it is done. A tool call is answered from the snapshot held while the next one loads
+(``ready``, plan kg-search-fast-under-load criterion a4); another reader that found a build newer than the snapshot held
+waits up to FRESH_WAIT for that load, so a graph read right after a build answers from it, and is given the older one
+after. A load gives the GIL up as it goes (``evo_agents.kg.pacing``), an apply of a build's changes as a read of every
+row does, and makes the masks of the readers of the snapshot it replaces before the swap (``warmed_like``). A notice
+that comes while a read of every row runs is queued behind it and applied after it. After the listener (re)connects,
+every project held is read again, since a notification sent while nobody listened is lost. A snapshot is the whole
+graph: each reader sees it through its own clearance and audience (``evo_agents.kg.snapshot.search.SnapshotSearch``)."""
 
 from __future__ import annotations
 
@@ -44,6 +48,7 @@ from evo_agents.hub.tables import core as tables
 from evo_agents.kg import pacing as kg_pacing
 from evo_agents.kg import settings as kg_settings
 from evo_agents.kg.pacing import pacing
+from evo_agents.kg.snapshot import masks as snapshot_masks
 from evo_agents.kg.snapshot.core import Snapshot, SnapshotView, StoreRows
 from evo_agents.kg.snapshot.delta.core import warmed
 
@@ -272,6 +277,19 @@ def hub_build(rows: StoreRows, build_id: int | None) -> tuple[StoreRows, int]:
     return dataclasses.replace(rows, summary={**rows.summary, "build_id": build_id}), build_id
 
 
+def warmed_like(snap: Snapshot, old: Snapshot) -> Snapshot:
+    """``snap`` with the masks of the readers ``old`` was read by made now (``snapshot_masks.sight``, and each
+    ceiling a reader read within): the first calls after a swap made them, each in its turn, and were twice as slow
+    for a minute. Runs in the load's paced thread, before the swap."""
+    policies = old.__dict__.get("_policies")
+    sights = {} if policies is None else dict(policies.__dict__.get("_sights") or {})
+    for reader, sight in sights.items():
+        made = snapshot_masks.sight(snap, reader)
+        for ceiling in list(sight._within):
+            made.within(ceiling)
+    return snap
+
+
 async def held_for(conn: AsyncConnection, project_id: int, build_id: int) -> Held | None:
     """The project's snapshot for a reader that has only its connection: the one the api keeps
     (``SnapshotCoordinator.api``, ``SnapshotCoordinator.held``), None while its first load runs, else one read on ``conn`` (``load_on``), as in a
@@ -406,9 +424,10 @@ class SnapshotCoordinator:
     async def ready(self, project_id: int, build_id: int, wait: float | None = None) -> Held | None:
         """``current`` for a tool call: a project with no snapshot in memory waits up to ``wait`` seconds (FIRST_WAIT)
         for its first load and then answers None while the load goes on (``loading``, ``unready``), instead of holding
-        the call for the minutes a large graph takes, past the 120 s an agent's MCP call waits."""
+        the call for the minutes a large graph takes, past the 120 s an agent's MCP call waits. A call never waits for
+        a newer build's load (``current`` with no wait): it is answered from the snapshot held meanwhile."""
         if project_id in self._held:
-            return await self.current(project_id, build_id)
+            return await self.current(project_id, build_id, wait=0)
         if self._listener is not None:
             self._listener.start()
         task = self._load(project_id)
@@ -417,7 +436,7 @@ class SnapshotCoordinator:
             task.add_done_callback(self._done)
         with contextlib.suppress(Exception):  # past ``wait`` the load goes on; a failed one is logged by ``_done``
             await asyncio.wait_for(asyncio.shield(task), FIRST_WAIT if wait is None else wait)
-        return await self.current(project_id, build_id) if project_id in self._held else None
+        return await self.current(project_id, build_id, wait=0) if project_id in self._held else None
 
     def held_build(self, project_id: int) -> int | None:
         """The build of the project's snapshot in memory, None when none is held."""
@@ -606,6 +625,11 @@ class SnapshotCoordinator:
                     self._took[project_id] = asyncio.get_running_loop().time() - queued
         if held is None:
             return None
+        if old is not None and held.snapshot is not old.snapshot:
+            start = time.perf_counter()
+            with pacing(tend, requests_waiting):
+                await asyncio.to_thread(warmed_like, held.snapshot, old.snapshot)
+            stats["warm_s"] = round(time.perf_counter() - start, 3)
         self._keep(project_id, held)
         await self._record(project_id, held, old, path, why, began, stats)
         log.info(
@@ -653,7 +677,9 @@ class SnapshotCoordinator:
             note = kg_graph_delta.note_of(changes)
             if note is None:
                 return None, UNREADABLE, "whole"
-            if held_hash != note.base:
+            if held_hash == note.content_hash:  # a read of every row the notice was queued behind holds it already
+                changes, note = None, kg_graph_delta.unchanged(held_hash)
+            elif held_hash != note.base:
                 return None, OTHER_BASE, "whole"
         elif held_hash is None:
             return None, why, "whole"
@@ -670,7 +696,7 @@ class SnapshotCoordinator:
                 return old, why, "unchanged"
             read = time.perf_counter()
             stats["read_s"] = round(read - start, 3)
-            with uncollected():
+            with uncollected(), pacing(tend, requests_waiting):  # paced as a read of every row is
                 snapshot = await asyncio.to_thread(kg_graph_delta.applied, old.snapshot, found)
             stats["apply_s"] = round(time.perf_counter() - read, 3)
         except Exception as exc:
@@ -771,7 +797,8 @@ class SnapshotCoordinator:
             if not isinstance(note, dict) or note.get("branch_id", MAIN) != MAIN:
                 return
             project_id = note.get("project_id")
-            if project_id not in self._held:
+            queued = project_id not in self._held and project_id in self._loading  # a read of every row runs
+            if project_id not in self._held and not queued:
                 if isinstance(project_id, int) and project_id in self._loads:
                     self._noticed(project_id, note, "not held: the next read loads it")
                 return  # a project nobody read yet is loaded on its first read
@@ -787,7 +814,7 @@ class SnapshotCoordinator:
                 self._noticed(project_id, note, "handed to the load waiting for it", changes)
                 waiting.set_result((changes, why))
                 return
-            self._noticed(project_id, note, "load started", changes)
+            self._noticed(project_id, note, "queued behind the read under way" if queued else "load started", changes)
         for project_id in projects:
             task = self._load(project_id, fresh=True, changes=changes, why=why)
             self._tasks.add(task)
@@ -854,6 +881,7 @@ class SnapshotCoordinator:
             "s": round(time.time() - began, 3),
             "read_s": stats.get("read_s"),
             "apply_s": stats.get("apply_s"),
+            "warm_s": stats.get("warm_s"),
             "finished_at": None,
             "held_after_s": None,
             "first_served_at": None,
