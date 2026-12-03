@@ -24,6 +24,11 @@ class BenchCompare(KgCommand):
         Arg("--min-targets", type=int, metavar="N", help="how many --target sets must (default all)"),
         Arg("--p95-ms", type=float, metavar="MS", help="fail when kg_search's p95 after passes MS"),
         ratio("--tokens-drop", "fail unless tokens per question fall by R"),
+        Arg(
+            "--arms",
+            metavar="BEFORE,AFTER",
+            help="pair these arms of the summaries (kg bench lift), not their sets' method",
+        ),
         JSON,
     )
 
@@ -32,6 +37,9 @@ class BenchCompare(KgCommand):
         from evo_agents.kg.bench.datasets import BenchError
 
         args = ctx.args
+        arms = sel.names(args.arms)
+        if args.arms and len(arms) != 2:
+            raise Failed("--arms takes two arms: BEFORE,AFTER", 2)
         try:
             verdict = compare.compare(
                 compare.load_summary(args.before),
@@ -42,6 +50,7 @@ class BenchCompare(KgCommand):
                 min_targets=args.min_targets,
                 p95_ms=args.p95_ms,
                 tokens_drop=args.tokens_drop,
+                arms=tuple(arms) if arms else None,
             )
         except BenchError as exc:
             raise Failed(str(exc), 2) from None

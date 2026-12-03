@@ -169,6 +169,9 @@ The checks below make the exit code non-zero when they fail. Without any of them
 | `--p95-ms MS` | kg_search's p95 latency in AFTER, over the part, is above MS |
 | `--tokens-drop R` | mean tokens per paired question did not fall by at least the ratio R |
 
+`--arms BEFORE,AFTER` pairs two arms of `kg bench lift` summaries (the `method` of a lift record is its arm), and the
+two summaries may be one file: `compare lift.json lift.json --split lift --arms bare,kg`.
+
 ## Show
 
 `show SUMMARY` prints the numbers per set and part, then runs the checks it is given:
@@ -719,3 +722,35 @@ Reading it honestly:
   nothing to weigh.
 - LocBench has no tune part. The profile of its sampled graphs is all the Curator had there.
 - On a set without a distinct class (`medical`, `music`: all items of class `other`) the Curator named no strategy.
+
+## Lift: Claude Code with and without evo-kg
+
+`kg bench lift` asks what evo-kg changes for a coding agent. A task is a step of a plan of the project that is done
+on or after `--since`, whose evidence names commits that `--checkout` holds and that changed 1 to 10 files not made by
+a tool (lock files, goldens and the like are left out). Its question is the step's title, each path-like token written
+as `[path]`. Its base commit is the first parent of the oldest of its commits, as a Curator replay takes it. Its answer
+is the files the commits changed that the base commit holds.
+
+Each task runs in two arms, Claude Code headless pinned to `claude-sonnet-5-5`, with the same prompt, the same turns at
+most (30) and at most 10 files in the answer:
+
+- `bare`: Read, Grep, Glob and Bash in a repository that holds the history up to the base commit, no MCP server
+  (`--strict-mcp-config`);
+- `kg`: the same plus one MCP server over stdio whose kg_* tools read the graph `kg bench build` makes of the repo at
+  the base commit, never the hub.
+
+```bash
+evo-agents kg bench lift --plans ../evo-agents-harness/plans --checkout . --since 2026-11-04 \
+  --tasks 30 --rerun 10 --cost-max 25 --work ~/.cache/evo-lift --out bench/results/lift-pilot.json
+evo-agents kg bench compare bench/results/lift-pilot.json bench/results/lift-pilot.json --split lift --arms bare,kg
+```
+
+`--rerun N` runs the bare arm again on N tasks as `bare-rerun`, the noise of one measurement. `--dry-run` lists the
+tasks. Each arm's record keeps recall@5, recall@10, precision, all-files@5, the tool calls (all, Grep and Read, kg_*),
+the tokens (input, cache read, cache write, output), `total_cost_usd`, turns, seconds and `memory`: the max RSS of the
+process that built the graph and the most anonymous memory the run's cgroup held while the arm ran.
+
+`--cost-max USD` is a hard stop: a session starts only with at least 0.05 USD left and runs under `--max-budget-usd`
+of what is left (at most `--call-max`, 2 USD by default). One task runs at a time by default (`--jobs 1`), its graph
+built by a process of its own and deleted once its arms end. Every record is appended to `results.jsonl` in `--work`
+as it ends; the same command on the same `--work` keeps them and runs only what is missing.
