@@ -82,6 +82,22 @@ def _logging_as_found():
         logging.getLogger(name).setLevel(value)
 
 
+@pytest.fixture(autouse=True)
+def _secrets_as_found():
+    """Put the values the log masks (``evo_agents.hub.log.register_secret``) back as the test found them. Loading a
+    hub config registers each secret of it before checking its length, and nothing unregisters them: once
+    tests/hub/test_gateway.py loaded EVO_HUB_GATEWAY_SECRET=short, ``redact`` of a later test in the same process
+    turned the word "short" of an ordinary text into ``***`` (tests/hub/test_redact.py, v0.78.2)."""
+    from evo_agents.hub import log
+
+    with log._secrets_lock:
+        found = log._secrets.copy()
+    yield
+    with log._secrets_lock:
+        log._secrets.clear()
+        log._secrets.update(found)
+
+
 def pytest_addoption(parser):
     # pyproject.toml sets asyncio_default_fixture_loop_scope for pytest-asyncio, which some environments have
     # installed; where it is missing, declare the key so pytest does not warn that it is unknown.
