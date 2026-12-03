@@ -97,8 +97,8 @@ def merge(summaries: list[dict], ledger: Path | str | None = None) -> dict:
     return out
 
 
-def _records(summary: dict, bench: str, split: str) -> dict[str, dict]:
-    method = summary["benches"][bench].get("method", "kg_search")
+def _records(summary: dict, bench: str, split: str, method: str | None = None) -> dict[str, dict]:
+    method = method or summary["benches"][bench].get("method", "kg_search")
     return {
         r["id"]: r
         for r in summary.get("tasks", [])
@@ -156,11 +156,14 @@ def bootstrap(diffs: list[float], resamples: int = BOOTSTRAP, seed: int = SEED) 
     return mean, se, means[int(0.025 * resamples)], means[min(resamples - 1, int(math.ceil(0.975 * resamples)) - 1)]
 
 
-def pair(before: dict, after: dict, bench: str, split: str) -> Paired:
+def pair(before: dict, after: dict, bench: str, split: str, arms: tuple[str, str] | None = None) -> Paired:
+    """The tasks of ``bench`` in ``split`` both summaries ran, paired; with ``arms`` the records of the first arm in
+    ``before`` against those of the second in ``after`` (the ``method`` of a ``kg bench lift`` record is its arm)."""
     metric = after["benches"][bench]["primary"]
     if before["benches"][bench]["primary"] != metric:
         raise BenchError(f"{bench}: the summaries score it on {before['benches'][bench]['primary']} and {metric}")
-    a, b = _records(before, bench, split), _records(after, bench, split)
+    first, second = arms or (None, None)
+    a, b = _records(before, bench, split, first), _records(after, bench, split, second)
     ids = sorted(i for i in a.keys() & b.keys() if metric in a[i]["metrics"] and metric in b[i]["metrics"])
     if not ids:
         return Paired(bench, metric, 0)
@@ -233,12 +236,18 @@ def compare(
     min_targets: int | None = None,
     p95_ms: float | None = None,
     tokens_drop: float | None = None,
+    arms: tuple[str, str] | None = None,
 ) -> Verdict:
-    """The paired comparison of two summaries on ``split``, with the checks asked for (see the module)."""
+    """The paired comparison of two summaries on ``split``, with the checks asked for (see the module); ``arms``
+    pairs two arms of ``kg bench lift`` summaries, which may be the same file."""
     common = [b for b in after.get("benches", {}) if b in before.get("benches", {})]
     if not common:
         raise BenchError("the two summaries have no set in common")
-    verdict = Verdict([pair(before, after, b, split) for b in common])
+    if arms:
+        for summary, arm in ((before, arms[0]), (after, arms[1])):
+            if arm not in (summary.get("arms") or []):
+                raise BenchError(f"a summary has no arm {arm}: it ran {', '.join(summary.get('arms') or []) or 'none'}")
+    verdict = Verdict([pair(before, after, b, split, arms) for b in common])
     if gate:
         down = [r.bench for r in verdict.rows if r.regressed]
         verdict.checks.append(
