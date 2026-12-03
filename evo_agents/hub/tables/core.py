@@ -423,6 +423,7 @@ workers, worker_projects, worker_pairings, hub_nightly = tables_workers.worker_t
 machine_samples = tables_workers.machine_samples_table(metadata)  # 0278
 machine_stops = tables_workers.machine_stops_table(metadata)  # 0279
 remote_outages = tables_workers.remote_outages_table(metadata)  # 0281
+project_networks = tables_workers.project_networks_table(metadata)  # 0285
 worker_pools, worker_pool_projects, worker_join_tokens = tables_pools.pool_tables(metadata, workers)  # 0148
 
 runs = Table(

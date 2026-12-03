@@ -309,6 +309,17 @@ WORKER_FEATURES = (
     REMOTE_PROBES,
 )
 HUB_FEATURES = WORKER_FEATURES  # the features a heartbeat may name that the hub keeps
+# The networks of a project (``project_networks``, plan workers-know-their-networks): a name, one or more host:port
+# targets a daemon probes with a TCP connection, and whether every run of the project needs it. A worker has the label
+# net=<name> while its latest probe of every target of the network was green and is at most NETWORK_FRESH_SECONDS old.
+NETWORK_NAME = r"^[a-z0-9][a-z0-9._-]{0,39}$"
+NETWORK_TARGET = r"^[A-Za-z0-9._:\[\]-]{1,253}:[0-9]{1,5}$"  # host:port, a host name or an address ([::1]:22 for IPv6)
+NETWORK_LABEL = "net"
+NETWORK_FRESH_SECONDS = 300
+NETWORK_ERRORS = ("dns", "timeout", "refused", "no_route")  # why a probe of a target was red; another is kept as named
+MAX_NETWORK_TARGETS = 20  # the targets of one network
+MAX_PROJECT_NETWORKS = 50  # the networks of one project
+MAX_PROBED_NETWORKS = 200  # the networks one heartbeat reports, or one answer asks to probe
 Runtime = Literal["claude-code", "opencode", "codex"]
 RUNTIMES: tuple[str, ...] = get_args(Runtime)  # the runtimes of the core; a plugin's is <plugin>/<name>
 # A runtime's name, any included: one of RUNTIMES, or a plugin's <plugin>/<name> (evo_agents.plugins.runtimes). The hub
