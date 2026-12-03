@@ -610,7 +610,8 @@ def run_lift(
     say = options.progress or (lambda line: None)
     work.mkdir(parents=True, exist_ok=True)
     results = work / "results.jsonl"
-    kept = read_results(results)
+    ids = {t.id for t in tasks}
+    kept = [r for r in read_results(results) if r.get("id") in ids]  # a smaller sample reads only its own tasks
     done = {(r["id"], r["method"]) for r in kept if usable(r)}
     # the last record of each task and arm that ran without error: a failed try left before it is not a result
     records = list({(r["id"], r["method"]): r for r in kept if usable(r)}.values())
