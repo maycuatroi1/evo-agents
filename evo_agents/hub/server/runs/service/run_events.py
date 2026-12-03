@@ -119,15 +119,24 @@ async def store_events(
 ) -> EventsAck | RunFull:
     """Store the events of a batch that follow the ``acked`` ones of run ``run_id`` (in ``state``, its row locked by
     the caller, ``last_seq`` the hub's last number), in the caller's transaction: an ``EventsAck``, or ``RunFull`` for
-    a run that would pass its limit. ``record_tools`` writes the run's tool figures again (``tool_stats.record``)."""
+    a run that has no room left even for spend and state. Past MAX_RUN_EVENTS only the reserved kinds are stored
+    (``runs.fitting_events``); the rest is dropped and acknowledged all the same, so the worker goes on sending and
+    the run's later ``usage_update`` events still land. ``record_tools`` writes the run's tool figures again
+    (``tool_stats.record``)."""
     fresh = fresh_events(events, acked)
     if not fresh:
         return EventsAck(ack_seq=acked, stored=0)
-    if last_seq + len(fresh) > runs.MAX_RUN_EVENTS:
-        message = RUN_FULL.format(id=run_id, count=last_seq, limit=runs.MAX_RUN_EVENTS)
-        return RunFull(message, [{"limit": "events_per_run", "max": runs.MAX_RUN_EVENTS, "ack_seq": acked}])
-    rows = await _event_rows(conn, sealer, run_id, last_seq + 1, fresh)
-    await repository.add_events(conn, run_id, rows)
+    ceiling = runs.MAX_RUN_EVENTS + runs.RESERVED_RUN_EVENTS
+    if last_seq >= ceiling:
+        message = RUN_FULL.format(id=run_id, count=last_seq, limit=ceiling)
+        return RunFull(message, [{"limit": "events_per_run", "max": ceiling, "ack_seq": acked}])
+    ack = acked + len(fresh)
+    kept = runs.fitting_events(fresh, lambda event: event.kind, last_seq)
+    rows = await _event_rows(conn, sealer, run_id, last_seq + 1, kept) if kept else []
+    await repository.add_events(conn, run_id, rows, len(fresh))
+    if not kept:
+        return EventsAck(ack_seq=ack, stored=0)
+    fresh = kept
     if state in runs.TERMINAL_STATES:  # the spool's last events, after the end: the figures take them in
         await record_tools(conn, run_id)
     if any(event.kind == "usage_update" for event in fresh):  # what the run spent so far, whatever its state
@@ -139,7 +148,7 @@ async def store_events(
     await notify_events(conn, run_id)
     cut = sum(1 for row in rows if row["truncated"])
     log.debug("run events stored", extra={"run_id": run_id, "stored": len(fresh), "truncated": cut})
-    return EventsAck(ack_seq=acked + len(fresh), stored=len(fresh))
+    return EventsAck(ack_seq=ack, stored=len(fresh))
 
 
 async def post_events(

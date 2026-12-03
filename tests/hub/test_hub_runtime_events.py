@@ -97,8 +97,18 @@ def test_a_long_answer_goes_in_few_parts_each_within_the_event_limit(client, hub
     assert all(event["body"]["content"]["text"].endswith("\n\n") for event in chunks[:-1])  # cut at a paragraph
 
 
-def test_a_run_full_of_events_takes_no_more(client, hub, hub_db, gateway, helper, monkeypatch):
+def test_a_run_full_of_events_takes_only_its_spend(client, hub, hub_db, gateway, helper, monkeypatch):
     monkeypatch.setattr(runs, "MAX_RUN_EVENTS", 0)
+    chat = created(client, hub["owner"], agents=["helper"])
+    sent(client, hub["owner"], chat["id"], "@helper hello")
+    (run_id,) = chat_runs_of(hub_db)
+    assert turn(client, gateway, run_id)["state"] == "done"  # the turn goes on without its text
+    assert [event["kind"] for event in events(client, hub["owner"], run_id)] == ["usage_update"]
+
+
+def test_a_run_with_no_room_even_for_its_spend_takes_no_more(client, hub, hub_db, gateway, helper, monkeypatch):
+    monkeypatch.setattr(runs, "MAX_RUN_EVENTS", 0)
+    monkeypatch.setattr(runs, "RESERVED_RUN_EVENTS", 0)
     chat = created(client, hub["owner"], agents=["helper"])
     sent(client, hub["owner"], chat["id"], "@helper hello")
     (run_id,) = chat_runs_of(hub_db)

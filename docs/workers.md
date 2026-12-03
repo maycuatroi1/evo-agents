@@ -1880,8 +1880,11 @@ those the hub writes (`user_message` when the owner sends a message, `state` on 
 reader never sees an event before the ones numbered below it. A body whose JSON is over 64 KiB is cut and the event
 marked `truncated`: its longest strings end early with the mark `[cut by the hub: the event was over 65536 bytes]`, so
 its keys stay, and a body of many short values becomes `{"cut": "<the start of its JSON>"}`. A run keeps at most
-20,000 events of the worker and the owner: a batch that would pass it stores nothing and gets 413 with the detail
-`{"limit": "events_per_run", "max": 20000, "ack_seq": N}`, and the worker should send no more of that run's events.
+20,000 events of the worker and the owner, and past them 2,000 more of the kinds that carry its spend and state
+(`usage_update`, `state`, `system`), so what a long run spent still lands. The other events of a batch past 20,000 are
+dropped and acknowledged all the same (`stored` counts only the kept ones), so the worker goes on sending. Once a run
+holds 22,000 events, a batch stores nothing and gets 413 with the detail
+`{"limit": "events_per_run", "max": 22000, "ack_seq": N}`, and the worker should send no more of that run's events.
 The hub's own `state` events are written past the limit, since a move must never fail for it.
 
 ### The inbox
