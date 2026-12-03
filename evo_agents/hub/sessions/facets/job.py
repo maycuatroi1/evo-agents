@@ -44,7 +44,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from sqlalchemy import Text, and_, cast, exists, func, or_, select
+from sqlalchemy import Text, and_, cast, exists, func, literal_column, or_, select
 from sqlalchemy.dialects.postgresql import aggregate_order_by
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
@@ -423,10 +423,12 @@ def _upsert(item: Todo, values: dict, updated: tuple[str, ...]):
     statement = pg_insert(f).values(**keys, **values)
     changes = {name: statement.excluded[name] for name in updated}
     changes["updated_at"] = func.now()
+    # literal predicates, so the upsert psycopg prepares still matches the partial index (ops.repository.batches)
     if item.kind == "run":
-        target = {"index_elements": [f.c.run_id], "index_where": f.c.kind == "run"}
+        target = {"index_elements": [f.c.run_id], "index_where": f.c.kind == literal_column("'run'")}
     else:
-        target = {"index_elements": [f.c.project_id, f.c.session_id], "index_where": f.c.kind == "session"}
+        index = [f.c.project_id, f.c.session_id]
+        target = {"index_elements": index, "index_where": f.c.kind == literal_column("'session'")}
     return statement.on_conflict_do_update(**target, set_=changes)
 
 

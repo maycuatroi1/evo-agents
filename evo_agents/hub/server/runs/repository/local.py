@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 
-from sqlalchemy import func, select, update
+from sqlalchemy import func, literal_column, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
@@ -75,7 +75,10 @@ async def insert_local(conn: AsyncConnection, values: dict) -> int | None:
     made = (
         pg_insert(r)
         .values(**values)
-        .on_conflict_do_nothing(index_elements=[r.c.project_id, r.c.session_id], index_where=r.c.kind == "local")
+        # a literal predicate, so the insert psycopg prepares still matches the partial index (ops.repository.batches)
+        .on_conflict_do_nothing(
+            index_elements=[r.c.project_id, r.c.session_id], index_where=r.c.kind == literal_column("'local'")
+        )
         .returning(r.c.id)
     )
     return (await conn.execute(made)).scalar_one_or_none()
