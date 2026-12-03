@@ -5,8 +5,9 @@ name: images
 # than the code (a Dockerfile, its ignore file, the compose files, the dependencies) builds both, smoke-tests them and
 # pushes nothing; the code itself is the tests' and the deploy's, since the hub on Dokploy builds main from source
 # (.github/workflows/deploy.yml). A v* tag builds both and pushes them to GHCR tagged with the version
-# (v0.2.0 -> 0.2.0), which deploy/hub/docker-compose.yml pulls as EVO_HUB_VERSION when it is not told to build. Both
-# runs share layers through the GitHub Actions cache.
+# (v0.2.0 -> 0.2.0), which deploy/hub/docker-compose.yml pulls as EVO_HUB_VERSION when it is not told to build, once
+# the audit of known advisories passes (audit.yml, as release.yml's). Both runs share layers through the GitHub Actions
+# cache. Both smoke tests check that the hub's image holds the versions of uv.lock (scripts/image_matches_lock.py).
 
 on:
   pull_request:
@@ -17,6 +18,7 @@ on:
       - "web/package.json"
       - "web/pnpm-lock.yaml"
       - "pyproject.toml"
+      - "uv.lock"
       - "MANIFEST.in"
       - ".github/workflows/images.yml"
   push:
@@ -86,9 +88,28 @@ jobs:
             curl -fsS -o /dev/null http://127.0.0.1:3000/login
             docker rm -f web
           fi
+      - uses: astral-sh/setup-uv@v10.2.0 # setup-uv tags releases only, no major tag
+        if: matrix.image == 'evo-agents-hub'
+      # pip freeze of the image against uv export of the extras the Dockerfile installs: a version off uv.lock fails.
+      - name: The hub's image holds the versions of uv.lock
+        if: matrix.image == 'evo-agents-hub'
+        env:
+          IMAGE: ${{ fromJSON(steps.meta.outputs.json).tags[0] }}
+        run: |
+          docker run --rm "$IMAGE" pip freeze --all > "$RUNNER_TEMP/freeze.txt"
+          uv export --frozen --no-emit-project --no-dev --no-hashes \
+            --extra hub-server --extra graphify --extra semantic --extra ingest --extra entities > "$RUNNER_TEMP/locked.txt"
+          python3 scripts/image_matches_lock.py "$RUNNER_TEMP/freeze.txt" "$RUNNER_TEMP/locked.txt" deploy/hub/core-plugins.txt
+
+  audit:
+    if: github.ref_type == 'tag'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/audit.yml
 
   publish:
     name: publish ${{ matrix.image }}
+    needs: audit
     if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -133,6 +154,31 @@ jobs:
           labels: |
             org.opencontainers.image.title=${{ matrix.image }}
             org.opencontainers.image.description=${{ matrix.description }}
+      # Built and loaded first, so the smoke test reads the image that the next step pushes from the same cache.
+      - name: Build
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.file }}
+          platforms: linux/amd64
+          push: false
+          load: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          provenance: false
+          cache-from: type=gha,scope=${{ matrix.image }}
+      - uses: astral-sh/setup-uv@v10.2.0 # setup-uv tags releases only, no major tag
+        if: matrix.image == 'evo-agents-hub'
+      # pip freeze of the image against uv export of the extras the Dockerfile installs: a version off uv.lock fails.
+      - name: The hub's image holds the versions of uv.lock
+        if: matrix.image == 'evo-agents-hub'
+        env:
+          IMAGE: ${{ fromJSON(steps.meta.outputs.json).tags[0] }}
+        run: |
+          docker run --rm "$IMAGE" pip freeze --all > "$RUNNER_TEMP/freeze.txt"
+          uv export --frozen --no-emit-project --no-dev --no-hashes \
+            --extra hub-server --extra graphify --extra semantic --extra ingest --extra entities > "$RUNNER_TEMP/locked.txt"
+          python3 scripts/image_matches_lock.py "$RUNNER_TEMP/freeze.txt" "$RUNNER_TEMP/locked.txt" deploy/hub/core-plugins.txt
       - name: Build and push
         uses: docker/build-push-action@v6
         with:
