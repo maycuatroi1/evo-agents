@@ -143,6 +143,10 @@ def test_autonomy_level_a_commit_message_with_a_lease_value_is_refused_and_a_rem
     assert asyncio.run(lease_leaks.leaked_commit(repo, "HEAD", "origin", ["short"])) is None, "too short to look for"
     log = f"{lease_leaks.MARK}abc\nDrop it\n\ndiff --git a/x b/x\n-TOKEN={VALUE}\n+TOKEN=\n"
     assert lease_leaks.leaked(log, [VALUE]) is None, "a commit that takes the value out sends nothing of it"
+    log = f"{lease_leaks.MARK}abc\nEdit near it\n\ndiff --git a/x b/x\n@@ -1,2 +1,2 @@\n TOKEN={VALUE}\n-a\n+b\n"
+    assert lease_leaks.leaked(log, [VALUE]) is None, "a context line is already on the remote"
+    log = f"{lease_leaks.MARK}abc\nSay {VALUE}\n\ndiff --git a/x b/x\n+b\n"
+    assert lease_leaks.leaked(log, [VALUE]) == "abc", "the message is sent"
 
 
 def test_autonomy_level_the_runs_socket_answers_the_commit_alone_for_an_agents_push(repo, tmp_path, monkeypatch):

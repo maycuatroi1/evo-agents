@@ -37,7 +37,10 @@ def leaked(log: str, values: Collection[str]) -> str | None:
         return None
     for chunk in log.split(MARK)[1:]:
         sha, _, rest = chunk.partition("\n")
-        kept = "\n".join(line for line in rest.splitlines() if not line.startswith("-"))
+        message, marker, diff = rest.partition("\ndiff --git ")
+        # The message and the lines the diff adds: a context line or a removed one is already on the remote.
+        added = [line for line in (marker + diff).splitlines() if line.startswith("+") and not line.startswith("+++ ")]
+        kept = "\n".join([message, *added])
         if any(secret in kept for secret in secrets):
             return sha.strip()
     return None
