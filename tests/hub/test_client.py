@@ -193,6 +193,7 @@ def test_harness_hub_url_picks_its_login(home, tmp_path, monkeypatch, capsys):
     assert (credentials.url, credentials.login, credentials.token) == (NORTHWIND, "northwind-dev", NORTHWIND_TOKEN)
     assert "hub.url of" in credentials.source and "harness.yaml" in credentials.source
     assert hub_client.hub_dir() == home / ".evo" / "hub-agents.northwind.example"
+    assert mcp_proxy.session_credentials().token == NORTHWIND_TOKEN, "the MCP proxy signs in the same way"
 
     stand_in = StandIn()
     monkeypatch.setattr(hub_client, "_send", stand_in)

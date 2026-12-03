@@ -282,24 +282,49 @@ evo-agents hub email add ops@lumen.example --user lumen-dev   # a hub admin, for
 An address travels in the body of a request, never in its path, so no access line holds it, and the audit rows of
 `user_email.add` and `user_email.remove` name the row and the member, never the address.
 
-One machine can be signed in to two hubs. `EVO_HUB_HOME` names the directory of a second login, and every command,
-hook and the MCP proxy then read the token, the hub URL and their state files (`hook-state.json`, `memory-state.json`,
-`digest-state.json`, `local/`, `backups/`) from there instead of `~/.evo/hub`. A harness whose project lives on the
-other hub sets it in the `env` of its `.claude/settings.json`, so only the sessions of that harness go there:
+One machine can be signed in to several hubs, one login directory per hub. `hub login --url` writes the login of a
+hub into the directory that already holds that hub's login, else into `~/.evo/hub` when it holds none, else into a new
+`~/.evo/hub-HOST`, so signing in to a second hub keeps the first login:
+
+```sh
+evo-agents hub login --url https://hub.lumen.example         # ~/.evo/hub
+evo-agents hub login --url https://agents.northwind.example  # ~/.evo/hub-agents.northwind.example; ~/.evo/hub stays
+```
+
+A harness whose project lives on a hub names it in its harness.yaml, and every command, hook and the MCP proxy run
+inside that harness then sign in with the login of exactly that URL and keep their state files (`hook-state.json`,
+`memory-state.json`, `digest-state.json`, `local/`, `backups/`) in its directory, with no `EVO_HUB_HOME` and no wrapper:
+
+```yaml
+hub:
+  project: northwind
+  url: https://agents.northwind.example
+```
+
+The harness is the one at or above `CLAUDE_PROJECT_DIR`, the session's directory a hook is handed, or the current
+directory. The URL must be https (or http to a loopback address), as `hub login` checks it, and matches a login only
+when the two are the same string once a trailing slash is dropped: another port, path or host has no login, so a token
+never goes to a URL other than the one it was issued for. With no login for it, a command fails with `not signed in to
+a hub: this harness's hub.url is https://agents.northwind.example and this machine has no login for it: run
+`evo-agents hub login --url https://agents.northwind.example``; a bare `evo-agents hub login` inside that harness
+signs in to its `hub.url`. A harness without `hub.url` signs in with `~/.evo/hub` as before. `hub whoami` ends with a
+line `login from ...` that says which login it used: the pair below, `EVO_HUB_HOME`, the `hub.url` of a harness.yaml, or
+`~/.evo/hub`.
+
+`EVO_HUB_HOME` still names a login directory outright, and comes before `hub.url`: every command, hook and the MCP
+proxy then read the token, the hub URL and their state files from there, and `hub login` writes there whatever the
+URL. A harness can set it in the `env` of its `.claude/settings.json`:
 
 ```json
 { "env": { "EVO_HUB_HOME": "~/.evo/hub-lumen" } }
-```
-
-```sh
-EVO_HUB_HOME=~/.evo/hub-lumen evo-agents hub login --url https://hub.other.example
 ```
 
 A leading `~/` is expanded, since Claude Code passes the value as written; a blank value counts as unset, and a
 relative path is refused, because hooks start in whatever directory the session is in. The worker doctor still checks
 `~/.evo/hub/token` only.
 
-`EVO_HUB_TOKEN` and `EVO_HUB_URL`, both set and not blank, come before any login on disk, `EVO_HUB_HOME`'s included:
+`EVO_HUB_TOKEN` and `EVO_HUB_URL`, both set and not blank, come before any login on disk, `EVO_HUB_HOME`'s and
+`hub.url`'s included:
 the worker daemon sets them for the agent of a run its owner lets run as them, so `evo-agents hub ...` in that run
 acts as the owner with no login on the worker ([credentials.md](credentials.md#a-run-that-runs-as-its-owner)). One of
 them alone changes nothing, and `hub logout` refuses while they are set. A run that lacks them, or an API key, asks

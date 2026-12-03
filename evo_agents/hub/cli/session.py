@@ -2,9 +2,9 @@
 
 ``login`` signs in with GitHub (device flow) and keeps a machine token; ``logout`` revokes it on the hub and deletes it
 here (``--force`` deletes it when the hub cannot be reached); ``whoami`` prints the signed-in login, whether it is an
-admin, its grants, and where the login in use came from (``client.load_credentials``). The rest of the client side of the hub lives in its own modules, at the path of each command:
-``hub token`` in ``cli.token``, ``hub admin`` in ``cli.admin``, ``hub project`` in ``cli.project`` and ``hub
-registry`` in ``cli.registry``.
+admin, its grants, and where the login in use came from (``client.load_credentials``). The rest of the client side
+of the hub lives in its own modules, at the path of each command: ``hub token`` in ``cli.token``, ``hub admin`` in
+``cli.admin``, ``hub project`` in ``cli.project`` and ``hub registry`` in ``cli.registry``.
 
 Standard library only, like ``client``. Results go to stdout; a failure is one ``error:`` line on stderr and the exit
 status ``client.exit_status`` gives it: 69 when the hub or the network could not be reached, 75 when the hub answered

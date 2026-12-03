@@ -142,7 +142,7 @@ class Credentials:
     token: str
     run: int | None = None  # a worker token's, for the agent of this run (``evo_agents.hub.mcp.proxy``)
     from_env: bool = False  # read from TOKEN_VARIABLE and URL_VARIABLE, not from a login directory
-    source: str = field(default="", compare=False)  # where the login came from, as ``hub whoami`` says it (``login_source``)
+    source: str = field(default="", compare=False)  # where the login came from, as ``hub whoami`` says it
 
     def __repr__(self) -> str:  # the token stays out of tracebacks
         run = "" if self.run is None else f", run={self.run}"
@@ -193,9 +193,9 @@ def look_from(directory: Path | str | None) -> None:
 
 
 def _harness_start() -> Path:
-    project = os.environ.get("CLAUDE_PROJECT_DIR", "")
     if _start is not None:
         return _start
+    project = os.environ.get("CLAUDE_PROJECT_DIR", "")
     return Path(project) if project and os.path.isabs(project) else Path.cwd()
 
 
@@ -298,9 +298,10 @@ def _private_dir(directory: Path | None = None) -> Path:
 
 
 def save_credentials(url: str, login: str, token: str, directory: Path | None = None) -> Path:
-    """Save the login of the hub at ``url`` in ``directory`` (default ``hub_dir``). config.json takes the URL and the token together in one atomic write,
-    which is what ``credentials_in`` reads, so a Ctrl-C at any point leaves the old login or the new one, never the
-    token of one hub beside the URL of another. ``token`` is written after it, a copy for scripts that read it."""
+    """Save the login of the hub at ``url`` in ``directory`` (default ``hub_dir``). config.json takes the URL and the
+    token together in one atomic write, which is what ``credentials_in`` reads, so a Ctrl-C at any point leaves the
+    old login or the new one, never the token of one hub beside the URL of another. ``token`` is written after it, a
+    copy for scripts that read it."""
     directory = _private_dir(directory)
     saved = {"url": url, "login": login, "token": token}
     write_private(directory / "config.json", json.dumps(saved, indent=2).encode() + b"\n")
@@ -335,7 +336,10 @@ def saved_credentials() -> Credentials:
     directory, source, wanted = _selected()
     if wanted is None:
         return replace(credentials_in(directory), source=source)
-    hint = f"this harness's hub.url is {wanted} and this machine has no login for it: run `evo-agents hub login --url {wanted}`"
+    hint = (
+        f"this harness's hub.url is {wanted} and this machine has no login for it: "
+        f"run `evo-agents hub login --url {wanted}`"
+    )
     try:
         found = credentials_in(directory)
     except NotSignedIn:
