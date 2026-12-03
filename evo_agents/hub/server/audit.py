@@ -407,6 +407,12 @@ PROBLEM_SET = "problem.set"
 # approved a proposal of @builder that carried them, or " removed proposal=<id>" when a rollback took them away; never
 # an excerpt.
 PROBLEM_EVIDENCE = "problem.evidence"
+# A revision of a rule (evo_agents.hub.server.rules): "<project>/rule R-<n> revision=<n> fields=<the fields whose value
+# changed>" in the project of a rule of a project or a repo, "personal rule R-<n> ..." outside any project for a
+# personal one. rule.set makes or writes it, rule.accept makes it active, rule.retire retires it; never a value.
+RULE_SET = "rule.set"
+RULE_ACCEPT = "rule.accept"
+RULE_RETIRE = "rule.retire"
 # A revision of an opportunity of a project written (evo_agents.hub.server.opportunities), in the project:
 # "<project>/opportunity O-<n> revision=<n> fields=<the fields whose value changed>", then " proposal=<id>" when a writer
 # approved or rolled back a proposal of @builder, and " copy-of=<n>" for a rollback; never a value.

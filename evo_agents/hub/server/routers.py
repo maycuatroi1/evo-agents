@@ -387,7 +387,7 @@ def _plugin_api() -> Routers:
 
 def store() -> Routers:
     """The plugin store, the markets and sellers, a project's admin and plugins, the hub's branding and features, the
-    model catalog and gateway, signals, goals, problems, opportunities, intake and merges."""
+    model catalog and gateway, signals, goals, problems, rules, opportunities, intake and merges."""
     from evo_agents.hub.server.accounts.routes import provider_accounts
     from evo_agents.hub.server.autonomy.routes import policies as autonomy_policies
     from evo_agents.hub.server.gateway.routes import proxy as gateway_proxy
@@ -413,6 +413,7 @@ def store() -> Routers:
     from evo_agents.hub.server.problem_evidence import routes as problem_evidence
     from evo_agents.hub.server.problems import routes as problems
     from evo_agents.hub.server.project_registry.routes import project_admin, project_archive
+    from evo_agents.hub.server.rules import routes as rules
     from evo_agents.hub.server.runs.routes import runnable_models
     from evo_agents.hub.server.seller.routes import api as seller_api
     from evo_agents.hub.server.seller.routes import seller
@@ -452,6 +453,7 @@ def store() -> Routers:
         goals.router,
         problems.router,
         problem_evidence.router,
+        rules.router,
         opportunities.router,
         opportunity_evidence.router,
         intake.router,
