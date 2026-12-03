@@ -111,6 +111,7 @@ from evo_agents.worker.credentials.handover import (  # noqa: F401 (callers read
     helper_command,
     https_url,
     peer_uid,
+    redact,
     remember,
     run_access_env,
     run_values,

@@ -359,3 +359,17 @@ def test_a_secret_that_ends_with_punctuation_is_redacted_trailing_punct(end):
     assert value not in cleaned and counts == {"password": 1}
     concatenated = f'db_password = "{value}" + suffix\n'
     assert redact_file(concatenated, "app/settings.py") == (concatenated, {})
+
+
+def test_redact_file_replaces_a_telegram_bot_token_and_a_password_written_in_a_sentence():
+    token = _joined("123456789", ":AAHdqTcvCH1vGW", "JxfSeofSAs0K5PALDsaw1")
+    text, found = redact_file(f"bot {token}\nmật khẩu là Zq8xT27vPq.\nmat khau: Zq8xT27vPq\n", "notes.md")
+    assert (
+        text == "bot [redacted:telegram_bot_token]\nmật khẩu là [redacted:password].\nmat khau: [redacted:password]\n"
+    )
+    assert found == {"password": 2, "telegram_bot_token": 1}
+
+
+def test_redact_file_keeps_a_sentence_about_passwords_that_gives_none():
+    text = "mật khẩu là gì\nthe password is required\npassword is changeme123\n"
+    assert redact_file(text, "notes.md") == (text, {})

@@ -156,3 +156,82 @@ def test_redact_masks_the_tokens_of_more_providers_provider_format(secret):
     cleaned = redact(f"curl -H 'X: {secret}' and then {secret}.")
     assert secret not in cleaned and secret[-12:] not in cleaned, cleaned
     assert MASK in cleaned
+
+
+KEY_LINES = [
+    _joined("b3BlbnNzaC1rZXktdjEAAAAA", "BG5vbmUAAAAEbm9uZQAAAAAAAAAB"),
+    _joined("AAAAMwAAAAtzc2gtZWQyNTUx", "OQAAACD7yQ2nZ0rXk4Lp9sTq"),
+]
+KEY_VALUE = (
+    "-----BEGIN OPENSSH " + "PRIVATE KEY-----\n" + "\n".join(KEY_LINES) + "\n-----END OPENSSH " + "PRIVATE KEY-----"
+)
+
+
+def test_redact_masks_each_line_of_a_multiline_secret_registered_for_the_log():
+    """An agent that filters the environment by line prints a few lines of a key: none matches the whole value."""
+    log.register_secret(KEY_VALUE)
+    try:
+        for line in KEY_LINES:
+            assert redact(f"env | grep AAAA\nKEY={line}\n") == f"env | grep AAAA\nKEY={MASK}\n"
+            assert log.scrub(f"seen {line}") == f"seen {MASK}"
+        assert not any(line in redact(KEY_VALUE) for line in KEY_LINES), "the whole value is masked as before"
+        assert log.scrub(KEY_VALUE) == MASK
+        assert log.scrub("a short line, under sixteen") == "a short line, under sixteen"
+    finally:
+        log.unregister_secret(KEY_VALUE)
+    assert log.scrub(KEY_LINES[0]) == KEY_LINES[0], "unregistering drops the lines too"
+
+
+def test_multiline_secret_lines_stay_masked_while_another_registration_holds_them():
+    log.register_secret(KEY_VALUE)
+    log.register_secret(KEY_VALUE)
+    log.unregister_secret(KEY_VALUE)
+    assert log.scrub(KEY_LINES[1]) == MASK
+    log.unregister_secret(KEY_VALUE)
+    assert log.scrub(KEY_LINES[1]) == KEY_LINES[1]
+
+
+def test_multiline_values_a_caller_names_do_not_mask_base64_it_does_not_hold():
+    other = _joined("VGhpcyBpcyBzb21lIG90aGVy", "IGJhc2U2NCBkYXRhIHRoYXQ=")
+    assert redact(f"data: {other}", [KEY_VALUE, *KEY_LINES]) == f"data: {other}"
+    assert redact(f"data: {KEY_LINES[0]}", [KEY_VALUE, *KEY_LINES]) == f"data: {MASK}"
+
+
+TELEGRAM = _joined("123456789", ":AAHdqTcvCH1vGW", "JxfSeofSAs0K5PALDsaw1")
+
+
+def test_redact_masks_a_telegram_bot_token_and_keeps_a_look_alike():
+    assert redact(f"bot {TELEGRAM}") == f"bot {MASK}"
+    assert redact("time 12:30:45 and ratio 123456789:short") == "time 12:30:45 and ratio 123456789:short"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "mật khẩu là Zq8xT27vPq",
+        "mat khau: Zq8xT27vPq",
+        "Mật khẩu = Zq8xT27vPq.",
+        "mật khẩu mới là Zq8xT27vPq",
+        "the password is Zq8xT27vPq, thanks",
+        "PASSWORD: Zq8xT27vPq",
+    ],
+)
+def test_redact_masks_a_password_written_in_a_sentence(text):
+    cleaned = redact(text)
+    assert "Zq8" not in cleaned and MASK in cleaned, cleaned
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "mật khẩu là gì",
+        "the password is required",
+        "password is incorrect",
+        "mat khau is changeme123",
+        "password is ${DB_PASSWORD}",
+        "password is <your-password>",
+        "password is 123456",
+    ],
+)
+def test_redact_keeps_a_sentence_about_passwords_that_gives_none(text):
+    assert redact(text) == text

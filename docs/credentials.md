@@ -987,6 +987,18 @@ Credentials card.
   before the spool. The daemon counts which of its runs hold each value: a run that gives its leases back drops its
   values from both, those it took again and replaced included, and a value another run still holds stays masked. So
   the daemon's memory holds the values of the runs in progress, not every value it was handed since it started.
+- **Redaction.** A lease of several lines (an SSH key) is masked line by line too: each line of at least 16
+  characters, a `-----BEGIN`/`-----END` line aside, becomes `***` on its own, in worker.log and in the events, so an
+  agent that prints a few lines of a key, with `env | grep` or `printenv`, shows none of it (`value_lines` in
+  `evo_agents/hub/log.py`, which `register_secret` and `remember` share; the hub does the same for the GitHub App
+  key and every secret it registers). A run's text events go through the redaction of a session's digest
+  (`evo_agents.hub.redact`, `credentials.redact`) before the spool, not only the lease values: provider keys, hub
+  tokens, `NAME=value` of a secret's name, the password of a URI, Telegram bot tokens (`<bot id>:<35 characters>`) and
+  a password written in a sentence, in Vietnamese or English with or without marks, after `:`, `=`, `là` or `is`
+  (`mật khẩu là ...`, `password is ...`). A placeholder, a plain word or a short number after those words stays. The
+  knowledge graph's `redact_file` reads the same patterns from `evo_agents/secret_patterns.py`. There is no pattern for
+  base64 in general: only the lines of a value the hub or the daemon knows are masked, so other base64 data in an
+  event stays.
 - **A socket per run.** The daemon listens on `runs/<id>/cred.sock` (mode 0600, in the run's directory, mode 0700) while
   the run holds leases, and answers only processes of its own uid (`SO_PEERCRED` on Linux, `getpeereid` on macOS):
   one JSON request a connection, git's credential for a URL or the variables of the agent's environment.

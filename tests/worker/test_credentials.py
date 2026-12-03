@@ -1265,3 +1265,44 @@ def test_credential_request_answered_while_the_hub_does_not_lease_says_so(machin
     asyncio.run(go())
     said = [text for text, _ in machine.notes]
     assert any("the hub did not lease the run its credentials again" in text for text in said), said
+
+
+MULTILINE_KEY_LINES = [
+    "b3BlbnNzaC1rZXktdjEAAAAA" + secrets.token_hex(12),
+    "AAAAMwAAAAtzc2gtZWQyNTUx" + secrets.token_hex(12),
+]
+MULTILINE_KEY = "-----BEGIN FAKE KEY-----\n" + "\n".join(MULTILINE_KEY_LINES) + "\n-----END FAKE KEY-----"
+
+
+@needs_worker
+def test_multiline_lease_lines_are_masked_in_events_and_the_log_while_a_run_holds_the_lease(machine):
+    from evo_agents.worker import logs
+
+    hub = StubHub({"leases": [env_lease(1, "DEPLOY_KEY", MULTILINE_KEY)]})
+    log_path = machine.tmp / "worker.log"
+    logs.configure(log_path, stderr=False)
+    other = "VGhpcyBpcyBzb21lIG90aGVyIGJhc2U2NCBkYXRhIHRoYXQ="
+
+    async def go():
+        leases = machine.leases(7)
+        await leases.take(hub, {})
+        body = {"text": f"KEY={MULTILINE_KEY_LINES[1]}", "output": {"lines": [MULTILINE_KEY_LINES[0], "short", other]}}
+        assert credentials.scrub(body) == {"text": "KEY=***", "output": {"lines": ["***", "short", other]}}
+        assert credentials.redact(body) == {"text": "KEY=***", "output": {"lines": ["***", "short", other]}}
+        assert credentials.scrub(MULTILINE_KEY) == "***", "the whole value is masked as before"
+        logging.getLogger("evo_agents.worker").warning("printed %s", MULTILINE_KEY_LINES[1])
+        assert MULTILINE_KEY_LINES[1] not in log_path.read_text(encoding="utf-8")
+        await leases.release()
+        assert credentials.scrub(MULTILINE_KEY_LINES[0]) == MULTILINE_KEY_LINES[0]
+        logging.getLogger("evo_agents.worker").warning("after %s", MULTILINE_KEY_LINES[1])
+        assert MULTILINE_KEY_LINES[1] in log_path.read_text(encoding="utf-8").splitlines()[-1]
+
+    asyncio.run(go())
+
+
+@needs_worker
+def test_multiline_event_redaction_adds_the_patterns_of_the_digest_to_the_lease_values(machine):
+    token = "gl" + "pat-" + secrets.token_hex(12)
+    body = {"text": f"mật khẩu là Zq8xT27vPq and {token}", "n": 3}
+    assert credentials.redact(body) == {"text": "mật khẩu là *** and glpat-***", "n": 3}
+    assert credentials.scrub(body) == body, "scrub still takes lease values alone"

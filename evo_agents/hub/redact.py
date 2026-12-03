@@ -4,10 +4,10 @@
 hook of the evo-hub plugin sends it to the hub. In this order:
 
 1. the values the caller names, such as this machine's hub token, in each form a text may hold them: as they are,
-   URL-encoded and URL-decoded;
+   URL-encoded and URL-decoded (a caller names each line of a value of several lines too, as the worker does);
 2. a private key in PEM, from its BEGIN line to its END line, or to the end of the text when it was cut before that;
 3. what the hub's log removes (``evo_agents.hub.log.scrub``): the values registered there, which on a worker are the
-   leases its runs hold, the password of a URI and of ``password=`` (git's credential helper prints a git lease that
+   leases its runs hold, each long line of one that spans lines, the password of a URI and of ``password=`` (git's credential helper prints a git lease that
    way), hub tokens, web sessions and worker tokens (``evh_``, ``evs_``, ``evw_``), worker pairing codes, GitHub
    tokens of every kind, Bearer credentials, the signature and keys of an S3 request, and credential query parameters;
 4. SECRET_PATTERNS: Anthropic keys (API keys and OAuth tokens), OpenAI keys, AWS access key ids, Slack tokens, Google
@@ -15,7 +15,10 @@ hook of the evo-hub plugin sends it to the hub. In this order:
    Authorization header, and the value of a variable or key whose name says it holds a secret, unless an earlier
    step replaced it already. That last one is how the value of a lease shows in a session: ``evo-agents worker env``
    prints a lease of kind env as ``export NAME='value'``, and the environment of a run as ``GITHUB_TOKEN=...``; it
-   also takes an AWS secret key (``AWS_SECRET_ACCESS_KEY=``, ``aws_secret_access_key =``) and keys such as ``"client_secret": "..."``.
+   also takes an AWS secret key (``AWS_SECRET_ACCESS_KEY=``, ``aws_secret_access_key =``) and keys such as ``"client_secret": "..."``;
+   Telegram bot tokens (``<bot id>:<35 characters>``); and a password written in a sentence, in Vietnamese or English,
+   with or without marks, after ``:``, ``=``, ``là`` or ``is`` (``mật khẩu là ...``, ``password is ...``), unless
+   what follows is a placeholder, a word or a short number (``evo_agents.secret_patterns.sentence_password``).
 
 It errs on the side of removing: a value that only looks like a secret goes too. The PEM and key patterns are shared
 with the knowledge graph (``evo_agents.secret_patterns``). Standard library only: the hook runs on a core install.
@@ -38,8 +41,11 @@ from evo_agents.secret_patterns import (
     NPM_TOKEN,
     OPENAI_KEY,
     PEM_PRIVATE_KEY,
+    SENTENCE_PASSWORD,
     SLACK_TOKEN,
     STRIPE_KEY,
+    TELEGRAM_BOT_TOKEN,
+    sentence_password,
 )
 
 # Names of variables and keys that hold a secret: an environment variable in upper case with one of these words in
@@ -77,6 +83,8 @@ SECRET_PATTERNS = (
     (GITLAB_TOKEN, r"\g<head>" + MASK),
     (HUGGING_FACE_TOKEN, r"\g<head>" + MASK),
     (NPM_TOKEN, r"\g<head>" + MASK),
+    # Telegram bot tokens: the bot's id, a colon, 35 characters
+    (TELEGRAM_BOT_TOKEN, MASK),
     # Basic credentials of an Authorization header
     (re.compile(r"(?P<head>\bAuthorization\s*:\s*Basic\s+)[A-Za-z0-9+/=]{8,}", re.IGNORECASE), r"\g<head>" + MASK),
     # The value of a variable or key named as a secret
@@ -91,6 +99,15 @@ def _forms(value: str) -> set[str]:
     if decoded != value:
         forms.add(decoded)
     return {form for form in forms if len(form) >= MIN_SECRET_LENGTH}
+
+
+def _sentence_password(found: re.Match) -> str:
+    """The password a sentence gives, as ``mật khẩu là ...``, replaced by ``***``; a word, a number or a placeholder
+    after those words stays."""
+    value = sentence_password(found)
+    if value is None:
+        return found[0]
+    return found["head"] + MASK + found["value"][len(value) :]
 
 
 def _pem(found: re.Match) -> str:
@@ -119,7 +136,7 @@ def _redact(text: str, forms: list[str]) -> str:
     text = scrub(PEM_PRIVATE_KEY.sub(_pem, text))
     for pattern, replacement in SECRET_PATTERNS:
         text = pattern.sub(replacement, text)
-    return text
+    return SENTENCE_PASSWORD.sub(_sentence_password, text)
 
 
 def redact_data(value, values: Iterable[str | None] = ()):

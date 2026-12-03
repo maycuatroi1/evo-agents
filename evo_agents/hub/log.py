@@ -3,7 +3,8 @@
 Secrets are removed when a record is formatted, so a library that logs a DSN or a token is covered too:
 every value registered with ``register_secret`` (the DSN password, the Sentry DSN, the GitHub client secret, the
 session secret, the S3 key pair; on a worker, its token and each lease while a run holds it, which
-``unregister_secret`` drops again) becomes ``***``, and so do the password of any URI or ``password=`` pair, hub tokens
+``unregister_secret`` drops again) becomes ``***``, and so does each line of at least 16 characters of such a value
+that spans lines, such as a private key, and so do the password of any URI or ``password=`` pair, hub tokens
 (``evh_...``) and web sessions (``evs_...``), GitHub tokens (``gho_...``, ``github_pat_...``), bearer credentials,
 the signature, access key id and session token of an S3 request or presigned URL, which is a bearer credential
 until it expires, and the value of every query parameter in ``QUERY_SECRETS`` (the OAuth code and state of a web
@@ -28,6 +29,7 @@ from evo_agents.secret_patterns import GITHUB_TOKEN, HUB_TOKEN, URI_PASSWORD
 
 MASK = "***"
 MIN_SECRET_LENGTH = 3  # shorter values would mask ordinary words; DSN passwords are never that short in use
+MIN_LINE_LENGTH = 16  # a line of a multi-line value is masked on its own from this many characters
 
 _secrets: Counter[str] = Counter()  # each form of a value to mask, with how many registrations want it masked
 _secrets_lock = threading.Lock()
@@ -96,23 +98,39 @@ def _forms(value: str) -> set[str]:
     return forms
 
 
+def registered_forms(value: str) -> set[str]:
+    """What ``register_secret`` masks for ``value``: its forms and, when it spans lines (a key, a certificate), each
+    line of at least ``MIN_LINE_LENGTH`` characters on its own, as an agent that prints part of it shows them."""
+    forms = _forms(value)
+    for line in value_lines(value):
+        forms |= _forms(line)
+    return forms
+
+
+def value_lines(value: str) -> list[str]:
+    """The lines of ``value`` to mask on their own: those of at least ``MIN_LINE_LENGTH`` characters once stripped,
+    other than the whole value and a ``-----BEGIN ...-----`` or ``-----END ...-----`` line of a PEM block."""
+    lines = (line.strip() for line in value.splitlines())
+    return [line for line in lines if len(line) >= MIN_LINE_LENGTH and line != value and not line.startswith("-----")]
+
+
 def register_secret(value: str | None) -> None:
     """Never log ``value``: every formatted line has it replaced by ``***``, until ``unregister_secret`` undid each
-    time it was registered."""
+    time it was registered. A value of several lines is masked line by line too (``registered_forms``)."""
     if not value or len(value) < MIN_SECRET_LENGTH:
         return
     with _secrets_lock:
-        for form in _forms(value):
+        for form in registered_forms(value):
             _secrets[form] += 1
 
 
 def unregister_secret(value: str | None) -> None:
     """Undo one ``register_secret`` of ``value``: it stays masked while another registration of it, or of a value one
-    of its forms equals, remains. For values held a while, such as the leases of the daemon's runs."""
+    of its forms equals, remains; so do its lines. For values held a while, such as the leases of the daemon's runs."""
     if not value or len(value) < MIN_SECRET_LENGTH:
         return
     with _secrets_lock:
-        for form in _forms(value):
+        for form in registered_forms(value):
             if _secrets[form] > 1:
                 _secrets[form] -= 1
             else:

@@ -144,12 +144,12 @@ class Run:
     # Events
 
     def event(self, kind: str, body: dict, at: datetime | None = None) -> None:
-        """Spool an event of the run and write it to its log, every lease value masked."""
+        """Spool an event of the run and write it to its log, redacted as a session's digest is (``credentials.redact``)."""
         at = at or now()
         self.watchdog.saw(kind, body)  # the session's running cost, for the watchdog of a run of the Curator
         for listen in self.listeners:
             listen(kind, body)
-        body = credentials.scrub(body)
+        body = credentials.redact(body)
         try:
             seq = self.spool.append(kind, body, at)
         except OSError as exc:  # a full disk: the event is lost, and the run, its reports and its teardown go on
