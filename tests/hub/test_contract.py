@@ -84,6 +84,12 @@ CORE_PLUGINS_PACKAGE = "evo_core_plugins"
 ITS_PLUGINS = {"chats", "crm", "editorial", "jev", "marketing", "okr", "pm", "telegram"}
 
 
+def needs_core_plugins() -> None:
+    """Skip where evo-agents-core-plugins is not installed: the API holds its routes and schemas then alone."""
+    if importlib.util.find_spec(CORE_PLUGINS_PACKAGE) is None:
+        pytest.skip("the API document of the golden copy holds the routes of evo-agents-core-plugins, not installed")
+
+
 def golden_commands() -> dict:
     """The golden copy's commands, the plugins of evo-agents-core-plugins' left out where that is not installed."""
     held = golden()["commands"]
@@ -133,6 +139,7 @@ def test_the_contract_leaves_out_the_plugin_commands_a_machine_kept_from_its_hub
 
 def test_print_writes_version_commands_and_the_openapi_document():
     pytest.importorskip("fastapi")
+    needs_core_plugins()
     from evo_agents.hub.openapi import document
 
     result = run("print")
@@ -189,6 +196,7 @@ def test_a_command_prints_json_exactly_when_it_declares_the_keys():
 
 def test_keys_passed_on_from_the_hub_are_the_properties_of_its_answer():
     pytest.importorskip("fastapi")
+    needs_core_plugins()
     from evo_agents.hub.openapi import document
 
     schemas = document()["components"]["schemas"]

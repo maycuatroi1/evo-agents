@@ -390,3 +390,31 @@ def test_the_owner_adds_a_worker_of_theirs_to_a_pool_and_takes_it_out_and_it_kee
     assert sorted(shown["projects"]) == ["demo", "docs"] and "pool=ci" not in shown["labels"]
     assert audit_rows(hub_db, audit.WORKER_POOL_NODE_REMOVE) == [(target, OWNER)]
     assert client.delete(f"{nodes}/box", headers=hub["owner"]).status_code == 404
+
+
+def test_a_worker_another_member_shares_joins_the_pool_keeping_its_settings_and_leaves_it(client, hub, hub_db):
+    pool = created(client, hub["owner"], projects=["demo"], slots=3)
+    lab = joined(client, paired(client, hub["other"], name="lab", projects=["demo"], slots=2)["code"])["worker"]
+    nodes = f"{POOLS}/ci/nodes"
+    # not shared yet: 404, as a worker of another member
+    assert client.post(nodes, json={"worker": "lab"}, headers=hub["owner"]).status_code == 404
+    shared = client.patch(f"/v1/workers/{lab['id']}", json={"shared": True}, headers=hub["other"])
+    assert shared.status_code == 200, shared.text
+
+    response = client.post(nodes, json={"worker": "lab"}, headers=hub["owner"])
+    assert response.status_code == 200, response.text
+    assert [node["name"] for node in response.json()["nodes"]] == ["lab"]
+    w = tables.workers
+    assert sql(hub_db, select(w.c.pool_id, w.c.slots).where(w.c.id == lab["id"])) == [(pool["id"], 2)]
+    target = f"pool:{pool['id']} name=ci worker:{lab['id']} name=lab"
+    assert audit_rows(hub_db, audit.WORKER_POOL_NODE_ADD) == [(target, OWNER)]
+
+    # a shared worker that does not serve each project of the pool is refused, its projects unchanged
+    created(client, hub["owner"], name="docs-pool", projects=["docs"])
+    response = client.delete(f"{nodes}/{lab['id']}", headers=hub["owner"])
+    assert response.status_code == 200, response.text
+    assert sql(hub_db, select(w.c.pool_id).where(w.c.id == lab["id"])) == [(None,)]
+    refused = client.post(f"{POOLS}/docs-pool/nodes", json={"worker": "lab"}, headers=hub["owner"])
+    assert refused.status_code == 409 and "docs" in refused.text, refused.text
+    shown = client.get(f"/v1/workers/{lab['id']}", headers=hub["other"]).json()
+    assert shown["projects"] == ["demo"]

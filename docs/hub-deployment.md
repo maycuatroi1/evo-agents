@@ -135,8 +135,10 @@ Dokploy with Auto Deploy:
 5. When main changes the core plugin API, a build fails at `check` until the variable names a release of the plugin
    that requires the new API.
 
-Such a build passes no `EVO_HUB_COMMIT`, so `/v1/health` reads `commit: null` and the hub tells whether it runs
-behind nightly by its package version (Is the hub behind nightly, below). A build that knows its commit passes it:
+Such a build passes no `EVO_HUB_COMMIT`; the Dockerfile then reads the commit from git's HEAD in the platform's clone
+(`deploy/hub/head_commit.py`, which needs no git in the image), so `/v1/health` reads the commit the platform built.
+A context without `.git` gives `commit: null`, and the hub tells whether it runs behind nightly by its package
+version (Is the hub behind nightly, below). A build that knows its commit can pass it, which wins:
 `docker build -f deploy/hub/Dockerfile --build-arg EVO_HUB_COMMIT=$(git rev-parse HEAD) .`, as the images workflow
 does.
 
@@ -355,7 +357,7 @@ both. The volume `rabbitmq-data` may be removed once the services are gone.
 ```
 
 - `version` is the package version the hub runs; `commit` the commit its image was built from, null when the build
-  did not pass `EVO_HUB_COMMIT` (a build from source by the platform).
+  neither passed `EVO_HUB_COMMIT` nor had git's HEAD in its context (`deploy/hub/head_commit.py`).
 - `nightly` is null until the hub read the tag once; its `version` is null until it read `evo_agents/__init__.py` at
   that commit, which it does once a commit.
 - `behind_nightly` is null while either is unread. With a commit it is true when nightly is another commit whose

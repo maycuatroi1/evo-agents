@@ -28,9 +28,12 @@ def test_behind_compares_the_commit_when_the_image_knows_it_else_the_version():
     assert nightly.behind(NIGHTLY, "not a version", version="0.78.3") is None
 
 
-def test_the_build_commit_comes_from_the_image_and_only_as_a_full_commit(monkeypatch):
+def test_the_build_commit_comes_from_the_image_and_only_as_a_full_commit(monkeypatch, tmp_path):
     monkeypatch.delenv(nightly.COMMIT_ENV, raising=False)
+    monkeypatch.setattr(nightly, "COMMIT_FILE", tmp_path / "evo-hub-commit")
     assert nightly.build_commit() is None
+    (tmp_path / "evo-hub-commit").write_text(NIGHTLY + "\n")
+    assert nightly.build_commit() == NIGHTLY
     monkeypatch.setenv(nightly.COMMIT_ENV, OURS.upper())
     assert nightly.build_commit() == OURS
     monkeypatch.setenv(nightly.COMMIT_ENV, "main")

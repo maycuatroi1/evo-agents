@@ -9551,6 +9551,46 @@ export interface paths {
         patch: operations["rebind_secret_v1_secrets__name__patch"];
         trace?: never;
     };
+    "/v1/projects/{project}/secret-scrubs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Scrub Value
+         * @description Replace a leaked value with *** in what the hub keeps of the project, and scan its transcripts for it.
+         */
+        post: operations["scrub_value_v1_projects__project__secret_scrubs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{project}/secret-scrubs/{scrub_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Show Scrub
+         * @description A scrub of the project: the rows it masked and, once its scan is done, the sessions that hold the value.
+         */
+        get: operations["show_scrub_v1_projects__project__secret_scrubs__scrub_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/secrets/{name}/shares": {
         parameters: {
             query?: never;
@@ -9590,6 +9630,86 @@ export interface paths {
          * @description Revoke a share: its secret's owner may, and a hub admin may revoke any.
          */
         delete: operations["revoke_share_v1_shares__share_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/secret-transfers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open Transfer
+         * @description Open a request to copy the caller's secret here from another hub: one key pair, open TRANSFER_SECONDS.
+         */
+        post: operations["open_transfer_v1_secret_transfers_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/secret-transfers/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Complete Transfer
+         * @description Open the value sealed to the request's key and keep it as the caller's secret; the request is used then.
+         */
+        post: operations["complete_transfer_v1_secret_transfers__token__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/secrets/{name}/seal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Seal Secret
+         * @description Seal the caller's secret to the key of another hub's request, fetched from that hub: never in clear.
+         */
+        post: operations["seal_secret_v1_secrets__name__seal_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/secret-transfers/{token}/key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Transfer Key
+         * @description The public key of an open request, which the hub the secret comes from seals the value to.
+         */
+        get: operations["transfer_key_v1_secret_transfers__token__key_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -45849,6 +45969,38 @@ export interface components {
             limit: number;
         };
         /**
+         * SealedSecret
+         * @description What the hub the secret comes from gives the CLI: the value sealed to the other hub's key, never in clear.
+         */
+        SealedSecret: {
+            /** To */
+            to: string;
+            /** Transfer */
+            transfer: string;
+            sealed: components["schemas"]["SealedValue"];
+        };
+        /**
+         * SealedValue
+         * @description A value sealed to a request's key (``sealing.seal_to``): nothing in it reads as the value.
+         */
+        SealedValue: {
+            /**
+             * Epk
+             * @description the public key drawn for this value alone, base64
+             */
+            epk: string;
+            /**
+             * Nonce
+             * @description AES-GCM's nonce, base64
+             */
+            nonce: string;
+            /**
+             * Ciphertext
+             * @description the value with its kind and target, base64
+             */
+            ciphertext: string;
+        };
+        /**
          * SeatAdd
          * @description A seat for a person (login) or for an agent profile (agent and project).
          */
@@ -46014,6 +46166,82 @@ export interface components {
              * @description names of the caller's own worker pools, in place of its binding: each node of each gets it, the nodes that join later too; empty for any worker of the caller; never with workers
              */
             pools?: string[] | null;
+        };
+        /**
+         * SecretScrub
+         * @description A scrub as its project's admins see it: what it masked, never the value.
+         */
+        SecretScrub: {
+            /** Id */
+            id: number;
+            /** Project */
+            project: string;
+            /**
+             * Value Sha256
+             * @description the first 8 hex digits of the SHA-256 of the value
+             */
+            value_sha256: string;
+            /**
+             * Counts
+             * @description the rows it masked by kind, of run_events, runs, chat_messages, inbox, notifications, decisions, answers
+             */
+            counts: {
+                [key: string]: number;
+            };
+            /**
+             * Kg Build
+             * @description the build of the project's graph it queued; null when none was
+             */
+            kg_build: number | null;
+            /**
+             * State
+             * @description where its scan of the project's transcripts is: scanning, done or failed
+             * @enum {string}
+             */
+            state: "scanning" | "done" | "failed";
+            /**
+             * Sessions
+             * @description the sessions whose transcripts hold the value, which `hub sessions delete` deletes; null until the scan is done
+             */
+            sessions: string[] | null;
+            /**
+             * Error
+             * @description why the scan failed; null unless it did
+             */
+            error: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Scanned At */
+            scanned_at: string | null;
+        };
+        /** SecretScrubRequest */
+        SecretScrubRequest: {
+            /**
+             * Value
+             * Format: password
+             * @description the leaked value, 8 to 16384 bytes of UTF-8; never stored in the clear, never shown again
+             */
+            value: string;
+        };
+        /**
+         * SecretSeal
+         * @description POST /v1/secrets/{name}/seal: seal the caller's secret to the key of request ``transfer`` of the hub at
+         *     ``to``, which this hub fetches from that hub itself.
+         */
+        SecretSeal: {
+            /**
+             * To
+             * @description the URL of the hub it goes to
+             */
+            to: string;
+            /**
+             * Transfer
+             * @description the token of that hub's request
+             */
+            transfer: string;
         };
         /** SecretWrite */
         SecretWrite: {
@@ -52187,6 +52415,63 @@ export interface components {
             parts: number;
             /** Bytes */
             bytes: number;
+        };
+        /**
+         * TransferComplete
+         * @description POST /v1/secret-transfers/{token}: the sealed value, for this hub to open and keep as the caller's secret.
+         */
+        TransferComplete: {
+            sealed: components["schemas"]["SealedValue"];
+        };
+        /**
+         * TransferKey
+         * @description The public half of a request's key pair, which the hub the secret comes from seals the value to.
+         */
+        TransferKey: {
+            /**
+             * Id
+             * @description the request's id on this hub, which both audit rows name
+             */
+            id: number;
+            /** Token */
+            token: string;
+            /**
+             * Name
+             * @description the secret the request is for: no other opens with it
+             */
+            name: string;
+            /**
+             * Public Key
+             * @description X25519, 32 bytes raw, in base64
+             */
+            public_key: string;
+            /**
+             * Expires At
+             * Format: date-time
+             * @description after this the request is refused
+             */
+            expires_at: string;
+        };
+        /**
+         * TransferOpen
+         * @description POST /v1/secret-transfers: a request to copy the caller's secret ``name`` from the hub at ``source`` here.
+         */
+        TransferOpen: {
+            /**
+             * Name
+             * @description the secret's name, on both hubs
+             */
+            name: string;
+            /**
+             * Source
+             * @description the URL of the hub the secret comes from
+             */
+            source: string;
+            /**
+             * Project
+             * @description the project of this hub it is bound to, on which the caller holds writer (admin for kind forge); left out for a personal secret
+             */
+            project?: string | null;
         };
         /** TriageActed */
         TriageActed: {
@@ -90676,6 +90961,137 @@ export interface operations {
             };
         };
     };
+    scrub_value_v1_projects__project__secret_scrubs_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SecretScrubRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecretScrub"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    show_scrub_v1_projects__project__secret_scrubs__scrub_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+                /** @description the scrub's id */
+                scrub_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecretScrub"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_shares_v1_secrets__name__shares_get: {
         parameters: {
             query?: never;
@@ -90857,6 +91273,260 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    open_transfer_v1_secret_transfers_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TransferOpen"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransferKey"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    complete_transfer_v1_secret_transfers__token__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description the random name of the request */
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TransferComplete"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecretWritten"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    seal_secret_v1_secrets__name__seal_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description unique among the caller's secrets */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SecretSeal"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SealedSecret"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    transfer_key_v1_secret_transfers__token__key_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description the random name of the request */
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransferKey"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -7,11 +7,12 @@ from datetime import timedelta
 from typing import Any
 
 import psycopg
-from sqlalchemy import case, delete, func, insert, select, update
+from sqlalchemy import case, delete, func, insert, or_, select, update
 from sqlalchemy import exc as sa_exc
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub.server.workers.repository.placement import all_labels, columns
+from evo_agents.hub.server.workers.repository.workers import shared_with
 from evo_agents.hub.tables import core as tables
 
 # Pools
@@ -156,17 +157,24 @@ async def delete_pool(conn: AsyncConnection, pool_id: int) -> None:
     await conn.execute(delete(p).where(p.c.id == pool_id))
 
 
-async def worker_to_add(conn: AsyncConnection, owner_ids: list[int], ref: str):
-    """(id, name, owner_id, pool_id, revoked_at) of the worker of one of ``owner_ids`` whose id is ``ref`` (digits) or
-    the live one whose name is ``ref`` in any case, its row locked as a worker's PATCH locks it; None for none."""
+async def worker_to_add(
+    conn: AsyncConnection, owner_ids: list[int], ref: str, *, shared_to: int | None = None, pool_id: int | None = None
+):
+    """(id, name, owner_id, pool_id, revoked_at) of the worker of one of ``owner_ids``, or another member's worker
+    shared with ``shared_to`` (``workers.shared_with``), or a node of the pool ``pool_id``, whose id is ``ref`` (digits)
+    or the live one whose name is ``ref`` in any case, its row locked as a worker's PATCH locks it; None for none."""
     w = tables.workers
     found = w.c.owner_id.in_(owner_ids)
+    if shared_to is not None:
+        found = or_(found, shared_with(shared_to))
+    if pool_id is not None:
+        found = or_(found, w.c.pool_id == pool_id)
     if ref.isdigit():
         found &= w.c.id == int(ref)
     else:
         found &= (func.lower(w.c.name) == ref.lower()) & w.c.revoked_at.is_(None)
     statement = select(w.c.id, w.c.name, w.c.owner_id, w.c.pool_id, w.c.revoked_at).where(found).order_by(w.c.id)
-    return (await conn.execute(statement.limit(1).with_for_update())).one_or_none()
+    return (await conn.execute(statement.limit(1).with_for_update(of=w))).one_or_none()
 
 
 async def set_node_pool(conn: AsyncConnection, worker_id: int, pool_id: int | None, slots: int | None = None) -> None:

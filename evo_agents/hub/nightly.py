@@ -11,8 +11,9 @@ A read that fails leaves the row as it was, with the time of the last read that 
 read succeeds there is no row, and the heartbeat answer carries no nightly.
 
 The hub's own build and whether it runs behind nightly (plan customer-hub-ops-from-cli, criterion a4). The package
-version is always known; the commit only when the image was built with the build argument EVO_HUB_COMMIT
-(deploy/hub/Dockerfile), which an image Dokploy builds from source does not get. So the hub also keeps the version at
+version is always known; the commit when the image was built with the build argument EVO_HUB_COMMIT
+(deploy/hub/Dockerfile), or from a context holding git's HEAD, which deploy/hub/head_commit.py writes to COMMIT_FILE
+(an image Dokploy builds from its clone); a build with neither knows no commit. So the hub also keeps the version at
 nightly's commit (hub_nightly.version), read from ``evo_agents/__init__.py`` at that commit on raw.githubusercontent.com
 once a commit (again while it fails), and ``behind`` compares: with its own commit, the hub runs behind when nightly is
 another commit whose version is not older than its own; without, when nightly's version is newer than its own. Unknown
@@ -25,6 +26,7 @@ from __future__ import annotations
 import logging
 import os
 import re
+from pathlib import Path
 
 import httpx
 from sqlalchemy import func
@@ -50,6 +52,7 @@ HEADERS = {
 }
 DELIM, FLUSH = b"0001", b"0000"
 COMMIT_ENV = "EVO_HUB_COMMIT"  # the commit the image was built from: the Dockerfile's build argument of the same name
+COMMIT_FILE = Path("/etc/evo-hub-commit")  # the same, read from git's HEAD by deploy/hub/head_commit.py at build time
 VERSION_URL = (
     NIGHTLY_REPO_URL.replace("https://github.com/", "https://raw.githubusercontent.com/")
     + "/{commit}/evo_agents/__init__.py"
@@ -58,9 +61,14 @@ VERSION_LINE = re.compile(r'^__version__ = "([^"]+)"$', re.MULTILINE)
 
 
 def build_commit() -> str | None:
-    """The commit the hub's image was built from, from EVO_HUB_COMMIT; None when the build did not pass it or passed
-    something that is not a full commit."""
+    """The commit the hub's image was built from: EVO_HUB_COMMIT, else the file ``COMMIT_FILE`` the build wrote from
+    git's HEAD; None when neither holds a full commit."""
     commit = os.environ.get(COMMIT_ENV, "").strip().lower()
+    if not commit:
+        try:
+            commit = COMMIT_FILE.read_text(encoding="utf-8").strip().lower()
+        except (OSError, UnicodeDecodeError):
+            return None
     return commit if COMMIT.match(commit) else None
 
 

@@ -107,7 +107,7 @@ of the web, `GET /v1/admin/audit`).
 
 | Operation | Command | Route | Who | Audit action |
 | --- | --- | --- | --- | --- |
-| A live worker of the pool's owner joins a pool | `worker pool add-node NAME --worker W` | `POST /v1/worker-pools/{name}/nodes` | the pool's owner | `worker_pool.node_add` |
+| A live worker of the pool's owner, or one shared with them, joins a pool | `worker pool add-node NAME --worker W` | `POST /v1/worker-pools/{name}/nodes` | the pool's owner | `worker_pool.node_add` |
 | A worker leaves a pool | `worker pool remove-node NAME --worker W` | `DELETE /v1/worker-pools/{name}/nodes/{worker}` | the pool's owner | `worker_pool.node_remove` |
 | A queued run moves to another agent profile | `hub run profile RUN PROFILE` | `POST /v1/projects/{p}/runs/{id}/profile` | a writer of the project | `run.profile` |
 | A chat bridge is paused or active again, its bot turns bounded | `hub chat bridge CHAT BRIDGE --state paused --bot-turns N` | `PATCH /v1/chats/{id}/bridges/{bridge_id}` | an admin of the chat, a hub admin | `chat.bridge_set` |
