@@ -261,11 +261,12 @@ async def admin_holder(conn: AsyncConnection, login: str, admin_login):
     return (await conn.execute(query)).first()
 
 
-async def other_granted_admin(conn: AsyncConnection, user_id: int) -> bool:
-    """Whether a user other than ``user_id`` holds the grant of a hub admin."""
+async def lock_granted_admins(conn: AsyncConnection) -> set[int]:
+    """The ids of the users holding the grant of a hub admin, each row locked in id order, so that two takings back
+    of a grant at once count the admins one after the other."""
     users = tables.users
-    query = select(users.c.id).where(users.c.id != user_id, users.c.admin_granted_at.is_not(None)).limit(1)
-    return (await conn.execute(query)).first() is not None
+    query = select(users.c.id).where(users.c.admin_granted_at.is_not(None)).order_by(users.c.id)
+    return set((await conn.execute(query.with_for_update(of=users))).scalars())
 
 
 async def set_admin_grant(conn: AsyncConnection, user_id: int, by: int | None) -> None:

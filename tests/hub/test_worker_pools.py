@@ -409,6 +409,14 @@ def test_a_worker_another_member_shares_joins_the_pool_keeping_its_settings_and_
     target = f"pool:{pool['id']} name=ci worker:{lab['id']} name=lab"
     assert audit_rows(hub_db, audit.WORKER_POOL_NODE_ADD) == [(target, OWNER)]
 
+    # a change of the pool leaves the slots of a shared node, and a project it lacks is refused before anything changes
+    assert client.patch(f"{POOLS}/ci", json={"slots": 5}, headers=hub["owner"]).status_code == 200
+    assert sql(hub_db, select(w.c.slots).where(w.c.id == lab["id"])) == [(2,)]
+    refused = client.patch(f"{POOLS}/ci", json={"projects": ["demo", "docs"]}, headers=hub["owner"])
+    assert refused.status_code == 409 and "docs" in refused.text, refused.text
+    assert client.get(f"{POOLS}/ci", headers=hub["owner"]).json()["projects"] == ["demo"]
+    assert client.get(f"/v1/workers/{lab['id']}", headers=hub["other"]).json()["projects"] == ["demo"]
+
     # a shared worker that does not serve each project of the pool is refused, its projects unchanged
     created(client, hub["owner"], name="docs-pool", projects=["docs"])
     response = client.delete(f"{nodes}/{lab['id']}", headers=hub["owner"])

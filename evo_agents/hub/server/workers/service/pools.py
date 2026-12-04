@@ -165,12 +165,25 @@ def shown_value(value) -> str:
     return f"[{','.join(value)}]" if isinstance(value, list) else str(value)
 
 
-async def serve_projects(conn: AsyncConnection, user: Principal, pool_id: int, was: dict, projects: list[str]) -> None:
-    """The pool and each of its live nodes serve exactly ``projects``: the writer role on each one added, and none
-    dropped that a node still needs (``projects.serve``, whose 409 changes nothing)."""
+async def serve_projects(
+    conn: AsyncConnection, user: Principal, pool_id: int, owners: list[int], was: dict, projects: list[str]
+) -> None:
+    """The pool and each of its live nodes that ``owners`` own serve exactly ``projects``: the writer role on each one
+    added, and none dropped that a node still needs (``projects.serve``, whose 409 changes nothing). A node another
+    member shares keeps the projects its owner set: 409 when it lacks one of ``projects``, before anything changes."""
     added_ids = await writable(conn, user, [name for name in projects if name not in was])
-    for node_id, node in await store.live_nodes(conn, pool_id):
-        await serve(conn, user, node_id, node, await project_store.served(conn, node_id), projects)
+    live = await store.live_nodes(conn, pool_id)
+    for node_id, node, owner_id in live:
+        if owner_id not in owners:
+            missing = sorted(set(projects) - set(await project_store.served(conn, node_id)))
+            if missing:
+                raise Conflict(
+                    f"worker {node} is shared with the pool and does not serve {', '.join(missing)}: its owner adds "
+                    f"the project first, or take it out (`evo-agents worker pool remove-node`)"
+                )
+    for node_id, node, owner_id in live:
+        if owner_id in owners:
+            await serve(conn, user, node_id, node, await project_store.served(conn, node_id), projects)
     dropped = [project_id for name, project_id in was.items() if name not in projects]
     if dropped:
         await store.drop_projects(conn, pool_id, dropped)
@@ -179,8 +192,9 @@ async def serve_projects(conn: AsyncConnection, user: Principal, pool_id: int, w
 
 
 async def update(engine: AsyncEngine, user: Principal, name: str, body: PoolUpdate) -> Pool:
-    """Change the settings ``body`` gives of the pool ``name``; its live nodes take them. Giving the values it has
-    changes nothing and is not audited."""
+    """Change the settings ``body`` gives of the pool ``name``; its live nodes take them, but for the slots and projects
+    of a worker another member shares (``serve_projects``). Giving the values it has changes nothing and is not
+    audited."""
     async with UnitOfWork(engine) as conn:
         wanted = body.model_dump(exclude_none=True)
         if "projects" in wanted:  # a set: the order says nothing
@@ -195,12 +209,12 @@ async def update(engine: AsyncEngine, user: Principal, name: str, body: PoolUpda
         changed = {field: value for field, value in wanted.items() if value != now[field]}
         if changed:  # the values it has already: nothing changes, nothing is audited
             if "projects" in changed:
-                await serve_projects(conn, user, row.id, was_projects, changed["projects"])
+                await serve_projects(conn, user, row.id, owners_of(row, user), was_projects, changed["projects"])
             await store.set_pool(
                 conn, row.id, {field: value for field, value in changed.items() if field != "projects"}
             )
             if "slots" in changed:
-                await store.set_node_slots(conn, row.id, changed["slots"])
+                await store.set_node_slots(conn, row.id, changed["slots"], owners_of(row, user))
             changes = " ".join(
                 f"{field}={shown_value(now[field])}->{shown_value(value)}" for field, value in changed.items()
             )
@@ -218,7 +232,7 @@ async def delete(engine: AsyncEngine, user: Principal, name: str) -> int:
             raise Conflict(f"pool {row.name} is the pool of an agent: it goes when its agent is deleted")
         live = await store.live_nodes(conn, row.id)
         if live:
-            nodes = ", ".join(f"{node} (#{worker_id})" for worker_id, node in live)
+            nodes = ", ".join(f"{node} (#{worker_id})" for worker_id, node, _ in live)
             raise Conflict(
                 f"pool {row.name} still has live nodes: {nodes}; revoke them first (`evo-agents worker revoke`)"
             )

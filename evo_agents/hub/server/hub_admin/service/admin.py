@@ -75,6 +75,7 @@ async def set_admin(engine: AsyncEngine, config: HubConfig, user, login: str, on
     audit row: 404 for a login the hub has no user of, 409 to take it back from a login EVO_HUB_ADMINS lists (the
     config wins) or from the last hub admin. A flag that is set already changes nothing and is not audited."""
     async with UnitOfWork(engine) as conn:
+        granted_ids = set() if on else await repository.lock_granted_admins(conn)
         row = await repository.admin_holder(conn, login, admin_login())
         if row is None:
             raise HTTPException(404, NOT_A_USER.format(login=login))
@@ -82,7 +83,7 @@ async def set_admin(engine: AsyncEngine, config: HubConfig, user, login: str, on
         listed = config.is_admin(admin_as)
         if not on and listed:
             raise HTTPException(409, LISTED.format(login=name))
-        if not on and granted and not config.admins and not await repository.other_granted_admin(conn, user_id):
+        if not on and granted and not config.admins and not granted_ids - {user_id}:
             raise HTTPException(409, LAST_ADMIN.format(login=name))
         if on != granted:
             await repository.set_admin_grant(conn, user_id, user.user_id if on else None)

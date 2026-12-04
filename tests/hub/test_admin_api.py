@@ -645,6 +645,34 @@ def test_the_last_hub_admin_is_never_taken_back(config, github, hub_db):
     assert admin_audits(hub_db) == [("user:dee admin=on",), ("user:chi admin=off",)]
 
 
+def test_the_last_two_hub_admins_taking_back_each_other_at_once_leave_one(config, github, hub_db):
+    from fastapi import HTTPException
+
+    from evo_agents.hub.server.hub_admin.service.admin import set_admin
+
+    config = dataclasses.replace(config, admins=frozenset())
+    with TestClient(create_app(config), base_url="https://hub.test") as client:
+        live.sign_in(client, github, "chi", 501)
+        live.sign_in(client, github, "dee", 502)
+        u = tables.users
+        ids = dict(sql(hub_db, select(u.c.login, u.c.id).where(u.c.login.in_(["chi", "dee"]))))
+        sql(hub_db, update(u).where(u.c.login.in_(ids)).values(admin_granted_at=func.now()))
+        engine = client.app.state.engine
+
+        async def both():
+            chi, dee = (SimpleNamespace(user_id=ids[login], token_id=None) for login in ("chi", "dee"))
+            return await asyncio.gather(
+                set_admin(engine, config, dee, "chi", False),
+                set_admin(engine, config, chi, "dee", False),
+                return_exceptions=True,
+            )
+
+        done = client.portal.call(both)
+    refused = [result for result in done if isinstance(result, HTTPException)]
+    assert len(refused) == 1 and refused[0].status_code == 409, done
+    assert sql(hub_db, select(func.count()).select_from(u).where(u.c.admin_granted_at.is_not(None))) == [(1,)]
+
+
 def test_hub_admin_users_sets_the_admin_flag_then_lists_the_users(client, github, hub_db, admin, monkeypatch, capsys):
     import argparse
 
