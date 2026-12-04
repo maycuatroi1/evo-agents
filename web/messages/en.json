@@ -10759,7 +10759,8 @@
       "comments": "Comments of {slug}",
       "import": "Import SRS into {project}",
       "reviews": "Reviews waiting for you in {project}",
-      "caseReview": "Review of {key} in {slug}"
+      "caseReview": "Review of {key} in {slug}",
+      "conflicts": "Conflicts in the SRS of {project}"
     },
     "versionState": {
       "draft": "Draft",
@@ -11392,6 +11393,15 @@
         "path": "File",
         "version": "Version"
       }
+    },
+    "conflicts": {
+      "description": "The conflicts @ba found in the project's SRS documents. An open one to decide holds the approval of its document until it is settled in its chat or waived by an admin.",
+      "counts": "{decide} to decide, {open} other open, {settled} settled, in {documents, plural, one {# document} other {# documents}}",
+      "emptyTitle": "No conflict found",
+      "emptyText": "@ba has recorded no conflict in any document of the project.",
+      "noDocuments": "The project has no SRS document yet",
+      "reviews": "Reviews",
+      "documents": "Documents"
     },
     "comments": {
       "added": "Comment added",
