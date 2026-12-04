@@ -281,6 +281,7 @@ def members() -> Routers:
     from evo_agents.hub.server.credentials.routes import leases as credential_leases
     from evo_agents.hub.server.credentials.routes import secrets as secret_routes
     from evo_agents.hub.server.credentials.routes import shares as credential_shares
+    from evo_agents.hub.server.credentials.routes import transfers as secret_transfers
     from evo_agents.hub.server.cron import routes as cron_jobs
     from evo_agents.hub.server.curator.routes import threads as curator_thread_routes
     from evo_agents.hub.server.ops import routes as ops_routes
@@ -299,6 +300,8 @@ def members() -> Routers:
     return (
         secret_routes.router,
         credential_shares.router,  # the shares of secrets and accounts
+        secret_transfers.router,  # copies of a secret between two hubs
+        secret_transfers.key_router,
         run_leases.router,
         credential_leases.worker_router,
         claude_sign_in.router,  # before accounts.router: /v1/accounts/claude-sign-in is no account's name

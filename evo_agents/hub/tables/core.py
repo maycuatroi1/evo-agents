@@ -610,6 +610,7 @@ Index("runs_spawned_by_idx", runs.c.spawned_by_run_id, postgresql_where=runs.c.s
 notifications, notification_channels, notification_deliveries = tables_decisions.notification_tables(metadata)
 workflow_run_reads = tables_decisions.workflow_read_table(metadata)  # the hub's latest read of a waited run (0236)
 secrets, secret_bindings, credential_leases = tables_credentials.credential_tables(metadata)  # 0011
+secret_transfers = tables_credentials.secret_transfer_table(metadata)  # copies of a secret to this hub (0288)
 auth_apps, app_identities = tables_app_sessions.app_session_tables(metadata)  # apps that sign members in (0262)
 member_tasks, project_webhooks, webhook_deliveries = tables_workspace.member_task_tables(metadata)  # 0263
 dlp_policies, dlp_counts = tables_workspace.dlp_tables(metadata)  # a project's DLP policy and its counts (0264)

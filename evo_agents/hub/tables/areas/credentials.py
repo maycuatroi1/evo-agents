@@ -4,6 +4,8 @@ attributes (``tables.secrets``, ``tables.secret_bindings``, ``tables.credential_
 secrets holds each sealed secret of a member or of an agent profile (0104), secret_bindings the projects, workers and
 pools (0150) a secret is bound to, and credential_leases each credential a run was handed, with its sealed value
 while the worker has not fetched it and the run's own hub token for a lease of provider run-access (0166).
+secret_transfers (0288) holds each request to copy a secret to this hub from another one, with the X25519 key pair
+the value is sealed to: its public half, and its private half sealed under the hub's key until the request is used.
 """
 
 from __future__ import annotations
@@ -12,6 +14,7 @@ from sqlalchemy import (
     BigInteger,
     CheckConstraint,
     Column,
+    DateTime,
     ForeignKeyConstraint,
     Index,
     LargeBinary,
@@ -155,3 +158,38 @@ def credential_tables(metadata: MetaData) -> tuple[Table, Table, Table]:
         postgresql_where=credential_leases.c.sealed_value.is_not(None),
     )
     return secrets, secret_bindings, credential_leases
+
+
+def secret_transfer_table(metadata: MetaData) -> Table:
+    """secret_transfers (0288), added to ``metadata``: one row a request to copy a secret to this hub
+    (``evo_agents.hub.server.credentials.service.transfers``). ``token`` names it in URLs; ``public_key`` is the X25519
+    key the other hub seals the value to; ``sealed_key``, ``nonce`` and ``key_id`` hold its private key sealed under the
+    hub's key, NULL from the moment the request is used or found expired; ``secret_id`` is the secret it wrote."""
+    return Table(
+        "secret_transfers",
+        metadata,
+        id_column(),
+        Column("token", Text, nullable=False),
+        Column("owner_id", BigInteger, nullable=False),
+        Column("name", Text, nullable=False),
+        Column("project_id", BigInteger),
+        Column("source_url", Text, nullable=False),
+        Column("public_key", LargeBinary, nullable=False),
+        Column("sealed_key", LargeBinary),
+        Column("nonce", LargeBinary),
+        Column("key_id", Text),
+        stamp("created_at"),
+        Column("expires_at", DateTime(timezone=True), nullable=False),
+        when("used_at"),
+        Column("secret_id", BigInteger),
+        ForeignKeyConstraint(["owner_id"], ["users.id"], ondelete="CASCADE", name="secret_transfers_owner_id_fkey"),
+        ForeignKeyConstraint(
+            ["project_id"], ["projects.id"], ondelete="CASCADE", name="secret_transfers_project_id_fkey"
+        ),
+        ForeignKeyConstraint(
+            ["secret_id"], ["secrets.id"], ondelete="SET NULL", name="secret_transfers_secret_id_fkey"
+        ),
+        PrimaryKeyConstraint("id", name="secret_transfers_pkey"),
+        Index("secret_transfers_token_key", "token", unique=True),
+        Index("secret_transfers_owner_idx", "owner_id"),
+    )

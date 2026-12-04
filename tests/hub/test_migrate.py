@@ -206,6 +206,7 @@ TABLES |= {"cron_offers"}  # migration 0274
 TABLES |= {"machine_samples"}  # migration 0278
 TABLES |= {"machine_stops"}  # migration 0279
 TABLES |= {"remote_outages"}  # migration 0281
+TABLES |= {"secret_transfers"}  # migration 0288
 ALL = revisions()  # every revision the package ships, in order
 HEAD = ALL[-1]
 # The catalogs the tests read, as much of each as they use.
@@ -296,8 +297,8 @@ def plugin_tables(db, *names: str) -> SimpleNamespace:
     return SimpleNamespace(**metadata.tables)
 
 
-def test_a_fresh_database_gets_the_two_hundred_and_seventy_two_tables(hub_db):
-    assert len(TABLES) == 272  # the name of this test counts them: a new table renames it
+def test_a_fresh_database_gets_the_two_hundred_and_seventy_three_tables(hub_db):
+    assert len(TABLES) == 273  # the name of this test counts them: a new table renames it
     result = migrate(hub_db.dsn)
     assert result.before == ()
     assert result.applied == ALL and result.after == (head_revision(),) == (HEAD,)
@@ -306,7 +307,8 @@ def test_a_fresh_database_gets_the_two_hundred_and_seventy_two_tables(hub_db):
     # skills and skill_versions keep metadata and the blob key, never the bundle's bytes: the only bytes the hub keeps
     # are the sealed values of credentials (0011) and their nonces, the sealed tokens of OAuth accounts (0066), the
     # sealed data keys of browser profiles (0117), whose profiles are in the bucket, sealed, and the screenshot (at
-    # most 2 MiB) a browser script took of a marketing post (0126)
+    # most 2 MiB) a browser script took of a marketing post (0126), and the public key and sealed private key of a
+    # request to copy a secret here (0288)
     columns = INFO_COLUMNS.c
     public = select(columns.table_name, columns.column_name).where(columns.table_schema == "public")
     assert sorted(query(hub_db, public.where(columns.data_type == "bytea"))) == [
@@ -322,6 +324,9 @@ def test_a_fresh_database_gets_the_two_hundred_and_seventy_two_tables(hub_db):
         ("kg_embeddings", "vector"),  # a float16 vector, as the store file's node_vec holds it
         ("kg_vector_cache", "vector"),  # the same, kept by digest of its text for the next build (0254)
         ("marketing_posts", "screenshot"),
+        ("secret_transfers", "nonce"),
+        ("secret_transfers", "public_key"),
+        ("secret_transfers", "sealed_key"),
         ("secrets", "nonce"),
         ("secrets", "sealed"),
     ]

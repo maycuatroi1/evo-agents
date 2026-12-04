@@ -24941,6 +24941,71 @@
         "schema": "Secret"
       }
     },
+    "hub secret copy": {
+      "positionals": [
+        {
+          "name": "name",
+          "metavar": "NAME",
+          "value": "string",
+          "required": true,
+          "repeatable": false
+        }
+      ],
+      "options": [
+        {
+          "flags": [
+            "--to"
+          ],
+          "value": "string",
+          "required": true,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--from"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--project"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--json"
+          ],
+          "value": null,
+          "required": false,
+          "repeatable": false
+        }
+      ],
+      "json": {
+        "kind": "object",
+        "keys": [
+          "name",
+          "kind",
+          "env_var",
+          "url_prefix",
+          "username",
+          "environment",
+          "projects",
+          "workers",
+          "pools",
+          "expires_at",
+          "created_at",
+          "updated_at",
+          "shares",
+          "created"
+        ],
+        "schema": "SecretWritten"
+      }
+    },
     "hub secret delete": {
       "positionals": [
         {
@@ -118222,6 +118287,336 @@
             }
           }
         }
+      },
+      "/v1/secret-transfers": {
+        "post": {
+          "tags": [
+            "secrets"
+          ],
+          "summary": "Open Transfer",
+          "description": "Open a request to copy the caller's secret here from another hub: one key pair, open TRANSFER_SECONDS.",
+          "operationId": "open_transfer_v1_secret_transfers_post",
+          "requestBody": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransferOpen"
+                }
+              }
+            },
+            "required": true
+          },
+          "responses": {
+            "201": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/TransferKey"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "Unauthorized",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              }
+            },
+            "403": {
+              "description": "Forbidden",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              }
+            },
+            "404": {
+              "description": "Not Found",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              }
+            },
+            "409": {
+              "description": "Conflict",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "Unprocessable Entity",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/v1/secret-transfers/{token}": {
+        "post": {
+          "tags": [
+            "secrets"
+          ],
+          "summary": "Complete Transfer",
+          "description": "Open the value sealed to the request's key and keep it as the caller's secret; the request is used then.",
+          "operationId": "complete_transfer_v1_secret_transfers__token__post",
+          "parameters": [
+            {
+              "name": "token",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{32}$",
+                "description": "the random name of the request",
+                "title": "Token"
+              },
+              "description": "the random name of the request"
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransferComplete"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/SecretWritten"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "403": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Forbidden"
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Not Found"
+            },
+            "409": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Conflict"
+            },
+            "422": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unprocessable Entity"
+            }
+          }
+        }
+      },
+      "/v1/secrets/{name}/seal": {
+        "post": {
+          "tags": [
+            "secrets"
+          ],
+          "summary": "Seal Secret",
+          "description": "Seal the caller's secret to the key of another hub's request, fetched from that hub: never in clear.",
+          "operationId": "seal_secret_v1_secrets__name__seal_post",
+          "parameters": [
+            {
+              "name": "name",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+                "description": "unique among the caller's secrets",
+                "title": "Name"
+              },
+              "description": "unique among the caller's secrets"
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SecretSeal"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/SealedSecret"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "403": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Forbidden"
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Not Found"
+            },
+            "409": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Conflict"
+            },
+            "422": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unprocessable Entity"
+            }
+          }
+        }
+      },
+      "/v1/secret-transfers/{token}/key": {
+        "get": {
+          "tags": [
+            "secrets"
+          ],
+          "summary": "Transfer Key",
+          "description": "The public key of an open request, which the hub the secret comes from seals the value to.",
+          "operationId": "transfer_key_v1_secret_transfers__token__key_get",
+          "parameters": [
+            {
+              "name": "token",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{32}$",
+                "description": "the random name of the request",
+                "title": "Token"
+              },
+              "description": "the random name of the request"
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/TransferKey"
+                  }
+                }
+              }
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Not Found"
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        }
       }
     },
     "components": {
@@ -188144,6 +188539,61 @@
           ],
           "title": "ScrubRequest"
         },
+        "SealedSecret": {
+          "properties": {
+            "to": {
+              "type": "string",
+              "title": "To"
+            },
+            "transfer": {
+              "type": "string",
+              "title": "Transfer"
+            },
+            "sealed": {
+              "$ref": "#/components/schemas/SealedValue"
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "to",
+            "transfer",
+            "sealed"
+          ],
+          "title": "SealedSecret",
+          "description": "What the hub the secret comes from gives the CLI: the value sealed to the other hub's key, never in clear."
+        },
+        "SealedValue": {
+          "properties": {
+            "epk": {
+              "type": "string",
+              "maxLength": 100,
+              "title": "Epk",
+              "description": "the public key drawn for this value alone, base64"
+            },
+            "nonce": {
+              "type": "string",
+              "maxLength": 100,
+              "title": "Nonce",
+              "description": "AES-GCM's nonce, base64"
+            },
+            "ciphertext": {
+              "type": "string",
+              "maxLength": 20000,
+              "title": "Ciphertext",
+              "description": "the value with its kind and target, base64"
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "epk",
+            "nonce",
+            "ciphertext"
+          ],
+          "title": "SealedValue",
+          "description": "A value sealed to a request's key (``sealing.seal_to``): nothing in it reads as the value."
+        },
         "SeatAdd": {
           "properties": {
             "unit": {
@@ -188580,6 +189030,31 @@
           "type": "object",
           "title": "SecretRebind",
           "description": "The binding a PATCH puts in place of the secret's: workers or pools, exactly one of them."
+        },
+        "SecretSeal": {
+          "properties": {
+            "to": {
+              "type": "string",
+              "maxLength": 2000,
+              "minLength": 1,
+              "title": "To",
+              "description": "the URL of the hub it goes to"
+            },
+            "transfer": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{32}$",
+              "title": "Transfer",
+              "description": "the token of that hub's request"
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "to",
+            "transfer"
+          ],
+          "title": "SecretSeal",
+          "description": "POST /v1/secrets/{name}/seal: seal the caller's secret to the key of request ``transfer`` of the hub at\n``to``, which this hub fetches from that hub itself."
         },
         "SecretWrite": {
           "properties": {
@@ -203087,6 +203562,98 @@
             "bytes"
           ],
           "title": "TranscriptsDeleted"
+        },
+        "TransferComplete": {
+          "properties": {
+            "sealed": {
+              "$ref": "#/components/schemas/SealedValue"
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "sealed"
+          ],
+          "title": "TransferComplete",
+          "description": "POST /v1/secret-transfers/{token}: the sealed value, for this hub to open and keep as the caller's secret."
+        },
+        "TransferKey": {
+          "properties": {
+            "id": {
+              "type": "integer",
+              "title": "Id",
+              "description": "the request's id on this hub, which both audit rows name"
+            },
+            "token": {
+              "type": "string",
+              "title": "Token"
+            },
+            "name": {
+              "type": "string",
+              "title": "Name",
+              "description": "the secret the request is for: no other opens with it"
+            },
+            "public_key": {
+              "type": "string",
+              "title": "Public Key",
+              "description": "X25519, 32 bytes raw, in base64"
+            },
+            "expires_at": {
+              "type": "string",
+              "format": "date-time",
+              "title": "Expires At",
+              "description": "after this the request is refused"
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "id",
+            "token",
+            "name",
+            "public_key",
+            "expires_at"
+          ],
+          "title": "TransferKey",
+          "description": "The public half of a request's key pair, which the hub the secret comes from seals the value to."
+        },
+        "TransferOpen": {
+          "properties": {
+            "name": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+              "title": "Name",
+              "description": "the secret's name, on both hubs"
+            },
+            "source": {
+              "type": "string",
+              "maxLength": 2000,
+              "minLength": 1,
+              "title": "Source",
+              "description": "the URL of the hub the secret comes from"
+            },
+            "project": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[a-z0-9][a-z0-9-]{0,99}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Project",
+              "description": "the project of this hub it is bound to, on which the caller holds writer (admin for kind forge); left out for a personal secret"
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "name",
+            "source"
+          ],
+          "title": "TransferOpen",
+          "description": "POST /v1/secret-transfers: a request to copy the caller's secret ``name`` from the hub at ``source`` here."
         },
         "TriageActed": {
           "properties": {

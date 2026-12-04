@@ -1,4 +1,4 @@
-"""``evo-agents hub secret set|list|delete|bind|share|unshare``: the owner's secrets on the hub (``docs/credentials.md``).
+"""``evo-agents hub secret set|list|delete|bind|share|unshare|copy``: the owner's secrets on the hub (``docs/credentials.md``).
 
 ``set`` writes a secret whole, value included (PUT /v1/secrets/{name}), creating it or replacing the one of that name.
 The value never comes from the command line, where ``ps`` and the shell's history would see it: it is read from stdin
@@ -16,7 +16,8 @@ project.
 ``list`` prints the caller's own secrets without their values (GET /v1/secrets), and ``delete`` deletes one (DELETE
 /v1/secrets/{name}): its value and bindings go, and the leases of it still out are revoked. ``bind``, in
 ``cli.secret.bindings``, binds one to other workers or pools without its value, and ``share`` and ``unshare``, in
-``cli.secret.shares``, share one with other members. ``hub run credentials``, in ``evo_agents.hub.cli.run``, lists the
+``cli.secret.shares``, share one with other members, and ``copy``, in ``cli.secret.copy``, copies one to another hub,
+sealed from hub to hub. ``hub run credentials``, in ``evo_agents.hub.cli.run``, lists the
 leases one run got of them. ``hub account``, in ``cli.account``, sees the env secrets as accounts.
 
 The commands are classes of ``evo_agents.clikit`` (docs/structure.md, section Command classes) over the gateway
@@ -40,6 +41,7 @@ from evo_agents.hub.cli.secret.bindings import (
     target_text,
     where_text,
 )
+from evo_agents.hub.cli.secret.copy import SECRET_COPY
 from evo_agents.hub.cli.secret.resources import Secrets
 from evo_agents.hub.cli.secret.shares import SECRET_SHARE, SECRET_UNSHARE
 from evo_agents.hub.cli.secret.values import Refused, check_name, check_value, expires_at, read_value
@@ -207,5 +209,5 @@ class SecretDelete(HubCommand):
 SECRET = Group(
     "secret",
     "your secrets on the hub, which runs of your projects get as leases; values are never shown",
-    [SecretSet(), SecretList(), SecretDelete(), SECRET_BIND, SECRET_SHARE, SECRET_UNSHARE],
+    [SecretSet(), SecretList(), SecretDelete(), SECRET_BIND, SECRET_SHARE, SECRET_UNSHARE, SECRET_COPY],
 )

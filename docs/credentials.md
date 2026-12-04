@@ -925,6 +925,48 @@ The share's `level` is source 6 of the autonomy levels (`docs/autonomy.md`): fro
 under the share acts at most at that level, the lowest level among its shares when it holds several
 (`run_autonomy.share_levels`); a share without a level limits nothing, and a level never raises a run.
 
+### Copying a secret to another hub
+
+The owner of a secret may copy it to another hub where they have a login, without the value passing through their
+machine in clear (`evo_agents/hub/cli/secret/copy.py`, `evo_agents/hub/server/credentials/service/transfers.py`,
+table `secret_transfers` of migration 0288):
+
+```
+evo-agents hub login --url https://agents.northwind.example
+evo-agents hub secret copy gitlab-kb --to https://agents.northwind.example --project demo
+evo-agents hub secret copy notes-key --from https://hub.lumenops.example --to https://agents.northwind.example
+```
+
+`--from` is the hub the command signs in to by default. The command signs in to each hub with the login this machine
+saved for exactly that URL (the current one, or the one under `~/.evo/hub-<host>`), so one hub's token never goes to the
+other. The copy keeps its name, kind, environment variable or URL prefix, username and end; on the target hub it is
+bound to `--project`, on which the caller holds writer (admin for kind forge, which needs `--project`), or stays
+personal without it. A copy over a secret of the same name replaces it, as `hub secret set` does. Provider accounts and
+OAuth accounts are not copied this way; nor are a secret's shares or its bindings to workers.
+
+Three requests do the copy:
+
+1. `POST /v1/secret-transfers` on the target hub opens a request for the caller and the secret's name. The target hub
+   draws an X25519 key pair for the request alone. It keeps the private key sealed under its own
+   `EVO_HUB_SECRETS_KEY` (AES-256-GCM, bound to the request's token) and answers with the public key and a random
+   32-character token. The request lasts 10 minutes.
+2. `POST /v1/secrets/{name}/seal` on the source hub, with the target's URL and the token. The source hub fetches the
+   public key from the target hub itself (`GET /v1/secret-transfers/{token}/key`, which needs no credential: the token
+   is the credential and the key is public). That fetch goes over https to a public address only, with no redirects.
+   The CLI never supplies the key, so it cannot swap in one of its own. The source hub opens the value and seals it
+   with its kind and target to that key: X25519 with a key pair drawn for this value alone, HKDF-SHA256 over the token
+   and both public keys, then AES-256-GCM with the token and name as associated data. It answers with the sealed value.
+3. `POST /v1/secret-transfers/{token}` on the target hub, with the sealed value. In its own transaction the target hub
+   marks the request used and wipes its private key, then opens the value. It stores the value sealed under its own
+   key, through the same checks and the same `secret.put` audit row as `hub secret set`.
+
+Only the owner of a request can use it, and only the owner of a secret can have it sealed: another member gets 404.
+A request opens one value once: a second use is refused with 409, and so is a request past its end. The private
+key of a request that expired unused is wiped when the next request is opened. Each hub writes an audit row, naming
+the secret by id, the other hub and the request, never the name or the value: `secret.copy_out` on the source hub,
+`secret.copy_in` on the target hub. No answer, log line or table of either hub holds the value in clear
+(`tests/hub/test_secret_copy.py`).
+
 ## Plugins
 
 A plugin holds two kinds of credential, and neither reaches a worker ([plugins.md](plugins.md)).

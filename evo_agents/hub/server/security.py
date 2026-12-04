@@ -148,6 +148,12 @@ SELLER_PREFIX = "/v1/seller-api/"  # what a seller's hub serves buying hubs (sel
 # plugin token (evo_agents.hub.server.runs.routes.task_dispatch), a core plugin's own secret (HOOKS_PREFIX), or an order's secret
 # or a licence (SELLER_PREFIX).
 PUBLIC_PREFIXES = ("/v1/plugin-ui/", "/v1/plugin-api/", HOOKS_PREFIX, SELLER_PREFIX)
+# Public paths with a random token in them: the token is the credential, and what the path gives is public anyway.
+PUBLIC_ROUTES = (
+    # the public key of a request to copy a secret here, which the hub the secret comes from fetches with no credential
+    # of this hub (evo_agents.hub.server.credentials.routes.transfers)
+    re.compile(r"/v1/secret-transfers/[A-Za-z0-9_-]{32}/key"),
+)
 # Websockets under /v1 whose routes check their own credential; every other one is closed before the app sees it.
 SELF_CHECKED_WEBSOCKETS = (
     re.compile(r"/v1/projects/[^/]+/runs/[^/]+/terminal"),  # the browser's end: the session cookie, Origin, CSRF
@@ -654,8 +660,13 @@ async def still_live(conn: AsyncConnection, principal: Principal) -> bool:
 
 
 def is_public(path: str) -> bool:
-    """Whether a request to ``path`` needs no credential of the hub: PUBLIC_PATHS, and PUBLIC_PREFIXES."""
-    return path in PUBLIC_PATHS or path.startswith(PUBLIC_PREFIXES)
+    """Whether a request to ``path`` needs no credential of the hub: PUBLIC_PATHS, PUBLIC_PREFIXES and
+    PUBLIC_ROUTES."""
+    return (
+        path in PUBLIC_PATHS
+        or path.startswith(PUBLIC_PREFIXES)
+        or any(route.fullmatch(path) for route in PUBLIC_ROUTES)
+    )
 
 
 def unauthorized(request: Request, message: str, *, clear_cookie: bool = False) -> Response:

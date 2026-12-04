@@ -200,6 +200,12 @@ SECRET_BIND = "secret.bind"
 # /v1/secrets/{name}): "secret:<id> workers=<names>", "secret:<id> pools=<names>" or "secret:<id> anywhere".
 SECRET_REBIND = "secret.rebind"
 SECRET_DELETE = "secret.delete"  # the owner deleted it: its sealed value and bindings went, its leases were revoked
+# A copy of the owner's secret between two hubs (evo-agents hub secret copy), one row on each hub, never its value or
+# name. secret.copy_out on the hub it left, as it sealed the value to the other hub's key: "secret:<id> to=<hub url>
+# transfer=<n>"; secret.copy_in on the hub it reached, as it opened and wrote it: "secret:<id> from=<hub url>
+# transfer=<n>", where n is the id of the request in that hub's secret_transfers.
+SECRET_COPY_OUT = "secret.copy_out"
+SECRET_COPY_IN = "secret.copy_in"
 # A share of a secret or an account (evo_agents.hub.server.credentials.service.shares), in no project; the target names the share
 # and the secret by id, never the secret's name: "share:<id> secret:<id> credential=<class> grantee=<kind>[:<login or
 # slug>] projects=<names> level=<level> budget_usd=<n> usage_ceiling_pct=<n> max_running=<n> expires=<when>", each limit
