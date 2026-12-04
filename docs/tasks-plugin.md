@@ -96,6 +96,22 @@ label of its own. Reads go through the sink `X-Evo-Sink` names, else the project
 error body, with an import's problems in `detail`; nothing is written. Creating, changing or importing tasks queues a
 build of the project's knowledge graph when the project has a knowledge config on the hub.
 
+## Notices
+
+A member someone else puts in a slot of a task (assignee, BA, QA or Dev) gets the notice `tasks_assigned`, a kind the
+plugin's manifest declares (`notice_kinds`) and sends through the core plugin API, in the transaction that writes the
+slot (`evo_agents/hub/server/tasks/service/notices.py`). It reaches the member's Inbox and every channel of theirs that
+is on, as `docs/plugin-notices.md` describes for any plugin.
+
+- The member who made the change is not told, nor a member who stays in a slot; one taken out and put back is.
+- The title is `T-42 assigned to you`, or `T-42 assigned to you as QA` for another slot; the body names who made the
+  change and quotes the task's title, which a member whose grant does not reach the task's label does not get. The
+  link opens the task; `details` hold the ref, the number, the slots and the login of who made the change.
+- An import tells each member it names once, whatever the number of tasks: `12 tasks assigned to you`, the first ten
+  refs, and a link to the member's own tasks.
+- Every way of writing a task tells alike: the web, `evo-agents hub task create|edit|import`, the tool `tasks__create`,
+  and the API for plugins. The frame tasks srs makes name nobody, and tell nobody.
+
 ## Plan steps
 
 When a step of a plan turns done, the hub's event `plan.step` writes a row in the history of every task of the project

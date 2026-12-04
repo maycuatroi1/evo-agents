@@ -1,7 +1,8 @@
 """The queries of the tasks of a project (tasks_items, tasks_people): the tasks a list keeps (``tasks``, with
 ``Filters``), every task (``all_tasks``), one task (``task``), the people in each slot (``people``), the members a task
-may name (``project_members``, ``members``), and a task kept or changed (``insert_task``, ``update_task``,
-``replace_people``). Whether a member sees a task is the service's to say: these read every row of the project.
+may name (``project_members``, ``members``) and the levels of their grants (``grant_levels``), and a task kept or
+changed (``insert_task``, ``update_task``, ``replace_people``). Whether a member sees a task is the service's to say:
+these read every row of the project.
 """
 
 from __future__ import annotations
@@ -209,9 +210,18 @@ async def members(conn: AsyncConnection, project_id: int, logins: set[str]) -> d
     return {row.login: row.id for row in await conn.execute(query)}
 
 
+async def grant_levels(conn: AsyncConnection, project_id: int, user_ids: list[int]) -> dict[int, str]:
+    """user id -> the max level of the grant each of ``user_ids`` holds on the project; one without a grant is left
+    out."""
+    g = tables.grants
+    query = select(g.c.user_id, g.c.max_level).where(g.c.project_id == project_id, g.c.user_id.in_(user_ids or [0]))
+    return {row.user_id: row.max_level for row in await conn.execute(query)}
+
+
 __all__ = [
     "all_tasks",
     "children",
+    "grant_levels",
     "imported_before",
     "insert_task",
     "linked_to_step",

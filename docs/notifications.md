@@ -387,6 +387,10 @@ it; a chat without agents keeps it in no project. The daemon sends `push_default
 worker step`; for a push or merge the agent makes itself, the prompt tells it to run `evo-agents worker notify`. A run of one step never pushes a default
 branch and sends no notice.
 
+A core plugin adds kinds of its own (`notice_kinds` of its manifest, named with its table prefix, such as
+`tasks_assigned` of the hub feature tasks) and sends them through the core plugin API; they are notices like these,
+unread until the member opens them. `docs/plugin-notices.md` is how a plugin sends one.
+
 ### Notices that only report
 
 `push_default_branch`, `merge_default_branch`, `plan_finished` and `run_outputs` say that work went as it should
