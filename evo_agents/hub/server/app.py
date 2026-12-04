@@ -76,6 +76,11 @@ from evo_agents.plugins.signing import default_sigstore
 
 log = logging.getLogger(__name__)
 
+# Seconds the starting api waits for the snapshots of the projects searched most before it listens, so a deploy hands
+# traffic to an api that holds them; the proxy holds the requests meanwhile (docs/hub-deployment.md, section Deploys
+# that drop no request). A load still running past it goes on while the api serves, and a failed one (R2 down) does
+# not keep the api from serving.
+READY_WAIT = 60.0
 STALL_LOG_SECONDS = 1.0  # the event loop late by this much or more on a tick of ``_watch_loop`` is logged
 QUIET_PATHS = frozenset({"/v1/health", "/v1/health/live"})  # polled by probes: access lines at debug level
 GZIP_SKIP_PREFIXES = ("/mcp", "/v1/gateway", "/v1/blobs")
@@ -243,7 +248,7 @@ async def _open(app: FastAPI, config: HubConfig):
     app.state.kg_handles = Handles()  # kg_more continuations, per user and project
     app.state.kg_snapshots.serve(app.state.engine)  # what a core plugin's graph read uses too (kg_snapshots.held_for)
     if app.state.kg_serve is None:  # with kg-serve, kg-serve warms its own
-        app.state.kg_snapshots.warm()  # the project searched most, so the first kg call after a deploy finds it held
+        await _warm(app.state.kg_snapshots)  # before the api listens: the first kg call after a deploy finds it held
     pacing.free_aside(
         kg_snapshots.requests_waiting
     )  # a snapshot replaced or dropped is freed in a thread, a part at a time, not on the loop
@@ -276,6 +281,51 @@ async def _open(app: FastAPI, config: HubConfig):
         },
     )
     return pool
+
+
+async def _warm(snapshots: kg_snapshots.SnapshotCoordinator) -> None:
+    """Load the snapshots of the projects searched most, for READY_WAIT seconds at most; neither a load past it nor
+    a failed one stops the start."""
+    started = time.monotonic()
+    task = snapshots.warm(delay=0)
+    try:
+        await asyncio.wait_for(asyncio.shield(task), READY_WAIT)
+    except TimeoutError:
+        log.warning("kg snapshots still loading; the api serves meanwhile", extra={"waited_s": READY_WAIT})
+        return
+    except Exception as exc:  # logged in full by the coordinator's own callback
+        log.warning("kg snapshots not warmed; the api serves", extra={"error": type(exc).__name__})
+        return
+    log.info("kg snapshots warmed before serving", extra={"waited_s": round(time.monotonic() - started, 1)})
+
+
+def serve(config) -> None:
+    """Run the api under uvicorn with ``config`` (a ``uvicorn.Config``), as ``uvicorn.run`` does, exiting 3 when it
+    does not start. At SIGTERM the waiting claims of workers end without a run before uvicorn stops listening
+    (``RunWakeups.drain``): no run is leased in a process that stops, and the workers claim again from the api that
+    takes over."""
+    import sys
+
+    import uvicorn
+
+    app = config.app
+
+    class Server(uvicorn.Server):
+        def handle_exit(self, sig, frame) -> None:
+            wakeups = getattr(app.state, "run_wakeups", None)
+            loop = getattr(self, "_loop", None)
+            if wakeups is not None and loop is not None:
+                loop.call_soon_threadsafe(wakeups.drain)
+            super().handle_exit(sig, frame)
+
+        async def serve(self, sockets=None) -> None:
+            self._loop = asyncio.get_running_loop()
+            await super().serve(sockets)
+
+    server = Server(config)
+    server.run()
+    if not server.started:
+        sys.exit(3)  # uvicorn.run's STARTUP_FAILURE
 
 
 async def _watch_loop(tick: float = 0.5) -> None:

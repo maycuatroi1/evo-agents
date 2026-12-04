@@ -1493,6 +1493,68 @@
         "schema": "KgSharedPool"
       }
     },
+    "hub admin logs": {
+      "positionals": [],
+      "options": [
+        {
+          "flags": [
+            "--service"
+          ],
+          "value": "string",
+          "required": true,
+          "repeatable": false,
+          "choices": [
+            "api",
+            "worker",
+            "worker-kg",
+            "deliver",
+            "plugins"
+          ]
+        },
+        {
+          "flags": [
+            "--since"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": false,
+          "default": "72h"
+        },
+        {
+          "flags": [
+            "--grep"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--limit"
+          ],
+          "value": "integer",
+          "required": false,
+          "repeatable": false,
+          "default": 1000
+        },
+        {
+          "flags": [
+            "--json"
+          ],
+          "value": null,
+          "required": false,
+          "repeatable": false
+        }
+      ],
+      "json": {
+        "kind": "object",
+        "keys": [
+          "lines",
+          "truncated"
+        ],
+        "schema": "LogLines"
+      }
+    },
     "hub admin project grant": {
       "positionals": [
         {
@@ -34086,6 +34148,135 @@
                 "application/json": {
                   "schema": {
                     "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/v1/admin/logs": {
+        "get": {
+          "tags": [
+            "admin"
+          ],
+          "summary": "Logs",
+          "description": "The newest lines a service logged within ``since``, from the files of every process of it, oldest first.",
+          "operationId": "logs_v1_admin_logs_get",
+          "parameters": [
+            {
+              "name": "service",
+              "in": "query",
+              "required": true,
+              "schema": {
+                "enum": [
+                  "api",
+                  "worker",
+                  "worker-kg",
+                  "deliver",
+                  "plugins"
+                ],
+                "type": "string",
+                "description": "the hub service whose log files to read",
+                "title": "Service"
+              },
+              "description": "the hub service whose log files to read"
+            },
+            {
+              "name": "since",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "type": "string",
+                "pattern": "^[1-9][0-9]{0,5}[smhd]$",
+                "description": "how far back: 30m, 72h or 7d, at most 14d",
+                "default": "72h",
+                "title": "Since"
+              },
+              "description": "how far back: 30m, 72h or 7d, at most 14d"
+            },
+            {
+              "name": "grep",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "keep the lines holding this text, any case",
+                "title": "Grep"
+              },
+              "description": "keep the lines holding this text, any case"
+            },
+            {
+              "name": "limit",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "type": "integer",
+                "maximum": 10000,
+                "minimum": 1,
+                "description": "the newest lines to answer at most",
+                "default": 1000,
+                "title": "Limit"
+              },
+              "description": "the newest lines to answer at most"
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/LogLines"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "403": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Forbidden"
+            },
+            "503": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Service Unavailable"
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
                   }
                 }
               }
@@ -157475,6 +157666,68 @@
           },
           "type": "object",
           "title": "LocalState"
+        },
+        "LogLine": {
+          "properties": {
+            "at": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "At",
+              "description": "when it was logged; null for a line without a time"
+            },
+            "service": {
+              "type": "string",
+              "title": "Service"
+            },
+            "process": {
+              "type": "string",
+              "title": "Process",
+              "description": "the process that wrote it, <host>-<pid>: a container's host name is its own"
+            },
+            "text": {
+              "type": "string",
+              "title": "Text",
+              "description": "the JSON line as written, secrets masked"
+            }
+          },
+          "type": "object",
+          "required": [
+            "at",
+            "service",
+            "process",
+            "text"
+          ],
+          "title": "LogLine"
+        },
+        "LogLines": {
+          "properties": {
+            "lines": {
+              "items": {
+                "$ref": "#/components/schemas/LogLine"
+              },
+              "type": "array",
+              "title": "Lines",
+              "description": "the newest lines that match, oldest first"
+            },
+            "truncated": {
+              "type": "boolean",
+              "title": "Truncated",
+              "description": "older lines that match were left out for the limit"
+            }
+          },
+          "type": "object",
+          "required": [
+            "lines",
+            "truncated"
+          ],
+          "title": "LogLines"
         },
         "LoopAdopt": {
           "properties": {
