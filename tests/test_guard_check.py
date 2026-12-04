@@ -34,8 +34,16 @@ def policy_file(tmp_path, monkeypatch) -> Path:
 
 
 def git(cwd: Path, *args: str, check: bool = True, **kw) -> subprocess.CompletedProcess:
-    env = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@x", "GIT_COMMITTER_NAME": "t"}
-    env["GIT_COMMITTER_EMAIL"] = "t@x"
+    # without the git config of a worker run pytest may run inside: its hooksPath would run the real guard
+    env = {
+        name: value
+        for name, value in os.environ.items()
+        if name not in ("GIT_CONFIG_COUNT", "GIT_CONFIG_PARAMETERS")
+        and not name.startswith(("GIT_CONFIG_KEY_", "GIT_CONFIG_VALUE_"))
+    }
+    env.update(
+        {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@x", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@x"}
+    )
     return subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, check=check, env=env, **kw)
 
 
