@@ -31620,187 +31620,6 @@
       "version": "0.78.3"
     },
     "paths": {
-      "/v1/projects/{project}/decision-rules/{rule_id}": {
-        "delete": {
-          "tags": [
-            "decisions"
-          ],
-          "summary": "Drop Rule",
-          "description": "Drop an answer rule, as the person who set it or an admin of the project: it answers no later decision, and\nthe work item of the Loop it closed is handed out again.",
-          "operationId": "drop_rule_v1_projects__project__decision_rules__rule_id__delete",
-          "parameters": [
-            {
-              "name": "project",
-              "in": "path",
-              "required": true,
-              "schema": {
-                "type": "string",
-                "pattern": "^[a-z0-9][a-z0-9-]{0,99}$",
-                "title": "Project"
-              }
-            },
-            {
-              "name": "rule_id",
-              "in": "path",
-              "required": true,
-              "schema": {
-                "type": "integer",
-                "maximum": 9223372036854775807,
-                "minimum": 1,
-                "title": "Rule Id"
-              }
-            }
-          ],
-          "responses": {
-            "200": {
-              "description": "Successful Response",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/DecisionRule"
-                  }
-                }
-              }
-            },
-            "401": {
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/ErrorBody"
-                  }
-                }
-              },
-              "description": "Unauthorized"
-            },
-            "403": {
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/ErrorBody"
-                  }
-                }
-              },
-              "description": "Forbidden"
-            },
-            "404": {
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/ErrorBody"
-                  }
-                }
-              },
-              "description": "Not Found"
-            },
-            "409": {
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/ErrorBody"
-                  }
-                }
-              },
-              "description": "Conflict"
-            },
-            "422": {
-              "description": "Validation Error",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/HTTPValidationError"
-                  }
-                }
-              }
-            }
-          }
-        }
-      },
-      "/v1/projects/{project}/decision-rules": {
-        "get": {
-          "tags": [
-            "decisions"
-          ],
-          "summary": "List Rules",
-          "description": "The project's answer rules: each answers later decisions of its category that ask what its question asked.",
-          "operationId": "list_rules_v1_projects__project__decision_rules_get",
-          "parameters": [
-            {
-              "name": "project",
-              "in": "path",
-              "required": true,
-              "schema": {
-                "type": "string",
-                "pattern": "^[a-z0-9][a-z0-9-]{0,99}$",
-                "title": "Project"
-              }
-            },
-            {
-              "name": "dropped",
-              "in": "query",
-              "required": false,
-              "schema": {
-                "type": "boolean",
-                "description": "the dropped rules too",
-                "default": false,
-                "title": "Dropped"
-              },
-              "description": "the dropped rules too"
-            }
-          ],
-          "responses": {
-            "200": {
-              "description": "Successful Response",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/DecisionRuleList"
-                  }
-                }
-              }
-            },
-            "401": {
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/ErrorBody"
-                  }
-                }
-              },
-              "description": "Unauthorized"
-            },
-            "403": {
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/ErrorBody"
-                  }
-                }
-              },
-              "description": "Forbidden"
-            },
-            "404": {
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/ErrorBody"
-                  }
-                }
-              },
-              "description": "Not Found"
-            },
-            "422": {
-              "description": "Validation Error",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/HTTPValidationError"
-                  }
-                }
-              }
-            }
-          }
-        }
-      },
       "/v1/health": {
         "get": {
           "tags": [
@@ -54259,6 +54078,187 @@
                 }
               },
               "description": "Unprocessable Entity"
+            }
+          }
+        }
+      },
+      "/v1/projects/{project}/decision-rules": {
+        "get": {
+          "tags": [
+            "decisions"
+          ],
+          "summary": "List Rules",
+          "description": "The project's answer rules: each answers later decisions of its category that ask what its question asked.",
+          "operationId": "list_rules_v1_projects__project__decision_rules_get",
+          "parameters": [
+            {
+              "name": "project",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,99}$",
+                "title": "Project"
+              }
+            },
+            {
+              "name": "dropped",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "type": "boolean",
+                "description": "the dropped rules too",
+                "default": false,
+                "title": "Dropped"
+              },
+              "description": "the dropped rules too"
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/DecisionRuleList"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "403": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Forbidden"
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Not Found"
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/v1/projects/{project}/decision-rules/{rule_id}": {
+        "delete": {
+          "tags": [
+            "decisions"
+          ],
+          "summary": "Drop Rule",
+          "description": "Drop an answer rule, as the person who set it or an admin of the project: it answers no later decision, and\nthe work item of the Loop it closed is handed out again.",
+          "operationId": "drop_rule_v1_projects__project__decision_rules__rule_id__delete",
+          "parameters": [
+            {
+              "name": "project",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,99}$",
+                "title": "Project"
+              }
+            },
+            {
+              "name": "rule_id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "integer",
+                "maximum": 9223372036854775807,
+                "minimum": 1,
+                "title": "Rule Id"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/DecisionRule"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "403": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Forbidden"
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Not Found"
+            },
+            "409": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Conflict"
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
             }
           }
         }
@@ -139323,23 +139323,6 @@
           ],
           "title": "DecisionOut"
         },
-        "DecisionRuleList": {
-          "properties": {
-            "rules": {
-              "items": {
-                "$ref": "#/components/schemas/DecisionRule"
-              },
-              "type": "array",
-              "title": "Rules",
-              "description": "newest first; the dropped ones too, last"
-            }
-          },
-          "type": "object",
-          "required": [
-            "rules"
-          ],
-          "title": "DecisionRuleList"
-        },
         "DecisionRule": {
           "properties": {
             "id": {
@@ -139473,6 +139456,23 @@
           ],
           "title": "DecisionRule",
           "description": "An answer rule of a project (``decisions.service.rules``): the answer a person kept as a rule while answering\na decision, which the hub gives each later decision of the same category that asks the same thing."
+        },
+        "DecisionRuleList": {
+          "properties": {
+            "rules": {
+              "items": {
+                "$ref": "#/components/schemas/DecisionRule"
+              },
+              "type": "array",
+              "title": "Rules",
+              "description": "newest first; the dropped ones too, last"
+            }
+          },
+          "type": "object",
+          "required": [
+            "rules"
+          ],
+          "title": "DecisionRuleList"
         },
         "DefaultPut": {
           "properties": {
