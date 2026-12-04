@@ -12,6 +12,10 @@ spaces, tabs or ``-_./:@`` (``GAP``), never across a line. A term of one word of
 ``PART_MIN`` characters also matches inside a longer word (``acmeharness``, ``AcmeCLI``), so a name joined to another
 is still found; its line in the policy carries the word's length, so a guard hashes only the parts of that length.
 
+A target may also declare the language of its text (``languages``, a pattern to a code): for a repo that declares
+``en``, a pull request's title and body and a commit message with Vietnamese diacritics are refused where the names
+are (``language_hits``).
+
 Standard library only, and outside ``evo_agents.hub``: the worker's git hooks and ``gh`` shim, the evo-hub plugin's hook
 and the hub all import it.
 """
@@ -33,6 +37,12 @@ SALT = b"evo-guard/1\n"  # in front of every hashed term, so a hash here is no p
 WORD = re.compile(r"[^\W_]+")  # letters and digits; "_", "-", "." and spaces split words
 SNIPPET = 40  # characters of context on each side of a hit, for the message that refuses
 GAP = re.compile(r"[ \t\-_./:@]{1,3}")  # what may stand between the words of a term in a text: never a line break
+LANGUAGES = {"en"}  # the languages a target may declare
+# Marks only Vietnamese writes on a Latin letter: horn, breve, hook above, dot below, and a tone on a circumflex
+# vowel; with đ. Plain accents of French or German words (café, naïve, über) are no hit.
+VI_MARKS = {"\u031b", "\u0306", "\u0309", "\u0323"}
+VI_TONES = {"\u0300", "\u0301", "\u0303"}
+VI_WORD = re.compile(r"[^\W\d_]+")
 
 
 def normalized(text: str) -> str:
@@ -111,6 +121,7 @@ class Policy:
 
     terms: list[dict] = field(default_factory=list)
     targets: list[str] = field(default_factory=list)
+    languages: dict[str, str] = field(default_factory=dict)  # a target's pattern to the language it declares
 
     @classmethod
     def from_json(cls, data: dict) -> Policy:
@@ -121,22 +132,37 @@ class Policy:
             for t in data.get("terms") or []
             if 1 <= int(t["n"]) <= MAX_TERM_WORDS
         ]
-        return cls(terms=terms, targets=[str(p).lower() for p in data.get("targets") or []])
+        languages = {str(p).lower(): str(c) for p, c in (data.get("languages") or {}).items() if c in LANGUAGES}
+        return cls(terms=terms, targets=[str(p).lower() for p in data.get("targets") or []], languages=languages)
 
     def to_json(self) -> dict:
         terms = sorted(self.terms, key=lambda t: t["h"])
-        return {"version": VERSION, "terms": terms, "targets": sorted(set(self.targets)), "digest": self.digest()}
+        out = {"version": VERSION, "terms": terms, "targets": sorted(set(self.targets)), "digest": self.digest()}
+        if self.languages:  # a policy without one reads as it did before targets had a language
+            out["languages"] = dict(sorted(self.languages.items()))
+        return out
 
     def digest(self) -> str:
-        body = json.dumps(
-            [sorted((t["h"], t["n"], t["part"]) for t in self.terms), sorted(set(self.targets))], separators=(",", ":")
-        )
-        return hashlib.sha256(body.encode()).hexdigest()
+        parts: list = [sorted((t["h"], t["n"], t["part"]) for t in self.terms), sorted(set(self.targets))]
+        if self.languages:
+            parts.append(sorted(self.languages.items()))
+        return hashlib.sha256(json.dumps(parts, separators=(",", ":")).encode()).hexdigest()
+
+    def applies(self) -> bool:
+        """Whether the policy guards anything: a target, and a term or a target's language."""
+        return bool(self.targets and (self.terms or self.languages))
 
     def guards(self, url: str) -> bool:
         """Whether the repo of ``url`` is one the policy guards."""
         key = repo_key(url)
         return any(fnmatch.fnmatchcase(key, pattern) for pattern in self.targets)
+
+    def language(self, url: str) -> str | None:
+        """The language the repo of ``url`` declares, or None: that of the first pattern that matches it."""
+        key = repo_key(url)
+        return next(
+            (code for pattern, code in sorted(self.languages.items()) if fnmatch.fnmatchcase(key, pattern)), None
+        )
 
     def matcher(self) -> Matcher:
         return Matcher(self.terms)
@@ -194,6 +220,44 @@ def spans(hits: list[Hit]) -> list[tuple[int, int]]:
         else:
             out.append((h.start, h.end))
     return out
+
+
+def vietnamese(word: str) -> bool:
+    """Whether ``word`` carries a mark only Vietnamese writes (``VI_MARKS``, a tone on a circumflex vowel, or đ)."""
+    if "đ" in word.lower():
+        return True
+    for letter in word:
+        marks = set(unicodedata.normalize("NFD", letter)[1:])
+        if marks & VI_MARKS or ("\u0302" in marks and marks & VI_TONES):
+            return True
+    return False
+
+
+def language_hits(text: str, language: str | None, *, limit: int = 20) -> list[Hit]:
+    """The words of ``text`` that break the language ``language`` declares: for ``en``, each word with Vietnamese
+    diacritics; none for no language."""
+    if language != "en":
+        return []
+    norm = normalized(text)
+    hits: list[Hit] = []
+    for m in VI_WORD.finditer(norm):
+        if vietnamese(m.group()):
+            context = norm[max(0, m.start() - SNIPPET) : m.end() + SNIPPET].replace("\n", " ")
+            hits.append(Hit(m.start(), m.end(), m.group(), context))
+            if len(hits) >= limit:
+                break
+    return hits
+
+
+def language_refusal(hits: list[Hit], where: str, language: str) -> str:
+    """The words that refuse a text written in another language than its repo declares."""
+    lines = [
+        f"evo guard: {where} is not in {language}, the language its public repo declares ({len(hits)} word(s) with "
+        "Vietnamese diacritics).",
+        f"Write the pull request's title and body and the commit message in {language}.",
+    ]
+    lines += [f"  - {h.found!r} in: ...{h.context}..." for h in hits[:10]]
+    return "\n".join(lines)
 
 
 def refusal(hits: list[Hit], where: str) -> str:

@@ -10,7 +10,8 @@ the scrub of the text the hub itself sends to a guarded repo.
   wrote a term, a target, a plugin or an enablement commits (``cache.watch``).
 - ``scrub`` replaces each private name in the title or the body of a pull request the hub opens on a guarded repo (a
   chat or task run's draft, a Curator change, a release) with ``[private]``: the hub's own text never stops a run, it
-  only loses the name, and the log says how many it took out.
+  only loses the name, and the log says how many it took out. A text for a repo that declares ``language: en`` with
+  Vietnamese diacritics is replaced as a whole (``NOT_IN``): the hub cannot write it again in the repo's language.
 
 Outside ``evo_agents.hub.server``: the heartbeat (``runs.service.reports``), the pull requests the hub opens and the
 plugin's routes share it, and none of them may import the plugin (contract core-plugins-by-entry-point).
@@ -33,6 +34,7 @@ log = logging.getLogger(__name__)
 
 PLUGIN = "guard"
 MASK = "[private]"
+NOT_IN = "[written in another language than"  # what replaces a text not in the language its repo declares
 POLICY_KEY = "guard:policy"
 POLICY_TTL = 300.0  # seconds the cache keeps the policy; a write of what it is read from drops it before
 
@@ -51,9 +53,10 @@ async def policy(conn: AsyncConnection) -> Policy:
     """The policy of the hub now: every term of the projects that enable the plugin, hashed, and their targets."""
     t, g = tables.guard_terms, tables.guard_targets
     terms = (await conn.execute(select(t.c.term).where(t.c.project_id.in_(_projects())))).scalars()
-    targets = (await conn.execute(select(g.c.pattern).where(g.c.project_id.in_(_projects())))).scalars()
+    targets = (await conn.execute(select(g.c.pattern, g.c.language).where(g.c.project_id.in_(_projects())))).all()
     entries = {e["h"]: e for term in terms for e in private_names.entries(term)}
-    return Policy(terms=list(entries.values()), targets=list(targets))
+    languages = {pattern: language for pattern, language in targets if language}
+    return Policy(terms=list(entries.values()), targets=[pattern for pattern, _ in targets], languages=languages)
 
 
 async def cached_policy(conn: AsyncConnection, store: cache.Cache | None) -> Policy:
@@ -63,24 +66,29 @@ async def cached_policy(conn: AsyncConnection, store: cache.Cache | None) -> Pol
 
     async def load() -> dict:
         found = await policy(conn)
-        return {"terms": found.terms, "targets": found.targets}
+        return {"terms": found.terms, "targets": found.targets, "languages": found.languages}
 
     kept = await store.fetch(cache.HUB, POLICY_KEY, POLICY_TTL, load)
-    return Policy(terms=kept["terms"], targets=kept["targets"])
+    return Policy(terms=kept["terms"], targets=kept["targets"], languages=kept.get("languages") or {})
 
 
 def digest_of(found: Policy) -> str:
     """The digest a worker compares with the policy it holds; empty for a policy that guards nothing."""
-    return found.digest() if found.terms and found.targets else ""
+    return found.digest() if found.applies() else ""
 
 
 def scrub(found: Policy | None, repo: str, *texts: str) -> list[str]:
     """``texts`` with each private name replaced by MASK when ``repo`` (a URL or ``host/owner/repo``) is guarded;
     as they are otherwise."""
-    if found is None or not found.terms or not found.guards(repo):
+    if found is None or not found.guards(repo):
         return list(texts)
+    language = found.language(repo)
     matcher, out, taken = found.matcher(), [], 0
     for text in texts:
+        if private_names.language_hits(text, language, limit=1):
+            log.warning("text not in the language of a guarded repo replaced", extra={"repo": repo})
+            out.append(f"{NOT_IN} {language}]")
+            continue
         hits = matcher.find(text, limit=1000)
         if hits:
             text = private_names.normalized(text)

@@ -41,6 +41,7 @@ from evo_agents.hub.server import audit
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.chats.models.author import WAITING_TITLE, ChatMessage, RunChat, chat_link
 from evo_agents.hub.server.chats.repository import author as store
+from evo_agents.hub.server.chats.service import length
 from evo_agents.hub.server.runs.models import Run
 from evo_agents.hub.server.runs.service.audits import audit_run
 from evo_agents.hub.server.runs.service.controls import owned_run
@@ -52,19 +53,25 @@ from evo_agents.hub.server.security import Principal
 # The worker's side
 
 
-async def post_chat(engine: AsyncEngine, user: Principal, run_id: int, text: str) -> int:
+async def post_chat(engine: AsyncEngine, user: Principal, run_id: int, text: str) -> tuple[int, str | None]:
     """Keep ``text``, the last message of a turn of the agent of run ``run_id`` the worker ``user`` holds, as a message
-    of its chat (of a chat run, its reply in its thread); its event's seq."""
+    of its chat (of a chat run, its reply in its thread); its event's seq, and why the reply of a chat run was sent
+    back instead, once (``length``): the agent writes it again, and the seq is the send-back's."""
     async with UnitOfWork(engine) as conn:
         _, row = await held_plan_run(conn, user, run_id, lock=True, kinds=runs.RUN_KINDS)
         if row.kind == "chat":  # its reply in the thread of its group chat
             # it reads runs through this module's package
             from evo_agents.hub.server.chats.service.runs import agent_reply
 
-            return await agent_reply(conn, run_id, text)
+            back = await length.sent_back(conn, run_id, text)
+            if back is not None:
+                return await length.last_seq(conn, run_id), back
+            seq = await agent_reply(conn, run_id, text)
+            await length.posted(conn, run_id, None, text)  # the send-back is spent
+            return seq, None
         if row.kind != "author":
             raise HTTPException(404, f"run {run_id} is not an author run: only an author run has a chat")
-        return await write_event(conn, run_id, {"text": text, "chat": author.CHAT_AGENT})
+        return await write_event(conn, run_id, {"text": text, "chat": author.CHAT_AGENT}), None
 
 
 async def notify_waiting(conn: AsyncConnection, run_id: int) -> int | None:

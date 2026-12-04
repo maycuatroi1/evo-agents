@@ -17,7 +17,8 @@ page). Its admins, and the hub's, keep both lists; its members read them:
 evo-agents hub guard add-term "Northwind" --project northwind --note "the client's name"
 evo-agents hub guard add-term "northwind-ops.example" --project northwind
 evo-agents hub guard add-target maycuatroi1/evo-agents --project evo-agents
-evo-agents hub guard add-target "github.com/acme/open-*" --project evo-agents
+evo-agents hub guard add-target "github.com/acme/open-*" --project evo-agents --language en
+evo-agents hub guard set-target 7 --language none --project evo-agents
 evo-agents hub guard terms --project northwind
 evo-agents hub guard check notes.md --repo maycuatroi1/evo-agents --project evo-agents
 ```
@@ -26,11 +27,24 @@ evo-agents hub guard check notes.md --repo maycuatroi1/evo-agents --project evo-
 | --- | --- | --- |
 | `GET terms`, `GET targets` | a member of the project | the lists |
 | `POST terms` `{term, note}`, `DELETE terms/{id}` | an admin of the project or of the hub | 409 for a term of the same words, 422 for one without a letter or digit |
-| `POST targets` `{pattern, note}`, `DELETE targets/{id}` | an admin of the project or of the hub | a URL, `OWNER/REPO` (GitHub) or `host/owner/repo`, `*` and `?` as wildcards |
+| `POST targets` `{pattern, note, language}`, `DELETE targets/{id}` | an admin of the project or of the hub | a URL, `OWNER/REPO` (GitHub) or `host/owner/repo`, `*` and `?` as wildcards; `language` is `en` or none |
+| `PATCH targets/{id}` `{language}` | an admin of the project or of the hub | sets the language the repo declares, `en` or `none` |
 | `POST check` `{text, repo}` | a member of the project | the names the text holds, and whether the repo is guarded; nothing is kept |
 
-Each change is one audit row (`guard-term.add`, `guard-term.remove`, `guard-target.add`, `guard-target.remove`) whose
-target names the row's id, never the term. The tables are `guard_terms` and `guard_targets` (migration 0192).
+Each change is one audit row (`guard-term.add`, `guard-term.remove`, `guard-target.add`, `guard-target.set`,
+`guard-target.remove`) whose target names the row's id, never the term. The tables are `guard_terms` and
+`guard_targets` (migration 0192; `guard_targets.language`, 0295).
+
+## The language a repo declares
+
+A target may declare the language of the text written to it: `language: en`. For such a repo the guard also refuses,
+at every point where it refuses a private name, a pull request's title and body (and any other text `gh` writes) and
+a commit message that hold a word with Vietnamese diacritics (`private_names.language_hits`): the marks only
+Vietnamese writes on a Latin letter (horn, breve, hook above, dot below, a tone on a circumflex vowel) and `đ`. Plain
+accents of French or German words (`café`, `naïve`, `über`) pass. A push reads the messages of its commits for it,
+never the lines they add, so a translated file still goes. The refusal lists each word and the text around it.
+
+evo-agents declares `en`: migration 0295 sets it on the target `github.com/maycuatroi1/evo-agents`.
 
 ## How a name matches
 
@@ -44,9 +58,10 @@ together (`northwindops`).
 
 `GET /v1/guard/policy` (a member, or the agent of a run) and `GET /v1/worker/guard/policy` (a worker) answer the hub's
 policy: the terms of every project that enables the plugin, each as `{h, n, part}` (a salted BLAKE2b of its words, how
-many words, and the length of a term matched inside words), and the targets. No term is in clear, so the file a machine
-keeps, a log line or an agent that reads it never spells one. `digest` is empty when there is no term or no target:
-nothing is guarded then. The answer carries an `ETag` and takes `If-None-Match`.
+many words, and the length of a term matched inside words), the targets, and `languages`, the targets that declare a
+language (left out when none does). No term is in clear, so the file a machine keeps, a log line or an agent that
+reads it never spells one. `digest` is empty when there is no target, or neither a term nor a language: nothing is
+guarded then. The answer carries an `ETag` and takes `If-None-Match`.
 
 ## The guards
 
@@ -75,7 +90,9 @@ denies a command that commits, pushes or writes with `gh` to a guarded repo when
 message or body, or the commits a push sends hold a name. The reason shows each name as the session wrote it.
 
 **Hub** (`evo_agents/hub/guard/core.py`). A pull request the hub opens on a guarded repo (a chat or task run's draft, a
-Curator change, a release) has each name in its title and body replaced with `[private]`; the log counts them.
+Curator change, a release) has each name in its title and body replaced with `[private]`; the log counts them. On a
+repo that declares `en`, a title or body with Vietnamese diacritics is replaced as a whole with
+`[written in another language than en]`, since the hub cannot write it again.
 
 ## What it does not cover
 

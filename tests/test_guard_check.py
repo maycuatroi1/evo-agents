@@ -117,6 +117,33 @@ def test_the_commit_msg_and_pre_push_hooks_refuse_a_name_bound_for_a_guarded_rep
     guard_check.check_push(guard_check.load(), repo, "git@github.com:acme/private.git", [("main", head, "main", base)])
 
 
+def test_a_repo_that_declares_en_refuses_vietnamese_commit_messages_and_not_lines(repo, tmp_path, monkeypatch):
+    """The language a target declares applies to commit messages at the commit-msg hook and in a push, never to the
+    lines a commit adds; a repo without a language lets them through."""
+    path = tmp_path / "policy.json"
+    found = Policy(targets=[TARGET], languages={TARGET: "en"})
+    path.write_text(json.dumps(found.to_json()))
+    monkeypatch.setenv(guard_check.ENV, str(path))
+    monkeypatch.chdir(repo)
+    message = repo / "MSG"
+    message.write_text("Sửa luật ngôn ngữ\n")
+    assert guard_check.hook("commit-msg", [str(message)], "") == guard_check.REFUSED
+    message.write_text("Fix the language rule\n# Sửa in a comment\n")
+    assert guard_check.hook("commit-msg", [str(message)], "") == 0
+    (repo / "vi.md").write_text("Tiếng Việt có dấu\n")
+    git(repo, "add", ".")
+    git(repo, "commit", "-q", "-m", "Add a translation")
+    base = git(repo, "rev-parse", "origin/main").stdout.strip()
+    guard_check.check_push(found, repo, "git@github.com:acme/public.git", [("main", "HEAD", "main", base)])
+    git(repo, "commit", "-q", "--allow-empty", "-m", "Thêm bản dịch")
+    with pytest.raises(guard_check.Refused, match="Thêm"):
+        guard_check.check_push(found, repo, "git@github.com:acme/public.git", [("main", "HEAD", "main", base)])
+    plain = Policy(terms=entries("Northwind"), targets=[TARGET])
+    guard_check.check_push(plain, repo, "git@github.com:acme/public.git", [("main", "HEAD", "main", base)])
+    assert Policy.from_json(found.to_json()).language("acme/public") == "en"
+    assert "languages" not in plain.to_json() and plain.digest() == Policy.from_json(plain.to_json()).digest()
+
+
 def test_a_hook_in_a_checkout_without_a_guarded_remote_or_without_a_policy_lets_everything_through(
     repo, tmp_path, policy_file, monkeypatch
 ):

@@ -560,6 +560,7 @@ NOTICE_KINDS = (
     "run_admin_action",  # an admin of the project acted on a run the member dispatched (``runs.service.admin_acts``)
     "kg_build_halted",  # a project's kg builds kept killing their worker, so none is queued again (``kg_build``)
     "network_unreached",  # a run queued needing a network no ready node of its pool reaches (``runs.service.networks``)
+    "rule_proposed",  # an agent proposed a rule from the member's correction, to accept, edit or drop (``server.rules``)
     MACHINE_STOPPED_NOTICE,
     RUN_STUCK_NOTICE,
     PLAN_IDLE_NOTICE,

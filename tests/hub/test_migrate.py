@@ -211,6 +211,8 @@ TABLES |= {"secret_transfers"}  # migration 0289
 TABLES |= {"project_networks"}  # migration 0290
 TABLES |= {"srs_acceptance_results"}  # migration 0291
 TABLES |= {"decision_rules"}  # migration 0293
+TABLES |= {"rules", "rule_revisions", "rule_recurrences"}  # migration 0294
+TABLES |= {"rule_loads"}  # migration 0296
 ALL = revisions()  # every revision the package ships, in order
 HEAD = ALL[-1]
 # The catalogs the tests read, as much of each as they use.
@@ -301,8 +303,8 @@ def plugin_tables(db, *names: str) -> SimpleNamespace:
     return SimpleNamespace(**metadata.tables)
 
 
-def test_a_fresh_database_gets_the_two_hundred_and_seventy_seven_tables(hub_db):
-    assert len(TABLES) == 277  # the name of this test counts them: a new table renames it
+def test_a_fresh_database_gets_the_two_hundred_and_eighty_one_tables(hub_db):
+    assert len(TABLES) == 281  # the name of this test counts them: a new table renames it
     result = migrate(hub_db.dsn)
     assert result.before == ()
     assert result.applied == ALL and result.after == (head_revision(),) == (HEAD,)
@@ -7215,3 +7217,143 @@ def test_0293_adds_merged_decisions_answer_rules_and_the_out_of_scope_reason_and
     assert not columns(hub_db, "decision_rules")
     assert "out_of_scope" not in _constraint(hub_db, "loop_item_events_check")
     assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0293") :]
+def test_0294_keeps_rules_of_a_person_a_project_or_a_repo_and_going_back_drops_them(hub_db):
+    """0294 adds rules, rule_revisions and rule_recurrences: a rule's scope names its person or its project (and repo),
+    never both; a revision's status and content are checked; a project's rules go with it, and a memory a rule was
+    made from leaves the link NULL when its row goes. Going back drops the three tables."""
+    move_to(hub_db, "0293")
+    assert columns(hub_db, "rules") == set()
+    move_to(hub_db, "0294")
+    assert {"scope", "project_id", "owner_id", "repo", "path", "memory_id", "revision"} <= columns(hub_db, "rules")
+    t = hub_tables
+    rules, revisions, recurrences = t.rules, t.rule_revisions, t.rule_recurrences
+    with live.connect(hub_db) as conn:
+        ids = seed(conn)
+    made = {"source": "manual", "revision": 1, "created_by": ids["user"]}
+    with live.connect(hub_db) as conn:
+        personal = one(
+            conn,
+            insert(rules)
+            .values(scope="personal", owner_id=ids["user"], memory_id=ids["memory"], **made)
+            .returning(rules.c.id),
+        )
+        repo = one(
+            conn,
+            insert(rules)
+            .values(scope="repo", project_id=ids["project"], repo="lumen-api", path="src", **made)
+            .returning(rules.c.id),
+        )
+        row = {"revision": 1, "content": "Write PR text in English", "label": {}, "created_by": ids["user"]}
+        conn.execute(insert(revisions).values(rule_id=repo, status="active", **row))
+        conn.execute(
+            insert(recurrences).values(rule_id=repo, number=1, evidence="again, English please", source="chat")
+        )
+    for wrong in (
+        {"scope": "personal", "project_id": ids["project"], "owner_id": ids["user"]},  # a person's and a project's
+        {"scope": "project", "project_id": ids["project"], "repo": "lumen-api"},  # a repo outside scope repo
+        {"scope": "repo", "project_id": ids["project"]},  # scope repo without a repo
+    ):
+        with live.connect(hub_db) as conn, pytest.raises(errors.CheckViolation):
+            conn.execute(insert(rules).values(**wrong, **made))
+    with live.connect(hub_db) as conn, pytest.raises(errors.CheckViolation):
+        conn.execute(insert(revisions).values(rule_id=personal, status="pending", **row))
+    with live.connect(hub_db) as conn:
+        conn.execute(delete(t.memory_revisions).where(t.memory_revisions.c.memory_id == ids["memory"]))
+        conn.execute(delete(t.memories).where(t.memories.c.id == ids["memory"]))
+        conn.execute(delete(t.projects).where(t.projects.c.id == ids["project"]))
+    assert query(hub_db, select(rules.c.id, rules.c.memory_id)) == [(personal, None)]
+    assert query(hub_db, select(func.count()).select_from(recurrences)) == [(0,)]
+    move_to(hub_db, "0293", down=True)
+    assert not {"rules", "rule_revisions", "rule_recurrences"} & tables(hub_db)
+
+
+def test_0295_lets_a_guarded_repo_declare_its_language_and_evo_agents_declares_en(hub_db):
+    """0295 adds guard_targets.language, en or none, under guard_targets_language_check; the row of evo-agents itself
+    gets en and every other row none; going back drops it."""
+    move_to(hub_db, "0294")
+    g = table("guard_targets", column("id"), column("project_id"), column("pattern"), column("created_by"))
+    with live.connect(hub_db) as conn:
+        ids = seed(conn)
+        for pattern in ("github.com/maycuatroi1/evo-agents", "github.com/acme/*"):
+            conn.execute(insert(g).values(project_id=ids["project"], pattern=pattern, created_by=ids["user"]))
+    move_to(hub_db, "0295")
+    t = hub_tables.guard_targets
+    assert dict(query(hub_db, select(t.c.pattern, t.c.language))) == {
+        "github.com/maycuatroi1/evo-agents": "en",
+        "github.com/acme/*": None,
+    }
+    with live.connect(hub_db) as conn, pytest.raises(errors.CheckViolation):
+        conn.execute(update(t).values(language="vi"))
+    move_to(hub_db, "0294", down=True)
+    assert "language" not in columns(hub_db, "guard_targets")
+    assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0295") :]
+
+
+def test_0296_records_the_rules_a_run_loaded_or_cut_and_going_back_drops_them(hub_db):
+    """0296 adds rule_loads: one row per run and rule, loaded or cut, gone with its run or its rule; going back drops
+    it."""
+    move_to(hub_db, "0295")
+    assert columns(hub_db, "rule_loads") == set()
+    t = hub_tables
+    with live.connect(hub_db) as conn:
+        ids = seed(conn)
+        made = {"source": "manual", "revision": 1, "created_by": ids["user"]}
+        rule = one(
+            conn, insert(t.rules).values(scope="project", project_id=ids["project"], **made).returning(t.rules.c.id)
+        )
+        run_id = one(conn, _command_run(ids))
+    move_to(hub_db, "0296")
+    loads = t.rule_loads
+    with live.connect(hub_db) as conn:
+        conn.execute(insert(loads).values(run_id=run_id, rule_id=rule, revision=1, outcome="loaded"))
+    with live.connect(hub_db) as conn, pytest.raises(errors.UniqueViolation):
+        conn.execute(insert(loads).values(run_id=run_id, rule_id=rule, revision=1, outcome="cut"))
+    with live.connect(hub_db) as conn, pytest.raises(errors.CheckViolation):
+        conn.execute(update(loads).values(outcome="skipped"))
+    with live.connect(hub_db) as conn:
+        conn.execute(delete(t.runs).where(t.runs.c.id == run_id))
+    assert query(hub_db, select(func.count()).select_from(loads)) == [(0,)]
+    move_to(hub_db, "0295", down=True)
+    assert "rule_loads" not in tables(hub_db)
+    assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0296") :]
+
+
+def test_0297_keeps_what_a_proposed_rule_was_proposed_from_and_going_back_drops_it(hub_db):
+    """0297 adds rules.asked_of, evidence and seen_in, and rule_recurrences.project_id, NULL on the rules before it;
+    the evidence says something; a person or project gone leaves NULL; going back drops the four columns."""
+    move_to(hub_db, "0296")
+    assert {"asked_of", "evidence", "seen_in"}.isdisjoint(columns(hub_db, "rules"))
+    t = hub_tables
+    with live.connect(hub_db) as conn:
+        ids = seed(conn)
+        made = {"source": "manual", "revision": 1, "created_by": ids["user"]}
+        before = one(
+            conn, insert(t.rules).values(scope="project", project_id=ids["project"], **made).returning(t.rules.c.id)
+        )
+    move_to(hub_db, "0297")
+    r = t.rules
+    assert query(hub_db, select(r.c.asked_of, r.c.evidence, r.c.seen_in).where(r.c.id == before)) == [
+        (None, None, None)
+    ]
+    proposed = {**made, "source": "run", "asked_of": ids["user"], "seen_in": ids["project"]}
+    with live.connect(hub_db) as conn, pytest.raises(errors.CheckViolation):
+        conn.execute(insert(r).values(scope="project", project_id=ids["project"], evidence="  ", **proposed))
+    with live.connect(hub_db) as conn:
+        rule = one(
+            conn,
+            insert(r)
+            .values(scope="personal", owner_id=ids["user"], evidence="no, not like that", **proposed)
+            .returning(r.c.id),
+        )
+        conn.execute(
+            insert(t.rule_recurrences).values(
+                rule_id=rule, number=1, evidence="again", source="run", project_id=ids["project"]
+            )
+        )
+    assert query(hub_db, select(r.c.evidence, r.c.seen_in).where(r.c.id == rule)) == [
+        ("no, not like that", ids["project"])
+    ]
+    move_to(hub_db, "0296", down=True)
+    assert {"asked_of", "evidence", "seen_in"}.isdisjoint(columns(hub_db, "rules"))
+    assert "project_id" not in columns(hub_db, "rule_recurrences")
+    assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0297") :]

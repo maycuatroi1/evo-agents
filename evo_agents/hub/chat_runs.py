@@ -78,6 +78,7 @@ from evo_agents.hub.chats import DIRECT as DIRECT_KIND
 from evo_agents.hub.chats import MAX_ANSWER_PROMPT_CHARS
 from evo_agents.hub.chats import SETTLE as SETTLE_KIND
 from evo_agents.hub.outputs import CDN_HOSTS, MAX_INTERACTIVE_BYTES
+from evo_agents.hub.rules import PROPOSE_RULE
 from evo_agents.hub.runs.core import (
     LONGEST_TIMEOUT_MIN,
     MAX_INBOX_BYTES,
@@ -209,6 +210,52 @@ LOST_PROMPT = (
     "see how far your work went. Then answer again the message that woke run #{lost}, as the rules of this chat run "
     "say: your last message of the turn is your reply in the thread."
 )
+
+
+# A message of an agent that people read stays short and names work by name (plan corrections-reach-every-run, a9).
+MAX_AGENT_CHARS = 800
+MAX_BARE_IDS = 5
+LONG_FLAG = "--long"
+# A run, decision or DL id written alone: "run #12", "decision 2321", "DL-7", or a bare "#12" that no word names.
+_NAMED_ID = re.compile(r"\b(?:runs?|decisions?|DL)[\s#-]*(\d+)", re.IGNORECASE)
+_HASH_ID = re.compile(r"(?<![\w/&#])#(\d+)\b")
+_HASH_OWNERS = ("pr", "pull request", "issue", "message", "chat", "step", "plan", "run", "decision", "dl")
+SEND_BACK_PROMPT = (
+    "The hub did not post your last message to the chat, since people read it: {problem} Write it again, shorter, and "
+    "name each piece of work by its name (the plan and step, the PR title) rather than by its id. This is the one time "
+    "it is sent back: the next message you post goes through. When the person asked you for detail, post it with "
+    f"`evo-agents worker chat post {LONG_FLAG}` instead."
+)
+
+
+def bare_ids(text: str) -> list[str]:
+    """The distinct run, decision and DL ids ``text`` writes as a number alone, in the order they first appear; a ``#``
+    number a word of _HASH_OWNERS names (a PR, an issue) is named, so it is not counted."""
+    found: dict[str, None] = {}
+    for match in _NAMED_ID.finditer(text):
+        found.setdefault(match.group(1))
+    for match in _HASH_ID.finditer(text):
+        before = text[: match.start()].rstrip().lower()
+        if not before.endswith(_HASH_OWNERS):
+            found.setdefault(match.group(1))
+    return list(found)
+
+
+def length_problem(text: str) -> str | None:
+    """Why an agent's message to a chat people read is sent back once: longer than MAX_AGENT_CHARS, or with MAX_BARE_IDS
+    or more bare ids (``bare_ids``); None when it is fine."""
+    reasons = []
+    if len(text) > MAX_AGENT_CHARS:
+        reasons.append(f"it is {len(text)} characters, and a message to people keeps to {MAX_AGENT_CHARS}")
+    ids = bare_ids(text)
+    if len(ids) >= MAX_BARE_IDS:
+        reasons.append(
+            f"it names {len(ids)} bare ids ({', '.join(ids[:MAX_BARE_IDS])}, ...) where the work's name belongs"
+        )
+    if not reasons:
+        return None
+    joined = "; ".join(reasons)
+    return f"{joined[0].upper()}{joined[1:]}."
 
 
 def branch_of(root_run_id: int) -> str:
@@ -597,6 +644,7 @@ def _rules(
         delegation_rule(login, hop),
         WAIT_RULE,
         NETWORK_RULE.format(step=""),
+        PROPOSE_RULE,
         OUTPUTS_RULE + " A file you send so goes under your next message in this thread. To change a document of "
         "the chat (a Markdown file someone attached or sent), send the changed file under the same name: the chat "
         "reloads it as the document's next version and shows what changed.",

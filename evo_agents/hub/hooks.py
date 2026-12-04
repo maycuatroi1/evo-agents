@@ -13,7 +13,11 @@ SessionStart (startup, resume, clear) does in one process what three commands do
   (``evo_agents.hub.guard.hook``), which denies a command that would put one in a repo the hub's projects publish.
 
 It prints one line for the session as ``additionalContext``: the hub, the project, the memories pulled, what the export
-did and the skills to sync. Stop does ``hub memory push`` for the directory, so another machine sees a new memory at its
+did and the skills to sync. Below the line comes the block of the active rules the session's agent follows
+(``evo_agents.hub.rules.block``, plan corrections-reach-every-run, criterion a3): the signed-in person's personal rules,
+in every directory and project, and the rules of the project of the session's directory (its harness, else its
+memories' place) that they read through Claude Code's sink. Claude Code and Codex take the same hook, so a Codex
+session gets the same block. A worker run gets none here: the hub put the rules of its scope in its prompt. Stop does ``hub memory push`` for the directory, so another machine sees a new memory at its
 next session. Stop runs after every turn, so it asks the hub only when a memory file differs from what the last sync
 left in memory-state.json (``MemorySync.pending``): a turn that wrote no memory sends no memory. Each file it sends
 carries the audience of the session's label (``evo_agents.kg.sessions``), the chats whose messages the session read,
@@ -48,7 +52,8 @@ trace is on the hub already; the line of SessionStart says so and why.
 A hook never fails the session and never holds it long:
 
 - the exit status is 0 whatever happens, and the output one line at most: the hub's URL, the project, counts and why
-  something failed, never a token or what a memory or plan says; an unexpected exception shows as its type only;
+  something failed, never a token or what a memory or plan says (SessionStart adds the block of rules below it, for
+  the model alone); an unexpected exception shows as its type only;
 - not signed in, nothing is sent anywhere: SessionStart says how to sign in, Stop says nothing;
 - every request gives up after REQUEST_TIMEOUT seconds and the whole run after BUDGETS seconds (SIGALRM, a timer on
   Windows), keeping what it finished: files are written atomically and memory-state.json records what was
@@ -272,6 +277,7 @@ class Line:
     project: str | None = None
     parts: list[str] = field(default_factory=list)
     trouble: bool = False  # something a person should look at, besides the model
+    rules: str = ""  # the block of active rules, which goes below the line
 
     def add(self, part: str, trouble: bool = False) -> None:
         self.parts.append(part)
@@ -282,6 +288,10 @@ class Line:
         if self.hub:
             head += f", project {self.project}" if self.project else ", no hub project here (personal memories)"
         return one_line(f"{head}: {'; '.join(self.parts)}." if self.parts else f"{head}.")
+
+    def context(self) -> str:
+        """What the session starts with: the line, and the block of rules below it when there is one."""
+        return self.text() + (f"\n\n{self.rules}" if self.rules else "")
 
 
 def _ends_the_run(exc: BaseException) -> bool:
@@ -396,6 +406,41 @@ def _check_skills(hub: Hub, line: Line) -> None:
         line.add("skills up to date")
 
 
+RULES_INTRO = (
+    "Rules people set after correcting agents: follow each one. Personal ones are yours in every project, the "
+    "project's apply to all of its work. `evo-agents hub rule show R-<n>` shows one."
+)
+
+
+def _load_rules(hub: Hub, project: str | None, line: Line) -> None:
+    """Put in ``line`` the block of the active personal rules of the signed-in person and, when ``project`` is
+    named, the active rules of that project of scope project; a project the person has no grant on gives the personal
+    ones alone."""
+    from evo_agents.hub import rules
+    from evo_agents.hub.api.routes import query_string
+
+    def active(project: str | None) -> list:
+        found = hub.call("GET", "/v1/rules" + query_string({"status": rules.ACTIVE, "project": project}))
+        return [rule for rule in found or [] if rule.get("scope") in (rules.PERSONAL, rules.PROJECT)]
+
+    try:
+        try:
+            found = active(project)
+        except HubError as exc:
+            if project is None or exc.status != 404:
+                raise
+            found = active(None)
+    except Exception as exc:
+        if _ends_the_run(exc):
+            raise
+        line.add(failure("rules not loaded", exc), trouble=True)
+        return
+    text, taken, cut = rules.block(RULES_INTRO, rules.ordered(found))
+    line.rules = text
+    if taken:
+        line.add(f"{_plural(len(taken), 'rule')} loaded" + (f", {len(cut)} cut for room" if cut else ""))
+
+
 def session_start(payload: dict, line: Line) -> None:
     """The SessionStart hook's work, its outcome told in ``line``."""
     started = time.monotonic()
@@ -429,6 +474,8 @@ def session_start(payload: dict, line: Line) -> None:
             trouble = guard_hook.take(hub)
             if trouble:
                 line.add(trouble, trouble=True)
+        if run_id is None:  # a run's prompt has the rules of its scope already
+            _load_rules(hub, line.project, line)
     except HubError as exc:
         if not transient(exc):  # the token was refused
             line.add(

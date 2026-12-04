@@ -1,17 +1,21 @@
 """The model of the Curator's review, without a database: the tier rules (``evo_agents.hub.tiers``), the lenses, the
 evidence, the causes the night's figures name and the prompt of a review run (``evo_agents.hub.curator.review``)."""
 
+import json
 import re
 import typing
 from datetime import date, timedelta
+from pathlib import Path
 
 import pytest
 
 from evo_agents.hub import tiers
 from evo_agents.hub.contract import check_command, commands, find_commands
+from evo_agents.hub.curator import corrections as corrections_model
 from evo_agents.hub.curator import review
 from evo_agents.hub.runs import core as runs
 
+LABELED = Path(__file__).parent / "fixtures" / "corrections.jsonl"
 PROTECTED = ["curator.yaml", ".github/workflows/**", "evo-agents:evo_agents/hub/tiers.py"]
 
 
@@ -359,6 +363,21 @@ def test_a_correction_of_the_person_is_told_from_a_request():
     assert review.is_correction("không, đừng dùng sleep") and review.is_correction("No, run the tests first")
     assert review.is_correction("again: the tests fail") and not review.is_correction("please add a test")
     assert review.normalize_command("sleep  30;   tail -n 2000 x.log") == "sleep 30; tail -n N x.log"
+
+
+def test_correction_detector_on_labeled_set():
+    """Criterion a5: recall and precision of at least 0.8 on a labelled set of at least 60 turns of people, Vietnamese
+    and English, with and without diacritics, at least 30 of them corrections; fictional names only."""
+    rows = [json.loads(line) for line in LABELED.read_text(encoding="utf-8").splitlines() if line.strip()]
+    corrections = [row for row in rows if row["correction"]]
+    assert len(rows) >= 60 and len(corrections) >= 30
+    folded = [row for row in rows if corrections_model.fold(row["text"]) == row["text"].lower()]
+    assert any(not row["text"].isascii() for row in rows) and len(folded) >= 20  # with and without diacritics
+    found = [row for row in rows if review.is_correction(row["text"])]
+    hits = sum(row["correction"] for row in found)
+    recall, precision = hits / len(corrections), hits / len(found)
+    assert recall >= 0.8 and precision >= 0.8, (recall, precision)
+    assert corrections_model.fold("  Đừng   SỬA ") == "dung sua"
 
 
 # The prompt

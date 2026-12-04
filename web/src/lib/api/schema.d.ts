@@ -8039,7 +8039,11 @@ export interface paths {
         delete: operations["remove_target_v1_x_guard__project__targets__target_id__delete"];
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Set Target
+         * @description Set the language a repo the project publishes declares, or none (an admin of the project or of the hub).
+         */
+        patch: operations["set_target_v1_x_guard__project__targets__target_id__patch"];
         trace?: never;
     };
     "/v1/x/guard/{project}/check": {
@@ -14986,6 +14990,137 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Rules
+         * @description Your personal rules, and the rules of ``project`` you see when named: active first, then proposed, then
+         *     retired, each by code.
+         */
+        get: operations["list_rules_v1_rules_get"];
+        put?: never;
+        /**
+         * Make Rule
+         * @description Make a rule: a personal one of yours, or one of a project or a repo, for a writer of the project.
+         */
+        post: operations["make_rule_v1_rules_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rules/propose": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Propose Rule
+         * @description Propose a rule from your own correction in your local session, in ``project``: a recurrence of the active rule
+         *     it says again, else a proposed rule shown to you to accept, edit or drop.
+         */
+        post: operations["propose_rule_v1_rules_propose_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rules/{ref}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Show Rule
+         * @description One rule with its revisions, the newest first, and its newest recurrences.
+         */
+        get: operations["show_rule_v1_rules__ref__get"];
+        /**
+         * Write Rule
+         * @description Write a rule's content or label as its next revision.
+         */
+        put: operations["write_rule_v1_rules__ref__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rules/{ref}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept Rule
+         * @description Make a proposed or retired rule active, as its next revision.
+         */
+        post: operations["accept_rule_v1_rules__ref__accept_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rules/{ref}/retire": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Retire Rule
+         * @description Retire a rule, as its next revision; it keeps its code and its history.
+         */
+        post: operations["retire_rule_v1_rules__ref__retire_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/worker/runs/{run_id}/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Worker Propose Rule
+         * @description Propose a rule from a correction read in a run this worker holds: a recurrence of the active rule it says
+         *     again, else a proposed rule shown to the person the run acts for, in their inbox and in a chat run's thread.
+         */
+        post: operations["worker_propose_rule_v1_worker_runs__run_id__rules_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/projects/{project}/opportunities": {
         parameters: {
             query?: never;
@@ -16758,6 +16893,12 @@ export interface components {
              */
             output_ids?: number[];
             /**
+             * Long
+             * @description post it though it is long or names bare ids, since the person asked for detail
+             * @default false
+             */
+            long: boolean;
+            /**
              * Handle
              * @description the agent of the chat the message hands work to, @ left out
              */
@@ -16785,6 +16926,12 @@ export interface components {
              * @description outputs of the run the message carries (POST .../runs/{id}/outputs), none of source tool
              */
             output_ids?: number[];
+            /**
+             * Long
+             * @description post it though it is long or names bare ids, since the person asked for detail
+             * @default false
+             */
+            long: boolean;
         };
         /**
          * AgentPack
@@ -21699,6 +21846,11 @@ export interface components {
              * @description its event in the run's log
              */
             seq: number;
+            /**
+             * Sent Back
+             * @description why the hub did not post the message: the agent writes it again, shorter (once)
+             */
+            sent_back?: string | null;
         };
         /**
          * ChatProgress
@@ -27676,6 +27828,13 @@ export interface components {
             }[];
             /** Targets */
             targets: string[];
+            /**
+             * Languages
+             * @description the targets that declare a language: pattern to code
+             */
+            languages?: {
+                [key: string]: string;
+            } | null;
         };
         /** GuardTarget */
         GuardTarget: {
@@ -27688,6 +27847,11 @@ export interface components {
             pattern: string;
             /** Note */
             note: string | null;
+            /**
+             * Language
+             * @description the language its pull requests and commit messages must be in; en refuses Vietnamese diacritics
+             */
+            language: string | null;
             /** Created By */
             created_by: string;
             /**
@@ -27695,6 +27859,14 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+        };
+        /** GuardTargetSet */
+        GuardTargetSet: {
+            /**
+             * Language
+             * @description the language its pull requests and commit messages must be in; en refuses Vietnamese diacritics; none or null for none
+             */
+            language: ("en" | "none") | null;
         };
         /** GuardTargetWrite */
         GuardTargetWrite: {
@@ -27705,6 +27877,11 @@ export interface components {
             pattern: string;
             /** Note */
             note?: string | null;
+            /**
+             * Language
+             * @description the language its pull requests and commit messages must be in; en refuses Vietnamese diacritics
+             */
+            language?: "en" | null;
         };
         /** GuardTerm */
         GuardTerm: {
@@ -44344,6 +44521,120 @@ export interface components {
                 [key: string]: string;
             } | null;
         };
+        /**
+         * Rule
+         * @description A rule at one revision.
+         */
+        Rule: {
+            /**
+             * Code
+             * @description R-<number>, unique on the hub and never given again
+             */
+            code: string;
+            /** Number */
+            number: number;
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "personal" | "project" | "repo";
+            /**
+             * Project
+             * @description the project of a rule of a project or a repo; null for a personal one
+             */
+            project: string | null;
+            /**
+             * Repo
+             * @description the repo of a rule of scope repo
+             */
+            repo: string | null;
+            /**
+             * Path
+             * @description the path in the repo it is limited to; null for the whole repo
+             */
+            path: string | null;
+            /**
+             * Owner
+             * @description the person a personal rule is of
+             */
+            owner: string | null;
+            /**
+             * Content
+             * @description what the agent must do or never do
+             */
+            content: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "proposed" | "active" | "retired";
+            /**
+             * Source
+             * @description where it came from: manual, memory, run, chat, session or curator
+             */
+            source: string;
+            /**
+             * Source Ref
+             * @description where in the source: run:<id>, chat:<id>, memory:<id>
+             */
+            source_ref: string | null;
+            /**
+             * Memory Id
+             * @description the feedback memory it was made from, while that memory exists
+             */
+            memory_id: number | null;
+            /**
+             * Label
+             * @description its sensitivity label, as the read rule of the project reads it
+             */
+            label: {
+                [key: string]: unknown;
+            };
+            /**
+             * Author
+             * @description who made it
+             */
+            author: string;
+            /** Revision */
+            revision: number;
+            /**
+             * Recurrences
+             * @description how many times a correction said it again while it was active
+             */
+            recurrences: number;
+            /**
+             * Note
+             * @description what the writer said of this revision
+             */
+            note: string | null;
+            /**
+             * Written By
+             * @description who wrote this revision
+             */
+            written_by: string;
+            /**
+             * Created At
+             * Format: date-time
+             * @description when the rule was made
+             */
+            created_at: string;
+            /**
+             * Written At
+             * Format: date-time
+             * @description when this revision was written
+             */
+            written_at: string;
+            /**
+             * Asked Of
+             * @description a rule proposed from a correction: the person it is shown to
+             */
+            asked_of?: string | null;
+            /**
+             * Evidence
+             * @description a rule proposed from a correction: the words of the correction
+             */
+            evidence?: string | null;
+        };
         /** RuleCount */
         RuleCount: {
             /**
@@ -44355,6 +44646,516 @@ export interface components {
             open: number;
             /** Dismissed */
             dismissed: number;
+        };
+        /**
+         * RuleLoad
+         * @description A run whose prompt the block of active rules was built for, and what it did with the rule.
+         */
+        RuleLoad: {
+            /** Run Id */
+            run_id: number;
+            /** Project */
+            project: string;
+            /**
+             * Revision
+             * @description the revision of the rule it read
+             */
+            revision: number;
+            /**
+             * Outcome
+             * @description loaded: in the run's prompt; cut: left out because the block's budget was spent
+             * @enum {string}
+             */
+            outcome: "loaded" | "cut";
+            /**
+             * Loaded At
+             * Format: date-time
+             */
+            loaded_at: string;
+        };
+        /**
+         * RuleNew
+         * @description A new rule: its scope, its content or the feedback memory it is made from, and its status.
+         */
+        RuleNew: {
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "personal" | "project" | "repo";
+            /**
+             * Project
+             * @description the project of a rule of a project or a repo
+             */
+            project?: string | null;
+            /**
+             * Repo
+             * @description scope repo: its repo
+             */
+            repo?: string | null;
+            /**
+             * Path
+             * @description scope repo: a path in it; null for all of it
+             */
+            path?: string | null;
+            /**
+             * Content
+             * @description null: the body of from_memory
+             */
+            content?: string | null;
+            /**
+             * From Memory
+             * @description the file name of a feedback memory of yours to make the rule from; the rule keeps a link to it
+             */
+            from_memory?: string | null;
+            /**
+             * Memory Location
+             * @description the memory's location, when the name alone names several
+             */
+            memory_location?: string | null;
+            /**
+             * Status
+             * @default active
+             * @enum {string}
+             */
+            status: "proposed" | "active";
+            /**
+             * Source
+             * @default manual
+             * @enum {string}
+             */
+            source: "manual" | "memory" | "run" | "chat" | "session" | "curator";
+            /** Source Ref */
+            source_ref?: string | null;
+            /**
+             * Label
+             * @description its label; null: the memory's, else the project's default
+             */
+            label?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Note
+             * @description why, for the history
+             */
+            note?: string | null;
+        };
+        /**
+         * RuleProposal
+         * @description A rule an agent proposes from a person's correction (POST /v1/rules/propose in a local session, POST
+         *     /v1/worker/runs/{id}/rules in a run): what it says, its scope, the words of the correction, and the active rule it
+         *     says again when the agent knows it.
+         */
+        RuleProposal: {
+            /**
+             * Content
+             * @description the rule, in one line
+             */
+            content: string;
+            /**
+             * Evidence
+             * @description the words of the correction
+             */
+            evidence: string;
+            /**
+             * Scope
+             * @default project
+             * @enum {string}
+             */
+            scope: "project" | "personal" | "repo";
+            /**
+             * Project
+             * @description a local session: the project it was read in
+             */
+            project?: string | null;
+            /**
+             * Repo
+             * @description scope repo: its repo
+             */
+            repo?: string | null;
+            /**
+             * Path
+             * @description scope repo: a path
+             */
+            path?: string | null;
+            /**
+             * Of Rule
+             * @description the active rule it says again, R-<number>
+             */
+            of_rule?: string | null;
+        };
+        /**
+         * RuleProposed
+         * @description What a proposal became: a recurrence of an active rule, or a new proposed rule.
+         */
+        RuleProposed: {
+            /**
+             * Recurrence
+             * @description true: it said an active rule again, which counted a recurrence
+             */
+            recurrence: boolean;
+            /**
+             * Number
+             * @description the recurrence's number in the rule, when it is one
+             */
+            number: number | null;
+            /**
+             * Asked Of
+             * @description the person the proposed rule is shown to; null for a recurrence
+             */
+            asked_of: string | null;
+            rule: components["schemas"]["Rule"];
+        };
+        /**
+         * RuleRecurrence
+         * @description A correction that said the rule again while it was active.
+         */
+        RuleRecurrence: {
+            /** Number */
+            number: number;
+            /**
+             * Evidence
+             * @description the words of the correction
+             */
+            evidence: string;
+            /**
+             * Source
+             * @description where they were read: run, chat, session or curator
+             */
+            source: string;
+            /** Source Ref */
+            source_ref: string | null;
+            /**
+             * Recorded By
+             * @description who recorded it; null for the hub itself
+             */
+            recorded_by: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** RuleRevision */
+        RuleRevision: {
+            /** Revision */
+            revision: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "proposed" | "active" | "retired";
+            /** Note */
+            note: string | null;
+            /** Written By */
+            written_by: string;
+            /**
+             * Written At
+             * Format: date-time
+             */
+            written_at: string;
+            /**
+             * Changed
+             * @description the fields whose value differs from the revision before
+             */
+            changed: string[];
+        };
+        /** RuleShown */
+        RuleShown: {
+            /**
+             * Code
+             * @description R-<number>, unique on the hub and never given again
+             */
+            code: string;
+            /** Number */
+            number: number;
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "personal" | "project" | "repo";
+            /**
+             * Project
+             * @description the project of a rule of a project or a repo; null for a personal one
+             */
+            project: string | null;
+            /**
+             * Repo
+             * @description the repo of a rule of scope repo
+             */
+            repo: string | null;
+            /**
+             * Path
+             * @description the path in the repo it is limited to; null for the whole repo
+             */
+            path: string | null;
+            /**
+             * Owner
+             * @description the person a personal rule is of
+             */
+            owner: string | null;
+            /**
+             * Content
+             * @description what the agent must do or never do
+             */
+            content: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "proposed" | "active" | "retired";
+            /**
+             * Source
+             * @description where it came from: manual, memory, run, chat, session or curator
+             */
+            source: string;
+            /**
+             * Source Ref
+             * @description where in the source: run:<id>, chat:<id>, memory:<id>
+             */
+            source_ref: string | null;
+            /**
+             * Memory Id
+             * @description the feedback memory it was made from, while that memory exists
+             */
+            memory_id: number | null;
+            /**
+             * Label
+             * @description its sensitivity label, as the read rule of the project reads it
+             */
+            label: {
+                [key: string]: unknown;
+            };
+            /**
+             * Author
+             * @description who made it
+             */
+            author: string;
+            /** Revision */
+            revision: number;
+            /**
+             * Recurrences
+             * @description how many times a correction said it again while it was active
+             */
+            recurrences: number;
+            /**
+             * Note
+             * @description what the writer said of this revision
+             */
+            note: string | null;
+            /**
+             * Written By
+             * @description who wrote this revision
+             */
+            written_by: string;
+            /**
+             * Created At
+             * Format: date-time
+             * @description when the rule was made
+             */
+            created_at: string;
+            /**
+             * Written At
+             * Format: date-time
+             * @description when this revision was written
+             */
+            written_at: string;
+            /**
+             * Asked Of
+             * @description a rule proposed from a correction: the person it is shown to
+             */
+            asked_of?: string | null;
+            /**
+             * Evidence
+             * @description a rule proposed from a correction: the words of the correction
+             */
+            evidence?: string | null;
+            /**
+             * Revisions
+             * @description every revision, the newest first
+             */
+            revisions: components["schemas"]["RuleRevision"][];
+            /**
+             * Recurrence List
+             * @description the newest 20 recurrences, the newest first
+             */
+            recurrence_list: components["schemas"]["RuleRecurrence"][];
+            /**
+             * Loads
+             * @description how many runs had it in their prompt
+             * @default 0
+             */
+            loads: number;
+            /**
+             * Cuts
+             * @description how many runs left it out because the block's budget was spent
+             * @default 0
+             */
+            cuts: number;
+            /**
+             * Load List
+             * @description the newest 20 loads and cuts, the newest first
+             */
+            load_list?: components["schemas"]["RuleLoad"][];
+        };
+        /**
+         * RuleStatusChange
+         * @description Accept or retire a rule, as its next revision.
+         */
+        RuleStatusChange: {
+            /**
+             * Note
+             * @description why, for the history
+             */
+            note?: string | null;
+            /**
+             * If Revision
+             * @description 409 unless the rule is at this revision now
+             */
+            if_revision?: number | null;
+        };
+        /**
+         * RuleWrite
+         * @description The next revision of a rule: what it says and its label; what is left out is kept.
+         */
+        RuleWrite: {
+            /** Content */
+            content?: string | null;
+            /** Label */
+            label?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Note
+             * @description why, for the history
+             */
+            note?: string | null;
+            /**
+             * If Revision
+             * @description 409 unless the rule is at this revision now
+             */
+            if_revision?: number | null;
+        };
+        /** RuleWritten */
+        RuleWritten: {
+            /**
+             * Code
+             * @description R-<number>, unique on the hub and never given again
+             */
+            code: string;
+            /** Number */
+            number: number;
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "personal" | "project" | "repo";
+            /**
+             * Project
+             * @description the project of a rule of a project or a repo; null for a personal one
+             */
+            project: string | null;
+            /**
+             * Repo
+             * @description the repo of a rule of scope repo
+             */
+            repo: string | null;
+            /**
+             * Path
+             * @description the path in the repo it is limited to; null for the whole repo
+             */
+            path: string | null;
+            /**
+             * Owner
+             * @description the person a personal rule is of
+             */
+            owner: string | null;
+            /**
+             * Content
+             * @description what the agent must do or never do
+             */
+            content: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "proposed" | "active" | "retired";
+            /**
+             * Source
+             * @description where it came from: manual, memory, run, chat, session or curator
+             */
+            source: string;
+            /**
+             * Source Ref
+             * @description where in the source: run:<id>, chat:<id>, memory:<id>
+             */
+            source_ref: string | null;
+            /**
+             * Memory Id
+             * @description the feedback memory it was made from, while that memory exists
+             */
+            memory_id: number | null;
+            /**
+             * Label
+             * @description its sensitivity label, as the read rule of the project reads it
+             */
+            label: {
+                [key: string]: unknown;
+            };
+            /**
+             * Author
+             * @description who made it
+             */
+            author: string;
+            /** Revision */
+            revision: number;
+            /**
+             * Recurrences
+             * @description how many times a correction said it again while it was active
+             */
+            recurrences: number;
+            /**
+             * Note
+             * @description what the writer said of this revision
+             */
+            note: string | null;
+            /**
+             * Written By
+             * @description who wrote this revision
+             */
+            written_by: string;
+            /**
+             * Created At
+             * Format: date-time
+             * @description when the rule was made
+             */
+            created_at: string;
+            /**
+             * Written At
+             * Format: date-time
+             * @description when this revision was written
+             */
+            written_at: string;
+            /**
+             * Asked Of
+             * @description a rule proposed from a correction: the person it is shown to
+             */
+            asked_of?: string | null;
+            /**
+             * Evidence
+             * @description a rule proposed from a correction: the words of the correction
+             */
+            evidence?: string | null;
+            /**
+             * Created
+             * @description true when this write made the rule
+             */
+            created: boolean;
+            /**
+             * Changed
+             * @description false when the newest revision is this already: nothing was written
+             */
+            changed: boolean;
         };
         /** Run */
         Run: {
@@ -52138,7 +52939,7 @@ export interface components {
              * @description a kind of notification: decision, proposal or a notice's
              * @enum {string}
              */
-            kind: "decision" | "proposal" | "push_default_branch" | "merge_default_branch" | "plan_finished" | "run_failed" | "curator_brief" | "curator_paused" | "author_waiting" | "chat_mention" | "chat_added" | "plugin_disabled" | "builder_proposal" | "canvas_baseline" | "merge_paused" | "release" | "pm_daily" | "pm_escalation" | "run_outputs" | "loop_paused" | "goal_review" | "loop_brief" | "plugin_notice" | "autonomy" | "worker_doctor" | "browser_needs_login" | "curator_probe_report" | "opportunity_window" | "market_install_request" | "market_license_expiring" | "today" | "kg_optimize" | "agent_pool_empty" | "srs_adopt" | "kg_pipeline" | "system_daily_cap" | "srs_review" | "srs_reviewed" | "srs_comment" | "ops_cap" | "ops_paused" | "ops_digest" | "cron_paused" | "run_admin_action" | "kg_build_halted" | "network_unreached" | "machine_stopped" | "run_stuck" | "plan_idle" | "hub_behind";
+            kind: "decision" | "proposal" | "push_default_branch" | "merge_default_branch" | "plan_finished" | "run_failed" | "curator_brief" | "curator_paused" | "author_waiting" | "chat_mention" | "chat_added" | "plugin_disabled" | "builder_proposal" | "canvas_baseline" | "merge_paused" | "release" | "pm_daily" | "pm_escalation" | "run_outputs" | "loop_paused" | "goal_review" | "loop_brief" | "plugin_notice" | "autonomy" | "worker_doctor" | "browser_needs_login" | "curator_probe_report" | "opportunity_window" | "market_install_request" | "market_license_expiring" | "today" | "kg_optimize" | "agent_pool_empty" | "srs_adopt" | "kg_pipeline" | "system_daily_cap" | "srs_review" | "srs_reviewed" | "srs_comment" | "ops_cap" | "ops_paused" | "ops_digest" | "cron_paused" | "run_admin_action" | "kg_build_halted" | "network_unreached" | "rule_proposed" | "machine_stopped" | "run_stuck" | "plan_idle" | "hub_behind";
             /**
              * Tier
              * @description interrupt: pushed to the member's devices; brief: only in Today and the Inbox; off: in the Inbox alone. The Inbox, the bell and the channels get every notification whatever its tier; null: back to the hub's default
@@ -52152,7 +52953,7 @@ export interface components {
              * @description a kind of notification: decision, proposal or a notice's
              * @enum {string}
              */
-            kind: "decision" | "proposal" | "push_default_branch" | "merge_default_branch" | "plan_finished" | "run_failed" | "curator_brief" | "curator_paused" | "author_waiting" | "chat_mention" | "chat_added" | "plugin_disabled" | "builder_proposal" | "canvas_baseline" | "merge_paused" | "release" | "pm_daily" | "pm_escalation" | "run_outputs" | "loop_paused" | "goal_review" | "loop_brief" | "plugin_notice" | "autonomy" | "worker_doctor" | "browser_needs_login" | "curator_probe_report" | "opportunity_window" | "market_install_request" | "market_license_expiring" | "today" | "kg_optimize" | "agent_pool_empty" | "srs_adopt" | "kg_pipeline" | "system_daily_cap" | "srs_review" | "srs_reviewed" | "srs_comment" | "ops_cap" | "ops_paused" | "ops_digest" | "cron_paused" | "run_admin_action" | "kg_build_halted" | "network_unreached" | "machine_stopped" | "run_stuck" | "plan_idle" | "hub_behind";
+            kind: "decision" | "proposal" | "push_default_branch" | "merge_default_branch" | "plan_finished" | "run_failed" | "curator_brief" | "curator_paused" | "author_waiting" | "chat_mention" | "chat_added" | "plugin_disabled" | "builder_proposal" | "canvas_baseline" | "merge_paused" | "release" | "pm_daily" | "pm_escalation" | "run_outputs" | "loop_paused" | "goal_review" | "loop_brief" | "plugin_notice" | "autonomy" | "worker_doctor" | "browser_needs_login" | "curator_probe_report" | "opportunity_window" | "market_install_request" | "market_license_expiring" | "today" | "kg_optimize" | "agent_pool_empty" | "srs_adopt" | "kg_pipeline" | "system_daily_cap" | "srs_review" | "srs_reviewed" | "srs_comment" | "ops_cap" | "ops_paused" | "ops_digest" | "cron_paused" | "run_admin_action" | "kg_build_halted" | "network_unreached" | "rule_proposed" | "machine_stopped" | "run_stuck" | "plan_idle" | "hub_behind";
             /**
              * Tier
              * @description interrupt: pushed to the member's devices; brief: only in Today and the Inbox; off: in the Inbox alone. The Inbox, the bell and the channels get every notification whatever its tier
@@ -85686,6 +86487,78 @@ export interface operations {
             };
         };
     };
+    set_target_v1_x_guard__project__targets__target_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+                target_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GuardTargetSet"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuardTarget"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     check_v1_x_guard__project__check_post: {
         parameters: {
             query?: never;
@@ -112970,6 +113843,558 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProblemEvidence"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_rules_v1_rules_get: {
+        parameters: {
+            query?: {
+                /** @description its rules, with your own */
+                project?: string | null;
+                /** @description those of this scope alone */
+                scope?: ("personal" | "project" | "repo") | null;
+                /** @description those of this status alone */
+                status?: ("proposed" | "active" | "retired") | null;
+                /** @description read through this sink of the project */
+                sink?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Rule"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    make_rule_v1_rules_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RuleNew"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleWritten"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    propose_rule_v1_rules_propose_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RuleProposal"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleProposed"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    show_rule_v1_rules__ref__get: {
+        parameters: {
+            query?: {
+                /** @description read through this sink of the project */
+                sink?: string | null;
+            };
+            header?: never;
+            path: {
+                /** @description R-<number> */
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleShown"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    write_rule_v1_rules__ref__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description R-<number> */
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RuleWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleWritten"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    accept_rule_v1_rules__ref__accept_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description R-<number> */
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RuleStatusChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleWritten"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    retire_rule_v1_rules__ref__retire_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description R-<number> */
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RuleStatusChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleWritten"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    worker_propose_rule_v1_worker_runs__run_id__rules_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RuleProposal"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleProposed"];
                 };
             };
             /** @description Unauthorized */

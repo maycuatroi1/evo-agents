@@ -285,6 +285,7 @@ GUARD_TERM_ADD = "guard-term.add"  # an admin added a private name of the projec
 GUARD_TERM_REMOVE = "guard-term.remove"  # an admin removed one
 GUARD_TARGET_ADD = "guard-target.add"  # an admin added a pattern of the repos the project publishes
 GUARD_TARGET_REMOVE = "guard-target.remove"  # an admin removed one
+GUARD_TARGET_SET = "guard-target.set"  # an admin set the language it declares (" language=<code>" or none)
 # The accounts of an agent profile (evo_agents.hub.server.agent_accounts), in the project; the target is
 # "<project>/@<handle> secret:<id>", with " fields=<names>" for a change, never a name of the account or a value.
 AGENT_ACCOUNT_PUT = "agent-account.put"  # an admin gave the agent an account, or replaced the one of that name
@@ -416,6 +417,12 @@ PROBLEM_SET = "problem.set"
 # approved a proposal of @builder that carried them, or " removed proposal=<id>" when a rollback took them away; never
 # an excerpt.
 PROBLEM_EVIDENCE = "problem.evidence"
+# A revision of a rule (evo_agents.hub.server.rules): "<project>/rule R-<n> revision=<n> fields=<the fields whose value
+# changed>" in the project of a rule of a project or a repo, "personal rule R-<n> ..." outside any project for a
+# personal one. rule.set makes or writes it, rule.accept makes it active, rule.retire retires it; never a value.
+RULE_SET = "rule.set"
+RULE_ACCEPT = "rule.accept"
+RULE_RETIRE = "rule.retire"
 # A revision of an opportunity of a project written (evo_agents.hub.server.opportunities), in the project:
 # "<project>/opportunity O-<n> revision=<n> fields=<the fields whose value changed>", then " proposal=<id>" when a writer
 # approved or rolled back a proposal of @builder, and " copy-of=<n>" for a rollback; never a value.

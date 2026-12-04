@@ -100,6 +100,8 @@ def test_autonomy_policy_has_the_keys_and_defaults_the_member_approved():
         "loop.use_cases": "auto",
         # plan active-context-answers: the prompt of a run carries the confirmed answers that match it
         "context.answers": False,
+        # plan corrections-reach-every-run: the prompt of a run carries the active rules of its scope
+        "context.rules": True,
         # plan super-board-parity-2: no model routing; when on, the ladder of Claude Code's models by difficulty
         "routing.enabled": False,
         "routing.strategy": "surplus-first",

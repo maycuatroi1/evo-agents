@@ -1579,3 +1579,51 @@ def test_a_chat_run_of_a_chat_whose_label_is_below_its_projects_default_gets_the
     assert client.delete(f"/v1/chats/{chat['id']}/label", headers=hub["owner"]).status_code == 200
     sent(client, hub["owner"], chat["id"], "@reviewer again")
     assert LABEL_RULE[:40] not in claim(client, studio)["prompt"]
+
+
+def run_chat_marks(db, run_id: int) -> list[str]:
+    """The ``chat`` marks of the system events of run ``run_id`` that ``chats.service.length`` writes."""
+    e = tables.run_events
+    rows = sql(db, select(e.c.body).where(e.c.run_id == run_id, e.c.kind == "system").order_by(e.c.seq))
+    return [body["chat"] for (body,) in rows if body.get("chat") in ("sent_back", "sent_back_passed", "long")]
+
+
+def test_long_agent_message_sent_back_once(client, hub, hub_db):
+    worker = chat_worker(client, hub["owner"], "studio")
+    chat = created(client, hub["owner"])
+    mention, spec = started(client, hub, worker, chat)
+    run_id = spec["id"]
+    long_text = "word " * 200
+    dense = "Runs #101, #102, #103, #104 and decision 2301 are done."
+    assert chat_runs.length_problem("PR #912 and issue #5 and message #6, run #7") is None  # named, or few
+
+    # a long message is sent back, and nothing is posted
+    first = in_chats(client, worker, run_id, "chat/messages", {"body": long_text})
+    assert first.status_code == 409 and "800" in first.json()["message"], first.text
+    assert len(thread(client, hub["owner"], chat["id"], mention["id"])) == 1
+    assert run_chat_marks(hub_db, run_id) == ["sent_back"]
+
+    # the rewrite goes through, even when it is still dense: it was sent back once
+    again = in_chats(client, worker, run_id, "chat/messages", {"body": dense})
+    assert again.status_code == 201, again.text
+    assert run_chat_marks(hub_db, run_id) == ["sent_back", "sent_back_passed"]
+
+    # the next one is checked afresh; five bare ids send it back
+    second = in_chats(client, worker, run_id, "chat/messages", {"body": dense})
+    assert second.status_code == 409 and "bare ids" in second.json()["message"], second.text
+
+    # --long posts it as it is and the event of the message records it
+    spent = in_chats(client, worker, run_id, "chat/messages", {"body": "short"})
+    assert spent.status_code == 201
+    override = in_chats(client, worker, run_id, "chat/messages", {"body": long_text, "long": True})
+    assert override.status_code == 201, override.text
+    e = tables.run_events
+    events = sql(hub_db, select(e.c.body).where(e.c.run_id == run_id, e.c.body["chat"].as_string() == "long"))
+    assert [(b["chat_message_id"], b["chars"]) for (b,) in events] == [(override.json()["id"], len(long_text))]
+
+    # the end-of-turn reply is sent back once too, then posted
+    back = client.post(f"/v1/worker/runs/{run_id}/chat", json={"text": long_text}, headers=worker["headers"])
+    assert back.status_code == 201 and back.json()["sent_back"], back.text
+    done = client.post(f"/v1/worker/runs/{run_id}/chat", json={"text": long_text}, headers=worker["headers"])
+    assert done.status_code == 201 and done.json()["sent_back"] is None, done.text
+    assert run_chat_marks(hub_db, run_id)[-2:] == ["sent_back", "sent_back_passed"]

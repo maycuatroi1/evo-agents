@@ -223,6 +223,7 @@
     "toggleSidebar": "Show or hide the sidebar",
     "breadcrumb": "Current location",
     "memories": "Memories",
+    "rules": "Rules",
     "skills": "Skills",
     "myMemories": "My memories",
     "globalSkills": "Shared skills",
@@ -13203,6 +13204,29 @@
       "done": "{code} is open again",
       "conflict": "Another writer changed {code} since you opened it. Read their revision, then reopen it again.",
       "refused": "The hub refused to reopen the problem."
+    }
+  },
+  "rules": {
+    "title": "Rules",
+    "meta": "Rules of {project}",
+    "caption": "Rules of {project}",
+    "search": "Rules of the project",
+    "emptyTitle": "No rule yet",
+    "all": "All",
+    "statusLabel": "Status",
+    "count": "{count, plural, one {# rule} other {# rules}}",
+    "noMatch": "No rule has this status",
+    "mobileMeta": "{scope}, {count, plural, one {# recurrence} other {# recurrences}}",
+    "status": {
+      "active": "Active",
+      "proposed": "Proposed",
+      "retired": "Retired"
+    },
+    "columns": {
+      "rule": "Rule",
+      "scope": "Scope",
+      "status": "Status",
+      "recurrences": "Recurrences"
     }
   },
   "opportunities": {

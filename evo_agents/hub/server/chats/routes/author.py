@@ -30,9 +30,9 @@ worker_router = APIRouter(prefix="/v1/worker", tags=["worker protocol"], respons
 )
 async def post_chat(request: Request, run_id: RunId, body: ChatPost, user: CurrentUser) -> ChatPosted:
     """Keep the last message of a turn of the agent of an author run this worker holds as a message of its chat."""
-    seq = await service.post_chat(request.app.state.engine, user, run_id, body.text)
-    log.info("chat message of the agent", extra={"run_id": run_id, "seq": seq})
-    return ChatPosted(run_id=run_id, seq=seq)
+    seq, back = await service.post_chat(request.app.state.engine, user, run_id, body.text)
+    log.info("chat message of the agent", extra={"run_id": run_id, "seq": seq, "sent_back": back is not None})
+    return ChatPosted(run_id=run_id, seq=seq, sent_back=back)
 
 
 @router.get(

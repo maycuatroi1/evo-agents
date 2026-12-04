@@ -275,6 +275,26 @@ def test_the_tool_loop_stops_after_its_rounds(client, hub, hub_db, gateway, help
     assert len(gateway.asked) == 2
 
 
+def test_a_long_final_answer_of_a_hub_agent_goes_back_to_the_model_once(client, hub, hub_db, gateway, helper):
+    """As the worker's end-of-turn reply (``chats.service.length``): the long final answer is not posted, the model
+    hears why and writes it again in the next round, and the short one posts and spends the send-back."""
+    chat = created(client, hub["owner"], agents=["helper"])
+    mention = sent(client, hub["owner"], chat["id"], "@helper which service signs the export links?")
+    (run_id,) = chat_runs_of(hub_db)
+    long = "The export service signs them. " * (chat_runs.MAX_AGENT_CHARS // 20)
+    gateway.script = [{"content": long}, {"content": ANSWER}]
+    done = turn(client, gateway, run_id)
+    assert (done["state"], done["rounds"]) == ("done", 2)
+    again = gateway.asked[1]["messages"]
+    assert again[-2] == {"role": "assistant", "content": long}
+    assert again[-1]["role"] == "user" and str(len(long)) in again[-1]["content"]
+    shown = bodies(client, hub["owner"], chat, mention["id"])
+    assert ANSWER in shown and long not in shown
+    e = tables.run_events
+    marks = sql(hub_db, select(e.c.body["chat"].as_string()).where(e.c.run_id == run_id, e.c.kind == "system"))
+    assert [mark for (mark,) in marks if mark and mark.startswith("sent_back")] == ["sent_back", "sent_back_passed"]
+
+
 def test_the_next_attempt_of_a_lost_hub_run_keeps_its_gateway_provider(client, hub, hub_db, gateway, helper):
     """A deploy that restarts the hub loses the turn it was taking: the retry answered "its model is not one the
     hub's gateway serves" when it did not copy runs.gateway_provider (demo system, run 2943 of plan

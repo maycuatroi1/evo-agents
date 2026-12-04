@@ -7,6 +7,8 @@ pull request the hub opens on a guarded repo loses the names. The names are fict
 from __future__ import annotations
 
 import dataclasses
+import json
+import subprocess
 from importlib.metadata import EntryPoint
 
 import pytest
@@ -18,6 +20,7 @@ if not pg.DSN:
 
 from fastapi.testclient import TestClient
 
+from evo_agents import guard_check
 from evo_agents.hub.guard import core as guard
 from evo_agents.hub.plugin import calls as plugin_calls
 from evo_agents.hub.server.app import create_app
@@ -147,3 +150,54 @@ def test_the_hub_takes_a_name_out_of_the_text_of_a_pull_request_on_a_guarded_rep
     kept = guard.scrub(policy, "github.com/other/repo", "northwind")
     assert kept == ["northwind"]
     assert guard.scrub(None, "github.com/acme/public", "northwind") == ["northwind"]
+
+
+def test_language_rule_refuses_vietnamese_pr_text(client, hub, repo_for_language, tmp_path, monkeypatch):
+    """A target that declares ``language: en`` reaches the policy; the gh shim then refuses a pull request with
+    Vietnamese diacritics bound for it and lets English or another repo's through, and the hub replaces such text in a
+    pull request it opens. French accents are no hit."""
+    made = client.post(f"{LISTS}/targets", json={"pattern": "acme/public", "language": "en"}, headers=hub["owner"])
+    assert made.status_code == 201 and made.json()["language"] == "en", made.text
+    other = client.post(f"{LISTS}/targets", json={"pattern": "acme/notes"}, headers=hub["owner"]).json()
+    assert other["language"] is None
+    assert (
+        client.post(f"{LISTS}/targets", json={"pattern": "acme/x", "language": "vi"}, headers=hub["owner"]).status_code
+        == 422
+    )
+    assert (
+        client.patch(f"{LISTS}/targets/{other['id']}", json={"language": "en"}, headers=hub["other"]).status_code == 403
+    )
+    set_ = client.patch(f"{LISTS}/targets/{other['id']}", json={"language": "en"}, headers=hub["owner"])
+    assert set_.json()["language"] == "en"
+    cleared = client.patch(f"{LISTS}/targets/{other['id']}", json={"language": "none"}, headers=hub["owner"])
+    assert cleared.json()["language"] is None
+    data = client.get("/v1/guard/policy", headers=hub["other"]).json()
+    assert data["digest"] and data["languages"] == {"github.com/acme/public": "en"}  # no term: the language guards
+    policy = Policy.from_json(data)
+    path = tmp_path / "policy.json"
+    path.write_text(json.dumps(data))
+    monkeypatch.setenv(guard_check.ENV, str(path))
+    title = "Luật ngôn ngữ PR được máy kiểm"
+    with pytest.raises(guard_check.Refused, match="not in en"):
+        guard_check.gh_check(policy, ["pr", "create", "--title", title, "--body", "b"], repo_for_language, [None])
+    with pytest.raises(guard_check.Refused, match="sửa"):
+        guard_check.gh_check(policy, ["pr", "edit", "3", "-R", "acme/public", "-b", "Đã sửa"], "/", [None])
+    guard_check.gh_check(
+        policy, ["pr", "create", "--title", "Fix the café menu", "--body", "naïve"], repo_for_language, [None]
+    )
+    guard_check.gh_check(policy, ["pr", "create", "-R", "acme/notes", "--title", title], "/", [None])
+    checked = client.post(f"{LISTS}/check", json={"text": title, "repo": "acme/public"}, headers=hub["other"])
+    assert checked.json()["hits"] and checked.json()["hits"][0]["found"] == "Luật"
+    kept_title, body = guard.scrub(policy, "github.com/acme/public", "Fix the guard", title)
+    assert kept_title == "Fix the guard" and "ngôn" not in body and body.startswith(guard.NOT_IN)
+    assert guard.scrub(policy, "github.com/acme/notes", title) == [title]
+
+
+@pytest.fixture
+def repo_for_language(tmp_path):
+    """A checkout whose origin is acme/public."""
+    work = tmp_path / "public"
+    work.mkdir()
+    subprocess.run(["git", "init", "-q", "-b", "main"], cwd=work, check=True)
+    subprocess.run(["git", "remote", "add", "origin", "git@github.com:acme/public.git"], cwd=work, check=True)
+    return str(work)

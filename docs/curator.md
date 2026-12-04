@@ -520,6 +520,27 @@ turn with the other lenses: with three lenses a night, once in five nights.
 
 The Loop's own numbers (work items by state and by goal) join the figure once the Loop keeps work items.
 
+### The lens corrections
+
+The lens `corrections` (plan corrections-reach-every-run, criteria a4 and a5) reads the turns where a person corrected
+an agent. The hub finds them without any model (`evo_agents/hub/curator/corrections.py`): it folds a turn (lower case,
+Vietnamese diacritics dropped, đ read as d) and looks for a cue anywhere in it, in English or Vietnamese, typed with or
+without diacritics: a refusal at the start (no, wrong, sai, không phải), a reminder (I told you, đã bảo, nhắc mấy
+lần), a mistake said again (again, lại quên), a ban (don't, đừng, never), a why-question (why did you, sao lại) or a
+judgement of the output (too long, AI slop, dài quá); a polite opener (không sao, no rush) is not one. A labelled set of
+90 turns with fictional names (`tests/hub/fixtures/corrections.jsonl`, 47 corrections) holds its recall and precision
+at 0.8 or more.
+
+On its night the run proposes, for each correction no agent turned into a rule, the rule it calls for, with
+`evo-agents worker rule propose --content TEXT --evidence TEXT [--scope project|repo:NAME[:PATH]] [--of R-N]` (the
+proposal flow of `docs/hub.md`, section Rules proposed from corrections; source `curator`). One that says an active
+rule again counts as a recurrence of it; any other is a proposed rule shown to the night shift's owner, who accepts,
+edits or drops it, and which expires after 7 days. The run never proposes a personal rule.
+
+The daily job `hub.rule_upkeep` posts the signal `delivery.repeat_correction_rate` for each project with rules: of the
+day's corrections (rules proposed and recurrences), the percent that said an active rule again. It falls as the rules
+reach the runs; the brief and the lens read it like any signal.
+
 ### The lens agent_system
 
 The lens `agent_system` (plan multi-agent-systems, criterion a8; `evo_agents/hub/server/systems/service/curation.py`, migration

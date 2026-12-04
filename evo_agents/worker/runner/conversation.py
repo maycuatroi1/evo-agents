@@ -119,12 +119,19 @@ async def post_last_message(run: Run) -> str | None:
     """Post the agent's last message of its turn to the run's chat (an author run's, or a chat run's thread), trying a
     few times; the text, or None when the turn ended without one. A message the hub does not take is noted, and the
     run goes on."""
+    return (await post_reply(run))[0]
+
+
+async def post_reply(run: Run) -> tuple[str | None, str | None]:
+    """``post_last_message``, and why the hub sent the reply of a chat run back instead of posting it (long, or dense
+    with bare ids: ``chats.service.length``), None when it posted: the agent writes it again."""
     text = author.chat_text(run.outcome.summary if run.outcome else None)
     if text is None:
         run.note("The agent's turn ended without a message for the chat.")
-        return None
+        return None, None
+    answer = None
     try:
-        await hub_retry(HARD_STOP_TRIES + 1).acall(
+        answer = await hub_retry(HARD_STOP_TRIES + 1).acall(
             lambda: run.daemon.hub.chat(run.id, text),  # pyright: ignore[reportOptionalMemberAccess]
             sleep=lambda seconds: wait_or(run.daemon.hard_stop, seconds),
         )
@@ -132,7 +139,8 @@ async def post_last_message(run: Run) -> str | None:
         run.note("The hub did not answer: the agent's message did not reach the chat.")
     except HubProblem as exc:
         run.note(f"The hub did not take the agent's message for the chat: {exc}")
-    return text
+    back = answer.get("sent_back") if isinstance(answer, dict) else None
+    return text, back if isinstance(back, str) and back else None
 
 
 class Conversation:

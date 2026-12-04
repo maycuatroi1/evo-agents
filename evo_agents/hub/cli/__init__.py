@@ -591,6 +591,7 @@ def _steering() -> tuple:
     from evo_agents.hub.cli.org import ORG
     from evo_agents.hub.cli.policy import POLICY
     from evo_agents.hub.cli.problem import PROBLEM
+    from evo_agents.hub.cli.rule import RULE
     from evo_agents.hub.cli.run_cause import RUN_CAUSE
     from evo_agents.hub.cli.stop import STOP
 
@@ -599,6 +600,7 @@ def _steering() -> tuple:
         POLICY,
         GOAL,
         PROBLEM,
+        RULE,
         OPPORTUNITY,
         INTAKE,
         MERGE,

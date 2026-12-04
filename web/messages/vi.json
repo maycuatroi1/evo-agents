@@ -223,6 +223,7 @@
     "toggleSidebar": "Ẩn hoặc hiện thanh bên",
     "breadcrumb": "Vị trí hiện tại",
     "memories": "Memory",
+    "rules": "Quy tắc",
     "skills": "Skill",
     "myMemories": "Memory cá nhân",
     "globalSkills": "Skill dùng chung",
@@ -13203,6 +13204,29 @@
       "done": "{code} đã mở lại",
       "conflict": "Một writer khác đã đổi {code} sau khi bạn mở. Hãy đọc revision của họ rồi mở lại.",
       "refused": "Hub từ chối mở lại bài toán."
+    }
+  },
+  "rules": {
+    "title": "Quy tắc",
+    "meta": "Quy tắc của {project}",
+    "caption": "Quy tắc của dự án {project}",
+    "search": "Quy tắc của dự án",
+    "emptyTitle": "Chưa có quy tắc",
+    "all": "Tất cả",
+    "statusLabel": "Trạng thái",
+    "count": "{count, plural, other {# quy tắc}}",
+    "noMatch": "Không quy tắc nào có trạng thái này",
+    "mobileMeta": "{scope}, {count, plural, other {# lần lặp lại}}",
+    "status": {
+      "active": "Đang áp dụng",
+      "proposed": "Đề xuất",
+      "retired": "Đã thôi"
+    },
+    "columns": {
+      "rule": "Quy tắc",
+      "scope": "Phạm vi",
+      "status": "Trạng thái",
+      "recurrences": "Lặp lại"
     }
   },
   "opportunities": {

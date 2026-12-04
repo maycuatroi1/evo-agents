@@ -37,6 +37,9 @@ class ChatPost(BaseModel):
 class ChatPosted(BaseModel):
     run_id: int
     seq: int = Field(description="its event in the run's log")
+    sent_back: str | None = Field(
+        None, description="why the hub did not post the message: the agent writes it again, shorter (once)"
+    )
 
 
 class ChatMessage(BaseModel):
