@@ -331,7 +331,9 @@ def _run_state(app: FastAPI, config: HubConfig) -> None:
     )
     app.state.trace_streams = system_trace_views.TraceStreams(app.state.listener)  # the live traces of systems
     # the in-RAM graphs of the projects, swapped on each build's notice on kg_graph
-    app.state.kg_snapshots = kg_snapshots.SnapshotCoordinator(listener=app.state.listener)
+    app.state.kg_snapshots = kg_snapshots.SnapshotCoordinator(
+        listener=app.state.listener, cache_dir=config.kg_snapshot_dir
+    )
     # the cache, on Redis with EVO_HUB_REDIS_URL, else this process's; dropped by the listener's wake-ups
     app.state.cache = cache.Cache(config.redis_url, listener=app.state.listener)
     # what each request (its features, ``hub_admin.service.settings.FeatureGate``) and each kg_* call read first, in memory
