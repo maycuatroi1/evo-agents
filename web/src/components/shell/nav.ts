@@ -28,6 +28,7 @@ import {
   Network,
   Puzzle,
   RadioTower,
+  ScrollText,
   Server,
   Settings,
   Shield,
@@ -91,6 +92,7 @@ export type NavLabel =
   | "chats"
   | "org"
   | "memories"
+  | "rules"
   | "skills"
   | "kg"
   | "plugins"
@@ -196,6 +198,7 @@ export const PROJECT_NAV: readonly ProjectNavItem[] = [
   { label: "curator", icon: MoonStar, segment: "curator", feature: "curator", group: "improvement" },
   { label: "agents", icon: Bot, segment: "agents", group: "knowledge" },
   { label: "memories", icon: BookOpen, segment: "memories", group: "knowledge" },
+  { label: "rules", icon: ScrollText, segment: "rules", group: "knowledge" },
   { label: "skills", icon: Sparkles, segment: "skills", group: "knowledge" },
   { label: "browser", icon: Globe, segment: "browser", group: "knowledge" },
   { label: "plugins", icon: Puzzle, segment: "plugins", group: "apps", pluginsBefore: true },
