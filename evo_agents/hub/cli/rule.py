@@ -53,6 +53,8 @@ RULE_KEYS = (
     "written_by",
     "created_at",
     "written_at",
+    "asked_of",
+    "evidence",
 )
 SHOWN_CONTENT_CHARS = 70  # of the content in a row of list
 CODE = Arg("code", metavar="CODE", help="the rule's code (R-<number>)")

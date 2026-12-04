@@ -22680,6 +22680,455 @@
         "schema": "ReleaseStatus"
       }
     },
+    "hub rule accept": {
+      "positionals": [
+        {
+          "name": "code",
+          "metavar": "CODE",
+          "value": "string",
+          "required": true,
+          "repeatable": false
+        }
+      ],
+      "options": [
+        {
+          "flags": [
+            "--note"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--if-revision"
+          ],
+          "value": "integer",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--json"
+          ],
+          "value": null,
+          "required": false,
+          "repeatable": false
+        }
+      ],
+      "json": {
+        "kind": "object",
+        "keys": [
+          "code",
+          "number",
+          "scope",
+          "project",
+          "repo",
+          "path",
+          "owner",
+          "content",
+          "status",
+          "source",
+          "source_ref",
+          "memory_id",
+          "label",
+          "author",
+          "revision",
+          "recurrences",
+          "note",
+          "written_by",
+          "created_at",
+          "written_at",
+          "asked_of",
+          "evidence",
+          "created",
+          "changed"
+        ],
+        "schema": "RuleWritten"
+      }
+    },
+    "hub rule list": {
+      "positionals": [],
+      "options": [
+        {
+          "flags": [
+            "--scope"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": false,
+          "choices": [
+            "personal",
+            "project",
+            "repo"
+          ]
+        },
+        {
+          "flags": [
+            "--status"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": false,
+          "choices": [
+            "proposed",
+            "active",
+            "retired"
+          ]
+        },
+        {
+          "flags": [
+            "--project"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--json"
+          ],
+          "value": null,
+          "required": false,
+          "repeatable": false
+        }
+      ],
+      "json": {
+        "kind": "array",
+        "keys": [
+          "code",
+          "number",
+          "scope",
+          "project",
+          "repo",
+          "path",
+          "owner",
+          "content",
+          "status",
+          "source",
+          "source_ref",
+          "memory_id",
+          "label",
+          "author",
+          "revision",
+          "recurrences",
+          "note",
+          "written_by",
+          "created_at",
+          "written_at",
+          "asked_of",
+          "evidence"
+        ],
+        "schema": "Rule"
+      }
+    },
+    "hub rule propose": {
+      "positionals": [],
+      "options": [
+        {
+          "flags": [
+            "--content"
+          ],
+          "value": "string",
+          "required": true,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--evidence"
+          ],
+          "value": "string",
+          "required": true,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--scope"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--of"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--project"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--json"
+          ],
+          "value": null,
+          "required": false,
+          "repeatable": false
+        }
+      ],
+      "json": {
+        "kind": "object",
+        "keys": [
+          "recurrence",
+          "number",
+          "asked_of",
+          "rule"
+        ],
+        "schema": "RuleProposed"
+      }
+    },
+    "hub rule retire": {
+      "positionals": [
+        {
+          "name": "code",
+          "metavar": "CODE",
+          "value": "string",
+          "required": true,
+          "repeatable": false
+        }
+      ],
+      "options": [
+        {
+          "flags": [
+            "--note"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--if-revision"
+          ],
+          "value": "integer",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--json"
+          ],
+          "value": null,
+          "required": false,
+          "repeatable": false
+        }
+      ],
+      "json": {
+        "kind": "object",
+        "keys": [
+          "code",
+          "number",
+          "scope",
+          "project",
+          "repo",
+          "path",
+          "owner",
+          "content",
+          "status",
+          "source",
+          "source_ref",
+          "memory_id",
+          "label",
+          "author",
+          "revision",
+          "recurrences",
+          "note",
+          "written_by",
+          "created_at",
+          "written_at",
+          "asked_of",
+          "evidence",
+          "created",
+          "changed"
+        ],
+        "schema": "RuleWritten"
+      }
+    },
+    "hub rule set": {
+      "positionals": [
+        {
+          "name": "code",
+          "metavar": "CODE",
+          "value": "string",
+          "required": false,
+          "repeatable": false
+        }
+      ],
+      "options": [
+        {
+          "flags": [
+            "--content"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--from-memory"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--memory-location"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--scope"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--proposed"
+          ],
+          "value": null,
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--label"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--note"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--if-revision"
+          ],
+          "value": "integer",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--project"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--json"
+          ],
+          "value": null,
+          "required": false,
+          "repeatable": false
+        }
+      ],
+      "json": {
+        "kind": "object",
+        "keys": [
+          "code",
+          "number",
+          "scope",
+          "project",
+          "repo",
+          "path",
+          "owner",
+          "content",
+          "status",
+          "source",
+          "source_ref",
+          "memory_id",
+          "label",
+          "author",
+          "revision",
+          "recurrences",
+          "note",
+          "written_by",
+          "created_at",
+          "written_at",
+          "asked_of",
+          "evidence",
+          "created",
+          "changed"
+        ],
+        "schema": "RuleWritten"
+      }
+    },
+    "hub rule show": {
+      "positionals": [
+        {
+          "name": "code",
+          "metavar": "CODE",
+          "value": "string",
+          "required": true,
+          "repeatable": false
+        }
+      ],
+      "options": [
+        {
+          "flags": [
+            "--json"
+          ],
+          "value": null,
+          "required": false,
+          "repeatable": false
+        }
+      ],
+      "json": {
+        "kind": "object",
+        "keys": [
+          "code",
+          "number",
+          "scope",
+          "project",
+          "repo",
+          "path",
+          "owner",
+          "content",
+          "status",
+          "source",
+          "source_ref",
+          "memory_id",
+          "label",
+          "author",
+          "revision",
+          "recurrences",
+          "note",
+          "written_by",
+          "created_at",
+          "written_at",
+          "asked_of",
+          "evidence",
+          "revisions",
+          "recurrence_list",
+          "loads",
+          "cuts",
+          "load_list"
+        ],
+        "schema": "RuleShown"
+      }
+    },
     "hub run access": {
       "positionals": [
         {
@@ -30602,6 +31051,14 @@
         {
           "flags": [
             "--interactive"
+          ],
+          "value": null,
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--long"
           ],
           "value": null,
           "required": false,
@@ -117452,6 +117909,796 @@
           }
         }
       },
+      "/v1/rules": {
+        "get": {
+          "tags": [
+            "rules"
+          ],
+          "summary": "List Rules",
+          "description": "Your personal rules, and the rules of ``project`` you see when named: active first, then proposed, then\nretired, each by code.",
+          "operationId": "list_rules_v1_rules_get",
+          "parameters": [
+            {
+              "name": "project",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[a-z0-9][a-z0-9-]{0,99}$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "its rules, with your own",
+                "title": "Project"
+              },
+              "description": "its rules, with your own"
+            },
+            {
+              "name": "scope",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "personal",
+                      "project",
+                      "repo"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "those of this scope alone",
+                "title": "Scope"
+              },
+              "description": "those of this scope alone"
+            },
+            {
+              "name": "status",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "proposed",
+                      "active",
+                      "retired"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "those of this status alone",
+                "title": "Status"
+              },
+              "description": "those of this status alone"
+            },
+            {
+              "name": "sink",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "read through this sink of the project",
+                "title": "Sink"
+              },
+              "description": "read through this sink of the project"
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/Rule"
+                    },
+                    "title": "Response List Rules V1 Rules Get"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "403": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Forbidden"
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Not Found"
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "post": {
+          "tags": [
+            "rules"
+          ],
+          "summary": "Make Rule",
+          "description": "Make a rule: a personal one of yours, or one of a project or a repo, for a writer of the project.",
+          "operationId": "make_rule_v1_rules_post",
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuleNew"
+                }
+              }
+            }
+          },
+          "responses": {
+            "201": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/RuleWritten"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "403": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Forbidden"
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Not Found"
+            },
+            "409": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Conflict"
+            },
+            "422": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unprocessable Entity"
+            }
+          }
+        }
+      },
+      "/v1/rules/propose": {
+        "post": {
+          "tags": [
+            "rules"
+          ],
+          "summary": "Propose Rule",
+          "description": "Propose a rule from your own correction in your local session, in ``project``: a recurrence of the active rule\nit says again, else a proposed rule shown to you to accept, edit or drop.",
+          "operationId": "propose_rule_v1_rules_propose_post",
+          "requestBody": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuleProposal"
+                }
+              }
+            },
+            "required": true
+          },
+          "responses": {
+            "201": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/RuleProposed"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "Unauthorized",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              }
+            },
+            "403": {
+              "description": "Forbidden",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              }
+            },
+            "404": {
+              "description": "Not Found",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              }
+            },
+            "409": {
+              "description": "Conflict",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "Unprocessable Entity",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/v1/rules/{ref}": {
+        "get": {
+          "tags": [
+            "rules"
+          ],
+          "summary": "Show Rule",
+          "description": "One rule with its revisions, the newest first, and its newest recurrences.",
+          "operationId": "show_rule_v1_rules__ref__get",
+          "parameters": [
+            {
+              "name": "ref",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^R-[1-9][0-9]{0,17}$",
+                "description": "R-<number>",
+                "title": "Ref"
+              },
+              "description": "R-<number>"
+            },
+            {
+              "name": "sink",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "read through this sink of the project",
+                "title": "Sink"
+              },
+              "description": "read through this sink of the project"
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/RuleShown"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "403": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Forbidden"
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Not Found"
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "put": {
+          "tags": [
+            "rules"
+          ],
+          "summary": "Write Rule",
+          "description": "Write a rule's content or label as its next revision.",
+          "operationId": "write_rule_v1_rules__ref__put",
+          "parameters": [
+            {
+              "name": "ref",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^R-[1-9][0-9]{0,17}$",
+                "description": "R-<number>",
+                "title": "Ref"
+              },
+              "description": "R-<number>"
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuleWrite"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/RuleWritten"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "403": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Forbidden"
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Not Found"
+            },
+            "409": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Conflict"
+            },
+            "422": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unprocessable Entity"
+            }
+          }
+        }
+      },
+      "/v1/rules/{ref}/accept": {
+        "post": {
+          "tags": [
+            "rules"
+          ],
+          "summary": "Accept Rule",
+          "description": "Make a proposed or retired rule active, as its next revision.",
+          "operationId": "accept_rule_v1_rules__ref__accept_post",
+          "parameters": [
+            {
+              "name": "ref",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^R-[1-9][0-9]{0,17}$",
+                "description": "R-<number>",
+                "title": "Ref"
+              },
+              "description": "R-<number>"
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuleStatusChange"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/RuleWritten"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "403": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Forbidden"
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Not Found"
+            },
+            "409": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Conflict"
+            },
+            "422": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unprocessable Entity"
+            }
+          }
+        }
+      },
+      "/v1/rules/{ref}/retire": {
+        "post": {
+          "tags": [
+            "rules"
+          ],
+          "summary": "Retire Rule",
+          "description": "Retire a rule, as its next revision; it keeps its code and its history.",
+          "operationId": "retire_rule_v1_rules__ref__retire_post",
+          "parameters": [
+            {
+              "name": "ref",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^R-[1-9][0-9]{0,17}$",
+                "description": "R-<number>",
+                "title": "Ref"
+              },
+              "description": "R-<number>"
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuleStatusChange"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/RuleWritten"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "403": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Forbidden"
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Not Found"
+            },
+            "409": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Conflict"
+            },
+            "422": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unprocessable Entity"
+            }
+          }
+        }
+      },
+      "/v1/worker/runs/{run_id}/rules": {
+        "post": {
+          "tags": [
+            "worker protocol"
+          ],
+          "summary": "Worker Propose Rule",
+          "description": "Propose a rule from a correction read in a run this worker holds: a recurrence of the active rule it says\nagain, else a proposed rule shown to the person the run acts for, in their inbox and in a chat run's thread.",
+          "operationId": "worker_propose_rule_v1_worker_runs__run_id__rules_post",
+          "parameters": [
+            {
+              "name": "run_id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "integer",
+                "maximum": 9223372036854775807,
+                "minimum": 1,
+                "title": "Run Id"
+              }
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuleProposal"
+                }
+              }
+            }
+          },
+          "responses": {
+            "201": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/RuleProposed"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "403": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Forbidden"
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Not Found"
+            },
+            "409": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Conflict"
+            },
+            "422": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unprocessable Entity"
+            }
+          }
+        }
+      },
       "/v1/projects/{project}/opportunities": {
         "get": {
           "tags": [
@@ -123615,6 +124862,12 @@
               "title": "Output Ids",
               "description": "outputs of the run the message carries (POST .../runs/{id}/outputs), none of source tool"
             },
+            "long": {
+              "type": "boolean",
+              "title": "Long",
+              "description": "post it though it is long or names bare ids, since the person asked for detail",
+              "default": false
+            },
             "handle": {
               "type": "string",
               "pattern": "^[a-z0-9][a-z0-9-]{0,99}$",
@@ -123675,6 +124928,12 @@
               "maxItems": 20,
               "title": "Output Ids",
               "description": "outputs of the run the message carries (POST .../runs/{id}/outputs), none of source tool"
+            },
+            "long": {
+              "type": "boolean",
+              "title": "Long",
+              "description": "post it though it is long or names bare ids, since the person asked for detail",
+              "default": false
             }
           },
           "type": "object",
@@ -135059,6 +136318,18 @@
               "type": "integer",
               "title": "Seq",
               "description": "its event in the run's log"
+            },
+            "sent_back": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sent Back",
+              "description": "why the hub did not post the message: the agent writes it again, shorter (once)"
             }
           },
           "type": "object",
@@ -164675,7 +165946,7 @@
                 "$ref": "#/components/schemas/TierChoice"
               },
               "type": "array",
-              "maxItems": 50,
+              "maxItems": 51,
               "title": "Tiers",
               "description": "the kinds to set; the others stay"
             },
@@ -187053,6 +188324,217 @@
           "title": "RoutingRecord",
           "description": "What the worker's rating of a run did (``model_router.record``)."
         },
+        "Rule": {
+          "properties": {
+            "code": {
+              "type": "string",
+              "title": "Code",
+              "description": "R-<number>, unique on the hub and never given again"
+            },
+            "number": {
+              "type": "integer",
+              "title": "Number"
+            },
+            "scope": {
+              "type": "string",
+              "enum": [
+                "personal",
+                "project",
+                "repo"
+              ],
+              "title": "Scope"
+            },
+            "project": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Project",
+              "description": "the project of a rule of a project or a repo; null for a personal one"
+            },
+            "repo": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Repo",
+              "description": "the repo of a rule of scope repo"
+            },
+            "path": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Path",
+              "description": "the path in the repo it is limited to; null for the whole repo"
+            },
+            "owner": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Owner",
+              "description": "the person a personal rule is of"
+            },
+            "content": {
+              "type": "string",
+              "title": "Content",
+              "description": "what the agent must do or never do"
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "proposed",
+                "active",
+                "retired"
+              ],
+              "title": "Status"
+            },
+            "source": {
+              "type": "string",
+              "title": "Source",
+              "description": "where it came from: manual, memory, run, chat, session or curator"
+            },
+            "source_ref": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Source Ref",
+              "description": "where in the source: run:<id>, chat:<id>, memory:<id>"
+            },
+            "memory_id": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Memory Id",
+              "description": "the feedback memory it was made from, while that memory exists"
+            },
+            "label": {
+              "additionalProperties": true,
+              "type": "object",
+              "title": "Label",
+              "description": "its sensitivity label, as the read rule of the project reads it"
+            },
+            "author": {
+              "type": "string",
+              "title": "Author",
+              "description": "who made it"
+            },
+            "revision": {
+              "type": "integer",
+              "title": "Revision"
+            },
+            "recurrences": {
+              "type": "integer",
+              "title": "Recurrences",
+              "description": "how many times a correction said it again while it was active"
+            },
+            "note": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Note",
+              "description": "what the writer said of this revision"
+            },
+            "written_by": {
+              "type": "string",
+              "title": "Written By",
+              "description": "who wrote this revision"
+            },
+            "created_at": {
+              "type": "string",
+              "format": "date-time",
+              "title": "Created At",
+              "description": "when the rule was made"
+            },
+            "written_at": {
+              "type": "string",
+              "format": "date-time",
+              "title": "Written At",
+              "description": "when this revision was written"
+            },
+            "asked_of": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Asked Of",
+              "description": "a rule proposed from a correction: the person it is shown to"
+            },
+            "evidence": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Evidence",
+              "description": "a rule proposed from a correction: the words of the correction"
+            }
+          },
+          "type": "object",
+          "required": [
+            "code",
+            "number",
+            "scope",
+            "project",
+            "repo",
+            "path",
+            "owner",
+            "content",
+            "status",
+            "source",
+            "source_ref",
+            "memory_id",
+            "label",
+            "author",
+            "revision",
+            "recurrences",
+            "note",
+            "written_by",
+            "created_at",
+            "written_at"
+          ],
+          "title": "Rule",
+          "description": "A rule at one revision."
+        },
         "RuleCount": {
           "properties": {
             "rule": {
@@ -187089,6 +188571,1021 @@
             "dismissed"
           ],
           "title": "RuleCount"
+        },
+        "RuleLoad": {
+          "properties": {
+            "run_id": {
+              "type": "integer",
+              "title": "Run Id"
+            },
+            "project": {
+              "type": "string",
+              "title": "Project"
+            },
+            "revision": {
+              "type": "integer",
+              "title": "Revision",
+              "description": "the revision of the rule it read"
+            },
+            "outcome": {
+              "type": "string",
+              "enum": [
+                "loaded",
+                "cut"
+              ],
+              "title": "Outcome",
+              "description": "loaded: in the run's prompt; cut: left out because the block's budget was spent"
+            },
+            "loaded_at": {
+              "type": "string",
+              "format": "date-time",
+              "title": "Loaded At"
+            }
+          },
+          "type": "object",
+          "required": [
+            "run_id",
+            "project",
+            "revision",
+            "outcome",
+            "loaded_at"
+          ],
+          "title": "RuleLoad",
+          "description": "A run whose prompt the block of active rules was built for, and what it did with the rule."
+        },
+        "RuleNew": {
+          "properties": {
+            "scope": {
+              "type": "string",
+              "enum": [
+                "personal",
+                "project",
+                "repo"
+              ],
+              "title": "Scope"
+            },
+            "project": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[a-z0-9][a-z0-9-]{0,99}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Project",
+              "description": "the project of a rule of a project or a repo"
+            },
+            "repo": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200,
+                  "minLength": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Repo",
+              "description": "scope repo: its repo"
+            },
+            "path": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 500,
+                  "minLength": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Path",
+              "description": "scope repo: a path in it; null for all of it"
+            },
+            "content": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 4000,
+                  "minLength": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Content",
+              "description": "null: the body of from_memory"
+            },
+            "from_memory": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 255,
+                  "minLength": 4
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From Memory",
+              "description": "the file name of a feedback memory of yours to make the rule from; the rule keeps a link to it"
+            },
+            "memory_location": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 255,
+                  "minLength": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Memory Location",
+              "description": "the memory's location, when the name alone names several"
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "proposed",
+                "active"
+              ],
+              "title": "Status",
+              "default": "active"
+            },
+            "source": {
+              "type": "string",
+              "enum": [
+                "manual",
+                "memory",
+                "run",
+                "chat",
+                "session",
+                "curator"
+              ],
+              "title": "Source",
+              "default": "manual"
+            },
+            "source_ref": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 500,
+                  "minLength": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Source Ref"
+            },
+            "label": {
+              "anyOf": [
+                {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Label",
+              "description": "its label; null: the memory's, else the project's default"
+            },
+            "note": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 1000
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Note",
+              "description": "why, for the history"
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "scope"
+          ],
+          "title": "RuleNew",
+          "description": "A new rule: its scope, its content or the feedback memory it is made from, and its status."
+        },
+        "RuleProposal": {
+          "properties": {
+            "content": {
+              "type": "string",
+              "maxLength": 4000,
+              "minLength": 1,
+              "title": "Content",
+              "description": "the rule, in one line"
+            },
+            "evidence": {
+              "type": "string",
+              "maxLength": 1000,
+              "minLength": 1,
+              "title": "Evidence",
+              "description": "the words of the correction"
+            },
+            "scope": {
+              "type": "string",
+              "enum": [
+                "project",
+                "personal",
+                "repo"
+              ],
+              "title": "Scope",
+              "default": "project"
+            },
+            "project": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[a-z0-9][a-z0-9-]{0,99}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Project",
+              "description": "a local session: the project it was read in"
+            },
+            "repo": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200,
+                  "minLength": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Repo",
+              "description": "scope repo: its repo"
+            },
+            "path": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 500,
+                  "minLength": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Path",
+              "description": "scope repo: a path"
+            },
+            "of_rule": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^R-[1-9][0-9]{0,17}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Of Rule",
+              "description": "the active rule it says again, R-<number>"
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "content",
+            "evidence"
+          ],
+          "title": "RuleProposal",
+          "description": "A rule an agent proposes from a person's correction (POST /v1/rules/propose in a local session, POST\n/v1/worker/runs/{id}/rules in a run): what it says, its scope, the words of the correction, and the active rule it\nsays again when the agent knows it."
+        },
+        "RuleProposed": {
+          "properties": {
+            "recurrence": {
+              "type": "boolean",
+              "title": "Recurrence",
+              "description": "true: it said an active rule again, which counted a recurrence"
+            },
+            "number": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Number",
+              "description": "the recurrence's number in the rule, when it is one"
+            },
+            "asked_of": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Asked Of",
+              "description": "the person the proposed rule is shown to; null for a recurrence"
+            },
+            "rule": {
+              "$ref": "#/components/schemas/Rule"
+            }
+          },
+          "type": "object",
+          "required": [
+            "recurrence",
+            "number",
+            "asked_of",
+            "rule"
+          ],
+          "title": "RuleProposed",
+          "description": "What a proposal became: a recurrence of an active rule, or a new proposed rule."
+        },
+        "RuleRecurrence": {
+          "properties": {
+            "number": {
+              "type": "integer",
+              "title": "Number"
+            },
+            "evidence": {
+              "type": "string",
+              "title": "Evidence",
+              "description": "the words of the correction"
+            },
+            "source": {
+              "type": "string",
+              "title": "Source",
+              "description": "where they were read: run, chat, session or curator"
+            },
+            "source_ref": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Source Ref"
+            },
+            "recorded_by": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Recorded By",
+              "description": "who recorded it; null for the hub itself"
+            },
+            "created_at": {
+              "type": "string",
+              "format": "date-time",
+              "title": "Created At"
+            }
+          },
+          "type": "object",
+          "required": [
+            "number",
+            "evidence",
+            "source",
+            "source_ref",
+            "recorded_by",
+            "created_at"
+          ],
+          "title": "RuleRecurrence",
+          "description": "A correction that said the rule again while it was active."
+        },
+        "RuleRevision": {
+          "properties": {
+            "revision": {
+              "type": "integer",
+              "title": "Revision"
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "proposed",
+                "active",
+                "retired"
+              ],
+              "title": "Status"
+            },
+            "note": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Note"
+            },
+            "written_by": {
+              "type": "string",
+              "title": "Written By"
+            },
+            "written_at": {
+              "type": "string",
+              "format": "date-time",
+              "title": "Written At"
+            },
+            "changed": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array",
+              "title": "Changed",
+              "description": "the fields whose value differs from the revision before"
+            }
+          },
+          "type": "object",
+          "required": [
+            "revision",
+            "status",
+            "note",
+            "written_by",
+            "written_at",
+            "changed"
+          ],
+          "title": "RuleRevision"
+        },
+        "RuleShown": {
+          "properties": {
+            "code": {
+              "type": "string",
+              "title": "Code",
+              "description": "R-<number>, unique on the hub and never given again"
+            },
+            "number": {
+              "type": "integer",
+              "title": "Number"
+            },
+            "scope": {
+              "type": "string",
+              "enum": [
+                "personal",
+                "project",
+                "repo"
+              ],
+              "title": "Scope"
+            },
+            "project": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Project",
+              "description": "the project of a rule of a project or a repo; null for a personal one"
+            },
+            "repo": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Repo",
+              "description": "the repo of a rule of scope repo"
+            },
+            "path": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Path",
+              "description": "the path in the repo it is limited to; null for the whole repo"
+            },
+            "owner": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Owner",
+              "description": "the person a personal rule is of"
+            },
+            "content": {
+              "type": "string",
+              "title": "Content",
+              "description": "what the agent must do or never do"
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "proposed",
+                "active",
+                "retired"
+              ],
+              "title": "Status"
+            },
+            "source": {
+              "type": "string",
+              "title": "Source",
+              "description": "where it came from: manual, memory, run, chat, session or curator"
+            },
+            "source_ref": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Source Ref",
+              "description": "where in the source: run:<id>, chat:<id>, memory:<id>"
+            },
+            "memory_id": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Memory Id",
+              "description": "the feedback memory it was made from, while that memory exists"
+            },
+            "label": {
+              "additionalProperties": true,
+              "type": "object",
+              "title": "Label",
+              "description": "its sensitivity label, as the read rule of the project reads it"
+            },
+            "author": {
+              "type": "string",
+              "title": "Author",
+              "description": "who made it"
+            },
+            "revision": {
+              "type": "integer",
+              "title": "Revision"
+            },
+            "recurrences": {
+              "type": "integer",
+              "title": "Recurrences",
+              "description": "how many times a correction said it again while it was active"
+            },
+            "note": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Note",
+              "description": "what the writer said of this revision"
+            },
+            "written_by": {
+              "type": "string",
+              "title": "Written By",
+              "description": "who wrote this revision"
+            },
+            "created_at": {
+              "type": "string",
+              "format": "date-time",
+              "title": "Created At",
+              "description": "when the rule was made"
+            },
+            "written_at": {
+              "type": "string",
+              "format": "date-time",
+              "title": "Written At",
+              "description": "when this revision was written"
+            },
+            "asked_of": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Asked Of",
+              "description": "a rule proposed from a correction: the person it is shown to"
+            },
+            "evidence": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Evidence",
+              "description": "a rule proposed from a correction: the words of the correction"
+            },
+            "revisions": {
+              "items": {
+                "$ref": "#/components/schemas/RuleRevision"
+              },
+              "type": "array",
+              "title": "Revisions",
+              "description": "every revision, the newest first"
+            },
+            "recurrence_list": {
+              "items": {
+                "$ref": "#/components/schemas/RuleRecurrence"
+              },
+              "type": "array",
+              "title": "Recurrence List",
+              "description": "the newest 20 recurrences, the newest first"
+            },
+            "loads": {
+              "type": "integer",
+              "title": "Loads",
+              "description": "how many runs had it in their prompt",
+              "default": 0
+            },
+            "cuts": {
+              "type": "integer",
+              "title": "Cuts",
+              "description": "how many runs left it out because the block's budget was spent",
+              "default": 0
+            },
+            "load_list": {
+              "items": {
+                "$ref": "#/components/schemas/RuleLoad"
+              },
+              "type": "array",
+              "title": "Load List",
+              "description": "the newest 20 loads and cuts, the newest first"
+            }
+          },
+          "type": "object",
+          "required": [
+            "code",
+            "number",
+            "scope",
+            "project",
+            "repo",
+            "path",
+            "owner",
+            "content",
+            "status",
+            "source",
+            "source_ref",
+            "memory_id",
+            "label",
+            "author",
+            "revision",
+            "recurrences",
+            "note",
+            "written_by",
+            "created_at",
+            "written_at",
+            "revisions",
+            "recurrence_list"
+          ],
+          "title": "RuleShown"
+        },
+        "RuleStatusChange": {
+          "properties": {
+            "note": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 1000
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Note",
+              "description": "why, for the history"
+            },
+            "if_revision": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1.0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If Revision",
+              "description": "409 unless the rule is at this revision now"
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "title": "RuleStatusChange",
+          "description": "Accept or retire a rule, as its next revision."
+        },
+        "RuleWrite": {
+          "properties": {
+            "content": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 4000,
+                  "minLength": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Content"
+            },
+            "label": {
+              "anyOf": [
+                {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Label"
+            },
+            "note": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 1000
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Note",
+              "description": "why, for the history"
+            },
+            "if_revision": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1.0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If Revision",
+              "description": "409 unless the rule is at this revision now"
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "title": "RuleWrite",
+          "description": "The next revision of a rule: what it says and its label; what is left out is kept."
+        },
+        "RuleWritten": {
+          "properties": {
+            "code": {
+              "type": "string",
+              "title": "Code",
+              "description": "R-<number>, unique on the hub and never given again"
+            },
+            "number": {
+              "type": "integer",
+              "title": "Number"
+            },
+            "scope": {
+              "type": "string",
+              "enum": [
+                "personal",
+                "project",
+                "repo"
+              ],
+              "title": "Scope"
+            },
+            "project": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Project",
+              "description": "the project of a rule of a project or a repo; null for a personal one"
+            },
+            "repo": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Repo",
+              "description": "the repo of a rule of scope repo"
+            },
+            "path": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Path",
+              "description": "the path in the repo it is limited to; null for the whole repo"
+            },
+            "owner": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Owner",
+              "description": "the person a personal rule is of"
+            },
+            "content": {
+              "type": "string",
+              "title": "Content",
+              "description": "what the agent must do or never do"
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "proposed",
+                "active",
+                "retired"
+              ],
+              "title": "Status"
+            },
+            "source": {
+              "type": "string",
+              "title": "Source",
+              "description": "where it came from: manual, memory, run, chat, session or curator"
+            },
+            "source_ref": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Source Ref",
+              "description": "where in the source: run:<id>, chat:<id>, memory:<id>"
+            },
+            "memory_id": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Memory Id",
+              "description": "the feedback memory it was made from, while that memory exists"
+            },
+            "label": {
+              "additionalProperties": true,
+              "type": "object",
+              "title": "Label",
+              "description": "its sensitivity label, as the read rule of the project reads it"
+            },
+            "author": {
+              "type": "string",
+              "title": "Author",
+              "description": "who made it"
+            },
+            "revision": {
+              "type": "integer",
+              "title": "Revision"
+            },
+            "recurrences": {
+              "type": "integer",
+              "title": "Recurrences",
+              "description": "how many times a correction said it again while it was active"
+            },
+            "note": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Note",
+              "description": "what the writer said of this revision"
+            },
+            "written_by": {
+              "type": "string",
+              "title": "Written By",
+              "description": "who wrote this revision"
+            },
+            "created_at": {
+              "type": "string",
+              "format": "date-time",
+              "title": "Created At",
+              "description": "when the rule was made"
+            },
+            "written_at": {
+              "type": "string",
+              "format": "date-time",
+              "title": "Written At",
+              "description": "when this revision was written"
+            },
+            "asked_of": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Asked Of",
+              "description": "a rule proposed from a correction: the person it is shown to"
+            },
+            "evidence": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Evidence",
+              "description": "a rule proposed from a correction: the words of the correction"
+            },
+            "created": {
+              "type": "boolean",
+              "title": "Created",
+              "description": "true when this write made the rule"
+            },
+            "changed": {
+              "type": "boolean",
+              "title": "Changed",
+              "description": "false when the newest revision is this already: nothing was written"
+            }
+          },
+          "type": "object",
+          "required": [
+            "code",
+            "number",
+            "scope",
+            "project",
+            "repo",
+            "path",
+            "owner",
+            "content",
+            "status",
+            "source",
+            "source_ref",
+            "memory_id",
+            "label",
+            "author",
+            "revision",
+            "recurrences",
+            "note",
+            "written_by",
+            "created_at",
+            "written_at",
+            "created",
+            "changed"
+          ],
+          "title": "RuleWritten"
         },
         "Run": {
           "properties": {
@@ -205023,6 +207520,7 @@
                 "run_admin_action",
                 "kg_build_halted",
                 "network_unreached",
+                "rule_proposed",
                 "machine_stopped",
                 "run_stuck",
                 "plan_idle",
@@ -205107,6 +207605,7 @@
                 "run_admin_action",
                 "kg_build_halted",
                 "network_unreached",
+                "rule_proposed",
                 "machine_stopped",
                 "run_stuck",
                 "plan_idle",
