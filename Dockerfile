@@ -30,6 +30,13 @@ ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 HOSTNAME=0.0.0.0 PORT=3000
 RUN apk add --no-cache git && addgroup -S app && adduser -S app -G app
 COPY --from=build --chown=app:app /src/.next/standalone ./
 COPY --from=build --chown=app:app /src/.next/static ./.next/static
+# Approving a sign-up provisions the organization from this container: migrateDatabase (src/lib/tenant/provision-env.ts)
+# reads drizzle/ under the working directory, and drizzle-control/ ships with it for the same reason. Approval reads
+# presets/saas/ (src/lib/platform/approve.ts) and a crew reads its preset (src/lib/crew/campaign.ts) there too: paths
+# the standalone build's file tracing is not relied on to find.
+COPY --from=build --chown=app:app /src/drizzle ./drizzle
+COPY --from=build --chown=app:app /src/drizzle-control ./drizzle-control
+COPY --from=build --chown=app:app /src/presets ./presets
 USER app
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
