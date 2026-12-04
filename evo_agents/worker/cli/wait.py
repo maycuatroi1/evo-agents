@@ -1,6 +1,6 @@
-"""``evo-agents worker wait``: the agent of a plan or chat run waits for a time or an event of the hub rather than ask the
-owner when it came (POST /v1/worker/runs/{id}/waits). The wait is noted in the run's file of decisions, as a decision
-is, so the run parks without its agent until it wakes.
+"""``evo-agents worker wait``: the agent of a plan or chat run waits for a time, an event of the hub or a network of the
+project its worker reaches again, rather than ask the owner when it came (POST /v1/worker/runs/{id}/waits). The wait
+is noted in the run's file of decisions, as a decision is, so the run parks without its agent until it wakes.
 """
 
 from __future__ import annotations
@@ -17,11 +17,19 @@ from evo_agents.worker.runner.decisions import noted_decision
 
 def wait_body(args) -> dict:
     """The wait ``worker wait`` opens, once its options agree."""
-    if args.until is None and args.on is None:
-        raise WorkerStateError("a wait wakes at a time (--until), on an event of the hub (--on), or both")
+    network = args.network
+    if args.until is None and args.on is None and network is None:
+        raise WorkerStateError(
+            "a wait wakes at a time (--until), on an event of the hub (--on), or once this worker reaches a network "
+            "again (--network)"
+        )
+    if network is not None and args.on is not None:
+        raise WorkerStateError("--network wakes on no event of the hub: leave --on out")
     if args.contains and args.on is None:
         raise WorkerStateError("--contains filters the event of --on: name its kind with --on")
     body: dict = {"reason": args.reason}
+    if network is not None:
+        body["network"] = network
     if args.until is not None:
         body["until"] = wait_until(args.until, datetime.now(UTC))
     if args.on is not None:
@@ -36,8 +44,8 @@ def wait_body(args) -> dict:
 class Wait(AgentCommand):
     name = "wait"
     help = (
-        "inside a plan or chat run: wait for a time or an event of the hub rather than ask the owner when it came; prints "
-        "the wait's id"
+        "inside a plan or chat run: wait for a time, an event of the hub or a network rather than ask the owner when it "
+        "came; prints the wait's id"
     )
     parser_options = {
         "description": "Wait for a time or an event of the hub rather than ask the owner when it came. A step of "
@@ -47,7 +55,9 @@ class Wait(AgentCommand):
         "run list`; the hub reads that run every minute and wakes on its first failed job, or, with --contains "
         "status=completed, on its end alone. A pull request whose checks finish, that conflicts, is merged or is closed: "
         "--on github.pull_request --contains repo=OWNER/NAME --contains number=41 --until +2h, or with --contains "
-        "moment=merged (ci_finished, conflicted, merged, closed) on that one alone; the hub reads it every minute."
+        "moment=merged (ci_finished, conflicted, merged, closed) on that one alone; the hub reads it every minute. A "
+        "host of a network of the project unreachable from this worker: --network NAME; the run wakes on this worker "
+        "once its probe of NAME is green again, and after an hour another node that reaches NAME takes the work over."
     }
     arguments = (
         Arg("--reason", required=True, help="what the run waits for and why, for the owner to read"),
@@ -73,6 +83,13 @@ class Wait(AgentCommand):
             "status=done for plan.step, or repo=OWNER/NAME, run_id=ID and status=completed, failed=true or attempt=2 "
             "for github.workflow_run, or repo=OWNER/NAME, number=N and moment=merged for github.pull_request; repeat it",
         ),
+        Arg(
+            "--network",
+            metavar="NAME",
+            help="a network of the project (`evo-agents hub project network list`) whose host this worker does not "
+            "reach: wake once its probe of NAME is green again; after an hour, another ready node that reaches NAME "
+            "takes the work over. Never bring a VPN, an interface or a route up or down yourself",
+        ),
         Arg("--step", help="the step of the run's plan it is about, in a plan run"),
     )
 
@@ -88,6 +105,8 @@ class Wait(AgentCommand):
         decision_id = noted_decision(ctx.home, ctx.run_id, answer)
         wake_at = str(answer.get("wake_at") or "")[:16].replace("T", " ")
         sooner = f", or sooner on an event {args.on} of the project" if args.on is not None else ""
+        if args.network is not None:
+            sooner = f", or sooner once this worker reaches network {args.network} again"
         return Result(
             answer,
             Text(

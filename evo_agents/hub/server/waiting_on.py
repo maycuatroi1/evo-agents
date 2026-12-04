@@ -13,7 +13,8 @@
   repo and run id the wait names;
 - ``plan_step``: a step of a plan (event ``plan.step``): the plan, the step and the status it waits for, and, when the
   caller reads that plan, the step's title and status now and the run working on it;
-- ``event``: any other event of the hub: its kind, a name for a kind the hub knows, and the pairs of ``contains``;
+- ``event``: any other event of the hub: its kind, a name for a kind the hub knows, and the pairs of ``contains``; a
+  wait for a network (`worker wait --network`, kind ``runs.NETWORK_WAIT``) shows as one, the network its pair;
 - ``time``: a wait on its time alone.
 
 The views read it in a few queries a page (``fill``), whatever the number of waits on it.
@@ -46,6 +47,7 @@ EVENT_NAMES = {  # a name a person reads for a kind of hub event the hub knows
     hub_events.PLAN_STEP: "A step's status of a plan, set or changed",
     hub_events.WORKFLOW_RUN: "A run of a GitHub Actions workflow",
     hub_events.PULL_REQUEST: "A pull request on GitHub",
+    runs.NETWORK_WAIT: "A network of the project, reached again by the run's worker",
 }
 Kind = Literal["workflow_run", "plan_step", "agent_answer", "merge_check", "time", "event"]
 
@@ -173,6 +175,13 @@ def _pairs(contains: dict) -> list[EventPair]:
         EventPair(key=key, value=value if isinstance(value, str) else json.dumps(value, ensure_ascii=False))
         for key, value in contains.items()
     ]
+
+
+def _contains(wake_on: dict) -> dict:
+    """What a wait's event contains; for a wait for a network, the network."""
+    if wake_on["kind"] == runs.NETWORK_WAIT:
+        return {"network": wake_on.get("network")}
+    return wake_on.get("contains") or {}
 
 
 def _judges(row) -> list[MergeJudge]:
@@ -346,11 +355,7 @@ async def fill(conn: AsyncConnection, decisions: list, plans: Collection[str] | 
     asked = await _agent_answers(
         conn, {i: (row.run_id, row.awaits_run_id, row.asked_at) for i, row in rows.items() if row.awaits_run_id}
     )
-    on = {
-        i: (row.project_id, row.wake_on["kind"], row.wake_on.get("contains") or {})
-        for i, row in rows.items()
-        if row.wake_on
-    }
+    on = {i: (row.project_id, row.wake_on["kind"], _contains(row.wake_on)) for i, row in rows.items() if row.wake_on}
     workflows = await _workflow_runs(
         conn, {i: (p, c) for i, (p, kind, c) in on.items() if kind == hub_events.WORKFLOW_RUN}
     )

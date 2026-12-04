@@ -103,7 +103,7 @@ def columns(w=None) -> list:
     ]
 
 
-def _probed_at(network: dict) -> datetime | None:
+def probed_at(network: dict) -> datetime | None:
     try:
         at = datetime.fromisoformat(str(network.get("probed_at")))
     except ValueError:
@@ -121,7 +121,7 @@ def network_labels(networks, now: datetime | None = None) -> list[str]:
     for network in networks or ():
         if not isinstance(network, dict) or not network.get("name"):
             continue
-        at = _probed_at(network)
+        at = probed_at(network)
         fresh = at is not None and (now - at).total_seconds() <= runs.NETWORK_FRESH_SECONDS
         green = network.get("green") is True and fresh
         reached[network["name"]] = reached.get(network["name"], True) and green
