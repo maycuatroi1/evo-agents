@@ -7,6 +7,10 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from types import SimpleNamespace
 
+import pytest
+
+pytest.importorskip("sqlalchemy", reason="needs the hub-server extra, evo-ak[hub-server]")
+
 from evo_agents.hub import chat_runs, chat_secrets
 from evo_agents.hub.credentials.requests import ENV_COMMAND
 from evo_agents.hub.log import scrub
