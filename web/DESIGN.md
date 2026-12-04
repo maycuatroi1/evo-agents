@@ -1570,6 +1570,14 @@ Shared pieces built on them:
   alias of the hub's, Asia/Saigon for Asia/Ho_Chi_Minh, counts as the hub's), the time of the summary push, saved
   together with Discard and Save; a wrong field is refused beside it and takes focus, the hub's refusal shows above the
   buttons. Lock screen: Hide details, a switch applied at once. Notices: the switches of the Inbox's dialog.
+  Chat channels (`channels-card.tsx`, only for a member with a channel linked): a section per channel with its kinds in
+  groups by the tier the hub suggests (Send now, In the digest, Not sent here), each a `NativeSelect` of Suggested (the
+  hub's, named) and the three tiers with the notices of the last 10 days beside it, applied at once, and Back to
+  suggested for the kinds chosen. Digest and quiet hours of channels (`digest-card.tsx`): the digest times as `type=time`
+  inputs (add up to six, remove all but one, saved together), the weekend and coalescing switches, and a switch per
+  channel the quiet hours hold. Projects on chat channels (`projects-card.tsx`): whether work the member only watches
+  reaches the channels, then a switch per project with a link to `/p/{project}/notifications`
+  (`defaults-page.tsx`): the project's defaults as the same rows, shut for anyone but an admin of the project.
 - `components/inbox/telegram-dialog.tsx`: Telegram in the Inbox's header, a `secondary` button that opens a dialog
   (docs/notifications.md, Telegram). It says where the member's link stands and offers what fits: on a hub without a
   bot an info box and nothing else; with no chat linked, Make a link; then the one-time link in `code-small` with Copy,

@@ -13801,7 +13801,96 @@
     "notices": {
       "title": "Thông báo có thể tắt",
       "description": "Khi tắt, loại thông báo đó không tới bạn ở đâu cả, kể cả Inbox. Câu hỏi của các run của bạn luôn tới."
+    },
+    "channels": {
+      "title": "Kênh chat",
+      "name": {
+        "telegram": "Telegram"
+      },
+      "choice": {
+        "default": "Đề xuất: {tier}",
+        "now": "Gửi ngay",
+        "digest": "Gom vào tóm tắt",
+        "off": "Không gửi ở đây"
+      },
+      "group": {
+        "now": "{count, plural, other {# loại gửi ngay}}",
+        "digest": "{count, plural, other {# loại gom vào tóm tắt}}",
+        "off": "{count, plural, other {# loại không gửi ở đây}}"
+      },
+      "recent": "{count, plural, other {# tin trong 10 ngày}}",
+      "reset": "Về mức đề xuất",
+      "back": "mức đề xuất",
+      "saved": "{channel}, {kind}: {tier}",
+      "failed": "Không đổi được {kind} trên {channel}",
+      "resetDone": "{channel}: đã về các mức đề xuất",
+      "resetFailed": "Không đặt lại được {channel}"
+    },
+    "digest": {
+      "title": "Tóm tắt và giờ yên lặng của kênh",
+      "times": "Giờ gửi tóm tắt",
+      "timeN": "Giờ tóm tắt {n}",
+      "add": "Thêm giờ",
+      "remove": "Bỏ {time}",
+      "save": "Lưu",
+      "saving": "Đang lưu",
+      "discard": "Bỏ thay đổi",
+      "saved": "Đã lưu giờ tóm tắt",
+      "refused": "Hub không nhận các giờ này.",
+      "problem": {
+        "time": "Nhập mỗi giờ dạng HH:MM, ví dụ 08:30.",
+        "twice": "Mỗi giờ chỉ xuất hiện một lần.",
+        "none": "Giữ ít nhất một giờ."
+      },
+      "skipWeekend": "Không gửi tóm tắt thứ Bảy, Chủ nhật",
+      "weekendSkipped": "Không gửi tóm tắt cuối tuần",
+      "weekendSent": "Cuối tuần vẫn gửi tóm tắt",
+      "coalesce": "Gộp tin của cùng một việc thành một tin",
+      "coalesceWait": "Tin chờ tối đa 10 phút để đi cùng nhau.",
+      "coalesceOn": "Tin của cùng một việc đi cùng nhau",
+      "coalesceOff": "Tin đi từng cái một",
+      "quietChannels": "Giờ yên lặng giữ tin của",
+      "push": "Push",
+      "quietOn": "Giờ yên lặng giữ tin của {channel}",
+      "quietOff": "Giờ yên lặng không giữ tin của {channel} nữa",
+      "failed": "Không lưu được cài đặt này"
+    },
+    "watch": {
+      "label": "Việc bạn chỉ theo dõi",
+      "choice": {
+        "mine": "Chỉ Inbox",
+        "all": "Cả kênh chat"
+      },
+      "saved": "Việc bạn chỉ theo dõi: {watch}",
+      "failed": "Không đổi được tin về việc bạn theo dõi"
+    },
+    "projects": {
+      "title": "Dự án trên kênh chat",
+      "defaults": "Mặc định của dự án",
+      "on": "{project} tới kênh chat của bạn",
+      "off": "{project} không tới kênh chat của bạn",
+      "failed": "Không đổi được {project}"
     }
+  },
+  "notificationDefaults": {
+    "meta": "Mặc định thông báo của {project}",
+    "title": "Mặc định thông báo",
+    "choice": {
+      "default": "Đề xuất: {tier}",
+      "now": "Gửi ngay",
+      "digest": "Gom vào tóm tắt",
+      "off": "Không gửi ở đây"
+    },
+    "group": {
+      "now": "{count, plural, other {# loại gửi ngay}}",
+      "digest": "{count, plural, other {# loại gom vào tóm tắt}}",
+      "off": "{count, plural, other {# loại không gửi ở đây}}"
+    },
+    "back": "mức đề xuất của hub",
+    "saved": "{channel}, {kind}: {tier}",
+    "failed": "Không đổi được {kind} trên {channel}",
+    "empty": "Hub chưa gửi tới kênh chat nào.",
+    "adminsOnly": "Chỉ admin của dự án đổi được các mức này."
   },
   "market": {
     "title": "Chợ plugin",
