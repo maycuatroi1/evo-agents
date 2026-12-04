@@ -609,6 +609,7 @@ def test_the_hub_worker_command_hands_the_worker_the_servers_release_pass(monkey
     from evo_agents.hub.server.cron.service.fire import cron_pass
     from evo_agents.hub.server.hub_runtime.core import take_turn as hub_turn
     from evo_agents.hub.server.kg.repository.entity_key import find as entity_key
+    from evo_agents.hub.server.srs.service.acceptance import record_step_proofs as srs_proofs
 
     assert handed == [
         {
@@ -619,6 +620,7 @@ def test_the_hub_worker_command_hands_the_worker_the_servers_release_pass(monkey
             "entity_key": entity_key,
             "hub_turn": hub_turn,
             "cron_pass": cron_pass,
+            "srs_proofs": srs_proofs,
         }
     ]
 

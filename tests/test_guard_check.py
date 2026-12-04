@@ -126,11 +126,11 @@ def test_a_repo_that_declares_en_refuses_vietnamese_commit_messages_and_not_line
     monkeypatch.setenv(guard_check.ENV, str(path))
     monkeypatch.chdir(repo)
     message = repo / "MSG"
-    message.write_text("Sửa luật ngôn ngữ\n")
+    message.write_text("Sửa luật ngôn ngữ\n", encoding="utf-8", newline="\n")
     assert guard_check.hook("commit-msg", [str(message)], "") == guard_check.REFUSED
-    message.write_text("Fix the language rule\n# Sửa in a comment\n")
+    message.write_text("Fix the language rule\n# Sửa in a comment\n", encoding="utf-8", newline="\n")
     assert guard_check.hook("commit-msg", [str(message)], "") == 0
-    (repo / "vi.md").write_text("Tiếng Việt có dấu\n")
+    (repo / "vi.md").write_text("Tiếng Việt có dấu\n", encoding="utf-8", newline="\n")
     git(repo, "add", ".")
     git(repo, "commit", "-q", "-m", "Add a translation")
     base = git(repo, "rev-parse", "origin/main").stdout.strip()
