@@ -3817,6 +3817,10 @@ when none says), and `workers` the worker services in the slice (`evo-agents-wor
 `EVO_WORKER_RUN_MEMORY_MB` in the daemon's environment sets another limit, in MB, for every run; 0 sets none. `EVO_WORKER_RUN_SCOPE=off` gives no run a scope. The
 run's log says "The agent runs in a scope of its own (...), memory N MB".
 
+The agent's environment sets `PYTEST_XDIST_AUTO_NUM_WORKERS` to what the limit has room for,
+`max(1, (MemoryMax - 1536 MB) / 1024 MB)` (2 at 4096 MB), so `pytest -n auto` starts that many workers rather than one
+per core; a number the daemon's environment already sets stays. An explicit `-n N` is the agent's own choice.
+
 - When a run's tests take more memory than that, the kernel kills in that scope alone, systemd stops the scope, and
   the run ends `failed` with the cause `out_of_memory`, naming the limit. The daemon goes on sending heartbeats, and
   the other runs of the machine go on.

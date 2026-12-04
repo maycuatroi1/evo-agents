@@ -121,6 +121,14 @@ def test_the_limit_is_the_workers_share_of_the_slices_ceiling(tmp_path):
     assert limit({run_scope.MEMORY_VARIABLE: "0"}) is None
 
 
+def test_pytest_n_auto_starts_the_workers_the_scope_has_room_for():
+    assert run_scope.xdist_env(4096, {}) == {run_scope.XDIST_VARIABLE: "2"}
+    assert run_scope.xdist_env(16 * 1024, {}) == {run_scope.XDIST_VARIABLE: "14"}
+    assert run_scope.xdist_env(1024, {}) == {run_scope.XDIST_VARIABLE: "1"}  # one at least
+    assert run_scope.xdist_env(None, {}) == {}  # no limit: pytest-xdist counts the cores
+    assert run_scope.xdist_env(4096, {run_scope.XDIST_VARIABLE: "6"}) == {}  # the owner's number stays
+
+
 def test_the_call_makes_a_scope_of_the_run_with_the_launchers_pid(tmp_path):
     found = Tree(tmp_path).place()
     assert found is not None

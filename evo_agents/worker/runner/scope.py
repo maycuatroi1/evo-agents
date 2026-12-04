@@ -33,6 +33,9 @@ from evo_agents.worker import platform as platforms
 VARIABLE = "EVO_RUN_SCOPE"  # the agent's environment: the call that puts it in its scope, which its launcher takes out
 SWITCH = "EVO_WORKER_RUN_SCOPE"  # "off" in the daemon's environment: no run gets a scope (the tests' daemons)
 MEMORY_VARIABLE = "EVO_WORKER_RUN_MEMORY_MB"  # wins over the share: the MemoryMax of every run's scope, 0 for none
+XDIST_VARIABLE = "PYTEST_XDIST_AUTO_NUM_WORKERS"  # the workers `pytest -n auto` starts (pytest-xdist)
+AGENT_ROOM_MB = 1536  # of a scope's MemoryMax, for the agent's CLI and a local Postgres beside its tests
+XDIST_WORKER_MB = 1024  # what one pytest-xdist worker of the hub's tests takes, about
 CGROUP_ROOT = Path("/sys/fs/cgroup")
 PROC = Path("/proc")
 USER_MANAGER = re.compile(r"/user@\d+\.service/")
@@ -179,6 +182,15 @@ def call(found: Place, run_id: int, limit_mb: int | None) -> list[str]:
         *properties,
         "0",
     ]
+
+
+def xdist_env(limit_mb: int | None, env: Mapping[str, str]) -> dict[str, str]:
+    """The agent's environment that holds ``pytest -n auto`` to the workers its scope's ``limit_mb`` has room for,
+    at least one: on a machine of many cores it starts one per core, and runs #16954 and #16964 of evo-agents
+    (2026-12-04) were killed at 4096 MB. Empty with no limit, or when ``env`` already sets the number."""
+    if limit_mb is None or XDIST_VARIABLE in env:
+        return {}
+    return {XDIST_VARIABLE: str(max(1, (int(limit_mb) - AGENT_ROOM_MB) // XDIST_WORKER_MB))}
 
 
 def spec(found: Place | None, run_id: int, limit_mb: int | None) -> dict[str, str]:
