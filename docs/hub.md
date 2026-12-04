@@ -4662,6 +4662,18 @@ dropped that are still in memory (`lingering`): a reader holds one until it is d
 that grows with the builds is a snapshot held for good. The compose file caps the api's memory with
 `EVO_HUB_API_MEMORY`, default `7g`.
 
+The snapshots can be held by a process of their own instead, `evo-agents hub kg-serve` (the compose service `kg-serve`,
+profile `kg-serve`; docs/hub-deployment.md, section KG serving process). With `EVO_HUB_KG_SERVE_URL` set, the api
+decides each kg_* read as above (grant, audience, sink, ceiling, settings, named graph) and forwards it as JSON
+(`evo_agents.hub.kg.serve.wire.Call`) with `EVO_HUB_KG_SERVE_SECRET`; kg-serve answers it from its snapshot under the
+ceiling it was given, keeps the kg_more handles of what it answered, and reports its loads in `kg_status`. The
+`timing_ms` of the answer holds kg-serve's phases and `serve`, the round trip less them. kg-serve keeps each snapshot
+as a file in `EVO_HUB_KG_SNAPSHOT_DIR` (`evo_agents.hub.kg.serve.cache`): a header line with the file's format, a
+fingerprint of the code that wrote it, the project, the build and its content hash, then the snapshot. Its first load of
+a project after a start reads that file (path `cache` in `snapshot.loads`); a file of an older build is served at once
+and a load catches up (reason `file behind the head`); a file of another format or code, or one cut short, is read
+whole, with the reason. The api's graph pages, decision queue and change tiers still read their snapshot in the api.
+
 The api keeps its snapshots within that limit (`SnapshotCoordinator._ease`). A large graph's snapshot is gigabytes,
 and a build's new snapshot is made beside the old one: on a hub whose largest graph's snapshot took about 4.4 GB, two
 large graphs held, or the largest loaded again beside itself, went over a 7 GB limit; the kernel killed the api, and
@@ -5543,6 +5555,9 @@ environment, never in a committed file.
 | `EVO_HUB_BLOB_CONCURRENCY` | api | uploads one process checks and copies in the blob store at once, every commit together; default `32`, at most `256` |
 | `EVO_HUB_KG_KEEP_ARTIFACTS` | api, worker | newest graph files older builds uploaded that stay in the bucket, per project; older ones are deleted every hour; default `3`, at least `1` |
 | `EVO_HUB_KG_UPLOAD_MAX_BYTES` | api | the largest archive (`.zip`, `.tar`, `.tar.gz`, `.tgz`) a writer may upload as a graph source with `evo-agents hub kg upload`, in bytes; default `21474836480` (20 GiB), at most 600 GiB |
+| `EVO_HUB_KG_SNAPSHOT_DIR` | api, kg-serve | a directory where each project's graph held in memory is kept as a file, keyed by build and file format; the next start reads it instead of every row and serves it at once, a file of an older build while a load catches up (`kg_status` shows the reason in `snapshot.loads`). A cache: deleting it is safe. Unset, no file is kept |
+| `EVO_HUB_KG_SERVE_URL` | api | where the api forwards the kg_* calls, the KG serving process `evo-agents hub kg-serve` (docs/hub-deployment.md, section KG serving process), such as `http://evo-agents-hub-kg-serve:8070`; needs `EVO_HUB_KG_SERVE_SECRET`. Unset, the api answers them itself |
+| `EVO_HUB_KG_SERVE_SECRET` | api, kg-serve | the secret the api sends kg-serve with each call, at least 32 characters; kg-serve refuses every call without it. Never logged |
 | `EVO_HUB_RUN_LOG_DAYS` | worker | days the events of a finished run are kept before the daily pruning deletes them; default `30`, from `1` to `3650` |
 | `EVO_HUB_AUDIT_DAYS` | worker | days an audit row is kept before the daily `hub.prune_audit` deletes it; default `365`, from `30` to `3650` |
 | `EVO_HUB_TRANSCRIPT_DAYS` | api, worker | days a session's transcript is kept after its latest part before the daily `hub.prune_transcripts` deletes its content; default `365`, from `30` to `3650`; `GET .../transcripts/usage` says it |
@@ -5576,6 +5591,7 @@ environment, never in a committed file.
 | `EVO_HUB_FORWARDED_ALLOW_IPS` | api | the reverse proxies whose `X-Forwarded-For` the api believes: IP addresses or networks, comma-separated, or `*`; unset keeps uvicorn's default, the loopback addresses (or its own `FORWARDED_ALLOW_IPS`) |
 | `EVO_KG_EMBEDDINGS`, `OPENROUTER_API_KEY` | api, worker | where graph rows and `kg_search` queries are embedded: `openrouter` calls OpenRouter's embeddings API (`baai/bge-m3`, batches of 64, four requests at once) with the key and loads no model; empty uses the local `BAAI/bge-m3` on the worker's CPUs (docs/kg-semantic.md) |
 | `EVO_HUB_API_MEMORY` | compose | memory of the `api` service, default `7g`: it holds the graph of each project read and makes a new one beside it at each build, and past 75% of it drops the graphs read least recently; over it the kernel kills the api and it restarts |
+| `EVO_HUB_KG_SERVE_MEMORY` | compose | memory of the `kg-serve` service (profile `kg-serve`), default `6g`: the graphs it holds, past 75% of it it drops those read least recently |
 | `EVO_HUB_WORKER_CPUS`, `EVO_HUB_WORKER_MEMORY` | compose | limits of `worker`, default `2` and `4g`; the CPUs are also each `worker-kg`'s |
 | `EVO_HUB_WORKER_KG_REPLICAS` | compose | how many `worker-kg` run, each one graph build at a time, default `2`; `1` saves the memory a waiting replica keeps from its last build |
 | `EVO_HUB_WORKER_KG_MEMORY` | compose | memory of each `worker-kg`, which run the graph builds, default `6g` (a large project's build peaked at about 4.7 GB) |

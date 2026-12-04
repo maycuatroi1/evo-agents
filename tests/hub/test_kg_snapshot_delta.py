@@ -23,6 +23,7 @@ from evo_agents.hub.kg.serve import snapshots as kg_snapshots
 from evo_agents.hub.kg.store import delta as kg_graph_delta
 from evo_agents.hub.kg.store import rows as kg_graph_rows
 from evo_agents.hub.kg.store.rows import MAIN
+from evo_agents.kg.snapshot import masks as snapshot_masks
 from evo_agents.kg.snapshot.core import Snapshot
 from evo_agents.kg.snapshot.search import SnapshotSearch
 from tests.hub.test_kg import Machine, doc, hub, push  # noqa: F401 (hub is a fixture)
@@ -147,6 +148,54 @@ def test_a_head_a_later_build_moved_is_read_whole(hub, tmp_path, caplog, notices
     assert "kg snapshot changes applied" not in [r.getMessage() for r in caplog.records]
     assert reasons(caplog) == [kg_snapshots.OVERTAKEN]
     assert got.snapshot.content_hash == third["content_hash"] == full.snapshot.content_hash
+
+
+def test_a_notice_during_a_read_of_every_row_is_queued_and_applied_after_it(
+    hub, tmp_path, caplog, notices, monkeypatch
+):
+    """A notice that comes while the first read of every row runs is applied once it ends, not answered "not held"
+    (three more reads of every row followed on the hub), and the masks of the readers of the snapshot it replaces are
+    made before the swap."""
+    first, _ = two_builds(hub, tmp_path, caplog)
+    pid = project_id(hub)
+    held_before = asyncio.run(_held(hub.db, pid))
+    reader = frozenset({"lumen-ops"})
+    snapshot_masks.sight(held_before.snapshot, reader).within(INTERNAL)
+    notices.clear()
+    second, _ = build(hub, caplog)
+    (changes,) = [c for c in notices if c is not None]
+    notice = {"project_id": pid, "branch_id": MAIN, "build_id": second["id"], "changes": changes}
+
+    async def run():
+        opened, engine = asyncio.Event(), make_engine(hub.db)
+
+        async def whole(engine, project_id):  # a read of every row that read build 1's rows before build 2 wrote
+            await opened.wait()
+            return held_before
+
+        monkeypatch.setattr(kg_snapshots, "load", whole)
+        coordinator = kg_snapshots.SnapshotCoordinator(engine)
+        try:
+            reading = coordinator._load(pid)
+            await asyncio.sleep(0)
+            coordinator.notified(json.dumps(notice))
+            outcome = coordinator.report(pid)["notices"][0]["outcome"]
+            opened.set()
+            await reading
+            while pending := [t for t in coordinator._tasks if not t.done()]:
+                await asyncio.gather(*pending)
+            return outcome, coordinator.report(pid), await coordinator.get(pid)
+        finally:
+            await coordinator.close()
+            await engine.dispose()
+
+    outcome, report, got = asyncio.run(run())
+    assert outcome == "queued behind the read under way"
+    assert [load["path"] for load in report["loads"]] == ["delta", "whole"]
+    assert report["loads"][0]["warm_s"] is not None
+    assert got.build_id == second["id"] and got.snapshot.content_hash == second["content_hash"] != first["content_hash"]
+    sights = snapshot_masks.of(got.snapshot).__dict__["_sights"]
+    assert INTERNAL in sights[reader]._within
 
 
 async def _held(db, pid: int) -> kg_snapshots.Held:

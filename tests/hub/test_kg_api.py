@@ -476,6 +476,7 @@ def test_the_grant_and_builds_a_kg_call_keeps_are_dropped_by_a_write_to_any_tabl
     from sqlalchemy.sql import util as sql_util
 
     from evo_agents.hub import cache
+    from evo_agents.hub.kg.store import named_graphs as kg_named_graphs
     from evo_agents.hub.kg.store import rows as kg_graph_rows
     from evo_agents.hub.server.kg.repository.graph import built_graphs
     from evo_agents.hub.server.kg.service import held_reads
@@ -504,7 +505,13 @@ def test_the_grant_and_builds_a_kg_call_keeps_are_dropped_by_a_write_to_any_tabl
     assert access and access <= {t.name for t in held_reads.ACCESS}, access
     graphs = read_by(lambda conn: built_graphs(conn, 1, 3))
     assert graphs and graphs <= {t.name for t in kg_graph_rows.GRAPHS}, graphs
-    for area, names in ((held_reads.AREA_ACCESS, access), (held_reads.AREA_GRAPHS, graphs)):
+    named = read_by(lambda conn: kg_named_graphs.sources_of(conn, 1, "docs"))
+    assert named and named <= {t.name for t in held_reads.NAMED}, named
+    for area, names in (
+        (held_reads.AREA_ACCESS, access),
+        (held_reads.AREA_GRAPHS, graphs),
+        (held_reads.AREA_NAMED, named),
+    ):
         assert all(area in cache._WATCHED.get(name, {}) for name in names), area
 
 

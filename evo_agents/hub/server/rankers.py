@@ -1,16 +1,16 @@
 """The rankers a core plugin contributes to the hub's searches (extension point ``rankers``, version 1).
 
 A core plugin's manifest contributes ``rankers``: each names a Python handler and the egress sink the hits go through
-(``sink``, left out when the plugin declares one). ``history_search`` (REST and MCP) and the hub's ``kg_search``
-(``kg.tool_result``: the REST tools, /mcp and ``kg serve --backend hub``) call the rankers of the plugins the project
-enabled, after they ordered their hits as they always did.
+(``sink``, left out when the plugin declares one). ``history_search`` (REST and MCP) calls the rankers of the plugins
+the project enabled, after it ordered its hits as it always did. The hub's ``kg_search`` does not: a rerank lowered its
+hit@5 and cost half a second on its synchronous path (docs/kg-rank-design.md, "Serving under load").
 
 Only the hits the plugin's sink may read go to a ranker: the project declares the sink in its policy and the hit's
 label is one ``Policy.allows`` lets that sink read, the rule of the decision API's reads. A hit the sink may not read
 keeps its place, and the ones it may read take the places of the others in the order the ranker gives.
 
 The handler is ``handler(params, context)``, awaited when it returns an awaitable (a plain function runs in a thread).
-``params`` is ``{project, project_id, query, source, sink, hits}``, ``source`` ``history`` or ``kg`` and each hit
+``params`` is ``{project, project_id, query, source, sink, hits}``, ``source`` ``history`` (version 1 also names ``kg``, which no search sends now) and each hit
 ``{id, text, source}``; ``context`` is the ``CoreContext`` of the plugin in the project. It returns
 ``{"order": [id, ...]}``, ids of the hits it was given, each once; an id it leaves out follows the ones it named, in
 the old order. Any other answer, an error or a handler that does not answer in time leaves the order as it was.
@@ -177,80 +177,3 @@ async def rerank(
             current[slot] = each
         changed = True
     return current if changed else None
-
-
-# kg_search
-
-
-def _kg_text(node: dict, matched: Any) -> str:
-    snippet = matched.get("snippet") if isinstance(matched, dict) else None
-    return cut(" ".join(str(part) for part in (node.get("kind"), node.get("name"), snippet) if part))
-
-
-def _grouped(text: str) -> bool:
-    """Whether ``text`` of a kg_search result holds its results grouped by file (``serve_search.grouped``)."""
-    return any(line.startswith("  [") for line in text.split("\n"))
-
-
-def _reordered_text(text: str, count: int, order: Sequence[int]) -> str | None:
-    """``text`` of a kg_search result with the lines of its ``count`` results, each with the snippet lines that follow it,
-    in the order of ``order`` (indexes of the results as they were); None when the text does not hold them, or holds
-    them grouped by file (a line ``  [...]``, ``serve_search.grouped``), out of the results' order."""
-    if _grouped(text):
-        return None
-    lines = text.split("\n")
-    starts = [i for i, line in enumerate(lines) if not line.startswith("    >")]
-    if len(starts) < count + 1 or count < 1:
-        return None
-    first = starts[len(starts) - count]
-    if first < 1:
-        return None
-    blocks = [
-        lines[a:b]
-        for a, b in zip([*starts[len(starts) - count :]], [*starts[len(starts) - count + 1 :], len(lines)], strict=True)
-    ]
-    return "\n".join([*lines[:first], *(line for index in order for line in blocks[index])])
-
-
-async def rerank_kg(state: Any, access: Any, query: str, result: dict, found: list[Ranker] | None = None) -> dict:
-    """``result`` of a ``kg_search`` (``kg.tool_result``) with the results of ``structuredContent``, and the lines of the
-    text that show them, in the order the rankers of the project's plugins give them, and ``reranked`` true in
-    ``structuredContent``; ``reranked`` false when the project has a ranker and none changed the order, and no
-    ``reranked`` when it has none. The hits
-    a sink may not read are those whose label the project's policy does not let it read (``clears``). ``found`` is
-    the project's ``project_rankers`` when the caller read them already, in a transaction of its own."""
-    data = result.get("structuredContent")
-    items = data.get("results") if isinstance(data, dict) else None
-    if result.get("isError") or not isinstance(items, list) or data.get("truncated"):
-        return result
-    if found is None:
-        async with state.engine.begin() as conn:
-            found = await project_rankers(conn, access.name, access.project_id, access.rules)
-    if not found:
-        return result  # a project without a ranker gets the result as it always did
-    data = {**data, "reranked": False}
-    result = {**result, "structuredContent": data}
-    if len(items) < 2:
-        return result
-    text = result["content"][0].get("text") if result.get("content") else None
-    if not isinstance(text, str) or _grouped(text):
-        return result  # no order a ranker gives could be shown: the call would only cost its time (50 ms and more)
-    matched = data.get("matched") if isinstance(data.get("matched"), dict) else {}
-    hits = [RankHit(str(node.get("id")), _kg_text(node, matched.get(node.get("id"))), "kg") for node in items]
-    cleared = {
-        sink: [clears(access.rules, node.get("label"), sink) for node in items] for sink in {r.sink for r in found}
-    }
-    order = await rerank(state, found, query, "kg", hits, cleared)
-    if order is None:
-        return result
-    where = {hit.id: index for index, hit in enumerate(hits)}
-    indexes = [where[each] for each in order]
-    moved = _reordered_text(text, len(items), indexes)
-    if moved is None:
-        return result  # the text and the data would disagree
-    content = [{**result["content"][0], "text": moved}, *result["content"][1:]]
-    return {
-        **result,
-        "content": content,
-        "structuredContent": {**data, "results": [items[index] for index in indexes], "reranked": True},
-    }
