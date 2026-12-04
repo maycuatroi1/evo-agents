@@ -117,6 +117,7 @@ Origin and a CSRF value, and the worker's its `evw_` token (`docs/workers.md`).
 | releases | `GET /v1/projects/{project}/releases`, `GET .../releases/cycles`, `PUT .../releases/schedule`, `POST .../releases/{pause,resume,run}` (`docs/releases.md`) |
 | autonomy policy | `GET` and `PUT /v1/projects/{project}/policy`, `GET .../policy/revisions`, `.../policy/revisions/{revision}`, `.../policy/compare?from=N&to=M`: reading needs a grant on the project, writing the admin role (`docs/merge-queue.md`) |
 | problems | `GET /v1/projects/{project}/problems` (`?status=`), `GET .../problems/{ref}` (`?revision=`), `.../problems/{ref}/revisions`, `PUT .../problems/{ref}`, `POST .../problems/{ref}/close`: reading needs a grant on the project, writing the writer role (section Problems, `docs/problems.md`) |
+| rules | `GET /v1/rules` (`?project=`, `?scope=`, `?status=`, `?sink=`), `POST /v1/rules`, `GET` and `PUT /v1/rules/{ref}`, `POST /v1/rules/{ref}/accept`, `POST /v1/rules/{ref}/retire`: a personal rule is its owner's alone; a project's rules are read with a grant on the project and written with the writer role (section Rules) |
 | goals | `GET /v1/projects/{project}/goals` (`?status=`), `GET .../goals/{ref}` (`?revision=`), `.../goals/{ref}/revisions`, `PUT .../goals/{ref}`, `POST .../goals/{ref}/close`: reading needs a grant on the project, writing the admin role (section Goals) |
 | loop | `GET /v1/projects/{project}/loop`, `GET .../loop/items` (`?state=`, `?kind=`, `?goal=`, `?problem=`, `?open=`, `?limit=`), `GET .../loop/items/{id}`, `GET .../loop/goals`: reading needs a grant on the project; `POST .../loop/resume` the admin role (section Goals, `docs/loop.md`) |
 | decision board | `GET /v1/projects/{project}/decision-board`: what waits for a person, the three gates first; reading needs a grant on the project (section Goals, The decision board) |
@@ -144,9 +145,9 @@ Origin and a CSRF value, and the worker's its `evw_` token (`docs/workers.md`).
 answer. It takes a machine token, or the worker token of the agent of a run (below), never a web session, and the
 `Host` header must be the host of `EVO_HUB_PUBLIC_URL` or a loopback name. Runtimes reach it through
 `evo-agents hub mcp`, a stdio proxy that adds the token, the session's project (`X-Evo-Project`) and its sink
-(`X-Evo-Sink`, `claude-code@anthropic` by default). Its 41 tools are the seven `kg_*` tools of `evo-agents kg serve`
+(`X-Evo-Sink`, `claude-code@anthropic` by default). Its 47 tools are the seven `kg_*` tools of `evo-agents kg serve`
 plus `memory_search`, `memory_get`, `memory_write`, `plan_list`, `plan_show`, `plan_handoff`, `plan_step`,
-`problem_list`, `problem_show` and `problem_evidence` (the project's problems and their evidence), `opportunity_list`, `opportunity_show` and `opportunity_evidence` (its opportunities and their evidence, `docs/opportunities.md`), `intake_list` and `intake_show` (its intakes, `docs/problems.md`), `ask_member` (a question of a local session,
+`problem_list`, `problem_show` and `problem_evidence` (the project's problems and their evidence), `rule_list` and `rule_show` (the rules the caller sees, section Rules), `opportunity_list`, `opportunity_show` and `opportunity_evidence` (its opportunities and their evidence, `docs/opportunities.md`), `intake_list` and `intake_show` (its intakes, `docs/problems.md`), `ask_member` (a question of a local session,
 `docs/notifications.md`), `skill_list`, `hub_projects`, `run_tool_stats`,
 what the Curator's review run reads: `curator_figures`, `digest_list`, `digest_show`, `run_events`, `decision_list`,
 `curator_replay` (the replays of the Curator's changes, `docs/curator.md`, Replays), `curator_probe_report` (the
@@ -3698,6 +3699,39 @@ evo-agents hub opportunity close O-1 --status captured --reason "..." --project 
 
 `docs/intake.md` has the intakes and `docs/problems.md` the evidence. The MCP tools `problem_list` and `problem_show` read the same. The web lists a project's problems at
 `/p/{p}/problems` and shows one at `/p/{p}/problems/P-1`, where a writer adds, edits, closes and reopens it.
+
+## Rules
+
+A rule is one thing an agent must do or never do, said once by the person who corrected it (plan
+corrections-reach-every-run). It has content, a scope (`personal`, one person's in every project; `project`, every
+run of a project; `repo:NAME[:PATH]`, the runs of a project that work in that repo, under the path when one is
+named), a status (`proposed`, waiting for a person to accept it; `active`; `retired`, kept and no longer loaded), a
+source (manual, memory, run, chat, session or curator) with a reference into it, a sensitivity label, its author, its
+revisions and its recurrences: each time a correction said it again while it was active, with the words of that
+correction as evidence. Its code is `R-<number>`, given in order on the hub and never again: a rule is retired, never
+deleted. Tables `rules`, `rule_revisions` and `rule_recurrences`, schema 0285.
+
+A writer of a project writes, accepts and retires its rules, and a reader reads them when their label passes the read
+rule (the grant on the web, else the session's sink). Each person does the same with their own personal rules, which
+nobody else reads and the agent of a run neither reads nor writes. Each revision adds an audit row `rule.set`,
+`rule.accept` or `rule.retire`, never a value.
+
+A rule is not a memory: the memory files keep their four types, and a feedback memory stays its writer's own.
+`set --from-memory NAME` copies the body of one of your feedback memories (below its frontmatter) into a new rule that
+keeps a link to it; the memory is not changed.
+
+```sh
+evo-agents hub rule list --project demo                        # yours and the project's, active first; --scope, --status
+evo-agents hub rule show R-1                                   # with its revisions and newest recurrences
+evo-agents hub rule set --content "Run the tests a change touches." --project demo   # a project rule, active
+evo-agents hub rule set --scope repo:lumen-web:src/api --content "Keep handlers thin." --proposed --project demo
+evo-agents hub rule set --from-memory no-force-push.md         # a personal rule made from your feedback memory
+evo-agents hub rule set R-1 --content "Run the tests a change puts at risk." --note "sharper"
+evo-agents hub rule accept R-2
+evo-agents hub rule retire R-1 --note "covered by CI"
+```
+
+The MCP tools `rule_list` and `rule_show` read the same. The web lists the rules a member sees at `/p/{p}/rules`.
 
 ## Goals
 
