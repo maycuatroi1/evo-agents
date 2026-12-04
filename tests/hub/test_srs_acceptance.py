@@ -10,7 +10,7 @@ import asyncio
 
 import pytest
 
-from evo_agents.hub.server.srs.models.acceptance import criteria
+from evo_agents.hub.srs.acceptance import criteria
 
 pytest.importorskip("sqlalchemy", reason="the hub tables need the hub-server extra, evo-ak[hub-server]")
 

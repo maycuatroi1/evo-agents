@@ -50,6 +50,7 @@ from datetime import datetime, timedelta
 
 from evo_agents.hub.hub_events import BASELINE, SRS_APPROVED
 from evo_agents.hub.server.loop.model import (
+    ACCEPTANCE_GAP,
     ACTIVE,
     ASK_AT,
     BA,
@@ -404,19 +405,35 @@ def _covered(item: ItemView, view: View, run_id: int | None = None) -> Transitio
     return Transition(item.id, DONE, DONE_EVENT, plan_id=cover.plan_id, detail=detail, spawn=(deliver,))
 
 
+def _gap(item: ItemView, view: View) -> Transition | None:
+    """A build whose plan leaves out a criterion of its use cases, or asks a blocking question, waits for their owner
+    (``acceptance_gap``, ``acceptance_gate``) instead of going on to its deliver; None once nothing is left out."""
+    gap = view.gaps.get(item.id)
+    if gap is None:
+        return None
+    figures = {"plan": gap.plan_id, "criteria": gap.criteria, "questions": len(gap.blocking)}
+    if item.state == WAITING_HUMAN and item.reason == ACCEPTANCE_GAP and item.detail.get("acceptance") == figures:
+        return None
+    return Transition(item.id, WAITING_HUMAN, WAITING, reason=ACCEPTANCE_GAP, detail={"acceptance": figures})
+
+
 def move_build(item: ItemView, view: View) -> Transition | None:
-    """Rows 7 and 9: a build to its frame task; queued with a plan that covers it, a deliver of that plan; its author
-    run waiting for a person's answer; written and ended, a deliver of its plan, else of a plan that covers it."""
+    """Rows 7 and 9: a build to its frame task; queued with a plan that covers it, a deliver of that plan (not when its
+    owner asked for the plan to be written again); its author run waiting for a person's answer; written and ended, a
+    deliver of its plan, else of a plan that covers it, once the plan keeps every criterion of its use cases."""
     if item.state == WATCHING:
         return _frame(item, view)
     if item.state == QUEUED:
-        return _covered(item, view)
+        return None if item.detail.get("rewrite") else _covered(item, view)
     run = run_of(item, view) if item.state in (RUNNING, WAITING_HUMAN) else None
     if run is None:
         return None
     asking = asks(item, run, "author_question")
     if asking is not None or run.state != "done":
         return asking
+    gap = _gap(item, view)
+    if gap is not None or item.id in view.gaps:
+        return gap
     if run.plan_id is None:
         return _covered(item, view, run.id) or failure(item, run_id=run.id, why="the author run ended without a plan")
     deliver = WorkSpec(

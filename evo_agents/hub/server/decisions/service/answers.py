@@ -325,7 +325,9 @@ async def _hold(
     return Answered(await decision_view(conn, decision_id), run_id, run_id)
 
 
-async def _hub_does(conn: AsyncConnection, user: Principal, decision_id: int, category: str, option: str) -> None:
+async def _hub_does(
+    conn: AsyncConnection, user: Principal, decision_id: int, category: str, option: str, text: str | None = None
+) -> None:
     """Do what the answer of a decision of the hub's own chose; a gate of autonomy reads the answer at its next pass."""
     if category == runs.AUTONOMY_DECISION_CATEGORY:
         return
@@ -334,7 +336,7 @@ async def _hub_does(conn: AsyncConnection, user: Principal, decision_id: int, ca
             answer_loop,
         )  # it hands out runs through the routes that import this
 
-        await answer_loop(conn, user, decision_id, option)
+        await answer_loop(conn, user, decision_id, option, text)
         return
     from evo_agents.hub.server.releases.service.answer import (
         answer_stop,  # it queues runs through the routes that import this
@@ -361,7 +363,7 @@ async def _answer_hub(
         options = await repository.options_of(conn, decision_id)
         keys = ", ".join(option["key"] for option in options)
         raise Unprocessable(f"decision {decision_id} of the hub takes one of its options: {keys}")
-    await _hub_does(conn, user, decision_id, category, chosen["key"])
+    await _hub_does(conn, user, decision_id, category, chosen["key"], body.text)
     await repository.answered(conn, decision_id, option=body.option, words=body.text, by=user.user_id, via=via)
     await repository.read_notification(conn, decision_id, user.user_id)
     await decision_settled(conn)

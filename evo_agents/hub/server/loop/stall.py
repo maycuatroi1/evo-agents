@@ -36,6 +36,7 @@ from sqlalchemy.sql import literal
 
 from evo_agents.hub import loop_jobs
 from evo_agents.hub.runs import core as runs
+from evo_agents.hub.server.loop import acceptance_gate
 from evo_agents.hub.server.loop.model import (
     ASKED,
     CANCELLED,
@@ -238,12 +239,16 @@ async def handle(conn: AsyncConnection, project_id: int, view: View) -> Counter:
             report["triaged"] += 1
         elif ask and await _ask(conn, project_id, project, item, view):
             report["asked"] += 1
+    report["asked"] += await acceptance_gate.ask(conn, project_id, view)
     return report
 
 
-async def answer_loop(conn: AsyncConnection, user, decision_id: int, option: str) -> None:
+async def answer_loop(conn: AsyncConnection, user, decision_id: int, option: str, text: str | None = None) -> None:
     """Do what the answer ``option`` of decision ``decision_id`` of category loop chose, for the work item that asked
-    it while it still waits for it; a work item that moved on since takes nothing."""
+    it while it still waits for it; a work item that moved on since takes nothing. A build that waits on the
+    criteria its plan leaves out takes the answer with the words ``text`` (``acceptance_gate.answer``)."""
+    if await acceptance_gate.answer(conn, user, decision_id, option, text):
+        return
     i = tables.loop_items
     query = select(i.c.id, i.c.project_id).where(
         i.c.detail["decision"]["id"].astext == str(decision_id),

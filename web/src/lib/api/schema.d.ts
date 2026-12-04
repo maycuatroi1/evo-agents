@@ -30710,7 +30710,7 @@ export interface components {
              * Reason
              * @description why it stands where it does; done has none
              */
-            reason: ("breaker" | "concurrency" | "rate" | "worker" | "type_refused" | "stable" | "auto_tasks" | "split" | "merge_queue" | "triage" | "srs_review" | "srs_finding" | "srs_changes" | "author_question" | "run_decision" | "loop_decision" | "merge_blocked" | "merge_manual" | "claim_invalidated" | "claim_retired" | "goal_paused" | "goal_closed" | "loop_off" | "task_closed" | "no_frame_task" | "person" | "dropped" | "manual" | "baseline") | null;
+            reason: ("breaker" | "concurrency" | "rate" | "worker" | "type_refused" | "stable" | "auto_tasks" | "split" | "merge_queue" | "triage" | "srs_review" | "srs_finding" | "srs_changes" | "author_question" | "acceptance_gap" | "run_decision" | "loop_decision" | "merge_blocked" | "merge_manual" | "claim_invalidated" | "claim_retired" | "goal_paused" | "goal_closed" | "loop_off" | "task_closed" | "no_frame_task" | "person" | "dropped" | "manual" | "baseline") | null;
             /**
              * Waiting
              * @description the figures of its reason: the cap and the count for concurrency or rate, the worker and why...
@@ -30827,7 +30827,7 @@ export interface components {
              */
             state: "queued" | "running" | "watching" | "waiting_human" | "done" | "cancelled";
             /** Reason */
-            reason: ("breaker" | "concurrency" | "rate" | "worker" | "type_refused" | "stable" | "auto_tasks" | "split" | "merge_queue" | "triage" | "srs_review" | "srs_finding" | "srs_changes" | "author_question" | "run_decision" | "loop_decision" | "merge_blocked" | "merge_manual" | "claim_invalidated" | "claim_retired" | "goal_paused" | "goal_closed" | "loop_off" | "task_closed" | "no_frame_task" | "person" | "dropped" | "manual" | "baseline") | null;
+            reason: ("breaker" | "concurrency" | "rate" | "worker" | "type_refused" | "stable" | "auto_tasks" | "split" | "merge_queue" | "triage" | "srs_review" | "srs_finding" | "srs_changes" | "author_question" | "acceptance_gap" | "run_decision" | "loop_decision" | "merge_blocked" | "merge_manual" | "claim_invalidated" | "claim_retired" | "goal_paused" | "goal_closed" | "loop_off" | "task_closed" | "no_frame_task" | "person" | "dropped" | "manual" | "baseline") | null;
             /** Run */
             run: number | null;
             /** Figures */
