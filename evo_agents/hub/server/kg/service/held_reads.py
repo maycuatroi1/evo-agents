@@ -1,10 +1,10 @@
 """What every kg_* call of the hub reads from Postgres before it answers, kept in the api process's memory between
 calls (plan kg-hub-serve-latency, criterion a2): the caller's grant on the project, the project's kept builds, the
-reader's audience and the project's tuning. Read anew on each call they took 50 to 100 ms of a
+reader's audience, the project's tuning and the sources of its named graphs. Read anew on each call they took 50 to 100 ms of a
 call that answers in 20 on the hub; a call that finds them all here opens no transaction (``Reads``).
 
 Each value is a copy of what the database holds: a write to one of the tables it is read from (``ACCESS``,
-``kg_graph_rows.GRAPHS``, ``AUDIENCE``, ``TUNING``) drops it once the transaction commits, in this process at the commit and in every other api
+``kg_graph_rows.GRAPHS``, ``AUDIENCE``, ``TUNING``, ``NAMED``) drops it once the transaction commits, in this process at the commit and in every other api
 process through the listener's wake-up (``evo_agents.hub.cache``). While the listener does not listen nothing is kept,
 and a value lives at most ``TTL`` seconds whatever happens, so a write the drops miss (one in raw SQL, or by another
 program) counts within ``TTL`` seconds. A grant taken back, or a member taken out of a chat, thus stops at the next
@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from evo_agents.hub import cache
 from evo_agents.hub.kg.serve.graph import BuiltGraph
+from evo_agents.hub.kg.store import named_graphs as kg_named_graphs
 from evo_agents.hub.kg.store import rows as kg_graph_rows
 from evo_agents.hub.kg.store import settings as kg_settings
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
@@ -31,7 +32,7 @@ from evo_agents.hub.server.security import Principal
 from evo_agents.hub.tables import core as tables
 
 TTL = 10.0  # seconds a value is kept at most: the bound on a write the drops miss
-AREA_ACCESS, AREA_AUDIENCE, AREA_TUNING = "kg_access", "kg_audience", "kg_tuning"
+AREA_ACCESS, AREA_AUDIENCE, AREA_TUNING, AREA_NAMED = "kg_access", "kg_audience", "kg_tuning", "kg_named"
 AREA_GRAPHS = kg_graph_rows.AREA_GRAPHS  # watched where the worker writing a build imports it
 
 # the tables each read selects from (tests.hub.test_kg_audience checks the audience's, with the columns it reads of
@@ -78,11 +79,13 @@ AUDIENCE_KEYED = (
     tables.chat_messages.c.run_id,
 )
 TUNING = (tables.kg_settings, tables.kg_semantic)
+NAMED = (tables.kg_named_graphs,)
 
 cache.watch(AREA_ACCESS, *ACCESS)
 cache.watch(AREA_AUDIENCE, *AUDIENCE, *AUDIENCE_COLUMNS)
 cache.watch(AREA_AUDIENCE, *AUDIENCE_KEYED, inserts=False)
 cache.watch(AREA_TUNING, *TUNING)
+cache.watch(AREA_NAMED, *NAMED)
 
 
 def held(listener) -> cache.Cache:
@@ -169,6 +172,16 @@ async def tuning(state: Any, reads: Reads, project_id: int) -> kg_settings.Tunin
         return await kg_settings.read(await reads.conn(), project_id)
 
     return await _fetch(state, f"{AREA_TUNING}:{project_id}", load)
+
+
+async def named_sources(state: Any, reads: Reads, project_id: int, name: str) -> frozenset[str] | None:
+    """``kg_named_graphs.sources_of(conn, project_id, name)``, kept per project and name, None (no such graph)
+    included."""
+
+    async def load():
+        return await kg_named_graphs.sources_of(await reads.conn(), project_id, name)
+
+    return await _fetch(state, f"{AREA_NAMED}:{project_id}:{name}", load)
 
 
 async def _fetch(state: Any, key: str, load):

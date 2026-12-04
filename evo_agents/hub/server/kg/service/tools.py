@@ -17,7 +17,6 @@ from evo_agents.hub.kg.serve.graph import BuiltGraph, GraphUnavailable, ReadScop
 from evo_agents.hub.kg.serve.snapshots import Held, requests_waiting
 from evo_agents.hub.kg.serve.wire import Call
 from evo_agents.hub.kg.store import branches as kg_branches
-from evo_agents.hub.kg.store import named_graphs as kg_named_graphs
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.kg.models.graph import CLI_SINK, GRAPHS_TRIED
 from evo_agents.hub.server.kg.repository.graph import built_graphs
@@ -56,13 +55,13 @@ async def readable_graphs(engine: AsyncEngine, user: Principal, project: str):
     return access, graphs, audience
 
 
-async def named_graph(reads: held_reads.Reads, project_id: int, arguments) -> dict[str, frozenset[str]] | None:
+async def named_graph(state, reads: held_reads.Reads, project_id: int, arguments) -> dict[str, frozenset[str]] | None:
     """The named graph a kg tool call's ``graph`` names, to its sources: ``{}`` for none or ``default``, None for a
     name the project has no graph of (``evo_agents.hub.kg.store.named_graphs``). The session checks the argument's type."""
     graph = arguments.get("graph") if isinstance(arguments, dict) else None
     if not isinstance(graph, str) or graph.strip() in ("", DEFAULT_GRAPH):
         return {}
-    sources = await kg_named_graphs.sources_of(await reads.conn(), project_id, graph.strip())
+    sources = await held_reads.named_sources(state, reads, project_id, graph.strip())
     return None if sources is None else {graph.strip(): sources}
 
 
@@ -141,7 +140,7 @@ async def tool_result(
                     audience = await held_reads.audience(state, reads, user)
             with phase("db_settings"):
                 tuning = await held_reads.tuning(state, reads, access.project_id) if graphs else None
-                named = await named_graph(reads, access.project_id, arguments) if graphs else {}
+                named = await named_graph(state, reads, access.project_id, arguments) if graphs else {}
                 run_id = user.acts_for_run
                 if (
                     graphs
