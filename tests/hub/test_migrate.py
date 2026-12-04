@@ -7396,14 +7396,19 @@ def _kwarg(node: ast.Call, name: str):
     return next((k.value for k in node.keywords if k.arg == name), None)
 
 
+def _marked(source: str) -> bool:
+    """Whether the revision sets EXPAND_ONLY_MARK at module level."""
+    return any(
+        isinstance(s, ast.Assign) and any(isinstance(t, ast.Name) and t.id == EXPAND_ONLY_MARK for t in s.targets)
+        for s in ast.parse(source).body
+    )
+
+
 def _expand_only_breaks(source: str) -> list[str]:
     """What upgrade() of one revision does that the old api cannot live with."""
-    tree = ast.parse(source)
-    if any(
-        isinstance(s, ast.Assign) and any(isinstance(t, ast.Name) and t.id == EXPAND_ONLY_MARK for t in s.targets)
-        for s in tree.body
-    ):
+    if _marked(source):
         return []
+    tree = ast.parse(source)
     upgrade = next((s for s in tree.body if isinstance(s, ast.FunctionDef) and s.name == "upgrade"), None)
     if upgrade is None:
         return []
@@ -7451,6 +7456,15 @@ def test_expand_only_refuses_what_the_old_api_cannot_live_with(body):
     assert _expand_only_breaks(f"def upgrade():\n    {body}\n")
     assert _expand_only_breaks(f'{EXPAND_ONLY_MARK} = "why"\ndef upgrade():\n    {body}\n') == []
     assert _expand_only_breaks(f"def downgrade():\n    {body}\n") == []
+
+
+def test_expand_only_marks_a_revision_that_runs_a_post_migration_of_procrastinate():
+    """procrastinate's post migrations drop what its previous release calls, and the check reads no SQL file a revision
+    loads: a revision naming one carries EXPAND_ONLY_MARK, so the deploy takes the recreate path."""
+    running_post = [p for p in sorted(VERSIONS.glob("[0-9]*.py")) if re.search(r"_\d\d_post_\w+\.sql", p.read_text())]
+    assert any(p.name.startswith("0298") for p in running_post)
+    unmarked = [p.name for p in running_post if not _marked(p.read_text())]
+    assert not unmarked, f"run a post migration of procrastinate without {EXPAND_ONLY_MARK}: {unmarked}"
 
 
 def test_expand_only_allows_additions():

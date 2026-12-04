@@ -12,7 +12,10 @@ raising, and the lock check reads a new index on lock in place of the (id, lock)
 
 This revision runs the six files of procrastinate/sql/migrations between the two releases, vendored next to 0004's
 schema in ../sql/ (``procrastinate-migration-<file>``), in procrastinate's order, the pre ones and the post ones
-together: the api and the worker migrate before they start, so no 3.10.0 code runs against the schema after it. Two
+together. The post ones drop procrastinate_defer_jobs_v1 and procrastinate_defer_periodic_job_v2, which 3.10.0 calls
+to defer a job, so the revision is not expand only (AGENTS.md, section Migrations): it carries EXPAND_ONLY_EXCEPTION,
+and the deploy that brings it stops the old api before the new one migrates (deploy/hub/rollout.sh, the recreate
+path) instead of running the two side by side. Two
 of them are a single CREATE INDEX or DROP INDEX CONCURRENTLY, which Postgres refuses inside a transaction: they run in
 Alembic's autocommit block, which first commits what the migration did so far (the revisions before this one too,
 since ``evo_agents.hub.migrate`` runs the chain in one transaction) and begins a new transaction after. A build of the
@@ -39,6 +42,10 @@ revision = "0298"
 down_revision = "0297"
 branch_labels = None
 depends_on = None
+EXPAND_ONLY_EXCEPTION = (
+    "drops procrastinate_defer_jobs_v1 and procrastinate_defer_periodic_job_v2, which procrastinate 3.10.0 in the old"
+    " api calls to defer a job"
+)
 
 PROCRASTINATE_VERSION = "3.12.0"
 SQL = Path(__file__).parents[1] / "sql"
