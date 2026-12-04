@@ -29,6 +29,9 @@ one multipart upload can carry.
 EVO_HUB_KG_SNAPSHOT_DIR is a directory where the process serving the knowledge graph keeps each project's graph it holds
 in memory as a file (``evo_agents.hub.kg.serve.cache``), read back at its next start instead of every row; unset, none
 is kept. A cache: deleting it is safe, the next start reads the tables.
+EVO_HUB_KG_WARM_BYTES is the resident memory in bytes past which the warm after a start loads no more graphs
+(``evo_agents.hub.kg.serve.snapshots``); unset, only the share of the memory limit counts. deploy/hub/rollout.sh sets it
+on a new api that starts beside the old one on a host short of the memory of two.
 EVO_HUB_KG_SERVE_URL is where the api forwards the kg_* calls (``hub kg-serve``,
 ``evo_agents.hub.server.kg.routes.serving``), with EVO_HUB_KG_SERVE_SECRET (MIN_KG_SERVE_SECRET characters at least),
 which both processes share; the URL without the secret is a ConfigError. Unset, the api answers them itself.
@@ -324,6 +327,7 @@ class HubConfig:
     kg_keep_artifacts: int = DEFAULT_KG_KEEP_ARTIFACTS  # newest graphs per project whose artifact the retention keeps
     kg_upload_max_bytes: int = DEFAULT_KG_UPLOAD_MAX_BYTES  # the largest archive `hub kg upload` takes
     kg_snapshot_dir: Path | None = None  # where each graph held in memory is kept as a file too; None: nowhere
+    kg_warm_bytes: int | None = None  # resident bytes past which the warm after a start loads nothing more
     kg_serve_url: str | None = (
         None  # where the api forwards kg_* calls (``hub kg-serve``); None: it answers them itself
     )
@@ -996,6 +1000,7 @@ def load_config(
         kg_keep_artifacts=_kg_keep_artifacts(env),
         kg_upload_max_bytes=_kg_upload_max_bytes(env),
         kg_snapshot_dir=_path(env, "EVO_HUB_KG_SNAPSHOT_DIR"),
+        kg_warm_bytes=_number(env, "EVO_HUB_KG_WARM_BYTES", None, minimum=1),
         **_kg_serve(env),
         run_log_days=_run_log_days(env),
         audit_days=_audit_days(env),

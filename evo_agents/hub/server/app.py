@@ -346,7 +346,7 @@ def _run_state(app: FastAPI, config: HubConfig) -> None:
     app.state.trace_streams = system_trace_views.TraceStreams(app.state.listener)  # the live traces of systems
     # the in-RAM graphs of the projects, swapped on each build's notice on kg_graph
     app.state.kg_snapshots = kg_snapshots.SnapshotCoordinator(
-        listener=app.state.listener, cache_dir=config.kg_snapshot_dir
+        listener=app.state.listener, cache_dir=config.kg_snapshot_dir, warm_bytes=config.kg_warm_bytes
     )
     app.state.readiness = readiness.Readiness()  # what /v1/health/ready answers: starting, ready, draining
     # the KG serving process the kg_* calls are forwarded to, with EVO_HUB_KG_SERVE_URL; None: answered here

@@ -23,7 +23,7 @@ if not pg.DSN:
     pytest.skip(pg.SKIP_REASON, allow_module_level=True)
 
 from fastapi.testclient import TestClient
-from sqlalchemy import update
+from sqlalchemy import func, select, update
 
 from evo_agents.hub.config.core import load_config
 from evo_agents.hub.model import catalog as model_catalog
@@ -36,6 +36,8 @@ from evo_agents.hub.server.gateway.client.omniroute import (
     GatewayOff,
     derive,
 )
+from evo_agents.hub.server.gateway.models.sync import ROUND_LOCK
+from evo_agents.hub.server.gateway.repository import sync as gateway_repo
 from evo_agents.hub.server.gateway.service import sync as gateway_sync
 from evo_agents.hub.tables import core as tables
 from tests.hub.live import sql
@@ -337,6 +339,23 @@ def test_gateway_reconcile_runs_at_start_and_on_its_timer(hub_db, tmp_path, gith
 
 async def _pause() -> None:
     await asyncio.sleep(0.05)
+
+
+def test_gateway_reconcile_runs_no_round_while_another_api_holds_the_lock(client, hub, gateway, hub_db, monkeypatch):
+    """A deploy runs the old api and the new one side by side, both with the sync: a round runs only under its
+    advisory lock, so two never reconcile at once and make an account's connection twice."""
+    monkeypatch.setattr(gateway_repo, "ROUND_LOCK_WAIT", 0.2)
+    key, lock = sample(), func.hashtextextended(ROUND_LOCK, 0)
+    with live.engine(hub_db).connect() as other:
+        assert other.scalar(select(func.pg_try_advisory_lock(lock)))
+        other.commit()
+        written(client, hub["owner"], "or", account(key))
+        settled(client)
+        assert gateway.connections == {}, "the api that holds the lock reconciles, not this one"
+        other.scalar(select(func.pg_advisory_unlock(lock)))
+        other.commit()
+    poked(client)
+    assert gateway.sent_keys() == [key]
 
 
 def test_gateway_reconcile_survives_a_gateway_that_fails_and_tries_again(client, hub, gateway, caplog):

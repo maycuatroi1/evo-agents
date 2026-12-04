@@ -114,6 +114,36 @@ def test_the_api_warms_one_project_and_none_once_its_memory_is_past_warm_memory(
     assert asyncio.run(run()) == {}
 
 
+@needs_pg
+def test_the_api_warms_no_project_once_its_memory_is_past_warm_bytes(hub, tmp_path, caplog, monkeypatch):
+    """A rollout starts the new api beside the old one with EVO_HUB_KG_WARM_BYTES when the host lacks the memory of
+    two (deploy/hub/rollout.sh): past those bytes it warms nothing, with no memory limit of its own; under them it
+    warms as before."""
+    laptop = Machine(tmp_path, "laptop")
+    laptop.sync("docs", doc("guide", "How the kiwi app works."))
+    assert push(hub, laptop).ok
+    build(hub, caplog)
+    pid = project_id(hub)
+    row = {"project_id": pid, "kind": "session", "session_id": "s-1", "seq": 0, "query": "kiwi"}
+    row |= {"results": [], "clicks": [], "grep_after": False, "after_grep": [], "label": {"level": "internal"}}
+    sql(hub.db, insert(tables.kg_query_labels).values(row))
+    monkeypatch.setattr(kg_snapshots, "memory_limit", lambda: None)
+    monkeypatch.setattr(kg_snapshots, "resident", lambda: 31)
+
+    async def run(warm_bytes):
+        engine = make_engine(hub.db)
+        coordinator = kg_snapshots.SnapshotCoordinator(engine, warm_bytes=warm_bytes)
+        try:
+            await coordinator.warm(delay=0)
+            return list(coordinator._held)
+        finally:
+            await coordinator.close()
+            await engine.dispose()
+
+    assert asyncio.run(run(30)) == []
+    assert asyncio.run(run(32)) == [pid]
+
+
 def _claim(monkeypatch, *, held=(), over=False, resident=0, limit=None):
     """A coordinator whose load is a gate; returns it, the loads started and what its claim hook answered."""
     started, gate = [], asyncio.Event()
