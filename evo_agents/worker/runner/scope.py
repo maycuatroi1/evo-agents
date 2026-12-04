@@ -41,7 +41,8 @@ PROC = Path("/proc")
 USER_MANAGER = re.compile(r"/user@\d+\.service/")
 WORKER_SERVICE = re.compile(r"evo-agents-worker(?:-[^/]+)?\.service")  # service.unit_name's
 DEFAULT_SLICE = "app.slice"  # of the user's manager, for a daemon in none of its slices
-RUN_MEMORY_MIN_MB = 1024  # never less, whatever the share
+RUN_MEMORY_MIN_MB = 4096  # never less, whatever the share, unless the ceiling is: the agent's CLI beside one typecheck
+# or test run (runs 4225, 4312, 4319 and 4320 of m1-msp, 2026-12-03 and 04, were killed at 1024 to 1638 MB)
 MB = 1024 * 1024
 CALL_TIMEOUT = 15.0  # seconds of a systemctl call
 PID = "{pid}"  # in the call: the launcher's pid, which is the agent's once it execs
@@ -151,14 +152,15 @@ def memory_max_mb(
     found: Place, env: Mapping[str, str], *, cgroups: Path = CGROUP_ROOT, proc: Path = PROC
 ) -> int | None:
     """The MemoryMax of a run's scope, in MB: ``$EVO_WORKER_RUN_MEMORY_MB`` when set (0: none), else the worker's
-    share of the slice's ceiling, ``max(RUN_MEMORY_MIN_MB, ceiling_mb / workers_in)``; None for no limit."""
+    share of the slice's ceiling, ``max(RUN_MEMORY_MIN_MB, ceiling_mb / workers_in)`` and never over the ceiling;
+    None for no limit. The workers of a slice are mostly idle, so the floor matters more than the share."""
     told = (env.get(MEMORY_VARIABLE) or "").strip()
     if told.isdigit():
         return int(told) or None
     ceiling = ceiling_mb(found.slice_dir, cgroups=cgroups, proc=proc)
     if ceiling is None:
         return None
-    return int(max(RUN_MEMORY_MIN_MB, ceiling / workers_in(found.slice_dir)))
+    return int(min(ceiling, max(RUN_MEMORY_MIN_MB, ceiling / workers_in(found.slice_dir))))
 
 
 def call(found: Place, run_id: int, limit_mb: int | None) -> list[str]:
