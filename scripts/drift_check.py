@@ -9,11 +9,17 @@ resolves, in the package and in the tests.
 
 - ``--base`` is the commit the change started from: ``origin/main`` by default, a tag when a release is checked. The
   files that differ from the merge base with it (committed, staged, unstaged and untracked) select the test modules
-  that import a changed module of evo_agents, and the changed test files themselves.
+  that import a changed module of evo_agents, and the changed test files themselves. A changed module that more than
+  WIDE_IMPORTERS test files import (the app factory, the config, security) is wide: its importers are the whole hub
+  suite, which is the release tag's job, so they are left out and named; the global tests and the change's own tests
+  still run.
 - ``--fix`` writes the golden CLI contract again (the REGENERATE command of tests/hub/test_contract.py) before the
   tests run, so a command you added or changed does not fail the contract on purpose.
 - It needs no network to the hub. The hub tests among those it selects need Postgres through ``EVO_HUB_TEST_DSN``, like
   every hub test, and skip without it.
+
+pytest runs ``-n auto``, but under a memory limit (a worker's run scope, a cgroup) it takes no more workers than fit
+in it at WORKER_MB each, so a run of 4 GB is not killed by the kernel half way.
 
 It prints the time it ran and warns above BUDGET_SECONDS: cut what it selects before the global tests, because the
 global tests are the reason for it.
@@ -35,6 +41,11 @@ ROOT = Path(__file__).resolve().parents[1]
 TESTS = ROOT / "tests"
 PACKAGE = "evo_agents"
 BUDGET_SECONDS = 180
+# A changed module imported by more test files than this selects the whole suite; its importers are left to the tag.
+WIDE_IMPORTERS = 30
+# Memory one pytest worker of the hub tests takes, and what the agent and the parent keep, under a cgroup limit.
+WORKER_MB = 700
+RESERVED_MB = 1500
 GOLDEN = "tests/hub/golden/cli-contract.json"
 # The tests that read the whole tree or the whole CLI, so any change can turn one red.
 GLOBAL_TESTS = (
@@ -85,15 +96,18 @@ def test_files() -> list[Path]:
     return sorted(p for p in TESTS.rglob("test_*.py") if "fixtures" not in p.relative_to(TESTS).parts)
 
 
-def tests_importing(changed: set[str]) -> list[str]:
-    """The test modules that import a changed module of the package, by the module or by a name taken from its package."""
-    selected = []
+def importers(changed: set[str]) -> dict[str, list[str]]:
+    """The test modules that import each changed module of the package, by the module or by a name taken from it."""
+    found: dict[str, list[str]] = {m: [] for m in changed}
     for path in test_files():
-        for module, name, _ in imports_of(path):
-            if module in changed or (name and f"{module}.{name}" in changed):
-                selected.append(path.relative_to(ROOT).as_posix())
-                break
-    return selected
+        for hit in {
+            m
+            for module, name, _ in imports_of(path)
+            for m in (module, f"{module}.{name}" if name else "")
+            if m in changed
+        }:
+            found[hit].append(path.relative_to(ROOT).as_posix())
+    return found
 
 
 def selection(base: str) -> tuple[list[str], list[str]]:
@@ -101,8 +115,33 @@ def selection(base: str) -> tuple[list[str], list[str]]:
     files = changed_files(base)
     modules = {m for f in files if (m := module_of(f))}
     own = [f for f in files if f.startswith("tests/") and Path(f).name.startswith("test_") and (ROOT / f).exists()]
-    chosen = [*GLOBAL_TESTS, *own, *tests_importing(modules)]
+    chosen = [*GLOBAL_TESTS, *own]
+    for module, tests in sorted(importers(modules).items()):
+        if len(tests) > WIDE_IMPORTERS:
+            print(f"drift_check: {module} is wide ({len(tests)} test files import it); the release tag runs them")
+        else:
+            chosen += tests
     return list(dict.fromkeys(chosen)), files
+
+
+def workers() -> str:
+    """``auto``, or fewer workers when a cgroup memory limit would not hold one per CPU."""
+    try:
+        own = Path("/sys/fs/cgroup" + Path("/proc/self/cgroup").read_text().strip().split(":", 2)[2])
+    except (OSError, IndexError):
+        return "auto"
+    limits = []
+    for group in (own, *own.parents):  # the run's scope, or a slice above it, may carry the limit
+        try:
+            limit = (group / "memory.max").read_text().strip()
+        except OSError:
+            continue
+        if limit.isdigit():
+            limits.append(int(limit))
+    if not limits:
+        return "auto"
+    fit = max(1, (min(limits) // 2**20 - RESERVED_MB) // WORKER_MB)
+    return str(fit) if fit < (os.cpu_count() or 1) else "auto"
 
 
 def regenerate() -> None:
@@ -149,7 +188,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"drift_check: {error}; running the global tests only", file=sys.stderr)
         tests, files = list(GLOBAL_TESTS), []
     print(f"drift_check: {len(files)} changed files, {len(tests)} test files against {args.base}")
-    command = [sys.executable, "-m", "pytest", "-q", "-n", "auto", *tests]
+    command = [sys.executable, "-m", "pytest", "-q", "-n", workers(), *tests]
     # The tests of the hub read the DSN themselves; no hub network is needed.
     pytest = subprocess.Popen(command, cwd=ROOT, env=os.environ.copy())
     problems = import_problems()
