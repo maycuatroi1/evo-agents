@@ -8,6 +8,7 @@ uses an exchange and queues of its own, so tests running at once on one broker n
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import os
 import secrets
 import time
@@ -238,6 +239,43 @@ def test_a_relay_cancelled_mid_transaction_stops_even_when_the_rollback_fails():
         done, _ = await asyncio.wait({task}, timeout=STOP_WITHIN)
         assert done == {task}, "the relay went on after its cancel"
         assert isinstance(task.exception(), RuntimeError)
+
+    asyncio.run(scenario())
+
+
+def test_a_relay_whose_cancel_a_library_swallowed_still_stops(monkeypatch):
+    """A stop whose CancelledError the driver swallows inside ``relay_once``, which then returns as if nothing
+    happened, still ends the relay instead of leaving it to wait for the next wake."""
+
+    class Engine:
+        @contextlib.asynccontextmanager
+        async def begin(self):
+            yield None
+
+    async def soonest(conn):
+        return None
+
+    monkeypatch.setattr(plugin_events, "soonest", soonest)
+    relay = deliverer.Deliverer(Engine(), FakeBroker(), dsn="")
+    entered = asyncio.Event()
+
+    async def relay_once():
+        entered.set()
+        try:
+            await asyncio.sleep(60)
+        except asyncio.CancelledError:
+            pass
+        return {"published": 0, "fallback": 0}
+
+    relay.relay_once = relay_once
+
+    async def scenario():
+        task = asyncio.create_task(relay.relay())
+        await entered.wait()
+        task.cancel()
+        done, _ = await asyncio.wait({task}, timeout=STOP_WITHIN)
+        assert done == {task}, "the relay went on after its cancel"
+        assert task.cancelled()
 
     asyncio.run(scenario())
 

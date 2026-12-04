@@ -16,6 +16,8 @@ from types import SimpleNamespace
 
 import pytest
 
+pytest.importorskip("aiohttp", reason="the runner needs the worker extra, evo-ak[worker]")
+
 from evo_agents.worker.adapter import Outcome
 from evo_agents.worker.home import WorkerHome
 from evo_agents.worker.runner.conversation import read_asked

@@ -49,7 +49,7 @@ from collections import Counter
 from pathlib import PurePosixPath
 
 from evo_agents.kg.connectors._files import CONFIG_NAMES, KIND_BY_SUFFIX
-from evo_agents.secret_patterns import PROVIDER_KEYS, SENTENCE_PASSWORD, URI_PASSWORD, sentence_password
+from evo_agents.secret_patterns import PROVIDER_KEYS, SENTENCE_PASSWORD, TRAILING, URI_PASSWORD, sentence_password
 
 MARKER = "[redacted:{}]"
 MARKER_PREFIX = "[redacted:"
@@ -203,7 +203,7 @@ def _named(match: re.Match, style: str, found: Counter) -> str:
     quoted = match["quote"] is not None
     if not quoted and style == "code":
         return match[0]
-    value = match["quoted"] if quoted else match["bare"]
+    value = match["quoted"] if quoted else match["bare"].rstrip(TRAILING)  # a period ends the sentence, not the value
     if quoted and _CONCATENATED.match(match.string, match.end()):
         return match[0]
     name = match["name"].rsplit(".", 1)[-1]

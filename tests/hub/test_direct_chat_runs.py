@@ -74,7 +74,8 @@ def turn(client, hub, worker: dict, chat: dict, ask: str, answer: str) -> tuple[
     message = sent(client, hub["owner"], chat["id"], ask)
     spec = claimed(client, hub, worker, message)
     moved(client, worker, spec["id"], "running", session_id=f"sess-{spec['id']}")
-    reply(client, worker, spec["id"], answer)
+    if reply(client, worker, spec["id"], answer)["sent_back"]:  # a long answer goes back once (chats.service.length)
+        reply(client, worker, spec["id"], answer)
     ended(client, worker, spec["id"])
     return message, spec
 
