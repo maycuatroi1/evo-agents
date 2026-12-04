@@ -1,9 +1,10 @@
-"""``evo-agents hub project register|list|archive|unarchive``: the projects on the hub, registered from their harness.
+"""``evo-agents hub project register|list|archive|unarchive|copy``: the projects on the hub, registered from their harness.
 
 ``register`` reads the harness (its knowledge.yaml) through ``registration`` and registers its project, or brings the
 hub up to date with it; the first registration needs a hub admin. ``list`` prints the projects the login sees with its
 role and the hub sink of each (``--archived`` adds the archived ones, with when). ``archive`` stops a project taking new
-runs, kg pushes and builds, and ``unarchive`` makes it live again; :func:`archive_lines` says which it is.
+runs, kg pushes and builds, and ``unarchive`` makes it live again; :func:`archive_lines` says which it is. ``copy``
+copies a project onto another hub (``evo_agents.hub.cli.project_copy``).
 
 The commands are classes of ``evo_agents.clikit`` (docs/structure.md, section Command classes): :class:`Projects` is
 the gateway to ``/v1/projects``. Standard library only, like the rest of the client; ``register`` reads the harness
@@ -16,6 +17,7 @@ from urllib.parse import quote
 
 from evo_agents.clikit import Arg, Group, Result, Table, Text, returns_array, returns_object
 from evo_agents.hub.cli.base import HubCommand, HubContext, HubRoutes, when
+from evo_agents.hub.cli.project_copy import ProjectCopy
 
 PROJECT_KEYS = (
     "name",
@@ -168,5 +170,5 @@ PROJECT_LIST = ProjectList()
 PROJECT = Group(
     "project",
     "projects on the hub, registered from their harness",
-    [ProjectRegister(), PROJECT_LIST, ProjectArchive(), ProjectUnarchive()],
+    [ProjectRegister(), PROJECT_LIST, ProjectArchive(), ProjectUnarchive(), ProjectCopy()],
 )

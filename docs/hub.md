@@ -548,6 +548,37 @@ holds, and members read it as before, but the hub starts nothing for it:
 `hub project unarchive demo` makes it live again, and its night shift, Loop and plugins' jobs go on as they are set.
 Each change is audited as `project.archive` or `project.unarchive`; archiving an archived project changes nothing.
 
+### Copying a project to another hub
+
+`evo-agents hub project copy` copies a project from the hub you are signed in to onto another hub, with the login
+saved for that hub (Signing in: one login directory per hub). The token of one hub never goes to the other: `--to`
+must be a URL you have signed in to with `hub login --url`, and the command stops with that hint when it is not.
+
+```bash
+evo-agents hub login --url https://agents.northwind.example
+evo-agents hub project copy --project demo --to https://agents.northwind.example --dry-run
+evo-agents hub project copy --project demo --to https://agents.northwind.example
+```
+
+It reads with your grant on the source (reader at least) and writes with your grant on the target (writer at least).
+A project the target lacks is registered there under the same name, which takes a hub admin of the target, and your
+source role is granted to you on it. Then it copies, in this order:
+
+- the agent profiles, but not the project's default one, and the agent systems, without the version pins of their
+  agent nodes (a version is a row of the source hub); a system takes the admin role on the target;
+- the plans, with the same content and so the same digest, and the problems, owned by you on the target;
+- the project's memories, shared ones and each agent's, read through the project's sink of kind `hub`;
+- the project's skills, the latest bundle of each, checked against its sha256 and published again;
+- the cron jobs, paused on the target so that a job does not fire on both hubs: resume it on the hub where the
+  project runs (`hub cron resume`);
+- the names of your secrets bound to the project, with their kind and no value. No route creates a secret without a
+  value, so each is listed as `value to set` with the `hub secret set` command that sets it on the target.
+
+Each item is printed with what happened to it: `copied` (`to copy` with `--dry-run`, which writes nothing),
+`skipped` when the target holds the same, `different` when the target holds another one under the same name, and
+`refused` with the hub's reason. A copy never overwrites nor deletes anything on the target, so a second run copies
+nothing, and an item listed as `different` is for you to settle. It exits 1 when an item was refused.
+
 ## The org chart
 
 The hub keeps an org chart of its people and agent profiles (`docs/org-chart.md`): a tree of units (the root, teams
