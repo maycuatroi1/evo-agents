@@ -220,6 +220,18 @@ WAIT_RULE = (
 )
 
 
+# How the agent of a plan or chat run waits for a network of the project its worker does not reach (a wait of kind
+# ``core.NETWORK_WAIT``), never changing the worker's networks (``evo_agents.worker.guards.networks``). ``{step}`` is
+# the run's ``--step`` option with a space before it, empty in a chat run.
+NETWORK_RULE = (
+    "- When a host of a network of the project (`evo-agents hub project network list --project P` names them and "
+    "their hosts) is unreachable from this worker, do not bring a VPN, an interface or a route up or down (openvpn, "
+    "wg-quick, nmcli connection, ip link or ip route, systemctl of a VPN unit, warp-cli, networksetup, scutil --nc): "
+    "the worker is shared, and the hook refuses them. Run `evo-agents worker wait --reason TEXT --network "
+    "NAME{step}` and end your turn. The run parks and holds no worker; it goes on on this worker once its probe of "
+    "NAME is green again, or, after an hour, another node that reaches NAME takes the rest of the work over."
+)
+
 # How the agent of a plan run asks for a credential it lacks (``credential_requests``), rather than asking the owner to
 # sign in on the worker's machine or to run `evo cred` there (plan owner-run-access).
 CREDENTIAL_RULE = (
@@ -255,6 +267,7 @@ def _plan_rules(autonomy) -> list[str]:
         "and the time you wait does not count toward the run's timeout.",
         ASK_RULE,
         WAIT_RULE.format(step="KEY"),
+        NETWORK_RULE.format(step=" --step KEY"),
         CREDENTIAL_RULE.format(step="KEY"),
         RELAY_RULE,
         ATTACH_RULE,
@@ -431,6 +444,7 @@ def _step_session_rules(key: str, autonomy) -> list[str]:
         "decision's id, and the time you wait does not count toward the run's timeout.",
         ASK_RULE,
         WAIT_RULE.format(step=key),
+        NETWORK_RULE.format(step=f" --step {key}"),
         CREDENTIAL_RULE.format(step=key),
         RELAY_RULE,
         ATTACH_RULE,

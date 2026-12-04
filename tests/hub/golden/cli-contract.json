@@ -30996,6 +30996,14 @@
         },
         {
           "flags": [
+            "--network"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
             "--step"
           ],
           "value": "string",
@@ -203854,6 +203862,19 @@
               "type": "object",
               "title": "Contains",
               "description": "what the event's payload contains, as JSONB containment reads it"
+            },
+            "network": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[a-z0-9][a-z0-9._-]{0,39}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Network",
+              "description": "a network of the project the run's worker does not reach: the run wakes once the worker reaches it again, or another ready node that reaches it takes the work over after an hour"
             },
             "step_key": {
               "anyOf": [

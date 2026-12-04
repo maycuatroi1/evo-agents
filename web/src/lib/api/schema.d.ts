@@ -52730,6 +52730,11 @@ export interface components {
                 [key: string]: unknown;
             };
             /**
+             * Network
+             * @description a network of the project the run's worker does not reach: the run wakes once the worker reaches it again, or another ready node that reaches it takes the work over after an hour
+             */
+            network?: string | null;
+            /**
              * Step Key
              * @description the step of the plan it is about, in a plan run
              */
