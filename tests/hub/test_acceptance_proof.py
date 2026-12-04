@@ -235,3 +235,67 @@ def test_acceptance_proof_the_curator_judge_reads_the_criterion_and_the_locator_
     )
     assert f"- a4: {A4}" in prompt and "Proof: command `pytest -q -k acceptance_proof`" in prompt
     assert SECRET_REASON not in prompt
+
+
+# A criterion that names a use case's (plan delivered-means-verified, criterion a4)
+
+UC = "UC ORD-1 ac2 holds: the order shows in My orders."
+
+
+@pytest.mark.parametrize(
+    ("given", "expected"),
+    [
+        (
+            "a4=output:shots/orders.png env: staging",
+            {"id": "a4", "kind": "output", "locator": "shots/orders.png", "environment": "staging"},
+        ),
+        (
+            "a4=https://staging.lumenops.example/orders env: staging",
+            {"id": "a4", "kind": "url", "locator": "https://staging.lumenops.example/orders", "environment": "staging"},
+        ),
+    ],
+)
+def test_acceptance_proof_parses_an_output_and_a_url(given, expected):
+    assert proofs.parse(given) == expected
+    assert "output" in proofs.KINDS and "url" in proofs.KINDS
+
+
+@pytest.mark.parametrize(
+    "given",
+    ["a4=output:orders.png", "a4=output:../secrets env: x", "a4=https://x.example/a", "a4=https://x.example/a env:  "],
+)
+def test_acceptance_proof_refuses_an_output_or_url_without_its_environment(given):
+    with pytest.raises(proofs.ProofProblem):
+        proofs.parse(given)
+
+
+def test_use_case_criterion_refuses_na():
+    wanted = [("a4", UC), ("a9", A9)]
+    assert proofs.linked(wanted) == ["a4"]
+    for line in ("a4=n/a: not checked", "a4=pytest -q", "a4=tests/a.py::test_b"):
+        why = proofs.problem(wanted, proofs.parse_all([line, "a9=n/a: untouched"]))
+        assert why and "a4" in why, line
+    assert proofs.problem(wanted, proofs.parse_all(["a4=output:orders.png env: staging", "a9=n/a: x"])) is None
+    plan = {"acceptance": [{"id": "a4", "criterion": UC}, {"id": "a9", "criterion": A9}]}
+    given = proofs.parse_all(["a4=https://staging.lumenops.example/orders env: staging", "a9=n/a: x"])
+    assert [item[:2] for item in proofs.use_case_results(plan, {"acceptance": ["a4", "a9"]}, given)] == [
+        ("UC ORD-1", "ac2")
+    ]
+    report = StepReport(status="done", proofs=[StepProof(**given[0])])
+    assert report.proofs and report.proofs[0].environment == "staging"
+    with pytest.raises(ValueError):
+        StepProof(id="a4", kind="output", locator="orders.png")
+
+
+def test_acceptance_proof_a_use_case_criterion_tells_how_to_prove_it():
+    assert any(proofs.EVIDENCE_HOW == line for line in proofs.prompt_lines([("a4", UC)], "how"))
+    assert proofs.EVIDENCE_HOW not in proofs.prompt_lines([("a4", A4)], "how")
+
+
+def test_acceptance_proof_an_output_must_be_a_file_of_the_runs_outputs(tmp_path):
+    (tmp_path / "orders.png").write_bytes(b"png")
+    held = proofs.parse("a4=output:orders.png env: staging")
+    assert proofs.missing_output(held, tmp_path) is None
+    assert "not a file" in proofs.missing_output(proofs.parse("a4=output:gone.png env: staging"), tmp_path)
+    assert proofs.missing_output(held, None)
+    assert proofs.stored([held | {"output_id": 7}]) == [held | {"output_id": 7}]

@@ -3395,7 +3395,7 @@
         "openMachine": "Open machine",
         "openWorker": "Open worker",
         "revokeTitle": "Revoke the workers of {name}?",
-        "revokeText": "Its {count, plural, one {# worker stops} other {# workers stop}} for good and {count, plural, one {leaves} other {leave}} the list. Type the machine's name to confirm.",
+        "revokeText": "Its {count, plural, one {# worker stops for good and leaves} other {# workers stop for good and leave}} the list. Type the machine's name to confirm.",
         "revokeConfirm": "Revoke",
         "revokePending": "Revoking…",
         "revoked": "{count, plural, one {# worker} other {# workers}} of {name} revoked.",
@@ -11500,6 +11500,62 @@
       "reopen": "Reopen",
       "reopened": "Thread reopened",
       "reopenFailed": "Couldn't reopen the thread"
+    },
+    "acceptance": {
+      "title": "Acceptance",
+      "evidence": "Evidence",
+      "state": {
+        "unchecked": "Unchecked",
+        "passed": "Passed",
+        "failed": "Failed",
+        "waived": "Waived"
+      },
+      "record": "Record result",
+      "waive": "Waive",
+      "clear": "Clear",
+      "cancel": "Cancel",
+      "save": "Save result",
+      "saving": "Saving",
+      "waiveSubmit": "Waive criterion",
+      "recordTitle": "Record a result of {id}",
+      "waiveTitle": "Waive {id}",
+      "outcome": "Result",
+      "outcomes": {
+        "passed": "Passed",
+        "failed": "Failed"
+      },
+      "kind": "Kind of evidence {n}",
+      "kinds": {
+        "url": "Link",
+        "output": "Run output",
+        "file": "File"
+      },
+      "refs": {
+        "url": "URL",
+        "output": "Output id",
+        "file": "File id"
+      },
+      "addEvidence": "Add evidence",
+      "removeEvidence": "Remove evidence {n}",
+      "environment": "Environment",
+      "note": "Note",
+      "reason": "Reason",
+      "evidenceMissing": "Add at least one piece of evidence.",
+      "evidenceInvalid": "A link starts with http or https; an id is a number.",
+      "environmentMissing": "Name the environment it was checked on.",
+      "reasonMissing": "Give the reason.",
+      "recorded": "Result of {id} recorded",
+      "cleared": "Result of {id} cleared",
+      "waived": "{id} waived",
+      "clearTitle": "Clear the result of {id}?",
+      "clearConfirm": "Clear result",
+      "clearing": "Clearing",
+      "history": "History ({count})",
+      "onVersion": "on version {version}",
+      "openRun": "Open run #{id}",
+      "opensNewTab": "Opens in a new tab",
+      "outputGone": "{name} is no longer held by the hub.",
+      "outputFailed": "Could not read {name}."
     }
   },
   "tasks": {
@@ -12575,6 +12631,8 @@
       "merge_blocked": "{merges, plural, one {# merge request} other {# merge requests}} held for a person",
       "merge_manual": "Merge by hand, then mark merged in the plan: {repos}",
       "merge_manualAny": "Merge its repos by hand, then mark them merged in the plan",
+      "acceptance_gap": "The plan leaves out {criteria}",
+      "acceptance_gapQuestions": "The plan asks {questions, plural, one {# blocking question} other {# blocking questions}}",
       "claim_invalidated": "Its claim was invalidated",
       "claim_retired": "Its claim was retired",
       "goal_paused": "Its goal was paused",
@@ -12797,7 +12855,8 @@
       "historyTitle": "History",
       "noHistory": "Nothing happened to it yet.",
       "notFoundTitle": "No work item {id}",
-      "notFoundText": "The project's Loop has no work item of that number."
+      "notFoundText": "The project's Loop has no work item of that number.",
+      "deliveryTitle": "Delivery waits"
     },
     "decide": {
       "title": "Decisions",
@@ -12913,6 +12972,14 @@
       "conflict": "The baseline is confirmed already, or a use case has no state yet.",
       "noBuilds": "The Loop has made no build for this goal yet.",
       "buildsCaption": "Builds of {goal}, one for each group of its backlog"
+    },
+    "waitingOn": {
+      "release": "Not in {branch} of {repo}",
+      "releasePr": "Not in {branch} of {repo}, PR #{pr}",
+      "releaseUnread": "Not in the release branch of {repo}",
+      "failed": "Failed: {criteria}",
+      "acceptance": "Unchecked: {criteria}",
+      "person": "Needs a member's verdict: {criteria}"
     }
   },
   "problems": {

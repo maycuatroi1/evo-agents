@@ -16,6 +16,7 @@ import type { ApiErrorInfo } from "@/lib/api/errors";
 import { newTaskHref, TASKS_BOARD, TASKS_PLUGIN } from "@/lib/core-plugin-links";
 
 import { type SrsDocument, type SrsItem, type SrsUseCase, srsCommentsQuery, srsDiffQuery, srsDocumentQuery } from "./api";
+import { AcceptanceCard } from "./acceptance-card";
 import { CodeChip, KindTag, VersionBadge } from "./badges";
 import { CommentForm, ThreadView } from "./comments";
 import { rulesOf } from "./content-model";
@@ -148,6 +149,7 @@ function ItemView({ project, latest, item, items, cases, shown, asked }: { proje
           <article className="min-w-0 rounded-md border bg-card p-4 md:p-6" aria-label={item.code ?? item.title}>
             <ItemBody items={items} item={item} links={links} />
           </article>
+          {useCase ? <AcceptanceCard project={project} slug={slug} itemRef={item.key} version={shown} writer={writer} /> : null}
           <ItemComments project={project} slug={slug} items={items} item={item} version={shown} writer={writer} />
         </div>
         <div className="flex min-w-0 flex-col gap-4">

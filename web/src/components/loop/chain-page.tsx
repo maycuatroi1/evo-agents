@@ -21,6 +21,7 @@ import { ItemStateBadge, KindTag, useItemTitle, useWaitingText } from "./badges"
 import { ChainItemRow } from "./chain-list";
 import { ChainRail, ChainRuns } from "./chain-rail";
 import { useTries } from "./items-table";
+import { ChainDelivery } from "./waiting-on";
 
 /** A card with its h2 in a 48 px head over its content. */
 function Card({ title, id, children, testId }: { title: string; id: string; children: ReactNode; testId: string }) {
@@ -142,6 +143,7 @@ function ChainBody({ project, found }: { project: string; found: LoopItemChain }
         }
       />
       <WaitingBanner project={project} item={item} />
+      <ChainDelivery project={project} found={found} />
       <section aria-labelledby="chain-rail-title" className="flex min-w-0 flex-col gap-3">
         <h2 id="chain-rail-title" className="text-[15px] leading-[22px] font-semibold">
           {t("railTitle")}

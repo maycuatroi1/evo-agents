@@ -197,6 +197,7 @@ class Worker(ServerCommand):
                 loop_tick,
                 memory_upkeep,
                 release_pass,
+                srs_proofs,
             )
         except ImportError as exc:
             raise MissingExtra(exc) from exc
@@ -211,6 +212,7 @@ class Worker(ServerCommand):
             entity_key=entity_key,
             hub_turn=hub_turn,
             cron_pass=cron_pass,
+            srs_proofs=srs_proofs,
         )
         return Result(None, status=status)
 

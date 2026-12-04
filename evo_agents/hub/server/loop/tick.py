@@ -9,7 +9,9 @@ A tick, in order, each step in a transaction of its own that first takes the pro
 2. the engine's ``scheduled``: a goal's new revision, the weekly look at each goal; before it, each repo a person
    merges of a deliver whose plan run is done marked merged in its plan once the pull request of the run's branch, or
    those of its steps, merged (``github_merges``): on GitHub with the workers' App, on GitLab with the project's forge
-   secret, each called outside any transaction;
+   secret, each called outside any transaction; then, for a repo whose release branch is not its target branch,
+   whether a done deliver's change reached it (``release_reads``, read at most ``MAX_READS`` repos a tick), which
+   ``srs_ledger.sync`` reads at the end of step 3 before it counts a use case delivered;
 3. the engine's ``reconcile`` of each work item not finished: what it waits on read again, stale ones cancelled;
 4. the breaker and the stalls (``breaker.check``, ``stall.handle``, criterion a7): too many work items made in an hour
    trip the breaker; a work item at its second failure gets its triage, one at its third a decision of a person;
@@ -47,7 +49,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 from evo_agents.hub import hub_events
 from evo_agents.hub.server.credentials.models.sealing import Sealer
 from evo_agents.hub.server.forge.client.github_app import GitHubApp
-from evo_agents.hub.server.loop import breaker, github_merges, srs_ledger, stall
+from evo_agents.hub.server.loop import breaker, github_merges, release_reads, srs_ledger, stall
 from evo_agents.hub.server.loop.admit import Dispatch, admit
 from evo_agents.hub.server.loop.dispatch import hand_out
 from evo_agents.hub.server.loop.model import (
@@ -278,12 +280,13 @@ async def tick(
     items whose reason changed (``waiting``) when there are any. ``plugins`` loads the rules the core plugins of the
     project add (extension point loop_rules; ``plugin_rules``): they read beside ``rules``, never in its place.
     ``github_app`` (the workers' App) reads the pull requests the plan runs of delivers merged on GitHub, and
-    ``sealer`` opens the forge secrets that read their merge requests on GitLab (``merged``, when it marked any); None
-    reads none."""
+    ``sealer`` opens the forge secrets that read their merge requests on GitLab (``merged``, when it marked any), and
+    whether their merges reached the release branches (``release_read``, the repos read); None reads none."""
     report: Counter = Counter()
     if not await _events(engine, project_id, rules, report, plugins):
         return {"off": 1}
     report["merged"] += await github_merges.settle(engine, project_id, github_app, sealer, gitlab_transport)
+    report["release_read"] += await release_reads.settle(engine, project_id, github_app, sealer, gitlab_transport)
     for step in (partial(_clock_and_reconcile, rules=rules, plugins=plugins, engine=engine), _stalls):
         async with engine.begin() as conn:
             state = await _state(conn, project_id)
@@ -298,7 +301,7 @@ async def tick(
         s = tables.loop_states
         await conn.execute(update(s).where(s.c.project_id == project_id).values(ticked_at=func.now()))
     found = {"events": report["events"], "changed": report["changed"]}
-    for key in ("breaker", "merged", "tripped", "triaged", "asked"):
+    for key in ("breaker", "merged", "release_read", "tripped", "triaged", "asked"):
         if report[key]:
             found[key] = report[key]
     found.update({key: count for key, count in sorted(admitted.items()) if count})
