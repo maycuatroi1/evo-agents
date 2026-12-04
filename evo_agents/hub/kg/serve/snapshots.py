@@ -459,6 +459,12 @@ class SnapshotCoordinator:
             return None
         return self._loop.time() - self._began[project_id]
 
+    def retry_after(self, project_id: int) -> int:
+        """Seconds a tool call told ``unready`` should wait before it calls again, for a Retry-After header: what the
+        last load of the project took less what this one ran, at least 10; 60 without a load to go by."""
+        took = self._took.get(project_id)
+        return max(10, round(took - (self.loading(project_id) or 0.0))) if took else 60
+
     def unready(self, project_id: int) -> str:
         """What a tool call is told while the project's first snapshot loads (``ready`` answered None)."""
         ran = self.loading(project_id) or 0.0
