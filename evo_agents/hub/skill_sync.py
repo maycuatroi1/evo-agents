@@ -69,6 +69,7 @@ from evo_agents.hub.skills import (
     KIND,
     MARKER,
     MAX_BUNDLE,
+    Bundle,
     BundleError,
     Contents,
     name_problem,
@@ -259,6 +260,19 @@ def publish(
         bundle = pack(directory)
     except BundleError as exc:
         raise HubError(str(exc)) from None
+    return publish_bundle(hub, bundle, project, source_repo, source_commit, audience)
+
+
+def publish_bundle(
+    hub: Hub,
+    bundle: Bundle,
+    project: str | None = None,
+    source_repo: str | None = None,
+    source_commit: str | None = None,
+    audience: str | None = None,
+) -> dict:
+    """Publish ``bundle``, packed or read whole, as ``publish`` does once it has packed its directory; ``hub project
+    copy`` hands it a bundle it downloaded from another hub."""
     _preflight(hub, project)
     holder = {} if project is None else {"project": project}
     item = {"sha256": bundle.sha256, "size": bundle.size, "kind": KIND}

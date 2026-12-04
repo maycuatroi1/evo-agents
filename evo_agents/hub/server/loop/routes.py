@@ -12,7 +12,8 @@ project's decision board (criterion a8).
   each with where it stands and why, the codes of its ancestors and the problem or opportunity it goes from (``items``); GET
   .../loop/items/{id}: one with its chain, the stages of its path from the problem and the goal to the release, and its
   ledger (``chain``); GET .../loop/goals: each goal's metric
-  measured now with its work items by state. For anyone with a grant on the project, who sees each ancestor as its own
+  measured now with its work items by state. POST .../loop/items/{id}/state sets a work item queued, done or
+  cancelled, for a writer of the project (``item_state``; 409 for one finished or whose run is in flight). For anyone with a grant on the project, who sees each ancestor as its own
   route shows it, through the sink X-Evo-Sink names, else the project's hub sink.
 
 - GET /v1/projects/{p}/decision-board: everything of the project that waits for a person, the three gates first, then
@@ -47,7 +48,7 @@ from evo_agents.hub import goals, opportunities, problems
 from evo_agents.hub.server.base.models import ProjectName
 from evo_agents.hub.server.errors import ErrorBody
 from evo_agents.hub.server.kg import delivery_evidence
-from evo_agents.hub.server.loop import adopt, baseline, items, service
+from evo_agents.hub.server.loop import adopt, baseline, item_state, items, service
 from evo_agents.hub.server.loop.board_items import DecisionBoard
 from evo_agents.hub.server.loop.breaker import BREAKER_STATES
 from evo_agents.hub.server.loop.chain import LoopItemChain
@@ -132,6 +133,25 @@ async def loop_item(
 ) -> LoopItemChain:
     """A work item of the project's Loop with its chain from the goal to the release, and what happened to it."""
     return await service.read_item(request.app.state.engine, user, project, item_id, sink)
+
+
+@router.post(
+    "/{project}/loop/items/{item_id}/state",
+    response_model=item_state.LoopItemState,
+    responses={code: {"model": ErrorBody} for code in (403, 404, 409)},
+)
+async def set_item_state(
+    request: Request,
+    project: ProjectName,
+    item_id: Annotated[int, Path(ge=1, le=2**63 - 1)],
+    body: item_state.LoopItemStateIn,
+    user: CurrentUser,
+) -> item_state.LoopItemState:
+    """Set a work item of the project's Loop queued (handed out again), done or cancelled, for a writer of the project;
+    audited as loop.item_state."""
+    view = await item_state.set_state(request.app.state.engine, user, project, item_id, body.state)
+    log.info("loop item state set", extra={"project": project, "item_id": item_id, "state": view.state})
+    return view
 
 
 @router.get("/{project}/loop/goals", response_model=list[LoopGoal], responses=REFUSALS)

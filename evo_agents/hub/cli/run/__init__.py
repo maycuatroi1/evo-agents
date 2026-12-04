@@ -82,6 +82,7 @@ from evo_agents.hub.cli.run.options import (
 )
 from evo_agents.hub.cli.run.outputs import RunOutputs
 from evo_agents.hub.cli.run.priority import RunPriority
+from evo_agents.hub.cli.run.profile import RunProfile
 from evo_agents.hub.cli.run.resources import AuthorRuns, PlanRuns, Runs, SystemDispatch
 from evo_agents.hub.cli.run.send import RunSend
 from evo_agents.hub.cli.run.spend import usd
@@ -616,6 +617,7 @@ RUN = Group(
         RunOutputs(),
         RunAccess(),
         RunPriority(),
+        RunProfile(),
         RunCancel(),
         RunApprove(),
         RunTakeover(),

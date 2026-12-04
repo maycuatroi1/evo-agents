@@ -108,6 +108,7 @@ from evo_agents.hub.client import (
     Unreachable,
     hub_dir,
     load_credentials,
+    look_from,
     transient,
 )
 from evo_agents.hub.sessions import digest
@@ -401,6 +402,7 @@ def session_start(payload: dict, line: Line) -> None:
     run_id = worker_run()
     if run_id is not None:
         line.add(run_note(run_id))
+    look_from(session_dir(payload))  # the session's harness.yaml picks the login of its hub.url
     try:
         credentials = load_credentials()
     except NotSignedIn:
@@ -553,6 +555,7 @@ def stop(payload: dict, outcome: Outcome) -> None:
         return
     queue_transcript(payload)
     _local_stop(payload)
+    look_from(session_dir(payload))
     try:
         credentials = load_credentials()
     except NotSignedIn:
@@ -574,6 +577,7 @@ def session_end(payload: dict, outcome: Outcome) -> None:
     if worker_run() is not None:
         return
     queue_transcript(payload, ended=True)  # the transcripts' own switch, EVO_HUB_TRANSCRIPTS, decides
+    look_from(session_dir(payload))
     try:
         credentials = load_credentials()
     except NotSignedIn:

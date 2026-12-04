@@ -52,6 +52,8 @@ def test_health_reports_version_schema_and_db(client, tmp_path):
     assert response.status_code == 200
     body = response.json()
     assert set(body.pop("pools")) == {"api", "heartbeat"}
+    built = {key: body.pop(key) for key in ("commit", "nightly", "behind_nightly", "behind_nightly_since")}
+    assert built == dict.fromkeys(built)  # no EVO_HUB_COMMIT, nightly unread: tests/hub/test_hub_behind.py
     assert body == {
         "status": "ok",
         "version": __version__,
@@ -91,6 +93,10 @@ def test_health_is_503_with_a_json_body_while_postgres_is_down(client, hub_db):
             "cache": "off",
             "failed": ["db", "heartbeat_db"],
             "reaper_last_pass_at": None,  # no job hub.recover_runs in a test database
+            "commit": None,  # no EVO_HUB_COMMIT; nightly unread while Postgres is down
+            "nightly": None,
+            "behind_nightly": None,
+            "behind_nightly_since": None,
         }
         live = client.get("/v1/health/live")  # the container stays up while the database is away
         assert live.status_code == 200 and live.json() == {"status": "ok"}

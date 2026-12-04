@@ -18,6 +18,7 @@ from evo_agents.hub.cli import inbox as inbox_command
 from evo_agents.hub.cli import kg as kg_cli
 from evo_agents.hub.cli import market as cli_market
 from evo_agents.hub.cli import plan as plan_cli
+from evo_agents.hub.cli import project_copy
 from evo_agents.hub.cli.contract import CONTRACT_PRINT
 from evo_agents.hub.cli.kg import entities as kg_entities_cli
 from evo_agents.hub.cli.kg import graphs as kg_graphs_cli
@@ -68,6 +69,7 @@ BUILT_HERE = {
     "hub inbox": lambda: inbox_command.inbox_json([]),
     "hub plan close-finished": lambda: plan_cli.closed_row({"plan_id": "demo", "steps_total": 1, "revision": 1}),
     "worker agent read": lambda: read_json({}),
+    "hub project copy": lambda: project_copy.copy_json("demo", HUB_URL, HUB_URL, False, []),
 }
 
 
@@ -80,6 +82,12 @@ def golden() -> dict:
 # install '.[test,graphify]' alone, where the CLI has none of those commands.
 CORE_PLUGINS_PACKAGE = "evo_core_plugins"
 ITS_PLUGINS = {"chats", "crm", "editorial", "jev", "marketing", "okr", "pm", "telegram"}
+
+
+def needs_core_plugins() -> None:
+    """Skip where evo-agents-core-plugins is not installed: the API holds its routes and schemas then alone."""
+    if importlib.util.find_spec(CORE_PLUGINS_PACKAGE) is None:
+        pytest.skip("the API document of the golden copy holds the routes of evo-agents-core-plugins, not installed")
 
 
 def golden_commands() -> dict:
@@ -131,6 +139,7 @@ def test_the_contract_leaves_out_the_plugin_commands_a_machine_kept_from_its_hub
 
 def test_print_writes_version_commands_and_the_openapi_document():
     pytest.importorskip("fastapi")
+    needs_core_plugins()
     from evo_agents.hub.openapi import document
 
     result = run("print")
@@ -187,6 +196,7 @@ def test_a_command_prints_json_exactly_when_it_declares_the_keys():
 
 def test_keys_passed_on_from_the_hub_are_the_properties_of_its_answer():
     pytest.importorskip("fastapi")
+    needs_core_plugins()
     from evo_agents.hub.openapi import document
 
     schemas = document()["components"]["schemas"]

@@ -9,6 +9,7 @@ actions and the overview read on."""
 
 import asyncio
 import dataclasses
+import json
 import logging
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
@@ -584,3 +585,117 @@ def test_the_contract_documents_the_refusals_of_the_new_routes():
         responses = paths[path][method]["responses"]
         assert {"401", "403"} <= set(responses), path
     assert {"404", "409"} <= set(paths["/v1/admin/tokens/{token_id}"]["delete"]["responses"])
+
+
+# The admin flag of a login
+
+
+def admin_path(login: str) -> str:
+    return f"/v1/admin/users/{login}/admin"
+
+
+def admin_audits(db) -> list[tuple]:
+    a = tables.audit
+    return sql(db, select(a.c.target).where(a.c.action == audit.USER_ADMIN).order_by(a.c.id))
+
+
+def test_a_hub_admin_makes_a_member_a_hub_admin_and_takes_it_back_but_never_from_a_listed_login(
+    client, github, hub_db, admin
+):
+    member = bearer(live.sign_in(client, github, "member", 501)["token"])
+    assert client.get("/v1/admin/users", headers=member).status_code == 403
+    assert client.put(admin_path("member"), headers=member).status_code == 403
+
+    made = client.put(admin_path("Member"), headers=admin)
+    assert made.status_code == 200, made.text
+    assert made.json() == {"login": "member", "admin": True, "listed": False, "granted": True}
+    assert client.put(admin_path("member"), headers=admin).status_code == 200  # set already: no second audit row
+    assert admin_audits(hub_db) == [("user:member admin=on",)]
+    users = {u["login"]: u["admin"] for u in client.get("/v1/admin/users", headers=member).json()}
+    assert users == {ADMIN: True, "member": True}
+    u = tables.users
+    granted_by = select(u.c.admin_granted_by).where(u.c.login == "member")
+    assert sql(hub_db, granted_by) == sql(hub_db, select(u.c.id).where(u.c.login == ADMIN))
+
+    listed = client.delete(admin_path(ADMIN), headers=member)
+    assert listed.status_code == 409 and "EVO_HUB_ADMINS" in listed.json()["message"]
+    assert client.delete(admin_path("nobody"), headers=admin).status_code == 404
+
+    taken = client.delete(admin_path("member"), headers=admin)
+    assert taken.status_code == 200, taken.text
+    assert taken.json() == {"login": "member", "admin": False, "listed": False, "granted": False}
+    assert admin_audits(hub_db) == [("user:member admin=on",), ("user:member admin=off",)]
+    assert client.get("/v1/admin/users", headers=member).status_code == 403
+    assert sql(hub_db, granted_by) == [(None,)]
+
+
+def test_the_last_hub_admin_is_never_taken_back(config, github, hub_db):
+    with TestClient(create_app(dataclasses.replace(config, admins=frozenset())), base_url="https://hub.test") as client:
+        chi = bearer(live.sign_in(client, github, "chi", 501)["token"])
+        live.sign_in(client, github, "dee", 502)
+        assert client.put(admin_path("dee"), headers=chi).status_code == 403  # no admin yet
+        u = tables.users
+        sql(hub_db, update(u).where(u.c.login == "chi").values(admin_granted_at=func.now()))
+
+        last = client.delete(admin_path("chi"), headers=chi)
+        assert last.status_code == 409 and "last hub admin" in last.json()["message"]
+        assert client.put(admin_path("dee"), headers=chi).status_code == 200
+        assert client.delete(admin_path("chi"), headers=chi).json()["admin"] is False
+        assert client.get("/v1/admin/users", headers=chi).status_code == 403
+    assert admin_audits(hub_db) == [("user:dee admin=on",), ("user:chi admin=off",)]
+
+
+def test_the_last_two_hub_admins_taking_back_each_other_at_once_leave_one(config, github, hub_db):
+    from fastapi import HTTPException
+
+    from evo_agents.hub.server.hub_admin.service.admin import set_admin
+
+    config = dataclasses.replace(config, admins=frozenset())
+    with TestClient(create_app(config), base_url="https://hub.test") as client:
+        live.sign_in(client, github, "chi", 501)
+        live.sign_in(client, github, "dee", 502)
+        u = tables.users
+        ids = dict(sql(hub_db, select(u.c.login, u.c.id).where(u.c.login.in_(["chi", "dee"]))))
+        sql(hub_db, update(u).where(u.c.login.in_(ids)).values(admin_granted_at=func.now()))
+        engine = client.app.state.engine
+
+        async def both():
+            chi, dee = (SimpleNamespace(user_id=ids[login], token_id=None) for login in ("chi", "dee"))
+            return await asyncio.gather(
+                set_admin(engine, config, dee, "chi", False),
+                set_admin(engine, config, chi, "dee", False),
+                return_exceptions=True,
+            )
+
+        done = client.portal.call(both)
+    refused = [result for result in done if isinstance(result, HTTPException)]
+    assert len(refused) == 1 and refused[0].status_code == 409, done
+    assert sql(hub_db, select(func.count()).select_from(u).where(u.c.admin_granted_at.is_not(None))) == [(1,)]
+
+
+def test_hub_admin_users_sets_the_admin_flag_then_lists_the_users(client, github, hub_db, admin, monkeypatch, capsys):
+    import argparse
+
+    from evo_agents.hub.cli import base
+    from evo_agents.hub.cli.admin.users import USERS
+    from evo_agents.hub.client import HubError
+
+    live.sign_in(client, github, "member", 501)
+
+    class Hub:
+        def call(self, method, path, body=None):
+            answer = client.request(method, path, json=body, headers=admin)
+            if answer.status_code >= 400:
+                raise HubError(answer.json()["message"], answer.status_code, answer.json()["error"])
+            return answer.json()
+
+    monkeypatch.setattr(base, "signed_in", lambda: (Hub(), None))
+    command = type(USERS)()
+    listing = {"make_admin": None, "unmake_admin": None, "json": True}
+    assert command(argparse.Namespace(**{**listing, "make_admin": "member"})) == 0
+    assert {u["login"]: u["admin"] for u in json.loads(capsys.readouterr().out)} == {ADMIN: True, "member": True}
+    assert command(argparse.Namespace(**{**listing, "unmake_admin": "member", "json": False})) == 0
+    assert "member" in capsys.readouterr().out
+    assert command(argparse.Namespace(**{**listing, "unmake_admin": ADMIN})) != 0
+    assert "EVO_HUB_ADMINS" in capsys.readouterr().err
+    assert admin_audits(hub_db) == [("user:member admin=on",), ("user:member admin=off",)]

@@ -72,6 +72,7 @@ REFUSED = (
         "secrets and everything that holds a credential's value",
         (
             "/v1/secrets",
+            "/v1/secret-transfers",  # a copy of a secret from another hub writes one, as PUT /v1/secrets does
             "/v1/shares",
             "/v1/accounts",
             "/v1/shared-accounts",

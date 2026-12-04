@@ -282,24 +282,49 @@ evo-agents hub email add ops@lumen.example --user lumen-dev   # a hub admin, for
 An address travels in the body of a request, never in its path, so no access line holds it, and the audit rows of
 `user_email.add` and `user_email.remove` name the row and the member, never the address.
 
-One machine can be signed in to two hubs. `EVO_HUB_HOME` names the directory of a second login, and every command,
-hook and the MCP proxy then read the token, the hub URL and their state files (`hook-state.json`, `memory-state.json`,
-`digest-state.json`, `local/`, `backups/`) from there instead of `~/.evo/hub`. A harness whose project lives on the
-other hub sets it in the `env` of its `.claude/settings.json`, so only the sessions of that harness go there:
+One machine can be signed in to several hubs, one login directory per hub. `hub login --url` writes the login of a
+hub into the directory that already holds that hub's login, else into `~/.evo/hub` when it holds none, else into a new
+`~/.evo/hub-HOST`, so signing in to a second hub keeps the first login:
+
+```sh
+evo-agents hub login --url https://hub.lumen.example         # ~/.evo/hub
+evo-agents hub login --url https://agents.northwind.example  # ~/.evo/hub-agents.northwind.example; ~/.evo/hub stays
+```
+
+A harness whose project lives on a hub names it in its harness.yaml, and every command, hook and the MCP proxy run
+inside that harness then sign in with the login of exactly that URL and keep their state files (`hook-state.json`,
+`memory-state.json`, `digest-state.json`, `local/`, `backups/`) in its directory, with no `EVO_HUB_HOME` and no wrapper:
+
+```yaml
+hub:
+  project: northwind
+  url: https://agents.northwind.example
+```
+
+The harness is the one at or above `CLAUDE_PROJECT_DIR`, the session's directory a hook is handed, or the current
+directory. The URL must be https (or http to a loopback address), as `hub login` checks it, and matches a login only
+when the two are the same string once a trailing slash is dropped: another port, path or host has no login, so a token
+never goes to a URL other than the one it was issued for. With no login for it, a command fails with `not signed in to
+a hub: this harness's hub.url is https://agents.northwind.example and this machine has no login for it: run
+`evo-agents hub login --url https://agents.northwind.example``; a bare `evo-agents hub login` inside that harness
+signs in to its `hub.url`. A harness without `hub.url` signs in with `~/.evo/hub` as before. `hub whoami` ends with a
+line `login from ...` that says which login it used: the pair below, `EVO_HUB_HOME`, the `hub.url` of a harness.yaml, or
+`~/.evo/hub`.
+
+`EVO_HUB_HOME` still names a login directory outright, and comes before `hub.url`: every command, hook and the MCP
+proxy then read the token, the hub URL and their state files from there, and `hub login` writes there whatever the
+URL. A harness can set it in the `env` of its `.claude/settings.json`:
 
 ```json
 { "env": { "EVO_HUB_HOME": "~/.evo/hub-lumen" } }
-```
-
-```sh
-EVO_HUB_HOME=~/.evo/hub-lumen evo-agents hub login --url https://hub.other.example
 ```
 
 A leading `~/` is expanded, since Claude Code passes the value as written; a blank value counts as unset, and a
 relative path is refused, because hooks start in whatever directory the session is in. The worker doctor still checks
 `~/.evo/hub/token` only.
 
-`EVO_HUB_TOKEN` and `EVO_HUB_URL`, both set and not blank, come before any login on disk, `EVO_HUB_HOME`'s included:
+`EVO_HUB_TOKEN` and `EVO_HUB_URL`, both set and not blank, come before any login on disk, `EVO_HUB_HOME`'s and
+`hub.url`'s included:
 the worker daemon sets them for the agent of a run its owner lets run as them, so `evo-agents hub ...` in that run
 acts as the owner with no login on the worker ([credentials.md](credentials.md#a-run-that-runs-as-its-owner)). One of
 them alone changes nothing, and `hub logout` refuses while they are set. A run that lacks them, or an API key, asks
@@ -318,7 +343,10 @@ was issued to this App, so a personal token or another App's token signs nobody 
 The logins in `EVO_HUB_ADMINS` are hub admins. The hub binds each listed login to the GitHub account that first signs
 in with it (`users.admin_login`): that account stays an admin after it renames itself on GitHub, and an account that
 takes the login later is not one. To move a listed login to another account, an operator clears the binding
-(`users.admin_login` set to null) and the new account signs in. An admin registers projects and grants roles; a login
+(`users.admin_login` set to null) and the new account signs in. A hub admin can make another member a hub admin
+without a change of the config, `evo-agents hub admin users --admin LOGIN`, and take it back with `--no-admin LOGIN`
+(`users.admin_granted_at`, the audit row `user.admin`); neither touches a login the config lists, nor the last hub
+admin. An admin registers projects and grants roles; a login
 can be granted before its first sign-in, and the grant waits for it:
 
 ```sh
@@ -519,6 +547,37 @@ holds, and members read it as before, but the hub starts nothing for it:
 `hub project list` leaves archived projects out; `--archived` lists them too, with when they were archived.
 `hub project unarchive demo` makes it live again, and its night shift, Loop and plugins' jobs go on as they are set.
 Each change is audited as `project.archive` or `project.unarchive`; archiving an archived project changes nothing.
+
+### Copying a project to another hub
+
+`evo-agents hub project copy` copies a project from the hub you are signed in to onto another hub, with the login
+saved for that hub (Signing in: one login directory per hub). The token of one hub never goes to the other: `--to`
+must be a URL you have signed in to with `hub login --url`, and the command stops with that hint when it is not.
+
+```bash
+evo-agents hub login --url https://agents.northwind.example
+evo-agents hub project copy --project demo --to https://agents.northwind.example --dry-run
+evo-agents hub project copy --project demo --to https://agents.northwind.example
+```
+
+It reads with your grant on the source (reader at least) and writes with your grant on the target (writer at least).
+A project the target lacks is registered there under the same name, which takes a hub admin of the target, and your
+source role is granted to you on it. Then it copies, in this order:
+
+- the agent profiles, but not the project's default one, and the agent systems, without the version pins of their
+  agent nodes (a version is a row of the source hub); a system takes the admin role on the target;
+- the plans, with the same content and so the same digest, and the problems, owned by you on the target;
+- the project's memories, shared ones and each agent's, read through the project's sink of kind `hub`;
+- the project's skills, the latest bundle of each, checked against its sha256 and published again;
+- the cron jobs, paused on the target so that a job does not fire on both hubs: resume it on the hub where the
+  project runs (`hub cron resume`);
+- the names of your secrets bound to the project, with their kind and no value. No route creates a secret without a
+  value, so each is listed as `value to set` with the `hub secret set` command that sets it on the target.
+
+Each item is printed with what happened to it: `copied` (`to copy` with `--dry-run`, which writes nothing),
+`skipped` when the target holds the same, `different` when the target holds another one under the same name, and
+`refused` with the hub's reason. A copy never overwrites nor deletes anything on the target, so a second run copies
+nothing, and an item listed as `different` is for you to settle. It exits 1 when an item was refused.
 
 ## The org chart
 

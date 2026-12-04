@@ -60,8 +60,9 @@ def test_the_account_commands_are_in_the_contract():
         (("set", "claude-a", "--priority", "-1"), "--priority is a whole number from 0 to 1000, not -1"),
         (
             ("set", "claude-a"),
-            "give --weight, --priority, --weekly-budget-usd, --no-weekly-budget or --weekly-reset-at",
+            "give --name, --weight, --priority, --weekly-budget-usd, --no-weekly-budget or --weekly-reset-at",
         ),
+        (("set", "claude-a", "--name", "Claude A"), "'Claude A' is not a secret's name"),
         (("policy", "evo-agents", "--cooldown", "59"), "--cooldown is a whole number from 60 to 604800, not 59"),
         (("policy", "evo-agents", "--max-failovers", "21"), "--max-failovers is a whole number from 0 to 20, not 21"),
         (("policy", "evo-agents", "--reset", "--strategy", "fill-first"), "--reset drops the policy: give it alone"),
@@ -204,6 +205,33 @@ def test_list_set_pause_and_policy_without_ever_printing_a_value(hub, monkeypatc
 
     for result in (listed, table, changed, paused, resumed, not_mine, told, default, set_):
         nowhere(result, *values.values(), theirs)
+
+
+@needs_pg
+def test_set_name_renames_an_account_of_ones_own_and_keeps_its_bindings_and_settings(hub, monkeypatch, capsys):
+    from sqlalchemy import select
+
+    from evo_agents.hub.tables import core as tables
+    from tests.hub.live import sql
+
+    owner = hub.homes["owner"]
+    value = sample("rename-")
+    for name in ("claude-old", "claude-kept"):
+        leases_api.env_secret(hub.client, hub.headers["owner"], name, VAR, value)
+    leases_api.env_secret(hub.client, hub.headers["other"], "claude-theirs", VAR, sample("theirs-"))
+    ok(account_cli(monkeypatch, capsys, owner, "set", "claude-old", "--weight", "4"))
+    renamed = as_json(account_cli(monkeypatch, capsys, owner, "set", "claude-old", "--name", "claude-new", "--json"))
+    assert_json_keys("hub account set", renamed)
+    assert (renamed["name"], renamed["weight"], renamed["projects"]) == ("claude-new", 4, [PROJECT])
+    names = [a["name"] for a in as_json(account_cli(monkeypatch, capsys, owner, "list", "--json"))]
+    assert names == ["claude-kept", "claude-new"]
+    taken = account_cli(monkeypatch, capsys, owner, "set", "claude-new", "--name", "claude-kept")
+    assert taken.code != 0 and "claude-kept already" in taken.err
+    assert account_cli(monkeypatch, capsys, owner, "set", "claude-theirs", "--name", "claude-mine").code != 0
+    a = tables.audit
+    targets = sql(hub.db, select(a.c.target).where(a.c.action == "account.set").order_by(a.c.id))
+    assert targets[-1][0].endswith(" renamed=yes") and "claude" not in targets[-1][0]  # never the names
+    nowhere(taken, value)
 
 
 def test_stdin_is_never_read(monkeypatch, capsys, tmp_path):

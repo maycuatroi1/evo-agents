@@ -112,6 +112,10 @@ class PoolUpdate(PoolSettings):
         return self
 
 
+class PoolNodeRequest(BaseModel):
+    worker: str = Field(pattern=POOL_PATH_NAME, description="the id or the name of a live worker to add")
+
+
 class PoolNode(BaseModel):
     id: int
     name: str

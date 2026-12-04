@@ -261,3 +261,71 @@ def test_loop_goals_measure_each_goal_against_its_target_with_its_work_items_by_
 def test_loop_items_need_a_grant_on_the_project(client, hub, hub_db):
     for path in ("items", "items/1", "goals"):
         assert client.get(f"{LOOP}/{path}", headers=hub["admin"]).status_code == 403, path
+
+
+def test_a_writer_sets_the_state_of_a_work_item_and_the_ledger_and_the_audit_say_who(client, hub, hub_db):
+    db = hub_db
+    stuck = made(db, "build", "build:stuck", state="waiting_human", reason="loop_decision")
+    flying = made(db, "build", "build:flying", state="running", run_id=a_run(client, db))
+    over = made(db, "build", "build:over", state="done")
+    path = f"{LOOP}/items/{stuck}/state"
+    assert client.post(path, json={"state": "queued"}, headers=hub["reader"]).status_code == 403
+    assert client.post(path, json={"state": "queued"}, headers=hub["admin"]).status_code == 403  # no grant
+    assert client.post(path, json={"state": "running"}, headers=hub["chi"]).status_code == 422  # the engine's own
+    assert client.post(f"{LOOP}/items/999999/state", json={"state": "done"}, headers=hub["chi"]).status_code == 404
+    queued = client.post(path, json={"state": "queued"}, headers=hub["chi"])
+    assert queued.status_code == 200, queued.text
+    assert {key: queued.json()[key] for key in ("state", "reason", "was")} == {
+        "state": "queued",
+        "reason": None,
+        "was": "waiting_human",
+    }
+    again = client.post(path, json={"state": "queued"}, headers=hub["chi"])  # changes nothing, not audited
+    assert again.status_code == 200 and again.json()["was"] == "queued"
+    cancelled = client.post(path, json={"state": "cancelled"}, headers=hub["chi"]).json()
+    assert (cancelled["state"], cancelled["reason"]) == ("cancelled", "person")
+    assert client.post(path, json={"state": "queued"}, headers=hub["chi"]).status_code == 409  # finished stays so
+    assert client.post(f"{LOOP}/items/{over}/state", json={"state": "cancelled"}, headers=hub["chi"]).status_code == 409
+    held = client.post(f"{LOOP}/items/{flying}/state", json={"state": "done"}, headers=hub["chi"])
+    assert held.status_code == 409 and "in flight" in held.json()["message"], held.text
+    i, e = tables.loop_items, tables.loop_item_events
+    assert sql(db, select(i.c.state, i.c.finished_at.is_not(None)).where(i.c.id == stuck)) == [("cancelled", True)]
+    ledger = sql(db, select(e.c.kind, e.c.state, e.c.detail).where(e.c.item_id == stuck).order_by(e.c.id))
+    assert [(kind, state, detail["by"]) for kind, state, detail in ledger] == [
+        ("ready", "queued", "chi"),
+        ("cancelled", "cancelled", "chi"),
+    ]
+    a = tables.audit
+    targets = sql(db, select(a.c.target).where(a.c.action == "loop.item_state").order_by(a.c.id))
+    assert [target for (target,) in targets] == [
+        f"{PROJECT} loop_item:{stuck} state=waiting_human->queued",
+        f"{PROJECT} loop_item:{stuck} state=queued->cancelled",
+    ]
+
+
+def test_hub_loop_item_sets_the_state_of_a_work_item(client, hub, hub_db, monkeypatch, capsys):
+    import argparse
+
+    from evo_agents.hub.cli import base
+    from evo_agents.hub.cli.loop import LOOP as LOOP_GROUP
+    from evo_agents.hub.cli.loop import LoopItem
+    from evo_agents.hub.client import HubError
+
+    item = made(hub_db, "use_case", "use_case:stuck", state="watching", reason="triage")
+
+    class Hub:
+        def call(self, method, path, body=None):
+            answer = client.request(method, path, json=body, headers=hub["chi"])
+            if answer.status_code >= 400:
+                raise HubError(answer.json()["message"], answer.status_code, answer.json()["error"])
+            return answer.json()
+
+    monkeypatch.setattr(base, "signed_in", lambda: (Hub(), None))
+    assert "item" in [command.name for command in LOOP_GROUP.children]
+    args = {"item": item, "project": PROJECT, "json": False}
+    assert LoopItem()(argparse.Namespace(**args, state="queued")) == 0
+    assert f"Work item #{item} (use_case) of project {PROJECT} is queued now, was watching." in capsys.readouterr().out
+    assert LoopItem()(argparse.Namespace(**args, state="queued")) == 0
+    assert "is queued already" in capsys.readouterr().out
+    assert LoopItem()(argparse.Namespace(**{**args, "item": 999999}, state="done")) != 0
+    assert "no work item 999999" in capsys.readouterr().err

@@ -16,6 +16,7 @@ from evo_agents.hub.server.workers.models.pools import (
     JoinToken,
     JoinTokenRequest,
     Pool,
+    PoolNodeRequest,
     PoolRequest,
     PoolUpdate,
 )
@@ -64,6 +65,21 @@ async def delete_pool(request: Request, user: CurrentUser, name: str = PoolName)
     pool_id = await pools.delete(request.app.state.engine, user, name)
     pools.log.info("worker pool deleted", extra={"pool_id": pool_id})
     return Response(status_code=204)
+
+
+@router.post("/{name}/nodes", response_model=Pool, responses=REFUSALS)
+async def add_pool_node(request: Request, body: PoolNodeRequest, user: CurrentUser, name: str = PoolName) -> Pool:
+    """Make a live worker of the pool's owner a node of the pool: it takes the pool's slots and projects, keeps its
+    own projects and the runs it holds."""
+    return await pools.add_node(request.app.state.engine, user, name, body.worker)
+
+
+@router.delete("/{name}/nodes/{worker}", response_model=Pool, responses=REFUSALS)
+async def remove_pool_node(
+    request: Request, user: CurrentUser, name: str = PoolName, worker: str = Path(pattern=POOL_PATH_NAME)
+) -> Pool:
+    """Take a node out of the pool: the worker stays live, in no pool, and the runs it holds go on."""
+    return await pools.remove_node(request.app.state.engine, user, name, worker)
 
 
 @router.post(

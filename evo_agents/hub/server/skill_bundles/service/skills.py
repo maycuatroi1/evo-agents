@@ -19,7 +19,7 @@ from evo_agents.hub.server.blob_store.models.uploads import GLOBAL
 from evo_agents.hub.server.blob_store.service.uploads import configured
 from evo_agents.hub.server.paging import Paging
 from evo_agents.hub.server.project_registry.service.access import project_access
-from evo_agents.hub.server.security import Principal, holds
+from evo_agents.hub.server.security import Principal, holds, is_hub_admin
 from evo_agents.hub.server.skill_bundles.models.skills import (
     AUDIENCE,
     AUDIENCES,
@@ -46,7 +46,7 @@ def audiences(config, user: Principal) -> tuple[str, ...]:
     """The audiences of the global skills ``user`` reads: every one for a hub admin and for the agent of a run whose
     owner is one (the agent is never a hub admin itself, ``Principal.admin``, but reads what its owner reads);
     everyone's alone for anyone else."""
-    if user.admin or (user.scope is not None and config.is_admin(user.admin_login)):
+    if user.admin or (user.scope is not None and is_hub_admin(config, user.admin_login, user.admin_granted)):
         return AUDIENCES
     return (EVERYONE,)
 
@@ -324,7 +324,7 @@ async def _pool_node(conn: AsyncConnection, config, user: Principal) -> Principa
     pool_id = await repo.live_pool(conn, user.token_id)
     if pool_id is None:
         raise HTTPException(403, "the skills of the hub are synced on the nodes of a worker pool alone")
-    return replace(user, admin=config.is_admin(user.admin_login))
+    return replace(user, admin=is_hub_admin(config, user.admin_login, user.admin_granted))
 
 
 async def worker_skills(engine: AsyncEngine, config, user: Principal, page: Paging) -> list[Skill]:

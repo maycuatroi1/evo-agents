@@ -9,13 +9,24 @@ annotated tag points to (peel). That endpoint is not counted against the API's q
 
 A read that fails leaves the row as it was, with the time of the last read that succeeded, and logs one line; until a
 read succeeds there is no row, and the heartbeat answer carries no nightly.
+
+The hub's own build and whether it runs behind nightly (plan customer-hub-ops-from-cli, criterion a4). The package
+version is always known; the commit when the image was built with the build argument EVO_HUB_COMMIT
+(deploy/hub/Dockerfile), or from a context holding git's HEAD, which deploy/hub/head_commit.py writes to COMMIT_FILE
+(an image Dokploy builds from its clone); a build with neither knows no commit. So the hub also keeps the version at
+nightly's commit (hub_nightly.version), read from ``evo_agents/__init__.py`` at that commit on raw.githubusercontent.com
+once a commit (again while it fails), and ``behind`` compares: with its own commit, the hub runs behind when nightly is
+another commit whose version is not older than its own; without, when nightly's version is newer than its own. Unknown
+(None) until both nightly and its version were read. Each read keeps when the hub began to run behind
+(hub_nightly.behind_since), which the notice of evo_agents.hub.server.health counts its 24 hours from.
 """
 
 from __future__ import annotations
 
 import logging
+import os
 import re
-from datetime import datetime
+from pathlib import Path
 
 import httpx
 from sqlalchemy import func
@@ -25,6 +36,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from evo_agents import __version__
 from evo_agents.hub.runs.core import NIGHTLY_REPO_URL, NIGHTLY_TAG
 from evo_agents.hub.tables import core as tables
+from evo_agents.plugins.compat import SpecError, version_key
 
 log = logging.getLogger(__name__)
 
@@ -39,6 +51,45 @@ HEADERS = {
     "User-Agent": f"git/evo-agents-hub-{__version__}",
 }
 DELIM, FLUSH = b"0001", b"0000"
+COMMIT_ENV = "EVO_HUB_COMMIT"  # the commit the image was built from: the Dockerfile's build argument of the same name
+COMMIT_FILE = Path("/etc/evo-hub-commit")  # the same, read from git's HEAD by deploy/hub/head_commit.py at build time
+VERSION_URL = (
+    NIGHTLY_REPO_URL.replace("https://github.com/", "https://raw.githubusercontent.com/")
+    + "/{commit}/evo_agents/__init__.py"
+)
+VERSION_LINE = re.compile(r'^__version__ = "([^"]+)"$', re.MULTILINE)
+
+
+def build_commit() -> str | None:
+    """The commit the hub's image was built from: EVO_HUB_COMMIT, else the file ``COMMIT_FILE`` the build wrote from
+    git's HEAD; None when neither holds a full commit."""
+    commit = os.environ.get(COMMIT_ENV, "").strip().lower()
+    if not commit:
+        try:
+            commit = COMMIT_FILE.read_text(encoding="utf-8").strip().lower()
+        except (OSError, UnicodeDecodeError):
+            return None
+    return commit if COMMIT.match(commit) else None
+
+
+def behind(
+    nightly_commit: str | None,
+    nightly_version: str | None,
+    commit: str | None = None,
+    version: str | None = None,
+) -> bool | None:
+    """Whether a hub of ``version`` (this package's by default) and ``commit`` when known runs behind nightly at
+    ``nightly_commit``, whose package version is ``nightly_version``; None while either is unknown."""
+    if nightly_commit is None or nightly_version is None:
+        return None
+    version = version or __version__
+    try:
+        theirs, ours = version_key(nightly_version), version_key(version)
+    except SpecError:
+        return None
+    if commit is not None:
+        return commit != nightly_commit and theirs >= ours
+    return theirs > ours
 
 
 def pkt_line(text: str) -> bytes:
@@ -96,9 +147,27 @@ async def read_commit(client: httpx.AsyncClient | None = None) -> str:
     return commit
 
 
-async def refresh(engine: AsyncEngine, read=read_commit) -> dict:
-    """Read where nightly points and keep it with the time of the read; a read that fails keeps what was there and
-    logs one line."""
+async def read_version(commit: str, client: httpx.AsyncClient | None = None) -> str:
+    """The package version at ``commit``; LookupError says why it could not be read."""
+    url = VERSION_URL.format(commit=commit)
+    try:
+        if client is None:
+            async with httpx.AsyncClient(timeout=READ_TIMEOUT) as own:
+                response = await own.get(url, headers={"User-Agent": HEADERS["User-Agent"]})
+        else:
+            response = await client.get(url, headers={"User-Agent": HEADERS["User-Agent"]})
+        response.raise_for_status()
+    except httpx.HTTPError as exc:
+        raise LookupError(f"{type(exc).__name__}: {exc}"[:500]) from exc
+    found = VERSION_LINE.search(response.text)
+    if found is None:
+        raise LookupError(f"no __version__ in evo_agents/__init__.py at {commit}")
+    return found[1]
+
+
+async def refresh(engine: AsyncEngine, read=read_commit, read_at_commit=read_version) -> dict:
+    """Read where nightly points and keep it with the time of the read, the version at that commit (read once a
+    commit) and since when the hub runs behind it; a read that fails keeps what was there and logs one line."""
     nightly = tables.hub_nightly
     try:
         commit = await read()
@@ -108,10 +177,32 @@ async def refresh(engine: AsyncEngine, read=read_commit) -> dict:
         held = {"commit": kept.commit_sha, "read_at": kept.read_at.isoformat()} if kept else {}
         log.warning("nightly not read, the last read kept", extra={"error": str(exc), **held})
         return {"read": False, "error": str(exc), **held}
-    statement = insert(nightly).values(id=1, commit_sha=commit, read_at=func.now())
-    statement = statement.on_conflict_do_update(
-        index_elements=[nightly.c.id], set_={"commit_sha": commit, "read_at": func.now()}
-    ).returning(nightly.c.read_at)
+    async with engine.connect() as conn:
+        kept = (await conn.execute(nightly.select())).one_or_none()
+    version = kept.version if kept is not None and kept.commit_sha == commit else None
+    if version is None:
+        try:
+            version = await read_at_commit(commit)
+        except LookupError as exc:
+            log.warning("the version at nightly not read", extra={"error": str(exc), "commit": commit})
+    late = behind(commit, version, build_commit())
+    since = func.now() if late else None
+    if late and kept is not None and kept.behind_since is not None:
+        since = kept.behind_since
+    if late is None:  # unknown: the hub keeps the time it began to run behind until it knows again
+        since = kept.behind_since if kept is not None else None
+    values = {"commit_sha": commit, "read_at": func.now(), "version": version, "behind_since": since}
+    statement = insert(nightly).values(id=1, **values)
+    statement = statement.on_conflict_do_update(index_elements=[nightly.c.id], set_=values).returning(
+        nightly.c.read_at, nightly.c.behind_since
+    )
     async with engine.begin() as conn:
-        read_at: datetime = (await conn.execute(statement)).scalar_one()
-    return {"read": True, "commit": commit, "read_at": read_at.isoformat()}
+        read_at, behind_since = (await conn.execute(statement)).one()
+    return {
+        "read": True,
+        "commit": commit,
+        "read_at": read_at.isoformat(),
+        "version": version,
+        "behind": late,
+        "behind_since": behind_since.isoformat() if behind_since else None,
+    }

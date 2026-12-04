@@ -423,6 +423,42 @@ def test_a_bridge_unlinks_from_the_cli_the_group_and_a_hub_admin(bridged):
 
 
 @on_pg
+def test_a_chat_admin_pauses_a_bridge_and_bounds_its_bot_turns_and_a_paused_bridge_lets_nothing_out(bridged):
+    client, db, headers, chat = bridged.client, bridged.db, bridged.headers, bridged.chat
+    path = f"/v1/chats/{chat['id']}/bridges/{bridged.bridge_id}"
+    assert client.patch(f"/v1/chats/{chat['id']}/bridges/999999", json={}, headers=headers["owner"]).status_code == 404
+    assert client.patch(path, json={"bot_turns": 1001}, headers=headers["owner"]).status_code == 422
+    assert client.patch(path, json={"state": "stopped"}, headers=headers["owner"]).status_code == 422
+    theirs = client.patch(path, json={"state": "paused"}, headers=headers["other"])
+    assert theirs.status_code in (403, 404), theirs.text  # not in the chat
+    paused = client.patch(path, json={"state": "paused", "bot_turns": 7}, headers=headers["owner"])
+    assert paused.status_code == 200, paused.text
+    ((shown,),) = [paused.json()["bridges"]]
+    assert (shown["state"], shown["bot_turns"]) == ("paused", 7)
+    b = tables.chat_bridges
+    assert sql(db, select(b.c.state["bot_turns"].as_integer(), b.c.paused_by.is_not(None))) == [(7, True)]
+    sent(client, headers["owner"], chat["id"], "held back")
+    core.deliver_events(client)
+    assert [item["text"] for item in out(bridged.fake)] == []  # paused: nothing goes out
+    assert core.said(client, text("still in", group_id=ROOM, message_id="n-1")) == "bridged_in"  # comes in
+    # The same change again changes nothing and is not audited; active again, what is sent goes out.
+    assert client.patch(path, json={"state": "paused", "bot_turns": 7}, headers=headers["owner"]).status_code == 200
+    active = client.patch(path, json={"state": "active", "bot_turns": 0}, headers=headers["owner"])
+    assert active.status_code == 200 and active.json()["bridges"][0]["state"] == "active", active.text
+    assert active.json()["bridges"][0]["bot_turns"] == 0
+    sent(client, headers["owner"], chat["id"], "let out")
+    core.deliver_events(client)
+    assert [item["text"] for item in out(bridged.fake)][-1:] == [f"{OWNER}: let out"]
+    a = tables.audit
+    targets = sql(db, select(a.c.target).where(a.c.action == "chat.bridge_set").order_by(a.c.id))
+    head = f"chat:{chat['id']} bridge:{bridged.bridge_id} kind:{KIND}"
+    assert [target for (target,) in targets] == [
+        f"{head} state=paused bot_turns=7",
+        f"{head} state=active bot_turns=0",
+    ]
+
+
+@on_pg
 def test_the_api_reads_a_bridge_of_its_own_plugin_alone(bridged):
     client = bridged.client
 
@@ -466,6 +502,40 @@ def test_hub_chat_show_lists_the_bridges_and_hub_chat_unbridge_takes_one_off(bri
     assert ChatUnbridge()(argparse.Namespace(chat=chat["id"], bridge=bridged.bridge_id, json=True)) != 0
     assert f"has no bridge {bridged.bridge_id}" in capsys.readouterr().err
     assert bridge_rows(bridged.db) == [(KIND, ROOM, "cli")]
+
+
+@on_pg
+def test_hub_chat_bridge_pauses_a_bridge_and_sets_its_bot_turns(bridged, monkeypatch, capsys):
+    import argparse
+
+    from evo_agents.clikit import UsageError
+    from evo_agents.hub.cli import base
+    from evo_agents.hub.cli.chat import CHAT, ChatBridgeSet, _bot_turns
+    from evo_agents.hub.client import HubError
+
+    client, chat = bridged.client, bridged.chat
+
+    class Hub:
+        def call(self, method, path, body=None):
+            answer = client.request(method, path, json=body, headers=bridged.headers["owner"])
+            if answer.status_code >= 400:
+                raise HubError(answer.json()["message"], answer.status_code, answer.json()["error"])
+            return answer.json()
+
+    monkeypatch.setattr(base, "signed_in", lambda: (Hub(), None))
+    assert "bridge" in [command.name for command in CHAT.children]
+    assert (_bot_turns("off"), _bot_turns("12"), _bot_turns(None)) == (0, 12, None)
+    for wrong in ("-1", "1001", "many"):
+        with pytest.raises(UsageError):
+            _bot_turns(wrong)
+    args = {"chat": chat["id"], "bridge": bridged.bridge_id, "json": False}
+    assert ChatBridgeSet()(argparse.Namespace(**args, state="paused", bot_turns="12")) == 0
+    shown = capsys.readouterr().out
+    assert f"#{bridged.bridge_id} {KIND} {ROOM} (paused, bot turns 12)" in shown, shown
+    assert ChatBridgeSet()(argparse.Namespace(**args, state=None, bot_turns=None)) != 0
+    assert "--state" in capsys.readouterr().err
+    assert ChatBridgeSet()(argparse.Namespace(**args, state="active", bot_turns="off")) == 0
+    assert f"#{bridged.bridge_id} {KIND} {ROOM} (bot turns unbounded)" in capsys.readouterr().out
 
 
 @on_pg

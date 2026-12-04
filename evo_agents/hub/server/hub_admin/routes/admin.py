@@ -1,6 +1,11 @@
-"""Hub administration, for the logins listed in EVO_HUB_ADMINS only: users, grants, what needs an admin, row counts,
+"""Hub administration, for the hub admins only: users, grants, what needs an admin, row counts,
 and the retention of built graphs. (The admins of a self-managed project give grants on it through
 ``evo_agents.hub.server.project_registry.routes.project_admin``.)
+
+PUT /v1/admin/users/{login}/admin makes a member a hub admin beside those EVO_HUB_ADMINS lists (users.admin_granted_at,
+revision 0288), and DELETE takes it back; neither takes the flag from a login the config lists, which wins, nor from
+the last hub admin. Each change writes the audit row ``user.admin``. A credential the api process holds
+(``security.HELD_TTL``) is read again once the change commits.
 
 GET /v1/admin/overview answers what an admin may have to act on, in one read: members and how many were seen lately,
 tokens about to expire or long unused, the grants of each project, the bytes the blob store holds and the objects
@@ -37,6 +42,7 @@ from evo_agents.hub.server.autonomy.service import guards as route_autonomy
 from evo_agents.hub.server.base.models import PROJECT_NAME, Login, ProjectName
 from evo_agents.hub.server.errors import ErrorBody
 from evo_agents.hub.server.hub_admin.models.admin import (
+    ADMIN_REFUSALS,
     MISSING,
     SHA256,
     AdminOverview,
@@ -44,6 +50,7 @@ from evo_agents.hub.server.hub_admin.models.admin import (
     GrantRequest,
     KgPruned,
     PruneRequest,
+    UserAdmin,
     UserRow,
 )
 from evo_agents.hub.server.hub_admin.service import admin as service
@@ -74,6 +81,24 @@ class ScrubPurgeRequest(BaseModel):
 @router.get("/users", response_model=list[UserRow], responses={403: {"model": ErrorBody}, **PAGED})
 async def users(request: Request, page: Paging = WHOLE) -> list[UserRow]:
     return await service.users(request.app.state.engine, request.app.state.config, page)
+
+
+@router.put(
+    "/users/{login}/admin", response_model=UserAdmin, responses=ADMIN_REFUSALS, dependencies=[route_autonomy.K12]
+)
+async def make_admin(request: Request, login: Login, user: AdminUser) -> UserAdmin:
+    """Make ``login`` a hub admin, beside those EVO_HUB_ADMINS lists."""
+    state = request.app.state
+    return await service.set_admin(state.engine, state.config, user, login, True)
+
+
+@router.delete(
+    "/users/{login}/admin", response_model=UserAdmin, responses=ADMIN_REFUSALS, dependencies=[route_autonomy.K12]
+)
+async def unmake_admin(request: Request, login: Login, user: AdminUser) -> UserAdmin:
+    """Take back the hub admin a hub admin made of ``login``: 409 for a login EVO_HUB_ADMINS lists, or the last admin."""
+    state = request.app.state
+    return await service.set_admin(state.engine, state.config, user, login, False)
 
 
 async def revoke_taken(request: Request, run_ids: list[int]) -> None:

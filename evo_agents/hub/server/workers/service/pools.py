@@ -8,7 +8,10 @@ caller's pools, GET /v1/worker-pools/{name} shows one with its nodes, and PATCH 
 settings: the nodes take the new slots and projects in their rows (``projects.serve`` for each, with its
 refusals) and the new labels through ``node_labels``, so each daemon learns them from its next heartbeat answer as it
 learns a worker's settings. DELETE /v1/worker-pools/{name} deletes a pool with no live node, and its join tokens; its
-revoked nodes stay revoked, in no pool. A pool belongs to the member who made it, as a worker does; only they see or change it, and
+revoked nodes stay revoked, in no pool. POST /v1/worker-pools/{name}/nodes makes a live worker of the pool's owner, or one
+another member shares with them, a node (``add_node``: an own worker takes the pool's slots, its projects added to the
+worker's own; a shared one keeps its owner's settings and must serve the pool's projects), and DELETE .../nodes/{worker} takes one
+out (``remove_node``); neither cuts a run the worker holds. A pool belongs to the member who made it, as a worker does; only they see or change it, and
 another member's pool is 404, as a name the hub never had. Each of its nodes is a worker of that member, shared or not
 by the rules of shared workers.
 
@@ -162,12 +165,25 @@ def shown_value(value) -> str:
     return f"[{','.join(value)}]" if isinstance(value, list) else str(value)
 
 
-async def serve_projects(conn: AsyncConnection, user: Principal, pool_id: int, was: dict, projects: list[str]) -> None:
-    """The pool and each of its live nodes serve exactly ``projects``: the writer role on each one added, and none
-    dropped that a node still needs (``projects.serve``, whose 409 changes nothing)."""
+async def serve_projects(
+    conn: AsyncConnection, user: Principal, pool_id: int, owners: list[int], was: dict, projects: list[str]
+) -> None:
+    """The pool and each of its live nodes that ``owners`` own serve exactly ``projects``: the writer role on each one
+    added, and none dropped that a node still needs (``projects.serve``, whose 409 changes nothing). A node another
+    member shares keeps the projects its owner set: 409 when it lacks one of ``projects``, before anything changes."""
     added_ids = await writable(conn, user, [name for name in projects if name not in was])
-    for node_id, node in await store.live_nodes(conn, pool_id):
-        await serve(conn, user, node_id, node, await project_store.served(conn, node_id), projects)
+    live = await store.live_nodes(conn, pool_id)
+    for node_id, node, owner_id in live:
+        if owner_id not in owners:
+            missing = sorted(set(projects) - set(await project_store.served(conn, node_id)))
+            if missing:
+                raise Conflict(
+                    f"worker {node} is shared with the pool and does not serve {', '.join(missing)}: its owner adds "
+                    f"the project first, or take it out (`evo-agents worker pool remove-node`)"
+                )
+    for node_id, node, owner_id in live:
+        if owner_id in owners:
+            await serve(conn, user, node_id, node, await project_store.served(conn, node_id), projects)
     dropped = [project_id for name, project_id in was.items() if name not in projects]
     if dropped:
         await store.drop_projects(conn, pool_id, dropped)
@@ -176,8 +192,9 @@ async def serve_projects(conn: AsyncConnection, user: Principal, pool_id: int, w
 
 
 async def update(engine: AsyncEngine, user: Principal, name: str, body: PoolUpdate) -> Pool:
-    """Change the settings ``body`` gives of the pool ``name``; its live nodes take them. Giving the values it has
-    changes nothing and is not audited."""
+    """Change the settings ``body`` gives of the pool ``name``; its live nodes take them, but for the slots and projects
+    of a worker another member shares (``serve_projects``). Giving the values it has changes nothing and is not
+    audited."""
     async with UnitOfWork(engine) as conn:
         wanted = body.model_dump(exclude_none=True)
         if "projects" in wanted:  # a set: the order says nothing
@@ -192,12 +209,12 @@ async def update(engine: AsyncEngine, user: Principal, name: str, body: PoolUpda
         changed = {field: value for field, value in wanted.items() if value != now[field]}
         if changed:  # the values it has already: nothing changes, nothing is audited
             if "projects" in changed:
-                await serve_projects(conn, user, row.id, was_projects, changed["projects"])
+                await serve_projects(conn, user, row.id, owners_of(row, user), was_projects, changed["projects"])
             await store.set_pool(
                 conn, row.id, {field: value for field, value in changed.items() if field != "projects"}
             )
             if "slots" in changed:
-                await store.set_node_slots(conn, row.id, changed["slots"])
+                await store.set_node_slots(conn, row.id, changed["slots"], owners_of(row, user))
             changes = " ".join(
                 f"{field}={shown_value(now[field])}->{shown_value(value)}" for field, value in changed.items()
             )
@@ -215,10 +232,81 @@ async def delete(engine: AsyncEngine, user: Principal, name: str) -> int:
             raise Conflict(f"pool {row.name} is the pool of an agent: it goes when its agent is deleted")
         live = await store.live_nodes(conn, row.id)
         if live:
-            nodes = ", ".join(f"{node} (#{worker_id})" for worker_id, node in live)
+            nodes = ", ".join(f"{node} (#{worker_id})" for worker_id, node, _ in live)
             raise Conflict(
                 f"pool {row.name} still has live nodes: {nodes}; revoke them first (`evo-agents worker revoke`)"
             )
         await store.delete_pool(conn, row.id)
         await Auditor(conn, None, user).record(audit.WORKER_POOL_DELETE, target(row.id, row.name))
         return row.id
+
+
+# Adding and removing nodes
+
+
+def node_target(row, worker) -> str:
+    return f"{target(row.id, row.name)} worker:{worker.id} name={worker.name}"
+
+
+def owners_of(row, user: Principal) -> list[int]:
+    """Whose workers are the pool's own nodes: its owner's, and the caller's too for the pool of an agent, whose nodes
+    are their token creator's workers."""
+    return [row.owner_id] if row.agent_id is None else sorted({row.owner_id, user.user_id})
+
+
+async def node_row(conn: AsyncConnection, user: Principal, row, ref: str):
+    """The live worker ``ref`` (an id, or a name in any case) that may be a node of the pool ``row``: a worker of
+    ``owners_of`` the pool, or another member's worker shared with the pool's owner (``docs/workers.md``, Shared
+    workers); 404 for none, as for a worker the hub never had."""
+    worker = await store.worker_to_add(conn, owners_of(row, user), ref, shared_to=row.owner_id)
+    if worker is None or worker.revoked_at is not None:
+        raise NotFound(f"no live worker {ref} of the pool's owner or shared with them: see `evo-agents worker list`")
+    return worker
+
+
+async def add_node(engine: AsyncEngine, user: Principal, name: str, ref: str) -> Pool:
+    """Make the live worker ``ref`` a node of the pool ``name``: a worker of the pool's owner takes the pool's slots and
+    serves the pool's projects besides its own (the writer role on each one added), so it drops no project and no run
+    it holds is cut. A worker another member shares keeps its slots and projects, which its owner sets: 409 unless it
+    serves each project of the pool already. 409 for a worker of another pool; a worker of the pool already changes
+    nothing and is not audited."""
+    async with UnitOfWork(engine) as conn:
+        row = await pool_row(conn, user, name, lock=True)
+        worker = await node_row(conn, user, row, ref)
+        if worker.pool_id == row.id:
+            return await one_pool(conn, user, name)
+        if worker.pool_id is not None:
+            raise Conflict(
+                f"worker {worker.name} is a node of another pool: take it out first "
+                f"(`evo-agents worker pool remove-node`)"
+            )
+        served = await project_store.served(conn, worker.id)
+        pooled = await store.pool_projects(conn, row.id)
+        if worker.owner_id in owners_of(row, user):
+            await serve(conn, user, worker.id, worker.name, served, sorted({*served, *pooled}))
+            await store.set_node_pool(conn, worker.id, row.id, row.slots)
+        else:
+            missing = sorted(set(pooled) - set(served))
+            if missing:
+                raise Conflict(
+                    f"worker {worker.name} is shared but does not serve {', '.join(missing)}: its owner adds the "
+                    f"project{'s' if len(missing) > 1 else ''} first (`evo-agents worker projects --add`)"
+                )
+            await store.set_node_pool(conn, worker.id, row.id)
+        await Auditor(conn, None, user).record(audit.WORKER_POOL_NODE_ADD, node_target(row, worker))
+        log.info("worker pool node added", extra={"pool_id": row.id, "worker_id": worker.id})
+        return await one_pool(conn, user, name)
+
+
+async def remove_node(engine: AsyncEngine, user: Principal, name: str, ref: str) -> Pool:
+    """Take the worker ``ref`` out of the pool ``name``: it stays live, in no pool, with its slots, projects and the
+    runs it holds, which go on to their end. 404 for a worker that is no node of the pool."""
+    async with UnitOfWork(engine) as conn:
+        row = await pool_row(conn, user, name, lock=True)
+        worker = await store.worker_to_add(conn, [row.owner_id, user.user_id], ref, pool_id=row.id)
+        if worker is None or worker.pool_id != row.id:
+            raise NotFound(f"worker {ref} is no node of pool {row.name}: see `evo-agents worker pool show {row.name}`")
+        await store.set_node_pool(conn, worker.id, None)
+        await Auditor(conn, None, user).record(audit.WORKER_POOL_NODE_REMOVE, node_target(row, worker))
+        log.info("worker pool node removed", extra={"pool_id": row.id, "worker_id": worker.id})
+        return await one_pool(conn, user, name)

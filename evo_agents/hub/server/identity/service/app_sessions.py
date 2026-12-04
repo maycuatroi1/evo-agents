@@ -30,7 +30,7 @@ from evo_agents.hub.server.identity.models.app_sessions import (
 from evo_agents.hub.server.identity.models.auth import SignedIn
 from evo_agents.hub.server.identity.repository import app_sessions as repository
 from evo_agents.hub.server.orgs.repository import chart as org_store
-from evo_agents.hub.server.security import APP, WEB, WWW_AUTHENTICATE, Principal, admin_login, issue_token
+from evo_agents.hub.server.security import APP, WEB, WWW_AUTHENTICATE, Principal, admin_of, issue_token
 
 log = logging.getLogger("evo_agents.hub.server.identity.routes.app_sessions")
 
@@ -102,13 +102,13 @@ async def app_session(
         issued = await issue_token(conn, user_id, APP, HOST_PREFIX + body.app)
         target = HOST_PREFIX + body.app
         await audit.record(conn, actor_id=user_id, token_id=issued.token_id, action=audit.LOGIN, target=target)
-        admin_as = await repository.admin_as(conn, user_id, admin_login())
+        admin = await admin_of(conn, config, user_id)
     log.info("signed in", extra={"login": login, "kind": APP, "token_id": issued.token_id})
     return SignedIn(
         token=issued.token,
         token_id=issued.token_id,
         login=login,
-        admin=config.is_admin(admin_as),
+        admin=admin,
         expires_at=issued.expires_at,
     )
 

@@ -6,6 +6,8 @@ the machine token of ``evo-agents hub login`` (/v1/worker-pools, ``evo_agents.hu
 - ``pool list`` and ``pool show NAME``: the pools, and one with its nodes.
 - ``pool set NAME``: its settings changed; its nodes take them from their next heartbeat answer. A list given replaces
   the pool's whole list, and ``--no-labels``, ``--no-taints`` and ``--no-accepted-findings`` empty one.
+- ``pool add-node NAME --worker W`` and ``pool remove-node NAME --worker W``: a live worker of the pool's owner made a
+  node of the pool, or taken out of it; the runs it holds go on.
 - ``pool token create NAME``: a join token, ``evj_...``, printed once; ``pool token list NAME`` and ``pool token
   revoke NAME ID``.
 - ``pool user-data NAME``: a new join token, and the cloud-init user-data of a new machine of the pool on stdout
@@ -212,6 +214,31 @@ class PoolDelete(WorkerCommand):
         return Answer({"deleted": name}, Text(f"Deleted pool {name} and its join tokens."))
 
 
+WORKER = Arg("--worker", required=True, metavar="W", help="the worker's id or name (`evo-agents worker list`)")
+
+
+class PoolAddNode(WorkerCommand):
+    name = "add-node"
+    help = "make a live worker of the pool's owner a node of the pool; the runs it holds go on"
+    word = "pool"
+    arguments = (POOL_NAME, WORKER, JSON)
+
+    def run(self, ctx: WorkerContext) -> Result:
+        answer = object_of(signed_in(), "POST", path_of(ctx.args.name, "nodes"), {"worker": ctx.args.worker})
+        return Answer(answer, Text(f"Added {ctx.args.worker} to pool {answer['name']}.\n{pool_text(answer)}"))
+
+
+class PoolRemoveNode(WorkerCommand):
+    name = "remove-node"
+    help = "take a node out of the pool; it stays live, in no pool, and the runs it holds go on"
+    word = "pool"
+    arguments = (POOL_NAME, WORKER, JSON)
+
+    def run(self, ctx: WorkerContext) -> Result:
+        answer = object_of(signed_in(), "DELETE", path_of(ctx.args.name, "nodes", ctx.args.worker))
+        return Answer(answer, Text(f"Took {ctx.args.worker} out of pool {answer['name']}.\n{pool_text(answer)}"))
+
+
 class TokenCreate(WorkerCommand):
     name = "create"
     help = "a join token, evj_..., printed once"
@@ -329,6 +356,6 @@ TOKEN = Group(
 POOL = Group(
     "pool",
     "your worker pools and their join tokens (needs `hub login`)",
-    (PoolCreate(), PoolList(), PoolShow(), PoolSet(), PoolDelete(), TOKEN, UserData()),
+    (PoolCreate(), PoolList(), PoolShow(), PoolSet(), PoolDelete(), PoolAddNode(), PoolRemoveNode(), TOKEN, UserData()),
     dest="pool_command",
 )

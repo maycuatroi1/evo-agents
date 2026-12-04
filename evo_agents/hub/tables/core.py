@@ -98,7 +98,10 @@ users = Table(
     when("last_seen_at"),
     Column("run_reach", ARRAY(Text), nullable=False, server_default="{}"),  # 0193, 0208, 0209, 0223: REACH_GROUPS
     Column("admin_login", Text),  # 0203: the EVO_HUB_ADMINS login bound to this account (security.admin_login)
+    Column("admin_granted_at", DateTime(timezone=True)),  # 0288: a hub admin made it one (security.admin_granted)
+    Column("admin_granted_by", BigInteger),
     PrimaryKeyConstraint("id", name="users_pkey"),
+    ForeignKeyConstraint(["admin_granted_by"], ["users.id"], ondelete="SET NULL", name="users_admin_granted_by_fkey"),
     UniqueConstraint("github_id", name="users_github_id_key"),
 )
 Index("users_login_key", func.lower(users.c.login), unique=True)  # GitHub logins are case-insensitive
@@ -608,6 +611,7 @@ notifications, notification_channels, notification_deliveries = tables_decisions
 workflow_run_reads = tables_decisions.workflow_read_table(metadata)  # the hub's latest read of a waited run (0236)
 secrets, secret_bindings, credential_leases = tables_credentials.credential_tables(metadata)  # 0011
 secret_scrubs = tables_credentials.scrub_table(metadata)  # each scrub of a leaked value from a project (0285)
+secret_transfers = tables_credentials.secret_transfer_table(metadata)  # copies of a secret to this hub (0289)
 auth_apps, app_identities = tables_app_sessions.app_session_tables(metadata)  # apps that sign members in (0262)
 member_tasks, project_webhooks, webhook_deliveries = tables_workspace.member_task_tables(metadata)  # 0263
 dlp_policies, dlp_counts = tables_workspace.dlp_tables(metadata)  # a project's DLP policy and its counts (0264)

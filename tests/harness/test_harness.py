@@ -578,7 +578,9 @@ def report(harness: Path, kind: str):
 def test_the_hub_keys_validate(harness: Path):
     add_hub_sink(harness)
     manifest = harness / "harness.yaml"
-    manifest.write_text(manifest.read_text() + "hub: {project: demo}\n", encoding="utf-8")
+    manifest.write_text(
+        manifest.read_text() + "hub: {project: demo, url: 'https://agents.northwind.example'}\n", encoding="utf-8"
+    )
     plan = harness / "plans/active/demo-plan.yaml"
     digest = plan_digest(load_yaml(plan))  # with hub.project set, the digest must be the plan's own
     plan.write_text(plan.read_text() + f"hub: {{project: demo, revision: 3, digest: '{digest}'}}\n", encoding="utf-8")
@@ -591,6 +593,8 @@ def test_the_hub_keys_validate(harness: Path):
     [
         ("harness", "hub: {}\n", "hub.project"),
         ("harness", "hub: {project: Demo}\n", "hub.project"),
+        ("harness", "hub: {project: demo, url: 'http://agents.northwind.example'}\n", "hub.url"),
+        ("harness", "hub: {project: demo, url: 'agents.northwind.example'}\n", "hub.url"),
         ("plan", f"hub: {{project: demo, revision: 0, digest: '{DIGEST}'}}\n", "hub.revision"),
         ("plan", "hub: {project: demo, revision: 1, digest: 'abc'}\n", "hub.digest"),
         ("plan", f"hub: {{project: demo, digest: '{DIGEST}'}}\n", "hub.revision"),
@@ -661,7 +665,9 @@ def hub_managed(harness: Path, revision: int = 4) -> Path:
 
     add_hub_sink(harness)
     manifest = harness / "harness.yaml"
-    manifest.write_text(manifest.read_text() + "hub: {project: demo}\n", encoding="utf-8")
+    manifest.write_text(
+        manifest.read_text() + "hub: {project: demo, url: 'https://agents.northwind.example'}\n", encoding="utf-8"
+    )
     plan = harness / "plans/active/demo-plan.yaml"
     body = read_plan(plan).body
     plan.write_text(render(body, "demo", revision, plan_digest(body)), encoding="utf-8")

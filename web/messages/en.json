@@ -8423,7 +8423,8 @@
       "kg_build_halted": "Knowledge graph builds of a project keep stopping and are no longer queued again",
       "machine_stopped": "A machine stopped taking runs",
       "run_stuck": "A run is stuck: no worker takes it, or no decision resumes it",
-      "plan_idle": "A plan has a ready step and has never run"
+      "plan_idle": "A plan has a ready step and has never run",
+      "hub_behind": "The hub has run behind nightly for a day"
     },
     "item": {
       "unread": "Unread",

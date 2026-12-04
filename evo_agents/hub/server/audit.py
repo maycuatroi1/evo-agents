@@ -40,6 +40,9 @@ WEBHOOK_DELETE = "webhook.delete"
 EMAIL_ADD = "user_email.add"
 EMAIL_REMOVE = "user_email.remove"
 GRANT_PUT = "grant.put"
+# A hub admin made an account a hub admin, or took that back (evo_agents.hub.server.hub_admin.service.admin.set_admin);
+# the target is "user:<login> admin=on|off".
+USER_ADMIN = "user.admin"
 GRANT_DELETE = "grant.delete"
 PROJECT_REGISTER = "project.register"
 PROJECT_UPDATE = "project.update"
@@ -105,6 +108,10 @@ WORKER_POOL_UPDATE = "worker_pool.update"
 WORKER_POOL_TOKEN = "worker_pool.token"
 WORKER_POOL_TOKEN_REVOKE = "worker_pool.token_revoke"
 WORKER_POOL_DELETE = "worker_pool.delete"
+# The owner of a pool added a worker of theirs to it, or took one out of it: "pool:<id> name=<n> worker:<id>
+# name=<n>" (evo_agents.hub.server.workers.service.pools.add_node, remove_node)
+WORKER_POOL_NODE_ADD = "worker_pool.node_add"
+WORKER_POOL_NODE_REMOVE = "worker_pool.node_remove"
 # A hub admin named the shared KG pool, "pool:<id> name=<n> owner=<login>", or cleared it, "pool:<id> name=<n>
 # kg_shared=off"; the hub added a project to it, "pool:<id> name=<n> project=<name>" (evo_agents.hub.server.kg.repository.shared_pool)
 WORKER_POOL_KG_SHARED = "worker_pool.kg_shared"
@@ -127,6 +134,10 @@ RUN_CAUSE = (
     "run.cause"  # a plugin classified the cause of a failed run, or a writer restored it: "<project> run:<id> ..."
 )
 RUN_PRIORITY = "run.priority"  # a writer changed a queued run's priority: "<project> run:<id> priority=<was>-><new>"
+# a writer moved a queued run to another agent profile: "<project> run:<id> profile=@<was>:v<n>->@<new>:v<n>"
+RUN_PROFILE = "run.profile"
+# a writer set the state of a work item of the Loop: "<project> loop_item:<id> state=<was>-><new>"
+LOOP_ITEM_STATE = "loop.item_state"
 RUN_DISPATCH = "run.dispatch"  # a member queued a run of a ready step
 RUN_DISPATCH_PLAN = "run.dispatch_plan"  # a member queued a plan run: "<project>/<plan> run:<id>", no step
 # a member handed a plan to a system's entry agent (``plan_systems``): "<project>/<plan> run:<id> system:<slug>
@@ -189,6 +200,12 @@ SECRET_BIND = "secret.bind"
 # /v1/secrets/{name}): "secret:<id> workers=<names>", "secret:<id> pools=<names>" or "secret:<id> anywhere".
 SECRET_REBIND = "secret.rebind"
 SECRET_DELETE = "secret.delete"  # the owner deleted it: its sealed value and bindings went, its leases were revoked
+# A copy of the owner's secret between two hubs (evo-agents hub secret copy), one row on each hub, never its value or
+# name. secret.copy_out on the hub it left, as it sealed the value to the other hub's key: "secret:<id> to=<hub url>
+# transfer=<n>"; secret.copy_in on the hub it reached, as it opened and wrote it: "secret:<id> from=<hub url>
+# transfer=<n>", where n is the id of the request in that hub's secret_transfers.
+SECRET_COPY_OUT = "secret.copy_out"
+SECRET_COPY_IN = "secret.copy_in"
 # A project's admin scrubbed a leaked value from it (evo_agents.hub.server.credentials.service.scrubs): "<project>
 # scrub=<id> sha256=<first 8 hex digits> <kind>=<rows> ... kg_build=<id or none>", never the value or more of its hash.
 SECRET_SCRUB = "secret.scrub"
@@ -203,7 +220,8 @@ SHARE_REVOKE = "share.revoke"
 # A member's accounts (docs/credentials.md, section Accounts): an env secret's settings, by its id ("secret:<id>
 # weight=<n> priority=<n> paused=<yes|no>"), and the member's policy for a project, in that project ("<project>
 # strategy=<s> cooldown=<seconds> failover=<yes|no> max_failovers=<n>", or the project alone when it was dropped).
-ACCOUNT_SET = "account.set"  # the owner changed the weight or priority of an account, or paused or resumed it
+# the owner changed the weight or priority of an account, paused or resumed it, or renamed it (" renamed=yes")
+ACCOUNT_SET = "account.set"
 ACCOUNT_POLICY_PUT = "account.policy-put"  # the member set their policy for the project
 ACCOUNT_POLICY_DELETE = "account.policy-delete"  # the member dropped it: the defaults hold again
 # A provider account (evo_agents.hub.server.accounts.service.provider_accounts), a member's in no project and an agent's in its project:
@@ -298,6 +316,9 @@ CHAT_LABEL = "chat.label"
 # (evo_agents.hub.server.chats.service.bridges).
 CHAT_BRIDGE = "chat.bridge"
 CHAT_UNBRIDGE = "chat.unbridge"
+# a chat admin or a hub admin paused a bridge, made it active or set the bound on the turns of its bots: "chat:<id>
+# bridge:<id> kind:<kind> state=<active|paused> bot_turns=<n>", each part only when it changed
+CHAT_BRIDGE_SET = "chat.bridge_set"
 # The hub's store of plugins (evo_agents.hub.server.plugins.service.store), outside any project; the target is
 # "plugin:<name>@<version>", never a manifest, a bundle or a signature.
 PLUGIN_PUBLISH = "plugin.publish"  # a hub admin published a signed version, which the hub now holds

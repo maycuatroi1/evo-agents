@@ -6,7 +6,6 @@ from __future__ import annotations
 from sqlalchemy import exists, func, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection
-from sqlalchemy.sql import ColumnElement
 
 from evo_agents.hub.tables import core as tables
 
@@ -65,12 +64,6 @@ async def tie(conn: AsyncConnection, app_id: int, subject: str, user_id: int) ->
 async def seen(conn: AsyncConnection, user_id: int) -> None:
     users = tables.users
     await conn.execute(update(users).values(last_seen_at=func.now()).where(users.c.id == user_id))
-
-
-async def admin_as(conn: AsyncConnection, user_id: int, admin_login: ColumnElement) -> str | None:
-    """``admin_login`` (the login the admins of the hub's config name a member by) of ``user_id``, or None."""
-    users = tables.users
-    return (await conn.execute(select(admin_login).where(users.c.id == user_id))).scalar_one_or_none()
 
 
 async def apps(conn: AsyncConnection):

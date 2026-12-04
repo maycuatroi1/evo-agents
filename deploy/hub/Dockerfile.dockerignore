@@ -8,6 +8,11 @@
 !MANIFEST.in
 !evo_agents/
 !deploy/hub/core-plugins.txt
+# git's HEAD and refs and the script that reads them, for the commit of the image (deploy/hub/head_commit.py).
+!.git/HEAD
+!.git/refs/heads/
+!.git/packed-refs
+!deploy/hub/head_commit.py
 # Caches that can sit inside the package directory.
 **/__pycache__
 **/*.py[cod]

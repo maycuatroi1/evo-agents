@@ -19,6 +19,7 @@ from sqlalchemy import (
     table,
     true,
     union_all,
+    update,
 )
 from sqlalchemy.dialects.postgresql import ARRAY, aggregate_order_by, array_agg
 from sqlalchemy.dialects.postgresql import insert as pg_insert
@@ -47,15 +48,16 @@ TOKEN_UNUSED = and_(
 )
 
 
-def _users(admin_login):
-    """Every user by login whatever its case, with the number of their live tokens; ``admin_login`` is the column of
-    ``security.admin_login``."""
+def _users(admin_login, admin_granted):
+    """Every user by login whatever its case, with the number of their live tokens; ``admin_login`` and
+    ``admin_granted`` are the columns of ``security.admin_login`` and ``security.admin_granted``."""
     users, tokens = tables.users, tables.tokens
     live = select(func.count()).select_from(tokens).where(tokens.c.user_id == users.c.id, TOKEN_LIVE)
     return select(
         users.c.id,
         users.c.login,
         admin_login.label("admin_login"),
+        admin_granted.label("admin_granted"),
         users.c.github_id.is_not(None).label("signed_in"),
         users.c.created_at,
         users.c.last_seen_at,
@@ -242,11 +244,37 @@ def _failed_builds():
     )
 
 
-async def users_page(conn: AsyncConnection, page: Paging, admin_login):
-    """The page ``page`` of every user, and the grants of its users; ``admin_login`` is ``security.admin_login()``."""
-    rows = await page.rows(conn, _users(admin_login))
+async def users_page(conn: AsyncConnection, page: Paging, admin_login, admin_granted):
+    """The page ``page`` of every user, and the grants of its users; ``admin_login`` and ``admin_granted`` are
+    ``security.admin_login()`` and ``security.admin_granted()``."""
+    rows = await page.rows(conn, _users(admin_login, admin_granted))
     grant_rows = (await conn.execute(_user_grants([row.id for row in rows]))).all()
     return rows, grant_rows
+
+
+async def admin_holder(conn: AsyncConnection, login: str, admin_login):
+    """(id, login, admin_login, granted) of the user ``login`` whatever its case, locked for the change of its admin
+    flag; None for a login the hub has no row of."""
+    users = tables.users
+    query = select(users.c.id, users.c.login, admin_login.label("admin_login"), users.c.admin_granted_at.is_not(None))
+    query = query.where(func.lower(users.c.login) == login.lower()).with_for_update(of=users)
+    return (await conn.execute(query)).first()
+
+
+async def lock_granted_admins(conn: AsyncConnection) -> set[int]:
+    """The ids of the users holding the grant of a hub admin, each row locked in id order, so that two takings back
+    of a grant at once count the admins one after the other."""
+    users = tables.users
+    query = select(users.c.id).where(users.c.admin_granted_at.is_not(None)).order_by(users.c.id)
+    return set((await conn.execute(query.with_for_update(of=users))).scalars())
+
+
+async def set_admin_grant(conn: AsyncConnection, user_id: int, by: int | None) -> None:
+    """Give user ``user_id`` the grant of a hub admin from ``by``, or take it back when ``by`` is None."""
+    users = tables.users
+    granted_at = None if by is None else func.now()
+    values = {"admin_granted_at": granted_at, "admin_granted_by": by}
+    await conn.execute(update(users).values(**values).where(users.c.id == user_id))
 
 
 async def project_row(conn: AsyncConnection, name: str):

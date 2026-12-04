@@ -19,7 +19,8 @@ bridges a group with no Telegram anywhere.
    `bridge_link(conn, plugin, kind, code, group_id)`. The checks of step 1 run again, as the code's maker. A code is used
    once; a group bridges one chat at a time (409 while it is bridged). The link is audited as `chat.bridge`.
 
-`GET /v1/chats/{id}` lists the chat's `bridges`: id, kind, the group's id, who linked it and when.
+`GET /v1/chats/{id}` lists the chat's `bridges`: id, kind, the group's id, who linked it and when, its state and its
+bound on bot turns.
 
 ## Unlinking
 
@@ -31,6 +32,16 @@ bridges a group with no Telegram anywhere.
 | a hub admin | the same route when in the chat, or the plugin's admin route, `bridge_unlink(..., by="admin", actor=)` | `admin` |
 
 An unlinked bridge carries nothing either way; its row stays with who unlinked it, when and from where.
+
+## Pause and bot turns
+
+A chat admin (or a hub admin in the chat) pauses a bridge or makes it active again, and sets the bound on the turns
+bots take in one thread of its group, with `PATCH /v1/chats/{id}/bridges/{bridge}` (`{"state": "paused"|"active",
+"bot_turns": N}`, either field) or `evo-agents hub chat bridge CHAT BRIDGE --state paused --bot-turns 6` (`off` or 0:
+no bound, at most 1000). A paused bridge sends nothing of the chat out (`bridge_message` answers None), while what its
+group writes still comes in. The bound is the key `bot_turns` of the bridge's state, the one the group's own command
+sets (the Telegram plugin's `/botturns`). Each change is audited as `chat.bridge_set`; a change to what the bridge
+already has is not. `GET /v1/chats/{id}` gives each bridge's `state` and `bot_turns` (null: the plugin's default).
 
 ## In: the group to the hub
 

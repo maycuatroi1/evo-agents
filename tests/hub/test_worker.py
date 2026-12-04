@@ -540,7 +540,7 @@ def test_a_nightly_read_keeps_the_commit_and_one_that_fails_keeps_the_last_read_
         pool = await open_pool(HubConfig(dsn=hub_db.dsn, data_dir=Path("."), pool_min_size=1, pool_max_size=2))
         engine = make_engine(pool)
         try:
-            return [await nightly.refresh(engine, read) for read in reads]
+            return [await nightly.refresh(engine, read, version) for read in reads]
         finally:
             await engine.dispose()
             await pool.close()
@@ -550,6 +550,9 @@ def test_a_nightly_read_keeps_the_commit_and_one_that_fails_keeps_the_last_read_
 
     async def fails():
         raise LookupError("HTTPStatusError: 503")
+
+    async def version(commit):
+        return "0.1.0"
 
     caplog.set_level(logging.WARNING, logger="evo_agents.hub.nightly")
     (none_yet,) = asyncio.run(refresh(fails))

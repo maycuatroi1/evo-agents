@@ -14,7 +14,8 @@ open, or when none was asked for), update_outcome how (``runs.UPDATE_NOW_OUTCOME
 daemon said. The columns of 0108 keep the newest report of its daemon's doctor (``evo_agents.hub.server.workers.service.doctor``):
 doctor_at, when the hub took it; doctor_high and doctor_medium, its findings of each severity; doctor_findings, the
 findings (code, severity, detail). hub_nightly (0065) is one row, the commit the tag nightly pointed to when the hub last read it and when
-that was (``evo_agents.hub.nightly``), absent until the hub first read it. browser (0119) is what its last heartbeat
+that was (``evo_agents.hub.nightly``), absent until the hub first read it; 0286 adds the package version at that commit,
+since when the hub runs behind it and when its hub admins were told (``evo_agents.hub.server.health``). browser (0119) is what its last heartbeat
 said of the Chromium its daemon starts for a run (``evo_agents.worker.browser``), NULL when it said nothing of one.
 The columns of 0146 keep its owner's Install browser as those of 0065 keep Update now: browser_install_requested_at,
 browser_install_ended_at, browser_install_outcome (``runs.BROWSER_INSTALL_OUTCOMES``) and browser_install_reason
@@ -129,6 +130,9 @@ def nightly_table(metadata: MetaData) -> Table:
         Column("id", SmallInteger, nullable=False, server_default="1"),
         Column("commit_sha", Text, nullable=False),
         Column("read_at", DateTime(timezone=True), nullable=False),
+        Column("version", Text),
+        Column("behind_since", DateTime(timezone=True)),
+        Column("behind_told_at", DateTime(timezone=True)),
         PrimaryKeyConstraint("id", name="hub_nightly_pkey"),
     )
 

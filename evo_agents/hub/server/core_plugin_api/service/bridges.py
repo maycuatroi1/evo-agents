@@ -195,6 +195,8 @@ async def _going_out(conn: AsyncConnection, plugin: Plugin, bridge_id: int, mess
     """(the ``BridgeMessage``, the rows of its files with their SHA-256) of ``bridge_message``, or None."""
     own_plugin(plugin)
     row = await _own_bridge(conn, plugin.id, bridge_id)
+    if row.paused_at is not None:  # a chat admin paused the bridge: nothing goes out until it is active again
+        return None
     found = await message_rows(conn, row.chat_id, [message_id]) if isinstance(message_id, int) else []
     if not found:
         return None
@@ -239,11 +241,12 @@ async def _going_out(conn: AsyncConnection, plugin: Plugin, bridge_id: int, mess
 async def bridge_message(
     conn: AsyncConnection, plugin: Plugin, bridge_id: int, message_id: int
 ) -> BridgeMessage | None:
-    """Message ``message_id`` of the bridge's chat as its group may read it: None unless the sink of kind channel of
-    the bridge's kind allows its label in every project the label names (none: nothing goes out), or for a message
-    of another chat; 403 unless the project of every agent of the chat grants the plugin chats:read. Its text holds
-    no secret: a value its author wrote is ``[secret:NAME]`` (``chats.service.secrets``), and what else the hub's
-    redaction finds is masked. ``files`` are the files its author attached to it, which ``bridge_file`` reads under
+    """Message ``message_id`` of the bridge's chat as its group may read it: None while a chat admin paused the bridge,
+    unless the sink of kind channel of the bridge's kind allows its label in every project the label names (none:
+    nothing goes out), or for a message of another chat; 403 unless the project of every agent of the chat grants the
+    plugin chats:read. Its text holds no secret: a value its author wrote is ``[secret:NAME]``
+    (``chats.service.secrets``), and what else the hub's redaction finds is masked. ``files`` are the files its author
+    attached to it, which ``bridge_file`` reads under
     the same checks; a run's outputs never go this way, so neither does a tool's source. ``reply_to`` is the group's
     message its thread started from, when the bridge carried that one."""
     found = await _going_out(conn, plugin, bridge_id, message_id)

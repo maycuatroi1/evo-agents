@@ -4,7 +4,7 @@ policies of a member by project."""
 
 from __future__ import annotations
 
-from sqlalchemy import Text, case, delete, func, select
+from sqlalchemy import Text, case, delete, func, select, update
 from sqlalchemy.dialects.postgresql import ARRAY, insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
@@ -134,6 +134,18 @@ async def write_account(conn: AsyncConnection, secret_id: int, values: dict, pau
     made = insert(a).values(secret_id=secret_id, **values, **pausing(None))
     changed = {**values, **pausing(a.c.paused_at), "updated_at": func.now()}
     await conn.execute(made.on_conflict_do_update(index_elements=[a.c.secret_id], set_=changed))
+
+
+async def rename(conn: AsyncConnection, owner_id: int, secret_id: int, name: str) -> bool:
+    """Name secret ``secret_id`` of ``owner_id`` ``name``; False when another live secret of theirs has that name."""
+    s = tables.secrets
+    taken = select(s.c.id).where(
+        s.c.owner_id == owner_id, s.c.name == name, s.c.deleted_at.is_(None), s.c.id != secret_id
+    )
+    if (await conn.execute(taken)).first() is not None:
+        return False
+    await conn.execute(update(s).values(name=name, updated_at=func.now()).where(s.c.id == secret_id))
+    return True
 
 
 # Policies

@@ -27,8 +27,7 @@ import io
 import logging
 
 from fastapi import HTTPException
-from sqlalchemy import Text, any_, literal, select
-from sqlalchemy.dialects.postgresql import ARRAY
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub.blobs.core import BLOB_PREFIX, BlobStore, BlobStoreUnavailable, blob_key
@@ -47,7 +46,7 @@ from evo_agents.hub.server.plugins.models.store import (
 from evo_agents.hub.server.plugins.repository import publishers as publisher_rows
 from evo_agents.hub.server.plugins.repository import store as repository
 from evo_agents.hub.server.plugins.repository import tokens as token_rows
-from evo_agents.hub.server.security import Principal, admin_login
+from evo_agents.hub.server.security import Principal, hub_admins
 from evo_agents.hub.tables import core as tables
 from evo_agents.plugins import compat, signing
 from evo_agents.plugins.bundle import MAX_BUNDLE, BundleError, read_bundle
@@ -364,12 +363,11 @@ async def set_removed(conn: AsyncConnection, user: Principal, row, *, project_id
     )
 
 
-# The hub admins a notice goes to: the query reads ``security.admin_login``, which the repository may not import
+# The hub admins a notice goes to: the query reads ``security.hub_admins``, which the repository may not import
 
 
 async def hub_admin_ids(conn: AsyncConnection, admins: frozenset[str]) -> list[int]:
-    """The ids of the hub admins (EVO_HUB_ADMINS) who have signed in, by id."""
+    """The ids of the hub admins (EVO_HUB_ADMINS, and those a hub admin made one) who have signed in, by id."""
     users = tables.users
-    logins = literal(sorted(admins), ARRAY(Text))
-    query = select(users.c.id).where(admin_login(users) == any_(logins)).order_by(users.c.id)
+    query = select(users.c.id).where(hub_admins(users, admins)).order_by(users.c.id)
     return list((await conn.execute(query)).scalars())

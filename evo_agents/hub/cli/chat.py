@@ -1,4 +1,4 @@
-"""``evo-agents hub chat create|list|show|send|react|label|unbridge``: the group chats the signed-in member is in
+"""``evo-agents hub chat create|list|show|send|react|label|bridge|unbridge``: the group chats the signed-in member is in
 (``evo_agents.hub.chats``), over /v1/chats.
 
 ``create`` makes a chat with a title, ``--member LOGIN`` and ``--agent HANDLE`` repeated for the people and agents it
@@ -11,7 +11,9 @@ carries (``evo_agents.hub.cli.attach``); with one, the text may be left out. ``r
 ``--remove`` takes it off. ``label CHAT LEVEL`` sets the chat's level, at or below the default level of every project of
 its agents (the admin role on each), and ``label CHAT --default`` takes it off. ``show`` lists the groups the chat is
 bridged to (``docs/chat-bridges.md``), each message the kind of channel it came in by and the bridges it went out to;
-``unbridge CHAT BRIDGE`` takes a bridge off, as a chat admin or a hub admin. ``--json`` prints what the hub answered.
+``bridge CHAT BRIDGE --state paused|active --bot-turns N|off`` pauses a bridge (nothing of the chat goes out to its
+group) or makes it active again, and sets the bound on the turns of bots in one thread of the group; ``unbridge CHAT
+BRIDGE`` takes a bridge off; both as a chat admin or a hub admin. ``--json`` prints what the hub answered.
 Standard library only, like the rest of the client.
 
 The commands are classes of ``evo_agents.clikit`` (docs/structure.md, section Command classes): :class:`Chats` is the
@@ -130,6 +132,9 @@ class Chats(HubRoutes):
     def unlabel(self, chat: int) -> Any:
         return self.call("DELETE", f"/{chat}/label")
 
+    def bridge(self, chat: int, bridge: int, change: dict) -> Any:
+        return self.call("PATCH", f"/{chat}/bridges/{bridge}", body=change)
+
     def unbridge(self, chat: int, bridge: int) -> Any:
         return self.call("DELETE", f"/{chat}/bridges/{bridge}")
 
@@ -181,7 +186,7 @@ def chat_lines(chat: dict) -> list[str]:
     levels = sorted({item["level"] for item in chat.get("label") or [] if isinstance(item.get("level"), str)})
     shown = ", ".join(levels) or "-"
     lines.append(f"  label: {shown}" + (f" (set to {chat['label_level']})" if chat.get("label_level") else ""))
-    bridges = [f"#{b['id']} {b['kind']} {b['external_id']}" for b in chat.get("bridges") or []]
+    bridges = [f"#{b['id']} {b['kind']} {b['external_id']}{_bridge_state(b)}" for b in chat.get("bridges") or []]
     if bridges:
         lines.append(f"  bridged to: {', '.join(bridges)}")
     return lines
@@ -341,6 +346,52 @@ class ChatLabel(HubCommand):
         return Result(chat, Text(*chat_lines(chat)))
 
 
+def _bridge_state(bridge: dict) -> str:
+    """What a bridge's line says of its state and its bound on the turns of bots, when either is not the default."""
+    parts = ["paused"] if bridge.get("state") == "paused" else []
+    turns = bridge.get("bot_turns")
+    if turns is not None:
+        parts.append("bot turns unbounded" if turns == 0 else f"bot turns {turns}")
+    return f" ({', '.join(parts)})" if parts else ""
+
+
+def _bot_turns(value: str | None) -> int | None:
+    """``--bot-turns``: a count from 1 to 1000, or ``off`` (0) for no bound; UsageError for anything else."""
+    if value is None or value == "off":
+        return None if value is None else 0
+    if not value.isdigit() or int(value) > 1000:
+        raise UsageError("--bot-turns is a count from 1 to 1000, or off")
+    return int(value)
+
+
+class ChatBridgeSet(HubCommand):
+    name = "bridge"
+    help = "pause a bridge of the chat or make it active, and bound the turns of bots (an admin of its projects)"
+    arguments = (
+        CHAT_ID,
+        Arg("bridge", metavar="BRIDGE", type=int, help="the bridge's id (`evo-agents hub chat show`)"),
+        Arg("--state", choices=("active", "paused"), help="paused: nothing of the chat goes out to the group"),
+        Arg(
+            "--bot-turns",
+            metavar="N|off",
+            help="the turns bots take in one thread of the group before they stop (off: no bound)",
+        ),
+    )
+    output = returns_object(*CHAT_KEYS, schema="Chat")
+
+    def run(self, ctx: HubContext) -> Result:
+        args = ctx.args
+        change = {
+            key: value
+            for key, value in (("state", args.state), ("bot_turns", _bot_turns(args.bot_turns)))
+            if value is not None
+        }
+        if not change:
+            raise UsageError("give --state, --bot-turns or both")
+        chat = Chats(ctx.hub).bridge(args.chat, args.bridge, change)
+        return Result(chat, Text(f"Bridge {args.bridge} of chat {args.chat} is set.", *chat_lines(chat)))
+
+
 class ChatUnbridge(HubCommand):
     name = "unbridge"
     help = "take a bridge of the chat to a group off (an admin of its projects, or a hub admin)"
@@ -359,5 +410,5 @@ class ChatUnbridge(HubCommand):
 CHAT = Group(
     "chat",
     "the group chats you are in: people and agents of projects, with @mentions",
-    [ChatList(), ChatCreate(), ChatShow(), ChatSend(), ChatReact(), ChatLabel(), ChatUnbridge()],
+    [ChatList(), ChatCreate(), ChatShow(), ChatSend(), ChatReact(), ChatLabel(), ChatBridgeSet(), ChatUnbridge()],
 )

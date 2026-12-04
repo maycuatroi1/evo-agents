@@ -35,9 +35,20 @@ def _no_hub_home_of_this_machine(monkeypatch):
     hub login under it, and must never read, overwrite or delete the login of the machine somewhere else. Nor the
     EVO_HUB_TOKEN and EVO_HUB_URL of a run that runs as its owner, which come before any login. Nor the
     CLAUDE_CONFIG_DIR of a Claude Code session running pytest, which comes before the ~/.claude of a test's HOME. Nor
-    the EVO_RUN_ID and EVO_WORKER_HOME of a worker's run running pytest, which send kg_* to that worker's hub."""
-    for name in ("EVO_HUB_HOME", "EVO_HUB_TOKEN", "EVO_HUB_URL", "CLAUDE_CONFIG_DIR", "EVO_RUN_ID", "EVO_WORKER_HOME"):
+    the EVO_RUN_ID and EVO_WORKER_HOME of a worker's run running pytest, which send kg_* to that worker's hub. Nor the
+    CLAUDE_PROJECT_DIR of that session, nor a hook's ``look_from`` of another test, whose harness.yaml could name a
+    hub.url that picks the hub login (``evo_agents.hub.client.harness_hub_url``)."""
+    for name in (
+        "EVO_HUB_HOME",
+        "EVO_HUB_TOKEN",
+        "EVO_HUB_URL",
+        "CLAUDE_CONFIG_DIR",
+        "CLAUDE_PROJECT_DIR",
+        "EVO_RUN_ID",
+        "EVO_WORKER_HOME",
+    ):
         monkeypatch.delenv(name, raising=False)
+    monkeypatch.setattr("evo_agents.hub.client._start", None)
 
 
 @pytest.fixture(autouse=True)

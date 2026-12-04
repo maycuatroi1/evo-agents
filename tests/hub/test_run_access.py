@@ -332,6 +332,9 @@ REFUSED = [
     ("PUT", "/v1/secrets/claude-oauth"),
     ("PATCH", "/v1/secrets/claude-oauth"),  # its binding: a run never moves a secret to its own worker
     ("GET", "/v1/secrets/claude-oauth/shares"),
+    ("POST", "/v1/secret-transfers"),  # a run never plants a secret of its own through a copy from another hub
+    ("POST", "/v1/secret-transfers/some-token"),
+    ("POST", "/v1/secrets/claude-oauth/seal"),
     ("DELETE", "/v1/shares/1"),
     ("GET", "/v1/accounts"),
     ("PATCH", "/v1/accounts/claude-oauth"),
@@ -426,6 +429,7 @@ def test_a_runs_token_is_refused_secrets_tokens_workers_and_the_owners_autonomy(
     ("method", "path"),
     [
         ("GET", "/v1/secrets/later/route"),  # a route added later under a group's prefix is refused with it
+        ("GET", "/v1/secret-transfers/some-token/key"),
         ("POST", "/v1/workers/7/something-new"),
         ("GET", "/v1/auth/new-flow"),
         ("DELETE", "/v1/autonomy/anything"),

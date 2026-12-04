@@ -467,6 +467,14 @@
         },
         {
           "flags": [
+            "--name"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
             "--weight"
           ],
           "value": "integer",
@@ -1837,6 +1845,22 @@
     "hub admin users": {
       "positionals": [],
       "options": [
+        {
+          "flags": [
+            "--admin"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--no-admin"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": false
+        },
         {
           "flags": [
             "--json"
@@ -5110,6 +5134,76 @@
           "written"
         ],
         "schema": "CanvasEditResult"
+      }
+    },
+    "hub chat bridge": {
+      "positionals": [
+        {
+          "name": "chat",
+          "metavar": "CHAT",
+          "value": "integer",
+          "required": true,
+          "repeatable": false
+        },
+        {
+          "name": "bridge",
+          "metavar": "BRIDGE",
+          "value": "integer",
+          "required": true,
+          "repeatable": false
+        }
+      ],
+      "options": [
+        {
+          "flags": [
+            "--state"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": false,
+          "choices": [
+            "active",
+            "paused"
+          ]
+        },
+        {
+          "flags": [
+            "--bot-turns"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--json"
+          ],
+          "value": null,
+          "required": false,
+          "repeatable": false
+        }
+      ],
+      "json": {
+        "kind": "object",
+        "keys": [
+          "id",
+          "title",
+          "created_by",
+          "created_at",
+          "people",
+          "agents",
+          "label",
+          "label_level",
+          "label_levels",
+          "label_admin",
+          "restricted",
+          "last_seq",
+          "last_read_seq",
+          "kind",
+          "image_url",
+          "bridges"
+        ],
+        "schema": "Chat"
       }
     },
     "hub chat create": {
@@ -14064,6 +14158,61 @@
         "schema": "SrsBaseline"
       }
     },
+    "hub loop item": {
+      "positionals": [
+        {
+          "name": "item",
+          "metavar": "ITEM",
+          "value": "integer",
+          "required": true,
+          "repeatable": false
+        }
+      ],
+      "options": [
+        {
+          "flags": [
+            "--state"
+          ],
+          "value": "string",
+          "required": true,
+          "repeatable": false,
+          "choices": [
+            "queued",
+            "done",
+            "cancelled"
+          ]
+        },
+        {
+          "flags": [
+            "--project"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--json"
+          ],
+          "value": null,
+          "required": false,
+          "repeatable": false
+        }
+      ],
+      "json": {
+        "kind": "object",
+        "keys": [
+          "project",
+          "id",
+          "kind",
+          "key",
+          "state",
+          "reason",
+          "was"
+        ],
+        "schema": "LoopItemState"
+      }
+    },
     "hub loop resume": {
       "positionals": [],
       "options": [
@@ -21061,6 +21210,53 @@
         "schema": "Project"
       }
     },
+    "hub project copy": {
+      "positionals": [],
+      "options": [
+        {
+          "flags": [
+            "--project"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--to"
+          ],
+          "value": "string",
+          "required": true,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--dry-run"
+          ],
+          "value": null,
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--json"
+          ],
+          "value": null,
+          "required": false,
+          "repeatable": false
+        }
+      ],
+      "json": {
+        "kind": "object",
+        "keys": [
+          "project",
+          "source",
+          "target",
+          "dry_run",
+          "items"
+        ]
+      }
+    },
     "hub project list": {
       "positionals": [],
       "options": [
@@ -23963,6 +24159,138 @@
         "schema": "Run"
       }
     },
+    "hub run profile": {
+      "positionals": [
+        {
+          "name": "run",
+          "metavar": "RUN",
+          "value": "integer",
+          "required": true,
+          "repeatable": false
+        },
+        {
+          "name": "profile",
+          "metavar": "PROFILE",
+          "value": "string",
+          "required": true,
+          "repeatable": false
+        }
+      ],
+      "options": [
+        {
+          "flags": [
+            "--project"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--json"
+          ],
+          "value": null,
+          "required": false,
+          "repeatable": false
+        }
+      ],
+      "json": {
+        "kind": "object",
+        "keys": [
+          "id",
+          "kind",
+          "project",
+          "plan_id",
+          "step_key",
+          "title",
+          "plan_revision",
+          "dispatched_by",
+          "dispatched_via",
+          "worker_id",
+          "worker",
+          "pinned_worker_id",
+          "requested_runtime",
+          "runtime",
+          "model",
+          "mode",
+          "approval",
+          "timeout_min",
+          "run_seconds",
+          "attempt",
+          "max_attempts",
+          "parent_run_id",
+          "resume_of_run_id",
+          "follow_up",
+          "follow_up_run_id",
+          "state",
+          "lease_expires_at",
+          "session_id",
+          "repo",
+          "branch",
+          "repos",
+          "commit_sha",
+          "diffstat",
+          "verify",
+          "evidence",
+          "usage",
+          "budget",
+          "error",
+          "log_sha256",
+          "diff_sha256",
+          "last_seq",
+          "cancel_requested_at",
+          "cancel_reason",
+          "cancelled_by",
+          "takeover_requested_at",
+          "handback_requested_at",
+          "queued_at",
+          "leased_at",
+          "started_at",
+          "waiting_since",
+          "parked_at",
+          "finished_at",
+          "request",
+          "finish_requested_at",
+          "steady_wait",
+          "overlap_wait",
+          "warning",
+          "failure_cause",
+          "session_per_step",
+          "browser",
+          "browser_identities",
+          "profile",
+          "profile_id",
+          "profile_version",
+          "environment",
+          "machine",
+          "cwd",
+          "claude_email",
+          "claude_profile",
+          "last_activity_at",
+          "chat_id",
+          "chat_message_id",
+          "hop",
+          "session_run_id",
+          "session_turn",
+          "session_turns",
+          "session_title",
+          "principal",
+          "autonomy",
+          "selector",
+          "tolerations",
+          "spend",
+          "plan_progress",
+          "as_owner",
+          "as_owner_since",
+          "model_used",
+          "routing",
+          "spawned_by_run_id",
+          "priority",
+          "last_event_at"
+        ],
+        "schema": "Run"
+      }
+    },
     "hub run rerun": {
       "positionals": [
         {
@@ -24611,6 +24939,71 @@
           "shares"
         ],
         "schema": "Secret"
+      }
+    },
+    "hub secret copy": {
+      "positionals": [
+        {
+          "name": "name",
+          "metavar": "NAME",
+          "value": "string",
+          "required": true,
+          "repeatable": false
+        }
+      ],
+      "options": [
+        {
+          "flags": [
+            "--to"
+          ],
+          "value": "string",
+          "required": true,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--from"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--project"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--json"
+          ],
+          "value": null,
+          "required": false,
+          "repeatable": false
+        }
+      ],
+      "json": {
+        "kind": "object",
+        "keys": [
+          "name",
+          "kind",
+          "env_var",
+          "url_prefix",
+          "username",
+          "environment",
+          "projects",
+          "workers",
+          "pools",
+          "expires_at",
+          "created_at",
+          "updated_at",
+          "shares",
+          "created"
+        ],
+        "schema": "SecretWritten"
       }
     },
     "hub secret delete": {
@@ -32096,6 +32489,172 @@
                 }
               },
               "description": "Forbidden"
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/v1/admin/users/{login}/admin": {
+        "put": {
+          "tags": [
+            "admin"
+          ],
+          "summary": "Make Admin",
+          "description": "Make ``login`` a hub admin, beside those EVO_HUB_ADMINS lists.",
+          "operationId": "make_admin_v1_admin_users__login__admin_put",
+          "parameters": [
+            {
+              "name": "login",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$",
+                "title": "Login"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/UserAdmin"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "403": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Forbidden"
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Not Found"
+            },
+            "409": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Conflict"
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "delete": {
+          "tags": [
+            "admin"
+          ],
+          "summary": "Unmake Admin",
+          "description": "Take back the hub admin a hub admin made of ``login``: 409 for a login EVO_HUB_ADMINS lists, or the last admin.",
+          "operationId": "unmake_admin_v1_admin_users__login__admin_delete",
+          "parameters": [
+            {
+              "name": "login",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$",
+                "title": "Login"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/UserAdmin"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "403": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Forbidden"
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Not Found"
+            },
+            "409": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Conflict"
             },
             "422": {
               "description": "Validation Error",
@@ -47211,6 +47770,198 @@
           }
         }
       },
+      "/v1/worker-pools/{name}/nodes": {
+        "post": {
+          "tags": [
+            "worker pools"
+          ],
+          "summary": "Add Pool Node",
+          "description": "Make a live worker of the pool's owner a node of the pool: it takes the pool's slots and projects, keeps its\nown projects and the runs it holds.",
+          "operationId": "add_pool_node_v1_worker_pools__name__nodes_post",
+          "parameters": [
+            {
+              "name": "name",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,105}$",
+                "description": "the pool's name",
+                "title": "Name"
+              },
+              "description": "the pool's name"
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PoolNodeRequest"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Pool"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "403": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Forbidden"
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Not Found"
+            },
+            "409": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Conflict"
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/v1/worker-pools/{name}/nodes/{worker}": {
+        "delete": {
+          "tags": [
+            "worker pools"
+          ],
+          "summary": "Remove Pool Node",
+          "description": "Take a node out of the pool: the worker stays live, in no pool, and the runs it holds go on.",
+          "operationId": "remove_pool_node_v1_worker_pools__name__nodes__worker__delete",
+          "parameters": [
+            {
+              "name": "name",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,105}$",
+                "description": "the pool's name",
+                "title": "Name"
+              },
+              "description": "the pool's name"
+            },
+            {
+              "name": "worker",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,105}$",
+                "title": "Worker"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Pool"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "403": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Forbidden"
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Not Found"
+            },
+            "409": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Conflict"
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
       "/v1/worker-pools/{name}/tokens": {
         "post": {
           "tags": [
@@ -49223,6 +49974,111 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PriorityChange"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Run"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "403": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Forbidden"
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Not Found"
+            },
+            "409": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Conflict"
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/v1/projects/{project}/runs/{run_id}/profile": {
+        "post": {
+          "tags": [
+            "runs"
+          ],
+          "summary": "Profile",
+          "description": "Move a queued run of the project to another agent profile, for a writer of it: the profile is checked as a\ndispatch checks it, and the run is placed on the new agent's pool. 409 for a run that is no longer queued.",
+          "operationId": "profile_v1_projects__project__runs__run_id__profile_post",
+          "parameters": [
+            {
+              "name": "project",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,99}$",
+                "title": "Project"
+              }
+            },
+            {
+              "name": "run_id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "integer",
+                "maximum": 9223372036854775807,
+                "minimum": 1,
+                "title": "Run Id"
+              }
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileChange"
                 }
               }
             }
@@ -86294,6 +87150,336 @@
           }
         }
       },
+      "/v1/secret-transfers": {
+        "post": {
+          "tags": [
+            "secrets"
+          ],
+          "summary": "Open Transfer",
+          "description": "Open a request to copy the caller's secret here from another hub: one key pair, open TRANSFER_SECONDS.",
+          "operationId": "open_transfer_v1_secret_transfers_post",
+          "requestBody": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransferOpen"
+                }
+              }
+            },
+            "required": true
+          },
+          "responses": {
+            "201": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/TransferKey"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "Unauthorized",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              }
+            },
+            "403": {
+              "description": "Forbidden",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              }
+            },
+            "404": {
+              "description": "Not Found",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              }
+            },
+            "409": {
+              "description": "Conflict",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "Unprocessable Entity",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/v1/secret-transfers/{token}": {
+        "post": {
+          "tags": [
+            "secrets"
+          ],
+          "summary": "Complete Transfer",
+          "description": "Open the value sealed to the request's key and keep it as the caller's secret; the request is used then.",
+          "operationId": "complete_transfer_v1_secret_transfers__token__post",
+          "parameters": [
+            {
+              "name": "token",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{32}$",
+                "description": "the random name of the request",
+                "title": "Token"
+              },
+              "description": "the random name of the request"
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransferComplete"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/SecretWritten"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "403": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Forbidden"
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Not Found"
+            },
+            "409": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Conflict"
+            },
+            "422": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unprocessable Entity"
+            }
+          }
+        }
+      },
+      "/v1/secrets/{name}/seal": {
+        "post": {
+          "tags": [
+            "secrets"
+          ],
+          "summary": "Seal Secret",
+          "description": "Seal the caller's secret to the key of another hub's request, fetched from that hub: never in clear.",
+          "operationId": "seal_secret_v1_secrets__name__seal_post",
+          "parameters": [
+            {
+              "name": "name",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+                "description": "unique among the caller's secrets",
+                "title": "Name"
+              },
+              "description": "unique among the caller's secrets"
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SecretSeal"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/SealedSecret"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "403": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Forbidden"
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Not Found"
+            },
+            "409": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Conflict"
+            },
+            "422": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unprocessable Entity"
+            }
+          }
+        }
+      },
+      "/v1/secret-transfers/{token}/key": {
+        "get": {
+          "tags": [
+            "secrets"
+          ],
+          "summary": "Transfer Key",
+          "description": "The public key of an open request, which the hub the secret comes from seals the value to.",
+          "operationId": "transfer_key_v1_secret_transfers__token__key_get",
+          "parameters": [
+            {
+              "name": "token",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{32}$",
+                "description": "the random name of the request",
+                "title": "Token"
+              },
+              "description": "the random name of the request"
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/TransferKey"
+                  }
+                }
+              }
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Not Found"
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
       "/v1/projects/{project}/runs/{run_id}/credentials": {
         "get": {
           "tags": [
@@ -86836,7 +88022,7 @@
             "accounts"
           ],
           "summary": "Change Account",
-          "description": "Change the weight, priority or weekly budget of the caller's account ``name``, or pause or resume it; a resume\nalso ends its cooldown, save one that needs a new sign-in (``end_cooldown``).",
+          "description": "Rename the caller's account ``name`` or change its weight, priority or weekly budget, or pause or resume it; a\nresume also ends its cooldown, save one that needs a new sign-in (``end_cooldown``).",
           "operationId": "change_account_v1_accounts__name__patch",
           "parameters": [
             {
@@ -86902,6 +88088,16 @@
                 }
               },
               "description": "Not Found"
+            },
+            "409": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Conflict"
             },
             "422": {
               "description": "Validation Error",
@@ -99822,6 +101018,108 @@
               }
             }
           ],
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Chat"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "403": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Forbidden"
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Not Found"
+            },
+            "409": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Conflict"
+            },
+            "422": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unprocessable Entity"
+            }
+          }
+        },
+        "patch": {
+          "tags": [
+            "chats"
+          ],
+          "summary": "Patch Bridge",
+          "description": "Pause bridge ``bridge_id`` of the chat (nothing of the chat goes out to its group) or make it active again, and\nset the bound on the turns of bots in one thread of its group (0: none). A chat admin does it from the web or the\nCLI, a hub admin from either; audited as chat.bridge_set.",
+          "operationId": "patch_bridge_v1_chats__chat_id__bridges__bridge_id__patch",
+          "parameters": [
+            {
+              "name": "chat_id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "integer",
+                "maximum": 9223372036854775807,
+                "minimum": 1,
+                "title": "Chat Id"
+              }
+            },
+            {
+              "name": "bridge_id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "integer",
+                "title": "Bridge Id"
+              }
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatBridgeChange"
+                }
+              }
+            }
+          },
           "responses": {
             "200": {
               "description": "Successful Response",
@@ -115681,6 +116979,111 @@
           }
         }
       },
+      "/v1/projects/{project}/loop/items/{item_id}/state": {
+        "post": {
+          "tags": [
+            "loop"
+          ],
+          "summary": "Set Item State",
+          "description": "Set a work item of the project's Loop queued (handed out again), done or cancelled, for a writer of the project;\naudited as loop.item_state.",
+          "operationId": "set_item_state_v1_projects__project__loop_items__item_id__state_post",
+          "parameters": [
+            {
+              "name": "project",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,99}$",
+                "title": "Project"
+              }
+            },
+            {
+              "name": "item_id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "integer",
+                "maximum": 9223372036854775807,
+                "minimum": 1,
+                "title": "Item Id"
+              }
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoopItemStateIn"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/LoopItemState"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "403": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Forbidden"
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Not Found"
+            },
+            "409": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Conflict"
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
       "/v1/projects/{project}/loop/goals": {
         "get": {
           "tags": [
@@ -117836,6 +119239,19 @@
         },
         "AccountChange": {
           "properties": {
+            "name": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Name",
+              "description": "a new name for it, free among the caller's secrets; its bindings, shares and pools stay"
+            },
             "weight": {
               "anyOf": [
                 {
@@ -130643,6 +132059,28 @@
               "type": "string",
               "format": "date-time",
               "title": "Linked At"
+            },
+            "state": {
+              "type": "string",
+              "enum": [
+                "active",
+                "paused"
+              ],
+              "title": "State",
+              "description": "paused: nothing of the chat goes out to the group until a chat admin makes it active",
+              "default": "active"
+            },
+            "bot_turns": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Bot Turns",
+              "description": "the turns of bots one thread of the group takes after a person last wrote there, as a chat admin or the group set it (0: no bound); null when none was set, and the plugin's default applies"
             }
           },
           "type": "object",
@@ -130654,6 +132092,43 @@
             "linked_at"
           ],
           "title": "ChatBridge"
+        },
+        "ChatBridgeChange": {
+          "properties": {
+            "state": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "active",
+                    "paused"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "State",
+              "description": "paused: nothing of the chat goes out to the group; active: it goes out again"
+            },
+            "bot_turns": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 1000.0,
+                  "minimum": 0.0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Bot Turns",
+              "description": "the turns of bots one thread of the group takes after a person last wrote there; 0: no bound"
+            }
+          },
+          "type": "object",
+          "title": "ChatBridgeChange",
+          "description": "What PATCH /v1/chats/{id}/bridges/{bridge_id} changes of a bridge; a field left out stays as it is."
         },
         "ChatBridgeCode": {
           "properties": {
@@ -144939,6 +146414,54 @@
               ],
               "title": "Reaper Last Pass At",
               "description": "when the newest pass of the reaper (job hub.recover_runs) that succeeded ended; older than 5 minutes fails the status as reaper"
+            },
+            "commit": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Commit",
+              "description": "the commit the hub's image was built from, when its build passed EVO_HUB_COMMIT"
+            },
+            "nightly": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Nightly"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "the tag nightly as the hub last read it; null until a read succeeded"
+            },
+            "behind_nightly": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Behind Nightly",
+              "description": "whether the hub runs behind nightly; null while nightly or its version is unread. Fails nothing"
+            },
+            "behind_nightly_since": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Behind Nightly Since",
+              "description": "since when the hub runs behind nightly; its hub admins are told after 24 hours"
             }
           },
           "type": "object",
@@ -153229,6 +154752,93 @@
           ],
           "title": "LoopItemEvent"
         },
+        "LoopItemState": {
+          "properties": {
+            "project": {
+              "type": "string",
+              "title": "Project"
+            },
+            "id": {
+              "type": "integer",
+              "title": "Id"
+            },
+            "kind": {
+              "type": "string",
+              "title": "Kind"
+            },
+            "key": {
+              "type": "string",
+              "title": "Key"
+            },
+            "state": {
+              "type": "string",
+              "enum": [
+                "queued",
+                "running",
+                "watching",
+                "waiting_human",
+                "done",
+                "cancelled"
+              ],
+              "title": "State"
+            },
+            "reason": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Reason"
+            },
+            "was": {
+              "type": "string",
+              "enum": [
+                "queued",
+                "running",
+                "watching",
+                "waiting_human",
+                "done",
+                "cancelled"
+              ],
+              "title": "Was",
+              "description": "the state it had before"
+            }
+          },
+          "type": "object",
+          "required": [
+            "project",
+            "id",
+            "kind",
+            "key",
+            "state",
+            "reason",
+            "was"
+          ],
+          "title": "LoopItemState",
+          "description": "A work item of the Loop after a person set its state."
+        },
+        "LoopItemStateIn": {
+          "properties": {
+            "state": {
+              "type": "string",
+              "enum": [
+                "queued",
+                "done",
+                "cancelled"
+              ],
+              "title": "State",
+              "description": "queued: hand it out again; done: close it as delivered; cancelled: close it, by a person"
+            }
+          },
+          "type": "object",
+          "required": [
+            "state"
+          ],
+          "title": "LoopItemStateIn"
+        },
         "LoopItems": {
           "properties": {
             "project": {
@@ -159627,6 +161237,40 @@
           "title": "NightSummary",
           "description": "One night of a project's night shift: what it queued, how those runs ended, what they cost, and its review."
         },
+        "Nightly": {
+          "properties": {
+            "commit": {
+              "type": "string",
+              "title": "Commit",
+              "description": "the commit the tag nightly pointed to at the last read"
+            },
+            "version": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Version",
+              "description": "the package version at that commit; null until it was read"
+            },
+            "read_at": {
+              "type": "string",
+              "format": "date-time",
+              "title": "Read At",
+              "description": "when the hub last read nightly"
+            }
+          },
+          "type": "object",
+          "required": [
+            "commit",
+            "version",
+            "read_at"
+          ],
+          "title": "Nightly"
+        },
         "NightlyRead": {
           "properties": {
             "commit": {
@@ -160230,7 +161874,7 @@
                 "$ref": "#/components/schemas/TierChoice"
               },
               "type": "array",
-              "maxItems": 48,
+              "maxItems": 49,
               "title": "Tiers",
               "description": "the kinds to set; the others stay"
             },
@@ -170086,6 +171730,21 @@
           ],
           "title": "PoolNode"
         },
+        "PoolNodeRequest": {
+          "properties": {
+            "worker": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,105}$",
+              "title": "Worker",
+              "description": "the id or the name of a live worker to add"
+            }
+          },
+          "type": "object",
+          "required": [
+            "worker"
+          ],
+          "title": "PoolNodeRequest"
+        },
         "PoolPolicy": {
           "properties": {
             "strategy": {
@@ -172655,6 +174314,23 @@
             "changed"
           ],
           "title": "ProblemRevision"
+        },
+        "ProfileChange": {
+          "properties": {
+            "profile": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,99}$",
+              "title": "Profile",
+              "description": "the handle of the agent profile the run goes under from now on"
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "profile"
+          ],
+          "title": "ProfileChange",
+          "description": "What POST /v1/projects/{p}/runs/{id}/profile changes of a queued run of the project."
         },
         "ProgramCount": {
           "properties": {
@@ -187097,6 +188773,61 @@
           ],
           "title": "ScrubRequest"
         },
+        "SealedSecret": {
+          "properties": {
+            "to": {
+              "type": "string",
+              "title": "To"
+            },
+            "transfer": {
+              "type": "string",
+              "title": "Transfer"
+            },
+            "sealed": {
+              "$ref": "#/components/schemas/SealedValue"
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "to",
+            "transfer",
+            "sealed"
+          ],
+          "title": "SealedSecret",
+          "description": "What the hub the secret comes from gives the CLI: the value sealed to the other hub's key, never in clear."
+        },
+        "SealedValue": {
+          "properties": {
+            "epk": {
+              "type": "string",
+              "maxLength": 100,
+              "title": "Epk",
+              "description": "the public key drawn for this value alone, base64"
+            },
+            "nonce": {
+              "type": "string",
+              "maxLength": 100,
+              "title": "Nonce",
+              "description": "AES-GCM's nonce, base64"
+            },
+            "ciphertext": {
+              "type": "string",
+              "maxLength": 20000,
+              "title": "Ciphertext",
+              "description": "the value with its kind and target, base64"
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "epk",
+            "nonce",
+            "ciphertext"
+          ],
+          "title": "SealedValue",
+          "description": "A value sealed to a request's key (``sealing.seal_to``): nothing in it reads as the value."
+        },
         "SeatAdd": {
           "properties": {
             "unit": {
@@ -187658,6 +189389,31 @@
             "value"
           ],
           "title": "SecretScrubRequest"
+        },
+        "SecretSeal": {
+          "properties": {
+            "to": {
+              "type": "string",
+              "maxLength": 2000,
+              "minLength": 1,
+              "title": "To",
+              "description": "the URL of the hub it goes to"
+            },
+            "transfer": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{32}$",
+              "title": "Transfer",
+              "description": "the token of that hub's request"
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "to",
+            "transfer"
+          ],
+          "title": "SecretSeal",
+          "description": "POST /v1/secrets/{name}/seal: seal the caller's secret to the key of request ``transfer`` of the hub at\n``to``, which this hub fetches from that hub itself."
         },
         "SecretWrite": {
           "properties": {
@@ -199916,7 +201672,8 @@
                 "kg_build_halted",
                 "machine_stopped",
                 "run_stuck",
-                "plan_idle"
+                "plan_idle",
+                "hub_behind"
               ],
               "title": "Kind",
               "description": "a kind of notification: decision, proposal or a notice's"
@@ -199998,7 +201755,8 @@
                 "kg_build_halted",
                 "machine_stopped",
                 "run_stuck",
-                "plan_idle"
+                "plan_idle",
+                "hub_behind"
               ],
               "title": "Kind",
               "description": "a kind of notification: decision, proposal or a notice's"
@@ -202164,6 +203922,98 @@
           ],
           "title": "TranscriptsDeleted"
         },
+        "TransferComplete": {
+          "properties": {
+            "sealed": {
+              "$ref": "#/components/schemas/SealedValue"
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "sealed"
+          ],
+          "title": "TransferComplete",
+          "description": "POST /v1/secret-transfers/{token}: the sealed value, for this hub to open and keep as the caller's secret."
+        },
+        "TransferKey": {
+          "properties": {
+            "id": {
+              "type": "integer",
+              "title": "Id",
+              "description": "the request's id on this hub, which both audit rows name"
+            },
+            "token": {
+              "type": "string",
+              "title": "Token"
+            },
+            "name": {
+              "type": "string",
+              "title": "Name",
+              "description": "the secret the request is for: no other opens with it"
+            },
+            "public_key": {
+              "type": "string",
+              "title": "Public Key",
+              "description": "X25519, 32 bytes raw, in base64"
+            },
+            "expires_at": {
+              "type": "string",
+              "format": "date-time",
+              "title": "Expires At",
+              "description": "after this the request is refused"
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "id",
+            "token",
+            "name",
+            "public_key",
+            "expires_at"
+          ],
+          "title": "TransferKey",
+          "description": "The public half of a request's key pair, which the hub the secret comes from seals the value to."
+        },
+        "TransferOpen": {
+          "properties": {
+            "name": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+              "title": "Name",
+              "description": "the secret's name, on both hubs"
+            },
+            "source": {
+              "type": "string",
+              "maxLength": 2000,
+              "minLength": 1,
+              "title": "Source",
+              "description": "the URL of the hub the secret comes from"
+            },
+            "project": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[a-z0-9][a-z0-9-]{0,99}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Project",
+              "description": "the project of this hub it is bound to, on which the caller holds writer (admin for kind forge); left out for a personal secret"
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "name",
+            "source"
+          ],
+          "title": "TransferOpen",
+          "description": "POST /v1/secret-transfers: a request to copy the caller's secret ``name`` from the hub at ``source`` here."
+        },
         "TriageActed": {
           "properties": {
             "message_id": {
@@ -202984,6 +204834,37 @@
           },
           "type": "object",
           "title": "UsageWindow"
+        },
+        "UserAdmin": {
+          "properties": {
+            "login": {
+              "type": "string",
+              "title": "Login"
+            },
+            "admin": {
+              "type": "boolean",
+              "title": "Admin"
+            },
+            "listed": {
+              "type": "boolean",
+              "title": "Listed",
+              "description": "EVO_HUB_ADMINS lists the login the account answers to: the flag stays on"
+            },
+            "granted": {
+              "type": "boolean",
+              "title": "Granted",
+              "description": "a hub admin made it one, which DELETE takes back"
+            }
+          },
+          "type": "object",
+          "required": [
+            "login",
+            "admin",
+            "listed",
+            "granted"
+          ],
+          "title": "UserAdmin",
+          "description": "Whether a login is a hub admin, after a hub admin set its flag (PUT or DELETE /v1/admin/users/{login}/admin)."
         },
         "UserEmail": {
           "properties": {

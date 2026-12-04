@@ -77,6 +77,14 @@ RUN groupadd --system --gid 10001 hub \
     && install -d -o hub -g hub -m 0750 /models \
     && install -d -o root -g root -m 0755 /plugins
 COPY --from=build /opt/venv /opt/venv
+# The commit the image is built from, for /v1/health (commit, behind_nightly; evo_agents.hub.nightly), late so that a
+# new commit rebuilds no layer above: a build that knows it passes it (--build-arg EVO_HUB_COMMIT=$(git rev-parse
+# HEAD)); one that does not, as Dokploy's build from source, gets it from git's HEAD in the context, which
+# head_commit.py writes to /etc/evo-hub-commit (nothing without .git, and the hub then compares its package version
+# with nightly's instead).
+ARG EVO_HUB_COMMIT=""
+ENV EVO_HUB_COMMIT=${EVO_HUB_COMMIT}
+RUN --mount=type=bind,target=/src python -I /src/deploy/hub/head_commit.py /src /etc/evo-hub-commit
 USER hub:hub
 WORKDIR /home/hub
 EXPOSE 8080

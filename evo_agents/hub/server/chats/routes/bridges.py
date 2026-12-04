@@ -1,5 +1,6 @@
 """The routes of the bridges of group chats: POST /v1/chats/{id}/bridges/code and DELETE
-/v1/chats/{id}/bridges/{bridge_id} (``chats.service.bridges``).
+/v1/chats/{id}/bridges/{bridge_id}, and PATCH of the same, which pauses a bridge or sets the bound on the turns of its
+bots (``chats.service.bridges``).
 """
 
 from __future__ import annotations
@@ -8,10 +9,10 @@ import logging
 
 from fastapi import APIRouter, Request
 
-from evo_agents.hub.server.chats.models.bridges import REFUSALS, ChatBridgeCode, ChatBridgeCodeIn
+from evo_agents.hub.server.chats.models.bridges import REFUSALS, ChatBridgeChange, ChatBridgeCode, ChatBridgeCodeIn
 from evo_agents.hub.server.chats.models.members import ChatId
 from evo_agents.hub.server.chats.models.views import Chat
-from evo_agents.hub.server.chats.service.bridges import make_code, remove_bridge
+from evo_agents.hub.server.chats.service.bridges import change_bridge, make_code, remove_bridge
 from evo_agents.hub.server.errors import ErrorBody
 from evo_agents.hub.server.security import CurrentUser
 
@@ -35,3 +36,13 @@ async def delete_bridge(request: Request, chat_id: ChatId, bridge_id: int, user:
     """Take bridge ``bridge_id`` of the chat off: nothing goes to its group or comes from it any more. A chat admin
     does it from the web or the CLI, a hub admin from either."""
     return await remove_bridge(request.app.state.engine, user, chat_id, bridge_id)
+
+
+@router.patch("/{chat_id}/bridges/{bridge_id}", response_model=Chat, responses=REFUSALS)
+async def patch_bridge(
+    request: Request, chat_id: ChatId, bridge_id: int, body: ChatBridgeChange, user: CurrentUser
+) -> Chat:
+    """Pause bridge ``bridge_id`` of the chat (nothing of the chat goes out to its group) or make it active again, and
+    set the bound on the turns of bots in one thread of its group (0: none). A chat admin does it from the web or the
+    CLI, a hub admin from either; audited as chat.bridge_set."""
+    return await change_bridge(request.app.state.engine, user, chat_id, bridge_id, body)

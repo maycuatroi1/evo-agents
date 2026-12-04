@@ -1,27 +1,5 @@
-"""Health endpoints, both without sign-in.
-
-``/v1/health`` reports the package version and the schema revision read from Postgres, and the blob store (R2)
-after a HeadBucket on its bucket. It answers 503 naming the component that failed when Postgres does not answer
-within HEALTH_TIMEOUT or the bucket does not answer; both are checked at the same time. A hub without the
-EVO_HUB_S3_* variables reports ``r2: unconfigured`` and stays healthy, as it was configured. ``gateway`` is the model
-gateway (``gateway.client.omniroute``): ``off`` without EVO_HUB_GATEWAY_SECRET, else ``ok`` when its health check answers and
-``error``, which fails the check, when it does not. ``broker`` is the event bus (``evo_agents.hub.bus``): ``off``
-without EVO_HUB_BROKER_URL, else ``ok`` when the broker takes a connection and ``error`` when it does not, which leaves
-the status ``ok``: the hub still delivers through Postgres and its jobs. ``cache`` is the shared cache
-(``evo_agents.hub.cache``): ``off`` without EVO_HUB_REDIS_URL, each process keeping its own, else ``ok`` when Redis
-answers a PING and ``error`` when it does not, which leaves the status ``ok`` too: the hub reads Postgres instead.
-``heartbeat_db`` is the same check on the api's pool of the workers' heartbeats and claims (``db.HEARTBEAT_PATHS``),
-and fails the status as ``db`` does: workers that cannot reach it hold no run. ``pools`` gives, for the main pool
-(``api``) and the heartbeat pool (``heartbeat``), its largest size, the connections it holds, those free and the
-requests waiting for one: a main pool with none free and requests waiting beside a heartbeat pool that serves is a
-heavy request holding the main one.
-``reaper_last_pass_at`` is when the newest pass of the reaper (the job hub.recover_runs, every minute) that succeeded
-ended (``repository.reaper_pass``): one older than REAPER_STALE, or none while the hub's worker has queued the job,
-fails the status as ``reaper``, since a hub whose reaper stopped ends no run past its timeout and no run whose lease
-ran out. A hub whose worker never queued it (a new database) reports null and stays healthy.
-``/v1/health/live``
-only says the process serves requests: it is the container healthcheck, and a database or R2 outage must not
-get the container restarted.
+"""The health endpoints, both without sign-in: ``/v1/health`` and ``/v1/health/live``, whose fields
+``evo_agents.hub.server.health`` describes, with the build the hub runs and whether it runs behind nightly.
 """
 
 from __future__ import annotations
@@ -34,12 +12,12 @@ from typing import Literal, cast
 import psycopg
 from fastapi import APIRouter, Request, Response
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, Field
 from sqlalchemy import exc as sa_exc
 
 from evo_agents import __version__
 from evo_agents.hub import bus
 from evo_agents.hub.db import schema_revision
+from evo_agents.hub.server.health import Health, Live, build_fields, nightly_state
 from evo_agents.hub.server.hub_admin.repository import reaper_pass
 
 log = logging.getLogger(__name__)
@@ -49,38 +27,6 @@ NO_STORE = {"Cache-Control": "no-store"}
 REAPER_STALE = timedelta(minutes=5)  # a reaper whose newest pass is older than this has stopped: the status fails
 
 router = APIRouter(prefix="/v1", tags=["health"])
-
-
-class Health(BaseModel):
-    status: Literal["ok", "unavailable"]
-    version: str = Field(description="evo-agents package version")
-    schema_revision: str | None = Field(alias="schema", description="Alembic revision applied to the database")
-    db: Literal["ok", "unavailable"]
-    heartbeat_db: Literal["ok", "unavailable"] = Field(
-        description="the same check on the pool of the workers' heartbeats and claims"
-    )
-    r2: Literal["ok", "unavailable", "unconfigured"] = Field(description="the blob store, by a HeadBucket")
-    gateway: Literal["ok", "error", "off"] = Field(description="the model gateway, by its health check")
-    broker: Literal["ok", "error", "off"] = Field(
-        description="the event bus's broker, by a connection; its error leaves the status ok"
-    )
-    cache: Literal["ok", "error", "off"] = Field(
-        description="the shared cache's Redis, by a PING; its error leaves the status ok"
-    )
-    failed: list[str] = Field(default_factory=list, description="components that did not answer")
-    pools: dict[str, dict[str, int]] = Field(
-        default_factory=dict,
-        description="per pool (api, heartbeat): max, size (connections held), available, waiting (requests)",
-    )
-    reaper_last_pass_at: datetime | None = Field(
-        default=None,
-        description="when the newest pass of the reaper (job hub.recover_runs) that succeeded ended; older than 5 "
-        "minutes fails the status as reaper",
-    )
-
-
-class Live(BaseModel):
-    status: Literal["ok"]
 
 
 @router.get(
@@ -102,6 +48,7 @@ async def health(request: Request, response: Response):
     heartbeat_engine = getattr(state, "heartbeat_engine", None)
     beats = asyncio.ensure_future(_revision(heartbeat_engine, "heartbeat pool")) if heartbeat_engine else None
     reaped = asyncio.ensure_future(_reaper(state.engine))
+    built = asyncio.ensure_future(_build(state.engine))
     schema, db = await _revision(state.engine, "database")
     heartbeat_db = db if beats is None else (await beats)[1]
     r2_status = "unconfigured" if r2 is None else await r2
@@ -130,6 +77,7 @@ async def health(request: Request, response: Response):
         failed=failed,
         pools=_pools(state),
         reaper_last_pass_at=last_pass,
+        **(await built),
     )
     if failed:
         return JSONResponse(body.model_dump(mode="json", by_alias=True), status_code=503, headers=NO_STORE)
@@ -162,6 +110,22 @@ async def _reaper(engine) -> tuple[datetime | None, bool]:
     if stale:
         log.warning("health check failed: the reaper has not passed lately", extra={"last_pass_at": str(at)})
     return at, stale
+
+
+async def _build(engine) -> dict:
+    """The fields of the build the hub runs and of nightly (``health.build_fields``); without nightly's when the read
+    of hub_nightly fails, which is logged and fails nothing."""
+
+    async def read():
+        async with engine.connect() as conn:
+            return await nightly_state(conn)
+
+    try:
+        row = await asyncio.wait_for(read(), HEALTH_TIMEOUT)
+    except (psycopg.Error, sa_exc.DBAPIError, OSError, TimeoutError) as exc:
+        log.warning("health check: nightly was not read", extra={"error": type(exc).__name__})
+        row = None
+    return build_fields(row)
 
 
 def _pools(state) -> dict[str, dict[str, int]]:

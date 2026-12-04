@@ -64,6 +64,14 @@ class ChatBridge(BaseModel):
     external_id: str = Field(description="the group's id on that channel")
     linked_by: str | None = Field(description="the chat admin whose code bridged it")
     linked_at: datetime
+    state: Literal["active", "paused"] = Field(
+        "active", description="paused: nothing of the chat goes out to the group until a chat admin makes it active"
+    )
+    bot_turns: int | None = Field(
+        None,
+        description="the turns of bots one thread of the group takes after a person last wrote there, as a chat admin "
+        "or the group set it (0: no bound); null when none was set, and the plugin's default applies",
+    )
 
 
 class BridgedTo(BaseModel):

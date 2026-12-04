@@ -2,9 +2,9 @@
 
 ``login`` signs in with GitHub (device flow) and keeps a machine token; ``logout`` revokes it on the hub and deletes it
 here (``--force`` deletes it when the hub cannot be reached); ``whoami`` prints the signed-in login, whether it is an
-admin, and its grants. The rest of the client side of the hub lives in its own modules, at the path of each command:
-``hub token`` in ``cli.token``, ``hub admin`` in ``cli.admin``, ``hub project`` in ``cli.project`` and ``hub
-registry`` in ``cli.registry``.
+admin, its grants, and where the login in use came from (``client.load_credentials``). The rest of the client side
+of the hub lives in its own modules, at the path of each command: ``hub token`` in ``cli.token``, ``hub admin`` in
+``cli.admin``, ``hub project`` in ``cli.project`` and ``hub registry`` in ``cli.registry``.
 
 Standard library only, like ``client``. Results go to stdout; a failure is one ``error:`` line on stderr and the exit
 status ``client.exit_status`` gives it: 69 when the hub or the network could not be reached, 75 when the hub answered
@@ -36,9 +36,11 @@ from evo_agents.hub.client import (
     NotSignedIn,
     check_url,
     env_credentials,
+    harness_hub_url,
     hub_dir,
     load_credentials,
     login,
+    login_target,
     remove_credentials,
 )
 
@@ -48,10 +50,14 @@ WHOAMI_KEYS = ("login", "admin", "token", "grants")
 
 
 def last_url() -> str:
-    """The hub signed in to last; HubError asking for --url when there is none."""
+    """The hub signed in to last, else the ``hub.url`` of the harness around the current directory; HubError asking
+    for --url when there is neither."""
     try:
         return load_credentials().url
     except HubError:
+        named = harness_hub_url()
+        if named is not None:
+            return named[0]
         raise HubError("which hub? pass --url, for example --url https://hub.example.org") from None
 
 
@@ -81,7 +87,7 @@ class Login(HubCommand):
         url = check_url(ctx.args.url or last_url())
         signed = login(url)
         role = " (admin)" if signed.get("admin") else ""
-        lines = [f"Signed in to {url} as {signed['login']}{role}; the token is in {hub_dir() / 'token'}."]
+        lines = [f"Signed in to {url} as {signed['login']}{role}; the token is in {login_target(url) / 'token'}."]
         if env_credentials() is not None:
             lines.append(f"note: {ENV_PAIR} are set, so commands use them, not this login, until they are unset.")
         return Result(None, Text(*lines))
@@ -128,6 +134,7 @@ class Whoami(HubCommand):
                 f"token {token['id']}: {token['kind']} on {token['host'] or 'the web'}, expires "
                 f"{when(token['expires_at'])}",
                 f"grants: {grants_text(me['grants'])}",
+                f"login from {ctx.credentials.source or 'an unnamed source'}",
             ),
         )
 

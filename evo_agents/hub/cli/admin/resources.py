@@ -34,6 +34,9 @@ class HubAdmin(HubRoutes):
     def users(self) -> list[dict]:
         return self.call("GET", "/users")
 
+    def set_admin(self, login: str, on: bool) -> dict:
+        return self.call("PUT" if on else "DELETE", f"/users/{part(login)}/admin")
+
     def stats(self) -> dict:
         return self.call("GET", "/stats")
 

@@ -2,7 +2,9 @@
 tables (``evo_agents.hub.server.hub_admin.routes.admin``).
 
 ``grant LOGIN PROJECT --role R --max-level L`` gives a login a role on a project, or changes it, and ``revoke LOGIN
-PROJECT`` takes it away. ``users`` lists every user with the admin flag, the last sign-in, the tokens and the grants;
+PROJECT`` takes it away. ``users`` lists every user with the admin flag, the last sign-in, the tokens and the grants,
+after ``--admin LOGIN`` makes a login a hub admin or ``--no-admin LOGIN`` takes that back (never from a login
+EVO_HUB_ADMINS lists, nor from the last hub admin);
 ``stats`` counts the rows in every table. The commands are classes of ``evo_agents.clikit`` over the gateway
 ``cli.admin.resources.HubAdmin``. Standard library only, like the rest of the client.
 """
@@ -52,12 +54,26 @@ class AdminRevoke(HubCommand):
 
 class AdminUsers(HubCommand):
     name = "users"
-    help = "every user with admin flag, last sign-in, tokens and grants"
+    help = "every user with admin flag, last sign-in, tokens and grants; --admin and --no-admin set the flag first"
+    arguments = (
+        Arg("--admin", dest="make_admin", metavar="LOGIN", help="make LOGIN a hub admin first"),
+        Arg(
+            "--no-admin",
+            dest="unmake_admin",
+            metavar="LOGIN",
+            help="take back the hub admin made of LOGIN first; never the last one, nor one EVO_HUB_ADMINS lists",
+        ),
+    )
     output = returns_array(*USER_KEYS, schema="UserRow")
     columns = ("LOGIN", "ADMIN", "SIGNED IN", "LAST SEEN (UTC)", "TOKENS", "GRANTS")
 
     def run(self, ctx: HubContext) -> Result:
-        users = HubAdmin(ctx.hub).users()
+        admin = HubAdmin(ctx.hub)
+        if ctx.args.make_admin:
+            admin.set_admin(ctx.args.make_admin, True)
+        if ctx.args.unmake_admin:
+            admin.set_admin(ctx.args.unmake_admin, False)
+        users = admin.users()
         return Result(users, Table(self.columns, [self.row(user) for user in users], bare=True))
 
     @staticmethod

@@ -9,6 +9,7 @@ import logging
 from fastapi import APIRouter, Request, Response
 
 from evo_agents.hub.server.accounts.models.accounts import (
+    CHANGE_REFUSALS,
     REFUSALS,
     Account,
     AccountChange,
@@ -71,12 +72,12 @@ async def list_shared_accounts(request: Request, user: CurrentUser, response: Re
     return found
 
 
-@router.patch("/accounts/{name}", response_model=Account, responses=REFUSALS)
+@router.patch("/accounts/{name}", response_model=Account, responses=CHANGE_REFUSALS)
 async def change_account(
     request: Request, name: AccountName, body: AccountChange, user: CurrentUser, response: Response
 ) -> Account:
-    """Change the weight, priority or weekly budget of the caller's account ``name``, or pause or resume it; a resume
-    also ends its cooldown, save one that needs a new sign-in (``end_cooldown``)."""
+    """Rename the caller's account ``name`` or change its weight, priority or weekly budget, or pause or resume it; a
+    resume also ends its cooldown, save one that needs a new sign-in (``end_cooldown``)."""
     found = await service.change(request.app.state.engine, user, name, body, _seen(request))
     log.info("account changed", extra={"secret": name, "login": user.login, "state": found.state})
     response.headers.update(NO_STORE)

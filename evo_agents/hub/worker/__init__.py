@@ -77,7 +77,9 @@ Jobs (names in ``evo_agents.hub.jobs``), each a class of ``evo_agents.hub.worker
   for BUS_GRACE_SECONDS, unless the delivery process queued it because the broker could not be reached.
 - ``hub.read_nightly``, every minute: the commit the tag nightly of evo-agents points to, once for the whole hub
   whatever its number of workers, kept in hub_nightly with the time of the read for the api to hand every daemon in
-  its heartbeat answer; a read that fails keeps the last one and logs a line (``evo_agents.hub.nightly``).
+  its heartbeat answer; a read that fails keeps the last one and logs a line (``evo_agents.hub.nightly``). With it the
+  version at that commit and since when the hub runs behind it; after 24 hours behind, each hub admin gets the notice
+  hub_behind once, closed when the hub caught up (``evo_agents.hub.server.health``).
 - ``hub.release_schedules``, every minute, one pass at a time: each project's release schedule whose local time came
   within the hour gets the check of that day, once: without any model, the newest release tag and the commit of the
   target ref are compared on the packaging paths, and a change opens a cycle and queues its cut run, with the workers'

@@ -7,11 +7,12 @@ from datetime import timedelta
 from typing import Any
 
 import psycopg
-from sqlalchemy import case, delete, func, insert, select, update
+from sqlalchemy import case, delete, func, insert, or_, select, update
 from sqlalchemy import exc as sa_exc
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub.server.workers.repository.placement import all_labels, columns
+from evo_agents.hub.server.workers.repository.workers import shared_with
 from evo_agents.hub.tables import core as tables
 
 # Pools
@@ -129,13 +130,13 @@ async def drop_projects(conn: AsyncConnection, pool_id: int, project_ids: list[i
     await conn.execute(pp.delete().where(pp.c.pool_id == pool_id, pp.c.project_id.in_(project_ids)))
 
 
-async def live_nodes(conn: AsyncConnection, pool_id: int) -> list[tuple[int, str]]:
-    """(id, name) of the pool's nodes that are not revoked, their rows locked as a worker's PATCH locks it."""
+async def live_nodes(conn: AsyncConnection, pool_id: int) -> list[tuple[int, str, int]]:
+    """(id, name, owner_id) of the pool's nodes that are not revoked, their rows locked as a worker's PATCH locks it."""
     w = tables.workers
     statement = (
-        select(w.c.id, w.c.name).where(w.c.pool_id == pool_id, w.c.revoked_at.is_(None)).order_by(w.c.id)
+        select(w.c.id, w.c.name, w.c.owner_id).where(w.c.pool_id == pool_id, w.c.revoked_at.is_(None)).order_by(w.c.id)
     ).with_for_update()
-    return [(row[0], row[1]) for row in await conn.execute(statement)]
+    return [(row[0], row[1], row[2]) for row in await conn.execute(statement)]
 
 
 async def set_pool(conn: AsyncConnection, pool_id: int, columns: dict[str, Any]) -> None:
@@ -143,9 +144,10 @@ async def set_pool(conn: AsyncConnection, pool_id: int, columns: dict[str, Any])
     await conn.execute(update(p).values(**columns, updated_at=func.now()).where(p.c.id == pool_id))
 
 
-async def set_node_slots(conn: AsyncConnection, pool_id: int, slots: int) -> None:
+async def set_node_slots(conn: AsyncConnection, pool_id: int, slots: int, owner_ids: list[int]) -> None:
+    """The live nodes of the pool that ``owner_ids`` own take ``slots``; a worker another member shares keeps its own."""
     w = tables.workers
-    live = (w.c.pool_id == pool_id) & w.c.revoked_at.is_(None)
+    live = (w.c.pool_id == pool_id) & w.c.revoked_at.is_(None) & w.c.owner_id.in_(owner_ids)
     await conn.execute(update(w).values(slots=slots).where(live))
 
 
@@ -154,6 +156,35 @@ async def delete_pool(conn: AsyncConnection, pool_id: int) -> None:
     p, w = tables.worker_pools, tables.workers
     await conn.execute(update(w).values(pool_id=None).where(w.c.pool_id == pool_id))
     await conn.execute(delete(p).where(p.c.id == pool_id))
+
+
+async def worker_to_add(
+    conn: AsyncConnection, owner_ids: list[int], ref: str, *, shared_to: int | None = None, pool_id: int | None = None
+):
+    """(id, name, owner_id, pool_id, revoked_at) of the worker of one of ``owner_ids``, or another member's worker
+    shared with ``shared_to`` (``workers.shared_with``), or a node of the pool ``pool_id``, whose id is ``ref`` (digits)
+    or the live one whose name is ``ref`` in any case, its row locked as a worker's PATCH locks it; None for none."""
+    w = tables.workers
+    found = w.c.owner_id.in_(owner_ids)
+    if shared_to is not None:
+        found = or_(found, shared_with(shared_to))
+    if pool_id is not None:
+        found = or_(found, w.c.pool_id == pool_id)
+    if ref.isdigit():
+        found &= w.c.id == int(ref)
+    else:
+        found &= (func.lower(w.c.name) == ref.lower()) & w.c.revoked_at.is_(None)
+    statement = select(w.c.id, w.c.name, w.c.owner_id, w.c.pool_id, w.c.revoked_at).where(found).order_by(w.c.id)
+    return (await conn.execute(statement.limit(1).with_for_update(of=w))).one_or_none()
+
+
+async def set_node_pool(conn: AsyncConnection, worker_id: int, pool_id: int | None, slots: int | None = None) -> None:
+    """Put the worker in the pool (with its slots), or in none for ``pool_id`` None; its leases stay as they are."""
+    w = tables.workers
+    values: dict[str, Any] = {"pool_id": pool_id}
+    if slots is not None:
+        values["slots"] = slots
+    await conn.execute(update(w).values(**values).where(w.c.id == worker_id))
 
 
 async def node_names(conn: AsyncConnection, owner_id: int, base: str) -> set[str]:

@@ -67,6 +67,8 @@ jobs:
           platforms: linux/amd64
           push: false
           load: true
+          # the hub reports it on /v1/health (deploy/hub/Dockerfile); the other images ignore it
+          build-args: EVO_HUB_COMMIT=${{ github.sha }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha,scope=${{ matrix.image }}
@@ -140,6 +142,8 @@ jobs:
           file: ${{ matrix.file }}
           platforms: linux/amd64
           push: true
+          # the hub reports it on /v1/health (deploy/hub/Dockerfile); the other images ignore it
+          build-args: EVO_HUB_COMMIT=${{ github.sha }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           provenance: false

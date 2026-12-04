@@ -5,7 +5,7 @@ route, the texts of the refusals and the form of an external id.
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -28,10 +28,30 @@ NOT_GRANTED = (
 )
 GROUP_TAKEN = "that group is bridged to a chat already: unbridge it there first"
 NO_BRIDGE = "chat {chat} has no bridge {bridge}"
+BRIDGE_STATES = ("active", "paused")
+# The key of a bridge's state that bounds the turns of bots in one thread of its group, which a chat admin sets here and
+# the group with the channel's own command (the Telegram plugin's /botturns): 0 for no bound, at most MAX_BOT_TURNS.
+BOT_TURNS_KEY = "bot_turns"
+MAX_BOT_TURNS = 1000
+NOT_BRIDGE_ADMIN = "changing a bridge of chat {chat} needs the admin role on every project of its agents: {names}"
 
 
 class ChatBridgeCodeIn(BaseModel):
     kind: str = Field(pattern=KIND_PATTERN, description="the kind of channel of the group, as a core plugin names it")
+
+
+class ChatBridgeChange(BaseModel):
+    """What PATCH /v1/chats/{id}/bridges/{bridge_id} changes of a bridge; a field left out stays as it is."""
+
+    state: Literal["active", "paused"] | None = Field(
+        None, description="paused: nothing of the chat goes out to the group; active: it goes out again"
+    )
+    bot_turns: int | None = Field(
+        None,
+        ge=0,
+        le=MAX_BOT_TURNS,
+        description="the turns of bots one thread of the group takes after a person last wrote there; 0: no bound",
+    )
 
 
 class ChatBridgeCode(BaseModel):

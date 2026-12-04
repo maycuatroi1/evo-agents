@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub import question_runs
 from evo_agents.hub.runs.core import HELD_STATES
-from evo_agents.hub.server.security import Principal, RunScope, admin_login, holds
+from evo_agents.hub.server.security import Principal, RunScope, admin_granted, admin_login, holds
 from evo_agents.hub.tables import core as tables
 
 MOUNT = "/mcp"  # where the hub mounts its MCP server (``evo_agents.hub.server.mcp.core``)
@@ -42,6 +42,7 @@ def _held_run(token_id: int | None, run_id: int):
             runs.c.dispatched_by,
             users.c.login,
             admin_login(users).label("admin_login"),
+            admin_granted(users).label("admin_granted"),
             runs.c.profile_id,
             runs.c.profile_version,
             case((profiles.c.is_default, None), else_=profiles.c.handle).label("agent"),
@@ -100,4 +101,5 @@ def _scoped(row, run_id: int) -> tuple[RunScope, dict]:
         role, max_level = "reader", question_runs.lowered_level(row.levels, max_level, row.default_label)
     memory = (row.profile_id, row.profile_version, row.agent, row.hop, row.chat_id, row.chat_message_id)
     scope = RunScope(run_id, project, role, max_level, kind, *memory)
-    return scope, {"user_id": row.dispatched_by, "login": row.login, "admin_login": row.admin_login}
+    owner = {"user_id": row.dispatched_by, "login": row.login, "admin_login": row.admin_login}
+    return scope, {**owner, "admin_granted": row.admin_granted}

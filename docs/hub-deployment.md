@@ -135,6 +135,13 @@ Dokploy with Auto Deploy:
 5. When main changes the core plugin API, a build fails at `check` until the variable names a release of the plugin
    that requires the new API.
 
+Such a build passes no `EVO_HUB_COMMIT`; the Dockerfile then reads the commit from git's HEAD in the platform's clone
+(`deploy/hub/head_commit.py`, which needs no git in the image), so `/v1/health` reads the commit the platform built.
+A context without `.git` gives `commit: null`, and the hub tells whether it runs behind nightly by its package
+version (Is the hub behind nightly, below). A build that knows its commit can pass it, which wins:
+`docker build -f deploy/hub/Dockerfile --build-arg EVO_HUB_COMMIT=$(git rev-parse HEAD) .`, as the images workflow
+does.
+
 The platform's admins can read the token in the app's environment; the image never holds it. A build secret taken
 from an environment variable needs a Docker Compose whose top-level `secrets` take `environment`.
 
@@ -333,6 +340,35 @@ both. The volume `rabbitmq-data` may be removed once the services are gone.
    and Features, or through `/v1/admin/branding` and `/v1/admin/features` (`docs/hub.md`, section Branding and
    features). Each change is a version that a rollback undoes.
 4. The hub admin installs the plugins (next section).
+
+## Is the hub behind nightly
+
+`GET /v1/health` says which build the hub runs and how it stands against the tag nightly, which the job
+`hub.read_nightly` reads every minute (`evo_agents.hub.server.health` describes every field):
+
+```json
+{
+  "version": "0.78.3",
+  "commit": null,
+  "nightly": {"commit": "9f3e2a1c...", "version": "0.79.0", "read_at": "2026-12-04T02:00:41Z"},
+  "behind_nightly": true,
+  "behind_nightly_since": "2026-12-03T02:00:12Z"
+}
+```
+
+- `version` is the package version the hub runs; `commit` the commit its image was built from, null when the build
+  neither passed `EVO_HUB_COMMIT` nor had git's HEAD in its context (`deploy/hub/head_commit.py`).
+- `nightly` is null until the hub read the tag once; its `version` is null until it read `evo_agents/__init__.py` at
+  that commit, which it does once a commit.
+- `behind_nightly` is null while either is unread. With a commit it is true when nightly is another commit whose
+  version is not older; without one, when nightly's version is newer than the hub's. A hub ahead of nightly (main
+  deployed before the tag moved) is not behind.
+- `behind_nightly_since` is when a read first found the hub behind.
+
+None of them fails `status`. Once the hub has run behind for 24 hours, each hub admin who has signed in gets one notice
+`hub_behind` in the Inbox, naming the version the hub runs and nightly's (`docs/notifications.md`). It is not repeated
+while the hub stays behind; the first read that finds the hub caught up marks it read. The hub never deploys itself:
+deploy nightly the way the hub is deployed, and the notice closes on its own within a minute of the new build.
 
 ## Installing plugins
 
