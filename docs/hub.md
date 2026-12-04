@@ -5560,6 +5560,7 @@ environment, never in a committed file.
 | `EVO_HUB_LOG_DIR` | api, worker, worker-kg, deliver, plugins | where each service also writes its log lines to files, `/logs` on the compose volume; unset, stderr only (section Operations, Logs) |
 | `EVO_HUB_LOG_SERVICE` | any | the directory under `EVO_HUB_LOG_DIR` a process writes to, one of `api`, `worker`, `worker-kg`, `deliver` and `plugins`; unset, the command names it (`hub serve` the api, `hub worker --queue kg` worker-kg) |
 | `EVO_HUB_LOG_DAYS`, `EVO_HUB_LOG_MAX_BYTES` | api, worker, worker-kg, deliver, plugins | what each service keeps of its log files: files older than `14` days go, then the oldest past `2147483648` bytes (2 GiB) |
+| `EVO_HUB_API_ROUTE_ALIAS` | compose | the api's name on the platform network, which the proxy's own route of `/v1` and `/mcp` names so it outlives a recreated api; default `evo-agents-hub-api`, one of its own for each hub on a host (`docs/hub-deployment.md`, section Deploys that drop no request) |
 | `EVO_HUB_BLOB_CONCURRENCY` | api | uploads one process checks and copies in the blob store at once, every commit together; default `32`, at most `256` |
 | `EVO_HUB_KG_KEEP_ARTIFACTS` | api, worker | newest graph files older builds uploaded that stay in the bucket, per project; older ones are deleted every hour; default `3`, at least `1` |
 | `EVO_HUB_KG_UPLOAD_MAX_BYTES` | api | the largest archive (`.zip`, `.tar`, `.tar.gz`, `.tgz`) a writer may upload as a graph source with `evo-agents hub kg upload`, in bytes; default `21474836480` (20 GiB), at most 600 GiB |

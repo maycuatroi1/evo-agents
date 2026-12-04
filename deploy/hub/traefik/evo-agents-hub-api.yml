@@ -1,0 +1,32 @@
+# The route of the hub's API for a Traefik that serves the hub, as Dokploy's does: a file of its dynamic
+# configuration (on Dokploy, Traefik > File System, dynamic/evo-agents-hub-api.yml), with hub.lumenops.example
+# replaced by the hub's domain. docs/hub-deployment.md, section Deploys that drop no request, says why.
+#
+# A deploy (`docker compose up -d --build`) stops the old api before it starts the new one, and the route a domain of
+# the panel puts on the api container goes with that container: requests in between get 404 or 502. This route names
+# the api by its alias on the platform network instead (EVO_HUB_API_ROUTE_ALIAS, evo-agents-hub-api by default), so it
+# outlives the container, and its retry middleware sends a request that finds no api again: Traefik spreads the
+# attempts from initialInterval to twice it, so 120 attempts from 1 s hold a request about three minutes, longer than a
+# deploy leaves the hub without an api. Its priority is above the panel's routes of the same domain, which it replaces
+# for /v1 and /mcp; keep the domain on the panel for the certificate and the web.
+http:
+  routers:
+    evo-agents-hub-api:
+      rule: Host(`hub.lumenops.example`) && (PathPrefix(`/v1`) || PathPrefix(`/mcp`))
+      entryPoints: [websecure]
+      priority: 10000
+      service: evo-agents-hub-api
+      middlewares: [evo-agents-hub-api-hold]
+      tls:
+        certResolver: letsencrypt
+  middlewares:
+    evo-agents-hub-api-hold:
+      retry:
+        attempts: 120
+        initialInterval: 1s
+  services:
+    evo-agents-hub-api:
+      loadBalancer:
+        passHostHeader: true
+        servers:
+          - url: http://evo-agents-hub-api:8080
