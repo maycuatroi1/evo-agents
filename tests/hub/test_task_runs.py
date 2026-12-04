@@ -11,6 +11,8 @@ opens and never merges, and the plugin gets the event task.result when the task 
 
 from __future__ import annotations
 
+from datetime import timedelta
+
 import pytest
 
 from tests.hub import pg
@@ -481,6 +483,39 @@ def test_task_dispatch_lost_run_goes_on_in_the_next_attempt_with_its_agent_type_
     moved(client, laptop, second, "cancelled")
     (result,) = deliveries(hub_db)
     assert (result[2]["task_id"], result[2]["run_id"], result[2]["state"]) == (first, second, "cancelled")
+
+
+def test_a_task_runs_agent_asks_and_the_answer_resumes_the_parked_run_on_the_tasks_branch(client, hub, hub_db):
+    enabled(client, hub["owner"])
+    laptop = node(client, hub_db, hub["other"], "laptop")
+    key = plugin_key(client, hub["plugin_id"])
+    first = handed(client, key)["run_id"]
+    assert claim(client, laptop)["id"] == first
+    session = "0199a3c1-0000-7000-8000-0000000000aa"
+    moved(client, laptop, first, "running", session_id=session)
+    set_run(hub_db, first, pulls=[{"repo": "evo-agents", "url": "https://example.org/pull/7", "number": 7}])
+    options = [{"key": "yes", "label": "Right"}, {"key": "no", "label": "Wrong"}]
+    body = {"category": "scope", "question": "Is the use case right?", "options": options}
+    asked = client.post(f"/v1/worker/runs/{first}/decisions", json=body, headers=laptop["headers"])
+    assert asked.status_code == 201, asked.text
+    assert moved(client, laptop, first, "waiting")["state"] == "waiting"
+    set_run(hub_db, first, waiting_since=func.now() - timedelta(seconds=runs.DECISION_WAIT_SECONDS + 1))
+    assert recover(client)["parked"] == 1 and state_of(hub_db, first) == "parked"
+
+    path = f"/v1/projects/{PROJECT}/decisions/{asked.json()['id']}/answer"
+    answer = client.post(path, json={"option": "yes"}, headers=hub["owner"])
+    assert answer.status_code == 200, answer.text
+    resumed = answer.json()["answer_run_id"]
+    assert state_of(hub_db, first) == "done" and deliveries(hub_db) == [], "a resumed run is no end of the task"
+    names = ("kind", "agent_type_id", "branch", "pulls", "request", "repos")
+    (kept,) = of_run(hub_db, resumed, *names, "resume_of_run_id", "session_id", "state")
+    assert kept[: len(names)] == of_run(hub_db, first, *names)[0] and kept[len(names) :] == (first, session, "queued")
+    assert task_of(client, key, first).json()["run_id"] == resumed, "the task as its latest run has it"
+    spec = claim(client, laptop)
+    assert (spec["id"], spec["resume_of_run_id"], spec["branch"]) == (resumed, first, task_runs.branch_of(first))
+    moved(client, laptop, resumed, "running", "verifying", "done", summary="Kept the change.")
+    (result,) = deliveries(hub_db)
+    assert (result[2]["task_id"], result[2]["run_id"], result[2]["state"]) == (first, resumed, "done")
 
 
 # A branch the task names, and its agent time

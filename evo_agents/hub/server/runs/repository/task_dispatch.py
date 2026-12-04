@@ -105,14 +105,15 @@ async def task_by_run(conn: AsyncConnection, run_id: int):
 
 
 async def latest_task(conn: AsyncConnection, project_id: int, plugin_id: int, branch: str):
-    """The latest attempt of the task run of plugin ``plugin_id`` on ``branch`` in the project, or None."""
+    """The latest run of the task of plugin ``plugin_id`` on ``branch`` in the project, or None: its last attempt, or
+    the run that resumed it once it was parked, which has a higher id either way."""
     r = tables.runs
     query = task_select().where(
         r.c.project_id == project_id,
         tables.project_agent_types.c.plugin_id == plugin_id,
         r.c.branch == branch,
     )
-    return (await conn.execute(query.order_by(r.c.attempt.desc()).limit(1))).one_or_none()
+    return (await conn.execute(query.order_by(r.c.id.desc()).limit(1))).one_or_none()
 
 
 async def prompt_parts(conn: AsyncConnection, run_id: int):

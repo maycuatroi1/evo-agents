@@ -21,6 +21,7 @@ from tests.worker.test_plan_runs import (
     WAIT,
     git,
     machine,  # noqa: F401 (a fixture)
+    wait_for,
     with_daemon,
 )
 
@@ -77,6 +78,73 @@ def test_a_task_run_that_changes_nothing_pushes_nothing_and_is_one_turn(machine)
         assert machine.origin_rev("alpha", f"refs/heads/{task_runs.branch_of(run_id)}") is None
 
     with_daemon(machine, body)
+
+
+TASK_ASK = {
+    "cli": [
+        "ask",
+        "--category",
+        "scope",
+        "--question",
+        "Is this use case right?",
+        "--option",
+        "yes=Right",
+        "--option",
+        "no=Wrong",
+        "--recommended",
+        "yes",
+    ]
+}
+
+
+def test_a_task_runs_agent_asks_a_decision_is_parked_and_the_answer_resumes_it_in_its_session_and_branch(
+    machine,  # noqa: F811
+):
+    machine.scenarios(
+        {
+            "task": [{"write": {"alpha/wait.py": "def wait_for():\n    return True\n"}}, TASK_ASK, {"say": "Asked."}],
+            "task/resume": [
+                {"sh": "pwd -P; echo $EVO_RUN_ID; git -C alpha symbolic-ref --short HEAD; cat alpha/wait.py"},
+                {"result": {"summary": "The person said right: kept the change."}},
+                {"say": "Done."},
+            ],
+        }
+    )
+    found = {}
+
+    async def body(hub, daemon):
+        parked = hub.queue_task_run(["alpha"])
+        assert await hub.wait_state(parked, "waiting", "done", "failed", timeout=WAIT) == "waiting", hub.texts(parked)
+        assert hub.decisions[1]["run_id"] == parked and hub.decisions[1]["category"] == "scope"
+        assert task_pulls(hub) == [], "nothing is pushed while the run waits"
+        hub.park(parked)  # nobody answered in time
+        await wait_for(lambda: parked not in daemon.runs, "the parked run to free its slot")
+        record = machine.home.load_run(parked)
+        assert record["state"] == "parked" and record["session_id"]
+        resumed = hub.answer(1, "yes")
+        assert resumed != parked and hub.runs[resumed]["spec"]["resume_of_run_id"] == parked
+        assert await hub.wait_state(resumed, "done", "failed", timeout=WAIT) == "done", hub.texts(resumed)
+        found.update(parked=parked, resumed=resumed, session=record["session_id"])
+        branch = task_runs.branch_of(parked)
+        head = machine.origin_rev("alpha", f"refs/heads/{branch}")
+        assert task_pulls(hub) == [(resumed, "alpha", branch, head)], "the resumed run pushes the task's branch"
+        assert hub.runs[resumed]["summary"] == "The person said right: kept the change."
+
+    with_daemon(machine, body)
+    parked, resumed = found["parked"], found["resumed"]
+    directory = machine.directory(parked)
+    first, again = machine.starts()
+    assert first["session"] == found["session"] and again["resume"] == found["session"], "the same session"
+    assert again["prompt"].startswith(task_runs.RESUME_PROMPT.format(id=resumed))
+    assert "Answer to decision #1 (scope)" in again["prompt"]
+    (looked,) = [entry for entry in machine.commands() if entry["run"] == resumed]
+    assert looked["stdout"].splitlines() == [
+        str(directory.resolve()),
+        str(resumed),
+        task_runs.branch_of(parked),
+        "def wait_for():",
+        "    return True",
+    ]
 
 
 def test_a_task_run_pushes_only_its_task_branch(machine):  # noqa: F811

@@ -71,8 +71,8 @@ async def lock_run_of(conn: AsyncConnection, project_id: int, plan_id: str | Non
 
 
 async def resumes(conn: AsyncConnection, run_id: int, run_state: str, kind: str) -> bool:
-    """Whether the answer just recorded resumes run ``run_id``: a parked plan run at its first answer, a parked
-    author run or a parked chat run once none of its decisions is open."""
+    """Whether the answer just recorded resumes run ``run_id``: a parked plan or task run at its first answer, a
+    parked author run or a parked chat run once none of its decisions is open."""
     if run_state != "parked":
         return False
     if kind not in ("author", "chat"):
