@@ -23,6 +23,10 @@ hold a commit (``commit_pulls``), and closes a pull request or moves its base (`
 ``open_pull`` tries again, after HEAD_WAITS, while GitHub's errors say the head branch is not there (field ``head``),
 as it may not be for a moment after the push; any other refusal is final.
 
+The title and body of a pull request the hub opens or changes, and a comment it writes, go with each ``@name`` GitHub
+would read as a mention in a code span (``private_names.quoted``): the hub mentions no GitHub user, and an agent's
+``@handle`` (a session's title, a run's text) is the login of someone else on GitHub.
+
 For the measure of a knowledge graph's health (``evo_agents.hub.server.kg.routes.health``) the workers' App reads, with
 ``contents: read``, the commit a default branch points at (``branch_head``), the files of a commit's tree
 (``tree``), and how many commits of the branch a commit lacks (``compare``); for the range of a release
@@ -55,6 +59,7 @@ from datetime import UTC, datetime
 from typing import TypeVar
 from urllib.parse import quote
 
+from evo_agents import private_names
 from evo_agents.hub.curator.judge import JUDGE_CHECK_NAME, RULE_REQUIRED_CHECKS, RULE_UPDATE, required_checks
 from evo_agents.hub.server.forge.client.github_app import GitHubApp, not_installed
 from evo_agents.hub.server.forge.models.github import API_HEADERS, GitHubRefused, GitHubUnavailable
@@ -290,6 +295,9 @@ async def update_pull(app: GitHubApp, token: str, owner: str, repo: str, number:
     """Change pull request ``number`` of owner/repo as ``fields`` say (``state="closed"``, ``base=...``); GitHub's
     answer."""
     doing = f"changing pull request #{number} of {owner}/{repo}"
+    fields = {
+        k: private_names.quoted(v) if k in ("title", "body") and isinstance(v, str) else v for k, v in fields.items()
+    }
     response = await _api(app, token, "PATCH", _path("repos", owner, repo, "pulls", number), doing, json=fields)
     if response.status_code != 200:
         raise _refused(response, doing)
@@ -496,6 +504,7 @@ async def open_pull(
     that same base (one into another base is never it). Tried again after each of HEAD_WAITS while GitHub says the head
     is not there; ``Refused`` otherwise."""
     doing = f"opening a pull request of {branch} on {owner}/{repo}"
+    title, body = private_names.quoted(title), private_names.quoted(body)
     payload = {"title": title, "head": branch, "base": base, "body": body, "maintainer_can_modify": False}
     if draft:
         payload["draft"] = True
@@ -625,7 +634,7 @@ async def comment_pull(app: GitHubApp, token: str, owner: str, repo: str, number
     """Write ``body`` as a comment on pull request ``number`` (an issue comment); its ``id`` and ``url``."""
     doing = f"commenting on pull request #{number} of {owner}/{repo}"
     path = _path("repos", owner, repo, "issues", number, "comments")
-    response = await _api(app, token, "POST", path, doing, json={"body": body})
+    response = await _api(app, token, "POST", path, doing, json={"body": private_names.quoted(body)})
     if response.status_code != 201:
         raise _refused(response, doing)
     found = app._json(response, doing)

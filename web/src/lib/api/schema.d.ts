@@ -27875,6 +27875,11 @@ export interface components {
             languages?: {
                 [key: string]: string;
             } | null;
+            /**
+             * Handles
+             * @description the hub's agent handles, hashed: a bare @handle is refused
+             */
+            handles?: string[] | null;
         };
         /** GuardTarget */
         GuardTarget: {

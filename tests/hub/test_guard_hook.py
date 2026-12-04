@@ -15,7 +15,7 @@ import pytest
 
 from evo_agents.hub.cli.hook import PRE_TOOL_USE
 from evo_agents.hub.guard import hook as guard_hook
-from evo_agents.private_names import Policy, entries
+from evo_agents.private_names import Policy, entries, handle_hash
 
 POLICY = Policy(terms=entries("Northwind") + entries("lumen ops"), targets=["github.com/acme/public"])
 
@@ -77,6 +77,18 @@ def test_a_repo_that_declares_en_denies_a_vietnamese_pr_or_commit_message(repo):
     assert guard_hook.check_command(policy, 'git commit -m "Thêm luật"', str(repo)) is not None
     assert guard_hook.check_command(policy, 'git commit -m "Add the rule"', str(repo)) is None
     assert guard_hook.check_command(policy, 'git commit -m "Thêm luật"', str(repo.parent / "internal")) is None
+
+
+def test_a_bare_agent_handle_in_what_gh_writes_is_denied_and_never_in_a_commit_message(repo, tmp_path):
+    policy = Policy(targets=["github.com/acme/public"], handles=[handle_hash("ea-dev")])
+    body = tmp_path / "body.md"
+    body.write_text("Made by @ea-dev (run #1).\n")
+    assert "bare @handle" in guard_hook.check_command(policy, f"gh pr create --title t --body-file {body}", str(repo))
+    assert guard_hook.check_command(policy, "gh pr comment 3 --body 'thanks @ea-dev'", str(repo)) is not None
+    assert guard_hook.check_command(policy, "gh pr comment 3 --body 'by `@ea-dev`'", str(repo)) is None
+    assert guard_hook.check_command(policy, "git commit -m 'for @ea-dev'", str(repo)) is None
+    internal = "gh pr comment 3 --repo acme/internal --body 'thanks @ea-dev'"
+    assert guard_hook.check_command(policy, internal, str(repo)) is None
 
 
 def test_the_hook_denies_through_claude_codes_answer_and_never_fails_the_session(repo, tmp_path, monkeypatch, capsys):

@@ -19,6 +19,9 @@ names in EVO_GUARD_POLICY; a missing or unreadable file, or one without a term o
 - ``check_language``: a guarded repo that declares ``language: en`` (``Policy.language``) also refuses, at each of
   these points, a commit message and the text ``gh`` writes with Vietnamese diacritics (``private_names.language_hits``);
   a push reads only the messages of its commits for it, never their lines.
+- ``check_mentions``: the text ``gh`` writes to a guarded repo is also refused when it names an agent of the hub as a
+  bare ``@handle`` (``Policy.mention_hits``): GitHub would send it as a mention to the GitHub user of that login. A
+  commit message is not checked for it, since GitHub mentions no one from one.
 
 Standard library only, besides ``evo_agents.private_names``: a git hook starts a Python for each commit and push.
 Run as ``python -m evo_agents.guard_check hook NAME ...``, ``... gh ARGS`` or ``... check [--repo URL] [FILE]``.
@@ -35,7 +38,7 @@ import sys
 from pathlib import Path
 
 from evo_agents.infra.git import Git, GitError, GitFailed, GitTimeout
-from evo_agents.private_names import Hit, Policy, language_hits, language_refusal, refusal
+from evo_agents.private_names import Hit, Policy, language_hits, language_refusal, mention_refusal, refusal
 
 ENV = "EVO_GUARD_POLICY"
 SHIM_ENV = "EVO_GUARD_SHIM"  # the directory of the gh shim, which the shim leaves out when it looks for the real gh
@@ -153,6 +156,13 @@ def check_language(policy: Policy, url: str, text: str, where: str) -> None:
     hits = language_hits(text, language)
     if hits and language:
         raise Refused(language_refusal(hits, where, language))
+
+
+def check_mentions(policy: Policy, text: str, where: str) -> None:
+    """Refused when ``text`` names an agent of the hub as a bare @handle, which GitHub sends as a mention."""
+    hits = policy.mention_hits(text)
+    if hits:
+        raise Refused(mention_refusal(hits, where))
 
 
 def check_sent(policy: Policy, url: str, ref: str, messages: list[str], lines: list[str], where: str) -> None:
@@ -337,6 +347,7 @@ def gh_check(policy: Policy, args: list[str], cwd: str | os.PathLike, stdin: lis
     where = f"the text of `gh {' '.join(args[:2])}` for {url}"
     check_text(policy, "\n".join(texts), where)
     check_language(policy, url, "\n".join(texts), where)
+    check_mentions(policy, "\n".join(texts), where)
 
 
 def real_gh() -> str | None:

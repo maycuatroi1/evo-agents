@@ -16,6 +16,12 @@ A target may also declare the language of its text (``languages``, a pattern to 
 ``en``, a pull request's title and body and a commit message with Vietnamese diacritics are refused where the names
 are (``language_hits``).
 
+The policy also carries the hub's agent handles, hashed the same way (``handles``): GitHub reads a bare ``@ea-dev`` in
+a pull request, issue or comment as a mention of the GitHub user of that login, who is someone else. ``mentions``
+finds each ``@name`` GitHub would read so (outside code spans and fenced blocks, not inside an e-mail address, a path
+or a URL), ``mention_hits`` those of an agent, and ``quoted`` puts every one in a code span, for the text the hub
+itself writes to GitHub.
+
 Standard library only, and outside ``evo_agents.hub``: the worker's git hooks and ``gh`` shim, the evo-hub plugin's hook
 and the hub all import it.
 """
@@ -43,6 +49,10 @@ LANGUAGES = {"en"}  # the languages a target may declare
 VI_MARKS = {"\u031b", "\u0306", "\u0309", "\u0323"}
 VI_TONES = {"\u0300", "\u0301", "\u0303"}
 VI_WORD = re.compile(r"[^\W\d_]+")
+# Code GitHub never reads a mention in: a fenced block (``` or ~~~, to its closing fence or the end), an inline code span
+CODE = re.compile(r"^[ \t]*(`{3,}|~{3,})[^\n]*\n.*?(?:^[ \t]*\1[ \t]*$|\Z)|(`+).+?(?<!`)\2(?!`)", re.M | re.S)
+# An @name GitHub reads as a mention: not after a letter, digit, _, /, ., @ or ` (an e-mail address, a path, a URL)
+MENTION = re.compile(r"(?<![\w/.@`])@([A-Za-z0-9](?:[\w-]*[A-Za-z0-9])?)")
 
 
 def normalized(text: str) -> str:
@@ -115,13 +125,38 @@ class Hit:
     context: str
 
 
+def handle_hash(handle: str) -> str:
+    """The policy's line for an agent handle, with or without its @, in any case."""
+    return hashlib.blake2b(SALT + b"@" + handle.removeprefix("@").lower().encode(), digest_size=16).hexdigest()
+
+
+def mentions(text: str) -> list[tuple[int, int, str]]:
+    """(start, end, name) of each @name of ``text`` GitHub reads as a mention: outside code, not inside an e-mail
+    address, a path or a URL."""
+    code = [m.span() for m in CODE.finditer(text)]
+    return [
+        (m.start(), m.end(), m.group(1))
+        for m in MENTION.finditer(text)
+        if not any(start <= m.start() < end for start, end in code)
+    ]
+
+
+def quoted(text: str) -> str:
+    """``text`` with each @name GitHub would read as a mention put in a code span, so it mentions no one."""
+    for start, end, _ in reversed(mentions(text)):
+        text = f"{text[:start]}`{text[start:end]}`{text[end:]}"
+    return text
+
+
 @dataclass
 class Policy:
-    """The terms (hashed) and the guarded repos (``host/owner/repo`` patterns, ``*`` and ``?`` as in fnmatch)."""
+    """The terms (hashed), the guarded repos (``host/owner/repo`` patterns, ``*`` and ``?`` as in fnmatch) and the
+    hub's agent handles (hashed)."""
 
     terms: list[dict] = field(default_factory=list)
     targets: list[str] = field(default_factory=list)
     languages: dict[str, str] = field(default_factory=dict)  # a target's pattern to the language it declares
+    handles: list[str] = field(default_factory=list)  # handle_hash of each agent handle of the hub
 
     @classmethod
     def from_json(cls, data: dict) -> Policy:
@@ -133,24 +168,30 @@ class Policy:
             if 1 <= int(t["n"]) <= MAX_TERM_WORDS
         ]
         languages = {str(p).lower(): str(c) for p, c in (data.get("languages") or {}).items() if c in LANGUAGES}
-        return cls(terms=terms, targets=[str(p).lower() for p in data.get("targets") or []], languages=languages)
+        targets = [str(p).lower() for p in data.get("targets") or []]
+        handles = [str(h) for h in data.get("handles") or []]
+        return cls(terms=terms, targets=targets, languages=languages, handles=handles)
 
     def to_json(self) -> dict:
         terms = sorted(self.terms, key=lambda t: t["h"])
         out = {"version": VERSION, "terms": terms, "targets": sorted(set(self.targets)), "digest": self.digest()}
         if self.languages:  # a policy without one reads as it did before targets had a language
             out["languages"] = dict(sorted(self.languages.items()))
+        if self.handles:  # nor without a handle as it did before the policy carried them
+            out["handles"] = sorted(set(self.handles))
         return out
 
     def digest(self) -> str:
         parts: list = [sorted((t["h"], t["n"], t["part"]) for t in self.terms), sorted(set(self.targets))]
         if self.languages:
             parts.append(sorted(self.languages.items()))
+        if self.handles:
+            parts.append(["handles", sorted(set(self.handles))])
         return hashlib.sha256(json.dumps(parts, separators=(",", ":")).encode()).hexdigest()
 
     def applies(self) -> bool:
-        """Whether the policy guards anything: a target, and a term or a target's language."""
-        return bool(self.targets and (self.terms or self.languages))
+        """Whether the policy guards anything: a target, and a term, a target's language or an agent handle."""
+        return bool(self.targets and (self.terms or self.languages or self.handles))
 
     def guards(self, url: str) -> bool:
         """Whether the repo of ``url`` is one the policy guards."""
@@ -166,6 +207,19 @@ class Policy:
 
     def matcher(self) -> Matcher:
         return Matcher(self.terms)
+
+    def mention_hits(self, text: str, *, limit: int = 20) -> list[Hit]:
+        """Each bare @handle of an agent of the hub in ``text`` (``mentions``), which GitHub would send to the GitHub
+        user of that login."""
+        handles = set(self.handles)
+        hits: list[Hit] = []
+        for start, end, name in mentions(text) if handles else []:
+            if handle_hash(name) in handles:
+                context = text[max(0, start - SNIPPET) : end + SNIPPET].replace("\n", " ")
+                hits.append(Hit(start, end, text[start:end], context))
+                if len(hits) >= limit:
+                    break
+        return hits
 
 
 class Matcher:
@@ -265,6 +319,17 @@ def refusal(hits: list[Hit], where: str) -> str:
     lines = [
         f"evo guard: {where} holds {len(hits)} private name(s) of a hub project, and goes to a public repo.",
         "Write a fictional name instead (northwind, lumen-*, lumenops.example); the hub's guard plugin lists the names.",
+    ]
+    lines += [f"  - {h.found!r} in: ...{h.context}..." for h in hits[:10]]
+    return "\n".join(lines)
+
+
+def mention_refusal(hits: list[Hit], where: str) -> str:
+    """The words that refuse a text with a bare @handle of an agent: GitHub would mention the GitHub user of it."""
+    lines = [
+        f"evo guard: {where} names {len(hits)} agent(s) of the hub as a bare @handle, which GitHub sends as a mention "
+        "to the GitHub user of that login, someone outside the project.",
+        "Put each in a code span (`@ea-dev`), or write the agent's name without the @.",
     ]
     lines += [f"  - {h.found!r} in: ...{h.context}..." for h in hits[:10]]
     return "\n".join(lines)

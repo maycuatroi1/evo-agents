@@ -26,7 +26,7 @@ from evo_agents.hub.plugin import calls as plugin_calls
 from evo_agents.hub.server.app import create_app
 from evo_agents.plugins import core
 from evo_agents.plugins.core import ENTRY_POINT_GROUP
-from evo_agents.private_names import Policy, entries
+from evo_agents.private_names import Policy, entries, handle_hash
 from tests.hub import live
 from tests.hub import test_credentials_api as credentials_api
 from tests.hub.live import ADMIN, bearer
@@ -140,6 +140,19 @@ def test_turning_the_plugin_off_in_the_project_drops_its_names_from_the_policy(c
         "terms": [],
         "targets": [],
     }
+
+
+def test_the_policy_carries_every_agent_handle_hashed_and_the_gh_shim_refuses_it_bare(client, hub, tmp_path):
+    made = client.post(f"/v1/projects/{PROJECT}/agents", json={"handle": "ea-dev", "name": "Dev"}, headers=hub["owner"])
+    assert made.status_code in (200, 201), made.text
+    assert "handles" not in client.get("/v1/guard/policy", headers=hub["other"]).json()  # no target yet
+    client.post(f"{LISTS}/targets", json={"pattern": "acme/public"}, headers=hub["owner"])
+    answered = client.get("/v1/guard/policy", headers=hub["other"])
+    assert handle_hash("ea-dev") in answered.json()["handles"] and "ea-dev" not in answered.text
+    policy = Policy.from_json(answered.json())
+    with pytest.raises(guard_check.Refused, match="bare @handle"):
+        guard_check.gh_check(policy, ["pr", "edit", "3", "-R", "acme/public", "-b", "Made by @ea-dev"], "/", [None])
+    guard_check.gh_check(policy, ["pr", "edit", "3", "-R", "acme/public", "-b", "Made by `@ea-dev`"], "/", [None])
 
 
 def test_the_hub_takes_a_name_out_of_the_text_of_a_pull_request_on_a_guarded_repo_only():

@@ -115,6 +115,7 @@ class GuardPolicy(BaseModel):
     terms: list[dict] = Field(description="each term hashed: h, its hash; n, its words; part, its length or 0")
     targets: list[str]
     languages: dict[str, str] | None = Field(None, description="the targets that declare a language: pattern to code")
+    handles: list[str] | None = Field(None, description="the hub's agent handles, hashed: a bare @handle is refused")
 
 
 def _admin(access: ProjectAccess, user: Principal, doing: str) -> None:
