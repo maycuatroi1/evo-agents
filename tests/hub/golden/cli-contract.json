@@ -3749,6 +3749,7 @@
           "finish_requested_at",
           "steady_wait",
           "overlap_wait",
+          "network_wait",
           "warning",
           "failure_cause",
           "session_per_step",
@@ -22326,6 +22327,7 @@
           "finish_requested_at",
           "steady_wait",
           "overlap_wait",
+          "network_wait",
           "warning",
           "failure_cause",
           "session_per_step",
@@ -22451,6 +22453,7 @@
           "finish_requested_at",
           "steady_wait",
           "overlap_wait",
+          "network_wait",
           "warning",
           "failure_cause",
           "session_per_step",
@@ -22635,6 +22638,7 @@
           "finish_requested_at",
           "steady_wait",
           "overlap_wait",
+          "network_wait",
           "warning",
           "failure_cause",
           "session_per_step",
@@ -22776,6 +22780,7 @@
           "finish_requested_at",
           "steady_wait",
           "overlap_wait",
+          "network_wait",
           "warning",
           "failure_cause",
           "session_per_step",
@@ -23136,6 +23141,7 @@
           "finish_requested_at",
           "steady_wait",
           "overlap_wait",
+          "network_wait",
           "warning",
           "failure_cause",
           "session_per_step",
@@ -23261,6 +23267,7 @@
           "finish_requested_at",
           "steady_wait",
           "overlap_wait",
+          "network_wait",
           "warning",
           "failure_cause",
           "session_per_step",
@@ -23386,6 +23393,7 @@
           "finish_requested_at",
           "steady_wait",
           "overlap_wait",
+          "network_wait",
           "warning",
           "failure_cause",
           "session_per_step",
@@ -23895,6 +23903,7 @@
           "finish_requested_at",
           "steady_wait",
           "overlap_wait",
+          "network_wait",
           "warning",
           "failure_cause",
           "session_per_step",
@@ -24049,6 +24058,7 @@
           "finish_requested_at",
           "steady_wait",
           "overlap_wait",
+          "network_wait",
           "warning",
           "failure_cause",
           "session_per_step",
@@ -24198,6 +24208,7 @@
           "finish_requested_at",
           "steady_wait",
           "overlap_wait",
+          "network_wait",
           "warning",
           "failure_cause",
           "session_per_step",
@@ -24382,6 +24393,7 @@
           "finish_requested_at",
           "steady_wait",
           "overlap_wait",
+          "network_wait",
           "warning",
           "failure_cause",
           "session_per_step",
@@ -24507,6 +24519,7 @@
           "finish_requested_at",
           "steady_wait",
           "overlap_wait",
+          "network_wait",
           "warning",
           "failure_cause",
           "session_per_step",
@@ -159674,6 +159687,30 @@
           "title": "NetworkToProbe",
           "description": "A network of a project the worker takes runs for, whose targets the daemon probes."
         },
+        "NetworkWait": {
+          "properties": {
+            "network": {
+              "type": "string",
+              "title": "Network",
+              "description": "the network's name, as the project declares it"
+            },
+            "nodes": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array",
+              "title": "Nodes",
+              "description": "the names of the ready nodes of the run's pool that reach it now"
+            }
+          },
+          "type": "object",
+          "required": [
+            "network",
+            "nodes"
+          ],
+          "title": "NetworkWait",
+          "description": "A network a queued run needs (label net=<name>, plan workers-know-their-networks) and the ready nodes of its\npool that reach it now; none: the run waits until one does."
+        },
         "NetworkWrite": {
           "properties": {
             "targets": {
@@ -160676,7 +160713,7 @@
                 "$ref": "#/components/schemas/TierChoice"
               },
               "type": "array",
-              "maxItems": 48,
+              "maxItems": 49,
               "title": "Tiers",
               "description": "the kinds to set; the others stay"
             },
@@ -183710,6 +183747,21 @@
               ],
               "description": "a queued step run that waits for another run of the same plan and repo, which has edited files the step names; null otherwise"
             },
+            "network_wait": {
+              "anyOf": [
+                {
+                  "items": {
+                    "$ref": "#/components/schemas/NetworkWait"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Network Wait",
+              "description": "a queued run that needs networks (net=<name> in its selector): each, with the ready nodes of its pool that reach it now; null otherwise"
+            },
             "warning": {
               "anyOf": [
                 {
@@ -200273,6 +200325,7 @@
                 "cron_paused",
                 "run_admin_action",
                 "kg_build_halted",
+                "network_unreached",
                 "machine_stopped",
                 "run_stuck",
                 "plan_idle"
@@ -200355,6 +200408,7 @@
                 "cron_paused",
                 "run_admin_action",
                 "kg_build_halted",
+                "network_unreached",
                 "machine_stopped",
                 "run_stuck",
                 "plan_idle"

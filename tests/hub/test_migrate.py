@@ -206,6 +206,7 @@ TABLES |= {"cron_offers"}  # migration 0274
 TABLES |= {"machine_samples"}  # migration 0278
 TABLES |= {"machine_stops"}  # migration 0279
 TABLES |= {"remote_outages"}  # migration 0281
+TABLES |= {"project_networks"}  # migration 0285
 ALL = revisions()  # every revision the package ships, in order
 HEAD = ALL[-1]
 # The catalogs the tests read, as much of each as they use.
@@ -296,8 +297,8 @@ def plugin_tables(db, *names: str) -> SimpleNamespace:
     return SimpleNamespace(**metadata.tables)
 
 
-def test_a_fresh_database_gets_the_two_hundred_and_seventy_two_tables(hub_db):
-    assert len(TABLES) == 272  # the name of this test counts them: a new table renames it
+def test_a_fresh_database_gets_the_two_hundred_and_seventy_three_tables(hub_db):
+    assert len(TABLES) == 273  # the name of this test counts them: a new table renames it
     result = migrate(hub_db.dsn)
     assert result.before == ()
     assert result.applied == ALL and result.after == (head_revision(),) == (HEAD,)
@@ -7021,7 +7022,7 @@ def test_0285_adds_the_networks_of_a_project_and_of_a_worker_and_going_back_drop
     assert not columns(hub_db, "project_networks")
     assert "networks" not in columns(hub_db, "workers")
     move_to(hub_db, "0285")
-    assert {"project_id", "name", "targets", "is_default", "updated_by", "updated_at"} <= set(
+    assert {"project_id", "name", "targets", "is_default", "updated_by", "updated_at", "unreached_notified_at"} <= set(
         columns(hub_db, "project_networks")
     )
     assert "networks" in columns(hub_db, "workers")

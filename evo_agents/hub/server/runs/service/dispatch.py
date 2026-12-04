@@ -37,6 +37,7 @@ from evo_agents.hub.server.runs.models import ActiveRun, AuthorRunDispatch, Disp
 from evo_agents.hub.server.runs.service import access as run_access
 from evo_agents.hub.server.runs.service import access_rules as run_access_rules
 from evo_agents.hub.server.runs.service import browsers, plugin_runtimes
+from evo_agents.hub.server.runs.service import networks as run_networks
 from evo_agents.hub.server.runs.service.accounts import Picked, pick_account, record_pick
 from evo_agents.hub.server.runs.service.audits import audit_run, run_target
 from evo_agents.hub.server.runs.service.profiles import Asked, Chosen, choose
@@ -338,7 +339,7 @@ async def _refuse_active_plan_run(conn: AsyncConnection, values: dict) -> None:
 async def insert_run(conn: AsyncConnection, values: dict, who: run_autonomy.For | None = None) -> int:
     """Insert a run with the column ``values`` in a savepoint and return its id; values that name no agent profile
     take the project's default, a run of an agent in pool mode the selector and tolerations of the agent's pool
-    (``agent_placement.stamp``), and every run its principal and autonomy snapshot (``run_autonomy.stamp``, ``who``
+    (``agent_placement.stamp``) with the labels net=<name> of the networks it needs (``run_networks.asked``), and every run its principal and autonomy snapshot (``run_autonomy.stamp``, ``who``
     the principal when its kind does not say it). When the database refuses the row, the savepoint is rolled back and the IntegrityError,
     with the psycopg error that says why in ``orig``, goes on to the caller, whose transaction stays usable. A stop of
     autonomy that holds the run's principal refuses it, ``autonomy_hold.Stopped``, a 403, before anything is written,
@@ -352,7 +353,9 @@ async def insert_run(conn: AsyncConnection, values: dict, who: run_autonomy.For 
     if "profile_id" not in values:
         default = await ensure_default(conn, values["project_id"])
         values = {**values, "profile_id": default.id, "profile_version": default.version}
+    values = await run_networks.asked(conn, values)  # net=<name> of each network it needs, the plan's worker_labels
     values = await agent_placement.stamp(conn, values)  # an agent in pool mode: its pool's nodes take the run
+    await run_networks.watch(conn, values)
     values = await run_autonomy.stamp(conn, values, who)
     if values.get("as_owner"):
         values = {**values, "as_owner_since": func.now()}  # let at dispatch (run_access)
@@ -635,8 +638,14 @@ async def dispatch_plan_run(engine, user: Principal, project: str, body: PlanRun
     not say it runs that, 409."""
     run_access.refuse_onward(user, body.as_me)
     async with engine.begin() as conn:
-        run_id = await queue_plan_run(conn, user, project, body)
+        queued = await queue_plan_runs(conn, user, project, body)
+        run_id = queued[0]
         view = await warned(conn, await run_view(conn, run_id))
+        if len(queued) > 1 or view.kind != "plan":
+            listed = ", ".join(f"#{number}" for number in queued)
+            split = f"no ready node reaches every network the steps of plan {body.plan_id} need at once, so the hub "
+            split += f"queued a run of each step ready instead: {listed}"
+            view = view.model_copy(update={"warning": "; ".join(filter(None, [split, view.warning]))})
     log.info(
         "plan run dispatched",
         extra={
@@ -652,7 +661,17 @@ async def dispatch_plan_run(engine, user: Principal, project: str, body: PlanRun
 
 async def queue_plan_run(conn: AsyncConnection, user: Principal, project: str, body: PlanRunDispatch, **columns) -> int:
     """The checks and the insert of ``dispatch_plan_run`` in the caller's transaction, ``columns`` added to the run's
-    row (a cron job's ``cron_job_id``); the run's id. The refusals are its HTTPExceptions."""
+    row (a cron job's ``cron_job_id``); the run's id, the first step run's when the hub split it
+    (``queue_plan_runs``). The refusals are its HTTPExceptions."""
+    return (await queue_plan_runs(conn, user, project, body, **columns))[0]
+
+
+async def queue_plan_runs(
+    conn: AsyncConnection, user: Principal, project: str, body: PlanRunDispatch, **columns
+) -> list[int]:
+    """``queue_plan_run``, with the ids of every run it queued: the plan run's alone, or, when no ready node of the
+    agent's pool reaches at once every network the steps not done need (``run_networks.uncovered``), a step run of each
+    step ready, each asking its step's networks (plan workers-know-their-networks, criterion a4)."""
     access = await project_access(conn, user, project)
     check_dispatcher(access)
     await check_seat(conn, user)
@@ -691,6 +710,22 @@ async def queue_plan_run(conn: AsyncConnection, user: Principal, project: str, b
         browser=browser,
         context=context,
     )
+    split = await _split_steps(conn, access, held, chosen)
+    if split:
+        step_runs = dict(
+            runtime=body.runtime,
+            model=chosen.model,
+            mode=body.mode,
+            approval="auto",
+            timeout_s=body.timeout_h * 3600,
+            pinned=pinned,
+            picked=_picks(picked),
+            chosen=chosen,
+            browser=browser,
+            identities=identities,
+            as_owner=body.as_me,
+        )
+        return [await _split_run(conn, access, user, project, held, key, activity, step_runs) for key in split]
     values = {
         "kind": "plan",
         "project_id": access.project_id,
@@ -732,6 +767,34 @@ async def queue_plan_run(conn: AsyncConnection, user: Principal, project: str, b
     await audit_run(conn, user, access, audit.RUN_DISPATCH_PLAN, target)
     if body.as_me:
         granted = f"{run_target(project, held.plan_id, None, run_id)} by=dispatch"
+        await run_access.record(conn, user, access.project_id, granted, granted=True)
+    return [run_id]
+
+
+async def _split_steps(conn: AsyncConnection, access: ProjectAccess, held, chosen: Chosen) -> list[str]:
+    """The keys of the steps ready to run of the plan ``held``, when the hub splits its plan run into step runs
+    (``run_networks.uncovered``); [] when it does not."""
+    also = await run_networks.defaults(conn, access.project_id)
+    if not await run_networks.uncovered(conn, chosen.profile.id, held.body, also):
+        return []
+    steps = held.body.get("steps") if isinstance(held.body.get("steps"), list) else []
+    return [step_key(step, index) for index, step in enumerate(steps) if runs.unready_reason(held.body, step) is None]
+
+
+async def _split_run(conn, access: ProjectAccess, user: Principal, project: str, held, key: str, activity, step_runs):
+    """A step run of step ``key`` in place of the plan run of ``held``, with the audit row and the event that say so."""
+    from evo_agents.hub.server.runs.service.state import write_event
+
+    run_id = await queue_run(conn, access, user, held, key, activity.steps, **step_runs)
+    text = (
+        f"The hub queued this step run in place of a plan run of plan {held.plan_id}: no ready node of the agent's pool "
+        "reaches at once every network its steps not done need, so each step asks its own."
+    )
+    await write_event(conn, run_id, {"text": text, "split_of_plan": held.plan_id})
+    target = run_target(project, held.plan_id, key, run_id) + step_runs["chosen"].audit_text()
+    await audit_run(conn, user, access, audit.RUN_DISPATCH, target)
+    if step_runs["as_owner"]:
+        granted = f"{run_target(project, held.plan_id, key, run_id)} by=dispatch"
         await run_access.record(conn, user, access.project_id, granted, granted=True)
     return run_id
 

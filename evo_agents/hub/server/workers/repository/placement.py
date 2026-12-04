@@ -20,7 +20,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
-from sqlalchemy import Text, and_, func, literal, or_, select
+from sqlalchemy import Text, and_, column, exists, func, literal, or_, select
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.ext.asyncio import AsyncConnection
 
@@ -225,6 +225,17 @@ class Placement:
             return clause
         tolerated = r.c.tolerations.contains(literal(list(self.taints), ARRAY(Text)))
         return and_(clause, or_(r.c.pinned_worker_id == worker_id, tolerated))
+
+    def network_gate(self):
+        """The condition on tables.runs that each network a queued run asks (net=<name>) is one this worker reaches
+        now; it holds for a node of the run's own pool too, which ``gate`` does not bind."""
+        r = tables.runs
+        asked = func.unnest(r.c.selector).table_valued(column("value", Text)).render_derived(name="asked")
+        held = [label for label in self.labels if label.startswith(f"{runs.NETWORK_LABEL}=")]
+        lacking = asked.c.value.like(f"{runs.NETWORK_LABEL}=%")
+        if held:
+            lacking = and_(lacking, asked.c.value.notin_(held))
+        return ~exists().select_from(asked).where(lacking)
 
 
 async def placement(conn: AsyncConnection, worker_id: int) -> Placement:

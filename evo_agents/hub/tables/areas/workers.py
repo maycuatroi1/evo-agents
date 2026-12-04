@@ -251,7 +251,7 @@ NETWORK_NAME_PATTERN = r"^[a-z0-9][a-z0-9._-]{0,39}$"  # evo_agents.hub.runs.cor
 def project_networks_table(metadata: MetaData) -> Table:
     """project_networks (0285), added to ``metadata``: the networks of a project, each a name unique in the project,
     its targets (a JSON array of host:port strings), whether every run of the project needs it (``is_default``), who
-    set it last and when."""
+    set it last and when, and when the admins were told no ready node reached it (``unreached_notified_at``)."""
     name = "project_networks"
     return Table(
         name,
@@ -264,6 +264,9 @@ def project_networks_table(metadata: MetaData) -> Table:
         Column("updated_by", BigInteger),
         stamp("created_at"),
         stamp("updated_at"),
+        Column(
+            "unreached_notified_at", DateTime(timezone=True)
+        ),  # the notice network_unreached of an outage; NULL: none
         ForeignKeyConstraint(["project_id"], ["projects.id"], ondelete="CASCADE", name=f"{name}_project_id_fkey"),
         ForeignKeyConstraint(["updated_by"], ["users.id"], ondelete="SET NULL", name=f"{name}_updated_by_fkey"),
         PrimaryKeyConstraint("id", name=f"{name}_pkey"),

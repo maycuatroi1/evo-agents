@@ -21,6 +21,7 @@ from evo_agents.hub.server.runs.models import AccessChange, CancelRequest, Rerun
 from evo_agents.hub.server.runs.repository.retry import next_attempt
 from evo_agents.hub.server.runs.service import access as run_access
 from evo_agents.hub.server.runs.service import admin_acts, browsers
+from evo_agents.hub.server.runs.service import networks as run_networks
 from evo_agents.hub.server.runs.service.accounts import rerun_picks
 from evo_agents.hub.server.runs.service.audits import audit_run, run_target
 from evo_agents.hub.server.runs.service.dispatch import (
@@ -269,10 +270,11 @@ async def rerun_run(engine, user: Principal, project: str, run_id: int, body: Re
 
 async def _rerun_placement(conn: AsyncConnection, run_id: int) -> dict:
     """The selector and tolerations of a rerun of run ``run_id``: the run's own, which the hub stamps again on its
-    agent's pool."""
+    agent's pool, but its labels net=<name>, which the hub asks again of the plan as it is now (``run_networks``)."""
     r = tables.runs
     row = (await conn.execute(select(r.c.selector, r.c.tolerations).where(r.c.id == run_id))).one()
-    return {"selector": tuple(row.selector or ()), "tolerations": tuple(row.tolerations or ())}
+    selector = [value for value in row.selector or () if not value.startswith(run_networks.PREFIX)]
+    return {"selector": tuple(selector), "tolerations": tuple(row.tolerations or ())}
 
 
 async def rerun_in(
