@@ -444,6 +444,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Logs
+         * @description The newest lines a service logged within ``since``, from the files of every process of it, oldest first.
+         */
+        get: operations["logs_v1_admin_logs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/kg/prune": {
         parameters: {
             query?: never;
@@ -30791,6 +30811,39 @@ export interface components {
             /** Title */
             title?: string | null;
         };
+        /** LogLine */
+        LogLine: {
+            /**
+             * At
+             * @description when it was logged; null for a line without a time
+             */
+            at: string | null;
+            /** Service */
+            service: string;
+            /**
+             * Process
+             * @description the process that wrote it, <host>-<pid>: a container's host name is its own
+             */
+            process: string;
+            /**
+             * Text
+             * @description the JSON line as written, secrets masked
+             */
+            text: string;
+        };
+        /** LogLines */
+        LogLines: {
+            /**
+             * Lines
+             * @description the newest lines that match, oldest first
+             */
+            lines: components["schemas"]["LogLine"][];
+            /**
+             * Truncated
+             * @description older lines that match were left out for the limit
+             */
+            truncated: boolean;
+        };
         /** LoopAdopt */
         LoopAdopt: {
             /**
@@ -56383,6 +56436,71 @@ export interface operations {
             };
             /** @description Forbidden */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    logs_v1_admin_logs_get: {
+        parameters: {
+            query: {
+                /** @description the hub service whose log files to read */
+                service: "api" | "worker" | "worker-kg" | "deliver" | "plugins";
+                /** @description how far back: 30m, 72h or 7d, at most 14d */
+                since?: string;
+                /** @description keep the lines holding this text, any case */
+                grep?: string | null;
+                /** @description the newest lines to answer at most */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LogLines"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
