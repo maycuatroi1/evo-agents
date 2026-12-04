@@ -113,6 +113,9 @@ Jobs (names in ``evo_agents.hub.jobs``), each a class of ``evo_agents.hub.worker
 - ``hub.today_digest``, every minute: the summary push of Today to each member with a push device who has been away
   from the hub for 8 hours, at the local time they chose, when something changed since they last looked, once a day
   (``evo_agents.hub.server.digests.service.today``, through ``evo_agents.hub.server.brief``).
+- ``hub.channel_digests``, every minute: one message to each chat channel that holds notifications of the digest tier,
+  at its member's digest times, once a slot (``evo_agents.hub.server.notifications.service.channel_digests``, through
+  ``evo_agents.hub.server.brief``).
 - ``hub.prune_digests``, daily: the session digests not pushed again for 90 days
   (``evo_agents.hub.server.digests.service.sessions``).
 - ``hub.prune_transcripts``, daily: the content of the session transcripts that got no part for

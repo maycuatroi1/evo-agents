@@ -17,7 +17,9 @@ kind its manifest's ``default_tier``, digest when it names none; digest for ever
 Before the tiers, ``routing`` keeps a notification off every chat channel of the member when its project is one they
 turned off (``channel_off_projects``), when its kind is one of NOT_ON_CHANNELS, and, with its devices too, when its
 details say the member gets it only as a watcher (``details.audience`` WATCHER) and they watch only their own work
-(``watch`` mine, the default).
+(``watch`` mine, the default). A notice that names the piece of work it belongs to (``details.group``) is due on its
+channels COALESCE_WINDOW after it is stored, while the member gathers notices (``coalesce_notices``, the default), so
+those of the same group that come meanwhile go out with it as one message (``service.coalesce``).
 
 GET and PUT /v1/projects/{project}/notification-defaults read and set a project's defaults: any member reads them, an
 admin of the project sets them, audited ``notification.settings`` as a member's settings are. A member's own choices
@@ -28,6 +30,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
+from datetime import timedelta
 
 from fastapi import Request
 from sqlalchemy.ext.asyncio import AsyncConnection
@@ -38,8 +41,10 @@ from evo_agents.hub.server import audit
 from evo_agents.hub.server.base.errors import Forbidden, Unprocessable
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.notifications.models import (
+    COALESCE_WINDOW,
     DEFAULT_NOW,
     DEFAULT_OFF,
+    MAX_GROUP_CHARS,
     NOT_ON_CHANNELS,
     WEB,
     ChannelTier,
@@ -172,14 +177,25 @@ def described(choices: list[ChannelTierChoice]) -> str:
 @dataclass(frozen=True)
 class Routing:
     """Where one notification goes besides the web: each chat channel's delivery (its id and the state it starts in,
-    pending or digest), and whether its member's devices may get it by the push tiers."""
+    pending or digest), whether its member's devices may get it by the push tiers, and how long its pending deliveries
+    on chat channels wait for the notices of its group (None: due at once)."""
 
     channels: tuple[tuple[int, str], ...]
     push: bool
+    wait: timedelta | None = None
 
 
 def _details(details, key: str):
     return details.get(key) if isinstance(details, dict) else None
+
+
+def group_of(details) -> str | None:
+    """The piece of work a notification's details name (``details.group``), by which notices are gathered; None
+    without one, or for a value that is not a short string."""
+    found = _details(details, runs.NOTICE_GROUP)
+    if isinstance(found, str) and found.strip() and len(found) <= MAX_GROUP_CHARS:
+        return found
+    return None
 
 
 async def routing(
@@ -220,7 +236,8 @@ async def routing(
             tier = default
         if tier != OFF:
             routes.append((channel.id, PENDING if tier == NOW else runs.DIGEST_DELIVERY))
-    return Routing(tuple(routes), push=True)
+    gathers = kind == "notice" and group_of(details) is not None and (row is None or row.coalesce_notices)
+    return Routing(tuple(routes), push=True, wait=COALESCE_WINDOW if gathers else None)
 
 
 async def _hub_default(conn: AsyncConnection, key: str, user_id: int, decision_id: int | None, details) -> str:

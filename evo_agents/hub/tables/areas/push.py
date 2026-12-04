@@ -20,7 +20,11 @@ chose for their chat channels (``evo_agents.hub.server.notifications.service.cha
 object of a channel's kind (notification_channels.kind) to an object of a kind of notification to CHANNEL_TIERS;
 ``channel_off_projects``, the ids of the projects whose notifications their chat channels never get, a JSON array;
 and ``watch`` (WATCHES), whether a notification sent to them only as a watcher reaches their chat channels and
-devices. A member without a row has the defaults.
+devices. From 0299 it holds when their chat channels get their digests (``evo_agents.hub.server.notifications.service
+.channel_digests``): ``digest_times``, a JSON array of local times (none: DEFAULT_DIGEST_TIMES), and
+``digest_skip_weekend``, no digest on a Saturday or a Sunday; ``coalesce_notices``, whether the notices due at once that
+name the same piece of work go out as one message; and ``quiet_channels``, a JSON array of the channels their quiet hours
+hold (PUSH for their devices, or a kind of chat channel; none: every one). A member without a row has the defaults.
 
 project_notification_defaults (0298) holds the tiers a project's admins chose for the chat channels of its members:
 ``channel_tiers``, shaped as a member's, which hold for a notification of the project until its member chooses one;
@@ -57,6 +61,7 @@ from sqlalchemy import (
     UniqueConstraint,
     false,
     func,
+    true,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 
@@ -75,6 +80,11 @@ WATCHES = MINE, ALL = (
     "all",
 )  # notification_preferences.watch (0298); mine: no chat channel or push as a watcher
 DEFAULT_DIGEST_AT = "07:30"  # the local time of a member's summary push until they choose one
+# The local times a member's chat channels get their digests until they choose others (0299)
+DEFAULT_DIGEST_TIMES = ("08:30", "12:00", "17:30")
+MAX_DIGEST_TIMES = 6  # notification_preferences.digest_times
+PUSH = "push"  # what notification_preferences.quiet_channels names a member's push devices by (0299)
+MAX_QUIET_CHANNELS = 32  # notification_preferences.quiet_channels
 TARGETS = WORKER, SYSTEM = ("worker", "system")  # plan_run_choices.target (0238)
 
 
@@ -113,6 +123,10 @@ def push_tables(metadata: MetaData) -> tuple[Table, Table]:
         Column("channel_tiers", JSONB, nullable=False, server_default="{}"),  # 0298
         Column("channel_off_projects", JSONB, nullable=False, server_default="[]"),
         Column("watch", Text, nullable=False, server_default=MINE),
+        Column("digest_times", JSONB(none_as_null=True)),  # 0299; a Python None is SQL NULL, the default
+        Column("digest_skip_weekend", Boolean, nullable=False, server_default=true()),
+        Column("coalesce_notices", Boolean, nullable=False, server_default=true()),
+        Column("quiet_channels", JSONB(none_as_null=True)),
         ForeignKeyConstraint(
             ["user_id"], ["users.id"], ondelete="CASCADE", name="notification_preferences_user_id_fkey"
         ),

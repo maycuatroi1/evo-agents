@@ -59,6 +59,7 @@ NOTICE_WORDS = {  # as the web's Inbox names them
     "browser_needs_login": "A browser identity waits for a new login",
     "worker_doctor": "A shared worker's doctor found something high",
     "today": "Today on the hub",
+    "channel_digest": "Digest of your notifications",
 }
 
 

@@ -304,6 +304,10 @@ DEFAULT_OFF = (runs.MENTION_BRIDGE_NOTICE, runs.AUTONOMY_DECISION_CATEGORY)  # t
 # digest is sent to that channel itself
 NOT_ON_CHANNELS = ("today", runs.CHANNEL_DIGEST_NOTICE)
 RECENT_DAYS = 10  # the window of a member's counts of notifications by kind (``recent_counts``)
+# The notices due at once on a chat channel that name the same piece of work (details.group) within this window of the
+# first go out as one message at its end (``service.coalesce``), unless the member turned ``coalesce`` off
+COALESCE_WINDOW = timedelta(minutes=10)
+MAX_GROUP_CHARS = 200  # of a details.group the hub gathers notices by; a longer one is not a group
 MAX_CHANNEL_CHOICES = 2000  # the tiers one PUT names: about 70 kinds on each of a few channels
 NOTIFICATION_KIND = r"^[a-z][a-z0-9_]{0,63}$"  # decision, proposal, or a kind of notice of the hub or a core plugin
 CHANNEL_TIER = (

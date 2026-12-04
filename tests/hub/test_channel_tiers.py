@@ -2,9 +2,15 @@
 sent at once, digest kept for the channel's digest, off not sent there) and the Inbox gets every notification; a core
 plugin's kind takes its manifest's default_tier; the member sets tiers per channel and kind, turns projects off their
 chat channels and chooses whether a notice sent to them as a watcher goes out, and an old body of the settings still
-works; a project's admins set the project's defaults, which a member's own choice beats."""
+works; a project's admins set the project's defaults, which a member's own choice beats. What waits at the digest tier
+goes out once, in one message a channel at a digest time of the member's (none on a weekend); notices of one group
+due at once go out as one message after their window; quiet hours hold a chat channel's messages on the channels the
+member names."""
 
 from __future__ import annotations
+
+from datetime import UTC, datetime, timedelta
+from functools import partial
 
 import pytest
 
@@ -13,10 +19,11 @@ from tests.hub import pg
 if not pg.DSN:
     pytest.skip(pg.SKIP_REASON, allow_module_level=True)
 
-from sqlalchemy import select
+from sqlalchemy import extract, func, select, update
 
 from evo_agents.hub.runs import core as runs
-from evo_agents.hub.server.notifications.service import channel_tiers
+from evo_agents.hub.server.brief import send_channel_digests
+from evo_agents.hub.server.notifications.service import channel_digests, channel_tiers
 from evo_agents.hub.server.push.service import tiers as push_tiers
 from evo_agents.hub.tables import core as tables
 from tests.hub import live
@@ -251,3 +258,121 @@ def test_a_projects_admins_set_its_defaults_and_a_members_own_choice_beats_them(
     rows = [(action, target, login, project) for action, target, login, project in audit_rows(hub_db, "notification")]
     said = f"{PROJECT} notifications:defaults channel:fake:plan_finished=now channel:fake:run_failed=digest"
     assert ("notification.settings", said, LEAD, PROJECT) in rows
+
+
+# Digests, gathering and quiet hours
+
+MONDAY, SATURDAY = datetime(2026, 12, 7, tzinfo=UTC), datetime(2026, 12, 5, tzinfo=UTC)
+NOTIFICATIONS = tables.notifications
+
+
+def digests(client, at: datetime) -> dict:
+    """One pass of the job hub.channel_digests at ``at``."""
+    engine, config = client.app.state.engine, client.app.state.config
+    return client.portal.call(partial(send_channel_digests, engine, config=config, now=at))
+
+
+def digest_notices(db) -> list[tuple]:
+    """(title, body, read) of each channel_digest, oldest first."""
+    query = (
+        select(NOTIFICATIONS.c.title, NOTIFICATIONS.c.body, NOTIFICATIONS.c.read_at.is_not(None))
+        .where(NOTIFICATIONS.c.notice_kind == runs.CHANNEL_DIGEST_NOTICE)
+        .order_by(NOTIFICATIONS.c.id)
+    )
+    return sql(db, query)
+
+
+def states(db, *notification_ids: int) -> list[str]:
+    """The state of each delivery of ``notification_ids`` on a chat channel, by notification."""
+    query = (
+        select(DELIVERIES.c.state)
+        .where(DELIVERIES.c.notification_id.in_(notification_ids), DELIVERIES.c.channel_id.is_not(None))
+        .order_by(DELIVERIES.c.notification_id)
+    )
+    return [row[0] for row in sql(db, query)]
+
+
+def test_a_channels_digest_goes_once_a_digest_time_with_what_waited_and_none_on_a_weekend(client, hub, hub_db, fake):
+    add_channel(hub_db, OWNER, "fake")
+    chosen(client, hub["owner"], time_zone="UTC")
+    waited = [stored(client, hub_db, "plan_finished", details={"group": "NW-12"}) for _ in range(2)]
+    waited.append(stored(client, hub_db, "plan_finished"))
+    assert deliver(client) == {"delivered": 3, "retried": 0, "failed": 0} and fake.sent == [], "the web's alone"
+    assert digests(client, MONDAY + timedelta(hours=8, minutes=29)) == {"not_due": 1}
+    assert digests(client, SATURDAY + timedelta(hours=8, minutes=31)) == {"not_due": 1}, "the weekend is skipped"
+    assert digests(client, MONDAY + timedelta(hours=8, minutes=31)) == {"digest": 1}
+    ((title, body, read),) = digest_notices(hub_db)
+    assert (title, read) == ("Digest: 3 notifications", True)
+    assert f"**{PROJECT}**" in body and "Plan finished: 3 (NW-12)" in body
+    assert states(hub_db, *waited) == [runs.CARRIED_DELIVERY] * 3
+    assert deliver(client)["delivered"] == 1
+    assert [outgoing.notice_kind for outgoing, _ in fake.sent] == [runs.CHANNEL_DIGEST_NOTICE]
+
+    later = stored(client, hub_db, "plan_finished")
+    assert digests(client, MONDAY + timedelta(hours=8, minutes=40)) == {"sent": 1}, "one digest a slot"
+    assert states(hub_db, later) == [runs.DIGEST_DELIVERY]
+    assert digests(client, MONDAY + timedelta(hours=12, minutes=1)) == {"digest": 1}
+    assert [title for title, _, _ in digest_notices(hub_db)][-1] == "Digest: 1 notification"
+    assert digests(client, MONDAY + timedelta(hours=17, minutes=31)) == {}, "nothing waits: no message"
+    details = {"projects": [{"project": PROJECT, "kinds": [{"kind": "plan_finished", "count": 2, "codes": ["NW-12"]}]}]}
+    assert "NW-12" not in channel_digests.text(details, {PROJECT}), "a project kept from the channel shows no codes"
+
+
+def test_notices_of_one_group_due_at_once_go_out_as_one_message_after_their_window(client, hub, hub_db, fake):
+    add_channel(hub_db, OWNER, "fake")
+    group = {"group": "NW-12"}
+    first, second = (stored(client, hub_db, "run_failed", details=group) for _ in range(2))
+    alone = stored(client, hub_db, "run_failed")
+    wait = select(extract("epoch", DELIVERIES.c.next_at - func.now())).where(
+        DELIVERIES.c.notification_id == first, DELIVERIES.c.channel_id.is_not(None)
+    )
+    assert 590 < sql(hub_db, wait)[0][0] <= 600, "due when the window of the first ends"
+    deliver(client)
+    assert [outgoing.id for outgoing, _ in fake.sent] == [alone], "a notice of no group goes at once"
+    sql(hub_db, update(DELIVERIES).values(next_at=func.now()).where(DELIVERIES.c.notification_id == first))
+    deliver(client)
+    (gathered, _) = fake.sent[-1]
+    assert (gathered.id, gathered.title) == (first, "2 notices of NW-12")
+    assert gathered.body.splitlines() == ["- A notice of run_failed"] * 2
+    assert states(hub_db, first, second) == ["delivered", runs.CARRIED_DELIVERY]
+    assert len(fake.sent) == 2
+
+    chosen(client, hub["owner"], coalesce=False)
+    third = stored(client, hub_db, "run_failed", details=group)
+    deliver(client)
+    assert fake.sent[-1][0].id == third, "gathering off: at once"
+
+
+def test_quiet_hours_hold_a_chat_channels_messages_on_the_channels_the_member_names(client, hub, hub_db, fake):
+    add_channel(hub_db, OWNER, "fake")
+    now = datetime.now(UTC)
+    hours = {"start": (now - timedelta(hours=1)).strftime("%H:%M"), "end": (now + timedelta(hours=3)).strftime("%H:%M")}
+    shown = chosen(client, hub["owner"], quiet_hours=hours, time_zone="UTC")
+    assert (shown["quiet_channels"][0], "fake" in shown["quiet_channels"]) == ("push", True)
+    assert (shown["quiet_channels_chosen"], shown["digest_times"], shown["coalesce"]) == (
+        False,
+        ["08:30", "12:00", "17:30"],
+        True,
+    )
+    held = stored(client, hub_db, "run_failed")
+    deliver(client)
+    assert (fake.sent, states(hub_db, held)) == ([], ["pending"]), "held until the quiet hours end"
+
+    shown = chosen(client, hub["owner"], quiet_channels=["push"], digest_times=["17:30", "07:00"])
+    assert (shown["quiet_channels"], shown["quiet_channels_chosen"], shown["digest_times"]) == (
+        ["push"],
+        True,
+        ["07:00", "17:30"],
+    )
+    sql(hub_db, update(DELIVERIES).values(next_at=func.now()).where(DELIVERIES.c.notification_id == held))
+    deliver(client)
+    assert [outgoing.id for outgoing, _ in fake.sent] == [held]
+    assert put(client, hub["owner"], quiet_channels=["nowhere"]).status_code == 422
+    back = chosen(client, hub["owner"], quiet_channels=None, digest_times=None, digest_skip_weekend=False)
+    assert (back["quiet_channels_chosen"], back["digest_times_chosen"], back["digest_skip_weekend"]) == (
+        False,
+        False,
+        False,
+    )
+    targets = [target for action, target, login, _ in audit_rows(hub_db, "notification") if login == OWNER]
+    assert any("quiet_channels=push" in target and "digest_times=07:00,17:30" in target for target in targets)

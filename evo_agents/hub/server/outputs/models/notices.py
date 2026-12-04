@@ -1,10 +1,11 @@
 """The notification settings of a member: the notices they turned off, the tier of each kind of notification for push
-and on each chat channel, the projects their chat channels leave out, whether they watch all, quiet hours, the time
-zone and the time of the summary push (GET and PUT /v1/me/notification-settings)."""
+and on each chat channel, the projects their chat channels leave out, whether they watch all, quiet hours and the
+channels they hold, the time zone, the time of the summary push, the times of the chat channels' digests and whether
+notices of one piece of work are gathered (GET and PUT /v1/me/notification-settings)."""
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -18,7 +19,15 @@ from evo_agents.hub.server.notifications.models import (
     ChannelTierChoice,
     once_each,
 )
-from evo_agents.hub.tables.areas.push import TIERS, WATCHES
+from evo_agents.hub.tables.areas.push import (
+    DEFAULT_DIGEST_TIMES,
+    MAX_DIGEST_TIMES,
+    MAX_QUIET_CHANNELS,
+    PUSH,
+    TIERS,
+    WATCHES,
+)
+from evo_agents.plugins.manifest import CHANNEL_KIND
 
 
 class NoticeSetting(BaseModel):
@@ -46,6 +55,18 @@ WATCH = (
     "Inbox alone; all: it goes as any other"
 )
 MAX_PROJECT_CHOICES = 500  # projects one PUT turns on or off for the chat channels
+DIGEST_TIMES = (
+    "the local times (HH:MM, in the member's time zone) at which each chat channel gets one message, its digest, of "
+    "what waited there at the digest tier; none waited, no message"
+)
+SKIP_WEEKEND = "no digest on a Saturday or a Sunday: what waits goes into Monday's first"
+COALESCE = (
+    "the notices due at once on a chat channel that name the same piece of work (details.group, the code of a "
+    "deliverable say) within 10 minutes go out as one message, 10 minutes after the first; false: each at once"
+)
+QUIET_CHANNELS = f"the channels the quiet hours hold: {PUSH} for the member's devices, or a kind of chat channel"
+TimeOfDay = Annotated[str, Field(pattern=curator.TIME_OF_DAY)]
+ChannelName = Annotated[str, Field(pattern=CHANNEL_KIND)]
 
 
 class TierSetting(BaseModel):
@@ -110,6 +131,17 @@ class NotificationSettings(BaseModel):
     recent_counts: list[NoticeKindCount] = Field(
         default_factory=list, description="the kinds of notification the member got in the last 10 days, most first"
     )
+    digest_times: list[str] = Field(
+        default_factory=lambda: list(DEFAULT_DIGEST_TIMES), description=f"{DIGEST_TIMES}; earliest first"
+    )
+    digest_times_chosen: bool = Field(False, description="false: the hub's times")
+    digest_skip_weekend: bool = Field(True, description=SKIP_WEEKEND)
+    coalesce: bool = Field(True, description=COALESCE)
+    quiet_channels: list[str] = Field(
+        default_factory=lambda: [PUSH],
+        description=f"{QUIET_CHANNELS}; until the member chooses, push and every kind of chat channel the hub sends",
+    )
+    quiet_channels_chosen: bool = Field(False, description="false: every channel")
 
 
 class NotificationSettingsIn(BaseModel):
@@ -143,6 +175,26 @@ class NotificationSettingsIn(BaseModel):
     watch: Literal[WATCHES] | None = Field(  # pyright: ignore[reportInvalidTypeForm]
         None, description=f"{WATCH}; unchanged when left out"
     )
+    digest_times: list[TimeOfDay] | None = Field(
+        None,
+        min_length=1,
+        max_length=MAX_DIGEST_TIMES,
+        description=f"{DIGEST_TIMES}; null: the hub's ({', '.join(DEFAULT_DIGEST_TIMES)}); unchanged when left out",
+    )
+    digest_skip_weekend: bool | None = Field(None, description=f"{SKIP_WEEKEND}; unchanged when left out")
+    coalesce: bool | None = Field(None, description=f"{COALESCE}; unchanged when left out")
+    quiet_channels: list[ChannelName] | None = Field(
+        None,
+        max_length=MAX_QUIET_CHANNELS,
+        description=f"{QUIET_CHANNELS}; [] for none; null: every channel; unchanged when left out",
+    )
+
+    @field_validator("digest_times", "quiet_channels")
+    @classmethod
+    def _each_once(cls, value: list[str] | None) -> list[str] | None:
+        if value is not None and len(set(value)) != len(value):
+            raise ValueError("name each time or channel once")
+        return value
 
     @field_validator("notices")
     @classmethod
@@ -172,12 +224,13 @@ class NotificationSettingsIn(BaseModel):
 
     @model_validator(mode="after")
     def _something(self):
-        named = self.model_fields_set & {"quiet_hours", "time_zone", "digest_at"}
+        named = self.model_fields_set & {"quiet_hours", "time_zone", "digest_at", "digest_times", "quiet_channels"}
         lists = self.notices or self.tiers or self.channel_tiers or self.channel_projects
-        if not (lists or named or self.hide_details is not None or self.watch is not None):
+        flags = (self.hide_details, self.watch, self.digest_skip_weekend, self.coalesce)
+        if not (lists or named or any(flag is not None for flag in flags)):
             raise ValueError(
-                "set notices, hide_details, tiers, quiet_hours, time_zone, digest_at, channel_tiers, channel_projects "
-                "or watch"
+                "set notices, hide_details, tiers, quiet_hours, time_zone, digest_at, channel_tiers, channel_projects, "
+                "watch, digest_times, digest_skip_weekend, coalesce or quiet_channels"
             )
         return self
 
@@ -196,6 +249,14 @@ class NotificationSettingsIn(BaseModel):
                 values[name] = getattr(self, name)
         if self.watch is not None:
             values["watch"] = self.watch
+        if "digest_times" in self.model_fields_set:
+            values["digest_times"] = sorted(self.digest_times) if self.digest_times is not None else None
+        if self.digest_skip_weekend is not None:
+            values["digest_skip_weekend"] = self.digest_skip_weekend
+        if self.coalesce is not None:
+            values["coalesce_notices"] = self.coalesce
+        if "quiet_channels" in self.model_fields_set:
+            values["quiet_channels"] = list(self.quiet_channels) if self.quiet_channels is not None else None
         return values
 
     def shown(self) -> str:
@@ -214,4 +275,12 @@ class NotificationSettingsIn(BaseModel):
         chosen += [f"project:{c.project}={'on' if c.on else 'off'}" for c in self.channel_projects]
         if self.watch is not None:
             chosen.append(f"watch={self.watch}")
+        if "digest_times" in self.model_fields_set:
+            chosen.append(f"digest_times={','.join(sorted(self.digest_times)) if self.digest_times else 'default'}")
+        for name, value in (("digest_skip_weekend", self.digest_skip_weekend), ("coalesce", self.coalesce)):
+            if value is not None:
+                chosen.append(f"{name}={'on' if value else 'off'}")
+        if "quiet_channels" in self.model_fields_set:
+            quiet = self.quiet_channels
+            chosen.append(f"quiet_channels={'default' if quiet is None else ','.join(quiet) or 'none'}")
         return " ".join(chosen)

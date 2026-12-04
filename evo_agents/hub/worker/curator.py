@@ -131,6 +131,17 @@ class TodayDigest(Job):
         return await send_today_digests(hub_engine(context), config=found.config)
 
 
+class ChannelDigests(Job):
+    name = jobs.CHANNEL_DIGESTS
+    cron = "* * * * *"
+
+    async def run(self, context: JobContext, timestamp: int | None = None) -> dict:
+        from evo_agents.hub.server.brief import send_channel_digests
+
+        found = hub(context)
+        return await send_channel_digests(hub_engine(context), config=found.config)
+
+
 class MemoryUpkeep(Job):
     name = jobs.MEMORY_UPKEEP
     cron = "27 5 * * *"

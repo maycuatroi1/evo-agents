@@ -166206,6 +166206,46 @@
               "type": "array",
               "title": "Recent Counts",
               "description": "the kinds of notification the member got in the last 10 days, most first"
+            },
+            "digest_times": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array",
+              "title": "Digest Times",
+              "description": "the local times (HH:MM, in the member's time zone) at which each chat channel gets one message, its digest, of what waited there at the digest tier; none waited, no message; earliest first"
+            },
+            "digest_times_chosen": {
+              "type": "boolean",
+              "title": "Digest Times Chosen",
+              "description": "false: the hub's times",
+              "default": false
+            },
+            "digest_skip_weekend": {
+              "type": "boolean",
+              "title": "Digest Skip Weekend",
+              "description": "no digest on a Saturday or a Sunday: what waits goes into Monday's first",
+              "default": true
+            },
+            "coalesce": {
+              "type": "boolean",
+              "title": "Coalesce",
+              "description": "the notices due at once on a chat channel that name the same piece of work (details.group, the code of a deliverable say) within 10 minutes go out as one message, 10 minutes after the first; false: each at once",
+              "default": true
+            },
+            "quiet_channels": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array",
+              "title": "Quiet Channels",
+              "description": "the channels the quiet hours hold: push for the member's devices, or a kind of chat channel; until the member chooses, push and every kind of chat channel the hub sends"
+            },
+            "quiet_channels_chosen": {
+              "type": "boolean",
+              "title": "Quiet Channels Chosen",
+              "description": "false: every channel",
+              "default": false
             }
           },
           "type": "object",
@@ -166322,6 +166362,65 @@
               ],
               "title": "Watch",
               "description": "mine: a notification sent to the member only as a watcher of the work (details.audience watcher) reaches the Inbox alone; all: it goes as any other; unchanged when left out"
+            },
+            "digest_times": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string",
+                    "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+                  },
+                  "type": "array",
+                  "maxItems": 6,
+                  "minItems": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Digest Times",
+              "description": "the local times (HH:MM, in the member's time zone) at which each chat channel gets one message, its digest, of what waited there at the digest tier; none waited, no message; null: the hub's (08:30, 12:00, 17:30); unchanged when left out"
+            },
+            "digest_skip_weekend": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Digest Skip Weekend",
+              "description": "no digest on a Saturday or a Sunday: what waits goes into Monday's first; unchanged when left out"
+            },
+            "coalesce": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Coalesce",
+              "description": "the notices due at once on a chat channel that name the same piece of work (details.group, the code of a deliverable say) within 10 minutes go out as one message, 10 minutes after the first; false: each at once; unchanged when left out"
+            },
+            "quiet_channels": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_-]{0,31}$"
+                  },
+                  "type": "array",
+                  "maxItems": 32
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Quiet Channels",
+              "description": "the channels the quiet hours hold: push for the member's devices, or a kind of chat channel; [] for none; null: every channel; unchanged when left out"
             }
           },
           "type": "object",

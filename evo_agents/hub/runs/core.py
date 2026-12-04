@@ -599,9 +599,10 @@ MUTABLE_NOTICE_KINDS = (OUTPUT_NOTICE, MACHINE_STOPPED_NOTICE)
 OUTPUT_NOTICE_SECONDS = 60  # a notice of a run's files waits this long for more before any channel sends it
 NOTIFICATION_KINDS = ("decision", "notice", "proposal")  # proposal: a tier 2 proposal of the Curator, in the Inbox
 # Of one notification on one channel. digest: kept for the digest of a chat channel, which the job of deliveries never
-# takes (schema 0298)
-DIGEST_DELIVERY = "digest"
-DELIVERY_STATES = ("pending", "delivered", "failed", DIGEST_DELIVERY)
+# takes (schema 0298); carried: gone out inside another delivery's message, the channel's digest or the first notice of
+# a gathered group, which its carried_by names (schema 0299)
+DIGEST_DELIVERY, CARRIED_DELIVERY = "digest", "carried"
+DELIVERY_STATES = ("pending", "delivered", "failed", DIGEST_DELIVERY, CARRIED_DELIVERY)
 MAX_DELIVERY_ATTEMPTS = 5
 
 WORKER_STATUSES = ("online", "offline", "draining", "revoked")

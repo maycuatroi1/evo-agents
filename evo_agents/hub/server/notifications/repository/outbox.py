@@ -71,13 +71,27 @@ async def store(
     return inserted.scalar_one()
 
 
-async def add_deliveries(conn: AsyncConnection, notification_id: int, channels: tuple[tuple[int, str], ...]) -> None:
+async def add_deliveries(
+    conn: AsyncConnection,
+    notification_id: int,
+    channels: tuple[tuple[int, str], ...],
+    wait: timedelta | None = None,
+) -> None:
     """A delivery of notification ``notification_id`` on the web (no channel), pending, and one on each of
-    ``channels``, a channel's id with the state its delivery starts in: pending, due now, or digest, kept for the
-    channel's digest."""
+    ``channels``, a channel's id with the state its delivery starts in: pending, due now or ``wait`` from now, or
+    digest, kept for the channel's digest."""
+    later = func.now() + wait if wait is not None else func.now()
     rows = [
-        {"notification_id": notification_id, "channel_id": None, "state": "pending"},
-        *({"notification_id": notification_id, "channel_id": channel, "state": state} for channel, state in channels),
+        {"notification_id": notification_id, "channel_id": None, "state": "pending", "next_at": func.now()},
+        *(
+            {
+                "notification_id": notification_id,
+                "channel_id": channel,
+                "state": state,
+                "next_at": later if state == "pending" else func.now(),
+            }
+            for channel, state in channels
+        ),
     ]
     await conn.execute(insert(tables.notification_deliveries).values(rows))
 
@@ -130,6 +144,7 @@ def _lock_due(delivery_id: int):
             stored.c.kind,
             stored.c.notice_kind,
             projects.c.name.label("project"),
+            stored.c.project_id,
             stored.c.run_id,
             stored.c.decision_id,
             stored.c.title,

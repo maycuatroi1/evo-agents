@@ -9,7 +9,7 @@ with the id the service gave the message, and, when the message went without the
 its last error, once its tries or DECISION_WINDOW ran out (``notifications``). A kind without a delivery is not sent,
 with the reason: the person asked has not linked it, turned it off, or linked it after the decision was asked or set
 decisions off there (``notifications.service.channel_tiers``). A delivery kept for the channel's digest reads as
-pending. The edit
+pending, and one another message carried (the channel's digest) as sent. The edit
 of a sent message once the decision closed (``notifications.queue_edits``) shows under ``edit``. A decision nobody was
 told of (a wait, a credential request the hub answered itself) has none.
 """
@@ -31,7 +31,7 @@ WITHHELD_REASONS = {
     "to the hub",
     "project": "its project keeps its content off {kind}: the message links to the hub",
 }
-STATES = {"delivered": "sent", "pending": "pending", "failed": "failed"}
+STATES = {"delivered": "sent", "carried": "sent", "pending": "pending", "failed": "failed"}
 
 
 def contributed_kinds() -> list[str]:

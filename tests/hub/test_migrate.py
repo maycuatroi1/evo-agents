@@ -7413,6 +7413,58 @@ def test_0298_keeps_the_tiers_of_chat_channels_and_a_digests_deliveries_and_goin
     assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0298") :]
 
 
+def test_0299_keeps_digest_times_gathering_quiet_channels_and_carried_deliveries_and_going_back_drops_them(hub_db):
+    """0299 adds notification_preferences.digest_times, digest_skip_weekend, coalesce_notices and quiet_channels, with
+    defaults a row before it takes, under a check of their shapes; notification_channels.digest_slot; and the state
+    carried of notification_deliveries, of a delivery on a channel alone, with carried_by, NULL once its carrier goes.
+    Going back marks the carried deliveries delivered and drops the rest."""
+    move_to(hub_db, "0298")
+    assert "digest_times" not in columns(hub_db, "notification_preferences")
+    t = hub_tables
+    p, c, d, n = t.notification_preferences, t.notification_channels, t.notification_deliveries, t.notifications
+    with live.connect(hub_db) as conn:
+        ids = seed(conn)
+        conn.execute(insert(p).values(user_id=ids["user"], hide_details=True))
+        channel = one(conn, insert(c).values(user_id=ids["user"], kind="telegram").returning(c.c.id))
+        notice = {"user_id": ids["user"], "kind": "notice", "notice_kind": "plan_finished", "title": "Plan done"}
+        first, second = (one(conn, insert(n).values(**notice).returning(n.c.id)) for _ in range(2))
+        carrier = one(conn, insert(d).values(notification_id=first, channel_id=channel).returning(d.c.id))
+        carried = one(conn, insert(d).values(notification_id=second, channel_id=channel).returning(d.c.id))
+    move_to(hub_db, "0299")
+    shown = select(p.c.digest_times, p.c.digest_skip_weekend, p.c.coalesce_notices, p.c.quiet_channels)
+    assert query(hub_db, shown) == [(None, True, True, None)]
+    for wrong in (
+        {"digest_times": []},
+        {"digest_times": ["8:30"]},
+        {"digest_times": ["08:30", 830]},
+        {"digest_times": ["08:30"] * 7},
+        {"digest_times": {"at": "08:30"}},
+        {"quiet_channels": ["Telegram!"]},
+        {"quiet_channels": "push"},
+    ):
+        with live.connect(hub_db) as conn, pytest.raises(errors.CheckViolation):
+            conn.execute(update(p).values(**wrong))
+    with live.connect(hub_db) as conn:
+        conn.execute(update(p).values(digest_times=["08:30", "17:30"], quiet_channels=[], coalesce_notices=False))
+        conn.execute(update(c).values(digest_slot=datetime(2026, 12, 7, 8, 30)))
+        conn.execute(update(d).values(state="carried", carried_by=carrier).where(d.c.id == carried))
+    with live.connect(hub_db) as conn, pytest.raises(errors.CheckViolation):
+        conn.execute(insert(d).values(notification_id=first, state="carried"))  # carried on no channel
+    assert query(hub_db, select(p.c.digest_times, p.c.quiet_channels)) == [(["08:30", "17:30"], [])]
+    with live.connect(hub_db) as conn:
+        conn.execute(delete(d).where(d.c.id == carrier))
+    assert query(hub_db, select(d.c.state, d.c.carried_by)) == [("carried", None)], "its carrier went"
+    move_to(hub_db, "0298", down=True)
+    assert {"digest_times", "digest_skip_weekend", "coalesce_notices", "quiet_channels"}.isdisjoint(
+        columns(hub_db, "notification_preferences")
+    )
+    assert "digest_slot" not in columns(hub_db, "notification_channels")
+    assert "carried_by" not in columns(hub_db, "notification_deliveries")
+    assert query(hub_db, select(d.c.state)) == [("delivered",)], "a carried delivery reads delivered"
+    assert "carried" not in _constraint(hub_db, "notification_deliveries_state_check")
+    assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0299") :]
+
+
 # Expand only: during a rollout the old api runs on the schema the new api just migrated, so upgrade() may add but
 # never remove or rename (AGENTS.md, section Migrations). A revision that must carries a module constant
 # ``EXPAND_ONLY_EXCEPTION = "<why>"``, and the deploy that holds it takes the recreate path.

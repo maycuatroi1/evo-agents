@@ -1,8 +1,8 @@
 """The Notifier: what every module that tells a member something goes through. ``NOTIFIER.notify`` stores, in the
 caller's transaction, one notification for one member and its deliveries: one on the web, which every member has
 without a row of notification_channels (a delivery without a channel), and one on each chat channel of the member's
-that is on and whose tier for the notification is not off (``channel_tiers.routing``): due at once for now, kept for
-the channel's digest for digest. The table is the outbox: nothing is sent while the transaction is open, and a hub
+that is on and whose tier for the notification is not off (``channel_tiers.routing``): due at once for now (ten
+minutes later for a notice of a group its member gathers, ``coalesce``), kept for the channel's digest for digest. The table is the outbox: nothing is sent while the transaction is open, and a hub
 that stops between the commit and the send loses nothing. A notification of a project also goes to the channels of
 the isolated plugins the project enabled and granted notifications:send, through the plugins' own outbox
 (``evo_agents.hub.plugin.events``). A notification of the interrupt tier for its member
@@ -101,7 +101,7 @@ class Notifier:
             decision_id=decision_id,
             details=details,
         )
-        await outbox.add_deliveries(conn, notification_id, routed.channels)
+        await outbox.add_deliveries(conn, notification_id, routed.channels, routed.wait)
         # A report's kinds are of the brief tier by default (``tiers``): a device gets one only when its member chose
         # the interrupt tier for its kind themselves.
         tier = {"notice_kind": notice_kind, "run_id": run_id, "decision_id": decision_id, "details": details}

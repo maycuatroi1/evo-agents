@@ -53,6 +53,11 @@ class (the push service no longer knows it) removes that device alone, with its 
 marks when the device last got a push. The member's quiet hours may hold a push (``tiers.held_until``): its
 ``next_at`` moves to when it may go, without counting a try, and the pass counts it nowhere. A push of a decision that
 is no longer open fails with DECISION_CLOSED instead of asking what nobody asks any more.
+
+The quiet hours hold a message to a chat channel the same way, on each kind of channel the member's ``quiet_channels``
+names (every one until they choose), a channel's digest and a decision's message included; the edit of a message sent
+already is not held. A notice of a group (``details.group``) says, in one message, every notice of the member's of the
+same project and group still pending on its channel (``coalesce.gathered``), which it carries.
 """
 
 from __future__ import annotations
@@ -87,6 +92,7 @@ from evo_agents.hub.server.notifications.models import (
     Undeliverable,
 )
 from evo_agents.hub.server.notifications.repository import outbox
+from evo_agents.hub.server.notifications.service import coalesce
 from evo_agents.hub.server.notifications.service.channels import (
     PASS_BLOBS,
     SENDING,
@@ -100,6 +106,7 @@ from evo_agents.hub.server.notifications.service.notifier import NOTIFIER as NOT
 from evo_agents.hub.server.push import repository as push_repository
 from evo_agents.hub.server.push.models import SIGN_IN_ENDED
 from evo_agents.hub.server.push.service import tiers
+from evo_agents.hub.tables.areas.push import PUSH
 
 log = logging.getLogger(__name__)
 
@@ -225,12 +232,15 @@ async def _deliver_one(conn: AsyncConnection, delivery_id: int, instances: dict,
             await _gone(conn, row, refused)
         log.info("notification not delivered", extra={"delivery_id": delivery_id, "channel": kind, "why": refused})
         return "failed"
-    if row.device_id is not None:
-        held = await tiers.held_until(conn, user_id=row.user_id, config=config)
+    if row.device_id is not None or (row.has_channel and row.edit_of is None):
+        quiet = PUSH if row.device_id is not None else row.channel_kind
+        held = await tiers.held_until(conn, user_id=row.user_id, config=config, channel=quiet)
         if held is not None:
             await outbox.held(conn, delivery_id, held)
-            log.info("push held for quiet hours", extra={"delivery_id": delivery_id, "until": held.isoformat()})
+            where = {"delivery_id": delivery_id, "channel": quiet, "until": held.isoformat()}
+            log.info("notification held for quiet hours", extra=where)
             return None
+    notification = await coalesce.gathered(conn, delivery_id, row, notification)
     channel = await _instance(conn, delivery_id, kind, cls, instances, config)
     if channel is None:
         return "failed"
