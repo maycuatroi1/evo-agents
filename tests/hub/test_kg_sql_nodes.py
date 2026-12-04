@@ -11,8 +11,8 @@ if not pg.DSN:
     pytest.skip(pg.SKIP_REASON, allow_module_level=True)
 
 from evo_agents.kg.sync import sync_project
-from tests.kg.projects import commit, git, write
 from tests.hub.test_kg import Machine, call_tool, hub, latest, push, run_jobs, tool_ok  # noqa: F401
+from tests.kg.projects import commit, git, write
 
 FIXTURE = Path(__file__).parent.parent / "kg" / "fixtures" / "sql_schema.sql"
 APP = "  - id: app\n    connector: git\n    repo: app\n    label: {level: internal, integrity: U}\n"
