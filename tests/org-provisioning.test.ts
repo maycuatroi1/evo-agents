@@ -6,6 +6,7 @@ import { Client, Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import * as controlSchema from "@/db/control/schema";
 import * as schema from "@/db/schema";
+import { HubError } from "@/lib/hub";
 import type { DlpPolicy, HubRole, HubWebhook, PlatformHub, Registration } from "@/lib/platform/hub-admin";
 import { base32Encode, matchTotp, stepOf, totpAt } from "@/lib/platform/totp";
 import { masterKeysFrom } from "@/lib/tenant/keys";
@@ -48,6 +49,10 @@ function fakeHub(worker: string) {
       throw new Error(`the hub is down at ${name}`);
     }
   };
+  // The real hub refuses a project's own routes (DLP policy, webhooks) to a login with no grant on it, hub admin or not.
+  const granted = (project: string) => {
+    if (!s.grants.has(`${project}/platform-ops`)) throw new HubError(403, `platform-ops has no grant on ${project}`);
+  };
   let n = 0;
   const hub: PlatformHub = {
     async whoami() {
@@ -74,20 +79,24 @@ function fakeHub(worker: string) {
     },
     async putDlpPolicy(project, policy) {
       call("putDlpPolicy");
+      granted(project);
       s.dlp.set(project, policy);
     },
     async listWebhooks(project) {
       call("listWebhooks");
+      granted(project);
       return (s.hooks.get(project) ?? []).map((w) => ({ id: w.id, url: w.url, events: w.events, active: w.active }));
     },
     async createWebhook(project, hook) {
       call("createWebhook");
+      granted(project);
       const made = { id: ++n, ...hook, secret: `hook-secret-${n}` };
       s.hooks.set(project, [...(s.hooks.get(project) ?? []), made]);
       return made;
     },
     async rotateWebhookSecret(project, id) {
       call("rotateWebhookSecret");
+      granted(project);
       const hook = (s.hooks.get(project) ?? []).find((w) => w.id === id)!;
       hook.secret = `hook-secret-${++n}`;
       return hook.secret;
@@ -127,6 +136,31 @@ describe("platform admins' TOTP", () => {
     expect(matchTotp(rfc, totpAt(rfc, at + 1), now)).toBe(at + 1);
     expect(matchTotp(rfc, totpAt(rfc, at - 2), now)).toBeNull();
     expect(matchTotp(rfc, "12345", now)).toBeNull();
+  });
+});
+
+describe("the project an approval registers", () => {
+  it("runs the platform's grant before the project's routes the hub refuses without one", async () => {
+    const { HUB_STEPS } = await import("@/lib/platform/approve");
+    const at = (step: (typeof HUB_STEPS)[number]) => HUB_STEPS.indexOf(step);
+    expect(at("grants")).toBeGreaterThan(at("hub-project"));
+    expect(at("grants")).toBeLessThan(at("dlp-policy"));
+    expect(at("grants")).toBeLessThan(at("webhook"));
+  });
+
+  it("carries a hub sink: the preset's, else evo-hub clearing the top level", async () => {
+    const { withHubSink } = await import("@/lib/platform/approve");
+    const reg: Registration = {
+      levels: ["public", "secret"],
+      locations: ["global"],
+      default_label: { level: "public" },
+      harness: { name: "cw-a", workspace: "~/saas", path: "cw-a" },
+    };
+    expect(withHubSink(reg).sinks).toEqual([{ id: "evo-hub", kind: "hub", clearance: { level: "secret" } }]);
+    const agent = { id: "claude-code@anthropic", kind: "agent-session" as const, clearance: { level: "public" } };
+    expect(withHubSink({ ...reg, sinks: [agent] }).sinks).toEqual([agent, { id: "evo-hub", kind: "hub", clearance: { level: "secret" } }]);
+    const own = { id: "own-hub", kind: "hub" as const, clearance: { level: "public" } };
+    expect(withHubSink({ ...reg, sinks: [own] }).sinks).toEqual([own]);
   });
 });
 
@@ -306,6 +340,10 @@ describe.skipIf(!PG)("approving and suspending organizations on PostgreSQL (TEST
     expect(count("createWebhook")).toBe(1);
     expect([...fake.s.apps.keys()]).toEqual([project]);
     expect(fake.s.projects.get(project)).toMatchObject({ harness: { name: project }, default_label: { level: "internal" } });
+    // Its hub sink, without which the hub answers 404 to the project's task runs, clears the top level.
+    expect(fake.s.projects.get(project)!.sinks).toEqual([{ id: "evo-hub", kind: "hub", clearance: { level: "secret" } }]);
+    // The platform's grant comes before the project's routes the hub refuses without one.
+    expect(fake.s.calls.indexOf("putGrant")).toBeLessThan(fake.s.calls.indexOf("putDlpPolicy"));
     expect(fake.s.dlp.get(project)).toMatchObject({ mode: "redact" });
     expect(fake.s.dlp.get(project)).not.toHaveProperty("$comment");
     const hooks = fake.s.hooks.get(project)!;

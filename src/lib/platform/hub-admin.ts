@@ -16,10 +16,19 @@ export interface HubWebhook {
   active: boolean;
 }
 
+export interface Sink {
+  id: string;
+  /** "hub" for the hub's own sink, through which the hub reads the project's data for its task runs. */
+  kind: "hub" | "agent-session" | "llm-backend" | "writeback-target" | "cli" | "channel";
+  clearance: { level: string; location?: string };
+}
+
 export interface Registration {
   levels: string[];
   locations: string[];
   default_label: { level: string; location?: string; integrity?: "T" | "U" };
+  /** The project's sinks; the hub replaces the ones it holds with these on each PUT. */
+  sinks?: Sink[];
   harness: { name: string; workspace: string; path: string };
 }
 

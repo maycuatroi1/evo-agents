@@ -20,14 +20,16 @@ import type { DlpPolicy, PlatformHub, Registration } from "./hub-admin";
 // steps) and each is safe to run again: a rerun after a failure part way finishes the rest and makes nothing twice.
 //
 //   hub-app      the hub app cw-<slug>, its secret sealed under the organization's key
-//   hub-project  the hub project cw-<slug>, from presets/saas/hub-project.json
+//   hub-project  the hub project cw-<slug>, from presets/saas/hub-project.json, with its hub sink evo-hub (without
+//                one the hub answers 404 to the project's task runs)
+//   grants       the platform's own login and each active member, on the project; before the steps below, which
+//                the hub refuses (403) to a login with no grant on the project, hub admin or not
 //   dlp-policy   its DLP policy, from presets/saas/dlp-policy.json
 //   webhook      a project webhook to <slug>.<root>/api/webhooks/hub, its secret sealed
-//   grants       the platform's own login and each active member, on the project
 //   worker       the project added to the SaaS worker (SAAS_WORKER_ID)
 //   budget       the workspace's monthly Budgets cap, in the organization's database
 
-export const HUB_STEPS = ["hub-app", "hub-project", "dlp-policy", "webhook", "grants", "worker", "budget"] as const;
+export const HUB_STEPS = ["hub-app", "hub-project", "grants", "dlp-policy", "webhook", "worker", "budget"] as const;
 export type HubStep = (typeof HUB_STEPS)[number];
 
 /** The monthly cap the console's field starts at, in USD. */
@@ -67,6 +69,17 @@ async function template<T>(deps: ApproveDeps, file: string, slug: string): Promi
   return parsed;
 }
 
+/** The hub sink every organization's project carries, through which the hub reads it for task runs. */
+export const HUB_SINK = "evo-hub";
+
+/** The registration with a hub sink: the preset's when it names one, else HUB_SINK clearing the top level (the hub
+ * answers 404 to the task runs of a project with no hub sink). */
+export function withHubSink(reg: Registration): Registration {
+  const sinks = reg.sinks ?? [];
+  if (sinks.some((s) => s.kind === "hub")) return reg;
+  return { ...reg, sinks: [...sinks, { id: HUB_SINK, kind: "hub", clearance: { level: reg.levels.at(-1)! } }] };
+}
+
 async function rowOf(control: ControlDb, slug: string) {
   const [row] = await control.select().from(orgs).where(eq(orgs.slug, slug));
   if (!row) throw new ApprovalError(404, `${slug}: no such organization`);
@@ -85,7 +98,7 @@ export async function approveOrg(deps: ApproveDeps, slug: string, opts: { budget
   await provisionOrg(deps.provision, slug);
   const names = orgNames(slug);
   const project = `cw-${slug}`;
-  const reg = await template<Registration>(deps, "hub-project.json", slug);
+  const reg = withHubSink(await template<Registration>(deps, "hub-project.json", slug));
   const ran: HubStep[] = [];
   for (const step of HUB_STEPS) {
     const row = await rowOf(control, slug);

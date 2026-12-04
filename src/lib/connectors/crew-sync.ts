@@ -28,7 +28,8 @@ export async function applyRoutingToSpace(d: Db, hub: HubCall, space: { id: stri
   const verdicts = await languageVerdict(store, models, routes, space.id, (role) => languageSpent(d, role));
   const picked = crewModels(routes, verdicts);
   const applied = applyCrewModels(crew, picked, (model) => models.accounts?.[model] ?? []);
-  const synced = await syncCrew(hub, space.hubProject, applied.crew);
+  // Apply owns the credential axis: each agent leases the accounts of the models it may run, and no other.
+  const synced = await syncCrew(hub, space.hubProject, applied.crew, { credential: "set" });
   return { synced, picked, blocked: applied.blocked };
 }
 

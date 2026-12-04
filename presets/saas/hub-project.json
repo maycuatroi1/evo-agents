@@ -1,7 +1,8 @@
 {
-  "$comment": "The hub project the platform registers for each organization it approves (src/lib/platform/approve.ts): PUT /v1/projects/cw-<slug>. {slug} stands for the organization's slug. The levels are the app's data levels, lowest first.",
+  "$comment": "The hub project the platform registers for each organization it approves (src/lib/platform/approve.ts): PUT /v1/projects/cw-<slug>. {slug} stands for the organization's slug. The levels are the app's data levels, lowest first. The hub sink evo-hub clears the top level: without a hub sink the hub answers 404 to the project's task runs, and each member still reads no higher than their grant's max_level.",
   "levels": ["public", "internal", "customer", "secret"],
   "locations": ["global", "vn"],
   "default_label": { "level": "internal", "integrity": "U" },
+  "sinks": [{ "id": "evo-hub", "kind": "hub", "clearance": { "level": "secret" } }],
   "harness": { "name": "cw-{slug}", "workspace": "~/saas", "path": "cw-{slug}" }
 }

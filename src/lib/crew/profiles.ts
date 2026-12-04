@@ -1,6 +1,6 @@
 import type { HubCall } from "../dlp";
 import { HubError } from "../hub";
-import { AXES, CREW_ROLES, CURATOR_DEFAULT, ROLE_DEFAULTS, type CrewPreset, type CrewRole, type Permissions } from "./roles";
+import { AXES, CREW_ROLES, CURATOR_DEFAULT, ROLE_DEFAULTS, type AxisRule, type CrewPreset, type CrewRole, type Permissions } from "./roles";
 
 // A brand space's crew as agent profiles on the hub: six profiles of the space's hub project, `runs_on: hub`, each
 // with its permission ceiling. `syncCrew` creates the missing ones and updates the ones that differ (PATCH with
@@ -120,12 +120,29 @@ function sameAxis(a: { mode: string; allow?: string[] } | undefined, b: { mode: 
   return x.length === y.length && x.every((v, i) => v === y[i]);
 }
 
-/** What differs between the hub's profile and the member, as the PATCH body sends it; null when nothing does. */
-export function profilePatch(hub: HubProfile, m: HubAgent): Record<string, unknown> | null {
+/** Who owns a profile's credential axis in a sync. "set": the caller's crew says which provider accounts each agent
+ * may lease (the Routing table's Apply, which derives them from the routed models). "keep": the caller does not know
+ * (crew:sync and the Sync crew button build the crew with the axis closed), so an existing profile keeps the hub's
+ * axis, an allowlist set by Apply or by an admin on the hub; a profile made new starts closed. */
+export type CredentialAxis = "set" | "keep";
+
+export interface SyncOptions {
+  credential?: CredentialAxis;
+}
+
+function axisOf(a: { mode: string; allow?: string[] } | undefined): AxisRule {
+  return a?.mode === "allowlist" ? { mode: "allowlist", allow: [...(a.allow ?? [])] } : { mode: "all", allow: [] };
+}
+
+/** What differs between the hub's profile and the member, as the PATCH body sends it; null when nothing does. With
+ * `credential: "keep"` (the default), the hub's credential axis is kept as it is. */
+export function profilePatch(hub: HubProfile, m: HubAgent, opts: SyncOptions = {}): Record<string, unknown> | null {
   const body = profileBody(m);
   const patch: Record<string, unknown> = {};
   for (const k of ["name", "description", "instructions", "runs_on"] as const) if (hub[k] !== body[k]) patch[k] = body[k];
-  if (!AXES.every((a) => sameAxis(hub.permissions?.[a], m.permissions[a]))) patch.permissions = m.permissions;
+  const want: Permissions =
+    (opts.credential ?? "keep") === "keep" && hub.permissions?.credential ? { ...m.permissions, credential: axisOf(hub.permissions.credential) } : m.permissions;
+  if (!AXES.every((a) => sameAxis(hub.permissions?.[a], want[a]))) patch.permissions = want;
   return Object.keys(patch).length ? patch : null;
 }
 
@@ -133,8 +150,9 @@ export type SyncAction = "created" | "updated" | "unchanged";
 
 const json = { "Content-Type": "application/json" };
 
-/** Create or update a space's crew on its hub project. Needs an admin of the project: the hub answers 403 otherwise. */
-export async function syncCrew(hub: HubCall, project: string, crew: HubAgent[]): Promise<{ handle: string; action: SyncAction }[]> {
+/** Create or update a space's crew on its hub project. Needs an admin of the project: the hub answers 403 otherwise.
+ * `credential` says whether the crew's credential axes are written or the hub's kept (CredentialAxis). */
+export async function syncCrew(hub: HubCall, project: string, crew: HubAgent[], opts: SyncOptions = {}): Promise<{ handle: string; action: SyncAction }[]> {
   const p = encodeURIComponent(project);
   const out: { handle: string; action: SyncAction }[] = [];
   for (const m of crew) {
@@ -149,7 +167,7 @@ export async function syncCrew(hub: HubCall, project: string, crew: HubAgent[]):
     if (!got.ok) throw new HubError(got.status, `the hub refused to show @${m.handle} (${got.status})`);
     const current = (await got.json()) as HubProfile;
     if (current.deleted_at) throw new HubError(409, `@${m.handle} was deleted on the hub; its handle cannot be taken again`);
-    const patch = profilePatch(current, m);
+    const patch = profilePatch(current, m, opts);
     if (!patch) {
       out.push({ handle: m.handle, action: "unchanged" });
       continue;
