@@ -1399,7 +1399,7 @@
       }
     },
     "ranker": {
-      "description": "A ranker a core plugin contributes (extension point rankers, version 1): the hub calls its Python handler with a search's query and the hits the plugin's egress sink may read (id, text, source), and the handler returns the ids in the order it ranks them. history_search calls the rankers of the plugins a project enabled (the hub's kg_search calls none), within a budget of 2 seconds for the whole search; a handler that fails or is late leaves the order as it was.",
+      "description": "A ranker a core plugin contributes (extension point rankers, version 1): the hub calls its Python handler with a search's query and the hits the plugin's egress sink may read (id, text, source), and the handler returns the ids in the order it ranks them. history_search and the hub's kg_search call the rankers of the plugins a project enabled, within a budget of 2 seconds for the whole search; a handler that fails or is late leaves the order as it was.",
       "type": "object",
       "additionalProperties": false,
       "required": [
