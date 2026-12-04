@@ -373,3 +373,19 @@ def test_redact_file_replaces_a_telegram_bot_token_and_a_password_written_in_a_s
 def test_redact_file_keeps_a_sentence_about_passwords_that_gives_none():
     text = "mật khẩu là gì\nthe password is required\npassword is changeme123\n"
     assert redact_file(text, "notes.md") == (text, {})
+
+
+def test_redact_file_finds_a_password_for_a_name_and_keeps_the_period_after_a_named_value():
+    text = (
+        "the password for northwind is Zq8xT27vPq.\nmật khẩu của northwind là Zq8xT27vPq\nmật khẩu wifi: Zq8xT27vPq\n"
+    )
+    cleaned, found = redact_file(text, "notes.md")
+    assert cleaned == (
+        "the password for northwind is [redacted:password].\nmật khẩu của northwind là [redacted:password]\n"
+        "mật khẩu wifi: [redacted:password]\n"
+    )
+    assert found == {"password": 3}
+    cleaned, found = redact_file("NORTHWIND_PASSWORD=Zq8xT27vPq.\n", "notes.md")
+    assert cleaned == "NORTHWIND_PASSWORD=[redacted:password].\n" and found == {"password": 1}
+    prose = "the password for northwind is required\nmật khẩu của northwind là gì\n"
+    assert redact_file(prose, "notes.md") == (prose, {})

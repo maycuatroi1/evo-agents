@@ -40,13 +40,19 @@ HUB_TOKEN = re.compile(r"\b(?P<head>ev[hswrinjakx]_)[A-Za-z0-9_-]{8,}")
 TELEGRAM_BOT_TOKEN = re.compile(r"(?<![\w:-])\d{8,10}:[A-Za-z0-9_-]{35}(?![A-Za-z0-9_-])")
 
 # A password written in a sentence, in Vietnamese (with or without marks) or English, after ``:``, ``=``, ``là`` or
-# ``is``; the value is group ``value``, up to the next space, quote or comma.
+# ``is``; the value is group ``value``, up to the next space, quote or comma. Between the label and the verb may come
+# what the password is for: a linking word and up to four words ("password for northwind is", "mật khẩu của tài
+# khoản X là"), or one noun of a short list ("mật khẩu wifi:"). ``pass`` counts as a label only before ``của``.
+_WORD = r"(?!(?:is|l[àa])\b)[^\s:=,;\"'`\[\]<>(){}]*[^\s:=,;.!?\"'`\[\]<>(){}]"  # not the verb itself
 SENTENCE_PASSWORD = re.compile(
-    r"(?P<head>\b(?:m[ậa]t\s+kh[ẩa]u|password|passwd|pwd)(?:\s+(?:m[ớo]i|new))?\s*(?::|=|\bl[àa]\b|\bis\b)\s*)"
+    r"(?P<head>\b(?:m[ậa]t\s+kh[ẩa]u|password|passwd|pwd|pass(?=\s+c[ủu]a\b))(?:\s+(?:m[ớo]i|new))?"
+    r"(?:\s+(?:for|of|c[ủu]a|cho)\b(?:\s+" + _WORD + r"){1,4}"
+    r"|\s+(?:wi-?fi|wlan|router|account|user|login|t[àa]i\s+kho[ảa]n)\b)?"
+    r"\s*(?::|=|\bl[àa]\b|\bis\b)\s*)"
     r"(?P<value>[^\s\"'`,;]{6,})",
     re.IGNORECASE,
 )
-_TRAILING = ".!?:)]}>"  # punctuation that ends a sentence, not a password
+TRAILING = ".!?:)]}>"  # punctuation that ends a sentence, not a password
 _PLACEHOLDER = (
     # a placeholder, a value made up for a test, one character repeated, a reference to a secret
     re.compile(
@@ -65,7 +71,7 @@ _PLACEHOLDER = (
 def sentence_password(match: re.Match) -> str | None:
     """The password ``SENTENCE_PASSWORD`` found in ``match``, trailing sentence punctuation left out; None when what
     follows the words is not one: a placeholder, a word (letters alone), a number."""
-    value = match["value"].rstrip(_TRAILING)
+    value = match["value"].rstrip(TRAILING)
     if len(value) < 6 or any(pattern.search(value) for pattern in _PLACEHOLDER):
         return None
     if value.isalpha() and not re.search(r"[a-z][A-Z]", value):  # a word of the sentence
