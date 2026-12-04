@@ -9,8 +9,8 @@ shell's history would see it: it is read from stdin when stdin is not a terminal
 here. ``set`` changes what it is given and keeps the rest, the key included unless ``--key`` or ``--from-secret``;
 ``pause``, ``resume`` and ``delete`` do what they say; ``test`` asks the endpoint with the stored key and prints
 whether it took it and how many models it lists, ``models`` prints them. ``quota NAME`` has the hub read what a Z.ai
-account has left of its five-hour and weekly windows and keep it as the account's last usage (``--agent HANDLE``: an
-account of an agent of ``--project``). No command prints a key.
+or Kimi Code account has left of its five-hour, weekly and monthly windows and keep it as the account's last usage
+(``--agent HANDLE``: an account of an agent of ``--project``). No command prints a key.
 
 The commands are classes of ``evo_agents.clikit`` (docs/structure.md, section Command classes):
 :class:`ProviderAccounts` is the gateway to /v1/provider-accounts and :class:`AgentProviderAccounts` to the provider
@@ -383,7 +383,7 @@ class ProviderModels(HubCommand):
 
 class ProviderQuota(HubCommand):
     name = "quota"
-    help = "have the hub read what a Z.ai account has left of its five-hour and weekly windows, and keep it"
+    help = "have the hub read what a Z.ai or Kimi Code account has left of its five-hour, weekly and monthly windows, and keep it"
     arguments = (
         NAME,
         Arg("--agent", metavar="HANDLE", help="an account of this agent, not yours"),

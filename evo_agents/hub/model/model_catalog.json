@@ -1429,6 +1429,22 @@
    "via": "gateway"
   },
   {
+   "id": "kimi-coding-apikey",
+   "alias": "kmca",
+   "name": "Kimi Code",
+   "group": "regional",
+   "color": "#1E40AF",
+   "text_icon": "KC",
+   "website": "https://www.kimi.ai/code?aff=omniroute",
+   "key_hint": "Create an API key on https://www.kimi.ai/code?aff=omniroute.",
+   "base_url": "https://api.kimi.com/coding/v1",
+   "api_format": "anthropic",
+   "default_model": "k3",
+   "key_required": true,
+   "free": false,
+   "via": "gateway"
+  },
+  {
    "id": "lambda-ai",
    "alias": "lambda",
    "name": "Lambda AI",

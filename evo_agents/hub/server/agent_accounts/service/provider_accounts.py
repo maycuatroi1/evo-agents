@@ -7,8 +7,8 @@ provider with ``profile_id`` set, sealed under ``agent_provider_aad`` of the pro
 creates or replaces one whole, PATCH changes what it is given and keeps the id, so weight, priority, rotation, runs
 and shares go on, DELETE deletes it softly. The key is given by ``value`` only: an agent has no env secret of a
 member to copy. ``workers`` are those of an agent's account: one or more, the caller's own or shared ones serving the
-project. Every member of the project reads them, without the key, and may have the hub read the quota a Z.ai one has
-left (POST .../{name}/quota, ``accounts.service.quota``), which it keeps as the account's last usage.
+project. Every member of the project reads them, without the key, and may have the hub read the quota a Z.ai or Kimi
+Code one has left (POST .../{name}/quota, ``accounts.service.quota``), which it keeps as the account's last usage.
 
 The name space is that of the agent's accounts: a name an env account of the agent holds answers 409, as a PUT of
 an env account answers 409 for a provider account's name. The agent counts both against MAX_ACCOUNTS_PER_AGENT. Each
@@ -187,7 +187,7 @@ async def delete(request: Request, user: Principal, project: str, handle: str, n
 
 
 async def quota(request: Request, user: Principal, project: str, handle: str, name: str) -> ProviderQuota:
-    """Read the quota the agent's Z.ai account ``name`` has left and keep it as the account's last usage."""
+    """Read the quota the agent's Z.ai or Kimi Code account ``name`` has left and keep it as the account's last usage."""
     sealer_of(request)  # 503 without EVO_HUB_SECRETS_KEY
     async with request.app.state.engine.begin() as conn:
         row = await _own(conn, await _readable(conn, user, project, handle), name, handle)

@@ -42,6 +42,7 @@ ADDRESSES = {
     "openrouter.ai": [PUBLIC],
     "api.openai.com": [PUBLIC],
     "api.z.ai": [PUBLIC],
+    "api.kimi.com": [PUBLIC],
     "llm.example.com": [PUBLIC],
     "inside.example.com": ["10.0.0.5"],
     "meta.example.com": ["169.254.169.254"],

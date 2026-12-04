@@ -92,7 +92,7 @@ async def delete_agent_provider_account(
 async def quota_of_agent_provider_account(
     request: Request, project: ProjectName, handle: Handle, name: AccountName, user: CurrentUser, response: Response
 ) -> ProviderQuota:
-    """Read the quota the agent's Z.ai account ``name`` has left and keep it as the account's last usage; any member
+    """Read the quota the agent's Z.ai or Kimi Code account ``name`` has left and keep it as the account's last usage; any member
     of the project may."""
     found = await service.quota(request, user, project, handle, name)
     response.headers.update(NO_STORE)

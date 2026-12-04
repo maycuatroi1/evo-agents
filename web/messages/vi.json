@@ -5334,6 +5334,7 @@
       "windows": {
         "five_hour": "Phiên (5 giờ)",
         "seven_day": "Hằng tuần, mọi model",
+        "monthly": "Hằng tháng, mọi model",
         "session": "Phiên, {model}",
         "weekly": "Hằng tuần, {model}",
         "unnamed": "Giới hạn sử dụng"
@@ -5946,11 +5947,11 @@
       "dropped": "Đã bỏ ngân sách tuần của {name}",
       "savedText": "Cửa sổ tuần của nó hiện ở lần đọc tiếp theo."
     },
-    "zai": {
+    "quotaRefresh": {
       "refresh": "Làm mới",
-      "refreshLabel": "Đọc lại quota của {name} từ Z.ai",
-      "refreshed": "Đã đọc quota của {name} từ Z.ai",
-      "noQuota": "Z.ai không trả quota cho {name}",
+      "refreshLabel": "Đọc lại quota của {name}",
+      "refreshed": "Đã đọc quota của {name}",
+      "noQuota": "Không nhận được quota cho {name}",
       "noQuotaText": "Các thanh giữ quota đọc lần trước.",
       "failed": "Không đọc được quota của {name}"
     }

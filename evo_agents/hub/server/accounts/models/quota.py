@@ -1,5 +1,6 @@
-"""What a read of a Z.ai account's quota found, and the shape POST /v1/provider-accounts/{name}/quota answers
-(``evo_agents.hub.server.accounts.service.quota`` says how the hub reads and keeps it)."""
+"""What a read of the quota of a provider account (Z.ai, Kimi Code) found, and the shape POST
+/v1/provider-accounts/{name}/quota answers (``evo_agents.hub.server.accounts.service.quota`` says how the hub reads and
+keeps it)."""
 
 from __future__ import annotations
 
@@ -8,7 +9,15 @@ from datetime import datetime
 
 from pydantic import BaseModel, Field
 
-ZAI_REASON = "quota used up, as Z.ai reported"
+QUOTA_REASON = "quota used up, as "  # the start of the reason of every cooldown a read of a quota set
+
+
+def quota_reason(label: str) -> str:
+    """The reason of the cooldown a quota used up sets on an account of the provider called ``label``."""
+    return f"{QUOTA_REASON}{label} reported"
+
+
+ZAI_REASON = quota_reason("Z.ai")
 
 
 @dataclass
@@ -31,7 +40,9 @@ class QuotaUsage(BaseModel):
     rate_limit_type: str | None = Field(default=None, description="with rejected: the window used up")
     resets_at: datetime | None = Field(default=None, description="with rejected: when that window resets")
     utilization: float | None = Field(default=None, description="the highest share used among the windows")
-    windows: dict[str, QuotaWindow] = Field(default_factory=dict, description="five_hour and seven_day, as read")
+    windows: dict[str, QuotaWindow] = Field(
+        default_factory=dict, description="five_hour, seven_day and monthly, as read"
+    )
 
 
 class ProviderQuota(BaseModel):
@@ -39,5 +50,5 @@ class ProviderQuota(BaseModel):
 
     ok: bool
     usage: QuotaUsage | None = Field(default=None, description="the usage kept as the account's last")
-    status: int | None = Field(default=None, description="Z.ai's HTTP status; null when no answer came")
+    status: int | None = Field(default=None, description="the provider's HTTP status; null when no answer came")
     error: str | None = None
