@@ -35,8 +35,10 @@ guards the PyPI wheel.
 - No new end-to-end spec for a UI change unless the flow cannot be reached any other way.
 - Before you merge into main, run `python scripts/drift_check.py --fix`: in one `pytest -n auto` command it runs the
   global tests that turn a release tag red (CLI contract, raw SQL, structure, schema metadata, test hygiene) and the
-  tests that import a module you changed, checks every import, and prints its time (under 3 minutes). `--base` names
-  the commit the change started from (`origin/main`, or a tag); `--fix` writes the golden CLI contract again first.
+  tests that import a module you changed (not those of a module over 30 test files import, such as the app factory:
+  the tag runs those), fits its workers to the run's memory limit, checks every import, and prints its time (under 3
+  minutes). `--base` names the commit the change started from (`origin/main`, or a tag); `--fix` writes the golden CLI
+  contract again first.
 - Run the tests of what you changed, by node id. Delete a test that only restated what you changed on purpose.
 
 ## Migrations
