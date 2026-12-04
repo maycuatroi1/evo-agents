@@ -3395,7 +3395,7 @@
         "openMachine": "Open machine",
         "openWorker": "Open worker",
         "revokeTitle": "Revoke the workers of {name}?",
-        "revokeText": "Its {count, plural, one {# worker stops} other {# workers stop}} for good and {count, plural, one {leaves} other {leave}} the list. Type the machine's name to confirm.",
+        "revokeText": "Its {count, plural, one {# worker stops for good and leaves} other {# workers stop for good and leave}} the list. Type the machine's name to confirm.",
         "revokeConfirm": "Revoke",
         "revokePending": "Revoking…",
         "revoked": "{count, plural, one {# worker} other {# workers}} of {name} revoked.",

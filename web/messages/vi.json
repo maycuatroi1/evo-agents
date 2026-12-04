@@ -8461,7 +8461,7 @@
       "openMachine": "Mở trang máy",
       "openPlan": "Mở plan",
       "machine": {
-        "stopped": "{workers, plural, =0 {{host} không nhận run.} other {{host} và # worker của nó không nhận run.}}",
+        "stopped": "{workers, plural, =0 {{host} không nhận run.} one {{host} và worker của nó không nhận run.} other {{host} và # worker của nó không nhận run.}}",
         "no_runs_disk": "Đĩa trống còn {free, number} GB, dưới mức dự trữ {reserve, number} GB.",
         "offline": "Không worker nào trên máy gửi heartbeat từ {since}.",
         "offlineNever": "Không worker nào trên máy gửi heartbeat trong 15 phút.",
