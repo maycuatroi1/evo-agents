@@ -419,7 +419,9 @@ async def recover_runs(
     and pull requests they name with ``github_app``), the waits for a network wake or hand their run over
     (``run_waits.wake_network_waits``), a run that waited ``decision_wait`` for an answer, or waits only for a time or an
     event of the hub, is parked, each cycle of runs that wait on each other is broken at the run below
-    (``wait_cycles.break_cycles``), and one parked for
+    (``wait_cycles.break_cycles``), a decision nobody answered is answered by the project's autopilot
+    (``autopilot.autopilot_pass``) or reminded to its person and the project's backup answerers
+    (``reminders.remind_pass``), and one parked for
     ``parked_for`` cancelled, each in a transaction of its own, a question run queued for
     ``question_runs.QUEUE_SECONDS`` fails (no_worker), a run running or verifying with no event for
     ``triage.models.threads.STALE_MINUTES`` while its worker heartbeats opens its triage thread (``triage.service.threads.open_stale``), a trace of an
@@ -450,6 +452,11 @@ async def recover_runs(
     from evo_agents.hub.server import wait_cycles  # it wakes waits through run_waits
 
     await wait_cycles.break_cycles(engine)  # two runs that wait on each other: the one below gets the other's answer
+    from evo_agents.hub.server.decisions.service import autopilot, reminders, twins  # they resume runs through this
+
+    await twins.twins_pass(engine, batch)  # a decision merged into one answered or ended since, its run locked then
+    await autopilot.autopilot_pass(engine, batch)  # a reversible decision nobody answered, where the policy allows
+    await reminders.remind_pass(engine, batch, parked_for)  # before the expiry, so no decision expires unreminded
     await expire_parked(engine, batch, parked_for, ended)
     from evo_agents.hub.server.runs.service import local as local_runs
 

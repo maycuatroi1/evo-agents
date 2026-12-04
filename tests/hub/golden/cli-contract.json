@@ -9029,6 +9029,14 @@
         },
         {
           "flags": [
+            "--as-rule"
+          ],
+          "value": null,
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
             "--project"
           ],
           "value": "string",
@@ -9074,6 +9082,10 @@
           "answered_at",
           "delivered_at",
           "held_at",
+          "reminded_at",
+          "reversed_at",
+          "merged_into",
+          "rule_id",
           "wake_at",
           "wake_on",
           "waiting_on",
@@ -9166,6 +9178,141 @@
         "schema": "DecisionList"
       }
     },
+    "hub decision reverse": {
+      "positionals": [
+        {
+          "name": "decision",
+          "metavar": "DECISION",
+          "value": "integer",
+          "required": true,
+          "repeatable": false
+        }
+      ],
+      "options": [
+        {
+          "flags": [
+            "--option"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--text"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--project"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--json"
+          ],
+          "value": null,
+          "required": false,
+          "repeatable": false
+        }
+      ],
+      "json": {
+        "kind": "object",
+        "keys": [
+          "id",
+          "project",
+          "run_id",
+          "run_state",
+          "plan_id",
+          "step_key",
+          "category",
+          "question",
+          "context",
+          "options",
+          "recommended",
+          "recommended_reason",
+          "reversible",
+          "undo",
+          "evidence",
+          "state",
+          "owner",
+          "asked_of",
+          "answer_option",
+          "answer_text",
+          "answered_by",
+          "answered_via",
+          "answer_run_id",
+          "asked_at",
+          "answered_at",
+          "delivered_at",
+          "held_at",
+          "reminded_at",
+          "reversed_at",
+          "merged_into",
+          "rule_id",
+          "wake_at",
+          "wake_on",
+          "waiting_on",
+          "outputs",
+          "credential_request",
+          "approval",
+          "label",
+          "label_given",
+          "channel_deliveries"
+        ],
+        "schema": "Decision"
+      }
+    },
+    "hub decision rules": {
+      "positionals": [],
+      "options": [
+        {
+          "flags": [
+            "--drop"
+          ],
+          "value": "integer",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--dropped"
+          ],
+          "value": null,
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--project"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--json"
+          ],
+          "value": null,
+          "required": false,
+          "repeatable": false
+        }
+      ],
+      "json": {
+        "kind": "object",
+        "keys": [
+          "rules"
+        ],
+        "schema": "DecisionRuleList"
+      }
+    },
     "hub decision show": {
       "positionals": [
         {
@@ -9224,6 +9371,10 @@
           "answered_at",
           "delivered_at",
           "held_at",
+          "reminded_at",
+          "reversed_at",
+          "merged_into",
+          "rule_id",
           "wake_at",
           "wake_on",
           "waiting_on",
@@ -54168,6 +54319,292 @@
                 }
               },
               "description": "Unprocessable Entity"
+            }
+          }
+        }
+      },
+      "/v1/projects/{project}/decisions/{decision_id}/reverse": {
+        "post": {
+          "tags": [
+            "decisions"
+          ],
+          "summary": "Reverse",
+          "description": "Reverse the answer the hub gave in the person's place (autopilot or a rule): the decision keeps the new answer,\nand the run that goes on from the one that took the hub's answer gets it with the decision's undo, through its\ninbox, the run that resumes it, or a follow-up of a run that ended.",
+          "operationId": "reverse_v1_projects__project__decisions__decision_id__reverse_post",
+          "parameters": [
+            {
+              "name": "project",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,99}$",
+                "title": "Project"
+              }
+            },
+            {
+              "name": "decision_id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "integer",
+                "maximum": 9223372036854775807,
+                "minimum": 1,
+                "title": "Decision Id"
+              }
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReverseIn"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Decision"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "403": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Forbidden"
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Not Found"
+            },
+            "409": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Conflict"
+            },
+            "422": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unprocessable Entity"
+            }
+          }
+        }
+      },
+      "/v1/projects/{project}/decision-rules": {
+        "get": {
+          "tags": [
+            "decisions"
+          ],
+          "summary": "List Rules",
+          "description": "The project's answer rules: each answers later decisions of its category that ask what its question asked.",
+          "operationId": "list_rules_v1_projects__project__decision_rules_get",
+          "parameters": [
+            {
+              "name": "project",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,99}$",
+                "title": "Project"
+              }
+            },
+            {
+              "name": "dropped",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "type": "boolean",
+                "description": "the dropped rules too",
+                "default": false,
+                "title": "Dropped"
+              },
+              "description": "the dropped rules too"
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/DecisionRuleList"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "403": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Forbidden"
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Not Found"
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/v1/projects/{project}/decision-rules/{rule_id}": {
+        "delete": {
+          "tags": [
+            "decisions"
+          ],
+          "summary": "Drop Rule",
+          "description": "Drop an answer rule, as the person who set it or an admin of the project: it answers no later decision, and\nthe work item of the Loop it closed is handed out again.",
+          "operationId": "drop_rule_v1_projects__project__decision_rules__rule_id__delete",
+          "parameters": [
+            {
+              "name": "project",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,99}$",
+                "title": "Project"
+              }
+            },
+            {
+              "name": "rule_id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "integer",
+                "maximum": 9223372036854775807,
+                "minimum": 1,
+                "title": "Rule Id"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/DecisionRule"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "403": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Forbidden"
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Not Found"
+            },
+            "409": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Conflict"
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
             }
           }
         }
@@ -123862,6 +124299,12 @@
               ],
               "title": "Secret",
               "description": "a credential request's variable: its value, which the hub keeps as the owner's secret of kind env for the run's project and never shows again; with option value or both, which it stands for when left out"
+            },
+            "as_rule": {
+              "type": "boolean",
+              "title": "As Rule",
+              "description": "keep the answer as a rule of the project: the hub answers each later decision of the same category that asks the same thing with it (answered_via rule), until the rule is dropped",
+              "default": false
             }
           },
           "type": "object",
@@ -139404,7 +139847,7 @@
                 }
               ],
               "title": "Answered Via",
-              "description": "the kind of channel of a core plugin the answer came through, such as telegram; null for an answer from the web or the CLI, one the hub gave, one given before schema 0259, and an open decision"
+              "description": "the kind of channel of a core plugin the answer came through, such as telegram; autopilot or rule for an answer the hub gave in the place of the person asked; null for an answer from the web or the CLI, a credential request the hub answered, one given before schema 0259, and an open decision"
             },
             "answer_run_id": {
               "anyOf": [
@@ -139460,6 +139903,56 @@
               ],
               "title": "Held At",
               "description": "when the person asked last chose an option that waits, leaving the decision open"
+            },
+            "reminded_at": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Reminded At",
+              "description": "when the hub reminded the person asked and asked the project's backup answerers"
+            },
+            "reversed_at": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Reversed At",
+              "description": "when a person reversed the answer the hub gave in their place; the answer is theirs since"
+            },
+            "merged_into": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Merged Into",
+              "description": "the open decision of the same project that asked the same thing first, whose answer this one takes: the person asked hears of that one alone; null for a decision that asks its person itself"
+            },
+            "rule_id": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Rule Id",
+              "description": "the answer rule of the project that answered it (answered_via rule), or that its answer set (answered with as_rule); null for any other"
             },
             "wake_at": {
               "anyOf": [
@@ -139977,6 +140470,157 @@
             "applied"
           ],
           "title": "DecisionOut"
+        },
+        "DecisionRule": {
+          "properties": {
+            "id": {
+              "type": "integer",
+              "title": "Id"
+            },
+            "project": {
+              "type": "string",
+              "title": "Project"
+            },
+            "category": {
+              "type": "string",
+              "title": "Category"
+            },
+            "question": {
+              "type": "string",
+              "title": "Question",
+              "description": "the question of the decision the rule was set on, which later ones are read against"
+            },
+            "option_key": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Option Key",
+              "description": "the key of the option chosen; null for an answer in words alone"
+            },
+            "option_label": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Option Label"
+            },
+            "answer_text": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Answer Text",
+              "description": "the words given with the answer"
+            },
+            "decision_id": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Decision Id",
+              "description": "the decision it was set on; null once that decision is deleted"
+            },
+            "item_key": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Item Key",
+              "description": "the work item of the Loop it closes, its key without the round: the Loop hands out no run for it (reason out_of_scope) while the rule stands; null for a decision of no work item"
+            },
+            "created_by": {
+              "type": "string",
+              "title": "Created By"
+            },
+            "created_at": {
+              "type": "string",
+              "format": "date-time",
+              "title": "Created At"
+            },
+            "answered": {
+              "type": "integer",
+              "title": "Answered",
+              "description": "how many decisions the rule answered"
+            },
+            "dropped_by": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Dropped By"
+            },
+            "dropped_at": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Dropped At"
+            }
+          },
+          "type": "object",
+          "required": [
+            "id",
+            "project",
+            "category",
+            "question",
+            "option_key",
+            "option_label",
+            "answer_text",
+            "decision_id",
+            "item_key",
+            "created_by",
+            "created_at",
+            "answered"
+          ],
+          "title": "DecisionRule",
+          "description": "An answer rule of a project (``decisions.service.rules``): the answer a person kept as a rule while answering\na decision, which the hub gives each later decision of the same category that asks the same thing."
+        },
+        "DecisionRuleList": {
+          "properties": {
+            "rules": {
+              "items": {
+                "$ref": "#/components/schemas/DecisionRule"
+              },
+              "type": "array",
+              "title": "Rules",
+              "description": "newest first; the dropped ones too, last"
+            }
+          },
+          "type": "object",
+          "required": [
+            "rules"
+          ],
+          "title": "DecisionRuleList"
         },
         "DefaultPut": {
           "properties": {
@@ -155971,6 +156615,7 @@
                     "rate",
                     "worker",
                     "type_refused",
+                    "out_of_scope",
                     "stable",
                     "auto_tasks",
                     "split",
@@ -156317,6 +156962,7 @@
                     "rate",
                     "worker",
                     "type_refused",
+                    "out_of_scope",
                     "stable",
                     "auto_tasks",
                     "split",
@@ -173169,7 +173815,7 @@
               "additionalProperties": true,
               "type": "object",
               "title": "Policy",
-              "description": "sections repos, merge, judge, breaker, audit, loop, context, routing; a key left out reads as its default"
+              "description": "sections repos, merge, judge, breaker, audit, loop, context, routing, decisions; a key left out reads as its default"
             },
             "note": {
               "anyOf": [
@@ -185233,6 +185879,40 @@
             "platform_usd"
           ],
           "title": "RevenueLine"
+        },
+        "ReverseIn": {
+          "properties": {
+            "option": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$",
+                  "description": "letters, digits, _ and -, at most 32"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Option",
+              "description": "the key of the option the person chooses instead of the one the hub chose for them"
+            },
+            "text": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 4096,
+                  "minLength": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Text",
+              "description": "the person's own words, at most 4 KiB"
+            }
+          },
+          "type": "object",
+          "title": "ReverseIn"
         },
         "ReviewItem": {
           "properties": {

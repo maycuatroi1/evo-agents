@@ -39,6 +39,13 @@ the first week of the trial that compares the 28 days after with the 28 before.
 give it the model of ``routing.ladder`` or of ``routing.overflow`` for that difficulty by ``routing.strategy`` and the
 quota its subscription has left (``evo_agents.hub.model.router``).
 
+``decisions`` (plan decisions-without-owner-waits) holds how the hub answers decisions nobody answers: with
+``decisions.autopilot.after_minutes`` set (null by default, which is off), an open decision of a category of
+``decisions.autopilot.categories`` that recommends an option, can be undone and says how, unanswered that long, is
+answered by the hub with its recommended option (``evo_agents.hub.server.decisions.service.autopilot``); a category of
+a class of autonomy (AUTOPILOT_NEVER) or a wait never is. A decision open ``decisions.escalate_after_hours`` is
+reminded to the person asked and asked of ``decisions.backup_answerers`` too, whose first answer wins.
+
 Standard library only: the server checks bodies with it, and the client may import it.
 """
 
@@ -73,6 +80,23 @@ USE_CASE_MODES = ("always", "never", "auto")  # loop.use_cases (loop.model.USE_C
 QA_AGENT, QA_PERSON = QA_MODES = ("agent", "person")  # loop.delivery.qa
 MAX_TIME_ZONE_CHARS = 64
 ROUTING_STRATEGIES = ("surplus-first", "cost-first", "quota-burn")  # routing.strategy (model_router.STRATEGIES)
+# decisions.autopilot.categories: the categories the hub may answer in the person's place, and those it never does: a
+# class of autonomy (``autonomy.card.CLASS_CATEGORIES``), deploy and access among them, and a wait, which wakes alone.
+AUTOPILOT_CATEGORIES = ("architecture", "scope", "triage", "loop", "release", "question")
+AUTOPILOT_DEFAULT = ["architecture", "scope", "triage", "loop", "release"]
+AUTOPILOT_NEVER = (
+    "merge",
+    "deploy",
+    "credential",
+    "access",
+    "delete_data",
+    "live_migration",
+    "external_send",
+    "spend_money",
+    "wait",
+)
+LOGIN = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})")  # decisions.backup_answerers, a GitHub-like login
+MAX_BACKUP_ANSWERERS = 10
 GATEWAY_MODEL = re.compile(r"[a-z0-9][a-z0-9_-]{0,31}/[^/\s][^\s]*")  # routing.*: <prefix>/<model>
 
 # Why a value is wrong, or None when it is right.
@@ -179,6 +203,25 @@ def _model(value) -> str | None:
     return why
 
 
+def _categories(value) -> str | None:
+    right = (
+        isinstance(value, list)
+        and len(set(value)) == len(value)
+        and all(isinstance(item, str) and item in AUTOPILOT_CATEGORIES for item in value)
+    )
+    return None if right else f"a list of distinct categories of {', '.join(AUTOPILOT_CATEGORIES)}"
+
+
+def _logins(value) -> str | None:
+    right = (
+        isinstance(value, list)
+        and len(value) <= MAX_BACKUP_ANSWERERS
+        and len(set(value)) == len(value)
+        and all(isinstance(item, str) and LOGIN.fullmatch(item) for item in value)
+    )
+    return None if right else f"a list of at most {MAX_BACKUP_ANSWERERS} distinct logins"
+
+
 # The keys
 
 LOOP_KEYS = (  # plan loop-engine: the Loop of the project, off by default; no estimate and no budget
@@ -265,6 +308,33 @@ ROUTING_KEYS = (  # plans super-board-parity-2 (a6) and token-and-quota-economy:
     Key("routing.overflow.medium", None, _optional(_model), "the model of a medium run past the reserve"),
     Key("routing.overflow.hard", None, _optional(_model), "the model of a hard run once the subscription is used up"),
 )
+DECISION_KEYS = (  # plan decisions-without-owner-waits: the autopilot is off by default
+    Key(
+        "decisions.autopilot.after_minutes",
+        None,
+        _optional(_whole(1, 10080)),
+        "minutes a decision that recommends an option and can be undone stays open before the hub answers it with "
+        "that option; null: never",
+    ),
+    Key(
+        "decisions.autopilot.categories",
+        AUTOPILOT_DEFAULT,
+        _categories,
+        "the categories of decision the hub answers in the person's place",
+    ),
+    Key(
+        "decisions.escalate_after_hours",
+        24,
+        _whole(1, 720),
+        "hours a decision stays open before the hub reminds the person asked and asks the backup answerers",
+    ),
+    Key(
+        "decisions.backup_answerers",
+        [],
+        _logins,
+        "the members asked too once a decision is late, beside the person asked; the first answer wins",
+    ),
+)
 KEYS = (
     Key(
         "merge.opt_in_label", "evo-merge", _line(255), "the label a person puts on a merge request to ask for the queue"
@@ -293,6 +363,7 @@ KEYS = (
     *LOOP_KEYS,
     *CONTEXT_KEYS,
     *ROUTING_KEYS,
+    *DECISION_KEYS,
 )
 REPO_KEYS = (
     Key("mode", OFF, _one_of(*MODES), "auto: the hub merges the repo's merge requests in scope; off: a person does"),

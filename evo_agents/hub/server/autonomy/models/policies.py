@@ -37,7 +37,7 @@ class PolicyWrite(StrictModel):
     """The next revision of the policy: the whole of it, as its writer wants it."""
 
     policy: dict[str, Any] = Field(
-        description="sections repos, merge, judge, breaker, audit, loop, context, routing; a key left out reads as its "
+        description="sections repos, merge, judge, breaker, audit, loop, context, routing, decisions; a key left out reads as its "
         "default"
     )
     note: str | None = Field(None, max_length=autonomy.MAX_NOTE_CHARS, description="why, for the history")

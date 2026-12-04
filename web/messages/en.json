@@ -8537,7 +8537,11 @@
       "triageRunLink": "Triage run #{id}",
       "releaseRunLink": "Release run #{id}",
       "triageRun": "triage run #{id}",
-      "releaseRun": "release run #{id}"
+      "releaseRun": "release run #{id}",
+      "byHub": "by the hub",
+      "viaAutopilot": "Answered by the hub: autopilot",
+      "viaRule": "Answered by the hub: rule #{rule}",
+      "reversed": "The hub's answer was reversed"
     },
     "answer": {
       "title": "Answer decision #{id}",
@@ -8570,7 +8574,8 @@
       "footParked": "The run resumes on the same worker as soon as you answer.",
       "footHub": "The hub does what the option says as soon as you answer.",
       "takeOver": "Take over",
-      "takeOverLabel": "Take over run #{run} in the terminal"
+      "takeOverLabel": "Take over run #{run} in the terminal",
+      "asRule": "Answer this question the same way from now on"
     },
     "credential": {
       "asksValue": "The run asks for <code>{name}</code>, to keep as the secret <code>{secret}</code> of {owner}.",
@@ -8752,6 +8757,21 @@
       "queued": "Queued for the Orchestrator",
       "thread": "Open thread",
       "threadFor": "Open the Orchestrator's thread for {title}"
+    },
+    "hubAnswered": {
+      "title": "Answered by the hub for you",
+      "count": "{count, plural, one {# answer} other {# answers}}",
+      "run": "Run #{run}",
+      "chose": "Chose: {option}",
+      "chosePlain": "Answered with words",
+      "autopilot": "Autopilot",
+      "rule": "Rule #{rule}",
+      "undo": "Undo",
+      "undoMenu": "Choose the answer instead",
+      "undoneTitle": "Answer reversed",
+      "undoneText": "Your answer for decision #{id} went to the agent.",
+      "undoFailed": "The answer was not reversed",
+      "answered": "answered <time></time>"
     }
   },
   "toast": {
@@ -12616,6 +12636,7 @@
       "worker": "Worker {worker}: {why}",
       "workerNone": "No worker can take it: {why}",
       "type_refused": "Its agent type refused the run: {why}",
+      "out_of_scope": "Out of scope: an answer rule closed it, or its repo is not the project's",
       "stable": "Waits until {at} for the baseline to settle",
       "stableSoon": "Waits for the baseline to settle",
       "auto_tasks": "Waits for the frame task of its use case",

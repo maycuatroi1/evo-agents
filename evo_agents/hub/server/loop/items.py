@@ -40,6 +40,7 @@ FIGURES = {
     "rate": ("dispatched", "dispatches_per_hour"),
     "worker": ("worker", "why"),
     "type_refused": ("why",),
+    "out_of_scope": ("repos", "use_cases", "rule", "why"),
     "stable": ("stable_at",),
     "split": ("task",),
     "triage": ("failures",),

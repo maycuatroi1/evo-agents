@@ -335,8 +335,9 @@ class Decision(BaseModel):
     answered_by: str | None
     answered_via: str | None = Field(
         None,
-        description="the kind of channel of a core plugin the answer came through, such as telegram; null for an "
-        "answer from the web or the CLI, one the hub gave, one given before schema 0259, and an open decision",
+        description="the kind of channel of a core plugin the answer came through, such as telegram; autopilot or "
+        "rule for an answer the hub gave in the place of the person asked; null for an answer from the web or the "
+        "CLI, a credential request the hub answered, one given before schema 0259, and an open decision",
     )
     answer_run_id: int | None = Field(
         description="the run whose inbox the answer went to: the decision's run, or the run that resumed it"
@@ -346,6 +347,22 @@ class Decision(BaseModel):
     delivered_at: datetime | None = Field(description="when the worker handed the answer to the agent")
     held_at: datetime | None = Field(
         None, description="when the person asked last chose an option that waits, leaving the decision open"
+    )
+    reminded_at: datetime | None = Field(
+        None, description="when the hub reminded the person asked and asked the project's backup answerers"
+    )
+    reversed_at: datetime | None = Field(
+        None, description="when a person reversed the answer the hub gave in their place; the answer is theirs since"
+    )
+    merged_into: int | None = Field(
+        None,
+        description="the open decision of the same project that asked the same thing first, whose answer this one "
+        "takes: the person asked hears of that one alone; null for a decision that asks its person itself",
+    )
+    rule_id: int | None = Field(
+        None,
+        description="the answer rule of the project that answered it (answered_via rule), or that its answer set "
+        "(answered with as_rule); null for any other",
     )
     wake_at: datetime | None = Field(
         None, description="a wait (category wait): when the hub answers it at the latest, its time come"
@@ -390,6 +407,25 @@ class DecisionList(BaseModel):
     offset: int
 
 
+class ReverseIn(BaseModel):
+    option: OptionKey | None = Field(
+        None, description="the key of the option the person chooses instead of the one the hub chose for them"
+    )
+    text: str | None = Field(
+        None, min_length=1, max_length=runs.MAX_ANSWER_BYTES, description="the person's own words, at most 4 KiB"
+    )
+
+    @model_validator(mode="after")
+    def _something(self):
+        if self.text is not None and not self.text.strip():
+            raise ValueError("a reversal's text needs some words")
+        if self.text is not None and len(self.text.encode()) > runs.MAX_ANSWER_BYTES:
+            raise ValueError(f"a reversal's text is at most {runs.MAX_ANSWER_BYTES} bytes of UTF-8")
+        if self.option is None and self.text is None:
+            raise ValueError("a reversal names another option, gives text, or both")
+        return self
+
+
 class AnswerIn(BaseModel):
     option: OptionKey | None = Field(None, description="the key of one of the decision's options")
     text: str | None = Field(
@@ -403,6 +439,11 @@ class AnswerIn(BaseModel):
         "env for the run's project and never shows again; with option value or both, which it stands for when left "
         "out",
     )
+    as_rule: bool = Field(
+        False,
+        description="keep the answer as a rule of the project: the hub answers each later decision of the same "
+        "category that asks the same thing with it (answered_via rule), until the rule is dropped",
+    )
 
     @model_validator(mode="after")
     def _something(self):
@@ -413,3 +454,32 @@ class AnswerIn(BaseModel):
         if self.option is None and self.text is None and self.secret is None:
             raise ValueError("an answer names an option, gives text, or both")
         return self
+
+
+class DecisionRule(BaseModel):
+    """An answer rule of a project (``decisions.service.rules``): the answer a person kept as a rule while answering
+    a decision, which the hub gives each later decision of the same category that asks the same thing."""
+
+    id: int
+    project: str
+    category: str
+    question: str = Field(
+        description="the question of the decision the rule was set on, which later ones are read against"
+    )
+    option_key: str | None = Field(description="the key of the option chosen; null for an answer in words alone")
+    option_label: str | None
+    answer_text: str | None = Field(description="the words given with the answer")
+    decision_id: int | None = Field(description="the decision it was set on; null once that decision is deleted")
+    item_key: str | None = Field(
+        description="the work item of the Loop it closes, its key without the round: the Loop hands out no run for it "
+        "(reason out_of_scope) while the rule stands; null for a decision of no work item"
+    )
+    created_by: str
+    created_at: datetime
+    answered: int = Field(description="how many decisions the rule answered")
+    dropped_by: str | None = None
+    dropped_at: datetime | None = None
+
+
+class DecisionRuleList(BaseModel):
+    rules: list[DecisionRule] = Field(description="newest first; the dropped ones too, last")

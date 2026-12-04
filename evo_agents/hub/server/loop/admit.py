@@ -5,6 +5,10 @@ The checks, in order; the first that fails is the work item's reason, and it sta
 
 1. ``breaker``: the Loop's breaker tripped. The Loop being on is the tick's own check: a tick of a Loop that is off
    does nothing, and turning it off cancelled every work item not finished.
+   ``out_of_scope``: a ``build`` of the backlog with a use case whose repo is no repo of the project, or one an answer
+   rule of the project closed (``decision_rules.item_key``, set on a decision its run asked). Its author run would ask
+   the same question again each round; it waits instead, naming the use cases and repos or the rule, until an admin
+   sets the use cases aside (``loop baseline``) or adds the repo, or the rule is dropped.
 2. ``concurrency``: the work items of its cycle running reach ``loop.business.max_running`` or
    ``loop.development.max_running`` (0 stops the cycle); for a ``deliver``, also the Loop's delivers holding a repo
    its plan's open steps name reach ``loop.repo_max_running``: one holds a repo while its plan run is in flight there,
@@ -55,6 +59,7 @@ from evo_agents.hub.server.loop.model import (
     WAITING,
     ItemView,
     View,
+    item_stem,
 )
 from evo_agents.hub.server.runs.models.placement import selector_of
 from evo_agents.hub.server.runs.service.worker_fit import OFFLINE
@@ -63,7 +68,7 @@ from evo_agents.hub.tables import core as tables
 
 log = logging.getLogger(__name__)
 
-BREAKER, CONCURRENCY, RATE, WORKER, TYPE_REFUSED = REASONS[QUEUED]
+BREAKER, CONCURRENCY, RATE, WORKER, TYPE_REFUSED, OUT_OF_SCOPE = REASONS[QUEUED]
 WORKER_KINDS = (BUILD, DELIVER)  # the kinds whose runs go to the default agent's pool: author runs and plan runs
 RATE_WINDOW = timedelta(hours=1)
 NOT_MERGED = (*merge_gate.QUEUED_STATES, "paused")  # a merge request of the queue its repo still waits on
@@ -73,6 +78,7 @@ HANDED_REASONS = (WORKER, TYPE_REFUSED)  # why a hand-out hands out no run
 FIGURE_KEYS = (
     *("cycle", "running", "max_running", "repos", "repo_max_running"),
     *("dispatched", "dispatches_per_hour", "worker", "why"),
+    *("use_cases", "rule"),
 )
 
 
@@ -102,13 +108,17 @@ class LoopWorker:
 @dataclass
 class Capacity:
     """What the checks count, kept up to date as the pass hands out runs: whether the breaker tripped, the work items
-    running by cycle, the delivers holding each repo, the runs handed out in the last hour, and the pool of the default agent."""
+    running by cycle, the delivers holding each repo, the runs handed out in the last hour, and the pool of the default agent.
+    ``project_repos`` are the names of the project's repos (None: not read, so no use case is out of scope) and
+    ``closed`` the answer rules that close a work item, by its key without the round (``item_stem``)."""
 
     tripped: bool
     worker: LoopWorker
     running: Counter = field(default_factory=Counter)
     repos: Counter = field(default_factory=Counter)
     dispatched: int = 0
+    project_repos: frozenset[str] | None = None
+    closed: Mapping[str, int] = field(default_factory=dict)
 
     def take(self, item: ItemView, repos: Iterable[str]) -> None:
         """Count the run just handed out for ``item``, a deliver holding ``repos``."""
@@ -141,11 +151,46 @@ class Handed:
 Dispatch = Callable[[AsyncConnection, int, ItemView, View, LoopWorker], Awaitable[Handed | None]]
 
 
+def _in_project(repo: str, names: frozenset[str]) -> bool:
+    """Whether ``repo``, as a use case names it (a name, or owner/name), is one of the project's repos ``names``."""
+    return repo in names or repo.rsplit("/", 1)[-1] in names
+
+
+def out_of_scope(item: ItemView, capacity: Capacity) -> dict | None:
+    """The figures of ``out_of_scope`` for queued work item ``item``: the answer rule that closes it, or the use cases
+    of a build whose repo is no repo of the project and those repos; None when nothing keeps it out."""
+    if item.kind != BUILD:
+        return None
+    rule = capacity.closed.get(item_stem(item.key))
+    if rule is not None:
+        return {"rule": rule, "why": f"answer rule #{rule} of the project closes it"}
+    names = capacity.project_repos
+    cases = (item.detail.get("backlog") or {}).get("use_cases") or []
+    if names is None:
+        return None
+    outside = [
+        case
+        for case in cases
+        if isinstance(case, dict) and isinstance(case.get("repo"), str) and not _in_project(case["repo"], names)
+    ]
+    if not outside:
+        return None
+    repos = sorted({case["repo"] for case in outside})
+    return {
+        "use_cases": [str(case.get("code")) for case in outside],
+        "repos": repos,
+        "why": f"its use cases are built in {', '.join(repos)}, which is no repo of the project",
+    }
+
+
 def refusal(item: ItemView, repos: Sequence[str], capacity: Capacity, policy: Mapping) -> tuple[str, dict] | None:
     """(the reason, its figures) of the first check queued work item ``item`` fails, ``repos`` the repos of its plan
     for a deliver; None when it passes them all. ``policy`` is the loop section of the effective policy."""
     if capacity.tripped:
         return BREAKER, {}
+    scope = out_of_scope(item, capacity)
+    if scope is not None:
+        return OUT_OF_SCOPE, scope
     if item.kind == ACT:
         return None  # only the breaker holds an act: its task is no run
     cycle = CYCLE_OF[item.kind]
@@ -290,6 +335,22 @@ async def _handed_lately(conn: AsyncConnection, project_id: int, view: View) -> 
     return int(await conn.scalar(query) or 0)
 
 
+async def _project_repos(conn: AsyncConnection, project_id: int) -> frozenset[str]:
+    pr = tables.project_repos
+    return frozenset((await conn.execute(select(pr.c.name).where(pr.c.project_id == project_id))).scalars())
+
+
+async def _closed(conn: AsyncConnection, project_id: int) -> dict[str, int]:
+    """The live answer rules of the project that close a work item, by its key without the round: the oldest each."""
+    dr = tables.decision_rules
+    query = (
+        select(dr.c.item_key, func.min(dr.c.id))
+        .where(dr.c.project_id == project_id, dr.c.dropped_at.is_(None), dr.c.item_key.is_not(None))
+        .group_by(dr.c.item_key)
+    )
+    return {key: rule for key, rule in await conn.execute(query)}
+
+
 async def measure(conn: AsyncConnection, project_id: int, view: View, *, tripped: bool) -> Capacity:
     """What the checks count now, from ``view`` (every work item not finished) and the project's rows."""
     running = Counter(CYCLE_OF[item.kind] for item in view.items if item.state == RUNNING and item.kind != ACT)
@@ -299,6 +360,8 @@ async def measure(conn: AsyncConnection, project_id: int, view: View, *, tripped
         running=running,
         repos=await _repos_held(conn, project_id, view),
         dispatched=await _handed_lately(conn, project_id, view),
+        project_repos=await _project_repos(conn, project_id),
+        closed=await _closed(conn, project_id),
     )
 
 
@@ -383,6 +446,7 @@ async def admit(
 __all__ = [
     "BREAKER",
     "CONCURRENCY",
+    "OUT_OF_SCOPE",
     "RATE",
     "TYPE_REFUSED",
     "WORKER",
@@ -395,5 +459,6 @@ __all__ = [
     "loop_worker",
     "measure",
     "open_repos",
+    "out_of_scope",
     "refusal",
 ]
