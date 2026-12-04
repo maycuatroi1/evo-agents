@@ -11487,6 +11487,62 @@
       "reopen": "Reopen",
       "reopened": "Thread reopened",
       "reopenFailed": "Couldn't reopen the thread"
+    },
+    "acceptance": {
+      "title": "Acceptance",
+      "evidence": "Evidence",
+      "state": {
+        "unchecked": "Unchecked",
+        "passed": "Passed",
+        "failed": "Failed",
+        "waived": "Waived"
+      },
+      "record": "Record result",
+      "waive": "Waive",
+      "clear": "Clear",
+      "cancel": "Cancel",
+      "save": "Save result",
+      "saving": "Saving",
+      "waiveSubmit": "Waive criterion",
+      "recordTitle": "Record a result of {id}",
+      "waiveTitle": "Waive {id}",
+      "outcome": "Result",
+      "outcomes": {
+        "passed": "Passed",
+        "failed": "Failed"
+      },
+      "kind": "Kind of evidence {n}",
+      "kinds": {
+        "url": "Link",
+        "output": "Run output",
+        "file": "File"
+      },
+      "refs": {
+        "url": "URL",
+        "output": "Output id",
+        "file": "File id"
+      },
+      "addEvidence": "Add evidence",
+      "removeEvidence": "Remove evidence {n}",
+      "environment": "Environment",
+      "note": "Note",
+      "reason": "Reason",
+      "evidenceMissing": "Add at least one piece of evidence.",
+      "evidenceInvalid": "A link starts with http or https; an id is a number.",
+      "environmentMissing": "Name the environment it was checked on.",
+      "reasonMissing": "Give the reason.",
+      "recorded": "Result of {id} recorded",
+      "cleared": "Result of {id} cleared",
+      "waived": "{id} waived",
+      "clearTitle": "Clear the result of {id}?",
+      "clearConfirm": "Clear result",
+      "clearing": "Clearing",
+      "history": "History ({count})",
+      "onVersion": "on version {version}",
+      "openRun": "Open run #{id}",
+      "opensNewTab": "Opens in a new tab",
+      "outputGone": "{name} is no longer held by the hub.",
+      "outputFailed": "Could not read {name}."
     }
   },
   "tasks": {
@@ -12786,7 +12842,8 @@
       "historyTitle": "History",
       "noHistory": "Nothing happened to it yet.",
       "notFoundTitle": "No work item {id}",
-      "notFoundText": "The project's Loop has no work item of that number."
+      "notFoundText": "The project's Loop has no work item of that number.",
+      "deliveryTitle": "Delivery waits"
     },
     "decide": {
       "title": "Decisions",
@@ -12902,6 +12959,14 @@
       "conflict": "The baseline is confirmed already, or a use case has no state yet.",
       "noBuilds": "The Loop has made no build for this goal yet.",
       "buildsCaption": "Builds of {goal}, one for each group of its backlog"
+    },
+    "waitingOn": {
+      "release": "Not in {branch} of {repo}",
+      "releasePr": "Not in {branch} of {repo}, PR #{pr}",
+      "releaseUnread": "Not in the release branch of {repo}",
+      "failed": "Failed: {criteria}",
+      "acceptance": "Unchecked: {criteria}",
+      "person": "Needs a member's verdict: {criteria}"
     }
   },
   "problems": {

@@ -119,7 +119,7 @@ describe("goals", () => {
 });
 
 function useCase(code: string, heading: string | null, state: BaselineItem["state"]): BaselineItem {
-  return { code, title: code, heading, state, source: "proposal", reason: "", evidence: [] };
+  return { code, title: code, heading, state, source: "proposal", reason: "", evidence: [], no_acceptance: false };
 }
 
 describe("backlogGroups", () => {

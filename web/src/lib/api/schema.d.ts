@@ -45279,6 +45279,11 @@ export interface components {
              */
             criteria?: string[] | null;
             /**
+             * Use Case Criteria
+             * @description of criteria, the ids of those whose words name a criterion of a use case (UC ORD-1 ac2): each is proved by an output of the run or a URL with its environment, never n/a (proofs.linked); absent when none does
+             */
+            use_case_criteria?: string[] | null;
+            /**
              * Session Per Step
              * @description a plan run to run with a new agent session for each step not done yet, each with its prompt and the handoff of the plan; false: one session does every step, with the prompt above
              * @default false
@@ -49419,13 +49424,13 @@ export interface components {
             id: string;
             /**
              * Kind
-             * @description test (path::name), command, or n/a
+             * @description test (path::name), command, n/a, output (a file of the run) or url
              * @enum {string}
              */
-            kind: "test" | "command" | "n/a";
+            kind: "test" | "command" | "n/a" | "output" | "url";
             /**
              * Locator
-             * @description the test or the command
+             * @description the test, the command, the output's path under .evo-run/outputs/ or the URL
              */
             locator?: string | null;
             /**
@@ -49433,6 +49438,16 @@ export interface components {
              * @description with n/a: why
              */
             reason?: string | null;
+            /**
+             * Environment
+             * @description with output and url: the environment it was checked on
+             */
+            environment?: string | null;
+            /**
+             * Output Id
+             * @description with output: the run's output, when the worker sent it
+             */
+            output_id?: number | null;
         };
         /** StepReadiness */
         StepReadiness: {
