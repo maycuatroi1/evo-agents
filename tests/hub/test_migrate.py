@@ -232,8 +232,6 @@ PG_CONSTRAINT = table(
 )
 PG_INDEXES = table("pg_indexes", column("schemaname", Text), column("indexdef", Text))
 PG_TRIGGER = table("pg_trigger", column("tgrelid"), column("tgname", Text), column("tgisinternal", Boolean))
-PG_LOCKS = table("pg_locks", column("database"), column("locktype", Text), column("granted", Boolean))
-PG_DATABASE = table("pg_database", column("oid"), column("datname", Text))
 PG_PROC = table("pg_proc", column("proname", Text))
 ALEMBIC_VERSION = table("alembic_version", column("version_num", Text))
 
@@ -361,16 +359,6 @@ def test_a_second_migrate_changes_nothing(hub_db):
     assert query(hub_db, SNAPSHOT) == before
 
 
-def _waiting_on_lock(db) -> int:
-    locks, databases = PG_LOCKS, PG_DATABASE
-    waiting = (
-        select(func.count())
-        .select_from(locks.join(databases, databases.c.oid == locks.c.database))
-        .where(locks.c.locktype == "advisory", not_(locks.c.granted), databases.c.datname == db.name)
-    )
-    return query(db, waiting)[0][0]
-
-
 def outcome(lines: list[dict]) -> dict:
     """The line where a migrate process says what it did."""
     (line,) = [line for line in lines if line["msg"] in ("migrations applied", "schema already at head")]
@@ -382,7 +370,7 @@ def test_two_processes_migrating_at_once_both_exit_zero_and_apply_once(hub_db, w
     # Each process writes to files, not pipes: the whole chain logs more than a pipe holds (66 KB at v0.65.4), and the
     # process migrating would block on a pipe nobody reads while the test waits on the other, which waits on its lock.
     streams = [(tmp_path / f"{i}.out", tmp_path / f"{i}.err") for i in range(2)]
-    # Hold the lock until both processes wait on it, so they really race for it when it is released.
+    # Hold the lock until both processes wait for it, so they really race for it when it is released.
     with live.connect(hub_db) as holder:
         holder.execute(select(func.pg_advisory_lock(LOCK_KEY)))
         procs = []
@@ -394,7 +382,7 @@ def test_two_processes_migrating_at_once_both_exit_zero_and_apply_once(hub_db, w
                     )
                 )
         deadline = time.monotonic() + 60
-        while _waiting_on_lock(hub_db) < 2:
+        while sum("waiting for the migration lock" in err.read_text(encoding="utf-8") for _, err in streams) < 2:
             assert time.monotonic() < deadline, "the two migrate processes never queued on the lock"
             assert all(p.poll() is None for p in procs), "a migrate process exited before taking the lock"
             time.sleep(0.1)
@@ -7357,3 +7345,28 @@ def test_0297_keeps_what_a_proposed_rule_was_proposed_from_and_going_back_drops_
     assert {"asked_of", "evidence", "seen_in"}.isdisjoint(columns(hub_db, "rules"))
     assert "project_id" not in columns(hub_db, "rule_recurrences")
     assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0297") :]
+
+
+def test_0292_moves_procrastinate_to_3_12_with_the_jobs_and_going_back_refuses_while_one_is_queued(hub_db):
+    """0292 runs procrastinate's migrations from 3.10.0 to 3.12.0 on a queue holding a job, which keeps it and gets
+    lock_mode; run again after a stop between its two autocommit blocks, it ends the same. Going back refuses while a
+    job is queued, telling to restore the backup, and on an empty queue loads the schema of 3.10.0 again."""
+    jobs = table("procrastinate_jobs", column("id"), column("queue_name"), column("task_name"), column("lock_mode"))
+    move_to(hub_db, "0291")
+    before = query(hub_db, SNAPSHOT)
+    with live.connect(hub_db) as conn:
+        job_id = one(conn, insert(jobs).values(queue_name="default", task_name="hub.ping").returning(jobs.c.id))
+    move_to(hub_db, "0292")
+    assert query(hub_db, select(jobs.c.id, cast(jobs.c.lock_mode, Text))) == [(job_id, "ordered")]
+    after = query(hub_db, SNAPSHOT)
+    assert any(" procrastinate_jobs_todo_doing_lock_idx_v1 " in detail for what, detail in after if what == "index")
+    query(hub_db, update(ALEMBIC_VERSION).values(version_num="0291"))  # stopped after its first autocommit block
+    move_to(hub_db, "0292")
+    assert query(hub_db, SNAPSHOT) == after
+    with pytest.raises(RuntimeError, match="Restore the backup"):
+        pg.move(hub_db, "0291", down=True, in_steps=True, keep_queue=True)
+    assert query(hub_db, select(ALEMBIC_VERSION.c.version_num)) == [("0292",)]
+    query(hub_db, delete(jobs))
+    move_to(hub_db, "0291", down=True)
+    assert query(hub_db, SNAPSHOT) == before
+    assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0292") :]
