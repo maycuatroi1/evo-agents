@@ -2,7 +2,9 @@
 decisions-without-owner-waits, step 3, criterion a5): a git secret its owner shares with everyone on the project is
 the project's read secret, which any member's run there clones with, after the dispatcher's own; a run that resumes
 another is leased again what that one was leased for the same principal (``share_leases.carried_secrets``); letting a
-run run as its owner lets the runs of its chain (``runs.service.controls.let_run_as_owner``); and a dispatch whose
+run run as its owner lets the runs of its chain (``runs.service.controls.let_run_as_owner``), and a request for the
+owner's hub account that this or the owner's autonomy covers is answered by the hub (``decisions.service.asks``); and
+a dispatch whose
 repo the project's runs read with a git secret the dispatcher holds none of is refused before it queues
 (``runs.service.dispatch._refuse_without_git_secret``).
 
@@ -21,6 +23,7 @@ import secrets  # noqa: E402
 
 from sqlalchemy import delete, select, update  # noqa: E402
 
+from evo_agents.hub.runs import core as runs  # noqa: E402
 from evo_agents.hub.tables import core as tables  # noqa: E402
 from tests.hub import test_credentials_api as credentials_api  # noqa: E402
 from tests.hub.live import sql  # noqa: E402
@@ -35,10 +38,11 @@ from tests.hub.test_credentials_api import (  # noqa: E402
     env_secret,
     git_secret,
     leased,
+    resolver_pref,
     step_run,
     worker_of,
 )
-from tests.hub.test_runs import report  # noqa: E402
+from tests.hub.test_runs import claim, moved, report  # noqa: E402
 
 app_key, config, client = (credentials_api.app_key, credentials_api.config, credentials_api.client)
 
@@ -176,3 +180,60 @@ def test_dispatch_without_git_secret_is_refused_up_front(client, hub, hub_db):
     share_with_project(client, hub["owner"], "lumen-write")
     went = dispatch(client, hub["other"], "lumen-kb-docs")
     assert went.status_code == 201, went.text
+
+
+def asking_plan_run(client, hub, worker: dict) -> tuple[int, dict]:
+    """A plan run of the owner's, running on ``worker``, that asked for its owner's hub account: (its id, the
+    decision)."""
+    dispatched = client.post(f"/v1/projects/{PROJECT}/plan-runs", json={"plan_id": PLAN}, headers=hub["owner"])
+    assert dispatched.status_code == 201, dispatched.text
+    claimed = claim(client, worker)
+    assert claimed is not None, dispatched.text
+    run_id = claimed["id"]
+    moved(client, worker, run_id, "running", session_id="0199a3c1-0000-7000-8000-0000000000a5")
+    return run_id, ask_account(client, worker, run_id)
+
+
+def ask_account(client, worker: dict, run_id: int) -> dict:
+    question = {
+        "category": "credential",
+        "question": "The step reads the project's policy with the hub's API.",
+        "credential_request": {"hub_account": True},
+    }
+    asked = client.post(f"/v1/worker/runs/{run_id}/decisions", json=question, headers=worker["headers"])
+    assert asked.status_code == 201, asked.text
+    return asked.json()
+
+
+def answered(decision: dict) -> tuple:
+    return decision["state"], decision["answered_by"], decision["answer_option"]
+
+
+def test_covered_access_question_is_answered_by_the_hub(client, hub, hub_db):
+    resolver_pref(client, hub["owner"], K12="ask")  # A5, the level of one who chose none, has K12 auto
+    worker = worker_of(client, hub["owner"], "mac-mini")
+    body = {"runtimes": worker["runtimes"], "checkouts": worker["checkouts"], "free_slots": 1}
+    features = {**body, "features": [runs.AUTONOMY, runs.AGENT_PROFILES]}  # a run under a preference needs them
+    assert client.post("/v1/worker/heartbeat", json=features, headers=worker["headers"]).status_code == 200
+    # nothing covers it: the owner is asked
+    first, asked = asking_plan_run(client, hub, worker)
+    assert asked["state"] == "open" and not as_owner(hub_db, first)
+    assert change(client, hub["owner"], first, True).status_code == 200
+    # the run runs as them already
+    assert answered(ask_account(client, worker, first)) == ("answered", None, "as_me")
+    report(client, worker, first, "failed", error="parked for an answer")
+    # the owner let a run of its chain
+    second, asked = asking_plan_run(client, hub, worker)
+    assert asked["state"] == "open"
+    set_run(hub_db, second, resume_of_run_id=first)
+    covered = ask_account(client, worker, second)
+    assert answered(covered) == ("answered", None, "as_me") and as_owner(hub_db, second)
+    assert grants(hub_db)[-1] == f"{PROJECT}/{PLAN} run:{second} by=hub decision:{covered['id']} chain={first}"
+    inbox = client.post(f"/v1/worker/runs/{second}/inbox", json={}, headers=worker["headers"])
+    assert any("hub account" in message["text"] for message in inbox.json()["messages"])
+    report(client, worker, second, "failed", error="done with it")
+    # the owner's autonomy lets their runs change access on their own
+    resolver_pref(client, hub["owner"], K12="auto")
+    third, asked = asking_plan_run(client, hub, worker)
+    assert answered(asked) == ("answered", None, "as_me") and as_owner(hub_db, third)
+    assert grants(hub_db)[-1] == f"{PROJECT}/{PLAN} run:{third} by=hub decision:{asked['id']} k12"

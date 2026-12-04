@@ -177,6 +177,50 @@ async def lease(
     return [_lease(lease_id, name, issued.token, root)], issued.token_id
 
 
+async def hub_lets(conn: AsyncConnection, run_id: int, *, auto: bool) -> str | None:
+    """How the hub answers a request of run ``run_id`` to run as its owner without asking them, or None when it asks
+    them: ``held`` when it runs as them already, ``chain=<id>`` when run ``id`` of its chain (``run_chain``) that the
+    same member dispatched does, and ``k12`` when its principal is the member who dispatched it and their K12 is AUTO
+    (``auto``). Never for a run of a kind that may not run as its owner, nor for a run of the Curator."""
+    r = tables.runs
+    found = select(r.c.as_owner, r.c.kind, r.c.plan_id, r.c.project_id, r.c.dispatched_by, r.c.principal_id)
+    row = (await conn.execute(found.where(r.c.id == run_id))).one()
+    from evo_agents.hub.server.changes.service.policy import (
+        curator_policy,  # it reads runs through the routes of this package
+    )
+
+    curator = await curator_policy(conn, row.project_id, row.kind, row.plan_id) is not None
+    if may_run_as_owner(row.kind, curator) is not None:
+        return None
+    if row.as_owner:
+        return "held"
+    let = select(r.c.id).where(
+        r.c.id.in_(run_chain(run_id)), r.c.id != run_id, r.c.dispatched_by == row.dispatched_by, r.c.as_owner
+    )
+    other = (await conn.execute(let.order_by(r.c.id.desc()).limit(1))).scalar_one_or_none()
+    if other is not None:
+        return f"chain={other}"
+    if auto and row.principal_id in (None, row.dispatched_by):
+        return "k12"
+    return None
+
+
+async def let_by_hub(conn: AsyncConnection, project: str, run_id: int, how: str) -> bool:
+    """Let run ``run_id`` of ``project`` run as its owner as the hub, in the caller's transaction, the audit row
+    run_access.grant with no actor ending its target with ``how``; whether its row changed."""
+    r = tables.runs
+    row = (
+        await conn.execute(select(r.c.as_owner, r.c.plan_id, r.c.step_key, r.c.project_id).where(r.c.id == run_id))
+    ).one()
+    if row.as_owner:
+        return False
+    await conn.execute(update(r).values(as_owner=True, as_owner_since=func.now()).where(r.c.id == run_id))
+    await record(
+        conn, None, row.project_id, f"{run_target(project, row.plan_id, row.step_key, run_id)} {how}", granted=True
+    )
+    return True
+
+
 async def end_access(conn: AsyncConnection, run_id: int, *, worker_id: int | None = None) -> int:
     """End, in the caller's transaction, the run-access leases still out of run ``run_id`` (on worker ``worker_id``
     when given): each lease is marked revoked, its sealed token dropped and its token revoked. Returns how many."""

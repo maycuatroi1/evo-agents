@@ -1,6 +1,6 @@
 """An answer to a decision: who may give it (``asked_of``), what it does to the decision, its notification, the run's
 inbox and a parked run (``answer_decision``), an option that waits (``_hold``), a decision of the hub's own
-(``_answer_hub``), and a credential request the hub answers itself (``answer_by_hub``)."""
+(``_answer_hub``), and a credential request the hub answers itself (``answer_by_hub``, ``answer_access_by_hub``)."""
 
 from __future__ import annotations
 
@@ -9,6 +9,8 @@ from dataclasses import dataclass
 
 from sqlalchemy.ext.asyncio import AsyncConnection
 
+from evo_agents.hub.credentials import requests as credential_requests
+from evo_agents.hub.credentials.core import HUB_TOKEN_ENV, HUB_URL_ENV
 from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server import audit, principals
 from evo_agents.hub.server.base.auditor import Auditor
@@ -92,6 +94,48 @@ async def answer_by_hub(conn: AsyncConnection, run_id: int, row, view: Decision,
     target = answer_target(row.name, row.plan_id, view.step_key, view.id, run_id, option["key"], row.kind) + " by=hub"
     await Auditor(conn, row.project_id).record(audit.DECISION_ANSWER, target)
     log.info("credential request answered by the hub", extra={"run_id": run_id, "decision_id": view.id, "bound": bound})
+
+
+HUB_LETS = {
+    "held": "it runs as you on the hub already",
+    "chain": "you let run #{run} of its chain run as you, and that holds for every run of the chain",
+    "k12": "your autonomy lets your runs change access on their own (K12 auto)",
+}
+
+
+async def answer_access_by_hub(conn: AsyncConnection, run_id: int, row, view: Decision, body, option, how: str):
+    """Answer credential request ``view`` of run ``run_id``, which asks for its owner's hub account alone, as the hub
+    once ``runs.service.access.hub_lets`` said ``how`` the owner covered it already: as ``answer_by_hub`` does, the
+    answer in the run's inbox, a notice to the owner and the audit row decision.answer ending by=hub."""
+    key, _, run = how.partition("=")
+    why = HUB_LETS[key].format(run=run)
+    words = (
+        f"The hub lets the run use {row.login}'s hub account, as {why}: {HUB_TOKEN_ENV} and "
+        f"{HUB_URL_ENV} come with its leases. The worker takes the run's leases again: read them "
+        f"with `{credential_requests.ENV_COMMAND}` before the command that needs them."
+    )
+    await repository.answered(conn, view.id, option=option["key"], words=words, by=None, options=body.stored_options())
+    text = answer_message(view.id, view.category, view.question, option, words)
+    message_id = await repository.insert_inbox(conn, run_id, row.dispatched_by, text, view.id)
+    await write_user_message(
+        conn, run_id, {"text": text, "from": "hub", "message_id": message_id, "decision_id": view.id}
+    )
+    await NOTIFIER.notify(
+        conn,
+        user_id=row.dispatched_by,
+        kind="notice",
+        notice_kind=runs.AUTONOMY_DECISION_CATEGORY,
+        project_id=row.project_id,
+        run_id=run_id,
+        details={"decision_id": view.id},
+        title=f"Run #{run_id} runs as you on the hub",
+        body=f"{NOTIFIER.one_line(view.question)}\n\n{words}\n\nThe hub answered access request #{view.id} itself, as "
+        f"{why}: nothing waits on you. Stop it with `evo-agents hub run access {run_id} --revoke`.",
+        link=NOTIFIER.decision_link(view.id),
+    )
+    target = answer_target(row.name, row.plan_id, view.step_key, view.id, run_id, option["key"], row.kind) + " by=hub"
+    await Auditor(conn, row.project_id).record(audit.DECISION_ANSWER, target)
+    log.info("access request answered by the hub", extra={"run_id": run_id, "decision_id": view.id, "how": key})
 
 
 async def _resume(conn: AsyncConnection, user: Principal, parked_id: int, decision_id: int, text: str) -> int:
