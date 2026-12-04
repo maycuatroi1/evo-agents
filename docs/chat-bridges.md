@@ -59,8 +59,10 @@ API, MCP and CLI reads give the author kind `guest`. 403 when a project of the c
 Every new message of the chat, whoever wrote it, is the event `chat.bridge` (`what: message`) to the bridge's plugin,
 except to the bridge it came in by: no echo. The event carries ids alone; the plugin reads the message with
 `bridge_message`, which answers None unless every project the message's label names has a sink of kind channel for the
-bridge's kind that clears it (`knowledge.yaml`, `docs/notifications.md`): no such sink, nothing goes out. The text goes
-through the hub's redaction. Its `files` are what its author attached to the message (id, name, media type, size), and
+bridge's kind that clears it (`knowledge.yaml`, `docs/notifications.md`): no such sink, nothing goes out. The text holds
+no secret: a value a member wrote is the reference `[secret:NAME]` of the secret the hub kept of it, and what else the
+hub's redaction finds is masked (`docs/credentials.md`, section A secret pasted in a chat message).
+Its `files` are what its author attached to the message (id, name, media type, size), and
 `bridge_file(context, plugin, bridge_id, message_id, file_id)` reads the bytes of one of them from the hub's blob store,
 under the same checks again: None once the message does not go out or for a file that is not its own, 503 without a
 blob store. A run's outputs never go out this way, so neither does a file a tool read. `reply_to` is the group's

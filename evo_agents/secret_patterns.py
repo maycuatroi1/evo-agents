@@ -51,7 +51,8 @@ _PLACEHOLDER = (
     # a placeholder, a value made up for a test, one character repeated, a reference to a secret
     re.compile(
         r"x{3,}|\*{2,}|\.{3}|\u2026|^<.*>$|your|example|sample|placeholder|change[_-]?me|dummy|fake|mock|test|redacted"
-        r"|^(.)\1+$|^(?:admin|root|guest|minioadmin)$|\$[{(A-Za-z_]|[{}]|%\(|^%[sdr]$|<%|^!|process\.env|os\.environ",
+        r"|^(.)\1+$|^(?:admin|root|guest|minioadmin)$|\$[{(A-Za-z_]|[{}]|%\(|^%[sdr]$|<%|^!|process\.env|os\.environ"
+        r"|^\[secret:",
         re.I,
     ),
     # a path or a URL
@@ -74,8 +75,8 @@ def sentence_password(match: re.Match) -> str | None:
     return value
 
 
-# The password of a URI, scheme://user:password@host, any scheme
-URI_PASSWORD = re.compile(r"(?P<head>\b[A-Za-z][A-Za-z0-9+.-]*://[^:/@\s]*:)(?P<value>[^@\s/]+)@")
+# The password of a URI, scheme://user:password@host, any scheme, unless it is a reference to a hub secret
+URI_PASSWORD = re.compile(r"(?P<head>\b[A-Za-z][A-Za-z0-9+.-]*://[^:/@\s]*:)(?!\[secret:)(?P<value>[^@\s/]+)@")
 
 PROVIDER_KEYS = (
     ("anthropic_key", ANTHROPIC_KEY),

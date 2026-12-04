@@ -52,7 +52,7 @@ _PATTERNS = (
     # scheme://user:password@host, any scheme
     (URI_PASSWORD, r"\g<head>" + MASK + "@"),
     # password=... in a libpq key=value DSN or a query string, quoted or bare
-    (re.compile(r"(?P<head>\bpassword\s*=\s*)(?:'(?:[^'\\]|\\.)*'|[^\s&]+)", re.IGNORECASE), r"\g<head>" + MASK),
+    (re.compile(r"(?P<head>\bpassword\s*=\s*)(?!\[secret:)(?:'(?:[^'\\]|\\.)*'|[^\s&]+)", re.I), r"\g<head>" + MASK),
     (HUB_TOKEN, r"\g<head>" + MASK),
     # a pairing code, XXXX-XXXX of Crockford base32 (no I, L, O or U), standing on its own
     (re.compile(r"(?<![A-Za-z0-9_-])[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}(?![A-Za-z0-9_-])"), MASK),
@@ -64,7 +64,10 @@ _PATTERNS = (
     (re.compile(r"(?P<head>\bCredential=)[A-Za-z0-9]+"), r"\g<head>" + MASK),
     (re.compile(r"(?P<head>\bX-Amz-Security-Token=)[^&\s\"']+", re.IGNORECASE), r"\g<head>" + MASK),
     (
-        re.compile(r"(?P<head>(?:[?&]|&amp;)(?:" + "|".join(map(re.escape, QUERY_SECRETS)) + r")=)[^&#\s\"'<>]+", re.I),
+        re.compile(
+            r"(?P<head>(?:[?&]|&amp;)(?:" + "|".join(map(re.escape, QUERY_SECRETS)) + r")=)(?!\[secret:)[^&#\s\"'<>]+",
+            re.I,
+        ),
         r"\g<head>" + MASK,
     ),
 )

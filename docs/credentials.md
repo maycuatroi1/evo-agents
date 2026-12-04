@@ -1331,6 +1331,33 @@ worker older than this release takes nothing again: the run gets what was given 
 worker or on any of theirs, until the owner deletes it (`evo-agents hub secret delete NAME`). The account on the hub
 holds the risk of "A run that runs as its owner" above for as long as the run holds its token.
 
+## A secret pasted in a chat message
+
+A person who writes a password, a token, a key or a `NAME=value` into a message of a hub chat (on the web, with the
+MCP tool `chat_message`, from a bridged group or the CLI) does not lose the message: the hub keeps the value as their
+secret and stores the message with `[secret:NAME]` in its place (`evo_agents/hub/chat_secrets.py`,
+`evo_agents/hub/server/chats/service/secrets.py`). What counts as a value is what the hub's redaction masks
+(`redact.secret_spans`): a password in a sentence, the value after `NAME=` or `Bearer`, a provider's key or token, the
+password of a URI, a private key in PEM, at most ten a message of 6 bytes to 16 KiB each.
+
+Each value becomes a secret of kind env of the sender named `chat-<chat>-<message>-<n>`, the n-th value of the
+message, which sets `CHAT_SECRET_<chat>_<message>_<n>` and ends 7 days later (`expires_at`); one audit row `secret.put`
+each, its target `secret:<id> chat:<chat> message:<message>`. It is bound, on any worker of the sender, to the project
+of each run the message starts or wakes for them, and the run is leased it as any env secret of its owner bound to its
+project (Which leases a run gets above). A later message of the same person that writes the reference binds it to the
+projects of the runs it hands work to as well; another member's reference binds none of theirs. The run's prompt, or
+its inbox message, carries the reference and a line naming the variable and the command that reads it
+(`eval "$(evo-agents worker env --run "$EVO_RUN_ID")"`); a daemon that hands the agent a message with a reference it
+has not seen asks for the run's leases again first (`Agent.credentials_answered`).
+
+The value is in no stored message, thread, run title, prompt, inbox message, notice, message going out to a bridged
+group, item of the knowledge graph, log line or audit row. A message stored before this release keeps its text, and
+what reads it masks a value with `***`: the chat source of the knowledge graph, a run's prompt, a bridge. The message
+is never refused for a value: when the hub keeps no secrets (no `EVO_HUB_SECRETS_KEY`), the sender keeps 1000 secrets
+already, the references would make the message longer than 16 KiB, or a guest of a bridged group wrote it, the value
+is masked with `***` and nothing is kept. The sender lists and deletes these secrets like their others
+(`evo-agents hub secret list`, `evo-agents hub secret delete NAME`).
+
 ## Who may hand a worker its work
 
 `dispatch_from` is a switch per worker: `any` (the default) or `web`. A worker set to `web` claims only runs
