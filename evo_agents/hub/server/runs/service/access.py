@@ -5,7 +5,8 @@ their grants on every project and hub admin when they are one, secrets, tokens a
 The owner chooses at dispatch (``as_me`` of POST /v1/projects/{p}/runs, .../plan-runs and .../runs/{id}/rerun, whose
 rerun keeps the choice of the run it reruns when it names none) and later (PUT /v1/projects/{p}/runs/{id}/access,
 ``runs.service.controls.change_access``); the run that resumes a parked run and the next attempt of a lost one keep
-it (runs.as_owner), and the run's view says it (``Run.as_owner``). Only the kinds of AS_OWNER_KINDS may, and never a run
+it (runs.as_owner), letting one run or stopping it lets or stops every run of its chain that the same member
+dispatched and that has not ended (``run_chain``), and the run's view says it (``Run.as_owner``). Only the kinds of AS_OWNER_KINDS may, and never a run
 of the Curator: the others are the hub's, its schedules' or a chat's, not one member's work.
 
 While the worker holding such a run asks for its leases (``credentials.lease_credentials``), ``lease`` adds one of kind
@@ -36,7 +37,7 @@ from __future__ import annotations
 import logging
 
 from fastapi import HTTPException
-from sqlalchemy import func, insert, select, update
+from sqlalchemy import func, insert, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub.credentials.core import HUB_KIND, HUB_TOKEN_ENV, RUN_ACCESS, Lease
@@ -82,6 +83,23 @@ async def record(conn: AsyncConnection, user: Principal | None, project_id: int,
         target=target,
         project_id=project_id,
     )
+
+
+def run_chain(run_id: int):
+    """ids of the runs of run ``run_id``'s chain, itself among them: the runs it resumes or retries and those that
+    resume or retry it, followed both ways (runs.resume_of_run_id, runs.parent_run_id), so a plan run, its resumes,
+    the follow-ups of its session and its next attempts are one chain."""
+    r = tables.runs
+    chain = select(r.c.id).where(r.c.id == run_id).cte("run_chain", recursive=True)
+    here, other = r.alias("here"), r.alias("other")
+    linked = or_(
+        other.c.resume_of_run_id == here.c.id,
+        other.c.parent_run_id == here.c.id,
+        other.c.id == here.c.resume_of_run_id,
+        other.c.id == here.c.parent_run_id,
+    )
+    step = select(other.c.id).select_from(chain.join(here, here.c.id == chain.c.id).join(other, linked))
+    return select(chain.union(step).c.id)
 
 
 def token_host(run_id: int) -> str:
@@ -157,6 +175,50 @@ async def lease(
         .where(cl.c.id == lease_id)
     )
     return [_lease(lease_id, name, issued.token, root)], issued.token_id
+
+
+async def hub_lets(conn: AsyncConnection, run_id: int, *, auto: bool) -> str | None:
+    """How the hub answers a request of run ``run_id`` to run as its owner without asking them, or None when it asks
+    them: ``held`` when it runs as them already, ``chain=<id>`` when run ``id`` of its chain (``run_chain``) that the
+    same member dispatched does, and ``k12`` when its principal is the member who dispatched it and their K12 is AUTO
+    (``auto``). Never for a run of a kind that may not run as its owner, nor for a run of the Curator."""
+    r = tables.runs
+    found = select(r.c.as_owner, r.c.kind, r.c.plan_id, r.c.project_id, r.c.dispatched_by, r.c.principal_id)
+    row = (await conn.execute(found.where(r.c.id == run_id))).one()
+    from evo_agents.hub.server.changes.service.policy import (
+        curator_policy,  # it reads runs through the routes of this package
+    )
+
+    curator = await curator_policy(conn, row.project_id, row.kind, row.plan_id) is not None
+    if may_run_as_owner(row.kind, curator) is not None:
+        return None
+    if row.as_owner:
+        return "held"
+    let = select(r.c.id).where(
+        r.c.id.in_(run_chain(run_id)), r.c.id != run_id, r.c.dispatched_by == row.dispatched_by, r.c.as_owner
+    )
+    other = (await conn.execute(let.order_by(r.c.id.desc()).limit(1))).scalar_one_or_none()
+    if other is not None:
+        return f"chain={other}"
+    if auto and row.principal_id in (None, row.dispatched_by):
+        return "k12"
+    return None
+
+
+async def let_by_hub(conn: AsyncConnection, project: str, run_id: int, how: str) -> bool:
+    """Let run ``run_id`` of ``project`` run as its owner as the hub, in the caller's transaction, the audit row
+    run_access.grant with no actor ending its target with ``how``; whether its row changed."""
+    r = tables.runs
+    row = (
+        await conn.execute(select(r.c.as_owner, r.c.plan_id, r.c.step_key, r.c.project_id).where(r.c.id == run_id))
+    ).one()
+    if row.as_owner:
+        return False
+    await conn.execute(update(r).values(as_owner=True, as_owner_since=func.now()).where(r.c.id == run_id))
+    await record(
+        conn, None, row.project_id, f"{run_target(project, row.plan_id, row.step_key, run_id)} {how}", granted=True
+    )
+    return True
 
 
 async def end_access(conn: AsyncConnection, run_id: int, *, worker_id: int | None = None) -> int:

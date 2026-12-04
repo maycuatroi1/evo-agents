@@ -240,7 +240,8 @@ def test_the_decision_list_is_newest_first_filtered_paged_and_holds_the_plans_th
     open_run = dispatched_plan(client, hub["owner"], "open-plan")
     assert claim(client, elsewhere)["id"] == open_run["id"]
     moved(client, elsewhere, open_run["id"], "running")
-    third = asked(client, elsewhere, open_run["id"])
+    # another question: the same one from another run would be merged into the first and take its answer (a3)
+    third = asked(client, elsewhere, open_run["id"], question="Which queue should the open plan's jobs use?")
     answered(client, hub["owner"], first["id"], option="postgres")
 
     def listed(headers, **params) -> tuple[list[int], int]:

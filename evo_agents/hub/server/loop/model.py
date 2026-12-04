@@ -52,6 +52,7 @@ CYCLE_OF = {
 # KINDS alone: a work item of these kinds is read through its plugin until the Loop's pages show them.
 PLUGIN_KINDS = ("growth_idea", "growth_draft", "growth_publish", "growth_invite", "growth_review")
 CYCLE_OF.update(dict.fromkeys(PLUGIN_KINDS, BUSINESS))
+ACCEPTANCE_GAP = "acceptance_gap"  # the reason of a build whose plan leaves out a criterion (acceptance_gate)
 PLUGIN_OFF = "plugin_off"  # the cancelled reason of a plugin's work item whose plugin is off in the project
 PLUGIN_ENGINE = "plugin/{}"  # loop_items.engine of the work items a plugin's rules made
 
@@ -60,7 +61,7 @@ QUEUED, RUNNING, WATCHING, WAITING_HUMAN, DONE, CANCELLED = STATES
 FINISHED = (DONE, CANCELLED)  # tables.areas.loop.FINISHED
 # Why a work item stands where it does, by state; done has no reason.
 REASONS = {
-    QUEUED: ("breaker", "concurrency", "rate", "worker", "type_refused"),
+    QUEUED: ("breaker", "concurrency", "rate", "worker", "type_refused", "out_of_scope"),
     RUNNING: (),
     WATCHING: ("stable", "auto_tasks", "split", "merge_queue", "triage"),
     WAITING_HUMAN: (
@@ -68,6 +69,7 @@ REASONS = {
         "srs_finding",
         "srs_changes",
         "author_question",
+        ACCEPTANCE_GAP,
         "run_decision",
         "loop_decision",
         "merge_blocked",
@@ -119,6 +121,14 @@ CLAIM_BUILD = "build:claim:"  # the start of the key of a build rules/2 made str
 SRS_BUILD = (
     "build:srs:"  # the start of the key of a build made of one group of an SRS goal's backlog (plan srs-backlog-loop)
 )
+
+
+def item_stem(key: str) -> str:
+    """The key of a work item without its round: a build of the backlog is made again each round of its group
+    (``srs_rules.build_key``), and what closes one closes the next (an answer rule, ``decision_rules.item_key``)."""
+    head, _, last = key.rpartition(":")
+    return head if key.startswith(SRS_BUILD) and head and last.isdigit() else key
+
 
 # Claims, goals, tasks and runs as the engine reads them
 TESTING, VALIDATED, INVALIDATED, RETIRED = "testing", "validated", "invalidated", "retired"
@@ -323,6 +333,23 @@ class Cover:
 
 
 @dataclass(frozen=True)
+class Gap:
+    """What plan ``plan_id`` at ``revision`` leaves out of the build it would deliver (``acceptance_gate``): the
+    criteria of its use cases its acceptance does not name (``UC ORD-1 ac2``), those its non-goals name, and its open
+    questions marked blocking."""
+
+    plan_id: str
+    revision: int
+    missing: tuple[str, ...] = ()
+    dropped: tuple[str, ...] = ()
+    blocking: tuple[str, ...] = ()
+
+    @property
+    def criteria(self) -> list[str]:
+        return sorted({*self.missing, *self.dropped})
+
+
+@dataclass(frozen=True)
 class View:
     """What one tick reads of a project. ``week`` is the ISO week whose weekly look at goals has come, at ``week_at``
     (None before it comes this week); ``keys`` the keys of the project's brainstorm work items; ``brainstormed`` when
@@ -334,7 +361,8 @@ class View:
     does not merge (``repos.<repo>.mode`` off, or on GitHub); ``released`` the repos of each deliver's plan its
     ``repos`` mark merged (or not needed); ``use_cases`` whether a solution goes through use cases of SRS documents in
     the project (``loop.use_cases``, read by rules/2); ``covered`` the plan that covers each build not finished, by
-    its id (``covering``)."""
+    its id (``covering``); ``gaps`` what the plan each build would deliver leaves out of its criteria, by its id, for
+    a build whose author run ended (``acceptance_gate``)."""
 
     now: datetime
     policy: Mapping
@@ -360,6 +388,7 @@ class View:
     backlogs: Mapping[int, tuple[Group, ...]] = field(default_factory=dict)
     srs_keys: frozenset[str] = frozenset()
     covered: Mapping[int, Cover] = field(default_factory=dict)
+    gaps: Mapping[int, Gap] = field(default_factory=dict)
 
     def goal_of_canvas(self, canvas_id: int) -> GoalView | None:
         """The active goal with a metric that a claim of canvas ``canvas_id`` serves: the first by rank among those

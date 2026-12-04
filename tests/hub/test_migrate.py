@@ -209,8 +209,10 @@ TABLES |= {"remote_outages"}  # migration 0281
 TABLES |= {"secret_scrubs"}  # migration 0285
 TABLES |= {"secret_transfers"}  # migration 0289
 TABLES |= {"project_networks"}  # migration 0290
-TABLES |= {"rules", "rule_revisions", "rule_recurrences"}  # migration 0291
-TABLES |= {"rule_loads"}  # migration 0293
+TABLES |= {"srs_acceptance_results"}  # migration 0291
+TABLES |= {"decision_rules"}  # migration 0293
+TABLES |= {"rules", "rule_revisions", "rule_recurrences"}  # migration 0294
+TABLES |= {"rule_loads"}  # migration 0296
 ALL = revisions()  # every revision the package ships, in order
 HEAD = ALL[-1]
 # The catalogs the tests read, as much of each as they use.
@@ -301,10 +303,8 @@ def plugin_tables(db, *names: str) -> SimpleNamespace:
     return SimpleNamespace(**metadata.tables)
 
 
-def test_a_fresh_database_gets_the_two_hundred_and_seventy_five_tables(hub_db):
-    assert len(TABLES) == 275  # the name of this test counts them: a new table renames it
-def test_a_fresh_database_gets_the_two_hundred_and_seventy_six_tables(hub_db):
-    assert len(TABLES) == 276  # the name of this test counts them: a new table renames it
+def test_a_fresh_database_gets_the_two_hundred_and_eighty_one_tables(hub_db):
+    assert len(TABLES) == 281  # the name of this test counts them: a new table renames it
     result = migrate(hub_db.dsn)
     assert result.before == ()
     assert result.applied == ALL and result.after == (head_revision(),) == (HEAD,)
@@ -7160,13 +7160,70 @@ def test_0290_adds_the_networks_of_a_project_and_of_a_worker_and_going_back_drop
     assert not columns(hub_db, "project_networks")
     assert "networks" not in columns(hub_db, "workers")
     assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0290") :]
-def test_0291_keeps_rules_of_a_person_a_project_or_a_repo_and_going_back_drops_them(hub_db):
-    """0291 adds rules, rule_revisions and rule_recurrences: a rule's scope names its person or its project (and repo),
+
+
+def test_0291_keeps_the_results_of_acceptance_criteria_and_going_back_drops_them(hub_db):
+    """0291 adds srs_acceptance_results, one row per result of a use case's acceptance criterion, under
+    srs_acceptance_results_check (a passed or failed result carries evidence, a waived one a reason), and reason
+    acceptance_gap to the checks of loop_items and loop_item_events; going back drops them."""
+    move_to(hub_db, "0290")
+    assert "srs_acceptance_results" not in tables(hub_db)
+    move_to(hub_db, "0291")
+    assert {"criterion", "digest", "words", "outcome", "evidence", "environment", "run_id"} <= columns(
+        hub_db, "srs_acceptance_results"
+    )
+    check = _constraint(hub_db, "srs_acceptance_results_check")
+    assert "jsonb_array_length" in check and "waived" in check
+    for name in ("loop_items_check", "loop_item_events_check"):
+        assert "acceptance_gap" in _constraint(hub_db, name) and "author_question" in _constraint(hub_db, name)
+    move_to(hub_db, "0290", down=True)
+    assert "srs_acceptance_results" not in tables(hub_db)
+    for name in ("loop_items_check", "loop_item_events_check"):
+        assert "acceptance_gap" not in _constraint(hub_db, name) and "author_question" in _constraint(hub_db, name)
+    assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0291") :]
+
+
+def test_0292_marks_the_reminder_and_the_reversal_of_a_decision_and_going_back_drops_them(hub_db):
+    """0292 adds decisions.reminded_at and decisions.reversed_at, both NULL until the hub reminds the decision or a
+    person reverses the hub's answer, and lets decisions_answerer_check take an answer through the autopilot or a
+    rule, by nobody; going back drops them and puts 0177's check back."""
+    move_to(hub_db, "0291")
+    assert {"reminded_at", "reversed_at"}.isdisjoint(columns(hub_db, "decisions"))
+    assert "autopilot" not in _constraint(hub_db, "decisions_answerer_check")
+    move_to(hub_db, "0292")
+    assert {"reminded_at", "reversed_at"} <= set(columns(hub_db, "decisions"))
+    held = _constraint(hub_db, "decisions_answerer_check")
+    assert all(word in held for word in ("autopilot", "rule", "wait", "credential"))
+    move_to(hub_db, "0291", down=True)
+    assert {"reminded_at", "reversed_at"}.isdisjoint(columns(hub_db, "decisions"))
+    assert "autopilot" not in _constraint(hub_db, "decisions_answerer_check")
+    assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0292") :]
+
+
+def test_0293_adds_merged_decisions_answer_rules_and_the_out_of_scope_reason_and_going_back_drops_them(hub_db):
+    """0293 adds decisions.merged_into and decisions.rule_id, the table decision_rules, and the reason out_of_scope of
+    the Loop's work items and ledger; going back drops them and puts 0269's reason checks back."""
+    move_to(hub_db, "0292")
+    assert {"merged_into", "rule_id"}.isdisjoint(columns(hub_db, "decisions"))
+    assert not columns(hub_db, "decision_rules")
+    assert "out_of_scope" not in _constraint(hub_db, "loop_items_check")
+    move_to(hub_db, "0293")
+    assert {"merged_into", "rule_id"} <= set(columns(hub_db, "decisions"))
+    assert {"category", "question", "option_key", "item_key", "dropped_at"} <= columns(hub_db, "decision_rules")
+    assert "out_of_scope" in _constraint(hub_db, "loop_items_check")
+    assert "out_of_scope" in _constraint(hub_db, "loop_item_events_check")
+    move_to(hub_db, "0292", down=True)
+    assert {"merged_into", "rule_id"}.isdisjoint(columns(hub_db, "decisions"))
+    assert not columns(hub_db, "decision_rules")
+    assert "out_of_scope" not in _constraint(hub_db, "loop_item_events_check")
+    assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0293") :]
+def test_0294_keeps_rules_of_a_person_a_project_or_a_repo_and_going_back_drops_them(hub_db):
+    """0294 adds rules, rule_revisions and rule_recurrences: a rule's scope names its person or its project (and repo),
     never both; a revision's status and content are checked; a project's rules go with it, and a memory a rule was
     made from leaves the link NULL when its row goes. Going back drops the three tables."""
-    move_to(hub_db, "0290")
+    move_to(hub_db, "0293")
     assert columns(hub_db, "rules") == set()
-    move_to(hub_db, "0291")
+    move_to(hub_db, "0294")
     assert {"scope", "project_id", "owner_id", "repo", "path", "memory_id", "revision"} <= columns(hub_db, "rules")
     t = hub_tables
     rules, revisions, recurrences = t.rules, t.rule_revisions, t.rule_recurrences
@@ -7206,20 +7263,20 @@ def test_0291_keeps_rules_of_a_person_a_project_or_a_repo_and_going_back_drops_t
         conn.execute(delete(t.projects).where(t.projects.c.id == ids["project"]))
     assert query(hub_db, select(rules.c.id, rules.c.memory_id)) == [(personal, None)]
     assert query(hub_db, select(func.count()).select_from(recurrences)) == [(0,)]
-    move_to(hub_db, "0290", down=True)
+    move_to(hub_db, "0293", down=True)
     assert not {"rules", "rule_revisions", "rule_recurrences"} & tables(hub_db)
 
 
-def test_0292_lets_a_guarded_repo_declare_its_language_and_evo_agents_declares_en(hub_db):
-    """0292 adds guard_targets.language, en or none, under guard_targets_language_check; the row of evo-agents itself
+def test_0295_lets_a_guarded_repo_declare_its_language_and_evo_agents_declares_en(hub_db):
+    """0295 adds guard_targets.language, en or none, under guard_targets_language_check; the row of evo-agents itself
     gets en and every other row none; going back drops it."""
-    move_to(hub_db, "0291")
+    move_to(hub_db, "0294")
     g = table("guard_targets", column("id"), column("project_id"), column("pattern"), column("created_by"))
     with live.connect(hub_db) as conn:
         ids = seed(conn)
         for pattern in ("github.com/maycuatroi1/evo-agents", "github.com/acme/*"):
             conn.execute(insert(g).values(project_id=ids["project"], pattern=pattern, created_by=ids["user"]))
-    move_to(hub_db, "0292")
+    move_to(hub_db, "0295")
     t = hub_tables.guard_targets
     assert dict(query(hub_db, select(t.c.pattern, t.c.language))) == {
         "github.com/maycuatroi1/evo-agents": "en",
@@ -7227,15 +7284,15 @@ def test_0292_lets_a_guarded_repo_declare_its_language_and_evo_agents_declares_e
     }
     with live.connect(hub_db) as conn, pytest.raises(errors.CheckViolation):
         conn.execute(update(t).values(language="vi"))
-    move_to(hub_db, "0291", down=True)
+    move_to(hub_db, "0294", down=True)
     assert "language" not in columns(hub_db, "guard_targets")
-    assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0292") :]
+    assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0295") :]
 
 
-def test_0293_records_the_rules_a_run_loaded_or_cut_and_going_back_drops_them(hub_db):
-    """0293 adds rule_loads: one row per run and rule, loaded or cut, gone with its run or its rule; going back drops
+def test_0296_records_the_rules_a_run_loaded_or_cut_and_going_back_drops_them(hub_db):
+    """0296 adds rule_loads: one row per run and rule, loaded or cut, gone with its run or its rule; going back drops
     it."""
-    move_to(hub_db, "0292")
+    move_to(hub_db, "0295")
     assert columns(hub_db, "rule_loads") == set()
     t = hub_tables
     with live.connect(hub_db) as conn:
@@ -7245,7 +7302,7 @@ def test_0293_records_the_rules_a_run_loaded_or_cut_and_going_back_drops_them(hu
             conn, insert(t.rules).values(scope="project", project_id=ids["project"], **made).returning(t.rules.c.id)
         )
         run_id = one(conn, _command_run(ids))
-    move_to(hub_db, "0293")
+    move_to(hub_db, "0296")
     loads = t.rule_loads
     with live.connect(hub_db) as conn:
         conn.execute(insert(loads).values(run_id=run_id, rule_id=rule, revision=1, outcome="loaded"))
@@ -7256,15 +7313,15 @@ def test_0293_records_the_rules_a_run_loaded_or_cut_and_going_back_drops_them(hu
     with live.connect(hub_db) as conn:
         conn.execute(delete(t.runs).where(t.runs.c.id == run_id))
     assert query(hub_db, select(func.count()).select_from(loads)) == [(0,)]
-    move_to(hub_db, "0292", down=True)
+    move_to(hub_db, "0295", down=True)
     assert "rule_loads" not in tables(hub_db)
-    assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0293") :]
+    assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0296") :]
 
 
-def test_0294_keeps_what_a_proposed_rule_was_proposed_from_and_going_back_drops_it(hub_db):
-    """0294 adds rules.asked_of, evidence and seen_in, and rule_recurrences.project_id, NULL on the rules before it;
+def test_0297_keeps_what_a_proposed_rule_was_proposed_from_and_going_back_drops_it(hub_db):
+    """0297 adds rules.asked_of, evidence and seen_in, and rule_recurrences.project_id, NULL on the rules before it;
     the evidence says something; a person or project gone leaves NULL; going back drops the four columns."""
-    move_to(hub_db, "0293")
+    move_to(hub_db, "0296")
     assert {"asked_of", "evidence", "seen_in"}.isdisjoint(columns(hub_db, "rules"))
     t = hub_tables
     with live.connect(hub_db) as conn:
@@ -7273,7 +7330,7 @@ def test_0294_keeps_what_a_proposed_rule_was_proposed_from_and_going_back_drops_
         before = one(
             conn, insert(t.rules).values(scope="project", project_id=ids["project"], **made).returning(t.rules.c.id)
         )
-    move_to(hub_db, "0294")
+    move_to(hub_db, "0297")
     r = t.rules
     assert query(hub_db, select(r.c.asked_of, r.c.evidence, r.c.seen_in).where(r.c.id == before)) == [
         (None, None, None)
@@ -7296,7 +7353,7 @@ def test_0294_keeps_what_a_proposed_rule_was_proposed_from_and_going_back_drops_
     assert query(hub_db, select(r.c.evidence, r.c.seen_in).where(r.c.id == rule)) == [
         ("no, not like that", ids["project"])
     ]
-    move_to(hub_db, "0293", down=True)
+    move_to(hub_db, "0296", down=True)
     assert {"asked_of", "evidence", "seen_in"}.isdisjoint(columns(hub_db, "rules"))
     assert "project_id" not in columns(hub_db, "rule_recurrences")
-    assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0294") :]
+    assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0297") :]

@@ -59,6 +59,7 @@ REASON_WORDS = {  # model.REASONS of waiting_human, as a brief says them
     "srs_finding": "a settle chat of a finding",
     "srs_changes": "changes asked of an SRS version",
     "author_question": "an author run's question",
+    "acceptance_gap": "a plan that leaves out acceptance criteria",
     "run_decision": "a plan run's decision",
     "loop_decision": "a decision after the third failure",
     "merge_blocked": "a merge request held",

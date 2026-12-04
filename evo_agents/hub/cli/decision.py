@@ -1,4 +1,4 @@
-"""``evo-agents hub decision list|show|answer``: the decisions the agents of your plan runs and author runs ask you.
+"""``evo-agents hub decision list|show|answer|reverse|rules``: the decisions the agents of your plan runs and author runs ask you.
 
 ``decision list`` and ``decision show`` read a project's decisions (GET /v1/projects/{p}/decisions, .../{id}), as any
 reader of the run may; a decision of a run that has put no plan (an author run before its plan, a local session)
@@ -13,6 +13,17 @@ secret and the answer says its name, never the value (an admin's, for another me
 An option marked waits leaves the decision open and tells the agent nothing; a decision of category wait is a wait of
 the agent's for a time or an event, which the hub answers itself, and ``decision show`` says what it waits for, and for
 any decision why the agent recommends its option, whether the act can be undone and how, and the refs of its evidence.
+A project whose policy turns on ``decisions.autopilot`` has the hub answer a reversible decision nobody answered in
+time with the option the agent recommended (``answered_via`` autopilot); ``decision reverse ID`` (POST
+.../decisions/{id}/reverse) gives your own answer instead, once, with ``--option KEY``, ``--text`` or both, and the
+run that goes on gets it with the decision's undo. A decision open past ``decisions.escalate_after_hours`` is reminded
+to you, and the project's ``decisions.backup_answerers`` may answer it from then on; the first answer wins.
+A decision that asks what an open one of the project asks already is merged into it (``merged_into``): you are asked
+once, and your answer to the first goes to every run that asked. ``decision answer ID --as-rule`` keeps your answer as
+a rule of the project, which answers each later decision of the same category that asks the same thing at once
+(``answered_via`` rule, reversed as one of the autopilot); ``decision rules`` (GET .../decision-rules) lists the
+project's rules, and ``decision rules --drop ID`` (DELETE .../decision-rules/{id}) drops one, as the member who set it
+or an admin of the project.
 ``docs/notifications.md`` describes decisions, their categories and their life. ``evo-agents hub notifications`` is in
 ``evo_agents.hub.cli.notifications``.
 
@@ -72,6 +83,10 @@ DECISION_KEYS = (
     "answered_at",
     "delivered_at",
     "held_at",
+    "reminded_at",
+    "reversed_at",
+    "merged_into",
+    "rule_id",
     "wake_at",
     "wake_on",
     "waiting_on",
@@ -83,11 +98,27 @@ DECISION_KEYS = (
     "channel_deliveries",
 )
 DECISION_LIST_KEYS = ("decisions", "total", "limit", "offset")
+RULE_KEYS = (
+    "id",
+    "project",
+    "category",
+    "question",
+    "option_key",
+    "option_label",
+    "answer_text",
+    "decision_id",
+    "item_key",
+    "created_by",
+    "created_at",
+    "answered",
+    "dropped_by",
+    "dropped_at",
+)
 DECISION_OUTPUT = returns_object(*DECISION_KEYS, schema="Decision")
 
 
 class Decisions(ProjectResource):
-    """The decisions of a project: GET /v1/projects/{p}/decisions, .../{id} and POST .../{id}/answer."""
+    """The decisions of a project: GET /v1/projects/{p}/decisions, .../{id}, POST .../{id}/answer and .../{id}/reverse."""
 
     collection = "decisions"
 
@@ -110,6 +141,21 @@ class Decisions(ProjectResource):
 
     def answer(self, decision_id: int, body: dict) -> dict:
         return self.call("POST", decision_id, "answer", body=body)
+
+    def reverse(self, decision_id: int, body: dict) -> dict:
+        return self.call("POST", decision_id, "reverse", body=body)
+
+
+class DecisionRules(ProjectResource):
+    """The answer rules of a project: GET /v1/projects/{p}/decision-rules and DELETE .../decision-rules/{id}."""
+
+    collection = "decision-rules"
+
+    def list(self, *, dropped: bool) -> dict:
+        return self.call("GET", dropped="true" if dropped else None)
+
+    def drop(self, rule_id: int) -> dict:
+        return self.call("DELETE", rule_id)
 
 
 def one_line(text: str | None, limit: int) -> str:
@@ -186,7 +232,7 @@ class DecisionList(HubCommand):
     def row(decision: dict) -> tuple:
         return (
             f"#{decision['id']}",
-            decision["state"],
+            state_text(decision),
             decision["category"],
             f"#{decision['run_id']}",
             decision["plan_id"] or "-",
@@ -197,14 +243,42 @@ class DecisionList(HubCommand):
         )
 
 
+def state_text(decision: dict) -> str:
+    """A decision's state, with ``answered_via`` when the hub answered it in the person's place, or a reversal."""
+    state = decision["state"]
+    if state != "answered":
+        return state
+    if decision.get("reversed_at"):
+        return "answered (reversed)"
+    via = decision.get("answered_via")
+    return f"answered ({via})" if via else state
+
+
 def answer_lines(decision: dict) -> list[tuple[str, str]]:
-    """Who answered a decision, how and with what, and whether the agent has the answer yet."""
+    """Who answered a decision, how and with what, and whether the agent has the answer yet; when the hub reminded it,
+    and when a person reversed the hub's answer."""
+    reminded = decision.get("reminded_at")  # a hub before schema 0292 has none
+    lines = [("reminded", f"at {when(reminded)} UTC, and the backup answerers asked")] if reminded else []
     if decision["state"] != "answered":
-        return []
-    who = decision["answered_by"] or "the hub, as what it waited for came"
+        if decision.get("merged_into"):  # a hub before schema 0293 has none
+            lines.append(("merged", f"into decision #{decision['merged_into']}: answer that one, and this takes it"))
+        return lines
     via = decision.get("answered_via")  # a hub before schema 0259 has none
+    if decision["answered_by"]:
+        who = decision["answered_by"]
+    elif via:
+        who = "the hub in the place of the person asked"
+    else:
+        who = "the hub, as what it waited for came"
     through = f" through {via}" if via else ""
-    lines = [("answered", f"by {who}{through} at {when(decision['answered_at'])} UTC")]
+    if decision.get("reversed_at"):
+        lines.append(("reversed", f"at {when(decision['reversed_at'])} UTC: the hub's answer was replaced"))
+    lines.append(("answered", f"by {who}{through} at {when(decision['answered_at'])} UTC"))
+    if decision.get("rule_id"):
+        rule = decision["rule_id"]
+        lines.append(("rule", f"#{rule}; drop it with `evo-agents hub decision rules --drop {rule}`"))
+    if decision.get("merged_into"):
+        lines.append(("merged", f"into decision #{decision['merged_into']}, which asked the same first"))
     if decision["answer_option"]:
         label = option_label(decision, decision["answer_option"])
         lines.append(("option", decision["answer_option"] + (f", {label}" if label else "")))
@@ -384,6 +458,11 @@ class DecisionShow(HubCommand):
         if decision["context"]:
             lines += block_lines("Context", decision["context"])
         lines += option_lines(decision) + grounds_lines(decision)
+        if decision["state"] == "answered" and decision.get("answered_via") and not decision.get("reversed_at"):
+            lines.append(
+                f"The hub answered it in your place: choose otherwise with `evo-agents hub decision reverse "
+                f"{decision['id']} --option KEY{where}`."
+            )
         if decision["state"] == "open":
             asks_value = (decision.get("credential_request") or {}).get("env_var")
             secret = " (--secret pastes the value it asks for)" if asks_value else ""
@@ -413,6 +492,8 @@ class AnswerGiven:
             return "--secret reads the value from stdin: give your words with --text TEXT, not -"
         if args.secret and args.option is not None and not credential_requests.gives_value(args.option):
             return f"--secret goes with option {credential_requests.VALUE} or {credential_requests.BOTH}, or with none"
+        if args.secret and args.as_rule:
+            return "--as-rule keeps no credential: the owner answers each credential request"
         return None
 
     def text(self) -> str | None:
@@ -438,7 +519,8 @@ class AnswerGiven:
 
     def body(self, text: str | None, secret: str | None) -> dict:
         given = (("option", self.args.option), ("text", text), ("secret", secret))
-        return {key: value for key, value in given if value is not None}
+        body = {key: value for key, value in given if value is not None}
+        return body | ({"as_rule": True} if self.args.as_rule else {})
 
 
 class DecisionAnswer(HubCommand):
@@ -456,6 +538,12 @@ class DecisionAnswer(HubCommand):
             action="store_true",
             help="a credential request: paste the value of the variable it asks for, read from stdin, or asked for "
             "without echo in a terminal; the hub keeps it as your secret, never shows it again",
+        ),
+        Arg(
+            "--as-rule",
+            action="store_true",
+            help="keep the answer as a rule of the project: the hub answers each later decision of the same category "
+            "that asks the same thing with it, in your place, until `decision rules --drop ID`",
         ),
         PROJECT,
     )
@@ -490,6 +578,11 @@ class DecisionAnswer(HubCommand):
         if args.text is not None:
             given.append("your words")
         lines = [f"Answered decision #{decision['id']} with {' and '.join(given)}."]
+        if args.as_rule:
+            lines.append(
+                f"Kept as rule #{decision['rule_id']} of the project: the hub answers later decisions of the same "
+                "category that ask the same thing with it. List the rules with `evo-agents hub decision rules`."
+            )
         gave = args.secret or credential_requests.grants_account(decision["answer_option"])
         if decision.get("credential_request") and gave and decision["answer_text"]:
             lines.append(decision["answer_text"].rsplit("\n\n", 1)[-1])  # what the run was given, by name, not value
@@ -506,8 +599,88 @@ class DecisionAnswer(HubCommand):
         return lines
 
 
+class DecisionReverse(HubCommand):
+    name = "reverse"
+    help = (
+        "reverse the answer the hub gave in your place (autopilot or a rule): your option, words or both go to the "
+        "run that goes on, with how to undo the hub's answer"
+    )
+    arguments = (
+        DECISION_ARG,
+        Arg("--option", metavar="KEY", help="the key of the option you choose instead"),
+        Arg("--text", metavar="TEXT", help="your own words, at most 4 KiB; - reads them from stdin"),
+        PROJECT,
+    )
+    output = DECISION_OUTPUT
+
+    def check(self, args: argparse.Namespace) -> None:
+        if args.option is None and args.text is None:
+            raise UsageError("a reversal names another option with --option KEY, gives words with --text TEXT, or both")
+
+    def run(self, ctx: HubContext) -> Result:
+        text = sys.stdin.read() if ctx.args.text == "-" else ctx.args.text
+        given = (("option", ctx.args.option), ("text", text))
+        decision = Decisions.of(ctx).reverse(ctx.args.decision, {k: v for k, v in given if v is not None})
+        if ctx.args.json:
+            return Result(decision)
+        chosen = decision["answer_option"]
+        with_what = f"option {chosen}" if chosen else "your words"
+        lines = [
+            f"Reversed the hub's answer to decision #{decision['id']} with {with_what}: the run that goes on gets it "
+            "with how to undo the hub's answer."
+        ]
+        return Result(decision, Text(*lines))
+
+
+class DecisionRulesCommand(HubCommand):
+    name = "rules"
+    help = (
+        "list the answer rules of the project, which answer later decisions that ask what a decision answered with "
+        "--as-rule asked; --drop ID drops one"
+    )
+    arguments = (
+        Arg("--drop", type=int, metavar="ID", help="drop this rule: it answers no later decision"),
+        Arg("--dropped", action="store_true", help="list the dropped rules too"),
+        PROJECT,
+    )
+    output = returns_object("rules", schema="DecisionRuleList")
+    columns: ClassVar[tuple[str, ...]] = ("RULE", "CATEGORY", "ANSWER", "ANSWERED", "BY", "QUESTION", "DROPPED")
+
+    def run(self, ctx: HubContext) -> Result:
+        rules = DecisionRules.of(ctx)
+        if ctx.args.drop is not None:
+            dropped = rules.drop(ctx.args.drop)
+            if ctx.args.json:
+                return Result({"rules": [dropped]})
+            line = f"Dropped rule #{dropped['id']}: it answers no later {dropped['category']} decision."
+            if dropped["item_key"]:
+                line += f" The Loop hands out work item {dropped['item_key']} again."
+            return Result({"rules": [dropped]}, Text(line))
+        listed = rules.list(dropped=ctx.args.dropped)
+        if ctx.args.json:
+            return Result(listed)
+        rows = [self.row(rule) for rule in listed["rules"]]
+        lines = [f"{len(rows)} answer rule(s) of project {ctx.project}"]
+        if rows:
+            lines.append(f"Drop one with `evo-agents hub decision rules --drop ID{ctx.with_project()}`.")
+        return Result(listed, Views(Table(self.columns, rows), Text(*lines)))
+
+    @staticmethod
+    def row(rule: dict) -> tuple:
+        answer = rule["option_key"] or one_line(rule["answer_text"], 20)
+        return (
+            f"#{rule['id']}",
+            rule["category"],
+            answer,
+            str(rule["answered"]),
+            rule["created_by"],
+            one_line(rule["question"], QUESTION_CHARS),
+            when(rule["dropped_at"]) if rule["dropped_at"] else "-",
+        )
+
+
 DECISION = Group(
     "decision",
     "the decisions the agents of your plan runs and author runs ask you, and your answers",
-    [DecisionList(), DecisionShow(), DecisionAnswer()],
+    [DecisionList(), DecisionShow(), DecisionAnswer(), DecisionReverse(), DecisionRulesCommand()],
 )

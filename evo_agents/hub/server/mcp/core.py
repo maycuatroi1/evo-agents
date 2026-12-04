@@ -322,6 +322,9 @@ class HubMcp(MCPServer):
             session = Session(None, caller.sink)
             async with self.hub.state.engine.begin() as conn:
                 session.audience = await kg_audience.reader_audience(conn, caller.user)
+            served = getattr(self.hub.state, "kg_serve", None)  # a graph's answer cut by kg-serve: its handle is there
+            if served is not None and not self.hub.state.kg_handles.holds(caller.owner, arguments.get("handle")):
+                return await served.more(caller.owner, caller.sink, session.audience, arguments)
             return self.hub.state.kg_handles.call(session, caller.owner, name, arguments)
         if caller.project is None:
             return error_result(NO_PROJECT)

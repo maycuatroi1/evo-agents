@@ -16,7 +16,7 @@ from collections.abc import Collection
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from evo_agents.hub import proofs
+from evo_agents.hub import outputs, proofs
 from evo_agents.hub.runs import core as runs
 from evo_agents.infra.text import shorten
 from evo_agents.worker import untrusted
@@ -45,14 +45,15 @@ def read_result(run: Run) -> list[str]:
         raise RunFailed(f"{runs.RESULT_FILE} is not JSON: {exc}") from None
     commands = result_commands(data)
     run.summary = summary_of(data)
-    run.proofs = result_proofs(data, run.spec.get("criteria"), run.worktree)
+    run.proofs = result_proofs(data, run.spec.get("criteria"), run.worktree, run.spec.get("use_case_criteria"))
     return commands
 
 
-def result_proofs(data, criteria, worktree) -> list[dict] | None:
+def result_proofs(data, criteria, worktree, linked=None) -> list[dict] | None:
     """The proofs of the result file, one for each criterion the run's step names (``criteria``, ids as its claim
-    has them), each test found in the worktree; None when the step names none and the file gives none. RunFailed
-    naming the criteria left without one."""
+    has them), each test found in the worktree and each output in its .evo-run/outputs/; None when the step names
+    none and the file gives none. RunFailed naming the criteria left without one, and those of ``linked``, which
+    name a criterion of a use case, proved otherwise than by an output or a URL."""
     wanted = [(key, key) for key in criteria or [] if isinstance(key, str)]
     try:
         given = proofs.from_result(data) or []
@@ -60,9 +61,11 @@ def result_proofs(data, criteria, worktree) -> list[dict] | None:
         raise RunFailed(f"{runs.RESULT_FILE}: {exc}") from None
     if not wanted and not given:
         return None
-    why = proofs.problem(wanted, given)
+    why = proofs.problem(wanted, given) or proofs.unproved(linked or [], given)
     if why is None:
-        why = next(filter(None, (proofs.missing_test(item, worktree) for item in given)), None)
+        base = Path(worktree) / outputs.OUTPUTS_DIR if worktree is not None else None
+        found = (proofs.missing_test(item, worktree) or proofs.missing_output(item, base) for item in given)
+        why = next(filter(None, found), None)
     if why is not None:
         how = f'give "{proofs.RESULT_KEY}" in {runs.RESULT_FILE} as the prompt says'
         raise RunFailed(f"{runs.RESULT_FILE}: {why.replace(proofs.FLAG + ' ', '')}; {how}")

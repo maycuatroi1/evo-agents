@@ -2284,6 +2284,17 @@ Curator's change read each criterion in the plan's words with the locator of its
 that the Builder says it does not apply), never the reason or the evidence, which the Builder wrote. A step that names
 no criterion keeps the behaviour it had.
 
+A criterion of the plan whose words name a criterion of a use case (`UC ORD-1 ac2`, plan delivered-means-verified,
+criterion a4) is proved by checking it on an environment, never by `n/a`, a test or a command: `output:FILE env: ENV`,
+FILE a file the run left under `.evo-run/outputs/` (the hub keeps it as every output of the run), or `URL env: ENV`, an
+`http(s)` page that shows it; the proof keeps `environment` and, for an output the worker sent, `output_id`. Any other
+kind is refused like a missing proof (the worker refuses `worker step KEY done` and fails a step run; the hub answers
+422 to a step report). When such a step is written done, the hub queues the job `hub.srs_proofs` in the same
+transaction, which records each named criterion `passed` in the use case's acceptance
+([Acceptance criteria](srs-plugin.md#acceptance-criteria)), on the approved version of the document (else its latest), with that output or
+URL as its evidence, the proof's environment, and the run as its recorder. A use case or criterion the project lacks is
+logged and left out; the step stays done.
+
 A plan names the problems of its project it solves in `problems`, a list of codes such as `[P-1, P-3]`
 (`plan.schema.json`, section Problems). A write that names a code the plan did not hold before and the project lacks
 answers 422 naming the code, and nothing is written; a PUT that creates a plan, or writes a new revision of it, naming
@@ -3775,7 +3786,7 @@ named), a status (`proposed`, waiting for a person to accept it; `active`; `reti
 source (manual, memory, run, chat, session or curator) with a reference into it, a sensitivity label, its author, its
 revisions and its recurrences: each time a correction said it again while it was active, with the words of that
 correction as evidence. Its code is `R-<number>`, given in order on the hub and never again: a rule is retired, never
-deleted. Tables `rules`, `rule_revisions` and `rule_recurrences`, schema 0291; `rule_loads`, schema 0293.
+deleted. Tables `rules`, `rule_revisions` and `rule_recurrences`, schema 0294; `rule_loads`, schema 0296.
 
 A writer of a project writes, accepts and retires its rules, and a reader reads them when their label passes the read
 rule (the grant on the web, else the session's sink). Each person does the same with their own personal rules, which
@@ -3812,7 +3823,7 @@ recurrences. A rule whose line does not fit is cut and the next ones are tried. 
 when the person the run acts for reads its label through the agent's sink and the run's agent holds the audience it
 names, as for the confirmed answers.
 
-Table `rule_loads` (schema 0293) keeps, once per run and rule, each rule the block held (`loaded`) and each one its
+Table `rule_loads` (schema 0296) keeps, once per run and rule, each rule the block held (`loaded`) and each one its
 budget cut (`cut`), with the rule's revision. `evo-agents hub rule show R-<n>` counts them and lists the newest runs.
 
 A local session with the evo-hub plugin, Claude Code or Codex, gets the same kind of block at SessionStart
@@ -3831,7 +3842,7 @@ A proposal that says an active rule in reach again (the project's rules and the 
 corrected; the rule `--of` names, else the one whose words are closest, `rules.matching`) is a recurrence of that
 rule, with the evidence and the project it was read in, not a new rule. Any other becomes a proposed rule that names
 the person it is shown to (`asked_of`: a chat run's dispatcher, else who dispatched the run, else the caller), the
-evidence and the project (schema 0294). The person gets a notice `rule_proposed` in their inbox, and in a chat run the
+evidence and the project (schema 0297). The person gets a notice `rule_proposed` in their inbox, and in a chat run the
 hub also replies in the thread with the one command that accepts (`rule accept R-n`), edits (`rule set R-n --content`)
 or drops (`rule retire R-n`) it. The Curator's review run proposes the same way on a night of its lens `corrections`
 (source curator), for the corrections no agent turned into a rule (`docs/curator.md`).
@@ -4727,6 +4738,18 @@ dropped that are still in memory (`lingering`): a reader holds one until it is d
 that grows with the builds is a snapshot held for good. The compose file caps the api's memory with
 `EVO_HUB_API_MEMORY`, default `7g`.
 
+The snapshots can be held by a process of their own instead, `evo-agents hub kg-serve` (the compose service `kg-serve`,
+profile `kg-serve`; docs/hub-deployment.md, section KG serving process). With `EVO_HUB_KG_SERVE_URL` set, the api
+decides each kg_* read as above (grant, audience, sink, ceiling, settings, named graph) and forwards it as JSON
+(`evo_agents.hub.kg.serve.wire.Call`) with `EVO_HUB_KG_SERVE_SECRET`; kg-serve answers it from its snapshot under the
+ceiling it was given, keeps the kg_more handles of what it answered, and reports its loads in `kg_status`. The
+`timing_ms` of the answer holds kg-serve's phases and `serve`, the round trip less them. kg-serve keeps each snapshot
+as a file in `EVO_HUB_KG_SNAPSHOT_DIR` (`evo_agents.hub.kg.serve.cache`): a header line with the file's format, a
+fingerprint of the code that wrote it, the project, the build and its content hash, then the snapshot. Its first load of
+a project after a start reads that file (path `cache` in `snapshot.loads`); a file of an older build is served at once
+and a load catches up (reason `file behind the head`); a file of another format or code, or one cut short, is read
+whole, with the reason. The api's graph pages, decision queue and change tiers still read their snapshot in the api.
+
 The api keeps its snapshots within that limit (`SnapshotCoordinator._ease`). A large graph's snapshot is gigabytes,
 and a build's new snapshot is made beside the old one: on a hub whose largest graph's snapshot took about 4.4 GB, two
 large graphs held, or the largest loaded again beside itself, went over a 7 GB limit; the kernel killed the api, and
@@ -5608,6 +5631,9 @@ environment, never in a committed file.
 | `EVO_HUB_BLOB_CONCURRENCY` | api | uploads one process checks and copies in the blob store at once, every commit together; default `32`, at most `256` |
 | `EVO_HUB_KG_KEEP_ARTIFACTS` | api, worker | newest graph files older builds uploaded that stay in the bucket, per project; older ones are deleted every hour; default `3`, at least `1` |
 | `EVO_HUB_KG_UPLOAD_MAX_BYTES` | api | the largest archive (`.zip`, `.tar`, `.tar.gz`, `.tgz`) a writer may upload as a graph source with `evo-agents hub kg upload`, in bytes; default `21474836480` (20 GiB), at most 600 GiB |
+| `EVO_HUB_KG_SNAPSHOT_DIR` | api, kg-serve | a directory where each project's graph held in memory is kept as a file, keyed by build and file format; the next start reads it instead of every row and serves it at once, a file of an older build while a load catches up (`kg_status` shows the reason in `snapshot.loads`). A cache: deleting it is safe. Unset, no file is kept |
+| `EVO_HUB_KG_SERVE_URL` | api | where the api forwards the kg_* calls, the KG serving process `evo-agents hub kg-serve` (docs/hub-deployment.md, section KG serving process), such as `http://evo-agents-hub-kg-serve:8070`; needs `EVO_HUB_KG_SERVE_SECRET`. Unset, the api answers them itself |
+| `EVO_HUB_KG_SERVE_SECRET` | api, kg-serve | the secret the api sends kg-serve with each call, at least 32 characters; kg-serve refuses every call without it. Never logged |
 | `EVO_HUB_RUN_LOG_DAYS` | worker | days the events of a finished run are kept before the daily pruning deletes them; default `30`, from `1` to `3650` |
 | `EVO_HUB_AUDIT_DAYS` | worker | days an audit row is kept before the daily `hub.prune_audit` deletes it; default `365`, from `30` to `3650` |
 | `EVO_HUB_TRANSCRIPT_DAYS` | api, worker | days a session's transcript is kept after its latest part before the daily `hub.prune_transcripts` deletes its content; default `365`, from `30` to `3650`; `GET .../transcripts/usage` says it |
@@ -5641,6 +5667,7 @@ environment, never in a committed file.
 | `EVO_HUB_FORWARDED_ALLOW_IPS` | api | the reverse proxies whose `X-Forwarded-For` the api believes: IP addresses or networks, comma-separated, or `*`; unset keeps uvicorn's default, the loopback addresses (or its own `FORWARDED_ALLOW_IPS`) |
 | `EVO_KG_EMBEDDINGS`, `OPENROUTER_API_KEY` | api, worker | where graph rows and `kg_search` queries are embedded: `openrouter` calls OpenRouter's embeddings API (`baai/bge-m3`, batches of 64, four requests at once) with the key and loads no model; empty uses the local `BAAI/bge-m3` on the worker's CPUs (docs/kg-semantic.md) |
 | `EVO_HUB_API_MEMORY` | compose | memory of the `api` service, default `7g`: it holds the graph of each project read and makes a new one beside it at each build, and past 75% of it drops the graphs read least recently; over it the kernel kills the api and it restarts |
+| `EVO_HUB_KG_SERVE_MEMORY` | compose | memory of the `kg-serve` service (profile `kg-serve`), default `6g`: the graphs it holds, past 75% of it it drops those read least recently |
 | `EVO_HUB_WORKER_CPUS`, `EVO_HUB_WORKER_MEMORY` | compose | limits of `worker`, default `2` and `4g`; the CPUs are also each `worker-kg`'s |
 | `EVO_HUB_WORKER_KG_REPLICAS` | compose | how many `worker-kg` run, each one graph build at a time, default `2`; `1` saves the memory a waiting replica keeps from its last build |
 | `EVO_HUB_WORKER_KG_MEMORY` | compose | memory of each `worker-kg`, which run the graph builds, default `6g` (a large project's build peaked at about 4.7 GB) |

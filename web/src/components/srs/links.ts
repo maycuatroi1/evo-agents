@@ -7,6 +7,7 @@ import { PLUGIN } from "./api";
 /**
  * Where the SRS pages are, under the plugin's native pages (web/DESIGN.md, Plugins): /p/{project}/x/srs/documents
  * lists the documents and holds each document's pages; /p/{project}/x/srs/reviews is the review queue;
+ * /p/{project}/x/srs/conflicts lists the findings of every document;
  * /p/{project}/x/srs/import imports Markdown. A code or a key travels in the path, encoded, since every code the
  * templates allow is a path segment once encoded.
  */
@@ -26,6 +27,11 @@ export function documentsHref(project: string): Route {
 /** The review queue: the use cases waiting for review, those waiting for the visitor first. */
 export function reviewsHref(project: string): Route {
   return pluginPageHref(project, PLUGIN, "reviews");
+}
+
+/** The conflicts @ba found in the project's documents, the ones to decide first. */
+export function conflictsHref(project: string): Route {
+  return pluginPageHref(project, PLUGIN, "conflicts");
 }
 
 export function importHref(project: string, document?: string | null): Route {

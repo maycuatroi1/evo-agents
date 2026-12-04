@@ -8462,7 +8462,7 @@
       "openMachine": "Mở trang máy",
       "openPlan": "Mở plan",
       "machine": {
-        "stopped": "{workers, plural, =0 {{host} không nhận run.} other {{host} và # worker của nó không nhận run.}}",
+        "stopped": "{workers, plural, =0 {{host} không nhận run.} one {{host} và worker của nó không nhận run.} other {{host} và # worker của nó không nhận run.}}",
         "no_runs_disk": "Đĩa trống còn {free, number} GB, dưới mức dự trữ {reserve, number} GB.",
         "offline": "Không worker nào trên máy gửi heartbeat từ {since}.",
         "offlineNever": "Không worker nào trên máy gửi heartbeat trong 15 phút.",
@@ -8538,7 +8538,11 @@
       "triageRunLink": "Run xử lý lỗi #{id}",
       "releaseRunLink": "Run release #{id}",
       "triageRun": "run xử lý lỗi #{id}",
-      "releaseRun": "run release #{id}"
+      "releaseRun": "run release #{id}",
+      "byHub": "bởi hub",
+      "viaAutopilot": "Hub đã trả lời: autopilot",
+      "viaRule": "Hub đã trả lời: luật #{rule}",
+      "reversed": "Câu trả lời của hub đã được lật lại"
     },
     "answer": {
       "title": "Trả lời quyết định #{id}",
@@ -8571,7 +8575,8 @@
       "footParked": "Run chạy tiếp trên cùng worker ngay khi bạn trả lời.",
       "footHub": "Hub làm điều phương án nói ngay khi bạn trả lời.",
       "takeOver": "Tiếp quản",
-      "takeOverLabel": "Tiếp quản run #{run} trong terminal"
+      "takeOverLabel": "Tiếp quản run #{run} trong terminal",
+      "asRule": "Từ nay trả lời câu hỏi này theo cách này"
     },
     "credential": {
       "asksValue": "Run xin <code>{name}</code>, để lưu thành secret <code>{secret}</code> của {owner}.",
@@ -8753,6 +8758,21 @@
       "queued": "Đang chờ Orchestrator",
       "thread": "Mở thread",
       "threadFor": "Mở thread của Orchestrator cho {title}"
+    },
+    "hubAnswered": {
+      "title": "Hub đã trả lời thay bạn",
+      "count": "{count, plural, other {# câu trả lời}}",
+      "run": "Run #{run}",
+      "chose": "Đã chọn: {option}",
+      "chosePlain": "Đã trả lời bằng lời",
+      "autopilot": "Autopilot",
+      "rule": "Luật #{rule}",
+      "undo": "Hoàn tác",
+      "undoMenu": "Chọn câu trả lời thay thế",
+      "undoneTitle": "Đã lật lại câu trả lời",
+      "undoneText": "Câu trả lời của bạn cho decision #{id} đã đến agent.",
+      "undoFailed": "Chưa lật lại được câu trả lời",
+      "answered": "trả lời <time></time>"
     }
   },
   "toast": {
@@ -10760,7 +10780,8 @@
       "comments": "Bình luận về {slug}",
       "import": "Nhập SRS vào {project}",
       "reviews": "Việc cần duyệt của {project}",
-      "caseReview": "Duyệt use case {key} của {slug}"
+      "caseReview": "Duyệt use case {key} của {slug}",
+      "conflicts": "Xung đột trong SRS của {project}"
     },
     "versionState": {
       "draft": "Nháp",
@@ -11394,6 +11415,15 @@
         "version": "Version"
       }
     },
+    "conflicts": {
+      "description": "Các xung đột @ba tìm thấy trong tài liệu SRS của project. Một xung đột cần quyết định còn mở thì chặn việc duyệt tài liệu đó, cho tới khi được chốt trong chat của nó hoặc admin bỏ qua.",
+      "counts": "{decide} cần quyết định, {open} mở khác, {settled} đã chốt, trong {documents} tài liệu",
+      "emptyTitle": "Không thấy xung đột nào",
+      "emptyText": "@ba chưa ghi xung đột nào trong các tài liệu của project.",
+      "noDocuments": "Project chưa có tài liệu SRS nào",
+      "reviews": "Việc cần duyệt",
+      "documents": "Tài liệu"
+    },
     "comments": {
       "added": "Đã thêm bình luận",
       "openRun": "Mở run #{id}",
@@ -11491,6 +11521,62 @@
       "reopen": "Mở lại",
       "reopened": "Đã mở lại thread",
       "reopenFailed": "Không mở lại được thread"
+    },
+    "acceptance": {
+      "title": "Nghiệm thu",
+      "evidence": "Bằng chứng",
+      "state": {
+        "unchecked": "Chưa kiểm",
+        "passed": "Đạt",
+        "failed": "Hỏng",
+        "waived": "Đã miễn"
+      },
+      "record": "Ghi kết quả",
+      "waive": "Miễn",
+      "clear": "Xóa",
+      "cancel": "Hủy",
+      "save": "Lưu kết quả",
+      "saving": "Đang lưu",
+      "waiveSubmit": "Miễn tiêu chí",
+      "recordTitle": "Ghi kết quả của {id}",
+      "waiveTitle": "Miễn {id}",
+      "outcome": "Kết quả",
+      "outcomes": {
+        "passed": "Đạt",
+        "failed": "Hỏng"
+      },
+      "kind": "Loại bằng chứng {n}",
+      "kinds": {
+        "url": "Liên kết",
+        "output": "Output của run",
+        "file": "Tệp"
+      },
+      "refs": {
+        "url": "URL",
+        "output": "Id của output",
+        "file": "Id của tệp"
+      },
+      "addEvidence": "Thêm bằng chứng",
+      "removeEvidence": "Bỏ bằng chứng {n}",
+      "environment": "Môi trường",
+      "note": "Ghi chú",
+      "reason": "Lý do",
+      "evidenceMissing": "Thêm ít nhất một bằng chứng.",
+      "evidenceInvalid": "Liên kết bắt đầu bằng http hoặc https; id là một số.",
+      "environmentMissing": "Nêu môi trường đã kiểm.",
+      "reasonMissing": "Nêu lý do.",
+      "recorded": "Đã ghi kết quả của {id}",
+      "cleared": "Đã xóa kết quả của {id}",
+      "waived": "Đã miễn {id}",
+      "clearTitle": "Xóa kết quả của {id}?",
+      "clearConfirm": "Xóa kết quả",
+      "clearing": "Đang xóa",
+      "history": "Lịch sử ({count})",
+      "onVersion": "ở phiên bản {version}",
+      "openRun": "Mở run #{id}",
+      "opensNewTab": "Mở trong tab mới",
+      "outputGone": "Hub không còn giữ {name}.",
+      "outputFailed": "Không đọc được {name}."
     }
   },
   "tasks": {
@@ -12551,6 +12637,7 @@
       "worker": "Worker {worker}: {why}",
       "workerNone": "Không worker nào nhận được: {why}",
       "type_refused": "Agent type từ chối run: {why}",
+      "out_of_scope": "Ngoài phạm vi: một luật trả lời đã đóng nó, hoặc repo của nó không thuộc dự án",
       "stable": "Chờ tới {at} để baseline ổn định",
       "stableSoon": "Chờ baseline ổn định",
       "auto_tasks": "Chờ task khung của use case",
@@ -12566,6 +12653,8 @@
       "merge_blocked": "{merges} merge request chờ người",
       "merge_manual": "Merge tay rồi đánh dấu merged trong plan: {repos}",
       "merge_manualAny": "Merge tay các repo rồi đánh dấu merged trong plan",
+      "acceptance_gap": "Plan bỏ sót {criteria}",
+      "acceptance_gapQuestions": "Plan có {questions} câu hỏi chặn",
       "claim_invalidated": "Claim của nó bị bác bỏ",
       "claim_retired": "Claim của nó đã được cho nghỉ",
       "goal_paused": "Goal của nó đang tạm dừng",
@@ -12788,7 +12877,8 @@
       "historyTitle": "Lịch sử",
       "noHistory": "Chưa có gì xảy ra với nó.",
       "notFoundTitle": "Không có work item {id}",
-      "notFoundText": "Loop của dự án không có work item mang số đó."
+      "notFoundText": "Loop của dự án không có work item mang số đó.",
+      "deliveryTitle": "Việc giao đang chờ"
     },
     "decide": {
       "title": "Quyết định",
@@ -12904,6 +12994,14 @@
       "conflict": "Bản nền đã được xác nhận, hoặc còn use case chưa có trạng thái.",
       "noBuilds": "Loop chưa tạo build nào cho goal này.",
       "buildsCaption": "Build của {goal}, mỗi nhóm của backlog một build"
+    },
+    "waitingOn": {
+      "release": "Chưa vào {branch} của {repo}",
+      "releasePr": "Chưa vào {branch} của {repo}, PR #{pr}",
+      "releaseUnread": "Chưa vào nhánh phát hành của {repo}",
+      "failed": "Hỏng: {criteria}",
+      "acceptance": "Chưa kiểm: {criteria}",
+      "person": "Chờ kết luận của thành viên: {criteria}"
     }
   },
   "problems": {

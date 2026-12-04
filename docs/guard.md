@@ -33,7 +33,7 @@ evo-agents hub guard check notes.md --repo maycuatroi1/evo-agents --project evo-
 
 Each change is one audit row (`guard-term.add`, `guard-term.remove`, `guard-target.add`, `guard-target.set`,
 `guard-target.remove`) whose target names the row's id, never the term. The tables are `guard_terms` and
-`guard_targets` (migration 0192; `guard_targets.language`, 0292).
+`guard_targets` (migration 0192; `guard_targets.language`, 0295).
 
 ## The language a repo declares
 
@@ -44,7 +44,7 @@ Vietnamese writes on a Latin letter (horn, breve, hook above, dot below, a tone 
 accents of French or German words (`café`, `naïve`, `über`) pass. A push reads the messages of its commits for it,
 never the lines they add, so a translated file still goes. The refusal lists each word and the text around it.
 
-evo-agents declares `en`: migration 0292 sets it on the target `github.com/maycuatroi1/evo-agents`.
+evo-agents declares `en`: migration 0295 sets it on the target `github.com/maycuatroi1/evo-agents`.
 
 ## How a name matches
 

@@ -286,7 +286,7 @@ async def run_spec(conn: AsyncConnection, run_id: int, features: tuple[str, ...]
     )
     body = (await conn.execute(dispatched)).scalar_one_or_none()
     plan = body if body is not None else {"id": view.plan_id, "steps": []}
-    copy, verify, criteria = None, None, None
+    copy, verify, criteria, use_case_criteria = None, None, None, None
     if view.kind in OWN_PROMPTS:
         prompt = await _own_prompt(conn, view, features, card is not None and card.ships)
         title = view.title
@@ -326,7 +326,9 @@ async def run_spec(conn: AsyncConnection, run_id: int, features: tuple[str, ...]
         prompt = run_prompts.build_prompt(plan, step, {"repo": view.repo, "branch": view.branch})
         title = text_or_none(step.get("title"))
         verify = runs.verify_of(step)
-        criteria = [key for key, _ in proofs.criteria(plan, step)] or None
+        wanted = proofs.criteria(plan, step)
+        criteria = [key for key, _ in wanted] or None
+        use_case_criteria = proofs.linked(wanted) or None
     from evo_agents.hub.server.context_answers import with_answers
     from evo_agents.hub.server.context_rules import with_rules
     from evo_agents.hub.server.memories.service.upkeep import with_index  # it reads memories through their package
@@ -374,6 +376,7 @@ async def run_spec(conn: AsyncConnection, run_id: int, features: tuple[str, ...]
             curator=await _curator_spec(conn, project_id, view),
             verify=verify,
             criteria=criteria,
+            use_case_criteria=use_case_criteria,
             session_per_step=view.session_per_step,
             keep_going=runs.KEEP_GOING_TURNS if view.kind == "plan" else 0,
             browser=view.browser,

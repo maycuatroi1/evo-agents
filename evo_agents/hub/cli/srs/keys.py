@@ -96,6 +96,8 @@ COMMENT_KEYS = (
     "anchor",
     "ask_run_id",
 )
+ACCEPTANCE_KEYS = ("document", "version", "key", "code", "title", "criteria", "history")
+EVIDENCE_KINDS = ("url", "file", "output")
 
 PROJECT = Arg("--project", required=True, metavar="PROJECT", help="the project that enabled plugin srs")
 SLUG = Arg("slug", metavar="SLUG")

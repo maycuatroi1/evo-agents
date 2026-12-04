@@ -10,6 +10,7 @@ import { browserApi } from "@/lib/api/browser";
 import { call } from "@/lib/api/client";
 import { csrfHeaders } from "@/lib/api/csrf";
 import { isApiError } from "@/lib/api/errors";
+import type { components } from "@/lib/api/schema";
 
 import { openDecisionsQuery } from "./decision-queries";
 import { runKeys } from "./queries";
@@ -36,7 +37,7 @@ export function LoginDone({ decision }: { decision: Pick<LoginDecision, "id" | "
       call(
         browserApi().POST("/v1/projects/{project}/decisions/{decision_id}/answer", {
           params: { path: { project: decision.project, decision_id: decision.id } },
-          body: { option: LOGIN_DONE },
+          body: { option: LOGIN_DONE } as components["schemas"]["AnswerIn"], // as_rule is left out: the hub reads it as false
           headers: await csrfHeaders(browserApi()),
         }),
       ),

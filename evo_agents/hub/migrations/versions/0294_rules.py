@@ -1,7 +1,7 @@
 """The rules: what an agent must do or never do, said once by the person who corrected it, kept as revisions.
 
-Revision ID: 0291
-Revises: 0290
+Revision ID: 0294
+Revises: 0293
 Create Date: 2026-12-04
 
 Plan corrections-reach-every-run, step 1. The names below are copies of ``evo_agents.hub.rules`` and
@@ -24,8 +24,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision = "0291"
-down_revision = "0290"
+revision = "0294"
+down_revision = "0293"
 branch_labels = None
 depends_on = None
 

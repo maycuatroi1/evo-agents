@@ -69,7 +69,7 @@ ever added to. Its kinds are `created`, `ready`, `admitted`, `dispatched`, `wait
 | `queued` | `breaker`, `concurrency`, `rate`, `worker`, `type_refused` (admission held it), or none (ready to hand out) |
 | `running` | none: a run was handed out for it |
 | `watching` | `stable` (a baseline settles), `auto_tasks` (the plugin srs makes the frame task), `split` (@ba splits it), `merge_queue`, `triage` |
-| `waiting_human` | `srs_review`, `srs_finding`, `srs_changes`, `author_question`, `run_decision`, `loop_decision`, `merge_blocked`, `merge_manual` |
+| `waiting_human` | `srs_review`, `srs_finding`, `srs_changes`, `author_question`, `acceptance_gap`, `run_decision`, `loop_decision`, `merge_blocked`, `merge_manual` |
 | `done` | none |
 | `cancelled` | `claim_invalidated`, `claim_retired`, `goal_paused`, `goal_closed`, `loop_off`, `task_closed`, `no_frame_task`, `person`, `dropped`, `manual`; for a core plugin's work item also `plugin_off` (below) |
 
@@ -149,10 +149,39 @@ into a group while its build runs goes into the next round. Until the baseline i
 the goal, so a Loop turned on late reads what was approved before, once it is. The author run takes every use case of
 the group with the goal, its problem and the document (`texts.srs_request`) and writes one plan that names each code;
 the `deliver` of that plan is rows 9 to 11. The ledger of delivery (`srs_delivery`) follows the work item: its use
-cases are `delivering` from the moment the build is made (they leave the backlog), `delivered` when its deliver is
-done (source `deliver`, evidence `plan`, `merges`, `after_sha`, `build`, `deliver`), and `undelivered` again when the
-build or deliver is cancelled (`srs_ledger.sync`). The key form `build:srs:` and `detail.backlog` were added to loop/1;
-the build of a frame task has `build:srs:<slug>:<version>:<code>` and no `backlog`.
+cases are `delivering` from the moment the build is made (they leave the backlog), `delivered` once its deliver is
+done and the gate below passes (source `deliver`, evidence `plan`, `merges`, `after_sha`, `build`, `deliver`), and
+`undelivered` again when the build or deliver is cancelled (`srs_ledger.sync`). The key form `build:srs:` and
+`detail.backlog` were added to loop/1; the build of a frame task has `build:srs:<slug>:<version>:<code>` and no
+`backlog`.
+
+### When a use case is delivered
+
+A deliver done is not enough (plan delivered-means-verified, `hub/server/loop/verification.py`). A use case whose
+deliver is done stays `delivering` until all of these hold, and its evidence names what it waits on (`waiting_on`):
+
+- **`release_branch`.** The merge is in the release branch of every repo the plan run changed. A repo's
+  `repos.<repo>.release_branch` in the policy names it; null, or the same as its `target_branch`, means the target
+  branch (else the default branch), which a deliver done has reached. For any other branch each tick reads the forge
+  (`release_reads`, at most 10 repos a tick, before the reconcile): the merge comes from the merge queue, else from the
+  pull requests of the run's branch on GitHub (the workers' App) or the merge requests on GitLab (the forge secret);
+  GitHub compares the release branch with the merge commit, GitLab reads their merge base. What it read goes in the
+  deliver's `detail.release` (branch, PR, merge commit, `in`); a repo read in its branch is not read again, a forge
+  that fails is asked at the next tick. The wait names the repo, the branch and the PR.
+- **`acceptance`.** Each acceptance criterion of the use case in the document's approved version (else its latest,
+  `docs/srs-plugin.md`) has a newest result passed with evidence, or waived. With `loop.delivery.qa` set to `person`, a
+  result a run's agent recorded passed counts only once a member records a verdict too; the wait lists those criteria
+  under `person`. The wait names the criteria not passed yet.
+- **`failed`.** A criterion whose newest result failed holds it too, by id; the delivery is then no first pass.
+
+A use case with no criteria is delivered as before, its evidence flagged `no_acceptance`. Delivered, its evidence
+has `first_pass`: true when it went through with no failed criterion on the way and no return. A criterion that fails
+after the Loop delivered it sends it back: `undelivered`, with `returned` (the criteria) and `returns` one more, so a
+later build takes it again. Each tick that delivers or returns a use case writes the signal
+`delivery.first_pass_rate` of the project (percent, as its first admin): the use cases the Loop delivered in the last
+90 days with `first_pass` true, over those it delivered and those it returned. `GET .../loop` lists the use cases
+`delivering` with what each waits on (`delivering`), as do `evo-agents hub loop status` and the goal's baseline.
+Use cases delivered before this gate (2026-12) keep their state.
 
 ### Keys
 
@@ -330,10 +359,31 @@ says so: the queue opens the merge request, runs its pipeline and merges it, so 
 its local tests passing and no step waits for a pipeline, and no step edits CI configuration (`.gitlab-ci.yml`,
 `.github/workflows`) unless the goal is about CI, since gate 3 holds such a change for a person.
 
+### A build keeps every acceptance criterion
+
+The request of a build's author run lists each acceptance criterion of each of its use cases by id, `UC ORD-1 ac2`
+for criterion ac2 of use case `UC ORD-1` at its version (`docs/srs-plugin.md`, `hub srs ac`), but those waived
+already, and asks the plan to name every id in its `acceptance`. When the author run ends done, the hub reads the plan
+the build would deliver (the run's own, or one that covers the build): a criterion its `acceptance` does not name, one
+its `non_goals` name, or an entry of `open_questions` with `blocking: true` keeps the build from its deliver
+(`loop/acceptance_gate.py`). The build waits for a person with `acceptance_gap`; the route of its work items shows the
+plan, the ids it leaves out (`criteria`) and the number of blocking `questions`. The tick asks the owner of the use
+cases a decision of category loop: the plugin srs config's `owners` for the group of their codes, else the owner of the
+goal. The answer takes the owner's words with one of two options:
+
+- `rewrite`: the build is queued again, and a new author run revises the plan with the owner's words and the ids it
+  left out; a plan that covers the build is not taken in its place.
+- `waive`: each id left out is waived for this version with the owner's words as the reason (a waived result, as
+  `hub srs ac waive` writes), the blocking questions of that revision of the plan stand answered, and the build goes on
+  to its deliver at the next tick.
+
+A build whose use cases hold no criterion, and whose plan asks nothing blocking, goes on as before; so does a build
+with no use case.
+
 ## Waiting for a person, triage and the breaker
 
 A work item waits for a person (`waiting_human`) and counts no failure while its run's agent waits for its owner
-(`author_question`, `run_decision`), while the version a `use_case` drafted waits for its review (`srs_review`) or for
+(`author_question`, `run_decision`), while the plan of a build leaves out an acceptance criterion (`acceptance_gap`), while the version a `use_case` drafted waits for its review (`srs_review`) or for
 the settle chat of an open finding of level decide (`srs_finding`), and while a merge request of its plan is blocked
 or paused (`merge_blocked`) or its repo is one the queue does not merge (`merge_manual`), until the plan marks that
 repo `merged` or `not-needed` in its `repos`. A repo on GitHub, or on GitLab in a merge mode other than `auto`, is one
@@ -417,6 +467,8 @@ writes as a revision (`evo-agents hub policy`, `docs/merge-queue.md`). A key a r
 | `loop.require_sprint` | false | a frame task is ready only in an active sprint |
 | `loop.caps.author.minutes`, `loop.caps.author.turns` | 60, 200 | the caps of an author run the Loop hands out |
 | `loop.caps.plan.minutes`, `loop.caps.plan.turns` | 240, 600 | the caps of a plan run the Loop hands out |
+| `loop.delivery.qa` | agent | who signs off a passed acceptance criterion before a use case is delivered: `agent` (any result passed with evidence), or `person` (a member's verdict) |
+| `repos.<repo>.release_branch` | null | the branch a repo releases from, which a use case's merge must reach to be delivered; null: its target branch |
 | `loop.use_cases` | auto | whether a solution goes through use cases of SRS documents (`rules/2`): `always`, `never`, or `auto`, which does when the plugin srs is on and the project has an SRS document not archived |
 
 The section `context` is not the Loop's, and sits in the same policy: `context.answers` (false by default) adds to the

@@ -596,6 +596,7 @@ run_events = Table(
 )
 
 decisions, run_inbox = tables_decisions.decision_tables(metadata)  # decisions and the inbox of runs (0010, 0014)
+decision_rules = tables_decisions.rule_table(metadata)  # the answer rules of a project (0293)
 # A chat run another agent's run asked for (0214, ``server.agents.service.asks``): that run, and the wait it parks on, which
 # the end of this run answers. decisions.run_id points at runs, so the second key is made apart from the tables.
 runs.append_column(Column("spawned_by_run_id", BigInteger))
@@ -827,8 +828,8 @@ signal_keys, signals, signal_ingest_keys, hub_events = tables_signals.signal_tab
 goals, goal_revisions = tables_goals.goal_tables(metadata)  # the goals of a project (0091)
 problems, problem_revisions = tables_problems.problem_tables(metadata)  # the problems of a project (0134)
 problem_evidence = tables_problems.evidence_table(metadata)  # the lines of evidence of a problem (0137)
-rules, rule_revisions, rule_recurrences = tables_rules.rule_tables(metadata)  # the rules, kept as revisions (0291)
-rule_loads = tables_rules.loads_table(metadata)  # the rules each run loaded or cut (0293)
+rules, rule_revisions, rule_recurrences = tables_rules.rule_tables(metadata)  # the rules, kept as revisions (0294)
+rule_loads = tables_rules.loads_table(metadata)  # the rules each run loaded or cut (0296)
 intakes = tables_intake.intake_table(metadata)  # the intakes of a project (0138)
 opportunities, opportunity_revisions, opportunity_answers = tables_opportunities.opportunity_tables(
     metadata

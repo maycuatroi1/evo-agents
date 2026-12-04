@@ -3396,7 +3396,7 @@
         "openMachine": "Open machine",
         "openWorker": "Open worker",
         "revokeTitle": "Revoke the workers of {name}?",
-        "revokeText": "Its {count, plural, one {# worker stops} other {# workers stop}} for good and {count, plural, one {leaves} other {leave}} the list. Type the machine's name to confirm.",
+        "revokeText": "Its {count, plural, one {# worker stops for good and leaves} other {# workers stop for good and leave}} the list. Type the machine's name to confirm.",
         "revokeConfirm": "Revoke",
         "revokePending": "Revoking…",
         "revoked": "{count, plural, one {# worker} other {# workers}} of {name} revoked.",
@@ -8538,7 +8538,11 @@
       "triageRunLink": "Triage run #{id}",
       "releaseRunLink": "Release run #{id}",
       "triageRun": "triage run #{id}",
-      "releaseRun": "release run #{id}"
+      "releaseRun": "release run #{id}",
+      "byHub": "by the hub",
+      "viaAutopilot": "Answered by the hub: autopilot",
+      "viaRule": "Answered by the hub: rule #{rule}",
+      "reversed": "The hub's answer was reversed"
     },
     "answer": {
       "title": "Answer decision #{id}",
@@ -8571,7 +8575,8 @@
       "footParked": "The run resumes on the same worker as soon as you answer.",
       "footHub": "The hub does what the option says as soon as you answer.",
       "takeOver": "Take over",
-      "takeOverLabel": "Take over run #{run} in the terminal"
+      "takeOverLabel": "Take over run #{run} in the terminal",
+      "asRule": "Answer this question the same way from now on"
     },
     "credential": {
       "asksValue": "The run asks for <code>{name}</code>, to keep as the secret <code>{secret}</code> of {owner}.",
@@ -8753,6 +8758,21 @@
       "queued": "Queued for the Orchestrator",
       "thread": "Open thread",
       "threadFor": "Open the Orchestrator's thread for {title}"
+    },
+    "hubAnswered": {
+      "title": "Answered by the hub for you",
+      "count": "{count, plural, one {# answer} other {# answers}}",
+      "run": "Run #{run}",
+      "chose": "Chose: {option}",
+      "chosePlain": "Answered with words",
+      "autopilot": "Autopilot",
+      "rule": "Rule #{rule}",
+      "undo": "Undo",
+      "undoMenu": "Choose the answer instead",
+      "undoneTitle": "Answer reversed",
+      "undoneText": "Your answer for decision #{id} went to the agent.",
+      "undoFailed": "The answer was not reversed",
+      "answered": "answered <time></time>"
     }
   },
   "toast": {
@@ -10760,7 +10780,8 @@
       "comments": "Comments of {slug}",
       "import": "Import SRS into {project}",
       "reviews": "Reviews waiting for you in {project}",
-      "caseReview": "Review of {key} in {slug}"
+      "caseReview": "Review of {key} in {slug}",
+      "conflicts": "Conflicts in the SRS of {project}"
     },
     "versionState": {
       "draft": "Draft",
@@ -11394,6 +11415,15 @@
         "version": "Version"
       }
     },
+    "conflicts": {
+      "description": "The conflicts @ba found in the project's SRS documents. An open one to decide holds the approval of its document until it is settled in its chat or waived by an admin.",
+      "counts": "{decide} to decide, {open} other open, {settled} settled, in {documents, plural, one {# document} other {# documents}}",
+      "emptyTitle": "No conflict found",
+      "emptyText": "@ba has recorded no conflict in any document of the project.",
+      "noDocuments": "The project has no SRS document yet",
+      "reviews": "Reviews",
+      "documents": "Documents"
+    },
     "comments": {
       "added": "Comment added",
       "openRun": "Open run #{id}",
@@ -11491,6 +11521,62 @@
       "reopen": "Reopen",
       "reopened": "Thread reopened",
       "reopenFailed": "Couldn't reopen the thread"
+    },
+    "acceptance": {
+      "title": "Acceptance",
+      "evidence": "Evidence",
+      "state": {
+        "unchecked": "Unchecked",
+        "passed": "Passed",
+        "failed": "Failed",
+        "waived": "Waived"
+      },
+      "record": "Record result",
+      "waive": "Waive",
+      "clear": "Clear",
+      "cancel": "Cancel",
+      "save": "Save result",
+      "saving": "Saving",
+      "waiveSubmit": "Waive criterion",
+      "recordTitle": "Record a result of {id}",
+      "waiveTitle": "Waive {id}",
+      "outcome": "Result",
+      "outcomes": {
+        "passed": "Passed",
+        "failed": "Failed"
+      },
+      "kind": "Kind of evidence {n}",
+      "kinds": {
+        "url": "Link",
+        "output": "Run output",
+        "file": "File"
+      },
+      "refs": {
+        "url": "URL",
+        "output": "Output id",
+        "file": "File id"
+      },
+      "addEvidence": "Add evidence",
+      "removeEvidence": "Remove evidence {n}",
+      "environment": "Environment",
+      "note": "Note",
+      "reason": "Reason",
+      "evidenceMissing": "Add at least one piece of evidence.",
+      "evidenceInvalid": "A link starts with http or https; an id is a number.",
+      "environmentMissing": "Name the environment it was checked on.",
+      "reasonMissing": "Give the reason.",
+      "recorded": "Result of {id} recorded",
+      "cleared": "Result of {id} cleared",
+      "waived": "{id} waived",
+      "clearTitle": "Clear the result of {id}?",
+      "clearConfirm": "Clear result",
+      "clearing": "Clearing",
+      "history": "History ({count})",
+      "onVersion": "on version {version}",
+      "openRun": "Open run #{id}",
+      "opensNewTab": "Opens in a new tab",
+      "outputGone": "{name} is no longer held by the hub.",
+      "outputFailed": "Could not read {name}."
     }
   },
   "tasks": {
@@ -12551,6 +12637,7 @@
       "worker": "Worker {worker}: {why}",
       "workerNone": "No worker can take it: {why}",
       "type_refused": "Its agent type refused the run: {why}",
+      "out_of_scope": "Out of scope: an answer rule closed it, or its repo is not the project's",
       "stable": "Waits until {at} for the baseline to settle",
       "stableSoon": "Waits for the baseline to settle",
       "auto_tasks": "Waits for the frame task of its use case",
@@ -12566,6 +12653,8 @@
       "merge_blocked": "{merges, plural, one {# merge request} other {# merge requests}} held for a person",
       "merge_manual": "Merge by hand, then mark merged in the plan: {repos}",
       "merge_manualAny": "Merge its repos by hand, then mark them merged in the plan",
+      "acceptance_gap": "The plan leaves out {criteria}",
+      "acceptance_gapQuestions": "The plan asks {questions, plural, one {# blocking question} other {# blocking questions}}",
       "claim_invalidated": "Its claim was invalidated",
       "claim_retired": "Its claim was retired",
       "goal_paused": "Its goal was paused",
@@ -12788,7 +12877,8 @@
       "historyTitle": "History",
       "noHistory": "Nothing happened to it yet.",
       "notFoundTitle": "No work item {id}",
-      "notFoundText": "The project's Loop has no work item of that number."
+      "notFoundText": "The project's Loop has no work item of that number.",
+      "deliveryTitle": "Delivery waits"
     },
     "decide": {
       "title": "Decisions",
@@ -12904,6 +12994,14 @@
       "conflict": "The baseline is confirmed already, or a use case has no state yet.",
       "noBuilds": "The Loop has made no build for this goal yet.",
       "buildsCaption": "Builds of {goal}, one for each group of its backlog"
+    },
+    "waitingOn": {
+      "release": "Not in {branch} of {repo}",
+      "releasePr": "Not in {branch} of {repo}, PR #{pr}",
+      "releaseUnread": "Not in the release branch of {repo}",
+      "failed": "Failed: {criteria}",
+      "acceptance": "Unchecked: {criteria}",
+      "person": "Needs a member's verdict: {criteria}"
     }
   },
   "problems": {

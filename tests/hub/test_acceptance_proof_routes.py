@@ -3,14 +3,34 @@ plan), with Postgres.
 
 A step run's claim names the criteria of its step, and the proofs of its state report land on the plan's step when
 the run is done. A plan run's step report with proofs is refused (422) when one is missing, naming it, and keeps
-them on the step when there is one for each; a report without proofs, from an older worker, is taken as before."""
+them on the step when there is one for each; a report without proofs, from an older worker, is taken as before. A step
+done with a URL proving a criterion that names a use case's criterion queues the job hub.srs_proofs, which records that
+criterion passed (plan delivered-means-verified, criterion a4)."""
+
+import asyncio
+from types import SimpleNamespace
 
 import pytest
 
 from tests.hub import test_plan_runs as plan_runs
 from tests.hub import test_runs as runs
 from tests.hub.test_plan_runs import client, fleet_step, push, started, step_report  # noqa: F401
-from tests.hub.test_runs import PASSED, SHA, add_worker, claim, control, dispatched, members, moved, report, step
+from tests.hub.test_runs import (
+    OWNER,
+    PASSED,
+    PROJECT,
+    SHA,
+    add_worker,
+    claim,
+    control,
+    dispatched,
+    members,
+    moved,
+    report,
+    step,
+)
+from tests.hub.test_srs_acceptance import CASE, states, with_expectation
+from tests.hub.test_srs_plugin import enable, imported, srs_core  # noqa: F401 (srs_core is a fixture)
 
 A4 = "Each criterion of the step has a line of proof."
 A9 = "The contract golden is regenerated."
@@ -84,3 +104,62 @@ def test_acceptance_proof_a_report_without_proofs_from_an_older_worker_is_taken(
     taken = step_report(client, worker, run["id"], 2, "done", verify=PASSED, commit_sha=SHA, evidence="done")
     assert taken.status_code == 200, taken.text
     assert "proofs" not in fleet_step(client, hub["owner"], 2)
+
+
+def test_acceptance_proof_a_step_done_with_a_url_for_a_use_case_criterion_records_it_passed(
+    srs_core,  # noqa: F811
+    client,  # noqa: F811
+    hub,
+    hub_db,
+):
+    """Step 2 of fleet names a4, which names UC ORD-1 ac1 of demo-shop: the plan run's step report done with a URL as
+    its proof queues hub.srs_proofs in the same transaction, and the job, run as the hub worker runs it, records ac1
+    passed with that URL as its evidence, the environment given and the run as its recorder; ac2 stays unchecked."""
+    from sqlalchemy import column, select, table
+    from sqlalchemy.ext.asyncio import create_async_engine
+
+    from evo_agents.hub import jobs
+    from evo_agents.hub.server.srs.service.acceptance import record_step_proofs
+    from evo_agents.hub.worker.runs import SrsProofs
+    from tests.hub.live import sql
+
+    grant = {"role": "admin", "max_level": "internal"}
+    assert (
+        client.put(f"/v1/admin/projects/{PROJECT}/grants/{OWNER}", json=grant, headers=hub["admin"]).status_code == 200
+    )
+    enable(client, hub["owner"])
+    imported(client, hub["owner"], with_expectation("The order shows in My orders", "Stock is held"), slug="demo-shop")
+    body = plan_runs.plan_body()
+    body["acceptance"] = [{"id": "a4", "criterion": "UC ORD-1 ac1 holds on staging."}]
+    next(item for item in body["steps"] if item["id"] == 2)["acceptance"] = ["a4"]
+    path = f"/v1/projects/{PROJECT}/plans/{body['id']}"
+    assert client.put(path, json={"body": body, "if_revision": 1}, headers=hub["owner"]).status_code == 200
+    worker, run = started(client, hub)
+    url = "https://staging.lumenops.example/orders"
+    proof = {"id": "a4", "kind": "url", "locator": url, "environment": "staging"}
+    taken = step_report(
+        client, worker, run["id"], 2, "done", verify=PASSED, commit_sha=SHA, evidence="done", proofs=[proof]
+    )
+    assert taken.status_code == 200, taken.text
+    assert states(client.get(CASE, headers=hub["owner"]).json()) == {"ac1": "unchecked", "ac2": "unchecked"}
+
+    j = table("procrastinate_jobs", column("task_name"), column("args"))
+    (args,) = [args for (args,) in sql(hub_db, select(j.c.args).where(j.c.task_name == jobs.SRS_PROOFS))]
+    assert args["run_id"] == run["id"] and args["found"] == [["UC ORD-1", "ac1", proof]]
+
+    async def ran() -> dict:
+        engine = create_async_engine(hub_db.dsn.replace("postgresql://", "postgresql+psycopg://", 1))
+        try:
+            context = SimpleNamespace(
+                additional_context={"hub": SimpleNamespace(srs_proofs=record_step_proofs, engine=engine)}
+            )
+            return await SrsProofs().run(context, **args)  # pyright: ignore[reportArgumentType]
+        finally:
+            await engine.dispose()
+
+    assert asyncio.run(ran()) == {"recorded": 1, "left": 0}
+    now = client.get(CASE, headers=hub["owner"]).json()
+    assert states(now) == {"ac1": "passed", "ac2": "unchecked"}
+    first = now["criteria"][0]["result"]
+    assert [(one["kind"], one["ref"]) for one in first["evidence"]] == [("url", url)]
+    assert first["run_id"] == run["id"] and first["environment"] == "staging"

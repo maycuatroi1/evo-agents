@@ -9,7 +9,8 @@ from which source (``kg``, ``admin``, ``deliver``) and with what evidence. The b
 cases minus those the ledger says delivered, delivering or unknown: an unknown use case never enters it by itself.
 
 The backlog is split in groups, one build each: by the ``claim`` field of the use case when it has one, else by its
-direct parent heading, else one group per use case. A group of more than ``MAX_GROUP`` use cases splits by the direct
+direct parent heading, else one group per use case. A use case whose ``repo`` field names a repo outside the
+project keeps its build waiting at the Loop's admission (``out_of_scope``). A group of more than ``MAX_GROUP`` use cases splits by the direct
 parent heading of its use cases when they are in more than one; a group that cannot split that way stays whole.
 ``srs.backlog.open``, the number of use cases in the backlog, is the metric a goal reads from it (``BACKLOG_METRIC``).
 
@@ -45,6 +46,7 @@ class UseCase:
     heading: str | None = None
     headings: tuple[str, ...] = ()
     version: int | None = field(default=None, compare=False)
+    repo: str | None = field(default=None, compare=False)  # the repo it is built in, when its fields name one
 
 
 @dataclass(frozen=True)

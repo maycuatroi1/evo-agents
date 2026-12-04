@@ -6,6 +6,8 @@ job of the worker. What it checks first is in ``evo_agents.worker.step.report``.
 
 from __future__ import annotations
 
+import asyncio
+
 from evo_agents.clikit import NOTHING, Arg, Result, Text
 from evo_agents.hub import proofs
 from evo_agents.worker.cli.base import AgentCommand, AgentRunContext
@@ -33,7 +35,8 @@ class Step(AgentCommand):
             action="append",
             metavar="ID=VALUE",
             help="with done: the proof of a criterion of the plan's acceptance the step names (a4=path::test_name, "
-            "a4=COMMAND or a4=n/a: why); repeat it, once for each; done is refused without one for each",
+            "a4=COMMAND, a4=n/a: why, or for a criterion of a use case a4=output:FILE env: ENV, FILE under "
+            ".evo-run/outputs/, or a4=URL env: ENV); repeat it, once for each; done is refused without one for each",
         ),
         Arg(
             "--verify",
@@ -75,7 +78,9 @@ class Step(AgentCommand):
             pushed = None
             if args.status == "done":
                 name = step_report.named_repo(name, args.key, workspaces)
-                given = step_report.step_proofs(args, body, step, workspaces[name].worktree)
+                base = step_report.outputs_dir(ctx)
+                given = step_report.step_proofs(args, body, step, workspaces[name].worktree, base)
+                given = await asyncio.to_thread(step_report.sent_outputs, ctx, given, base)
                 if given is not None:
                     report["proofs"] = given
                 done = await step_verify.done_step(hub, ctx, args.key, step, body, name, workspaces[name], verify, wait)

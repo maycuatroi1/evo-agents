@@ -1,5 +1,5 @@
 """The rules of the hub, kept as revisions (plan corrections-reach-every-run, criteria a1, a11 and a12; the model in
-``evo_agents.hub.rules``). Tables rules, rule_revisions and rule_recurrences, schema 0291.
+``evo_agents.hub.rules``). Tables rules, rule_revisions and rule_recurrences, schema 0294.
 
 - GET /v1/rules: the caller's personal rules, and with ``?project=`` the rules of that project they see (404 without a
   grant); ``?scope=`` and ``?status=`` keep one scope or status, and ``?sink=`` reads through a sink of the project.
@@ -12,7 +12,7 @@
   revision now is 409. A rule is never deleted.
 - POST /v1/rules/propose (a local session, the caller's own correction in ``project``) and POST
   /v1/worker/runs/{id}/rules (the agent of a run the worker holds; a command, browser or question run has no agent):
-  a rule proposed from a correction (schema 0294). One that says an active rule in reach again (the project's, and the
+  a rule proposed from a correction (schema 0297). One that says an active rule in reach again (the project's, and the
   personal ones of the person corrected; the one ``of_rule`` names, else the closest, ``rules.matching``) adds a
   recurrence to it. Any other is a new proposed rule with the words of the correction as evidence, shown to the person
   corrected (a chat run's dispatcher, else who dispatched the run, else the caller): a notice ``rule_proposed`` in

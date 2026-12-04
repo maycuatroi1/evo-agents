@@ -10,7 +10,7 @@ from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
-from evo_agents.hub.server.loop import adopt, baseline, board, chain, items
+from evo_agents.hub.server.loop import adopt, baseline, board, chain, items, verification
 from evo_agents.hub.server.loop import breaker as loop_breaker
 from evo_agents.hub.server.loop.board_items import DecisionBoard
 from evo_agents.hub.server.loop.chain import LoopItemChain
@@ -21,7 +21,8 @@ from evo_agents.hub.server.security import Principal, holds
 
 
 async def _view(conn, project_id: int, project: str) -> dict:
-    return {"project": project, **await loop_breaker.status(conn, project_id)}
+    held = await verification.delivering(conn, project_id)
+    return {"project": project, **await loop_breaker.status(conn, project_id), "delivering": held}
 
 
 async def _reader(conn, user, project: str, what: str):

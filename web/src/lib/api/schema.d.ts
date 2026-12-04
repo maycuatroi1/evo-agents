@@ -4035,6 +4035,69 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/projects/{project}/decisions/{decision_id}/reverse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reverse
+         * @description Reverse the answer the hub gave in the person's place (autopilot or a rule): the decision keeps the new answer,
+         *     and the run that goes on from the one that took the hub's answer gets it with the decision's undo, through its
+         *     inbox, the run that resumes it, or a follow-up of a run that ended.
+         */
+        post: operations["reverse_v1_projects__project__decisions__decision_id__reverse_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{project}/decision-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Rules
+         * @description The project's answer rules: each answers later decisions of its category that ask what its question asked.
+         */
+        get: operations["list_rules_v1_projects__project__decision_rules_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{project}/decision-rules/{rule_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Drop Rule
+         * @description Drop an answer rule, as the person who set it or an admin of the project: it answers no later decision, and
+         *     the work item of the Loop it closed is handed out again.
+         */
+        delete: operations["drop_rule_v1_projects__project__decision_rules__rule_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/worker/runs/{run_id}/decisions": {
         parameters: {
             query?: never;
@@ -9202,6 +9265,111 @@ export interface paths {
          *     ``reason`` is kept as its resolution. 409 when it is not open, or the document is archived.
          */
         post: operations["waive_finding_v1_x_srs__project__documents__slug__findings__finding_id__waive_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/x/srs/{project}/documents/{slug}/acceptance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Acceptance
+         * @description The acceptance criteria of every use case of a version (the latest unless asked), or of ``item``: ac1 and up,
+         *     read from its expectation, each with the digest of its words, its state (unchecked, passed, failed, waived) and its
+         *     result, and the results that are history (cleared, replaced, or of words the version no longer has).
+         */
+        get: operations["list_acceptance_v1_x_srs__project__documents__slug__acceptance_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/x/srs/{project}/documents/{slug}/use-cases/{ref}/acceptance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Show Acceptance
+         * @description The acceptance criteria of one use case in a version (the latest unless asked), with their results.
+         */
+        get: operations["show_acceptance_v1_x_srs__project__documents__slug__use_cases__ref__acceptance_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/x/srs/{project}/documents/{slug}/use-cases/{ref}/acceptance/{criterion}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record Acceptance
+         * @description Record a result of a criterion, passed or failed, as a writer of the project or the agent of a run: at least one
+         *     piece of evidence (a URL, a file you uploaded to the hub, an output of a run of the project) and the environment it
+         *     was checked on; 422 without evidence or for evidence the hub does not hold. It is the criterion's result until a
+         *     newer one, or until the criterion's words change. Answers the use case's criteria.
+         */
+        post: operations["record_acceptance_v1_x_srs__project__documents__slug__use_cases__ref__acceptance__criterion__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/x/srs/{project}/documents/{slug}/use-cases/{ref}/acceptance/{criterion}/clear": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Clear Acceptance
+         * @description Make a criterion unchecked again, as a writer of the project; its result becomes history.
+         */
+        post: operations["clear_acceptance_v1_x_srs__project__documents__slug__use_cases__ref__acceptance__criterion__clear_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/x/srs/{project}/documents/{slug}/use-cases/{ref}/acceptance/{criterion}/waive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Waive Acceptance
+         * @description Waive a criterion for its words with ``reason``, as a writer of the project, never the agent of a run.
+         */
+        post: operations["waive_acceptance_v1_x_srs__project__documents__slug__use_cases__ref__acceptance__criterion__waive_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -17009,6 +17177,12 @@ export interface components {
              * @description a credential request's variable: its value, which the hub keeps as the owner's secret of kind env for the run's project and never shows again; with option value or both, which it stands for when left out
              */
             secret?: string | null;
+            /**
+             * As Rule
+             * @description keep the answer as a rule of the project: the hub answers each later decision of the same category that asks the same thing with it (answered_via rule), until the rule is dropped
+             * @default false
+             */
+            as_rule: boolean;
         };
         /** AnswersKept */
         AnswersKept: {
@@ -17881,6 +18055,19 @@ export interface components {
             reason: string;
             /** Evidence */
             evidence: components["schemas"]["BaselineEvidence"][];
+            /**
+             * Waiting On
+             * @description what a use case delivering waits on before it counts as delivered: {on: release_branch, repo, branch, pr}, {on: failed, criteria} or {on: acceptance, criteria, person?}; empty otherwise
+             */
+            waiting_on?: {
+                [key: string]: unknown;
+            }[];
+            /**
+             * No Acceptance
+             * @description delivered with no acceptance criteria to check
+             * @default false
+             */
+            no_acceptance: boolean;
         };
         /** Blob */
         Blob: {
@@ -23871,7 +24058,7 @@ export interface components {
             answered_by: string | null;
             /**
              * Answered Via
-             * @description the kind of channel of a core plugin the answer came through, such as telegram; null for an answer from the web or the CLI, one the hub gave, one given before schema 0259, and an open decision
+             * @description the kind of channel of a core plugin the answer came through, such as telegram; autopilot or rule for an answer the hub gave in the place of the person asked; null for an answer from the web or the CLI, a credential request the hub answered, one given before schema 0259, and an open decision
              */
             answered_via?: string | null;
             /**
@@ -23896,6 +24083,26 @@ export interface components {
              * @description when the person asked last chose an option that waits, leaving the decision open
              */
             held_at?: string | null;
+            /**
+             * Reminded At
+             * @description when the hub reminded the person asked and asked the project's backup answerers
+             */
+            reminded_at?: string | null;
+            /**
+             * Reversed At
+             * @description when a person reversed the answer the hub gave in their place; the answer is theirs since
+             */
+            reversed_at?: string | null;
+            /**
+             * Merged Into
+             * @description the open decision of the same project that asked the same thing first, whose answer this one takes: the person asked hears of that one alone; null for a decision that asks its person itself
+             */
+            merged_into?: number | null;
+            /**
+             * Rule Id
+             * @description the answer rule of the project that answered it (answered_via rule), or that its answer set (answered with as_rule); null for any other
+             */
+            rule_id?: number | null;
             /**
              * Wake At
              * @description a wait (category wait): when the hub answers it at the latest, its time come
@@ -24093,6 +24300,70 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        /**
+         * DecisionRule
+         * @description An answer rule of a project (``decisions.service.rules``): the answer a person kept as a rule while answering
+         *     a decision, which the hub gives each later decision of the same category that asks the same thing.
+         */
+        DecisionRule: {
+            /** Id */
+            id: number;
+            /** Project */
+            project: string;
+            /** Category */
+            category: string;
+            /**
+             * Question
+             * @description the question of the decision the rule was set on, which later ones are read against
+             */
+            question: string;
+            /**
+             * Option Key
+             * @description the key of the option chosen; null for an answer in words alone
+             */
+            option_key: string | null;
+            /** Option Label */
+            option_label: string | null;
+            /**
+             * Answer Text
+             * @description the words given with the answer
+             */
+            answer_text: string | null;
+            /**
+             * Decision Id
+             * @description the decision it was set on; null once that decision is deleted
+             */
+            decision_id: number | null;
+            /**
+             * Item Key
+             * @description the work item of the Loop it closes, its key without the round: the Loop hands out no run for it (reason out_of_scope) while the rule stands; null for a decision of no work item
+             */
+            item_key: string | null;
+            /** Created By */
+            created_by: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Answered
+             * @description how many decisions the rule answered
+             */
+            answered: number;
+            /** Dropped By */
+            dropped_by?: string | null;
+            /** Dropped At */
+            dropped_at?: string | null;
+        };
+        /** DecisionRuleList */
+        DecisionRuleList: {
+            /**
+             * Rules
+             * @description newest first; the dropped ones too, last
+             */
+            rules: components["schemas"]["DecisionRule"][];
+        };
         /** DefaultPut */
         DefaultPut: {
             /** Slug */
@@ -24123,6 +24394,31 @@ export interface components {
              * @description the caller holds the admin role on the project
              */
             can_change: boolean;
+        };
+        /**
+         * DeliveringUseCase
+         * @description A use case the Loop holds in ``delivering``, with what it waits on once its deliver is done.
+         */
+        DeliveringUseCase: {
+            /**
+             * Document
+             * @description the slug of its SRS document
+             */
+            document: string;
+            /** Code */
+            code: string;
+            /**
+             * Item
+             * @description the work item that holds it
+             */
+            item: number | null;
+            /**
+             * Waiting On
+             * @description {on: release_branch, repo, branch, pr}, {on: failed, criteria} or {on: acceptance, criteria, person?}; empty while its deliver is not done
+             */
+            waiting_on: {
+                [key: string]: unknown;
+            }[];
         };
         /** DiffLink */
         DiffLink: {
@@ -30993,7 +31289,7 @@ export interface components {
              * Reason
              * @description why it stands where it does; done has none
              */
-            reason: ("breaker" | "concurrency" | "rate" | "worker" | "type_refused" | "stable" | "auto_tasks" | "split" | "merge_queue" | "triage" | "srs_review" | "srs_finding" | "srs_changes" | "author_question" | "run_decision" | "loop_decision" | "merge_blocked" | "merge_manual" | "claim_invalidated" | "claim_retired" | "goal_paused" | "goal_closed" | "loop_off" | "task_closed" | "no_frame_task" | "person" | "dropped" | "manual" | "baseline") | null;
+            reason: ("breaker" | "concurrency" | "rate" | "worker" | "type_refused" | "out_of_scope" | "stable" | "auto_tasks" | "split" | "merge_queue" | "triage" | "srs_review" | "srs_finding" | "srs_changes" | "author_question" | "acceptance_gap" | "run_decision" | "loop_decision" | "merge_blocked" | "merge_manual" | "claim_invalidated" | "claim_retired" | "goal_paused" | "goal_closed" | "loop_off" | "task_closed" | "no_frame_task" | "person" | "dropped" | "manual" | "baseline") | null;
             /**
              * Waiting
              * @description the figures of its reason: the cap and the count for concurrency or rate, the worker and why...
@@ -31110,7 +31406,7 @@ export interface components {
              */
             state: "queued" | "running" | "watching" | "waiting_human" | "done" | "cancelled";
             /** Reason */
-            reason: ("breaker" | "concurrency" | "rate" | "worker" | "type_refused" | "stable" | "auto_tasks" | "split" | "merge_queue" | "triage" | "srs_review" | "srs_finding" | "srs_changes" | "author_question" | "run_decision" | "loop_decision" | "merge_blocked" | "merge_manual" | "claim_invalidated" | "claim_retired" | "goal_paused" | "goal_closed" | "loop_off" | "task_closed" | "no_frame_task" | "person" | "dropped" | "manual" | "baseline") | null;
+            reason: ("breaker" | "concurrency" | "rate" | "worker" | "type_refused" | "out_of_scope" | "stable" | "auto_tasks" | "split" | "merge_queue" | "triage" | "srs_review" | "srs_finding" | "srs_changes" | "author_question" | "acceptance_gap" | "run_decision" | "loop_decision" | "merge_blocked" | "merge_manual" | "claim_invalidated" | "claim_retired" | "goal_paused" | "goal_closed" | "loop_off" | "task_closed" | "no_frame_task" | "person" | "dropped" | "manual" | "baseline") | null;
             /** Run */
             run: number | null;
             /** Figures */
@@ -38458,7 +38754,7 @@ export interface components {
         PolicyWrite: {
             /**
              * Policy
-             * @description sections repos, merge, judge, breaker, audit, loop, context, routing; a key left out reads as its default
+             * @description sections repos, merge, judge, breaker, audit, loop, context, routing, decisions; a key left out reads as its default
              */
             policy: {
                 [key: string]: unknown;
@@ -40364,6 +40660,11 @@ export interface components {
             items: {
                 [key: string]: number;
             };
+            /**
+             * Delivering
+             * @description the use cases it holds in delivering, and what each waits on
+             */
+            delivering?: components["schemas"]["DeliveringUseCase"][];
         };
         /**
          * ProjectOpportunity
@@ -43704,6 +44005,19 @@ export interface components {
             /** @description when a hub admin marked the publisher's share paid out */
             paid_out?: components["schemas"]["Payout"] | null;
         };
+        /** ReverseIn */
+        ReverseIn: {
+            /**
+             * Option
+             * @description the key of the option the person chooses instead of the one the hub chose for them
+             */
+            option?: string | null;
+            /**
+             * Text
+             * @description the person's own words, at most 4 KiB
+             */
+            text?: string | null;
+        };
         /** ReviewItem */
         ReviewItem: {
             /**
@@ -46288,6 +46602,11 @@ export interface components {
              */
             criteria?: string[] | null;
             /**
+             * Use Case Criteria
+             * @description of criteria, the ids of those whose words name a criterion of a use case (UC ORD-1 ac2): each is proved by an output of the run or a URL with its environment, never n/a (proofs.linked); absent when none does
+             */
+            use_case_criteria?: string[] | null;
+            /**
              * Session Per Step
              * @description a plan run to run with a new agent session for each step not done yet, each with its prompt and the handoff of the plan; false: one session does every step, with the prompt above
              * @default false
@@ -48794,6 +49113,120 @@ export interface components {
             /** Max */
             max: number | null;
         };
+        /** SrsAcceptanceClearIn */
+        SrsAcceptanceClearIn: {
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /**
+             * Version
+             * @description the version whose criterion it is; the latest when left out
+             */
+            version?: number | null;
+        };
+        /** SrsAcceptanceIn */
+        SrsAcceptanceIn: {
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "passed" | "failed";
+            /**
+             * Evidence
+             * @description at least one
+             */
+            evidence: components["schemas"]["SrsEvidenceIn"][];
+            /**
+             * Environment
+             * @description where it was checked
+             */
+            environment: string;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /**
+             * Version
+             * @description the version whose criterion it is; the latest when left out
+             */
+            version?: number | null;
+        };
+        /**
+         * SrsAcceptanceResult
+         * @description A result of a criterion, as recorded: on which version, for which words, what it found and on what evidence.
+         */
+        SrsAcceptanceResult: {
+            /** Id */
+            id: number;
+            /**
+             * Criterion
+             * @description the criterion's id in the version it was recorded on
+             */
+            criterion: string;
+            /**
+             * Digest
+             * @description the SHA-256 of the criterion's words when it was recorded
+             */
+            digest: string;
+            /**
+             * Words
+             * @description the criterion's words when it was recorded
+             */
+            words: string;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "passed" | "failed" | "waived" | "cleared";
+            /** Evidence */
+            evidence: components["schemas"]["SrsEvidence"][];
+            /**
+             * Environment
+             * @description where it was checked
+             */
+            environment: string | null;
+            /**
+             * Note
+             * @description what the recorder added; why, for a waiver
+             */
+            note: string;
+            /**
+             * Version
+             * @description the version it was recorded on
+             */
+            version: number;
+            /**
+             * Recorded By
+             * @description the member who recorded it, or whose run did
+             */
+            recorded_by: string;
+            /**
+             * Run Id
+             * @description the run whose agent recorded it
+             */
+            run_id: number | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** SrsAcceptanceWaiveIn */
+        SrsAcceptanceWaiveIn: {
+            /**
+             * Reason
+             * @description why the criterion needs no result
+             */
+            reason: string;
+            /**
+             * Version
+             * @description the version whose criterion it is; the latest when left out
+             */
+            version?: number | null;
+        };
         /**
          * SrsBaseline
          * @description The baseline of a goal that aims at an SRS document: proposed until an admin confirms it.
@@ -48984,6 +49417,32 @@ export interface components {
              */
             start_offset?: number | null;
         };
+        /**
+         * SrsCriterion
+         * @description An acceptance criterion of a use case in a version, with its result.
+         */
+        SrsCriterion: {
+            /**
+             * Id
+             * @description ac1 and up, in the order of the use case's expectation
+             */
+            id: string;
+            /** Text */
+            text: string;
+            /**
+             * Digest
+             * @description the SHA-256 of its words: a result is kept by it
+             */
+            digest: string;
+            /**
+             * State
+             * @description unchecked until a result of these words is recorded, or once it is cleared
+             * @enum {string}
+             */
+            state: "unchecked" | "passed" | "failed" | "waived";
+            /** @description the newest result of these words; null when unchecked */
+            result: components["schemas"]["SrsAcceptanceResult"] | null;
+        };
         /** SrsDiff */
         SrsDiff: {
             /** Document */
@@ -49112,6 +49571,51 @@ export interface components {
             created_at: string;
             /** Archived At */
             archived_at: string | null;
+        };
+        /**
+         * SrsEvidence
+         * @description A piece of evidence of a result: a URL, a file of the hub's blob store or an output of a run.
+         */
+        SrsEvidence: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "url" | "file" | "output";
+            /**
+             * Ref
+             * @description the URL, the attachment's id or the output's id
+             */
+            ref: string;
+            /**
+             * Name
+             * @description the file's name, for a file or an output
+             */
+            name?: string | null;
+            /**
+             * Sha256
+             * @description the SHA-256 of the file when it was recorded, for a file or an output
+             */
+            sha256?: string | null;
+            /**
+             * Run Id
+             * @description the run whose output it is
+             */
+            run_id?: number | null;
+        };
+        /** SrsEvidenceIn */
+        SrsEvidenceIn: {
+            /**
+             * Kind
+             * @description url: a link (http or https); file: a file you uploaded to the hub, by its attachment id; output: an output of a run of the project, by its id
+             * @enum {string}
+             */
+            kind: "url" | "file" | "output";
+            /**
+             * Ref
+             * @description the URL, or the id
+             */
+            ref: string;
         };
         /** SrsExport */
         SrsExport: {
@@ -49892,6 +50396,32 @@ export interface components {
             link: string;
         };
         /**
+         * SrsUseCaseAcceptance
+         * @description The acceptance criteria of a use case in a version, each with its result, and the results that are history.
+         */
+        SrsUseCaseAcceptance: {
+            /** Document */
+            document: string;
+            /** Version */
+            version: number;
+            /** Key */
+            key: string;
+            /** Code */
+            code: string | null;
+            /** Title */
+            title: string;
+            /**
+             * Criteria
+             * @description empty when its expectation is empty
+             */
+            criteria: components["schemas"]["SrsCriterion"][];
+            /**
+             * History
+             * @description the results that are no criterion's now, newest first: cleared, replaced by a newer one, or of words the version no longer has
+             */
+            history: components["schemas"]["SrsAcceptanceResult"][];
+        };
+        /**
          * SrsUseCaseReview
          * @description A review of a use case that counts for the version, with the version it was recorded on.
          */
@@ -50325,13 +50855,13 @@ export interface components {
             id: string;
             /**
              * Kind
-             * @description test (path::name), command, or n/a
+             * @description test (path::name), command, n/a, output (a file of the run) or url
              * @enum {string}
              */
-            kind: "test" | "command" | "n/a";
+            kind: "test" | "command" | "n/a" | "output" | "url";
             /**
              * Locator
-             * @description the test or the command
+             * @description the test, the command, the output's path under .evo-run/outputs/ or the URL
              */
             locator?: string | null;
             /**
@@ -50339,6 +50869,16 @@ export interface components {
              * @description with n/a: why
              */
             reason?: string | null;
+            /**
+             * Environment
+             * @description with output and url: the environment it was checked on
+             */
+            environment?: string | null;
+            /**
+             * Output Id
+             * @description with output: the run's output, when the worker sent it
+             */
+            output_id?: number | null;
         };
         /** StepReadiness */
         StepReadiness: {
@@ -70620,6 +71160,207 @@ export interface operations {
             };
         };
     };
+    reverse_v1_projects__project__decisions__decision_id__reverse_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+                decision_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReverseIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Decision"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_rules_v1_projects__project__decision_rules_get: {
+        parameters: {
+            query?: {
+                /** @description the dropped rules too */
+                dropped?: boolean;
+            };
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DecisionRuleList"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    drop_rule_v1_projects__project__decision_rules__rule_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+                rule_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DecisionRule"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     ask_v1_worker_runs__run_id__decisions_post: {
         parameters: {
             query?: never;
@@ -90298,6 +91039,435 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SrsFinding"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_acceptance_v1_x_srs__project__documents__slug__acceptance_get: {
+        parameters: {
+            query?: {
+                /** @description a version's number; the latest when left out */
+                version?: number | null;
+                /** @description only this use case */
+                item?: string | null;
+            };
+            header?: {
+                "X-Evo-Sink"?: string | null;
+            };
+            path: {
+                project: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SrsUseCaseAcceptance"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    show_acceptance_v1_x_srs__project__documents__slug__use_cases__ref__acceptance_get: {
+        parameters: {
+            query?: {
+                /** @description a version's number; the latest when left out */
+                version?: number | null;
+            };
+            header?: {
+                "X-Evo-Sink"?: string | null;
+            };
+            path: {
+                project: string;
+                slug: string;
+                /** @description the use case's code, an alias or its key */
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SrsUseCaseAcceptance"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    record_acceptance_v1_x_srs__project__documents__slug__use_cases__ref__acceptance__criterion__post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Evo-Sink"?: string | null;
+            };
+            path: {
+                project: string;
+                slug: string;
+                /** @description the use case's code, an alias or its key */
+                ref: string;
+                /** @description the criterion's id in the version: ac1 and up */
+                criterion: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SrsAcceptanceIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SrsUseCaseAcceptance"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    clear_acceptance_v1_x_srs__project__documents__slug__use_cases__ref__acceptance__criterion__clear_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Evo-Sink"?: string | null;
+            };
+            path: {
+                project: string;
+                slug: string;
+                /** @description the use case's code, an alias or its key */
+                ref: string;
+                /** @description the criterion's id in the version: ac1 and up */
+                criterion: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["SrsAcceptanceClearIn"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SrsUseCaseAcceptance"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    waive_acceptance_v1_x_srs__project__documents__slug__use_cases__ref__acceptance__criterion__waive_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Evo-Sink"?: string | null;
+            };
+            path: {
+                project: string;
+                slug: string;
+                /** @description the use case's code, an alias or its key */
+                ref: string;
+                /** @description the criterion's id in the version: ac1 and up */
+                criterion: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SrsAcceptanceWaiveIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SrsUseCaseAcceptance"];
                 };
             };
             /** @description Unauthorized */

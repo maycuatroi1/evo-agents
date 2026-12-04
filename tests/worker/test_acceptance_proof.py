@@ -116,3 +116,18 @@ def test_acceptance_proof_of_a_step_run_comes_from_its_result_file(tmp_path):
         result_proofs({"proofs": {"a4": "t.py::test_x"}}, ["a4", "a9"], tmp_path)
     with pytest.raises(RunFailed, match="no test named test_y"):
         result_proofs({"proofs": {"a4": "t.py::test_y"}}, ["a4"], tmp_path)
+
+
+def test_output_proof_names_a_run_output(tmp_path):
+    outputs = tmp_path / ".evo-run" / "outputs"
+    outputs.mkdir(parents=True)
+    (outputs / "orders.png").write_bytes(b"png")
+    whole = {"proofs": {"a4": "output:orders.png env: staging"}}
+    assert result_proofs(whole, ["a4"], tmp_path, ["a4"]) == [
+        {"id": "a4", "kind": "output", "locator": "orders.png", "environment": "staging"}
+    ]
+    with pytest.raises(RunFailed, match="orders2.png"):
+        result_proofs({"proofs": {"a4": "output:orders2.png env: staging"}}, ["a4"], tmp_path, ["a4"])
+    with pytest.raises(RunFailed, match="a4"):
+        result_proofs({"proofs": {"a4": "n/a: not checked"}}, ["a4"], tmp_path, ["a4"])
+    assert result_proofs({"proofs": {"a4": "n/a: untouched"}}, ["a4"], tmp_path) is not None

@@ -93,6 +93,10 @@ Jobs (names in ``evo_agents.hub.jobs``), each a class of ``evo_agents.hub.worker
   earlier run is still active is busy, minutes missed are recorded, and a job whose owner lost their role or seat, or
   whose runs failed three times in a row, pauses with a notice (``evo_agents.hub.server.cron.service.fire``). The pass is the
   server's, handed down by the ``hub worker`` command (``HubContext.cron_pass``).
+- ``hub.srs_proofs``: deferred by a step reported done with an output or a URL proving a criterion of the plan that
+  names a use case's (``UC X acN``): records that criterion passed, the run as its recorder. The record is the server's
+  (``evo_agents.hub.server.srs.service.acceptance.record_step_proofs``), handed down by the ``hub worker`` command
+  (``HubContext.srs_proofs``).
 - ``hub.loop_ticks``, every 5 minutes: a ``hub.loop_tick`` of each project whose Loop is on, queued under the
   project's Loop lock (``evo_agents.hub.loop_jobs``); ``hub.loop_tick`` runs one tick of a project's Loop, one at a
   time per project and at most one waiting, also queued by each event of the project. The tick is the server's
@@ -307,12 +311,13 @@ async def run(
     entity_key=None,
     hub_turn=None,
     cron_pass=None,
+    srs_proofs=None,
 ) -> int:
     """Migrate, then run jobs of ``queues`` (None: every queue) until a signal stops the worker. The exit status: 0
     when a signal stopped it, 1 when it could not start or stopped by itself. ``release_pass``, ``loop_tick``, ``memory_upkeep``,
     ``entity_key`` and ``hub_turn`` are the server's (``HubContext.release_pass``, ``HubContext.loop_tick``,
-    ``HubContext.memory_upkeep``, ``HubContext.entity_key``, ``HubContext.hub_turn``), and so is ``cron_pass``
-    (``HubContext.cron_pass``)."""
+    ``HubContext.memory_upkeep``, ``HubContext.entity_key``, ``HubContext.hub_turn``), and so are ``cron_pass`` and
+    ``srs_proofs`` (``HubContext.cron_pass``, ``HubContext.srs_proofs``)."""
     from evo_agents.hub.server.credentials.models.sealing import Sealer
     from evo_agents.hub.server.forge.client.github_app import GitHubApp
 
@@ -373,6 +378,7 @@ async def run(
                     entity_key,
                     hub_turn,
                     cron_pass,
+                    srs_proofs,
                 )
                 log.info("worker ready", extra={"schema": ",".join(result.after), "applied": list(result.applied)})
                 signalled = await work(
@@ -409,9 +415,11 @@ def main(
     entity_key=None,
     hub_turn=None,
     cron_pass=None,
+    srs_proofs=None,
 ) -> int:
     if concurrency < 1:
         raise ValueError(f"concurrency must be at least 1, not {concurrency}")
     passes = {"release_pass": release_pass, "loop_tick": loop_tick, "memory_upkeep": memory_upkeep}
     passes["entity_key"], passes["hub_turn"], passes["cron_pass"] = entity_key, hub_turn, cron_pass
+    passes["srs_proofs"] = srs_proofs
     return asyncio.run(run(config, concurrency, queues=queues, **passes))

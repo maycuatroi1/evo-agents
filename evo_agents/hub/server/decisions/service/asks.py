@@ -1,6 +1,6 @@
 """An agent's question: the gate it passes before the hub keeps anything of it (``admit_ask``), the decision stored with
 its notification and its event (``store_decision``), and a credential request the hub may answer itself
-(``_ask_credential``). ``ask`` is the worker's route."""
+(``_ask_credential``, ``_ask_access`` for one that asks for the owner's hub account alone). ``ask`` is the worker's route."""
 
 from __future__ import annotations
 
@@ -21,11 +21,13 @@ from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.credentials.service import resolver as credential_resolver
 from evo_agents.hub.server.decisions import repository
 from evo_agents.hub.server.decisions.models import Decision, DecisionAsk, OptionIn
-from evo_agents.hub.server.decisions.service.answers import answer_by_hub, card_moved
+from evo_agents.hub.server.decisions.service import rules, twins
+from evo_agents.hub.server.decisions.service.answers import answer_access_by_hub, answer_by_hub, card_moved
 from evo_agents.hub.server.decisions.service.reads import decision_view
 from evo_agents.hub.server.notifications.service.notifier import NOTIFIER
 from evo_agents.hub.server.ops.repository import events as ops_events
 from evo_agents.hub.server.outputs.service.store import link_decision
+from evo_agents.hub.server.runs.service import access as run_access
 from evo_agents.hub.server.runs.service.plan_runs import held_plan_run
 from evo_agents.hub.server.runs.service.state import write_event
 from evo_agents.hub.server.security import Principal
@@ -104,7 +106,8 @@ async def store_decision(
     422 for a step the plan does not have or an output of another run. A wait (``run_waits``) gives ``wake``, its
     columns wake_at and wake_on, and notifies nobody: it asks nobody anything. So does a credential request the hub
     answers itself (``quiet``, ``_ask_credential``). A decision that asks someone writes ``decision.opened`` too
-    (``ops_events``)."""
+    (``ops_events``), unless an answer rule of the project answers it at once (``rules``) or an open decision asks the
+    same thing already (``twins``): it is merged into that one, whose person alone is told."""
     if await repository.open_count(conn, run_id) >= MAX_OPEN_DECISIONS:
         raise Conflict(
             f"run {run_id} has {MAX_OPEN_DECISIONS} decisions open already: wait for an answer before asking more",
@@ -113,6 +116,11 @@ async def store_decision(
     await checked_label(conn, run_id, body.label)
     # A credential request asks the run's owner for what is theirs alone to give: a value, their account.
     asked = row.dispatched_by if body.credential_request is not None else await principals.asked_of(conn, run_id)
+    rule = primary = None
+    if wake is None and not quiet:
+        rule = await rules.matching(conn, row.project_id, row.kind, body)
+        if rule is None and twins.merges(row.kind, body):
+            primary = await twins.primary_for(conn, row.project_id, run_id, asked, body)
     values = {
         "run_id": run_id,
         "project_id": row.project_id,
@@ -124,11 +132,12 @@ async def store_decision(
         "options": body.stored_options(),
         **body.stored_extras(),
         "asked_of": asked,
+        "merged_into": primary,
         **(wake or {}),
     }
     decision_id = await repository.insert_decision(conn, values)
     await link_decision(conn, run_id, decision_id, body.output_ids)
-    if wake is None and not quiet:
+    if wake is None and not quiet and rule is None and primary is None:
         await _notify_asked(conn, row, run_id, decision_id, key, body, asked)
         await ops_events.decision_opened(
             conn,
@@ -139,10 +148,14 @@ async def store_decision(
             asked_of=asked,
         )
     shown = f"decision #{decision_id} asked ({body.category}): {NOTIFIER.one_line(body.question)}"
-    await write_event(
-        conn, run_id, {"text": shown, "decision": {"id": decision_id, "category": body.category, "step": key}}
-    )
+    said = {"id": decision_id, "category": body.category, "step": key}
+    if primary is not None:
+        shown += f"; decision #{primary} asks the same already, and its answer answers this one"
+        said["merged_into"] = primary
+    await write_event(conn, run_id, {"text": shown, "decision": said})
     await card_moved(conn, decision_id)
+    if rule is not None:
+        await rules.answer_by_rule(conn, decision_id, run_id, row.kind, body, rule)
     return await decision_view(conn, decision_id)
 
 
@@ -215,6 +228,8 @@ async def _ask_credential(conn: AsyncConnection, user: Principal, run_id: int, r
     found and the command that binds it."""
     assert body.credential_request is not None
     request = body.credential_request.model_dump()
+    if request.get("hub_account") and request.get("env_var") is None:
+        return await _ask_access(conn, run_id, row, body)
     found = await credential_resolver.look(conn, user, run_id, request)
     if found is None or not found.any:
         return await store_decision(conn, run_id, row, body)
@@ -239,6 +254,22 @@ async def _ask_credential(conn: AsyncConnection, user: Principal, run_id: int, r
     option = credential_resolver.found_option(found, leased=True)
     body.options = [OptionIn(**option), *body.options]
     await answer_by_hub(conn, run_id, row, view, body, found, option, bound=bound)
+    return await decision_view(conn, view.id)
+
+
+async def _ask_access(conn: AsyncConnection, run_id: int, row, body: DecisionAsk) -> Decision:
+    """Store credential request ``body`` of run ``run_id``, which asks for its owner's hub account alone: answered by
+    the hub at once when the owner covered it already (``runs.service.access.hub_lets``: the run runs as them, a run
+    of its chain they dispatched does, or K12 of its principal is AUTO), the run let run as them when it did not;
+    else asked of the owner."""
+    choice = await credential_resolver.k12(conn, run_id)
+    how = await run_access.hub_lets(conn, run_id, auto=choice is not None and choice.mode == AUTO)
+    if how is None:
+        return await store_decision(conn, run_id, row, body)
+    view = await store_decision(conn, run_id, row, body, quiet=True)
+    await run_access.let_by_hub(conn, row.name, run_id, f"by=hub decision:{view.id} {how}")
+    option = next(option for option in body.stored_options() if credential_requests.grants_account(option["key"]))
+    await answer_access_by_hub(conn, run_id, row, view, body, option, how)
     return await decision_view(conn, view.id)
 
 

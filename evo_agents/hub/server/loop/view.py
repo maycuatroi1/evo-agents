@@ -33,7 +33,7 @@ from evo_agents.hub.plugin.calls import enabled_in
 from evo_agents.hub.runs.core import work_repos
 from evo_agents.hub.server.autonomy.repository.policies import newest, project_repos
 from evo_agents.hub.server.autonomy.service.policies import effective_policy
-from evo_agents.hub.server.loop import backlog, baseline, covering
+from evo_agents.hub.server.loop import acceptance_gate, backlog, baseline, covering
 from evo_agents.hub.server.loop.model import (
     ACTIVE,
     ALWAYS,
@@ -712,6 +712,7 @@ async def load(conn: AsyncConnection, project_id: int, events: Sequence[Event] =
     runs = await _runs(conn, project_id, items)
     manual, released = await _delivery(conn, project_id, effective, items)
     goals_now = await _goals(conn, project_id, now)
+    covered = await covering.covering(conn, project_id, [i.id for i in items if i.kind == BUILD and not i.finished])
     return View(
         now=now,
         policy=policy,
@@ -736,7 +737,8 @@ async def load(conn: AsyncConnection, project_id: int, events: Sequence[Event] =
         use_cases=await use_cases(conn, project_id, policy),
         backlogs=await _backlogs(conn, goals_now),
         srs_keys=await _srs_keys(conn, project_id),
-        covered=await covering.covering(conn, project_id, [i.id for i in items if i.kind == BUILD and not i.finished]),
+        covered=covered,
+        gaps=await acceptance_gate.gaps(conn, project_id, items, runs, covered),
     )
 
 
