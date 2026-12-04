@@ -457,19 +457,30 @@ Per-phase p95 of the server-side `kg_search` on the hub, idle, in the phases of 
 search without rank, terms and mentions. The sum of p95s is at least the p95 of the sum, so meeting each line keeps
 the total under 100 ms. Around a delta the bar is 150 ms: the same lines with half again as much.
 
-| Phase | Hub p95 ms today (idle run 2) | Budget p95 ms |
-| --- | --- | --- |
-| pre | 24.4 | 4 |
-| db | 1.1 | 2 |
-| serve (api to `kg-serve` and back, new) | n/a | 4 |
-| search, rest (text retrieval, entities, resume) | about 200 | 30 |
-| rank | 168.7 | 25 |
-| terms | 149.3 | 15 |
-| mentions | 10.0 | 3 |
-| pack | 15.5 | 10 |
-| rerank | 111.8 | 1 |
-| serialise, queue, snapshot, branch, policy, envelope | about 4 | 4 |
-| **total** | 640.8 | **98** |
+| Phase | Hub p95 ms today (idle run 2) | In-process p95 ms after step 3 | Budget p95 ms |
+| --- | --- | --- | --- |
+| pre | 24.4 | n/a | 4 |
+| db | 1.1 | n/a | 2 |
+| serve (api to `kg-serve` and back, new) | n/a | n/a | 4 |
+| search, rest (text retrieval, entities, resume) | about 200 | about 6 | 30 |
+| rank | 168.7 | 2.0 | 25 |
+| terms | 149.3 | 2.3 | 15 |
+| mentions | 10.0 | 0.2 | 3 |
+| pack | 15.5 | 1.3 | 10 |
+| rerank | 111.8 | 0 (gone) | 0 |
+| serialise, queue, snapshot, branch, policy, envelope | about 4 | 0.0 (envelope) | 4 |
+| **total** | 640.8 | **8.5** | **97** |
+
+Step 3 took the rerank off the call: the hub's `kg_search` asks no ranker of a plugin, so the `db_rankers` read and
+the `rerank` phase are gone (`history_search` still calls the rankers, v1 unchanged). `db` reads the grant, the
+builds and a named graph's sources through `held_reads`, kept 10 s and dropped on a write to their tables. A named
+graph walks the snapshot's arrays (`walk.scope_masks`) instead of the ppr loop.
+
+The in-process column is `kg_search` called in one process on a local snapshot, warm, 240 questions of
+`tune-v2-remapped-2026-11-29.jsonl`, sink `claude-code@anthropic`, the hub's walk settings: 72,006 nodes and 261,667
+edges (55% of the nodes and 48% of the edges of the hub's build, without `web/` and `bench/`), 1.05 GB RSS. It has
+no `pre`, `db` or `serve`: those are the hub's. The gap between it and the hub's figures is not the graph's size
+alone; what the rest is (load on the api, the event loop) is for the hub's measure after deploy.
 
 Memory. The default `mem_limit`s of the hub compose sum to 29 GiB today (api 7, worker 4, worker-kg 2 x 6, plugins 2,
 gateway 1.5, rabbitmq 1, redis 0.5, deliver 1; web has none). `kg-serve` gets `mem_limit` 6 GiB
