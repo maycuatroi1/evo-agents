@@ -154,6 +154,8 @@ export const NOTICE_LOOK: Record<NoticeKind, { icon: LucideIcon }> = {
   srs_adopt: { icon: ListTree },
   rule_proposed: { icon: Gavel },
   channel_digest: { icon: Newspaper },
+  // A core plugin's kind the web names (inbox.noticeKind): the feature tasks tells a member a task was assigned to them.
+  tasks_assigned: { icon: ClipboardList },
 };
 
 /** Whether the web has a name and an icon for a kind of notice; a core plugin's own kind may have none. */
