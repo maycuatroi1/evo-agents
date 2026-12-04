@@ -289,6 +289,14 @@ def file_lines(store, parts: list, scratch: Path | None) -> Iterator[tuple[int, 
             yield part.first_line + offset, _json(raw)
 
 
+def raw_lines(store, parts: list, scratch: Path | None) -> Iterator[bytes]:
+    """The lines of a transcript file whose ``parts`` (blob, size) are in ``store``, as stored, unparsed; Unavailable
+    when a part cannot be read."""
+    for part in parts:
+        for _, raw in _blob_lines(store, part.blob, part.size, local.KIND, scratch):
+            yield raw
+
+
 def _read_session(store, files: dict[str, list], runtime: str | None, scratch: Path | None) -> dict:
     return session_facet(((file, file_lines(store, parts, scratch)) for file, parts in files.items()), runtime)
 

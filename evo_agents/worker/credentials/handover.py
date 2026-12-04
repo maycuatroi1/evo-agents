@@ -1,6 +1,6 @@
 """How the daemon hands a run's leases over (``evo_agents.worker.credentials.core``, docs/credentials.md): the git
 configuration and environment the run's git and agent get, the masking of the values a run holds in logs and events
-(``remember``, ``forget``, ``scrub``), and the run's unix socket, both its path and binding for the daemon and ``ask``
+(``remember``, ``forget``, ``scrub``, ``redact``), and the run's unix socket, both its path and binding for the daemon and ``ask``
 for the processes that talk to it. Standard library only, like ``credentials``, so git's helper starts without the
 worker extra."""
 
@@ -32,7 +32,8 @@ from evo_agents.hub.credentials.core import (
     normalize_origin,
 )
 from evo_agents.hub.credentials.requests import NOTED
-from evo_agents.hub.log import MASK, MIN_SECRET_LENGTH
+from evo_agents.hub.log import MASK, MIN_SECRET_LENGTH, value_lines
+from evo_agents.hub.redact import redact_data
 from evo_agents.worker import logs
 from evo_agents.worker.home import WorkerHome
 
@@ -207,12 +208,27 @@ def held_values() -> list[str]:
     return list(_held)
 
 
+def _masked() -> list[str]:
+    """What ``scrub`` replaces, longest first: each lease value a run holds and, for one of several lines, each line
+    of at least 16 characters (``value_lines``), which an agent that prints part of a key shows alone."""
+    found = set(_held)
+    for value in _held:
+        found.update(value_lines(value))
+    return sorted(found, key=len, reverse=True)
+
+
 def scrub(value):
-    """``value`` with every lease value a run of this process holds replaced by ``***``, in each string at any
-    depth."""
+    """``value`` with every lease value a run of this process holds, and each long line of one that spans lines,
+    replaced by ``***``, in each string at any depth."""
     if not _held:
         return value
-    return _scrub(value, sorted(_held, key=len, reverse=True))
+    return _scrub(value, _masked())
+
+
+def redact(value):
+    """``value``, an event of a run, with what the digest of a session loses too (``evo_agents.hub.redact``): every
+    string that looks like a secret, the values registered for the log, and the lease values and their lines."""
+    return redact_data(value, _masked())
 
 
 def _scrub(value, secrets: list[str]):

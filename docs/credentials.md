@@ -987,6 +987,18 @@ Credentials card.
   before the spool. The daemon counts which of its runs hold each value: a run that gives its leases back drops its
   values from both, those it took again and replaced included, and a value another run still holds stays masked. So
   the daemon's memory holds the values of the runs in progress, not every value it was handed since it started.
+- **Redaction.** A lease of several lines (an SSH key) is masked line by line too: each line of at least 16
+  characters, a `-----BEGIN`/`-----END` line aside, becomes `***` on its own, in worker.log and in the events, so an
+  agent that prints a few lines of a key, with `env | grep` or `printenv`, shows none of it (`value_lines` in
+  `evo_agents/hub/log.py`, which `register_secret` and `remember` share; the hub does the same for the GitHub App
+  key and every secret it registers). A run's text events go through the redaction of a session's digest
+  (`evo_agents.hub.redact`, `credentials.redact`) before the spool, not only the lease values: provider keys, hub
+  tokens, `NAME=value` of a secret's name, the password of a URI, Telegram bot tokens (`<bot id>:<35 characters>`) and
+  a password written in a sentence, in Vietnamese or English with or without marks, after `:`, `=`, `là` or `is`
+  (`mật khẩu là ...`, `password is ...`). A placeholder, a plain word or a short number after those words stays. The
+  knowledge graph's `redact_file` reads the same patterns from `evo_agents/secret_patterns.py`. There is no pattern for
+  base64 in general: only the lines of a value the hub or the daemon knows are masked, so other base64 data in an
+  event stays.
 - **A socket per run.** The daemon listens on `runs/<id>/cred.sock` (mode 0600, in the run's directory, mode 0700) while
   the run holds leases, and answers only processes of its own uid (`SO_PEERCRED` on Linux, `getpeereid` on macOS):
   one JSON request a connection, git's credential for a URL or the variables of the agent's environment.
@@ -1319,6 +1331,33 @@ worker older than this release takes nothing again: the run gets what was given 
 worker or on any of theirs, until the owner deletes it (`evo-agents hub secret delete NAME`). The account on the hub
 holds the risk of "A run that runs as its owner" above for as long as the run holds its token.
 
+## A secret pasted in a chat message
+
+A person who writes a password, a token, a key or a `NAME=value` into a message of a hub chat (on the web, with the
+MCP tool `chat_message`, from a bridged group or the CLI) does not lose the message: the hub keeps the value as their
+secret and stores the message with `[secret:NAME]` in its place (`evo_agents/hub/chat_secrets.py`,
+`evo_agents/hub/server/chats/service/secrets.py`). What counts as a value is what the hub's redaction masks
+(`redact.secret_spans`): a password in a sentence, the value after `NAME=` or `Bearer`, a provider's key or token, the
+password of a URI, a private key in PEM, at most ten a message of 6 bytes to 16 KiB each.
+
+Each value becomes a secret of kind env of the sender named `chat-<chat>-<message>-<n>`, the n-th value of the
+message, which sets `CHAT_SECRET_<chat>_<message>_<n>` and ends 7 days later (`expires_at`); one audit row `secret.put`
+each, its target `secret:<id> chat:<chat> message:<message>`. It is bound, on any worker of the sender, to the project
+of each run the message starts or wakes for them, and the run is leased it as any env secret of its owner bound to its
+project (Which leases a run gets above). A later message of the same person that writes the reference binds it to the
+projects of the runs it hands work to as well; another member's reference binds none of theirs. The run's prompt, or
+its inbox message, carries the reference and a line naming the variable and the command that reads it
+(`eval "$(evo-agents worker env --run "$EVO_RUN_ID")"`); a daemon that hands the agent a message with a reference it
+has not seen asks for the run's leases again first (`Agent.credentials_answered`).
+
+The value is in no stored message, thread, run title, prompt, inbox message, notice, message going out to a bridged
+group, item of the knowledge graph, log line or audit row. A message stored before this release keeps its text, and
+what reads it masks a value with `***`: the chat source of the knowledge graph, a run's prompt, a bridge. The message
+is never refused for a value: when the hub keeps no secrets (no `EVO_HUB_SECRETS_KEY`), the sender keeps 1000 secrets
+already, the references would make the message longer than 16 KiB, or a guest of a bridged group wrote it, the value
+is masked with `***` and nothing is kept. The sender lists and deletes these secrets like their others
+(`evo-agents hub secret list`, `evo-agents hub secret delete NAME`).
+
 ## Who may hand a worker its work
 
 `dispatch_from` is a switch per worker: `any` (the default) or `web`. A worker set to `web` claims only runs
@@ -1457,6 +1496,38 @@ medium findings as `warning:` lines; they never stop the install.
 | an agent account | delete it (`evo-agents hub agent account remove`) or the agent on the project's page, then revoke it at its source; a run that holds it keeps the value until it ends, so end those runs too |
 | a GitHub App token | it ends within the hour; to end all at once, suspend or uninstall the App, or rotate its private key |
 | `EVO_HUB_SECRETS_KEY` | rotate the key, then have every owner set their secrets again |
+
+### Scrubbing a leaked value
+
+Revoking a credential stops it working; the value can still sit in what the hub keeps of a project. An admin of the
+project scrubs it:
+
+```bash
+evo-agents hub secret scrub --project lumen-ops < leaked.txt
+```
+
+The value comes from stdin, or from a prompt that does not echo it when stdin is a terminal, never from the command
+line. It has at least 8 characters, so a short one does not mask ordinary words. The hub
+(`POST /v1/projects/{project}/secret-scrubs`) then, in one transaction:
+
+- replaces the value with `***` in the project's run events, runs (title, request, evidence, error, follow-up), chat
+  messages, inbox, notices, decisions and answers. That covers the value as written, its URL-encoded and URL-decoded
+  forms, and each line of 16 characters or more of a value of several lines, in text and in JSON;
+- queues a build of the project's knowledge graph, when the project has one on the hub, so the next snapshot holds the
+  masked texts;
+- writes the audit row `secret.scrub`: the caller, the project, the rows masked by kind and the first 8 hex digits of
+  the value's SHA-256, never the value;
+- queues the job `hub.secret_scrub_scan`, which reads every transcript of the project on the blob store and lists the
+  sessions whose transcripts hold the value.
+
+The value is masked in the hub's logs while the scrub runs. The job gets it sealed with `EVO_HUB_SECRETS_KEY` in the
+scrub's row (`secret_scrubs`), and the sealed value leaves the row when the scan ends. A transcript is not rewritten:
+its parts are chained by their hashes, so the command prints one `evo-agents hub sessions delete SESSION --project P`
+for each session that holds the value. It waits up to `--wait` seconds (120 by default) for the scan; read a scrub
+again with `--scrub ID`.
+
+A scrub cannot be undone: the rows it masked keep `***`. A member below admin gets 403, and a hub without
+`EVO_HUB_SECRETS_KEY` answers 503 and masks nothing.
 
 ## Browser identities
 

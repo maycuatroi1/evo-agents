@@ -584,3 +584,28 @@ def test_send_prints_why_a_worker_of_the_web_refuses_a_token(hub, monkeypatch, c
     )
     refused = run_of(hub, monkeypatch, capsys, "owner", "send", str(run_id), "Keep the old API.")
     assert (refused.code, refused.out, refused.err) == (1, "", why)
+
+
+def test_scrub_refuses_a_short_value_before_asking_the_hub_and_never_prints_it(monkeypatch, capsys, tmp_path):
+    home = write_credentials(tmp_path / "home", HUB_URL, "owner", "evh_unused")
+    result = run_cli(
+        monkeypatch, capsys, home, "hub", "secret", "scrub", "--project", "lumen-ops", stdin=io.StringIO("k3y\n")
+    )
+    assert result.code == 2 and "a scrub needs 8 or more" in result.err
+    assert "k3y" not in result.out + result.err
+
+
+def test_scrub_waits_for_the_scan_and_prints_each_session_with_its_delete_command():
+    from evo_agents.hub.cli.secret.scrub import scrub_text, wait_scan
+
+    scrub = {"id": 4, "project": "lumen-ops", "value_sha256": "0a1b2c3d", "kg_build": 9, "error": None}
+    scrub |= {"counts": {"run_events": 2, "chat_messages": 1}, "state": "scanning", "sessions": None}
+    done = scrub | {"state": "done", "sessions": ["0199b1c2-7d3e-7a10-9c41-5e2f3a4b5c6d"]}
+    gateway = SimpleNamespace(get=lambda scrub_id: done if scrub_id == 4 else None)
+    ticks = iter(range(100))
+    assert wait_scan(gateway, scrub, 10, sleep=lambda _: None, clock=lambda: next(ticks)) == done
+    said = scrub_text(done)
+    assert "rows masked: run_events 2, chat_messages 1; graph build 9 queued" in said
+    assert "evo-agents hub sessions delete 0199b1c2-7d3e-7a10-9c41-5e2f3a4b5c6d --project lumen-ops" in said
+    assert "--scrub 4" in scrub_text(scrub)
+    assert wait_scan(gateway, scrub, 0, sleep=lambda _: None, clock=lambda: 0.0) == scrub

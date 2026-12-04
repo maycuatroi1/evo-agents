@@ -7,6 +7,8 @@ gateway over ``/v1/<collection>``.
 - :class:`Accounts`: GET /v1/accounts and /v1/accounts/{name}, and PATCH /v1/accounts/{name}.
 - :class:`AccountPolicies`: GET, PUT and DELETE /v1/account-policies/{project}.
 - :class:`Principal`: GET /v1/auth/whoami, /v1/workers and /v1/worker-pools, what a login checks its bindings against.
+- :class:`SecretScrubs`: POST /v1/projects/{project}/secret-scrubs and GET .../secret-scrubs/{id}, a project's
+  collection (``hub secret scrub``).
 
 Standard library only, like the rest of the client.
 """
@@ -18,7 +20,7 @@ from typing import Any, Self
 from urllib.parse import quote
 
 from evo_agents.hub.api import Query, Resource, paths, query_string, quoted, route
-from evo_agents.hub.cli.base import HubContext
+from evo_agents.hub.cli.base import HubContext, ProjectResource
 from evo_agents.hub.client import Hub
 
 
@@ -120,3 +122,15 @@ class Principal:
 
     def pools(self) -> list[dict]:
         return self.get(paths.WORKER_POOLS)
+
+
+class SecretScrubs(ProjectResource):
+    """POST /v1/projects/{project}/secret-scrubs and GET /v1/projects/{project}/secret-scrubs/{id}."""
+
+    collection = "secret-scrubs"
+
+    def start(self, value: str) -> dict:
+        return self.call("POST", body={"value": value})
+
+    def get(self, scrub_id: int) -> dict:
+        return self.call("GET", scrub_id)

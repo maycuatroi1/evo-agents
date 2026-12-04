@@ -1,4 +1,4 @@
-import { CheckSquare, ImageIcon, Square } from "lucide-react";
+import { CheckSquare, ImageIcon, LockKeyhole, Square } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
@@ -30,7 +30,8 @@ import { TrackedDel, TrackedIns } from "./tracked-marks";
  * - headings move down two levels (a memory's # sits under the page's h1 and the card's h2); a document that is the
  *   page itself (`variant="page"`) keeps them under the page's h1 instead: # and ## are h2, ### an h3, and so on;
  * - code blocks and tables scroll inside a focusable region instead of widening the page;
- * - a chat message (`mentions`) marks the members it names, their names without the `@` (`lib/mention-marks.ts`);
+ * - a chat message (`mentions`) marks the members it names, their names without the `@`, and shows each secret it
+ *   refers to (`[secret:NAME]`) as a chip of its name (`lib/mention-marks.ts`);
  * - a tracked-changes document (`tracked`, lib/marked-markdown.ts) shows the words added and removed in place, as
  *   `ins` and `del` elements only lib/remark-tracked.ts makes (`tracked-marks.tsx`);
  * - an SRS text (`codes`) links each item code it names to the item's page inside the hub (lib/remark-code-links.ts).
@@ -242,8 +243,19 @@ function CodeOrLink({ node, href, children, ...props }: Props<"a"> & { "data-cod
   );
 }
 
-/** A member a chat message names (`remarkMentions`): its name on a tint of `brand`, without the `@`. */
+/**
+ * A member a chat message names (`remarkMentions`): its name on a tint of `brand`, without the `@`. A secret it refers
+ * to (`data-secret`): its name in mono on `muted`, a square chip.
+ */
 function Mention({ node: _node, className: _className, ...props }: Props<"span">) {
+  if ((props as Record<string, unknown>)["data-secret"] !== undefined) {
+    return (
+      <span {...props} className="inline-flex items-center gap-1 rounded-xs bg-muted px-1 font-mono text-xs text-muted-foreground" data-testid="message-secret">
+        <LockKeyhole className="size-3" aria-hidden />
+        {props.children}
+      </span>
+    );
+  }
   return <span {...props} className="rounded-xs bg-brand/10 px-0.5 font-medium text-brand" data-testid="message-mention" />;
 }
 
@@ -299,7 +311,7 @@ export function SafeMarkdown({
   const plugins = useMemo<NonNullable<Options["remarkPlugins"]>>(
     () => {
       const list: NonNullable<Options["remarkPlugins"]> = [remarkGfm, remarkHtmlNotes];
-      if (mentions?.length) list.push([remarkMentions, mentions]);
+      if (mentions) list.push([remarkMentions, mentions]);
       if (codes) list.push([remarkCodeLinks, codes]);
       if (tracked) list.push(remarkTracked);
       return list;

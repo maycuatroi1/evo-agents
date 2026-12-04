@@ -21,6 +21,7 @@ from evo_agents.hub.runs.core import (
     PLAN_FILE,
     RESULT_DIR,
     RESULT_FILE,
+    ROTATION_STANCE,
     SCRATCH_RULE,
     SHORT_BYTES,
     clip,
@@ -76,6 +77,7 @@ def _rules(branch: str) -> list[str]:
         '  "summary": what you changed, how you checked it, and anything left undone.',
         "  The worker runs every verify command again in this directory, and the step counts as verified only when "
         "each one exits 0.",
+        ROTATION_STANCE,
         OUTPUTS_RULE,
     ]
 
@@ -263,6 +265,7 @@ def _plan_rules(autonomy) -> list[str]:
         "naming what the owner must do, with a way around the block among the options when there is one, and end "
         "your turn. When the answer did not lift the block, ask again with what you found; never end the run on it.",
         _push_rule(autonomy),
+        ROTATION_STANCE,
         OUTPUTS_RULE,
         f"- Keep {RESULT_DIR}/ out of your commits. A turn that ends with no decision open ends the run: the worker "
         "pushes what you committed and lets the session go. So stop only when every step is done, or when the "
@@ -435,6 +438,7 @@ def _step_session_rules(key: str, autonomy) -> list[str]:
         RELAY_RULE,
         ATTACH_RULE,
         _push_rule(autonomy),
+        ROTATION_STANCE,
         OUTPUTS_RULE,
         f"- Keep {RESULT_DIR}/ out of your commits. When you stop, because the step is done or because you cannot go "
         f'on, write {RESULT_FILE} as a JSON object whose "summary" says what you did of step {key}, what you decided '

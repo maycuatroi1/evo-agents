@@ -58,6 +58,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from evo_agents.hub import chat_secrets
 from evo_agents.hub.account_providers import MODEL_ENV_VARS
 from evo_agents.hub.browser import login as browser_login
 from evo_agents.hub.credentials.core import HUB_TOKEN_ENV, HUB_URL_ENV
@@ -123,6 +124,7 @@ class Agent:
         self.browser: browser_session.BrowserSession | None = None  # the run's Chromium, for a run with browser
         self.logins_seen: set[int] = set()  # the login decisions whose answer was handled
         self.credentials_seen: set[int] = set()  # the credential requests whose answer took the leases again
+        self.chat_secrets_seen: set[str] = set()  # the secrets of chat messages whose reference took them again
         self._gate: list = []  # the run's hook of autonomy (``guards.autonomy.for_run``), built for its first agent
         self.routed = False  # the run's model was chosen by its difficulty, or is not to be (``route_model``)
         self.routing: dict | None = None  # what the routing did (``model_router.record``); None: it did not run
@@ -643,10 +645,17 @@ class Agent:
 
     async def credentials_answered(self, messages: list[dict]) -> None:
         """The owner's messages are about to reach the agent: when one answers a credential request the agent asked
-        (``evo-agents worker ask --env-var NAME --hub-account``), the daemon asks for the run's leases again
-        (``RunCredentials.swap``), once for those messages, so the value the owner pasted and the run's token of the hub
-        are in what ``evo-agents worker env --run N`` prints, and in the environment of the agent's next start."""
+        (``evo-agents worker ask --env-var NAME --hub-account``), or refers to a value of a chat message the hub kept
+        as a secret (``[secret:NAME]``, ``evo_agents.hub.chat_secrets``) the daemon has not taken yet, the daemon asks
+        for the run's leases again (``RunCredentials.swap``), once for those messages, so the value the owner pasted
+        and the run's token of the hub are in what ``evo-agents worker env --run N`` prints, and in the environment of
+        the agent's next start."""
         run = self.run
+        kept = {name for message in messages for name in chat_secrets.references(str(message.get("text") or ""))}
+        if kept - self.chat_secrets_seen:
+            self.chat_secrets_seen.update(kept)
+            if not await run.credentials.swap():
+                run.note("A message refers to a value of a chat message, but the hub did not lease the run it again.")
         asked = credential_asks(run.daemon.home, run.id)
         answered = sorted(
             {

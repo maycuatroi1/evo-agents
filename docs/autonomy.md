@@ -212,10 +212,17 @@ snapshot gets it too.
   `.pypirc`, `.netrc`, `~/.aws/credentials`, `~/.omelet.json` and the credentials under `~/.omelet.d`, and the token
   files under `~/.evo`. A Glob or Grep pattern that asks for such files (`.env*`, `**/*.pem`) is refused too. A
   program the agent runs that reads `.env` itself (a test, `docker compose`) is left alone.
+- **No environment dump while the run holds an env lease.** A Bash command that prints the whole environment is
+  refused: `env` and `printenv` without a name, `set`, `export` and `export -p`, `declare` or `typeset` with `-p` or
+  `-x` and no name, and any read of `/proc/<pid>/environ`, also inside a pipeline, a redirection or the script of
+  `bash -c`. `printenv NAME`, `export -p NAME` and `declare -p NAME` of a variable a lease sets are refused too. A run
+  with no lease of kind `env` is not blocked by this rule. The refusal says how to check a variable without printing
+  it: `printenv NAME | wc -c` for its length, `env | cut -d= -f1` for the names; a dump piped straight into `wc` or
+  `cut -d= -f1` goes through, and so does `printenv NAME` of a variable no lease sets.
 
 The floor resolves every path to the real one (relative to the worktree, `~` expanded, symlinks and `..` followed)
-before it compares it. Each refusal is a `system` event of the run whose `floor` body names the rule (`write_outside`
-or `secret_file`), the tool and the path. A check that fails refuses the call.
+before it compares it. Each refusal is a `system` event of the run whose `floor` body names the rule (`write_outside`,
+`secret_file` or `environment_dump`), the tool and the path. A check that fails refuses the call.
 
 | Runtime | The file floor |
 |---|---|

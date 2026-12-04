@@ -497,3 +497,112 @@ def test_a_word_too_long_to_name_a_file_does_not_fail_the_floor(tmp_path):
     body = "x" * 400
     assert floor.check("Bash", {"command": f"gh pr create --body {body}"}) is None
     assert floor.check("Bash", {"command": f"cat {body}"}) is None
+
+
+# The environment dump (plan secrets-stay-out-of-transcripts, a3): a run that holds an env lease does not print its
+# whole environment.
+
+
+def dump_floor(tmp_path, leased=("NORTHWIND_API_KEY",)) -> autonomy_hook.Floor:
+    floor = floor_of(tmp_path)
+    floor.leased = lambda: frozenset(leased)
+    return floor
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "env",
+        "printenv",
+        "set",
+        "export -p",
+        "export",
+        "declare -p",
+        "declare -x",
+        "declare -px",
+        "typeset -x",
+        "cat /proc/self/environ",
+        "tr '\\0' '\\n' < /proc/1234/environ",
+        "strings /proc/$$/environ",
+        "env | grep NORTHWIND",
+        "printenv | sort | head",
+        "cd src && env > out.txt",
+        "FOO=1 env -i printenv",
+        "sudo env",
+        "bash -c 'env | grep KEY'",
+        "sh -c \"bash -c 'cat /proc/self/environ'\"",
+        "echo ok; set",
+        "printenv NORTHWIND_API_KEY",
+        "declare -p NORTHWIND_API_KEY",
+    ],
+)
+def test_environment_dump_is_refused_when_the_run_holds_an_env_lease(tmp_path, command):
+    floor = dump_floor(tmp_path)
+    why = floor.check("Bash", {"command": command})
+    assert why is not None and "printenv NAME | wc -c" in why and "env | cut -d= -f1" in why
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "printenv NORTHWIND_API_KEY | wc -c",
+        "env | cut -d= -f1",
+        "env | cut -d= -f1 | sort",
+        "printenv HOME",
+        "printenv HOME PATH",
+        "env FOO=1 python -V",
+        "set -euo pipefail",
+        "export LUMEN_MODE=1",
+        "declare -a names=(a b)",
+        "cat /proc/cpuinfo",
+        "echo env printenv",
+        "bash -c 'printenv HOME'",
+    ],
+)
+def test_environment_dump_lets_a_check_without_printing_through(tmp_path, command):
+    assert dump_floor(tmp_path).check("Bash", {"command": command}) is None
+
+
+def test_environment_dump_is_not_refused_without_an_env_lease(tmp_path):
+    recorder = Recorder()
+    floor = floor_of(tmp_path, recorder)
+    assert floor.leased() == ()
+    for command in ("env", "printenv", "set", "export -p", "declare -x", "cat /proc/self/environ"):
+        assert floor.check("Bash", {"command": command}) is None
+    assert recorder.events == []
+
+
+def test_environment_dump_is_recorded_as_a_floor_event(tmp_path):
+    recorder = Recorder()
+    floor = floor_of(tmp_path, recorder)
+    floor.leased = lambda: frozenset({"NORTHWIND_API_KEY"})
+    assert floor.check("Bash", {"command": "env | grep KEY"}) is not None
+    text, body = recorder.events[-1]
+    assert body["rule"] == "environment_dump" and body["path"] == "env" and body["verdict"] == "refused"
+    assert "NORTHWIND_API_KEY" not in text and "environment_dump" in text
+
+
+def test_environment_dump_floor_for_run_reads_the_env_leases_of_the_run(tmp_path):
+    class Lease:
+        def __init__(self, kind, env_var):
+            self.is_env, self.env_var = kind == "env", env_var
+
+    class Credentials:
+        leases: list = []
+
+    class Run:
+        id = 7
+        worktree = tmp_path / "wt"
+        spec = {"profile": {"handle": "dev"}}
+        credentials = Credentials()
+
+        def note(self, text, **extra):
+            pass
+
+    run = Run()
+    run.worktree.mkdir()
+    floor = autonomy_hook.floor_for_run(run, {})
+    assert floor.check("Bash", {"command": "env"}) is None, "a run without a lease"
+    run.credentials.leases = [Lease("git", ""), Lease("env", "NORTHWIND_API_KEY")]
+    assert floor.check("Bash", {"command": "env"}) is not None, "the leases are read when the command is"
+    assert floor.check("Bash", {"command": "printenv HOME"}) is None
