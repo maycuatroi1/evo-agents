@@ -154,6 +154,17 @@ class ContextAnswerReuse(Job):
         return await push(hub_engine(context), found.config)
 
 
+class RuleUpkeep(Job):
+    name = jobs.RULE_UPKEEP
+    cron = "13 0 * * *"
+
+    async def run(self, context: JobContext, timestamp: int | None = None) -> dict:
+        from evo_agents.hub.server.rules.service import upkeep
+
+        found = hub(context)
+        return await upkeep(hub_engine(context), found.config.signal_days)
+
+
 class ReplaySuite(Job):
     name = jobs.REPLAY_SUITE
     cron = "41 * * * *"

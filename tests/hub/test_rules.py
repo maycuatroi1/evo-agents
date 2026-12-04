@@ -39,9 +39,21 @@ def test_rule_codes_scopes_and_changed_fields():
     assert TYPES == ("user", "feedback", "project", "reference")  # a rule is no memory type
 
 
+def test_proposals_match_the_active_rule_they_say_again():
+    active = [
+        {"id": 1, "content": "Never force-push to a shared branch."},
+        {"id": 2, "content": "Write PR bodies in English on a public repo."},
+    ]
+    assert rules.matching("Do not force-push a shared branch, ever.", active)["id"] == 1
+    assert rules.matching("Run only the tests the change puts at risk.", active) is None
+    assert rules.matching("anything", active, named=2)["id"] == 2
+    assert rules.matching("anything", active, named=3) is None  # named, and not active in reach
+    assert (rules.repeat_rate(0, 0), rules.repeat_rate(4, 1), rules.repeat_rate(3, 2)) == (None, 25.0, 66.67)
+
+
 def test_rule_commands_are_in_the_contract():
     printed = commands()
-    for verb in ("list", "show", "set", "accept", "retire"):
+    for verb in ("list", "show", "set", "propose", "accept", "retire"):
         assert f"hub rule {verb}" in printed, verb
     options = {option["flags"][0] for option in printed["hub rule set"]["options"]}
     assert {"--from-memory", "--content", "--scope", "--proposed", "--label"} <= options
@@ -273,3 +285,134 @@ def test_rules_load_with_context_answers_off(hub, hub_db):
     command = _run(hub, hub_db, "alice", "northwind-shop", kind="command")
     assert "# Rules" not in _prompt(hub, command)
     assert {row[0] for row in _loads(hub_db)} == {run_id}
+
+
+# Proposals from corrections, their expiry and the daily signal
+
+
+def _worker_run(hub, hub_db, who: str, kind: str = "author") -> tuple[int, dict]:
+    """A run of ``who`` held by a worker of alice, and the headers of that worker's token."""
+    if not hasattr(hub, "worker_token"):
+        host = {"hostname": "lab.local", "os": "linux", "arch": "x86_64", "agent_version": "0.4.0"}
+        body = {"name": "lab", "projects": [PROJECT], "slots": 2, **host}
+        answer = _ok(hub.client.post("/v1/workers", json=body, headers=hub.headers["alice"]))
+        hub.worker, hub.worker_token = answer["worker"]["id"], answer["token"]
+    headers = {"Authorization": f"Bearer {hub.worker_token}", "X-Evo-Worker-Protocol": "1"}
+    return _run(hub, hub_db, who, "northwind-shop", kind=kind), headers
+
+
+def _propose(hub, run_id: int, headers: dict, **body):
+    return hub.client.post(f"/v1/worker/runs/{run_id}/rules", json=body, headers=headers)
+
+
+def _call(hub, work, *args):
+    return hub.client.portal.call(work, hub.client.app.state.engine, *args)
+
+
+@needs_pg
+def test_candidate_matching_active_rule_counts_recurrence(hub, hub_db):
+    rule = _ok(_make(hub, "alice", scope="project", project=PROJECT, content="Never force-push to a shared branch."))
+    count = select(func.count()).select_from(tables.rules)
+    before = live.sql(hub_db, count)[0][0]
+    run_id, worker = _worker_run(hub, hub_db, "owner")
+    said = {"content": "Do not force-push a shared branch, ever.", "evidence": "I told you: never force-push to main"}
+    again = _ok(_propose(hub, run_id, worker, **said))
+    assert (again["recurrence"], again["number"], again["rule"]["code"]) == (True, 1, rule["code"])
+    named = _ok(_propose(hub, run_id, worker, content="Keep main clean.", evidence="again!", of_rule=rule["code"]))
+    assert (named["recurrence"], named["number"], named["rule"]["recurrences"]) == (True, 2, 2)
+    assert live.sql(hub_db, count)[0][0] == before  # no new rule
+    c = tables.rule_recurrences
+    rows = live.sql(hub_db, select(c.c.source, c.c.source_ref, c.c.evidence, c.c.created_by).order_by(c.c.number))
+    assert rows[0] == ("run", f"run:{run_id}", said["evidence"], None)
+    assert all(project_id is not None for (project_id,) in live.sql(hub_db, select(c.c.project_id)))
+    # any other proposal is a proposed rule, shown to the person the run acts for
+    other = {"content": "Run only the tests a change puts at risk.", "evidence": "khong, dung chay ca suite"}
+    new = _ok(_propose(hub, run_id, worker, **other))
+    assert (new["recurrence"], new["asked_of"]) == (False, "owner")
+    assert (new["rule"]["status"], new["rule"]["source"], new["rule"]["evidence"]) == (
+        "proposed",
+        "run",
+        other["evidence"],
+    )
+    n = tables.notifications
+    notices = live.sql(hub_db, select(n.c.title, n.c.link).where(n.c.notice_kind == rules.NOTICE))
+    assert notices == [(f"Proposed rule {new['rule']['code']}: accept, edit or drop it", f"/p/{PROJECT}/rules")]
+    # one action answers it: the person accepts it, and the same words are then a recurrence
+    _ok(hub.client.post(f"/v1/rules/{new['rule']['code']}/accept", json={}, headers=hub.headers["owner"]))
+    assert _ok(_propose(hub, run_id, worker, **other))["recurrence"] is True
+    # a rule that is not active in reach, and a run with no agent, are refused
+    refused = _propose(hub, run_id, worker, content="x", evidence="y", of_rule="R-999")
+    assert refused.status_code == 422 and "R-999 is no active rule" in refused.json()["message"]
+    command, _ = _worker_run(hub, hub_db, "owner", kind="command")
+    assert _propose(hub, command, worker, content="x", evidence="y").status_code == 404
+    # a local session proposes from its person's own correction, shown to them
+    local = {"content": "Answer in Vietnamese in this chat.", "evidence": "sao lai tra loi bang tieng Anh"}
+    mine = _ok(hub.client.post("/v1/rules/propose", json={**local, "project": PROJECT}, headers=hub.headers["reader"]))
+    assert (mine["recurrence"], mine["asked_of"], mine["rule"]["source"]) == (False, "reader", "session")
+
+
+@needs_pg
+def test_unanswered_candidate_expires(hub, hub_db):
+    from datetime import UTC, datetime
+
+    from sqlalchemy import update
+
+    from evo_agents.hub.server.rules import service
+
+    def propose(content: str) -> str:
+        body = {"content": content, "evidence": "no, not like that", "project": PROJECT}
+        return _ok(hub.client.post("/v1/rules/propose", json=body, headers=hub.headers["alice"]))["rule"]["code"]
+
+    old, fresh, accepted = propose("Old proposal."), propose("Fresh proposal."), propose("Accepted proposal.")
+    _ok(hub.client.post(f"/v1/rules/{accepted}/accept", json={}, headers=hub.headers["alice"]))
+    v = tables.rule_revisions
+    for code in (old, accepted):
+        aged = update(v).where(v.c.rule_id == rules.number_of(code)).values(created_at=func.now() - timedelta(days=8))
+        live.sql(hub_db, aged)
+
+    async def expire(engine):
+        async with engine.begin() as conn:
+            return await service.expire(conn, datetime.now(UTC))
+
+    assert _call(hub, expire) == [old]
+    shown = _ok(hub.client.get(f"/v1/rules/{old}", headers=hub.headers["alice"]))
+    assert (shown["status"], shown["note"], shown["revision"]) == ("retired", rules.EXPIRED_NOTE, 2)
+    for code, status in ((fresh, "proposed"), (accepted, "active")):
+        assert _ok(hub.client.get(f"/v1/rules/{code}", headers=hub.headers["alice"]))["status"] == status
+    assert _call(hub, expire) == []  # once
+
+
+@needs_pg
+def test_repeat_correction_rate_signal(hub, hub_db):
+    from datetime import UTC, datetime
+
+    from evo_agents.hub.server.rules import service
+
+    key = {"name": rules.SIGNAL_KEY, "kind": "number", "unit": "%"}
+    _ok(hub.client.post(f"/v1/projects/{PROJECT}/signal-keys", json=key, headers=hub.headers["owner"]))
+    _ok(_make(hub, "alice", scope="project", project=PROJECT, content="Never force-push to a shared branch."))
+    run_id, worker = _worker_run(hub, hub_db, "owner")
+    _ok(_propose(hub, run_id, worker, content="Never force-push to a shared branch.", evidence="again, no force-push"))
+    _ok(_propose(hub, run_id, worker, content="Write PR bodies in English.", evidence="khong, PR phai tieng Anh"))
+    _ok(_propose(hub, run_id, worker, content="Keep chat replies short.", evidence="too long"))
+
+    def upkeep():
+        tomorrow = datetime.now(UTC) + timedelta(days=1)
+        return _call(hub, lambda engine: service.upkeep(engine, 30, tomorrow))
+
+    done = upkeep()
+    assert (done["pushed"], done["refused"], done["failed"]) == (1, [], [])
+    s, k = tables.signals, tables.signal_keys
+    query = select(k.c.name, s.c.value, s.c.external_id).join(k, k.c.id == s.c.key_id)
+    day = datetime.now(UTC).date().isoformat()
+    assert live.sql(hub_db, query) == [(rules.SIGNAL_KEY, 33.33, f"{rules.SIGNAL_KEY}:{day}")]  # 1 of 3 corrections
+    again = upkeep()
+    assert (again["pushed"], again["duplicates"]) == (0, 1) and len(live.sql(hub_db, query)) == 1
+
+
+def test_rule_upkeep_runs_daily():
+    from evo_agents.hub import jobs
+    from evo_agents.hub.worker import registry
+
+    job = next(job for job in registry.JOBS if job.name == jobs.RULE_UPKEEP)
+    assert job.cron == "13 0 * * *"

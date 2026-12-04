@@ -13,6 +13,7 @@ from evo_agents.hub.outputs import OUTPUTS_DIR
 from evo_agents.hub.plans.core import step_key
 from evo_agents.hub.proofs import criteria, prompt_lines, result_how, worker_how
 from evo_agents.hub.record_rule import record_rule
+from evo_agents.hub.rules import PROPOSE_RULE
 from evo_agents.hub.runs.core import (
     DECISION_OPTIONS,
     MAX_PROMPT_BYTES,
@@ -257,6 +258,7 @@ def _plan_rules(autonomy) -> list[str]:
         WAIT_RULE.format(step="KEY"),
         CREDENTIAL_RULE.format(step="KEY"),
         RELAY_RULE,
+        PROPOSE_RULE,
         ATTACH_RULE,
         "- A step blocked by what only the owner can change (a permission of the GitHub App, access to a service, a "
         "push the remote refuses; a credential it lacks is asked as above) is a scope decision, not a stop: ask it, "
@@ -433,6 +435,7 @@ def _step_session_rules(key: str, autonomy) -> list[str]:
         WAIT_RULE.format(step=key),
         CREDENTIAL_RULE.format(step=key),
         RELAY_RULE,
+        PROPOSE_RULE,
         ATTACH_RULE,
         _push_rule(autonomy),
         OUTPUTS_RULE,

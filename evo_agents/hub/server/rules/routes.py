@@ -15,15 +15,19 @@ from evo_agents.hub.server.rules import service
 from evo_agents.hub.server.rules.models import (
     Rule,
     RuleNew,
+    RuleProposal,
+    RuleProposed,
     RuleRef,
     RuleShown,
     RuleStatusChange,
     RuleWrite,
     RuleWritten,
 )
+from evo_agents.hub.server.runs.models import RunId
 from evo_agents.hub.server.security import CurrentUser
 
 router = APIRouter(prefix="/v1/rules", tags=["rules"], responses={401: {"model": ErrorBody}})
+worker_router = APIRouter(prefix="/v1/worker", tags=["worker protocol"], responses={401: {"model": ErrorBody}})
 
 Sink = Annotated[str | None, Query(max_length=100, description="read through this sink of the project")]
 
@@ -55,6 +59,14 @@ async def make_rule(request: Request, user: CurrentUser, body: RuleNew) -> RuleW
         return _written((await service.create(conn, user, body), True), created=True)
 
 
+@router.post("/propose", response_model=RuleProposed, status_code=201, responses=WRITE_REFUSALS)
+async def propose_rule(request: Request, user: CurrentUser, body: RuleProposal) -> RuleProposed:
+    """Propose a rule from your own correction in your local session, in ``project``: a recurrence of the active rule
+    it says again, else a proposed rule shown to you to accept, edit or drop."""
+    async with UnitOfWork(request.app.state.engine) as conn:
+        return await service.propose(conn, user, body)
+
+
 @router.get("/{ref}", response_model=RuleShown, responses=READ_REFUSALS)
 async def show_rule(request: Request, user: CurrentUser, ref: RuleRef, sink: Sink = None) -> RuleShown:
     """One rule with its revisions, the newest first, and its newest recurrences."""
@@ -81,3 +93,11 @@ async def retire_rule(request: Request, user: CurrentUser, ref: RuleRef, body: R
     """Retire a rule, as its next revision; it keeps its code and its history."""
     async with UnitOfWork(request.app.state.engine) as conn:
         return _written(await service.retire(conn, user, ref, body))
+
+
+@worker_router.post("/runs/{run_id}/rules", response_model=RuleProposed, status_code=201, responses=WRITE_REFUSALS)
+async def worker_propose_rule(request: Request, user: CurrentUser, run_id: RunId, body: RuleProposal) -> RuleProposed:
+    """Propose a rule from a correction read in a run this worker holds: a recurrence of the active rule it says
+    again, else a proposed rule shown to the person the run acts for, in their inbox and in a chat run's thread."""
+    async with UnitOfWork(request.app.state.engine) as conn:
+        return await service.propose_from_run(conn, user, run_id, body)

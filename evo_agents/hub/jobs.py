@@ -92,6 +92,7 @@ MEMORY_UPKEEP = "hub.memory_upkeep"  # daily: agents' memories nobody opened for
 CONTEXT_ANSWER_REUSE = (
     "hub.context_answer_reuse"  # daily: the answers loaded the day before, as a signal, per project with them on
 )
+RULE_UPKEEP = "hub.rule_upkeep"  # daily: rule proposals unanswered for 7 days expired, delivery.repeat_correction_rate
 EXPIRE_SEATS = "hub.expire_seats"  # hourly: org seats past their end date ended, the leases of people at A0 back
 MARKET_REFRESH = "hub.market_refresh"  # every 6 hours: each plugin market's index and its plugins' latest releases
 MARKET_LICENSES = "hub.market_licenses"  # hourly: a buying hub's orders, licences, installs, reminders and lapses

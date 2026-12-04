@@ -1,4 +1,4 @@
-"""``evo-agents hub rule list|show|set|accept|retire``: the rules of the hub (``evo_agents.hub.rules``), over
+"""``evo-agents hub rule list|show|set|propose|accept|retire``: the rules of the hub (``evo_agents.hub.rules``), over
 /v1/rules and the routes below it.
 
 ``list`` prints your personal rules and the rules of the project (``--project``, else the harness around the current
@@ -8,8 +8,10 @@ block of rules (``evo_agents.hub.server.context_rules``). ``set`` makes a rule, 
 ``--content``, or ``--from-memory NAME``, a feedback memory of yours whose body becomes the content and which the rule
 keeps a link to (``--memory-location`` when the name alone names several); its ``--scope`` is personal, project or
 repo:NAME[:PATH], personal by default for ``--from-memory`` and project otherwise. ``set CODE`` writes a rule's next
-revision: its ``--content`` or ``--label``. ``accept CODE`` makes a proposed or retired rule active, ``retire CODE``
-retires one.
+revision: its ``--content`` or ``--label``. ``propose`` proposes a rule from a correction you made in a local session
+(``--content``, ``--evidence``, ``--scope``, ``--of CODE``): the hub counts one that says an active rule again as a
+recurrence of it, and shows any other to you as proposed. ``accept CODE`` makes a proposed or retired rule active,
+``retire CODE`` retires one.
 
 A writer of a project writes, accepts and retires its rules, and a reader reads them; each person does the same with
 their own personal rules, which nobody else sees. ``--json`` prints what the hub answered (``list`` an array).
@@ -77,6 +79,9 @@ class Rules(HubRoutes):
 
     def change(self, code: str, verb: str, body: dict) -> dict:
         return self.call("POST", quoted(code, verb), body)
+
+    def propose(self, body: dict) -> dict:
+        return self.call("POST", quoted("propose"), body)
 
 
 def project_or_none(args: argparse.Namespace) -> str | None:
@@ -270,6 +275,48 @@ class RuleSet(HubCommand):
         return Result(written, Text(said("Made", written)))
 
 
+class RulePropose(HubCommand):
+    name = "propose"
+    help = "propose a rule from a correction you made in this session"
+    arguments = (
+        Arg("--content", required=True, help="the rule, in one line"),
+        Arg("--evidence", required=True, help="the words of your correction"),
+        Arg("--scope", metavar="SCOPE", help="personal, project or repo:NAME[:PATH] (default: project)"),
+        Arg("--of", dest="of_rule", metavar="CODE", help="the active rule it says again, R-<number>"),
+        PROJECT,
+    )
+    output = returns_object("recurrence", "number", "asked_of", "rule", schema="RuleProposed")
+
+    def check(self, args: argparse.Namespace) -> None:
+        try:
+            rules.parse_scope(args.scope or rules.PROJECT)
+        except ValueError as exc:
+            raise UsageError(str(exc)) from None
+
+    def run(self, ctx: HubContext) -> Result:
+        args = ctx.args
+        scope, repo, path = rules.parse_scope(args.scope or rules.PROJECT)
+        body = {
+            "content": args.content,
+            "evidence": args.evidence,
+            "scope": scope,
+            "project": ctx.project,
+            "repo": repo,
+            "path": path,
+            "of_rule": args.of_rule,
+        }
+        proposed = Rules.of(ctx).propose({key: value for key, value in body.items() if value})
+        return Result(proposed, Text(proposal_said(proposed)))
+
+
+def proposal_said(proposed: dict) -> str:
+    """What a proposal became, in a line."""
+    rule = proposed["rule"]
+    if proposed["recurrence"]:
+        return f"It says rule {rule['code']} again: recurrence {proposed['number']} of it."
+    return f"Proposed rule {rule['code']} ({where(rule)}), shown to {proposed['asked_of']} to accept, edit or drop."
+
+
 class RuleChange(HubCommand):
     """``accept CODE`` and ``retire CODE``: the rule's next revision, of another status."""
 
@@ -300,5 +347,5 @@ class RuleRetire(RuleChange):
 RULE = Group(
     "rule",
     "the rules every run and session reads: personal, of a project, or of a repo",
-    [RuleList(), RuleShow(), RuleSet(), RuleAccept(), RuleRetire()],
+    [RuleList(), RuleShow(), RuleSet(), RulePropose(), RuleAccept(), RuleRetire()],
 )

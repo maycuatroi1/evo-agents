@@ -5,13 +5,15 @@ queries name them there.
 rules holds one row per rule (``evo_agents.hub.rules``): its id (the code R-<id>, never given again, since a rule is
 retired and never deleted), its scope (personal with the person it is of, project or repo with the project, and the
 repo and path of a rule of a repo), where it came from (``source`` and ``source_ref``), the feedback memory it was made
-from while that memory exists, who made it and its newest revision. A project's rules go with the project.
+from while that memory exists, who made it and its newest revision. A rule proposed from a correction (0288) names
+the person it is shown to, the words of the correction and the project it was read in. A project's rules go with the
+project.
 
 rule_revisions holds every revision of each rule, never changed: the content, the status, the label, the writer's
 note, who wrote it and when. A rule is its newest revision (``rules.revision``).
 
 rule_recurrences holds each time a correction said an active rule again, numbered within the rule: the words of the
-correction as evidence, where they were read and who recorded it (NULL for the hub itself).
+correction as evidence, where they were read, in which project (0288) and who recorded it (NULL for the hub itself).
 
 rule_loads (0287) holds, for each run whose prompt got the block of active rules, each rule of its scope: the revision
 read and whether it was ``loaded`` or ``cut`` by the block's budget (``evo_agents.hub.server.context_rules``), once per
@@ -54,10 +56,15 @@ def rule_tables(metadata: MetaData) -> tuple[Table, Table, Table]:
         Column("revision", Integer, nullable=False),
         Column("created_by", BigInteger, nullable=False),
         stamp("created_at"),
+        Column("asked_of", BigInteger),  # 0288: the person a proposed rule is shown to, who made the correction
+        Column("evidence", Text),  # 0288: the words of that correction
+        Column("seen_in", BigInteger),  # 0288: the project the correction was read in
         fkey("rules", "project_id", "projects", ondelete="CASCADE"),
         fkey("rules", "owner_id", "users", ondelete="RESTRICT"),
         fkey("rules", "memory_id", "memories", ondelete="SET NULL"),
         fkey("rules", "created_by", "users", ondelete="RESTRICT"),
+        fkey("rules", "asked_of", "users", ondelete="SET NULL"),
+        fkey("rules", "seen_in", "projects", ondelete="SET NULL"),
         PrimaryKeyConstraint("id", name="rules_pkey"),
     )
     Index("rules_project_idx", rules.c.project_id, postgresql_where=rules.c.project_id.is_not(None))
@@ -89,8 +96,10 @@ def rule_tables(metadata: MetaData) -> tuple[Table, Table, Table]:
         Column("source_ref", Text),
         Column("created_by", BigInteger),
         stamp("created_at"),
+        Column("project_id", BigInteger),  # 0288: the project the correction was read in
         fkey(name, "rule_id", "rules", ondelete="CASCADE"),
         fkey(name, "created_by", "users", ondelete="RESTRICT"),
+        fkey(name, "project_id", "projects", ondelete="SET NULL"),
         PrimaryKeyConstraint("rule_id", "number", name="rule_recurrences_pkey"),
     )
     return rules, revisions, recurrences

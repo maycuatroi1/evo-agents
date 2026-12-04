@@ -7115,3 +7115,44 @@ def test_0287_records_the_rules_a_run_loaded_or_cut_and_going_back_drops_them(hu
     move_to(hub_db, "0286", down=True)
     assert "rule_loads" not in tables(hub_db)
     assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0287") :]
+
+
+def test_0288_keeps_what_a_proposed_rule_was_proposed_from_and_going_back_drops_it(hub_db):
+    """0288 adds rules.asked_of, evidence and seen_in, and rule_recurrences.project_id, NULL on the rules before it;
+    the evidence says something; a person or project gone leaves NULL; going back drops the four columns."""
+    move_to(hub_db, "0287")
+    assert {"asked_of", "evidence", "seen_in"}.isdisjoint(columns(hub_db, "rules"))
+    t = hub_tables
+    with live.connect(hub_db) as conn:
+        ids = seed(conn)
+        made = {"source": "manual", "revision": 1, "created_by": ids["user"]}
+        before = one(
+            conn, insert(t.rules).values(scope="project", project_id=ids["project"], **made).returning(t.rules.c.id)
+        )
+    move_to(hub_db, "0288")
+    r = t.rules
+    assert query(hub_db, select(r.c.asked_of, r.c.evidence, r.c.seen_in).where(r.c.id == before)) == [
+        (None, None, None)
+    ]
+    proposed = {**made, "source": "run", "asked_of": ids["user"], "seen_in": ids["project"]}
+    with live.connect(hub_db) as conn, pytest.raises(errors.CheckViolation):
+        conn.execute(insert(r).values(scope="project", project_id=ids["project"], evidence="  ", **proposed))
+    with live.connect(hub_db) as conn:
+        rule = one(
+            conn,
+            insert(r)
+            .values(scope="personal", owner_id=ids["user"], evidence="no, not like that", **proposed)
+            .returning(r.c.id),
+        )
+        conn.execute(
+            insert(t.rule_recurrences).values(
+                rule_id=rule, number=1, evidence="again", source="run", project_id=ids["project"]
+            )
+        )
+    assert query(hub_db, select(r.c.evidence, r.c.seen_in).where(r.c.id == rule)) == [
+        ("no, not like that", ids["project"])
+    ]
+    move_to(hub_db, "0287", down=True)
+    assert {"asked_of", "evidence", "seen_in"}.isdisjoint(columns(hub_db, "rules"))
+    assert "project_id" not in columns(hub_db, "rule_recurrences")
+    assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0288") :]

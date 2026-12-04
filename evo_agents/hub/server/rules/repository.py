@@ -1,5 +1,6 @@
-"""The rules in the database: tables rules, rule_revisions, rule_recurrences and rule_loads, and the feedback memories
-a rule is made from."""
+"""The rules in the database: tables rules, rule_revisions, rule_recurrences and rule_loads, the feedback memories a
+rule is made from, the run of an agent that proposes one, and the counts and the ingest key of the daily signal
+``delivery.repeat_correction_rate``."""
 
 from __future__ import annotations
 
@@ -7,6 +8,7 @@ from sqlalchemy import and_, func, insert, or_, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
+from evo_agents.hub import rules, signals
 from evo_agents.hub.tables import core as tables
 
 ORDER = {"active": 0, "proposed": 1, "retired": 2}  # how a listing sorts the statuses
@@ -21,6 +23,7 @@ def _select():
     """A rule at a revision, with its project's name and the logins of its person, its author and the writer."""
     r, v = tables.rules, tables.rule_revisions
     owner, author, writer = tables.users.alias("owner"), tables.users.alias("author"), tables.users.alias("writer")
+    asked = tables.users.alias("asked")
     return (
         select(
             r.c.id,
@@ -36,6 +39,10 @@ def _select():
             r.c.memory_id,
             author.c.login.label("author"),
             r.c.created_at,
+            r.c.created_by,
+            r.c.evidence,
+            r.c.seen_in,
+            asked.c.login.label("asked_of"),
             v.c.revision,
             v.c.content,
             v.c.status,
@@ -48,6 +55,7 @@ def _select():
         .join_from(r, v, v.c.rule_id == r.c.id)
         .outerjoin(tables.projects, tables.projects.c.id == r.c.project_id)
         .outerjoin(owner, owner.c.id == r.c.owner_id)
+        .outerjoin(asked, asked.c.id == r.c.asked_of)
         .join(author, author.c.id == r.c.created_by)
         .join(writer, writer.c.id == v.c.created_by)
     )
@@ -130,6 +138,103 @@ async def add_recurrence(conn: AsyncConnection, rule_id: int, values: dict) -> i
     number = int(await conn.scalar(select(func.coalesce(func.max(c.c.number), 0)).where(c.c.rule_id == rule_id))) + 1
     await conn.execute(insert(c).values(rule_id=rule_id, number=number, **values))
     return number
+
+
+async def in_reach(conn: AsyncConnection, project_id: int, owner_id: int | None, status: str) -> list:
+    """At their newest revision, the rules of ``status`` a correction read in project ``project_id`` may say again:
+    the project's rules, of the project and of its repos, and the personal rules of ``owner_id``; each by code."""
+    r, v = tables.rules, tables.rule_revisions
+    reached = [r.c.project_id == project_id]
+    if owner_id is not None:
+        reached.append(r.c.owner_id == owner_id)
+    query = _select().where(r.c.revision == v.c.revision, v.c.status == status, or_(*reached))
+    return list((await conn.execute(query.order_by(r.c.id))).all())
+
+
+async def proposed_before(conn: AsyncConnection, moment) -> list:
+    """The rules proposed before ``moment`` that are still proposed (nobody accepted, edited or dropped them), each
+    by code, at their newest revision."""
+    r, v = tables.rules, tables.rule_revisions
+    query = _select().where(r.c.revision == v.c.revision, v.c.status == "proposed", v.c.created_at < moment)
+    return list((await conn.execute(query.order_by(r.c.id))).all())
+
+
+async def run_row(conn: AsyncConnection, run_id: int):
+    """Run ``run_id`` as an agent proposing a rule reads it: its worker, state, kind, project (id and name), repo and
+    dispatcher (id and login); None for none."""
+    r, u, p = tables.runs, tables.users, tables.projects
+    query = (
+        select(
+            r.c.id,
+            r.c.worker_id,
+            r.c.state,
+            r.c.kind,
+            r.c.project_id,
+            p.c.name.label("project"),
+            r.c.repo,
+            r.c.dispatched_by,
+            u.c.login,
+        )
+        .join_from(r, u, u.c.id == r.c.dispatched_by)
+        .join(p, p.c.id == r.c.project_id)
+        .where(r.c.id == run_id)
+    )
+    return (await conn.execute(query)).one_or_none()
+
+
+async def projects_with_rules(conn: AsyncConnection) -> list:
+    """(id, name) of each project that has a rule, or where a correction made a personal one, by id."""
+    r, p = tables.rules, tables.projects
+    held = select(r.c.project_id.label("id")).where(r.c.project_id.is_not(None))
+    seen = select(r.c.seen_in.label("id")).where(r.c.seen_in.is_not(None))
+    ids = held.union(seen).subquery()
+    query = select(p.c.id, p.c.name).join(ids, ids.c.id == p.c.id).order_by(p.c.id)
+    return list((await conn.execute(query)).all())
+
+
+async def correction_counts(conn: AsyncConnection, project_id: int, start, end) -> tuple[int, int]:
+    """(corrections, repeats) read in project ``project_id`` from ``start`` to ``end``: the rules proposed from a
+    correction there and the recurrences recorded there, and of those the recurrences."""
+    r, c = tables.rules, tables.rule_recurrences
+    from_corrections = r.c.source.in_(rules.CORRECTION_SOURCES)
+    proposed = await conn.scalar(
+        select(func.count()).where(
+            r.c.seen_in == project_id, from_corrections, r.c.created_at >= start, r.c.created_at < end
+        )
+    )
+    repeats = await conn.scalar(
+        select(func.count()).where(c.c.project_id == project_id, c.c.created_at >= start, c.c.created_at < end)
+    )
+    return int(proposed or 0) + int(repeats or 0), int(repeats or 0)
+
+
+async def first_admin(conn: AsyncConnection, project_id: int) -> int | None:
+    g = tables.grants
+    return await conn.scalar(
+        select(g.c.user_id).where(g.c.project_id == project_id, g.c.role == "admin").order_by(g.c.user_id).limit(1)
+    )
+
+
+async def ingest_keys(conn: AsyncConnection, project_id: int) -> list:
+    """(id, max_level, revoked_at) of the project's ingest keys named ``rules.INGEST_KEY``."""
+    k = tables.signal_ingest_keys
+    query = select(k.c.id, k.c.max_level, k.c.revoked_at).where(
+        k.c.project_id == project_id, k.c.name == rules.INGEST_KEY
+    )
+    return list((await conn.execute(query)).all())
+
+
+async def add_ingest_key(conn: AsyncConnection, project_id: int, max_level: str | None, owner: int):
+    """A new ingest key ``rules.INGEST_KEY`` of the project, owned by ``owner``: its (id, max_level)."""
+    k = tables.signal_ingest_keys
+    values = {
+        "project_id": project_id,
+        "name": rules.INGEST_KEY,
+        "max_level": max_level,
+        "token_hash": signals.hash_token(signals.new_ingest_token()),  # nobody reads it: the hub writes itself
+        "created_by": owner,
+    }
+    return (await conn.execute(insert(k).values(**values).returning(k.c.id, k.c.max_level))).one()
 
 
 async def feedback_memories(
