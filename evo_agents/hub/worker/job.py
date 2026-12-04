@@ -4,15 +4,23 @@ decorators used to make, and ``evo_agents.hub.worker.registry`` lists every job 
 
 A periodic job (``cron`` set) takes the queueing lock of its own name, so at most one of it waits; ``locked`` adds the
 lock of the same name, so two of it never run at once. ``run`` gets the job's context and the job's arguments, and a
-periodic job's ``timestamp``."""
+periodic job's ``timestamp``.
+
+A job still running when its worker stops gets the worker's grace (``evo_agents.hub.worker.SHUTDOWN_GRACE``), then
+procrastinate cancels it. ``ShutdownRetry`` queues it again once, to run at once on the next worker, rather than
+leave it aborted: a deploy does not lose it, and one that a second stop cancels again ends aborted. A job that fails
+otherwise is not tried again. ``retried_at_shutdown`` False leaves the job to its own recovery, as a kg build, which
+records the stop and queues a new build itself."""
 
 from __future__ import annotations
 
+import asyncio
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, ClassVar
 
-from procrastinate import App, JobContext
+from procrastinate import App, JobContext, exceptions
+from procrastinate.retry import BaseRetryStrategy, RetryDecision
 from psycopg_pool import AsyncConnectionPool
 
 from evo_agents.hub import jobs
@@ -23,6 +31,7 @@ from evo_agents.hub.db import make_engine
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
 
+    from procrastinate.jobs import Job as QueuedJob
     from procrastinate.tasks import Task
     from sqlalchemy.ext.asyncio import AsyncEngine
 
@@ -77,6 +86,16 @@ def hub_engine(context: JobContext) -> AsyncEngine:
     return engine
 
 
+class ShutdownRetry(BaseRetryStrategy):
+    """Try a job again, at once, when its worker's shutdown cancelled it and it was not tried again yet. procrastinate
+    asks the strategy of every job that raised; the hub's jobs are coroutines, which a shutdown cancels with
+    CancelledError, and the hub never asks procrastinate to abort a job, the other cause of that error."""
+
+    def get_retry_decision(self, *, exception: BaseException, job: QueuedJob) -> RetryDecision | None:
+        stopped = isinstance(exception, (asyncio.CancelledError, exceptions.JobAborted))
+        return RetryDecision() if stopped and job.attempts == 0 else None
+
+
 class Job:
     """One task of the hub's queue. A subclass names it and writes ``run``."""
 
@@ -84,6 +103,7 @@ class Job:
     queue: ClassVar[str] = jobs.DEFAULT_QUEUE
     cron: ClassVar[str | None] = None  # a periodic job's schedule; None for a job only deferred
     locked: ClassVar[bool] = False  # its jobs hold the lock of its name: one at a time
+    retried_at_shutdown: ClassVar[bool] = True  # a job its worker's stop cancelled runs again once (ShutdownRetry)
 
     async def run(self, context: JobContext, *args: Any, **kwargs: Any) -> dict | None:
         raise NotImplementedError
@@ -96,6 +116,7 @@ class Job:
             queue=self.queue,
             lock=self.name if self.locked else None,
             queueing_lock=self.name if self.cron else None,
+            retry=ShutdownRetry() if self.retried_at_shutdown else False,
         )(self.run)
         if self.cron is not None:
             app.periodic(cron=self.cron)(task)  # pyright: ignore[reportArgumentType]

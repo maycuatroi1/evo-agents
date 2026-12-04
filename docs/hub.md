@@ -5124,7 +5124,9 @@ while the rest of the API and the `kg_*` tools of graphs already in the api's ca
 ## Worker and queue
 
 The worker runs jobs from a [procrastinate](https://procrastinate.readthedocs.io/) queue that lives in the hub's own
-Postgres database; there is no separate broker. The api only defers jobs. Jobs:
+Postgres database; there is no separate broker. The api only defers jobs. The hub pins procrastinate 3.12.0: migration
+0004 creates the schema of 3.10.0 and 0286 runs procrastinate's migrations up to 3.12.0. 0286 has no way back while a
+job is queued: a downgrade past it is refused, so take a backup before the upgrade and restore it to go back. Jobs:
 
 - `hub.kg_build`: one build of a project's graph. Builds of one project run one at a time, and at most one waits.
   A change of a core plugin's data (a chat message, a task) queues one, unless the project's last 3 ended builds
@@ -5260,7 +5262,9 @@ beside its slots, one for `hub.recover_runs` and `hub.deliver_notifications` alo
 minute while a long plugin job holds the others, and two for `hub.deliver_plugin_events` alone (queue `deliveries`),
 so what a commit stores for a plugin goes out within seconds. On SIGTERM a worker takes no
 new job and gives running ones 25 seconds, so give its container a stop grace period above that (the compose file
-uses 40 s). It exits 1 when it loses Postgres, which lets the restart policy bring it back. Graph builds use CPU and
+uses 40 s). It keeps its heartbeat while it waits. A job still running after the grace is cancelled and queued again
+once, to run at once on the next worker; one a second stop cancels ends `aborted`. A kg build is not queued again
+that way: it records the stop and queues the next build itself. It exits 1 when it loses Postgres, which lets the restart policy bring it back. Graph builds use CPU and
 memory, so the compose file caps the CPUs of `worker` and of each `worker-kg` with `EVO_HUB_WORKER_CPUS`, the memory of
 `worker` with `EVO_HUB_WORKER_MEMORY` and that of each `worker-kg` with `EVO_HUB_WORKER_KG_MEMORY`, default `6g`: a
 large project's build peaked at about 4.7 GB. The kernel kills a build over the limit, and its worker with it; the
@@ -5612,8 +5616,9 @@ Sign-in needs a GitHub OAuth App of your own; fill in the three sign-in variable
 ## Operations
 
 **Migrations.** The api and the worker migrate the database when they start. Whoever starts first takes a Postgres
-advisory lock and applies every pending revision in one transaction; the other waits, finds the schema current, and
-changes nothing. `evo-agents hub migrate --dsn "$EVO_HUB_DSN"` does the same on its own, for example before switching
+advisory lock and applies every pending revision in one transaction (0286 commits before and after the two index
+changes Postgres runs outside a transaction); the other tries the lock again, with no transaction open, until it takes
+it, finds the schema current, and changes nothing. `evo-agents hub migrate --dsn "$EVO_HUB_DSN"` does the same on its own, for example before switching
 traffic to a new release. A database at a revision the running code does not know, written by a newer release, is
 refused before anything runs, so going back to an older release means restoring a backup taken before the upgrade.
 
