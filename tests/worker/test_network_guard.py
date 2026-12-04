@@ -133,3 +133,11 @@ def test_every_run_gets_the_hook():
     hooks = profiles.claude_hooks(None, None, None, None, guard)["PreToolUse"][0].hooks
     assert len(hooks) == 1 and hooks[0].__name__ == "network_guard"
     assert profiles.claude_hooks(None, None) is None
+
+
+def test_the_run_prompts_say_to_wait_for_the_network():
+    from evo_agents.hub.runs import prompts
+
+    rule = prompts.NETWORK_RULE.format(step=" --step KEY")
+    assert "evo-agents worker wait --reason TEXT --network NAME --step KEY" in rule
+    assert "{" not in prompts.NETWORK_RULE.format(step="")
