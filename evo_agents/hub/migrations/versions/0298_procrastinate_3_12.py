@@ -1,7 +1,7 @@
 """procrastinate's schema from release 3.10.0 to 3.12.0.
 
-Revision ID: 0292
-Revises: 0291
+Revision ID: 0298
+Revises: 0297
 Create Date: 2026-12-04
 
 Plan hub-image-locked-and-patched, step 3. The hub-server extra pins procrastinate 3.12.0, which keeps a running job's
@@ -35,8 +35,8 @@ from pathlib import Path
 from alembic import op
 from sqlalchemy import Boolean, column, select, table
 
-revision = "0292"
-down_revision = "0291"
+revision = "0298"
+down_revision = "0297"
 branch_labels = None
 depends_on = None
 
@@ -114,7 +114,7 @@ def upgrade() -> None:
 def downgrade() -> None:
     if _found(select(procrastinate_jobs.c.id).limit(1)):
         raise RuntimeError(
-            "revision 0292 cannot be undone with jobs in the queue: procrastinate has no downgrade from 3.12.0 to "
+            "revision 0298 cannot be undone with jobs in the queue: procrastinate has no downgrade from 3.12.0 to "
             "3.10.0. Restore the backup of the database taken before the upgrade, with the evo-agents release it ran."
         )
     _load(DROP_SQL)

@@ -3,7 +3,7 @@
 The api and the worker both migrate when they start, and ``evo-agents hub migrate`` does the same on its
 own. Whoever runs first takes the advisory lock on a connection of its own and applies every pending
 revision in one transaction (a revision that must run a statement outside a transaction commits what came before it:
-0292); the others try the lock again until they take it, then find the schema at head and change nothing.
+0298); the others try the lock again until they take it, then find the schema at head and change nothing.
 A database at a revision this package does not know (written by a newer release) is refused before
 anything runs: a hub never writes to a schema it cannot read.
 
@@ -163,7 +163,7 @@ def _key():
 
 def _lock(conn: Connection, timeout: float) -> None:
     """Take the migration lock for the session, trying again every LOCK_POLL seconds for up to ``timeout``. Between
-    two tries no transaction stays open: a CREATE INDEX CONCURRENTLY of the process migrating (0292) waits for every
+    two tries no transaction stays open: a CREATE INDEX CONCURRENTLY of the process migrating (0298) waits for every
     transaction older than it in the database, a wait on ``pg_advisory_lock`` too, which waits for that process: a
     deadlock."""
     if _try_lock(conn):
@@ -248,7 +248,7 @@ def _unlock(conn: Connection) -> None:
 @contextmanager
 def _chain_transaction(conn: Connection) -> Iterator[None]:
     """The transaction of the hub's chain: committed when it ends, rolled back on an error. A revision whose
-    statements Postgres runs outside a transaction (CREATE INDEX CONCURRENTLY, in Alembic's autocommit block, as 0292
+    statements Postgres runs outside a transaction (CREATE INDEX CONCURRENTLY, in Alembic's autocommit block, as 0298
     does) commits what came before it and leaves a new transaction open for the rest, which this commits or rolls back
     in turn; ``with conn.begin()`` refuses a transaction committed inside it."""
     conn.begin()

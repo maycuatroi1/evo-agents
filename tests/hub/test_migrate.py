@@ -7347,26 +7347,26 @@ def test_0297_keeps_what_a_proposed_rule_was_proposed_from_and_going_back_drops_
     assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0297") :]
 
 
-def test_0292_moves_procrastinate_to_3_12_with_the_jobs_and_going_back_refuses_while_one_is_queued(hub_db):
-    """0292 runs procrastinate's migrations from 3.10.0 to 3.12.0 on a queue holding a job, which keeps it and gets
+def test_0298_moves_procrastinate_to_3_12_with_the_jobs_and_going_back_refuses_while_one_is_queued(hub_db):
+    """0298 runs procrastinate's migrations from 3.10.0 to 3.12.0 on a queue holding a job, which keeps it and gets
     lock_mode; run again after a stop between its two autocommit blocks, it ends the same. Going back refuses while a
     job is queued, telling to restore the backup, and on an empty queue loads the schema of 3.10.0 again."""
     jobs = table("procrastinate_jobs", column("id"), column("queue_name"), column("task_name"), column("lock_mode"))
-    move_to(hub_db, "0291")
+    move_to(hub_db, "0297")
     before = query(hub_db, SNAPSHOT)
     with live.connect(hub_db) as conn:
         job_id = one(conn, insert(jobs).values(queue_name="default", task_name="hub.ping").returning(jobs.c.id))
-    move_to(hub_db, "0292")
+    move_to(hub_db, "0298")
     assert query(hub_db, select(jobs.c.id, cast(jobs.c.lock_mode, Text))) == [(job_id, "ordered")]
     after = query(hub_db, SNAPSHOT)
     assert any(" procrastinate_jobs_todo_doing_lock_idx_v1 " in detail for what, detail in after if what == "index")
-    query(hub_db, update(ALEMBIC_VERSION).values(version_num="0291"))  # stopped after its first autocommit block
-    move_to(hub_db, "0292")
+    query(hub_db, update(ALEMBIC_VERSION).values(version_num="0297"))  # stopped after its first autocommit block
+    move_to(hub_db, "0298")
     assert query(hub_db, SNAPSHOT) == after
     with pytest.raises(RuntimeError, match="Restore the backup"):
-        pg.move(hub_db, "0291", down=True, in_steps=True, keep_queue=True)
-    assert query(hub_db, select(ALEMBIC_VERSION.c.version_num)) == [("0292",)]
+        pg.move(hub_db, "0297", down=True, in_steps=True, keep_queue=True)
+    assert query(hub_db, select(ALEMBIC_VERSION.c.version_num)) == [("0298",)]
     query(hub_db, delete(jobs))
-    move_to(hub_db, "0291", down=True)
+    move_to(hub_db, "0297", down=True)
     assert query(hub_db, SNAPSHOT) == before
-    assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0292") :]
+    assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0298") :]

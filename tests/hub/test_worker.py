@@ -47,7 +47,7 @@ from evo_agents.hub.worker import queue
 
 ROOT = Path(__file__).parents[2]
 SCRIPTS = ScriptDirectory.from_config(alembic_config())
-REVISION = SCRIPTS.get_revision("0292").module  # the revision that brings procrastinate's schema to the pinned release
+REVISION = SCRIPTS.get_revision("0298").module  # the revision that brings procrastinate's schema to the pinned release
 PROCRASTINATE_MIGRATIONS = Path(procrastinate.__file__).parent / "sql" / "migrations"
 
 
@@ -256,7 +256,7 @@ def test_hub_migrate_creates_the_procrastinate_tables_and_a_second_run_changes_n
 
     assert asyncio.run(with_queue(hub_db, schema_found)) is True
 
-    # 0004 installed 3.10.0 and 0292 ran the migrations to 3.12.0: the same schema as 3.12.0's schema.sql alone
+    # 0004 installed 3.10.0 and 0298 ran the migrations to 3.12.0: the same schema as 3.12.0's schema.sql alone
     fresh = pg.create_database()
     try:
         with psycopg.connect(fresh.dsn, autocommit=True) as conn:

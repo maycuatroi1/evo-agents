@@ -66,7 +66,7 @@ hub-server = [
     "boto3==1.42.91",
     # AES-256-GCM of the credentials the hub keeps for runs (evo_agents.hub.server.credentials.models.sealing).
     "cryptography>=44",
-    # Pinned: migration 0004 creates the schema of 3.10.0 and 0292 moves it to exactly this release
+    # Pinned: migration 0004 creates the schema of 3.10.0 and 0298 moves it to exactly this release
     # (evo_agents/hub/migrations/sql); another release takes a new revision.
     "procrastinate==3.12.0",
     # Five-field crons of the cron jobs of a project, read in their time zone (evo_agents.hub.cron).

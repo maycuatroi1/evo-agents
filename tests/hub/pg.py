@@ -441,7 +441,7 @@ def move(
     return tuple(applied)
 
 
-QUEUE_REVISION = "0292"  # procrastinate 3.12.0, whose downgrade refuses a queue holding a job
+QUEUE_REVISION = "0298"  # procrastinate 3.12.0, whose downgrade refuses a queue holding a job
 
 
 def _empty_the_queue(conn, revision: str) -> None:
