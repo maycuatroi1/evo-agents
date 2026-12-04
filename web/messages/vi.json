@@ -11488,6 +11488,62 @@
       "reopen": "Mở lại",
       "reopened": "Đã mở lại thread",
       "reopenFailed": "Không mở lại được thread"
+    },
+    "acceptance": {
+      "title": "Nghiệm thu",
+      "evidence": "Bằng chứng",
+      "state": {
+        "unchecked": "Chưa kiểm",
+        "passed": "Đạt",
+        "failed": "Hỏng",
+        "waived": "Đã miễn"
+      },
+      "record": "Ghi kết quả",
+      "waive": "Miễn",
+      "clear": "Xóa",
+      "cancel": "Hủy",
+      "save": "Lưu kết quả",
+      "saving": "Đang lưu",
+      "waiveSubmit": "Miễn tiêu chí",
+      "recordTitle": "Ghi kết quả của {id}",
+      "waiveTitle": "Miễn {id}",
+      "outcome": "Kết quả",
+      "outcomes": {
+        "passed": "Đạt",
+        "failed": "Hỏng"
+      },
+      "kind": "Loại bằng chứng {n}",
+      "kinds": {
+        "url": "Liên kết",
+        "output": "Output của run",
+        "file": "Tệp"
+      },
+      "refs": {
+        "url": "URL",
+        "output": "Id của output",
+        "file": "Id của tệp"
+      },
+      "addEvidence": "Thêm bằng chứng",
+      "removeEvidence": "Bỏ bằng chứng {n}",
+      "environment": "Môi trường",
+      "note": "Ghi chú",
+      "reason": "Lý do",
+      "evidenceMissing": "Thêm ít nhất một bằng chứng.",
+      "evidenceInvalid": "Liên kết bắt đầu bằng http hoặc https; id là một số.",
+      "environmentMissing": "Nêu môi trường đã kiểm.",
+      "reasonMissing": "Nêu lý do.",
+      "recorded": "Đã ghi kết quả của {id}",
+      "cleared": "Đã xóa kết quả của {id}",
+      "waived": "Đã miễn {id}",
+      "clearTitle": "Xóa kết quả của {id}?",
+      "clearConfirm": "Xóa kết quả",
+      "clearing": "Đang xóa",
+      "history": "Lịch sử ({count})",
+      "onVersion": "ở phiên bản {version}",
+      "openRun": "Mở run #{id}",
+      "opensNewTab": "Mở trong tab mới",
+      "outputGone": "Hub không còn giữ {name}.",
+      "outputFailed": "Không đọc được {name}."
     }
   },
   "tasks": {
@@ -12787,7 +12843,8 @@
       "historyTitle": "Lịch sử",
       "noHistory": "Chưa có gì xảy ra với nó.",
       "notFoundTitle": "Không có work item {id}",
-      "notFoundText": "Loop của dự án không có work item mang số đó."
+      "notFoundText": "Loop của dự án không có work item mang số đó.",
+      "deliveryTitle": "Việc giao đang chờ"
     },
     "decide": {
       "title": "Quyết định",
@@ -12903,6 +12960,14 @@
       "conflict": "Bản nền đã được xác nhận, hoặc còn use case chưa có trạng thái.",
       "noBuilds": "Loop chưa tạo build nào cho goal này.",
       "buildsCaption": "Build của {goal}, mỗi nhóm của backlog một build"
+    },
+    "waitingOn": {
+      "release": "Chưa vào {branch} của {repo}",
+      "releasePr": "Chưa vào {branch} của {repo}, PR #{pr}",
+      "releaseUnread": "Chưa vào nhánh phát hành của {repo}",
+      "failed": "Hỏng: {criteria}",
+      "acceptance": "Chưa kiểm: {criteria}",
+      "person": "Chờ kết luận của thành viên: {criteria}"
     }
   },
   "problems": {
