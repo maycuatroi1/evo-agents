@@ -87,6 +87,11 @@ function workspacePlugin(db: ReturnType<typeof orgAuthDb>, now: () => number, re
           matcher: (ctx) => isSsoPath(ctx.path ?? ""),
           handler: createAuthMiddleware(async (ctx) => {
             await registry.refresh();
+            // A direct auth.api call (GET /api/auth/login) runs with the origins worked out once, before any connection
+            // was read; trust the issuers' origins for this call, as the HTTP handler's request does.
+            const trusted = ctx.context.trustedOrigins;
+            const issuers = registry.origins().filter((o) => !trusted.includes(o));
+            if (issuers.length) ctx.context.trustedOrigins = [...trusted, ...issuers];
             if (ctx.path !== "/sign-in/sso") return;
             const providerId = (ctx.body as { providerId?: unknown } | undefined)?.providerId;
             if (typeof providerId !== "string" || !registry.providers.some((p) => p.providerId === providerId)) {

@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
-import { AuthCard, SignInForm, ssoErrorKey } from "@/components/auth/AuthForms";
+import { AuthCard, SignInForm } from "@/components/auth/AuthForms";
+import { ssoErrorKey } from "@/lib/auth/sso-error";
 import { authFor } from "@/lib/auth/instance";
 import { config } from "@/lib/config";
 import { serverPrefs } from "@/lib/i18n/server";

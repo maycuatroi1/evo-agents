@@ -29,7 +29,8 @@ export async function GET(req: Request) {
     const res = redirectTo(started.response.url);
     for (const cookie of started.headers.getSetCookie()) res.headers.append("Set-Cookie", cookie);
     return res;
-  } catch {
+  } catch (e) {
+    console.error("sso sign-in did not start:", e instanceof Error ? e.message : e);
     return redirectTo("/sign-in?error=SSO_FAILED");
   }
 }
