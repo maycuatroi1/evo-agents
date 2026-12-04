@@ -29,6 +29,8 @@ TURN_SECONDS and a margin, so the lease reaper ends a turn whose job died), then
    ``skill_read`` of ``hub_runtime.tools``, which reads the SKILL.md or one file of a listed skill. An agent with no such skill
    gets neither: its prompt and its tools are as they were.
 5. Its last answer, masked as the worker's reply is, is the agent's reply in the thread (``chats.service.runs.agent_reply``).
+   A final answer that is long or dense with bare ids goes back to the model once first, as the worker's does
+   (``chats.service.length``), and the model writes it again in the next round.
    The turn's tokens and the key's cost go to run_spend, runs.usage and the attributes of the run's invoke_agent span.
 6. A run that asked an agent and waits for the answer parks (waiting, then parked), and the answer wakes it in a new
    run (``run_waits.wake``); any other ends done, and messages left in its inbox go on in a new run
@@ -59,6 +61,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.agent_accounts.service.mask import mask_run, mask_values
+from evo_agents.hub.server.chats.service import length
 from evo_agents.hub.server.chats.service.prompts import chat_prompt
 from evo_agents.hub.server.chats.service.runs import agent_reply, chat_run
 from evo_agents.hub.server.context_rules import with_rules
@@ -316,6 +319,7 @@ async def _ending(engine: AsyncEngine, run_id: int, reply: str | None, park: boo
             return "done"
         if reply:
             await agent_reply(conn, run_id, reply)
+            await length.posted(conn, run_id, None, reply)  # the send-back is spent
         if park:
             await move_run(conn, run_id, "running", "waiting", "worker", reason="its agent asked another agent")
             await move_run(conn, run_id, "waiting", "parked", "reaper", reason=PARKED)
@@ -504,7 +508,13 @@ async def _rounds(
         await _log(turn, held, [*answered, hub_run_events.usage(held.model, data)])
         if not calls:
             found.reply = message.get("content") or ""
-            if held.kind == TASK or not await _between(turn.engine, held.run_id, messages, found.reply):
+            if held.kind == TASK:
+                return found
+            back = await _sent_back(turn.engine, held.run_id, found.reply) if found.rounds < MAX_ROUNDS else None
+            if back is not None:  # once, as the worker's reply is (``length``): the model writes it again
+                messages += [{"role": "assistant", "content": found.reply}, {"role": "user", "content": back}]
+                continue
+            if not await _between(turn.engine, held.run_id, messages, found.reply):
                 return found
             continue
         messages.append({"role": "assistant", "content": message.get("content"), "tool_calls": calls})
@@ -522,6 +532,15 @@ async def _rounds(
     found.exhausted = found.reply is None
     found.reply = found.reply or f"I stopped after {found.rounds} round(s) of this turn without a final answer."
     return found
+
+
+async def _sent_back(engine: AsyncEngine, run_id: int, reply: str) -> str | None:
+    """Why the final answer ``reply`` of chat run ``run_id`` goes back to the model once, long or dense with bare ids
+    (``length.sent_back``), with the run's row locked; None when it posts."""
+    async with engine.begin() as conn:
+        r = tables.runs
+        await conn.execute(select(r.c.id).where(r.c.id == run_id).with_for_update())
+        return await length.sent_back(conn, run_id, reply)
 
 
 async def _log(turn: hub_tools.Turn, held: Held, events: list[tuple[str, dict]]) -> None:

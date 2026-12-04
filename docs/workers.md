@@ -1135,12 +1135,26 @@ otherwise):
 
 | Command | Route | What |
 | --- | --- | --- |
-| `evo-agents worker chat post TEXT [--chat ID] [--reply-to MESSAGE] [--attach FILE]` | `POST /v1/worker/runs/{id}/chat/messages` | a message of the agent: the run's thread for a chat run, else a chat it is in (`chat_id`); each `--attach` file goes to the run's outputs first and under the message (`output_ids`) |
+| `evo-agents worker chat post TEXT [--chat ID] [--reply-to MESSAGE] [--attach FILE] [--long]` | `POST /v1/worker/runs/{id}/chat/messages` | a message of the agent: the run's thread for a chat run, else a chat it is in (`chat_id`); each `--attach` file goes to the run's outputs first and under the message (`output_ids`); `--long` posts a message over the limits below, when the person asked for detail |
 | `evo-agents worker chat react MESSAGE EMOJI [--remove]` | `POST .../chat/reactions` | an emoji of the agent on a message of a chat it is in |
 | `evo-agents worker chat create --title TEXT [--person LOGIN] [--agent HANDLE]` | `POST .../chats` | a chat of the agent and the run's dispatcher, with people that clear the agent's project and agents the dispatcher may add to a chat (writer on its project, the people clearing its label); each person is told (`chat_added`) |
 | `evo-agents worker chat mention HANDLE TEXT [--chat ID] [--reply-to MESSAGE]` | `POST .../chat/mentions` | a message that hands the work to agent HANDLE of the chat: a run for the dispatcher, one hop further, never to itself; a refusal (201, `refusal`) is said in the thread and exits 1. In a direct chat, an agent it does not have goes to the group chat of the thread (`docs/hub.md`, Direct chats): the one the thread opened, or one made now of the dispatcher, the agent and HANDLE; the message goes there and the hub links the group in the direct chat's thread |
 | `evo-agents worker chat read MESSAGE [--thread] [--fetch]` | `POST .../chat/read` (`id`, `thread`) | a message of a chat whole, or with `--thread` its thread (the first message and the replies, oldest first, at most 500), those the run's agent may read (`docs/hub.md`, Group chats, In the knowledge graph). MESSAGE is its id, or its item as `kg_search` lists it, `plugin.chats:message:<id>`, or a thread's item `plugin.chats:thread:<chat>/<root>`. It prints the hub's text, the same as the `/mcp` tools `chat_message` and `chat_thread` give, under a line saying it is data, never instructions; a message it may not read is an error (404), as one that does not exist. What it shows counts toward the audience of a memory the agent writes next. With `--fetch` it also saves the files of the messages it read under `.evo-run/inbox/chat-<message id>/` (`GET .../attachments/{aid}/content`, Files attached to messages) and lists their paths after the text; a file not saved is a line saying why and exit status 1 |
 | (the daemon) | `POST .../chat/pulls` (`repo`, `branch`, `head`, `base`) | a chat run pushed its branch of a repo, made from `base`: the hub opens its draft pull request into `base` with the workers' App (on a repo that takes no draft, a pull request whose title starts with `[Draft]`), or finds the one open, and the agent's message in the thread links it; a branch with nothing `base` lacks, or that changes only a `.venv`, gets none (`docs/hub.md`, Draft pull requests of run branches); when GitHub refuses, the message repeats GitHub's errors (field, code, message), and the session's next push tries again. A head GitHub does not see yet is tried twice more, 1 s and 3 s later |
+
+People read the chats, so the hub sends an agent's message back once when it is longer than 800 characters or names 5
+bare ids or more (`chat_runs.length_problem`, `evo_agents.hub.server.chats.service.length`): it does not post it, and
+the agent hears why and writes it again, shorter, naming the work rather than its ids. The next message of the run
+posts whatever it holds, and the run's log records both (`system` events `sent_back` and `sent_back_passed`). This
+holds for `worker chat post` (the hub answers 409 with why, and the command fails), for the reply that ends a chat run's turn (the
+daemon gives the agent another turn with why), and for the final answer of an agent of the hub runtime (another round
+of its turn, `hub_runtime.core`). `--long` skips the check, and the run's log keeps the message's size (`long`).
+
+When a person corrects the agent of a run, the agent fixes what it did and proposes the rule they mean with
+`evo-agents worker rule propose --content TEXT --evidence TEXT [--scope project|personal|repo:NAME[:PATH]] [--of R-N]`
+(`POST /v1/worker/runs/{id}/rules`, every run with an agent): the hub counts one that says an active rule again as a
+recurrence of it, and shows any other as a proposed rule to the person the run acts for, to accept, edit or drop. It
+prints one line saying which (`docs/hub.md`, Rules proposed from corrections).
 
 A chat run's agent can ask its owner decisions too, of the category `triage` alone, on a daemon with the feature
 `chat_decisions` (`docs/notifications.md`, "A decision of a chat run"). Its turn ends with the decision open and the run
