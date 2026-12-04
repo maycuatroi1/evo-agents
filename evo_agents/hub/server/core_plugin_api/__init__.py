@@ -1,4 +1,4 @@
-"""The API of the hub for core plugins, version 1.10: the one module of ``evo_agents.hub`` a core plugin imports
+"""The API of the hub for core plugins, version 1.11: the one module of ``evo_agents.hub`` a core plugin imports
 (``from evo_agents.hub.server import core_plugin_api as hub``), whose ``__all__`` is the whole of it. ``docs/plugins.md``
 (The core plugin API) is the contract; ``tests/plugins/golden/core-plugin-api.json`` holds its surface.
 
@@ -37,6 +37,8 @@ large, a handle it made itself) is a ValueError.
   plugin's own folder of the hub's blob store.
 - The tiers of its notices (1.10): ``NOTICE_TIERS``, the values of a notice kind's ``default_tier``, and the keys of a
   notice's details the hub routes by, ``NOTICE_AUDIENCE`` (``WATCHER``) and ``NOTICE_GROUP``.
+- Its stuck work (1.11): ``report_stuck`` writes the operations event ``work.stuck`` of work the plugin keeps that waits
+  with no run failed and no decision open, which the ops queue of the project's default system takes.
 
 Version 1.1 added ``Caller``, ``linked_channel``, ``unlink_by_login``, ``audit``, ``Clearance.below``, ``NOT_YOURS``
 and ``RESTRICTED_ANSWER``, what the core plugin telegram needed to run on this module alone. Version 1.2 added
@@ -85,6 +87,11 @@ names none), the tier a member's chat channels give it until the member or the p
 reads two keys of ``details``: ``details[NOTICE_AUDIENCE] == WATCHER`` says the member gets the notice only because
 they watch the work, so it reaches their chat channels and devices only when they watch all; ``details[NOTICE_GROUP]``
 names the work it belongs to (the code of a deliverable, say), by which the hub gathers notices sent close together.
+
+Version 1.11 added ``report_stuck``: work a plugin keeps (a question nobody answers, a hand the hub keeps refusing)
+can wait for days with no run failing and no decision open, so the hub's operations events never tell of it. The
+plugin writes ``work.stuck`` with its ref, a state code, since when and a link, never a text; with ops on in the
+project's default system it becomes an item of a batch the system's Orchestrator reads (``docs/hub.md``, Agent systems).
 
 Versions. ``require(major, minor)`` passes when this hub serves the same major and a minor greater than or equal to
 the one asked, and raises UnsupportedApi naming both otherwise; a plugin calls it in the function its entry point
@@ -335,6 +342,7 @@ from evo_agents.hub.server.core_plugin_api.service.writes import (
     notify,
     push_signal,
     queue_kg_build,
+    report_stuck,
 )
 from evo_agents.hub.server.errors import ErrorBody
 from evo_agents.hub.server.notifications.models import (
@@ -349,7 +357,7 @@ from evo_agents.hub.server.notifications.models import (
 from evo_agents.hub.server.notifications.service.channels import Channel
 from evo_agents.hub.tables.areas.push import CHANNEL_TIERS as NOTICE_TIERS
 
-API_VERSION: tuple[int, int] = (1, 10)
+API_VERSION: tuple[int, int] = (1, 11)
 
 WebSession = Annotated[Session, Depends(web_session)]
 Caller = Annotated[Session, Depends(caller)]
@@ -585,6 +593,7 @@ __all__ = [
     "redeem_link_code",
     "remove_probe",
     "reply_in_chat",
+    "report_stuck",
     "require",
     "restricted",
     "run_member",

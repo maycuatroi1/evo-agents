@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from evo_agents.hub import hub_events
 from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.systems.models.traces import SystemRef
 
@@ -81,6 +82,8 @@ def item_line(row) -> str:
     elif row.worker_id is not None:
         what = f"worker #{row.worker_id} ({row.worker or 'gone'}) reported its health: {row.cause}"
         shown = "evo-agents hub inbox"
+    elif row.kind == hub_events.WORK_STUCK and row.payload:
+        return work_line(row)
     elif row.kind == "mention.refused" and row.payload:
         payload = row.payload
         message = f", message #{payload['message_id']}" if payload.get("message_id") is not None else ""
@@ -90,6 +93,23 @@ def item_line(row) -> str:
         what = f"{row.kind} of {row.subject}: {row.cause}"
         shown = "evo-agents hub inbox"
     return f"- {row.kind}, cause {row.cause}: {what}. Next: `{shown}`"
+
+
+def work_line(row) -> str:
+    """A ``work.stuck`` item: the plugin, what it names the work by, its state and since when, and where it shows. The
+    words of the work stay with the plugin: its page and its tools tell them."""
+    payload = row.payload or {}
+    plugin, ref = payload.get("plugin") or row.subject.removeprefix("plugin:"), payload.get("ref") or "?"
+    what = (
+        f"plugin {plugin} says {ref} has been {row.cause} since {payload.get('since') or '?'}, with no run failed and "
+        "no decision open"
+    )
+    link = payload.get("link")
+    where = f"its view {link}" if link else "the plugin's page"
+    return (
+        f"- {row.kind}, cause {row.cause}: {what}. Next: read it in {where} or through the plugin's tools, then hand the "
+        "work to an agent or ask the owner"
+    )
 
 
 def stalled_line(row, trace) -> str:

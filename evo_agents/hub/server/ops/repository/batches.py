@@ -15,7 +15,7 @@ fault is the login of a runtime its runs do not use or that the hub leases them 
 nowhere. Any other becomes an item of the open batch of its cause key (``cause_key``: kind, cause, and the worker or
 the plan, as ``inbox.fold_same_cause`` folds failed runs, or the machine for a worker's low disk alone, which the
 workers of one machine share; the plan of ``plan.stalled``, the worker a ``run.queued_long`` run waits for, the agent
-of ``mention.refused``), which the first item opens and which closes ``debounce_minutes`` after it opened, or at once when it holds ``max_items`` pending items. An item tier 0 handled
+of ``mention.refused``, the plugin of ``work.stuck``, whose cause is the state it reported), which the first item opens and which closes ``debounce_minutes`` after it opened, or at once when it holds ``max_items`` pending items. An item tier 0 handled
 before its batch closed leaves it (``settle``), and so does a run.ended item whose run came back before it closed (a
 run lost while its worker was silent and given back, or retried); a batch that closes with no pending item left is ``empty`` and opens
 no run, one with some is ``ready`` for the step that opens the Orchestrator's run. Nothing here calls a model.
@@ -164,6 +164,8 @@ async def cause_of(conn: AsyncConnection, event: hub_events.HubEvent, project_id
         return Cause(kind, cause, subject, run_id=payload.get("run_id"), worker_id=worker_id)
     if kind == hub_events.MENTION_REFUSED:
         return Cause(kind, str(payload.get("reason") or "refused"), f"agent:{payload.get('profile_id')}")
+    if kind == hub_events.WORK_STUCK:
+        return Cause(kind, str(payload.get("state") or "stuck"), f"plugin:{payload.get('plugin')}")
     if kind == hub_events.WORKER_HEALTH:
         worker_id = payload.get("worker_id")
         wrong = health_causes(payload)

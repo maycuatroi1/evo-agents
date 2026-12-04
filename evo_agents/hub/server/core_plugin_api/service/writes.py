@@ -1,6 +1,7 @@
 """What a core plugin writes to the hub's own data (API 1.3): an event of its own on a project's stream, a value of a
-project's signal, a join link of a project, a build of a project's knowledge graph, and notices of its own kinds. Each
-write takes the caller's connection and happens in its transaction. Private to ``core_plugin_api``."""
+project's signal, a join link of a project, a build of a project's knowledge graph, and notices of its own kinds; since
+1.11 the operations event ``work.stuck`` of work it keeps that waits on nobody the hub knows of. Each write takes the
+caller's connection and happens in its transaction. Private to ``core_plugin_api``."""
 
 from __future__ import annotations
 
@@ -30,6 +31,7 @@ from evo_agents.hub.server.core_plugin_api.service.reads import enabled_project
 from evo_agents.hub.server.hub_admin.service.admin import project_ladder
 from evo_agents.hub.server.identity.models.invites import DEFAULT_DAYS, JOIN, PAGE, PREFIX, TOKEN_BYTES
 from evo_agents.hub.server.notifications.service.notifier import NOTIFIER
+from evo_agents.hub.server.ops.repository import events as ops_events
 from evo_agents.hub.server.security import hash_token
 from evo_agents.hub.server.signals.models import SignalIn
 
@@ -51,6 +53,38 @@ async def emit_event(conn: AsyncConnection, plugin: Plugin, project: str, name: 
     if not isinstance(payload, dict):
         raise ValueError("an event's payload is a dict")
     return await hub_events.record(conn, hub_events.own_kind(plugin.id, name), project_id, payload)
+
+
+async def report_stuck(
+    conn: AsyncConnection,
+    plugin: Plugin,
+    project: str,
+    *,
+    ref: str,
+    state: str,
+    since: datetime,
+    link: str | None = None,
+) -> int:
+    """(1.11) Tell the ops of ``project`` that work the plugin keeps, which it names ``ref``, has been in ``state``
+    since ``since`` while no run of it failed and no decision of it is open, so nothing else of the hub tells of it: the
+    operations event ``work.stuck``. With ops on in the project's default system it becomes an item of the batch of the
+    plugin and ``state``, which the system's Orchestrator reads in a thread of its ops chat; with ops off nothing reads
+    it. ``ref`` is the plugin's ids (letters, digits and ``_.:/#-``, at most 200), ``state`` a code (lowercase,
+    digits and ``_``, at most 41), never a text: the words stay with the plugin, at ``link``, a path of the hub's web.
+    The hub folds nothing: report each state once. The event's id."""
+    own_plugin(plugin)
+    project_id = await enabled_project(conn, plugin, project)
+    if not isinstance(ref, str) or not ops_events.WORK_REF.fullmatch(ref):
+        raise ValueError("a stuck work's ref is the plugin's ids: letters, digits and _.:/#-, at most 200")
+    if not isinstance(state, str) or not ops_events.WORK_STATE.fullmatch(state):
+        raise ValueError("a stuck work's state is a code: a lowercase letter, then lowercase letters, digits and _")
+    if not isinstance(since, datetime) or since.tzinfo is None:
+        raise ValueError("since is a datetime with a timezone")
+    if link is not None and not (isinstance(link, str) and link.startswith("/") and not link.startswith("//")):
+        raise ValueError("a stuck work's link is a path of the hub's web, such as /p/<project>/x/<plugin>")
+    return await ops_events.work_stuck(
+        conn, project_id=project_id, plugin_id=plugin.id, ref=ref, state=state, since=since, link=link
+    )
 
 
 # Signals

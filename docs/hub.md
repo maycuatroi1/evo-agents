@@ -849,7 +849,7 @@ without it reads 24) and `quiet_workers` (a list of worker ids, at
 most 100, each a whole number from 1; empty when a spec lacks it, and a check does not fill it in, so a spec from before
 it reads back unchanged). A spec with no `ops` reads as ops off and is
 stored as it is. With ops on, the hub reads the project's operations events (`run.ended`, `decision.opened`,
-`curator.paused`, `worker.health`, `plan.stalled`, `run.queued_long`, `run.stuck`, `mention.refused`) after a cursor of its own,
+`curator.paused`, `worker.health`, `plan.stalled`, `run.queued_long`, `run.stuck`, `mention.refused`, `work.stuck`) after a cursor of its own,
 and puts each that no
 rule of tier 0 handled in the open batch of its cause key (kind, cause, then the worker for a cause of the
 environment, else the plan; a worker's `disk_low` alone keys by its machine, `host:<hostname>`, since the workers of
@@ -871,7 +871,7 @@ still waits for a slot `plan_stall_minutes` after it was queued, once a run; non
 `plan_stall_minutes` still sets `plan.stalled`). Set it with `evo-agents hub system export SLUG --project P`, an
 `ops.quiet_workers: [42]` line, and `hub system put`. `mention.refused` says a mention or an
 ask found no node that can take its run; one an ops thread's run made writes none, or its refusal would wake it
-again. Its payload holds ids, the agent's handle and a reason code (`offline`, `draining`, `no_chat_kind`, `web_only`, `other_member`, `no_checkout`, `no_runtime`, `no_profiles`, `packs`, `agent_home`, `placement`, `no_pool`, `deleted`), never free text; the reason is the cause of its item, so a batch is one agent and one reason, and the same agent and reason open no new batch for 4 hours (or `debounce_minutes` when longer) after the last. The other payloads hold ids and states only, and tier 0 handles none of them. A trace with no plan takes the plan
+again. Its payload holds ids, the agent's handle and a reason code (`offline`, `draining`, `no_chat_kind`, `web_only`, `other_member`, `no_checkout`, `no_runtime`, `no_profiles`, `packs`, `agent_home`, `placement`, `no_pool`, `deleted`), never free text; the reason is the cause of its item, so a batch is one agent and one reason, and the same agent and reason open no new batch for 4 hours (or `debounce_minutes` when longer) after the last. `work.stuck` says a core plugin found work it keeps waiting with no run failed and no decision open (a question nobody answers, a hand the hub keeps refusing, a config that lacks what the work needs), through the core plugin API's `report_stuck` (`docs/plugins.md`); its payload holds the plugin's id, its ref, a state code, since when and a link, its batch is one plugin and one state, and its line in the summary sends the Orchestrator to the link and the plugin's tools for the words. The other payloads hold ids and states only, and tier 0 handles none of them. A trace with no plan takes the plan
 a brief of an ask in it refs (`plan:<id>`), or the plan of a step a run of it marks with plan_step, at the plan's
 revision then; a trace that has a plan keeps it.
 
@@ -1502,7 +1502,8 @@ budget does not refuse it, and the work the Orchestrator reassigns keeps its hop
 keeps the triage it had; one with only an `escalates` edge escalates to that Orchestrator and has no other thread.
 
 The Orchestrator of a project's default system also gets the ops threads (Agent systems, Ops threads): the batches of
-the project's operations events, `plan.stalled`, `run.queued_long` and `mention.refused` among them. It keeps a plan
+the project's operations events, `plan.stalled`, `run.queued_long`, `mention.refused` and a core plugin's `work.stuck`
+among them. It keeps a plan
 moving with `evo-agents worker ops plan-dispatch PLAN`, which hands a stalled plan again to the system's entry agent,
 and orders the queue with `evo-agents worker ops priority RUN LEVEL`. Neither adds a node or a slot, and neither
 decides for the owner what is theirs; `limits.ops_daily_usd` still caps what its ops threads spend.

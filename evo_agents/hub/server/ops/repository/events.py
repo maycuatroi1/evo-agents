@@ -4,12 +4,15 @@ of the project fails or is lost (``run.ended``), is parked (``run.parked``), ask
 worker that serves it changes (``worker.health``), when a plan a system ran stalls (``plan.stalled``) or a chat run
 waits for a slot too long (``run.queued_long``), both found by the pass of ``ops_stalls``, when a run of any kind but
 the quiet ones is stuck (``run.stuck``: no worker can take it, or it waits with no open decision; the reaper's pass
-``server.runs.service.stuck``), and when a mention or an ask of one of its agents is refused for want of a node that
-can take the run (``mention.refused``).
+``server.runs.service.stuck``), when a mention or an ask of one of its agents is refused for want of a node that
+can take the run (``mention.refused``), and when a core plugin says work it keeps waits with no run and no decision of
+the hub telling of it (``work.stuck``, the core plugin API's ``report_stuck``: a question nobody answers, a hand the hub
+keeps refusing, a config that lacks what the work needs).
 
 Each one is written in the transaction that made what it tells of, through ``hub_events.record``, so it exists exactly
 when that was committed. Its payload carries ids and states alone (``mention.refused`` adds the agent's handle and a
-reason code), never a text: no error, no question, no reason. No plugin takes these kinds (they are not in ``evo_agents.plugins.protocol.EVENT_KINDS``), and they queue no tick of the
+reason code, ``work.stuck`` the plugin's id, its ref, state code and link), never a text: no error, no question, no
+reason. No plugin takes these kinds (they are not in ``evo_agents.plugins.protocol.EVENT_KINDS``), and they queue no tick of the
 Loop.
 
 A worker belongs to no project, so its health is written once for each project it serves (worker_projects), and only
@@ -23,7 +26,9 @@ SQLAlchemy Core on ``evo_agents.hub.tables.core``; nothing here imports ``evo_ag
 
 from __future__ import annotations
 
+import re
 from collections import Counter
+from datetime import datetime
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncConnection
@@ -150,6 +155,26 @@ async def mention_refused(
         "state": "refused",
     }
     return await hub_events.record(conn, "mention.refused", project_id, payload)
+
+
+WORK_STATE = re.compile(r"^[a-z][a-z0-9_]{0,40}$")  # the state of stuck work: a code of the plugin's
+WORK_REF = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:/#-]{0,199}$")  # what the plugin names the work by: ids, no text
+
+
+async def work_stuck(
+    conn: AsyncConnection,
+    *,
+    project_id: int,
+    plugin_id: str,
+    ref: str,
+    state: str,
+    since: datetime,
+    link: str | None,
+) -> int:
+    """Write ``work.stuck``: core plugin ``plugin_id`` says the work it names ``ref`` has been in ``state`` (a code,
+    ``WORK_STATE``) since ``since``, and shows at ``link`` (a path of the hub's web, or None)."""
+    payload = {"v": VERSION, "plugin": plugin_id, "ref": ref, "state": state, "since": since.isoformat()}
+    return await hub_events.record(conn, hub_events.WORK_STUCK, project_id, {**payload, "link": link})
 
 
 def pause_class(causes: list[str | None], reverts: int) -> str:
