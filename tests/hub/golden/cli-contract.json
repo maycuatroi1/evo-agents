@@ -14124,6 +14124,46 @@
         "schema": "KgUploadList"
       }
     },
+    "hub kg-serve": {
+      "positionals": [],
+      "options": [
+        {
+          "flags": [
+            "--dsn"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--data-dir"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--host"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": false,
+          "default": "0.0.0.0"
+        },
+        {
+          "flags": [
+            "--port"
+          ],
+          "value": "integer",
+          "required": false,
+          "repeatable": false,
+          "default": 8070
+        }
+      ],
+      "json": null
+    },
     "hub login": {
       "positionals": [],
       "options": [
