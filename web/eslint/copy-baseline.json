@@ -522,5 +522,10 @@
     "workers.summary.idleHint",
     "workers.versionLock.hint"
   ],
-  "carries": {}
+  "carries": {
+    "srs.conflicts.description": {
+      "kind": "consequence",
+      "why": "an open conflict to decide holds the approval of its document until it is settled or waived"
+    }
+  }
 }
