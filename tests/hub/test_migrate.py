@@ -7217,6 +7217,8 @@ def test_0293_adds_merged_decisions_answer_rules_and_the_out_of_scope_reason_and
     assert not columns(hub_db, "decision_rules")
     assert "out_of_scope" not in _constraint(hub_db, "loop_item_events_check")
     assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0293") :]
+
+
 def test_0294_keeps_rules_of_a_person_a_project_or_a_repo_and_going_back_drops_them(hub_db):
     """0294 adds rules, rule_revisions and rule_recurrences: a rule's scope names its person or its project (and repo),
     never both; a revision's status and content are checked; a project's rules go with it, and a memory a rule was

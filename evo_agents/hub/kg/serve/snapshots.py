@@ -3,8 +3,9 @@
 
 A project's snapshot is loaded on its first read and kept; a tool call waits FIRST_WAIT for that first load and is then
 told the graph is loading (``ready``), as a large graph takes minutes and an agent's MCP call gives up after 120 s. Once
-the api opens, it loads the snapshot of the project searched most in the last WARM_DAYS (``warm``, WARM_PROJECTS), so
-the first call after a deploy finds it held. A build that writes the tables notifies ``kg_graph``
+the api opens, it loads the snapshots of the projects the process before it held (HELD_FILE in ``cache_dir``), else of
+the project searched most in the last WARM_DAYS (``warm``, WARM_PROJECTS), so the first call after a deploy finds them
+held; ``/v1/health/ready`` answers 503 until that warm ends or WARM_DEADLINE passes (``evo_agents.hub.server.readiness``). A build that writes the tables notifies ``kg_graph``
 (``GraphStore.notify``); the coordinator, subscribed on the process's listener (``evo_agents.hub.server.listen``),
 then builds the project's new snapshot in a background task (from the rows the notice names changed, applied to
 the snapshot held, ``kg_graph_delta``, when it can; from every row otherwise) and swaps it in with one assignment: a reader holds the
@@ -30,6 +31,7 @@ import dataclasses
 import json
 import logging
 import os
+import secrets
 import time
 import weakref
 from dataclasses import dataclass
@@ -323,7 +325,12 @@ HELD_PROJECTS = 16  # projects whose snapshot the api keeps in memory, the most 
 HELD_BRANCHES = 8  # draft branches whose snapshot the api keeps, the most recently read
 FRESH_WAIT = 5.0  # seconds a read that found a newer build waits for its snapshot before the older one answers
 FIRST_WAIT = 20.0  # seconds a tool call waits for the first load of a project's snapshot before it is told to retry
-WARM_DELAY = 30.0  # seconds after the api opens before it loads the snapshots of the projects searched most
+# seconds after the api opens before it warms: none, as /v1/health/ready keeps traffic away until the warm ends
+WARM_DELAY = 0.0
+WARM_DEADLINE = (
+    240.0  # seconds past which /v1/health/ready answers 200 with the warm unfinished, logging what is not held
+)
+HELD_FILE = "held.json"  # in ``cache_dir``: the projects held, read least recently first, which the next start warms
 # how many: one. A large graph is gigabytes of the api's memory, and with two (evo-lms held, evo-agents loading) the api
 # died at its 7 GB limit on 2026-11-19 19:17, then warmed both again after its restart
 WARM_PROJECTS = 1
@@ -386,6 +393,7 @@ class SnapshotCoordinator:
         self._loads: dict[int, collections.deque[dict]] = {}
         self._notices: dict[int, collections.deque[dict]] = {}
         self._served: dict[int, int | None] = {}  # project: the build of the snapshot a reader was given last
+        self.warming: list[int] = []  # the projects ``warm`` loads, in its order, once it has read them
         if listener is not None:
             listener.on(CHANNEL, self.notified)
 
@@ -474,10 +482,12 @@ class SnapshotCoordinator:
         )
 
     def warm(self, delay: float | None = None) -> asyncio.Task:
-        """Load, one at a time, the snapshots of the WARM_PROJECTS projects searched most in the last WARM_DAYS, once
-        ``delay`` (WARM_DELAY) passed: the api opens after each deploy with none held, and the first tool call would
-        otherwise wait for a load of minutes. Loads nothing more past WARM_MEMORY of the api's memory limit; cancelled by
-        ``close``."""
+        """Load, one at a time, the snapshots of the projects the process before this one held (HELD_FILE, the read
+        last first, at most HELD_PROJECTS), else of the WARM_PROJECTS projects searched most in the last WARM_DAYS,
+        once ``delay`` (WARM_DELAY) passed: the api opens after each deploy with none held, and the first tool call would
+        otherwise wait for a load of minutes. Each load reads the project's file in ``cache_dir`` first. Loads nothing
+        more past WARM_MEMORY of the api's memory limit; a load that fails is logged and the next one runs; cancelled
+        by ``close``. ``evo_agents.hub.server.readiness`` waits on the task."""
         task = asyncio.get_running_loop().create_task(
             self._warm(WARM_DELAY if delay is None else delay), name="kg-warm"
         )
@@ -488,30 +498,90 @@ class SnapshotCoordinator:
     async def _warm(self, delay: float) -> None:
         await asyncio.sleep(delay)
         assert self.engine is not None
+        before = self._held_before()
+        async with self.engine.connect() as conn:
+            self.warming = await (self._still_held(conn, before) if before else self._searched(conn))
+        limit = memory_limit()
+        for project_id in self.warming:
+            if _over() or (limit is not None and resident() > limit * WARM_MEMORY):
+                log.warning("kg warm stopped for memory", extra={"unwarmed": self.unwarmed()})
+                break
+            if project_id in self._held:
+                continue
+            try:
+                await self.get(project_id)
+            except Exception:  # one project's load failing leaves the others to warm
+                log.warning("kg warm: a load failed", extra={"project_id": project_id}, exc_info=True)
+        log.info(
+            "kg snapshots warmed",
+            extra={"projects": self.warming, "held": list(self._held), "from": "held" if before else "searched"},
+        )
+
+    def unwarmed(self) -> list[int]:
+        """The projects ``warm`` loads that are not held yet."""
+        return [project_id for project_id in self.warming if project_id not in self._held]
+
+    async def _searched(self, conn: AsyncConnection) -> list[int]:
+        """The WARM_PROJECTS projects with a graph searched most in the last WARM_DAYS (kg_query_labels)."""
         labels, heads = tables.kg_query_labels, tables.kg_graph_heads
         since = datetime.now(UTC) - timedelta(days=WARM_DAYS)
-        async with self.engine.connect() as conn:
-            searched = (
+        found = await conn.scalars(
+            select(labels.c.project_id)
+            .where(
+                labels.c.created_at >= since,
+                select(heads.c.build_id)
+                .where(heads.c.project_id == labels.c.project_id, heads.c.branch_id == MAIN)
+                .exists(),
+            )
+            .group_by(labels.c.project_id)
+            .order_by(func.count().desc(), labels.c.project_id)
+            .limit(WARM_PROJECTS)
+        )
+        return list(found.all())
+
+    @staticmethod
+    async def _still_held(conn: AsyncConnection, before: list[int]) -> list[int]:
+        """Of ``before`` (read least recently first), the HELD_PROJECTS read last that still have a graph, the read
+        last first."""
+        heads = tables.kg_graph_heads
+        graphs = set(
+            (
                 await conn.scalars(
-                    select(labels.c.project_id)
-                    .where(
-                        labels.c.created_at >= since,
-                        select(heads.c.build_id)
-                        .where(heads.c.project_id == labels.c.project_id, heads.c.branch_id == MAIN)
-                        .exists(),
-                    )
-                    .group_by(labels.c.project_id)
-                    .order_by(func.count().desc(), labels.c.project_id)
-                    .limit(WARM_PROJECTS)
+                    select(heads.c.project_id).where(heads.c.project_id.in_(before), heads.c.branch_id == MAIN)
                 )
             ).all()
-        limit = memory_limit()
-        for project_id in searched:
-            if _over() or (limit is not None and resident() > limit * WARM_MEMORY):
-                break
-            if project_id not in self._held:
-                await self.get(project_id)
-        log.info("kg snapshots warmed", extra={"projects": list(searched), "held": list(self._held)})
+        )
+        return [project_id for project_id in reversed(before) if project_id in graphs][:HELD_PROJECTS]
+
+    def _held_before(self) -> list[int]:
+        """The projects HELD_FILE names, read least recently first: what the process before this one held, or holds
+        still while a deploy starts this one beside it; empty without the file or when it cannot be read."""
+        if self.cache_dir is None:
+            return []
+        try:
+            found = json.loads((self.cache_dir / HELD_FILE).read_text())
+            return list(dict.fromkeys(int(project_id) for project_id in found["projects"]))
+        except FileNotFoundError:
+            return []
+        except (OSError, ValueError, TypeError, KeyError) as exc:
+            log.warning("kg warm: the file of the projects held was not read", extra={"error": type(exc).__name__})
+            return []
+
+    def _record_held(self) -> None:
+        """Write the projects held, read least recently first, to HELD_FILE in ``cache_dir``, through a file of its
+        own renamed over it: another api beside this one during a deploy writes the same file."""
+        if self.cache_dir is None:
+            return
+        target = self.cache_dir / HELD_FILE
+        written = target.with_name(f".{HELD_FILE}.{os.getpid()}.{secrets.token_hex(4)}")
+        try:
+            self.cache_dir.mkdir(parents=True, exist_ok=True)
+            written.write_text(json.dumps({"projects": list(self._held), "at": _now()}))
+            os.replace(written, target)
+        except OSError as exc:  # a cache: the next start warms the projects searched most instead
+            log.warning("kg: the file of the projects held was not written", extra={"error": type(exc).__name__})
+            with contextlib.suppress(OSError):
+                written.unlink()
 
     async def held(self, project_id: int, build_id: int) -> Held | None:
         """``current`` for a caller that must not wait for a load: None while the project has no snapshot in memory,
@@ -814,6 +884,7 @@ class SnapshotCoordinator:
             dropped = next(iter(self._held))
             self._watch(self._held.pop(dropped).snapshot)
             self._asked.pop(dropped, None)
+        self._record_held()
 
     def pressed(self) -> None:
         """From a load's paced thread (``tend``), once a PRESS_EVERY at most: past PRESSURE of the api's memory limit,
@@ -847,6 +918,7 @@ class SnapshotCoordinator:
             self._asked.pop(project_id, None)
             self._evicted.add(project_id)
             dropped = {"project_id": project_id, "loading": project_id in self._loading}
+            self._record_held()
         else:
             return
         limit = memory_limit() or 0

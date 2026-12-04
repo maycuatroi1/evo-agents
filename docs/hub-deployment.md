@@ -353,7 +353,9 @@ read whole, with the reason; deleting the volume is safe.
 
 The compose file runs it under the profile `kg-serve`, on the stack's network as `evo-agents-hub-kg-serve`, with no
 published port, its own memory limit `EVO_HUB_KG_SERVE_MEMORY` (default `6g`, the largest graph and the request of the
-moment), a liveness healthcheck and 15 s to stop. To turn it on:
+moment), a readiness healthcheck and 15 s to stop. Its `GET /v1/health/ready` answers 503 until it warmed the graphs the
+kg-serve before it held (`held.json` in the volume, else the project searched most) or 240 s passed, then 200; `docker
+kill --signal USR1` turns it back to 503 (draining), as for the api (`docs/hub.md`, section Health). To turn it on:
 
 1. Generate a secret (`python -c 'import secrets; print(secrets.token_urlsafe(32))'`) and set it in the platform's
    environment as `EVO_HUB_KG_SERVE_SECRET`; kg-serve refuses every call without it.

@@ -135,17 +135,20 @@ services:
         aliases: [evo-agents-hub-api]
       platform: {}
       gateway: {}
-    # The image's HEALTHCHECK, stated here so the platform shows it: liveness only (/v1/health/live), never /v1/health,
-    # which would mark the api dead during an R2 outage while it still answers kg_* from its cache.
+    # Readiness (/v1/health/ready, docs/hub.md section Health), never /v1/health, which would mark the api dead during
+    # an R2 outage while it still answers kg_* from its cache. Ready answers 503 until the api migrated, opened its
+    # pools and warmed the graphs the api before it held (at most kg_snapshots.WARM_DEADLINE, 240 s), then 200 whatever
+    # Postgres or R2 do, and 503 again only once drained (`docker kill --signal USR1`), so the proxy stops routing to it.
     healthcheck:
       test:
         - CMD
         - python
         - -c
-        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/v1/health/live', timeout=4)"
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/v1/health/ready', timeout=4)"
       interval: 30s
       timeout: 5s
-      start_period: 60s
+      # the start, the migration and the warm's deadline: a failed check counts only past it
+      start_period: 300s
       # Traefik routes to a container only once it is healthy, so the first check after a recreate decides how long
       # agents.omelet.tech answers "404 page not found": probe every 2 s while starting, then every 30 s.
       start_interval: 2s
@@ -251,10 +254,10 @@ services:
         - CMD
         - python
         - -c
-        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8070/v1/health/live', timeout=4)"
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8070/v1/health/ready', timeout=4)"
       interval: 30s
       timeout: 5s
-      start_period: 30s
+      start_period: 300s  # ready once it warmed the graphs the kg-serve before it held, at most 240 s
       start_interval: 2s
       retries: 3
     stop_grace_period: 15s

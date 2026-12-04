@@ -8,8 +8,9 @@ audience and ceiling, the search settings and the named graph. This process take
 (EVO_HUB_KG_SERVE_SECRET), reads its snapshot under the ceiling it was given, and answers with the tool result and the
 phases it timed. It keeps the kg_more handles of what it answered (``Handles``), and answers kg_more of them.
 
-Routes: GET /v1/health/live (the container's healthcheck), POST /v1/call (one kg_* call), POST /v1/more (kg_more of a
-handle it gave)."""
+Routes: GET /v1/health/live (whether it serves), GET /v1/health/ready (the container's healthcheck: 503 until it warmed
+the graphs the kg-serve before it held, or WARM_DEADLINE passed, and once drained; ``evo_agents.hub.server.readiness``),
+POST /v1/call (one kg_* call), POST /v1/more (kg_more of a handle it gave)."""
 
 from __future__ import annotations
 
@@ -26,7 +27,7 @@ from evo_agents.hub.kg.serve import pool as kg_pool
 from evo_agents.hub.kg.serve import snapshots as kg_snapshots
 from evo_agents.hub.kg.serve.graph import GraphUnavailable, Handles, ReadScope
 from evo_agents.hub.kg.serve.wire import SECRET_HEADER, Call, WireError
-from evo_agents.hub.server import listen
+from evo_agents.hub.server import listen, readiness
 from evo_agents.hub.server.kg.service.tools import on_branch, snapshot_view
 from evo_agents.kg import call_timing, pacing
 from evo_agents.kg.call_timing import phase
@@ -48,8 +49,11 @@ def create_serving_app(config: HubConfig) -> FastAPI:
         )
         app.state.kg_handles = Handles()
         app.state.kg_snapshots.serve(app.state.engine)
-        if config.kg_serve_secret is not None:  # without it no call comes: nothing to hold
-            app.state.kg_snapshots.warm()  # the projects searched most, from their files when the directory keeps them
+        app.state.readiness = readiness.Readiness()
+        # without the secret no call comes: nothing to hold. Else the projects the kg-serve before it held, or the one
+        # searched most, from their files when the directory keeps them
+        warm = app.state.kg_snapshots.warm() if config.kg_serve_secret is not None else None
+        app.state.readiness.open(app.state.kg_snapshots, warm, kg_snapshots.WARM_DEADLINE)
         pacing.free_aside(kg_snapshots.requests_waiting)
         pacing.serve_switching()
         log.info(
@@ -59,6 +63,7 @@ def create_serving_app(config: HubConfig) -> FastAPI:
         try:
             yield
         finally:
+            await app.state.readiness.close()
             await app.state.listener.close()
             await app.state.kg_snapshots.close()
             await app.state.engine.dispose()
@@ -75,6 +80,11 @@ def create_serving_app(config: HubConfig) -> FastAPI:
     @app.get("/v1/health/live")
     async def live() -> dict:
         return {"ok": True}
+
+    @app.get("/v1/health/ready")
+    async def ready(request: Request):
+        body = request.app.state.readiness.body()
+        return JSONResponse(body.model_dump(mode="json"), status_code=200 if body.status == "ready" else 503)
 
     @app.post("/v1/call")
     async def call(request: Request):

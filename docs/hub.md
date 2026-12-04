@@ -91,7 +91,7 @@ Origin and a CSRF value, and the worker's its `evw_` token (`docs/workers.md`).
 
 | Area | Routes |
 | --- | --- |
-| health | `GET /v1/health`, `GET /v1/health/live` |
+| health | `GET /v1/health`, `GET /v1/health/live`, `GET /v1/health/ready` |
 | sign-in | `/v1/auth/config`, `/v1/auth/github`, `/v1/auth/whoami`, `/v1/auth/logout`, `/v1/auth/web/{login,callback,csrf,logout}` |
 | tokens | `GET /v1/tokens`, `DELETE /v1/tokens/{id}` |
 | emails | `GET` and `POST /v1/emails` (`?user=LOGIN` for another member, a hub admin only), `DELETE /v1/emails/{id}` |
@@ -4750,6 +4750,17 @@ a project after a start reads that file (path `cache` in `snapshot.loads`); a fi
 and a load catches up (reason `file behind the head`); a file of another format or code, or one cut short, is read
 whole, with the reason. The api's graph pages, decision queue and change tiers still read their snapshot in the api.
 
+After a start, the api warms its snapshots before it takes traffic (`SnapshotCoordinator.warm`). With
+`EVO_HUB_KG_SNAPSHOT_DIR` set, the coordinator writes the projects it holds to `held.json` in that directory each time
+it holds or drops one, the read least recently first. The next start, a deploy's new container beside the old one
+included, loads those that still have a graph, one at a time, the read last first, each from its file when there is
+one. Without the file it loads the project searched most in the last 7 days (`kg_query_labels`, `WARM_PROJECTS`). It
+loads nothing more past 30% of its memory limit (`WARM_MEMORY`), and a load that fails is logged and the next one runs.
+`GET /v1/health/ready` answers 503 until the warm ends, or for at most `WARM_DEADLINE` (240 s), past which the api is
+ready all the same and logs `ready before the kg warm finished` with the projects not held yet; those go on loading.
+With `EVO_HUB_KG_SERVE_URL` set the api warms nothing and is ready once it opened, and kg-serve warms its own the same
+way behind its own `/v1/health/ready`.
+
 The api keeps its snapshots within that limit (`SnapshotCoordinator._ease`). A large graph's snapshot is gigabytes,
 and a build's new snapshot is made beside the old one: on a hub whose largest graph's snapshot took about 4.4 GB, two
 large graphs held, or the largest loaded again beside itself, went over a 7 GB limit; the kernel killed the api, and
@@ -5810,8 +5821,15 @@ the recovery job fails and queues again any build that was running when the dump
 503 and lists the failed component when Postgres, the bucket or a configured model gateway does not answer within 3
 seconds; a hub without the S3 variables reports `r2: unconfigured`, one without `EVO_HUB_GATEWAY_SECRET` reports
 `gateway: off`, and both stay healthy. `GET /v1/health/live` only says the process serves requests.
-The container healthcheck uses the live route on purpose: an R2 outage must not get the api restarted while it still
-answers from its cache. Point uptime monitoring at `/v1/health`.
+`GET /v1/health/ready`, without sign-in, says whether the api takes traffic (`evo_agents.hub.server.readiness`): 503
+with `status: starting` until it migrated, opened its pools and warmed its graphs (section Memories, skills and
+knowledge graphs, the warm after a start), then 200 with `status: ready`, which it keeps through an outage of Postgres
+or R2, since it reads neither. It answers 503 with `status: draining` again only once drained: `docker kill --signal
+USR1 <container>` from the host, or the process stopping. Draining changes nothing else; the api answers every request
+until it stops, while the proxy, which routes only to a healthy container, sends new ones elsewhere. `kg_warmed` and
+`kg_pending` count the projects the warm loaded and those it has yet to load. The compose file's healthcheck of the api
+probes the ready route, with a `start_period` of 300 s for the start and the warm: an R2 outage must not get the api
+marked unhealthy while it still answers from its cache. Point uptime monitoring at `/v1/health`.
 
 **Logs.** The api and the worker write JSON lines to stderr. The api writes one access line per request, with its
 id and without the query string, and one line per MCP tool call with its name and outcome but not its arguments.
