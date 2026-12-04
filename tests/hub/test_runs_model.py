@@ -398,6 +398,7 @@ def test_decisions_and_notices_the_plan_names():
         "cron_paused",
         "run_admin_action",
         "kg_build_halted",
+        "network_unreached",
         "machine_stopped",
         "run_stuck",
         "plan_idle",

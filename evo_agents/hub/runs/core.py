@@ -552,6 +552,7 @@ NOTICE_KINDS = (
     "cron_paused",  # the hub paused a cron job: its owner lost a role or seat, or its runs failed (``server.cron.service.fire``)
     "run_admin_action",  # an admin of the project acted on a run the member dispatched (``runs.service.admin_acts``)
     "kg_build_halted",  # a project's kg builds kept killing their worker, so none is queued again (``kg_build``)
+    "network_unreached",  # a run queued needing a network no ready node of its pool reaches (``runs.service.networks``)
     MACHINE_STOPPED_NOTICE,
     RUN_STUCK_NOTICE,
     PLAN_IDLE_NOTICE,

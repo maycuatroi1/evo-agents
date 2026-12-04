@@ -355,30 +355,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/admin/users/{login}/admin": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Make Admin
-         * @description Make ``login`` a hub admin, beside those EVO_HUB_ADMINS lists.
-         */
-        put: operations["make_admin_v1_admin_users__login__admin_put"];
-        post?: never;
-        /**
-         * Unmake Admin
-         * @description Take back the hub admin a hub admin made of ``login``: 409 for a login EVO_HUB_ADMINS lists, or the last admin.
-         */
-        delete: operations["unmake_admin_v1_admin_users__login__admin_delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/admin/projects/{project}/grants/{login}": {
         parameters: {
             query?: never;
@@ -2995,47 +2971,6 @@ export interface paths {
         patch: operations["update_pool_v1_worker_pools__name__patch"];
         trace?: never;
     };
-    "/v1/worker-pools/{name}/nodes": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Add Pool Node
-         * @description Make a live worker of the pool's owner a node of the pool: it takes the pool's slots and projects, keeps its
-         *     own projects and the runs it holds.
-         */
-        post: operations["add_pool_node_v1_worker_pools__name__nodes_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/worker-pools/{name}/nodes/{worker}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /**
-         * Remove Pool Node
-         * @description Take a node out of the pool: the worker stays live, in no pool, and the runs it holds go on.
-         */
-        delete: operations["remove_pool_node_v1_worker_pools__name__nodes__worker__delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/worker-pools/{name}/tokens": {
         parameters: {
             query?: never;
@@ -3431,27 +3366,6 @@ export interface paths {
          *     priority, highest first, then the oldest. 409 for a run that is no longer queued.
          */
         post: operations["priority_v1_projects__project__runs__run_id__priority_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/projects/{project}/runs/{run_id}/profile": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Profile
-         * @description Move a queued run of the project to another agent profile, for a writer of it: the profile is checked as a
-         *     dispatch checks it, and the run is placed on the new agent's pool. 409 for a run that is no longer queued.
-         */
-        post: operations["profile_v1_projects__project__runs__run_id__profile_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -9595,46 +9509,6 @@ export interface paths {
         patch: operations["rebind_secret_v1_secrets__name__patch"];
         trace?: never;
     };
-    "/v1/projects/{project}/secret-scrubs": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Scrub Value
-         * @description Replace a leaked value with *** in what the hub keeps of the project, and scan its transcripts for it.
-         */
-        post: operations["scrub_value_v1_projects__project__secret_scrubs_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/projects/{project}/secret-scrubs/{scrub_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Show Scrub
-         * @description A scrub of the project: the rows it masked and, once its scan is done, the sessions that hold the value.
-         */
-        get: operations["show_scrub_v1_projects__project__secret_scrubs__scrub_id__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/secrets/{name}/shares": {
         parameters: {
             query?: never;
@@ -9674,86 +9548,6 @@ export interface paths {
          * @description Revoke a share: its secret's owner may, and a hub admin may revoke any.
          */
         delete: operations["revoke_share_v1_shares__share_id__delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/secret-transfers": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Open Transfer
-         * @description Open a request to copy the caller's secret here from another hub: one key pair, open TRANSFER_SECONDS.
-         */
-        post: operations["open_transfer_v1_secret_transfers_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/secret-transfers/{token}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Complete Transfer
-         * @description Open the value sealed to the request's key and keep it as the caller's secret; the request is used then.
-         */
-        post: operations["complete_transfer_v1_secret_transfers__token__post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/secrets/{name}/seal": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Seal Secret
-         * @description Seal the caller's secret to the key of another hub's request, fetched from that hub: never in clear.
-         */
-        post: operations["seal_secret_v1_secrets__name__seal_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/secret-transfers/{token}/key": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Transfer Key
-         * @description The public key of an open request, which the hub the secret comes from seals the value to.
-         */
-        get: operations["transfer_key_v1_secret_transfers__token__key_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -9885,8 +9679,8 @@ export interface paths {
         head?: never;
         /**
          * Change Account
-         * @description Rename the caller's account ``name`` or change its weight, priority or weekly budget, or pause or resume it; a
-         *     resume also ends its cooldown, save one that needs a new sign-in (``end_cooldown``).
+         * @description Change the weight, priority or weekly budget of the caller's account ``name``, or pause or resume it; a resume
+         *     also ends its cooldown, save one that needs a new sign-in (``end_cooldown``).
          */
         patch: operations["change_account_v1_accounts__name__patch"];
         trace?: never;
@@ -11972,13 +11766,7 @@ export interface paths {
         delete: operations["delete_bridge_v1_chats__chat_id__bridges__bridge_id__delete"];
         options?: never;
         head?: never;
-        /**
-         * Patch Bridge
-         * @description Pause bridge ``bridge_id`` of the chat (nothing of the chat goes out to its group) or make it active again, and
-         *     set the bound on the turns of bots in one thread of its group (0: none). A chat admin does it from the web or the
-         *     CLI, a hub admin from either; audited as chat.bridge_set.
-         */
-        patch: operations["patch_bridge_v1_chats__chat_id__bridges__bridge_id__patch"];
+        patch?: never;
         trace?: never;
     };
     "/v1/chats/{chat_id}/work": {
@@ -15077,27 +14865,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/projects/{project}/loop/items/{item_id}/state": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Set Item State
-         * @description Set a work item of the project's Loop queued (handed out again), done or cancelled, for a writer of the project;
-         *     audited as loop.item_state.
-         */
-        post: operations["set_item_state_v1_projects__project__loop_items__item_id__state_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/projects/{project}/loop/goals": {
         parameters: {
             query?: never;
@@ -15661,11 +15428,6 @@ export interface components {
         };
         /** AccountChange */
         AccountChange: {
-            /**
-             * Name
-             * @description a new name for it, free among the caller's secrets; its bindings, shares and pools stay
-             */
-            name?: string | null;
             /**
              * Weight
              * @description its share in a weighted pool; 0 leaves it
@@ -21156,34 +20918,6 @@ export interface components {
              * Format: date-time
              */
             linked_at: string;
-            /**
-             * State
-             * @description paused: nothing of the chat goes out to the group until a chat admin makes it active
-             * @default active
-             * @enum {string}
-             */
-            state: "active" | "paused";
-            /**
-             * Bot Turns
-             * @description the turns of bots one thread of the group takes after a person last wrote there, as a chat admin or the group set it (0: no bound); null when none was set, and the plugin's default applies
-             */
-            bot_turns?: number | null;
-        };
-        /**
-         * ChatBridgeChange
-         * @description What PATCH /v1/chats/{id}/bridges/{bridge_id} changes of a bridge; a field left out stays as it is.
-         */
-        ChatBridgeChange: {
-            /**
-             * State
-             * @description paused: nothing of the chat goes out to the group; active: it goes out again
-             */
-            state?: ("active" | "paused") | null;
-            /**
-             * Bot Turns
-             * @description the turns of bots one thread of the group takes after a person last wrote there; 0: no bound
-             */
-            bot_turns?: number | null;
         };
         /** ChatBridgeCode */
         ChatBridgeCode: {
@@ -27538,23 +27272,6 @@ export interface components {
              * @description when the newest pass of the reaper (job hub.recover_runs) that succeeded ended; older than 5 minutes fails the status as reaper
              */
             reaper_last_pass_at?: string | null;
-            /**
-             * Commit
-             * @description the commit the hub's image was built from, when its build passed EVO_HUB_COMMIT
-             */
-            commit?: string | null;
-            /** @description the tag nightly as the hub last read it; null until a read succeeded */
-            nightly?: components["schemas"]["Nightly"] | null;
-            /**
-             * Behind Nightly
-             * @description whether the hub runs behind nightly; null while nightly or its version is unread. Fails nothing
-             */
-            behind_nightly?: boolean | null;
-            /**
-             * Behind Nightly Since
-             * @description since when the hub runs behind nightly; its hub admins are told after 24 hours
-             */
-            behind_nightly_since?: string | null;
         };
         /**
          * HealthReport
@@ -31034,42 +30751,6 @@ export interface components {
              */
             at: string;
         };
-        /**
-         * LoopItemState
-         * @description A work item of the Loop after a person set its state.
-         */
-        LoopItemState: {
-            /** Project */
-            project: string;
-            /** Id */
-            id: number;
-            /** Kind */
-            kind: string;
-            /** Key */
-            key: string;
-            /**
-             * State
-             * @enum {string}
-             */
-            state: "queued" | "running" | "watching" | "waiting_human" | "done" | "cancelled";
-            /** Reason */
-            reason: string | null;
-            /**
-             * Was
-             * @description the state it had before
-             * @enum {string}
-             */
-            was: "queued" | "running" | "watching" | "waiting_human" | "done" | "cancelled";
-        };
-        /** LoopItemStateIn */
-        LoopItemStateIn: {
-            /**
-             * State
-             * @description queued: hand it out again; done: close it as delivered; cancelled: close it, by a person
-             * @enum {string}
-             */
-            state: "queued" | "done" | "cancelled";
-        };
         /** LoopItems */
         LoopItems: {
             /** Project */
@@ -33668,6 +33349,23 @@ export interface components {
             targets: string[];
         };
         /**
+         * NetworkWait
+         * @description A network a queued run needs (label net=<name>, plan workers-know-their-networks) and the ready nodes of its
+         *     pool that reach it now; none: the run waits until one does.
+         */
+        NetworkWait: {
+            /**
+             * Network
+             * @description the network's name, as the project declares it
+             */
+            network: string;
+            /**
+             * Nodes
+             * @description the names of the ready nodes of the run's pool that reach it now
+             */
+            nodes: string[];
+        };
+        /**
          * NetworkWrite
          * @description PUT /v1/projects/{project}/networks/{name}: the network as it is to be, all of it.
          */
@@ -33871,25 +33569,6 @@ export interface components {
              * @description curator.collect counted the night's figures
              */
             figures: boolean;
-        };
-        /** Nightly */
-        Nightly: {
-            /**
-             * Commit
-             * @description the commit the tag nightly pointed to at the last read
-             */
-            commit: string;
-            /**
-             * Version
-             * @description the package version at that commit; null until it was read
-             */
-            version: string | null;
-            /**
-             * Read At
-             * Format: date-time
-             * @description when the hub last read nightly
-             */
-            read_at: string;
         };
         /**
          * NightlyRead
@@ -38581,14 +38260,6 @@ export interface components {
             /** Last Heartbeat At */
             last_heartbeat_at: string | null;
         };
-        /** PoolNodeRequest */
-        PoolNodeRequest: {
-            /**
-             * Worker
-             * @description the id or the name of a live worker to add
-             */
-            worker: string;
-        };
         /**
          * PoolPolicy
          * @description What PATCH .../account-pools/{pool} changes; a field left out stays as it is.
@@ -39736,17 +39407,6 @@ export interface components {
              * @description the fields whose value differs from the revision before
              */
             changed: string[];
-        };
-        /**
-         * ProfileChange
-         * @description What POST /v1/projects/{p}/runs/{id}/profile changes of a queued run of the project.
-         */
-        ProfileChange: {
-            /**
-             * Profile
-             * @description the handle of the agent profile the run goes under from now on
-             */
-            profile: string;
         };
         /** ProgramCount */
         ProgramCount: {
@@ -44283,6 +43943,11 @@ export interface components {
             /** @description a queued step run that waits for another run of the same plan and repo, which has edited files the step names; null otherwise */
             overlap_wait?: components["schemas"]["OverlapWait"] | null;
             /**
+             * Network Wait
+             * @description a queued run that needs networks (net=<name> in its selector): each, with the ready nodes of its pool that reach it now; null otherwise
+             */
+            network_wait?: components["schemas"]["NetworkWait"][] | null;
+            /**
              * Warning
              * @description set on the answer of a dispatch alone: no worker could take the run as it queued, why, and the command that fixes it (`evo-agents hub run candidates` says more); null otherwise
              */
@@ -46173,38 +45838,6 @@ export interface components {
             limit: number;
         };
         /**
-         * SealedSecret
-         * @description What the hub the secret comes from gives the CLI: the value sealed to the other hub's key, never in clear.
-         */
-        SealedSecret: {
-            /** To */
-            to: string;
-            /** Transfer */
-            transfer: string;
-            sealed: components["schemas"]["SealedValue"];
-        };
-        /**
-         * SealedValue
-         * @description A value sealed to a request's key (``sealing.seal_to``): nothing in it reads as the value.
-         */
-        SealedValue: {
-            /**
-             * Epk
-             * @description the public key drawn for this value alone, base64
-             */
-            epk: string;
-            /**
-             * Nonce
-             * @description AES-GCM's nonce, base64
-             */
-            nonce: string;
-            /**
-             * Ciphertext
-             * @description the value with its kind and target, base64
-             */
-            ciphertext: string;
-        };
-        /**
          * SeatAdd
          * @description A seat for a person (login) or for an agent profile (agent and project).
          */
@@ -46370,82 +46003,6 @@ export interface components {
              * @description names of the caller's own worker pools, in place of its binding: each node of each gets it, the nodes that join later too; empty for any worker of the caller; never with workers
              */
             pools?: string[] | null;
-        };
-        /**
-         * SecretScrub
-         * @description A scrub as its project's admins see it: what it masked, never the value.
-         */
-        SecretScrub: {
-            /** Id */
-            id: number;
-            /** Project */
-            project: string;
-            /**
-             * Value Sha256
-             * @description the first 8 hex digits of the SHA-256 of the value
-             */
-            value_sha256: string;
-            /**
-             * Counts
-             * @description the rows it masked by kind, of run_events, runs, chat_messages, inbox, notifications, decisions, answers
-             */
-            counts: {
-                [key: string]: number;
-            };
-            /**
-             * Kg Build
-             * @description the build of the project's graph it queued; null when none was
-             */
-            kg_build: number | null;
-            /**
-             * State
-             * @description where its scan of the project's transcripts is: scanning, done or failed
-             * @enum {string}
-             */
-            state: "scanning" | "done" | "failed";
-            /**
-             * Sessions
-             * @description the sessions whose transcripts hold the value, which `hub sessions delete` deletes; null until the scan is done
-             */
-            sessions: string[] | null;
-            /**
-             * Error
-             * @description why the scan failed; null unless it did
-             */
-            error: string | null;
-            /**
-             * Created At
-             * Format: date-time
-             */
-            created_at: string;
-            /** Scanned At */
-            scanned_at: string | null;
-        };
-        /** SecretScrubRequest */
-        SecretScrubRequest: {
-            /**
-             * Value
-             * Format: password
-             * @description the leaked value, 8 to 16384 bytes of UTF-8; never stored in the clear, never shown again
-             */
-            value: string;
-        };
-        /**
-         * SecretSeal
-         * @description POST /v1/secrets/{name}/seal: seal the caller's secret to the key of request ``transfer`` of the hub at
-         *     ``to``, which this hub fetches from that hub itself.
-         */
-        SecretSeal: {
-            /**
-             * To
-             * @description the URL of the hub it goes to
-             */
-            to: string;
-            /**
-             * Transfer
-             * @description the token of that hub's request
-             */
-            transfer: string;
         };
         /** SecretWrite */
         SecretWrite: {
@@ -51576,7 +51133,7 @@ export interface components {
              * @description a kind of notification: decision, proposal or a notice's
              * @enum {string}
              */
-            kind: "decision" | "proposal" | "push_default_branch" | "merge_default_branch" | "plan_finished" | "run_failed" | "curator_brief" | "curator_paused" | "author_waiting" | "chat_mention" | "chat_added" | "plugin_disabled" | "builder_proposal" | "canvas_baseline" | "merge_paused" | "release" | "pm_daily" | "pm_escalation" | "run_outputs" | "loop_paused" | "goal_review" | "loop_brief" | "plugin_notice" | "autonomy" | "worker_doctor" | "browser_needs_login" | "curator_probe_report" | "opportunity_window" | "market_install_request" | "market_license_expiring" | "today" | "kg_optimize" | "agent_pool_empty" | "srs_adopt" | "kg_pipeline" | "system_daily_cap" | "srs_review" | "srs_reviewed" | "srs_comment" | "ops_cap" | "ops_paused" | "ops_digest" | "cron_paused" | "run_admin_action" | "kg_build_halted" | "machine_stopped" | "run_stuck" | "plan_idle" | "hub_behind";
+            kind: "decision" | "proposal" | "push_default_branch" | "merge_default_branch" | "plan_finished" | "run_failed" | "curator_brief" | "curator_paused" | "author_waiting" | "chat_mention" | "chat_added" | "plugin_disabled" | "builder_proposal" | "canvas_baseline" | "merge_paused" | "release" | "pm_daily" | "pm_escalation" | "run_outputs" | "loop_paused" | "goal_review" | "loop_brief" | "plugin_notice" | "autonomy" | "worker_doctor" | "browser_needs_login" | "curator_probe_report" | "opportunity_window" | "market_install_request" | "market_license_expiring" | "today" | "kg_optimize" | "agent_pool_empty" | "srs_adopt" | "kg_pipeline" | "system_daily_cap" | "srs_review" | "srs_reviewed" | "srs_comment" | "ops_cap" | "ops_paused" | "ops_digest" | "cron_paused" | "run_admin_action" | "kg_build_halted" | "network_unreached" | "machine_stopped" | "run_stuck" | "plan_idle";
             /**
              * Tier
              * @description interrupt: pushed to the member's devices; brief: only in Today and the Inbox; off: in the Inbox alone. The Inbox, the bell and the channels get every notification whatever its tier; null: back to the hub's default
@@ -51590,7 +51147,7 @@ export interface components {
              * @description a kind of notification: decision, proposal or a notice's
              * @enum {string}
              */
-            kind: "decision" | "proposal" | "push_default_branch" | "merge_default_branch" | "plan_finished" | "run_failed" | "curator_brief" | "curator_paused" | "author_waiting" | "chat_mention" | "chat_added" | "plugin_disabled" | "builder_proposal" | "canvas_baseline" | "merge_paused" | "release" | "pm_daily" | "pm_escalation" | "run_outputs" | "loop_paused" | "goal_review" | "loop_brief" | "plugin_notice" | "autonomy" | "worker_doctor" | "browser_needs_login" | "curator_probe_report" | "opportunity_window" | "market_install_request" | "market_license_expiring" | "today" | "kg_optimize" | "agent_pool_empty" | "srs_adopt" | "kg_pipeline" | "system_daily_cap" | "srs_review" | "srs_reviewed" | "srs_comment" | "ops_cap" | "ops_paused" | "ops_digest" | "cron_paused" | "run_admin_action" | "kg_build_halted" | "machine_stopped" | "run_stuck" | "plan_idle" | "hub_behind";
+            kind: "decision" | "proposal" | "push_default_branch" | "merge_default_branch" | "plan_finished" | "run_failed" | "curator_brief" | "curator_paused" | "author_waiting" | "chat_mention" | "chat_added" | "plugin_disabled" | "builder_proposal" | "canvas_baseline" | "merge_paused" | "release" | "pm_daily" | "pm_escalation" | "run_outputs" | "loop_paused" | "goal_review" | "loop_brief" | "plugin_notice" | "autonomy" | "worker_doctor" | "browser_needs_login" | "curator_probe_report" | "opportunity_window" | "market_install_request" | "market_license_expiring" | "today" | "kg_optimize" | "agent_pool_empty" | "srs_adopt" | "kg_pipeline" | "system_daily_cap" | "srs_review" | "srs_reviewed" | "srs_comment" | "ops_cap" | "ops_paused" | "ops_digest" | "cron_paused" | "run_admin_action" | "kg_build_halted" | "network_unreached" | "machine_stopped" | "run_stuck" | "plan_idle";
             /**
              * Tier
              * @description interrupt: pushed to the member's devices; brief: only in Today and the Inbox; off: in the Inbox alone. The Inbox, the bell and the channels get every notification whatever its tier
@@ -52620,63 +52177,6 @@ export interface components {
             /** Bytes */
             bytes: number;
         };
-        /**
-         * TransferComplete
-         * @description POST /v1/secret-transfers/{token}: the sealed value, for this hub to open and keep as the caller's secret.
-         */
-        TransferComplete: {
-            sealed: components["schemas"]["SealedValue"];
-        };
-        /**
-         * TransferKey
-         * @description The public half of a request's key pair, which the hub the secret comes from seals the value to.
-         */
-        TransferKey: {
-            /**
-             * Id
-             * @description the request's id on this hub, which both audit rows name
-             */
-            id: number;
-            /** Token */
-            token: string;
-            /**
-             * Name
-             * @description the secret the request is for: no other opens with it
-             */
-            name: string;
-            /**
-             * Public Key
-             * @description X25519, 32 bytes raw, in base64
-             */
-            public_key: string;
-            /**
-             * Expires At
-             * Format: date-time
-             * @description after this the request is refused
-             */
-            expires_at: string;
-        };
-        /**
-         * TransferOpen
-         * @description POST /v1/secret-transfers: a request to copy the caller's secret ``name`` from the hub at ``source`` here.
-         */
-        TransferOpen: {
-            /**
-             * Name
-             * @description the secret's name, on both hubs
-             */
-            name: string;
-            /**
-             * Source
-             * @description the URL of the hub the secret comes from
-             */
-            source: string;
-            /**
-             * Project
-             * @description the project of this hub it is bound to, on which the caller holds writer (admin for kind forge); left out for a personal secret
-             */
-            project?: string | null;
-        };
         /** TriageActed */
         TriageActed: {
             /**
@@ -53054,26 +52554,6 @@ export interface components {
             utilization?: number | null;
             /** Resets At */
             resets_at?: string | null;
-        };
-        /**
-         * UserAdmin
-         * @description Whether a login is a hub admin, after a hub admin set its flag (PUT or DELETE /v1/admin/users/{login}/admin).
-         */
-        UserAdmin: {
-            /** Login */
-            login: string;
-            /** Admin */
-            admin: boolean;
-            /**
-             * Listed
-             * @description EVO_HUB_ADMINS lists the login the account answers to: the flag stays on
-             */
-            listed: boolean;
-            /**
-             * Granted
-             * @description a hub admin made it one, which DELETE takes back
-             */
-            granted: boolean;
         };
         /** UserEmail */
         UserEmail: {
@@ -55641,140 +55121,6 @@ export interface operations {
             };
             /** @description Forbidden */
             403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    make_admin_v1_admin_users__login__admin_put: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                login: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["UserAdmin"];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    unmake_admin_v1_admin_users__login__admin_delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                login: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["UserAdmin"];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description Conflict */
-            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -66154,147 +65500,6 @@ export interface operations {
             };
         };
     };
-    add_pool_node_v1_worker_pools__name__nodes_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description the pool's name */
-                name: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PoolNodeRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Pool"];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    remove_pool_node_v1_worker_pools__name__nodes__worker__delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description the pool's name */
-                name: string;
-                worker: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Pool"];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     list_join_tokens_v1_worker_pools__name__tokens_get: {
         parameters: {
             query?: never;
@@ -67742,78 +66947,6 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["PriorityChange"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Run"];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    profile_v1_projects__project__runs__run_id__profile_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                project: string;
-                run_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ProfileChange"];
             };
         };
         responses: {
@@ -91378,137 +90511,6 @@ export interface operations {
             };
         };
     };
-    scrub_value_v1_projects__project__secret_scrubs_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                project: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SecretScrubRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SecretScrub"];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description Unprocessable Entity */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description Service Unavailable */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-        };
-    };
-    show_scrub_v1_projects__project__secret_scrubs__scrub_id__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                project: string;
-                /** @description the scrub's id */
-                scrub_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SecretScrub"];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     list_shares_v1_secrets__name__shares_get: {
         parameters: {
             query?: never;
@@ -91690,260 +90692,6 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    open_transfer_v1_secret_transfers_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["TransferOpen"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TransferKey"];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description Unprocessable Entity */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-        };
-    };
-    complete_transfer_v1_secret_transfers__token__post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description the random name of the request */
-                token: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["TransferComplete"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SecretWritten"];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description Unprocessable Entity */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-        };
-    };
-    seal_secret_v1_secrets__name__seal_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description unique among the caller's secrets */
-                name: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SecretSeal"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SealedSecret"];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description Unprocessable Entity */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-        };
-    };
-    transfer_key_v1_secret_transfers__token__key_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description the random name of the request */
-                token: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TransferKey"];
-                };
-            };
-            /** @description Not Found */
-            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -92409,15 +91157,6 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description Conflict */
-            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -101320,78 +100059,6 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Chat"];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description Unprocessable Entity */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-        };
-    };
-    patch_bridge_v1_chats__chat_id__bridges__bridge_id__patch: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                chat_id: number;
-                bridge_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ChatBridgeChange"];
-            };
-        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -112865,78 +111532,6 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    set_item_state_v1_projects__project__loop_items__item_id__state_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                project: string;
-                item_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["LoopItemStateIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LoopItemState"];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description Conflict */
-            409: {
                 headers: {
                     [name: string]: unknown;
                 };

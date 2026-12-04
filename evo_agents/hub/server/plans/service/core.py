@@ -328,6 +328,29 @@ def problems_refusal(project: str, plan_id: str, codes: list[str]) -> tuple[str,
     return message, [{"path": PROBLEMS_PATH, "message": f"no problem {code} in project {project}"} for code in codes]
 
 
+async def missing_networks(conn: AsyncConnection, project_id: int, old: dict | None, new: dict) -> list[str]:
+    """The networks ``new`` names, at its level or a step's, that ``old`` did not and the project has none of (plan
+    workers-know-their-networks), in the order ``new`` names them."""
+    from evo_agents.hub.server.runs.service import networks as run_networks  # it reads plans through the dispatch
+
+    held = set(run_networks.named(old)) if isinstance(old, dict) else set()
+    added = [name for name in run_networks.named(new) if name not in held]
+    if not added:
+        return []
+    known = await run_networks.known(conn, project_id)
+    return [name for name in added if name not in known]
+
+
+def networks_refusal(project: str, plan_id: str, names: list[str]) -> tuple[str, list[dict]]:
+    """The message and detail of the 422 of a write naming networks ``names``, which project ``project`` lacks."""
+    which = f"network {names[0]}" if len(names) == 1 else f"networks {', '.join(names)}"
+    message = (
+        f"plan {plan_id} names {which}, which project {project} does not have: see `evo-agents hub project network "
+        "list`, or set it with `evo-agents hub project network set`. Nothing was written"
+    )
+    return message, [{"path": "networks", "message": f"no network {name} in project {project}"} for name in names]
+
+
 def problem_warnings(body: dict) -> list[Problem]:
     """The warning of a plan written with no problem named; none for a plan that names one."""
     return [] if named_problems(body) else [Problem(path=PROBLEMS_PATH, message=NO_PROBLEMS)]
@@ -411,6 +434,10 @@ async def _write_refused(conn: AsyncConnection, access: ProjectAccess, found: He
     missing = await missing_problems(conn, access.project_id, before, body)
     if missing:
         message, detail = problems_refusal(access.name, body["id"], missing)
+        raise PlanError(422, message, detail=detail)
+    unknown = await missing_networks(conn, access.project_id, before, body)
+    if unknown:
+        message, detail = networks_refusal(access.name, body["id"], unknown)
         raise PlanError(422, message, detail=detail)
     refused = await plan_write_refusal(conn, access.project_id, body["id"], before, body, **curator)
     if refused is not None:

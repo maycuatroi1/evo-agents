@@ -7142,7 +7142,7 @@ def test_0290_adds_the_networks_of_a_project_and_of_a_worker_and_going_back_drop
     assert not columns(hub_db, "project_networks")
     assert "networks" not in columns(hub_db, "workers")
     move_to(hub_db, "0290")
-    assert {"project_id", "name", "targets", "is_default", "updated_by", "updated_at"} <= set(
+    assert {"project_id", "name", "targets", "is_default", "updated_by", "updated_at", "unreached_notified_at"} <= set(
         columns(hub_db, "project_networks")
     )
     assert "networks" in columns(hub_db, "workers")
