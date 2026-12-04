@@ -50,7 +50,9 @@ MANIFEST = {
   sends it.
 - The web names a kind on the Notifications page and in the Inbox with its own words (`inbox.noticeKind` of
   `web/messages/en.json` and `vi.json`), and shows a kind it has no words for by its name, `deliverables_run_done`
-  say. A feature of the hub adds its kinds there in the same change; a core plugin of another package cannot yet.
+  say. A feature of the hub adds its kinds there in the same change, with an icon in `NOTICE_LOOK` of
+  `web/src/components/inbox/badges.tsx`: that map must hold every kind the messages name, or the web's build fails. A
+  core plugin of another package cannot add words yet.
 - `default_tier` is how members' chat channels treat the kind until someone chooses (core plugin API 1.10): `now` for
   an event that asks the member to act (a task to do, a question to answer), `digest` for progress they only follow,
   `off` for what belongs in the Inbox alone. Left out, it is `digest`.
