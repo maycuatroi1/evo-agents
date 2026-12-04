@@ -46,12 +46,14 @@ from evo_agents.secret_patterns import (
     SLACK_TOKEN,
     STRIPE_KEY,
     TELEGRAM_BOT_TOKEN,
+    TRAILING,
     URI_PASSWORD,
     sentence_password,
 )
 
 # Names of variables and keys that hold a secret: an environment variable in upper case with one of these words in
 # it, or a key in any case that ends with one.
+MIN_NAMED_LENGTH = 6  # the shortest value after a label (_NAMED) once the punctuation that ends a sentence is cut
 _SECRET_WORDS = r"TOKEN|SECRET|PASSWORD|PASSWD|PASSPHRASE|API_?KEY|ACCESS_?KEY|SECRET_?KEY|PRIVATE_?KEY|CREDENTIALS?"
 _NAMED = re.compile(
     r"""
@@ -90,7 +92,7 @@ SECRET_PATTERNS = (
     # Basic credentials of an Authorization header
     (re.compile(r"(?P<head>\bAuthorization\s*:\s*Basic\s+)[A-Za-z0-9+/=]{8,}", re.IGNORECASE), r"\g<head>" + MASK),
     # The value of a variable or key named as a secret
-    (_NAMED, r"\g<head>" + MASK),
+    (_NAMED, lambda found: _after_label(found)),
 )
 
 
@@ -110,6 +112,14 @@ def _sentence_password(found: re.Match) -> str:
     if value is None:
         return found[0]
     return found["head"] + MASK + found["value"][len(value) :]
+
+
+def _after_label(found: re.Match) -> str:
+    """The value after a label replaced by ``***``, the punctuation that ends the sentence left after the mask."""
+    value = found[0][len(found["head"]) :].rstrip(TRAILING)
+    if len(value) < MIN_NAMED_LENGTH:  # punctuation made up the length: no value
+        return found[0]
+    return found["head"] + MASK + found[0][len(found["head"]) + len(value) :]
 
 
 def _pem(found: re.Match) -> str:
@@ -157,7 +167,11 @@ def secret_spans(text: str) -> list[tuple[int, int]]:
     found = [match.span() for match in PEM_PRIVATE_KEY.finditer(text)]
     found += [match.span() for _, pattern in PROVIDER_KEYS for match in pattern.finditer(text)]
     found += [match.span("value") for match in URI_PASSWORD.finditer(text)]
-    found += [(match.end("head"), match.end()) for pattern in _AFTER_HEAD for match in pattern.finditer(text)]
+    for pattern in _AFTER_HEAD:
+        for match in pattern.finditer(text):
+            value = text[match.end("head") : match.end()].rstrip(TRAILING)
+            if len(value) >= MIN_NAMED_LENGTH:  # a value of punctuation alone is none
+                found.append((match.end("head"), match.end("head") + len(value)))
     for match in SENTENCE_PASSWORD.finditer(text):
         value = sentence_password(match)
         if value is not None:

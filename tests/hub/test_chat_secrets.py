@@ -42,6 +42,7 @@ def test_chat_secret_kept_text_names_each_value_everywhere_and_masks_the_rest():
 def test_chat_secret_references_survive_the_hubs_redaction():
     for text in (
         "the password is [secret:chat-7-42-1]",
+        "the password for northwind is [secret:chat-7-42-1]",
         "PASSWORD=[secret:chat-7-42-1]",
         "lumen://deploy:[secret:chat-7-42-1]@lumenops.example",
         "https://lumenops.example/?token=[secret:chat-7-42-1]",
@@ -98,3 +99,17 @@ def test_chat_secret_graph_item_masks_a_message_stored_verbatim():
     )
     item = message_item("chats", row, {"level": "internal"})
     assert item["body"]["text"] == "the password is ***, see [secret:chat-7-40-1]"
+
+
+def test_chat_secret_keeps_the_value_of_a_password_for_a_name_and_the_period_after_a_named_value():
+    text = f"the password for northwind is {PASSWORD}"
+    assert chat_secrets.values(text, 16384) == [PASSWORD]
+    kept = chat_secrets.kept_text(text, {PASSWORD: chat_secrets.secret_name(7, 42, 1)})
+    assert kept == "the password for northwind is [secret:chat-7-42-1]"
+    title = chat_runs.turn_title("reviewer", "Release talk", text)
+    assert PASSWORD not in title and "***" in title
+    sentence = f"Use NORTHWIND_PASSWORD={PASSWORD}. Do not share it."
+    assert chat_secrets.values(sentence, 16384) == [PASSWORD]
+    assert chat_secrets.kept_text(sentence, {PASSWORD: chat_secrets.secret_name(7, 43, 1)}) == (
+        "Use NORTHWIND_PASSWORD=[secret:chat-7-43-1]. Do not share it."
+    )

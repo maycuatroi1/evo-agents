@@ -14,7 +14,7 @@ import pytest
 from evo_agents.hub import log
 from evo_agents.hub import redact as redaction
 from evo_agents.hub.log import MASK
-from evo_agents.hub.redact import redact, redact_data
+from evo_agents.hub.redact import redact, redact_data, secret_spans
 
 
 @pytest.fixture(autouse=True)
@@ -235,3 +235,48 @@ def test_redact_masks_a_password_written_in_a_sentence(text):
 )
 def test_redact_keeps_a_sentence_about_passwords_that_gives_none(text):
     assert redact(text) == text
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "the password for northwind-demo is Zq8xT27vPq>",
+        "Password of the northwind account is Zq8xT27vPq.",
+        "mật khẩu của northwind là Zq8xT27vPq",
+        "mat khau cua northwind la Zq8xT27vPq",
+        "mật khẩu wifi: Zq8xT27vPq",
+        "mat khau wifi = Zq8xT27vPq",
+        "pass của tài khoản northwind là Zq8xT27vPq",
+        "pass cua tai khoan northwind la Zq8xT27vPq",
+    ],
+)
+def test_redact_masks_a_password_with_words_between_the_label_and_the_verb(text):
+    cleaned = redact(text)
+    assert "Zq8" not in cleaned and MASK in cleaned, cleaned
+    spans = secret_spans(text)
+    assert [text[start:end] for start, end in spans] == ["Zq8xT27vPq"]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "the password for northwind is required",
+        "password for the account is incorrect",
+        "mật khẩu của northwind là gì",
+        "please pass the salt, it is Zq8xT27vPq",
+        "pass the ball, the score is Zq8xT27vPq",
+        "the password for northwind. Then it is Zq8xT27vPq",
+        "the password for northwind is <your-password>",
+    ],
+)
+def test_redact_keeps_prose_about_a_password_for_something_that_gives_none(text):
+    assert redact(text) == text
+    assert secret_spans(text) == []
+
+
+def test_redact_keeps_the_period_that_ends_a_sentence_outside_a_named_value():
+    text = "Use NORTHWIND_PASSWORD=Zq8xT27vPq. Do not share it."
+    assert redact(text) == f"Use NORTHWIND_PASSWORD={MASK}. Do not share it."
+    assert [text[start:end] for start, end in secret_spans(text)] == ["Zq8xT27vPq"]
+    text = 'config "token": Zq8xT27vPq!)'
+    assert [text[start:end] for start, end in secret_spans(text)] == ["Zq8xT27vPq"]

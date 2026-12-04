@@ -1063,7 +1063,10 @@ Credentials card.
   (`evo_agents.hub.redact`, `credentials.redact`) before the spool, not only the lease values: provider keys, hub
   tokens, `NAME=value` of a secret's name, the password of a URI, Telegram bot tokens (`<bot id>:<35 characters>`) and
   a password written in a sentence, in Vietnamese or English with or without marks, after `:`, `=`, `là` or `is`
-  (`mật khẩu là ...`, `password is ...`). A placeholder, a plain word or a short number after those words stays. The
+  (`mật khẩu là ...`, `password is ...`), also with what it is for between the label and the verb (`password for
+  northwind is ...`, `mật khẩu của tài khoản northwind là ...`, `mật khẩu wifi: ...`). A placeholder, a plain word or
+  a short number after those words stays, and so does the punctuation that ends the sentence, after a `NAME=value`
+  as after a sentence's password. The
   knowledge graph's `redact_file` reads the same patterns from `evo_agents/secret_patterns.py`. There is no pattern for
   base64 in general: only the lines of a value the hub or the daemon knows are masked, so other base64 data in an
   event stays.
@@ -1416,7 +1419,8 @@ A person who writes a password, a token, a key or a `NAME=value` into a message 
 MCP tool `chat_message`, from a bridged group or the CLI) does not lose the message: the hub keeps the value as their
 secret and stores the message with `[secret:NAME]` in its place (`evo_agents/hub/chat_secrets.py`,
 `evo_agents/hub/server/chats/service/secrets.py`). What counts as a value is what the hub's redaction masks
-(`redact.secret_spans`): a password in a sentence, the value after `NAME=` or `Bearer`, a provider's key or token, the
+(`redact.secret_spans`): a password in a sentence, the value after `NAME=` or `Bearer` (without the period or other
+punctuation that ends the sentence), a provider's key or token, the
 password of a URI, a private key in PEM, at most ten a message of 6 bytes to 16 KiB each.
 
 Each value becomes a secret of kind env of the sender named `chat-<chat>-<message>-<n>`, the n-th value of the
