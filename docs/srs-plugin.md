@@ -496,7 +496,7 @@ with a leading `-`, `*`, `1.`, `2)` or `ac3:` taken off. They are `ac1` and up, 
 (SHA-256) of its words once Markdown marks and runs of white space are left out. A use case with no expectation has
 none. Nothing is stored for a criterion itself: the version's items are the source.
 
-A result is one row of `srs_acceptance_results` (migration 0285), kept by the use case and the digest of the words, so
+A result is one row of `srs_acceptance_results` (migration 0290), kept by the use case and the digest of the words, so
 a criterion that only moves (`ac2` becomes `ac1`) keeps its result, and one whose words change is unchecked again, its
 old results history. Its outcome is:
 
