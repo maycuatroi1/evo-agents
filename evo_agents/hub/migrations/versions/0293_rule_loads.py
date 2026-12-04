@@ -1,7 +1,7 @@
 """The rules each run loaded into its prompt, and those its budget cut.
 
-Revision ID: 0287
-Revises: 0286
+Revision ID: 0293
+Revises: 0292
 Create Date: 2026-12-04
 
 Plan corrections-reach-every-run, step 2. rule_loads holds one row per rule and run whose prompt the block of active
@@ -16,8 +16,8 @@ Going back drops the table.
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0287"
-down_revision = "0286"
+revision = "0293"
+down_revision = "0292"
 branch_labels = None
 depends_on = None
 

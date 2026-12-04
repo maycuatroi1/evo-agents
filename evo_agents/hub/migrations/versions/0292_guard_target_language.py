@@ -1,7 +1,7 @@
 """The language a repo the guard checks declares.
 
-Revision ID: 0286
-Revises: 0285
+Revision ID: 0292
+Revises: 0291
 Create Date: 2026-12-04
 
 Plan corrections-reach-every-run, step 4. guard_targets gains language: the language the titles and bodies of pull
@@ -15,8 +15,8 @@ Going back drops the column and its check.
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0286"
-down_revision = "0285"
+revision = "0292"
+down_revision = "0291"
 branch_labels = None
 depends_on = None
 

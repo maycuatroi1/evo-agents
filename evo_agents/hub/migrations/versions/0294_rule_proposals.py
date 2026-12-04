@@ -1,7 +1,7 @@
 """The rules an agent proposes from a correction, and where each correction was read.
 
-Revision ID: 0288
-Revises: 0287
+Revision ID: 0294
+Revises: 0293
 Create Date: 2026-12-04
 
 Plan corrections-reach-every-run, step 3. The names below are copies of ``evo_agents.hub.rules`` as of this revision,
@@ -19,8 +19,8 @@ Going back drops the four columns.
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0288"
-down_revision = "0287"
+revision = "0294"
+down_revision = "0293"
 branch_labels = None
 depends_on = None
 

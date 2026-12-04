@@ -827,8 +827,8 @@ signal_keys, signals, signal_ingest_keys, hub_events = tables_signals.signal_tab
 goals, goal_revisions = tables_goals.goal_tables(metadata)  # the goals of a project (0091)
 problems, problem_revisions = tables_problems.problem_tables(metadata)  # the problems of a project (0134)
 problem_evidence = tables_problems.evidence_table(metadata)  # the lines of evidence of a problem (0137)
-rules, rule_revisions, rule_recurrences = tables_rules.rule_tables(metadata)  # the rules, kept as revisions (0285)
-rule_loads = tables_rules.loads_table(metadata)  # the rules each run loaded or cut (0287)
+rules, rule_revisions, rule_recurrences = tables_rules.rule_tables(metadata)  # the rules, kept as revisions (0291)
+rule_loads = tables_rules.loads_table(metadata)  # the rules each run loaded or cut (0293)
 intakes = tables_intake.intake_table(metadata)  # the intakes of a project (0138)
 opportunities, opportunity_revisions, opportunity_answers = tables_opportunities.opportunity_tables(
     metadata

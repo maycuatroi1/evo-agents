@@ -3775,7 +3775,7 @@ named), a status (`proposed`, waiting for a person to accept it; `active`; `reti
 source (manual, memory, run, chat, session or curator) with a reference into it, a sensitivity label, its author, its
 revisions and its recurrences: each time a correction said it again while it was active, with the words of that
 correction as evidence. Its code is `R-<number>`, given in order on the hub and never again: a rule is retired, never
-deleted. Tables `rules`, `rule_revisions` and `rule_recurrences`, schema 0285; `rule_loads`, schema 0287.
+deleted. Tables `rules`, `rule_revisions` and `rule_recurrences`, schema 0291; `rule_loads`, schema 0293.
 
 A writer of a project writes, accepts and retires its rules, and a reader reads them when their label passes the read
 rule (the grant on the web, else the session's sink). Each person does the same with their own personal rules, which
@@ -3812,7 +3812,7 @@ recurrences. A rule whose line does not fit is cut and the next ones are tried. 
 when the person the run acts for reads its label through the agent's sink and the run's agent holds the audience it
 names, as for the confirmed answers.
 
-Table `rule_loads` (schema 0287) keeps, once per run and rule, each rule the block held (`loaded`) and each one its
+Table `rule_loads` (schema 0293) keeps, once per run and rule, each rule the block held (`loaded`) and each one its
 budget cut (`cut`), with the rule's revision. `evo-agents hub rule show R-<n>` counts them and lists the newest runs.
 
 A local session with the evo-hub plugin, Claude Code or Codex, gets the same kind of block at SessionStart
@@ -3831,7 +3831,7 @@ A proposal that says an active rule in reach again (the project's rules and the 
 corrected; the rule `--of` names, else the one whose words are closest, `rules.matching`) is a recurrence of that
 rule, with the evidence and the project it was read in, not a new rule. Any other becomes a proposed rule that names
 the person it is shown to (`asked_of`: a chat run's dispatcher, else who dispatched the run, else the caller), the
-evidence and the project (schema 0288). The person gets a notice `rule_proposed` in their inbox, and in a chat run the
+evidence and the project (schema 0294). The person gets a notice `rule_proposed` in their inbox, and in a chat run the
 hub also replies in the thread with the one command that accepts (`rule accept R-n`), edits (`rule set R-n --content`)
 or drops (`rule retire R-n`) it. The Curator's review run proposes the same way on a night of its lens `corrections`
 (source curator), for the corrections no agent turned into a rule (`docs/curator.md`).
