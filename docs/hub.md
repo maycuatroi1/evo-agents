@@ -95,7 +95,7 @@ Origin and a CSRF value, and the worker's its `evw_` token (`docs/workers.md`).
 | sign-in | `/v1/auth/config`, `/v1/auth/github`, `/v1/auth/whoami`, `/v1/auth/logout`, `/v1/auth/web/{login,callback,csrf,logout}` |
 | tokens | `GET /v1/tokens`, `DELETE /v1/tokens/{id}` |
 | emails | `GET` and `POST /v1/emails` (`?user=LOGIN` for another member, a hub admin only), `DELETE /v1/emails/{id}` |
-| admin | `/v1/admin/overview`, `/v1/admin/users`, `/v1/admin/stats`, `/v1/admin/projects/{project}/grants/{login}`, `/v1/admin/audit`, `/v1/admin/tokens`, `/v1/admin/kg/prune`, `/v1/admin/kg/scrub`, `/v1/admin/kg/scrub/purge` |
+| admin | `/v1/admin/overview`, `/v1/admin/users`, `/v1/admin/stats`, `/v1/admin/projects/{project}/grants/{login}`, `/v1/admin/audit`, `/v1/admin/tokens`, `GET /v1/admin/logs`, `/v1/admin/kg/prune`, `/v1/admin/kg/scrub`, `/v1/admin/kg/scrub/purge` |
 | invite links | `POST` and `GET /v1/admin/invites`, `POST /v1/admin/invites/{id}/revoke`, for hub admins; `POST /v1/invites/accept`, for any member signed in; `POST /v1/invites/preview`, public, for the link's page (section Signing in, Invite links) |
 | org chart | `GET /v1/org`, `GET /v1/org/runs`, `POST /v1/org/units`, `PATCH /v1/org/units/{slug}`, `POST .../units/{slug}/archive`, `POST /v1/org/seats`, `PATCH /v1/org/seats/{seat_id}`, `POST .../seats/{seat_id}/end`, `PUT /v1/org/ceilings`: the units, seats and autonomy ceilings of the hub's people and agents (`docs/org-chart.md`) |
 | autonomy levels | `GET /v1/autonomy`, `PUT /v1/autonomy/prefs`: the effective autonomy of a person or an agent on a repo, and a person's own preference (`docs/autonomy.md`); `GET`/`PUT /v1/autonomy/run-reach`: what a person's runs that run as them reach (`docs/credentials.md`) |
@@ -326,6 +326,7 @@ evo-agents hub admin grant alice demo --role writer --max-level internal
 evo-agents hub admin revoke alice demo
 evo-agents hub admin users
 evo-agents hub admin stats      # rows in every table
+evo-agents hub admin logs --service worker --since 6h --grep "run:42"   # the newest lines a service logged
 evo-agents hub admin telegram-unlink alice   # unlink a member's Telegram chat
 evo-agents hub admin channel-link alice telegram chat_id:=4242 user_id:=4242 --unique-on chat_id   # link a chat for them
 evo-agents hub admin channel-unlink alice telegram
@@ -5470,6 +5471,9 @@ environment, never in a committed file.
 | `EVO_HUB_S3_INTERNAL_ENDPOINT` | api, worker | optional: where the hub itself calls the same store, such as `http://seaweedfs:8333` on the platform's network when `EVO_HUB_S3_ENDPOINT` is a public hostname behind a proxy that caps a request's body (Cloudflare takes 100 MB); presigned URLs keep `EVO_HUB_S3_ENDPOINT`; set without the four, the hub does not start |
 | `EVO_HUB_SENTRY_DSN` | api, worker | optional error reporting |
 | `EVO_HUB_LOG_LEVEL` | api, worker | `DEBUG`, `INFO` (default), `WARNING` or `ERROR` |
+| `EVO_HUB_LOG_DIR` | api, worker, worker-kg, deliver, plugins | where each service also writes its log lines to files, `/logs` on the compose volume; unset, stderr only (section Operations, Logs) |
+| `EVO_HUB_LOG_SERVICE` | any | the directory under `EVO_HUB_LOG_DIR` a process writes to, one of `api`, `worker`, `worker-kg`, `deliver` and `plugins`; unset, the command names it (`hub serve` the api, `hub worker --queue kg` worker-kg) |
+| `EVO_HUB_LOG_DAYS`, `EVO_HUB_LOG_MAX_BYTES` | api, worker, worker-kg, deliver, plugins | what each service keeps of its log files: files older than `14` days go, then the oldest past `2147483648` bytes (2 GiB) |
 | `EVO_HUB_BLOB_CONCURRENCY` | api | uploads one process checks and copies in the blob store at once, every commit together; default `32`, at most `256` |
 | `EVO_HUB_KG_KEEP_ARTIFACTS` | api, worker | newest graph files older builds uploaded that stay in the bucket, per project; older ones are deleted every hour; default `3`, at least `1` |
 | `EVO_HUB_KG_UPLOAD_MAX_BYTES` | api | the largest archive (`.zip`, `.tar`, `.tar.gz`, `.tgz`) a writer may upload as a graph source with `evo-agents hub kg upload`, in bytes; default `21474836480` (20 GiB), at most 600 GiB |
@@ -5654,6 +5658,16 @@ answers from its cache. Point uptime monitoring at `/v1/health`.
 **Logs.** The api and the worker write JSON lines to stderr. The api writes one access line per request, with its
 id and without the query string, and one line per MCP tool call with its name and outcome but not its arguments.
 Tokens, worker pairing codes, DSN passwords, S3 keys and presigned signatures are masked before a line is written.
+With `EVO_HUB_LOG_DIR` set, the api, worker, worker-kg, deliver and plugins services write the same lines to files
+under `<dir>/<service>/` as well, one file per process (`<host>-<pid>-<time>.log`), so the lines of a container
+outlive it on the volume. A file ends at 64 MB or at the end of its UTC day; each service keeps 14 days of files and
+at most 2 GiB (`EVO_HUB_LOG_DAYS`, `EVO_HUB_LOG_MAX_BYTES`), the oldest deleted first. A file that cannot be written,
+on a full disk say, never stops a process: its lines go to stderr only for five minutes, then it tries again. A hub
+admin reads them with `evo-agents hub admin logs --service S [--since 72h] [--grep TEXT] [--limit N] [--json]`, or
+`GET /v1/admin/logs` with the same parameters: the newest lines (1,000 by default, at most 10,000) written within
+`since` (at most `14d`), oldest first, with `truncated` true when older ones were left out. Each line is masked
+again on its way out, and `grep` is matched, in any case, against the masked line. Each read adds a `logs.read`
+audit row naming the service, the window and the text searched for; a member gets 403.
 Set `EVO_HUB_SENTRY_DSN` to also send errors to Sentry; an event carries no request body, query string, cookie or
 local variable and goes through the same masking.
 
