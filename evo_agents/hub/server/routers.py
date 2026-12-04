@@ -454,6 +454,7 @@ def store() -> Routers:
         problems.router,
         problem_evidence.router,
         rules.router,
+        rules.worker_router,  # the rules the agent of a run proposes from a correction
         opportunities.router,
         opportunity_evidence.router,
         intake.router,

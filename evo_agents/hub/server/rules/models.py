@@ -42,6 +42,8 @@ class Rule(BaseModel):
     written_by: str = Field(description="who wrote this revision")
     created_at: datetime = Field(description="when the rule was made")
     written_at: datetime = Field(description="when this revision was written")
+    asked_of: str | None = Field(None, description="a rule proposed from a correction: the person it is shown to")
+    evidence: str | None = Field(None, description="a rule proposed from a correction: the words of the correction")
 
 
 class RuleWritten(Rule):
@@ -182,3 +184,39 @@ class RuleStatusChange(StrictModel):
 
     note: str | None = Field(None, max_length=rules.MAX_NOTE_CHARS, description="why, for the history")
     if_revision: int | None = Field(None, ge=1, description="409 unless the rule is at this revision now")
+
+
+class RuleProposal(StrictModel):
+    """A rule an agent proposes from a person's correction (POST /v1/rules/propose in a local session, POST
+    /v1/worker/runs/{id}/rules in a run): what it says, its scope, the words of the correction, and the active rule it
+    says again when the agent knows it."""
+
+    content: str = Field(min_length=1, max_length=rules.MAX_CONTENT_CHARS, description="the rule, in one line")
+    evidence: str = Field(min_length=1, max_length=rules.MAX_EVIDENCE_CHARS, description="the words of the correction")
+    scope: Literal["project", "personal", "repo"] = rules.PROJECT  # pyright: ignore[reportInvalidTypeForm]
+    project: str | None = Field(None, pattern=PROJECT_NAME, description="a local session: the project it was read in")
+    repo: str | None = Field(None, min_length=1, max_length=rules.MAX_REPO_CHARS, description="scope repo: its repo")
+    path: str | None = Field(None, min_length=1, max_length=rules.MAX_PATH_CHARS, description="scope repo: a path")
+    of_rule: str | None = Field(None, pattern=rules.REF, description="the active rule it says again, R-<number>")
+
+    @field_validator("content", "evidence")
+    @classmethod
+    def _text(cls, value: str) -> str:
+        return _said(value)
+
+    @model_validator(mode="after")
+    def _whole(self):
+        if (self.scope == rules.REPO) != (self.repo is not None) or (self.path is not None and self.repo is None):
+            raise ValueError("a rule of scope repo names its repo (and maybe a path), and no other rule does")
+        if self.path is not None:
+            self.path = self.path.strip("/") or None
+        return self
+
+
+class RuleProposed(BaseModel):
+    """What a proposal became: a recurrence of an active rule, or a new proposed rule."""
+
+    recurrence: bool = Field(description="true: it said an active rule again, which counted a recurrence")
+    number: int | None = Field(description="the recurrence's number in the rule, when it is one")
+    asked_of: str | None = Field(description="the person the proposed rule is shown to; null for a recurrence")
+    rule: Rule

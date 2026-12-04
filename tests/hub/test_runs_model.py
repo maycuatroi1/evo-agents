@@ -399,6 +399,7 @@ def test_decisions_and_notices_the_plan_names():
         "run_admin_action",
         "kg_build_halted",
         "network_unreached",
+        "rule_proposed",
         "machine_stopped",
         "run_stuck",
         "plan_idle",

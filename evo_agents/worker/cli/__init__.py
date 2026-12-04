@@ -16,7 +16,7 @@
 - ``recovery list|restore`` (``recovery``): the work kept before a worktree or an evo-run branch was removed.
 - ``browser install|login|state`` (``browser``): the Chromium of the runs dispatched with a browser.
 - ``step``, ``ask``, ``wait``, ``notify``, ``finding``, ``propose``, ``plan``, ``put``, ``chat``, ``repo``,
-  ``triage``, ``playbook``, ``output``, ``backup``, ``probe``, ``merge-check``, ``curator``, ``agent``, ``escalate``,
+  ``triage``, ``playbook``, ``rule``, ``output``, ``backup``, ``probe``, ``merge-check``, ``curator``, ``agent``, ``escalate``,
   ``work``, ``cron`` and ``ops``: the commands of a run's agent, a module each (``AgentCommand`` of ``base``). They read the run
   from EVO_RUN_ID, EVO_WORKER_HOME and the run's record there (``base.AgentRunContext``), call the hub with the
   worker's token, and refuse to run outside a run of a kind they serve.
@@ -65,6 +65,7 @@ from evo_agents.worker.cli.recovery import RECOVERY
 from evo_agents.worker.cli.register import REGISTER
 from evo_agents.worker.cli.repo import REPO
 from evo_agents.worker.cli.revoke import REVOKE
+from evo_agents.worker.cli.rule import RULE
 from evo_agents.worker.cli.run import RUN
 from evo_agents.worker.cli.selftest import SELFTEST
 from evo_agents.worker.cli.service import SERVICE
@@ -95,7 +96,7 @@ def tree() -> Group:
             GIT_CREDENTIAL,
             ENV,
             *(STEP, ASK, WAIT, NOTIFY, FINDING, PROPOSE, PLAN, PUT),
-            *(CHAT, REPO, TRIAGE, PLAYBOOK, OUTPUT, BACKUP, PROBE, MERGE_CHECK),
+            *(CHAT, REPO, TRIAGE, PLAYBOOK, RULE, OUTPUT, BACKUP, PROBE, MERGE_CHECK),
             *(CURATOR, AGENT, ESCALATE, WORK, CRON, OPS),
             PROJECTS,
             LIST,

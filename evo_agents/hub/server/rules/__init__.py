@@ -10,6 +10,16 @@
 - PUT /v1/rules/{ref}: the next revision of the content or the label. POST .../accept makes a proposed or retired rule
   active, POST .../retire retires one; each 409 when the rule has that status already. ``if_revision`` other than the
   revision now is 409. A rule is never deleted.
+- POST /v1/rules/propose (a local session, the caller's own correction in ``project``) and POST
+  /v1/worker/runs/{id}/rules (the agent of a run the worker holds; a command, browser or question run has no agent):
+  a rule proposed from a correction (schema 0288). One that says an active rule in reach again (the project's, and the
+  personal ones of the person corrected; the one ``of_rule`` names, else the closest, ``rules.matching``) adds a
+  recurrence to it. Any other is a new proposed rule with the words of the correction as evidence, shown to the person
+  corrected (a chat run's dispatcher, else who dispatched the run, else the caller): a notice ``rule_proposed`` in
+  their inbox, and a message of the hub in a chat run's thread, naming the one command that accepts, edits or drops it.
+  The Curator's review run proposes through the same route (source curator), never a personal rule.
+- The daily job ``hub.rule_upkeep`` retires a proposal nobody answered in ``rules.PROPOSAL_DAYS`` days, and posts the
+  signal ``delivery.repeat_correction_rate`` of the day before for each project with rules.
 
 A personal rule is its owner's alone: nobody else reads it, and a scoped token (the agent of a run) neither reads nor
 writes one. A rule of a project or a repo is read by a reader of the project, when its label passes the read rule (the

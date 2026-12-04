@@ -17,7 +17,10 @@ night's date (``lenses_for``), so every lens comes round within a few nights and
 On a night of the lens ``product`` (PRODUCT, plan loop-engine, criterion a9) the run also proposes: claims through the
 tool ``canvas__propose`` of the plugin canvas and changes of the autonomy policy through ``builder__propose`` of kind
 policy, each where the project enables that plugin and only on such a night (``evo_agents.hub.server.collect.
-looks_through``); members decide them, and the run changes no claim, baseline, goal or policy itself.
+looks_through``); members decide them, and the run changes no claim, baseline, goal or policy itself. On a night of
+the lens ``corrections`` (CORRECTIONS, plan corrections-reach-every-run, criterion a4) it proposes the rules the
+corrections of the sessions call for, through ``evo-agents worker rule propose`` like any run: the hub counts one that
+says an active rule again as a recurrence, and shows any other to the project's writers as a proposed rule.
 
 Evidence is one of EVIDENCE_KINDS, written ``session:ID[:FIELD:INDEX]`` (a session of the project, and an entry of
 one of the lists of its facet, else of its digest), ``transcript:ID[:FILE]:LINE`` (a line of a transcript of a session
@@ -53,6 +56,7 @@ from datetime import date
 from typing import Literal, get_args
 
 from evo_agents.hub.curator import corrections
+from evo_agents.hub.rules import PROPOSE_COMMAND
 from evo_agents.hub.runs.core import MAX_PROMPT_BYTES, RESULT_DIR, RESULT_FILE, clip
 from evo_agents.hub.runs.prompts import OUTPUTS_RULE
 from evo_agents.hub.tiers import CHANGE_KINDS, REJECTED_DAYS, normalize_path
@@ -205,6 +209,16 @@ FIGURE_KEYS = (
 # any other night, so a long one does not push the others out of FIGURES_BYTES.
 LENS_FIGURES = {"runtime": "runtime", "harness": "harness", "product": "product"}
 PRODUCT = "product"  # the lens that proposes claims through the plugin canvas and changes of the autonomy policy
+CORRECTIONS = "corrections"  # the lens that proposes the rules the corrections of the sessions call for
+# The corrections lens, plan corrections-reach-every-run, criterion a4: a correction no agent turned into a rule.
+CORRECTIONS_LINES = (
+    "",
+    "# Rules from corrections",
+    "For each correction of a person in the sessions read tonight that no rule says yet, propose the rule: "
+    f"`{PROPOSE_COMMAND} --content TEXT --evidence TEXT [--scope project|repo:NAME[:PATH]] [--of R-N]`, with the "
+    "rule in one line and the person's words as evidence. One that says an active rule again counts as a recurrence of "
+    "it (name it with --of); never propose a personal rule, and never the same rule twice in a night.",
+)
 LENS_FIGURE_ITEMS = 5
 
 # The causes of the failures the figures count, in the order a text is tried against them: the first that matches.
@@ -803,6 +817,8 @@ def build_review_prompt(
     lines += [f"- {name}: {LENSES.get(name, name)}" for name in lenses]
     if PRODUCT in lenses:
         lines += _product_lines(project, plugins)
+    if CORRECTIONS in lenses:
+        lines += CORRECTIONS_LINES
     lines += optimize or []
     goal_lines = [
         f"- {goal.get('id')}: {' '.join(str(goal.get('what') or '').split())}"

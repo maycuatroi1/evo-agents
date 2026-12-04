@@ -38,6 +38,8 @@ from evo_agents.hub.opportunities import STATUSES as OPPORTUNITY_STATUSES
 from evo_agents.hub.plans.core import AREAS, STEP_STATUSES
 from evo_agents.hub.problems import REF as PROBLEM_REF
 from evo_agents.hub.problems import STATUSES as PROBLEM_STATUSES
+from evo_agents.hub.rules import MAX_CONTENT_CHARS as RULE_CONTENT_CHARS
+from evo_agents.hub.rules import MAX_EVIDENCE_CHARS as RULE_EVIDENCE_CHARS
 from evo_agents.hub.rules import REF as RULE_REF
 from evo_agents.hub.rules import SCOPES as RULE_SCOPES
 from evo_agents.hub.rules import STATUSES as RULE_STATUSES
@@ -366,6 +368,29 @@ HUB_TOOLS = [
             "type": "object",
             "properties": {"code": {"type": "string", "pattern": RULE_REF, "description": "R-<number>"}},
             "required": ["code"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "rule_propose",
+        "description": (
+            "Propose a rule when the person corrects you in this session (says you did something wrong, or repeats "
+            "what they told you before): content is the rule in one line, evidence their words. The hub counts one "
+            "that says an active rule again (name it with of_rule, R-<number>) as a recurrence of it; any other "
+            "becomes a proposed rule shown to the person to accept, edit or drop, which expires after 7 days."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "content": {"type": "string", "minLength": 1, "maxLength": RULE_CONTENT_CHARS},
+                "evidence": {"type": "string", "minLength": 1, "maxLength": RULE_EVIDENCE_CHARS},
+                "scope": {"type": "string", "enum": list(RULE_SCOPES), "description": "default: project"},
+                "repo": {"type": "string", "description": "scope repo: its repo"},
+                "path": {"type": "string", "description": "scope repo: a path in it"},
+                "of_rule": {"type": "string", "pattern": RULE_REF, "description": "the active rule it says again"},
+                "project": _PROJECT,
+            },
+            "required": ["content", "evidence"],
             "additionalProperties": False,
         },
     },

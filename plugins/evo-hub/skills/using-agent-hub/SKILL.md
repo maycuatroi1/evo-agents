@@ -26,6 +26,16 @@ list them; without evo-kg, evo-hub serves them from the hub's graph.
 - Memories of type `user` and `feedback` stay yours; `project` and `reference` memories of a project are seen by its
   members. Write nothing about a person into a shared type.
 
+## Rules from corrections
+
+- When the person corrects you (says you did something wrong, or repeats what they told you before), fix it, then
+  propose the rule they mean, once: the MCP tool `rule_propose` or `evo-agents hub rule propose --content TEXT
+  --evidence TEXT [--scope project|personal|repo:NAME[:PATH]] [--of R-N]` in a local session, `evo-agents worker rule
+  propose` with the same flags inside a run of a worker. Give the rule in one line and their words as evidence.
+- The hub counts a proposal that says an active rule again as a recurrence of that rule (name it with `--of` when
+  you know it); any other becomes a proposed rule shown to the person to accept, edit or drop. Unanswered, it expires
+  after 7 days. Do not propose a rule for a one-off request that is not a correction.
+
 ## Plans
 
 - `plan_list` lists the plans of the project with their revision and progress; `plan_show` returns a plan, or one
@@ -151,6 +161,7 @@ list them; without evo-kg, evo-hub serves them from the hub's graph.
 | `problem_evidence` | the lines of evidence of a problem (E-<number>): source, place, speaker, excerpt, signal, label, who confirmed, and the count of independent sources |
 | `rule_list` | the rules you see (R-<number>): your personal ones and the project's, active first, with scope, status and recurrences |
 | `rule_show` | one rule whole: content, scope, status, source, author, label, its revisions and newest recurrences |
+| `rule_propose` | propose a rule from the person's correction, with their words as evidence: a recurrence of the active rule it says again, else a proposed rule shown to them |
 | `opportunity_list` | the project's opportunities (O-<number>) by rank, with status, owner and window |
 | `opportunity_show` | one opportunity whole: what could be won, who benefits, the leverage, the window, the problems it answers (a count for those you hold no grant on), and its evidence count |
 | `opportunity_evidence` | the lines of evidence of an opportunity (E-<number>): source, place, speaker, excerpt, signal, label, who confirmed, and the count of independent sources |

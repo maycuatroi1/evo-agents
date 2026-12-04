@@ -145,9 +145,9 @@ Origin and a CSRF value, and the worker's its `evw_` token (`docs/workers.md`).
 answer. It takes a machine token, or the worker token of the agent of a run (below), never a web session, and the
 `Host` header must be the host of `EVO_HUB_PUBLIC_URL` or a loopback name. Runtimes reach it through
 `evo-agents hub mcp`, a stdio proxy that adds the token, the session's project (`X-Evo-Project`) and its sink
-(`X-Evo-Sink`, `claude-code@anthropic` by default). Its 47 tools are the seven `kg_*` tools of `evo-agents kg serve`
+(`X-Evo-Sink`, `claude-code@anthropic` by default). Its 48 tools are the seven `kg_*` tools of `evo-agents kg serve`
 plus `memory_search`, `memory_get`, `memory_write`, `plan_list`, `plan_show`, `plan_handoff`, `plan_step`,
-`problem_list`, `problem_show` and `problem_evidence` (the project's problems and their evidence), `rule_list` and `rule_show` (the rules the caller sees, section Rules), `opportunity_list`, `opportunity_show` and `opportunity_evidence` (its opportunities and their evidence, `docs/opportunities.md`), `intake_list` and `intake_show` (its intakes, `docs/problems.md`), `ask_member` (a question of a local session,
+`problem_list`, `problem_show` and `problem_evidence` (the project's problems and their evidence), `rule_list`, `rule_show` and `rule_propose` (the rules the caller sees, and a rule proposed from a correction, section Rules), `opportunity_list`, `opportunity_show` and `opportunity_evidence` (its opportunities and their evidence, `docs/opportunities.md`), `intake_list` and `intake_show` (its intakes, `docs/problems.md`), `ask_member` (a question of a local session,
 `docs/notifications.md`), `skill_list`, `hub_projects`, `run_tool_stats`,
 what the Curator's review run reads: `curator_figures`, `digest_list`, `digest_show`, `run_events`, `decision_list`,
 `curator_replay` (the replays of the Curator's changes, `docs/curator.md`, Replays), `curator_probe_report` (the
@@ -3818,6 +3818,28 @@ budget cut (`cut`), with the rule's revision. `evo-agents hub rule show R-<n>` c
 A local session with the evo-hub plugin, Claude Code or Codex, gets the same kind of block at SessionStart
 (`plugins/evo-hub/README.md`; `evo_agents/hub/hooks.py`): the signed-in person's active personal rules, in every project, and the
 active project rules of the harness the session opens, when it opens one.
+
+### Rules proposed from corrections
+
+When a person corrects an agent, the agent fixes what it did and proposes the rule they mean, with their words as
+evidence: `evo-agents worker rule propose --content TEXT --evidence TEXT [--scope project|personal|repo:NAME[:PATH]]
+[--of R-N]` inside a run (POST `/v1/worker/runs/{id}/rules`; every run with an agent, not a command, browser or
+question run), and `evo-agents hub rule propose` with the same flags or the MCP tool `rule_propose` in a local session
+(POST `/v1/rules/propose`). The prompt of chat, plan and step runs and the skill `using-agent-hub` say when.
+
+A proposal that says an active rule in reach again (the project's rules and the personal ones of the person
+corrected; the rule `--of` names, else the one whose words are closest, `rules.matching`) is a recurrence of that
+rule, with the evidence and the project it was read in, not a new rule. Any other becomes a proposed rule that names
+the person it is shown to (`asked_of`: a chat run's dispatcher, else who dispatched the run, else the caller), the
+evidence and the project (schema 0288). The person gets a notice `rule_proposed` in their inbox, and in a chat run the
+hub also replies in the thread with the one command that accepts (`rule accept R-n`), edits (`rule set R-n --content`)
+or drops (`rule retire R-n`) it. The Curator's review run proposes the same way on a night of its lens `corrections`
+(source curator), for the corrections no agent turned into a rule (`docs/curator.md`).
+
+The daily job `hub.rule_upkeep`, at 00:13 UTC, retires each proposed rule nobody answered in 7 days, with the note
+"expired", and posts the signal `delivery.repeat_correction_rate` of the day before for each project with rules: the
+percent of that day's corrections read in the project (proposals and recurrences) that said an active rule again. It
+posts nothing on a day with no correction, under the project's ingest key `hub-rules`, made on first use.
 
 ## Goals
 

@@ -4,16 +4,22 @@ read rule of its labels; a writer of the project the writes), what a rule shows 
 from __future__ import annotations
 
 import logging
+from dataclasses import dataclass
+from datetime import UTC, date, datetime, time, timedelta
 
-from sqlalchemy.ext.asyncio import AsyncConnection
+from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub import rules
+from evo_agents.hub import rules, signals
 from evo_agents.hub.memory.core import AGENT_SINK
 from evo_agents.hub.memory.files import FRONTMATTER
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.base.auditor import Auditor
 from evo_agents.hub.server.base.errors import Conflict, Forbidden, NotFound, Unprocessable
 from evo_agents.hub.server.base.scope import Noun, ProjectScope
+from evo_agents.hub.server.base.unit_of_work import UnitOfWork
+from evo_agents.hub.server.chats.service.runs import chat_run, hub_reply
+from evo_agents.hub.server.notifications.service.notifier import NOTIFIER
 from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.rules import repository
@@ -21,13 +27,17 @@ from evo_agents.hub.server.rules.models import (
     Rule,
     RuleLoad,
     RuleNew,
+    RuleProposal,
+    RuleProposed,
     RuleRecurrence,
     RuleRevision,
     RuleShown,
     RuleStatusChange,
     RuleWrite,
 )
+from evo_agents.hub.server.runs.service.run_events import claimed_run
 from evo_agents.hub.server.security import WEB, Principal
+from evo_agents.hub.server.signals.models import SignalIn
 
 log = logging.getLogger(__name__)
 
@@ -61,6 +71,8 @@ def view(row) -> Rule:
         written_by=row.written_by,
         created_at=row.created_at,
         written_at=row.written_at,
+        asked_of=row.asked_of,
+        evidence=row.evidence,
     )
 
 
@@ -329,3 +341,221 @@ async def retire(conn: AsyncConnection, user: Principal, ref: str, body: RuleSta
         return {**fields_of(row), "status": rules.RETIRED}
 
     return await _revise(conn, user, ref, body.if_revision, audit.RULE_RETIRE, next_fields, body.note)
+
+
+# Proposals from corrections
+
+
+@dataclass(frozen=True)
+class Proposer:
+    """Where a proposal comes from: the project the correction was read in, the person who made it (whom a proposed
+    rule is shown to), the source and where in it, who writes the rule, and the chat thread a chat run answers in."""
+
+    project_id: int
+    project: str
+    asked_of: int
+    source: str
+    source_ref: str | None
+    writer: int
+    recorder: int | None  # who records a recurrence; None for the hub, from a run
+    thread: tuple[int, int] | None = None  # (chat, root message) of a chat run
+    run_id: int | None = None
+
+
+def _reply(rule: Rule) -> str:
+    """The hub's message in the thread of the correction: the proposed rule and the one command that answers it."""
+    return (
+        f"Proposed rule {rule.code} from your correction: {rule.content}\n"
+        f"Accept it: `evo-agents hub rule accept {rule.code}`. Edit it: `evo-agents hub rule set {rule.code} "
+        f"--content TEXT`. Drop it: `evo-agents hub rule retire {rule.code}`. Unanswered, it expires in "
+        f"{rules.PROPOSAL_DAYS} days."
+    )
+
+
+async def _propose(conn: AsyncConnection, user: Principal | None, by: Proposer, body: RuleProposal) -> RuleProposed:
+    """What a proposal of ``by`` becomes: a recurrence of the active rule in reach it says again (the one it names, or
+    the closest, ``rules.matching``), else a proposed rule shown to ``by.asked_of`` in their inbox, and in the thread
+    of a chat run."""
+    personal = body.scope == rules.PERSONAL
+    active = await repository.in_reach(conn, by.project_id, by.asked_of, rules.ACTIVE)
+    named = rules.number_of(body.of_rule) if body.of_rule is not None else None
+    found = rules.matching(body.content, [row._mapping for row in active], named)
+    if named is not None and found is None:
+        raise Unprocessable(f"{body.of_rule} is no active rule of {by.project} or of the person corrected")
+    if found is not None:
+        row = await repository.found(conn, found["id"], lock=True)
+        values = {
+            "evidence": body.evidence,
+            "source": by.source,
+            "source_ref": by.source_ref,
+            "created_by": by.recorder,
+            "project_id": by.project_id,
+        }
+        number = await repository.add_recurrence(conn, row.id, values)
+        log.info("rule said again", extra={"rule": rules.code(row.id), "recurrence": number})
+        return RuleProposed(
+            recurrence=True, number=number, asked_of=None, rule=view(await repository.found(conn, row.id))
+        )
+    label = {} if personal else (await signals.project_rules(conn, by.project_id)).check_push(None, "writer")
+    rule_id = await repository.insert_rule(
+        conn,
+        {
+            "scope": body.scope,
+            "project_id": None if personal else by.project_id,
+            "owner_id": by.asked_of if personal else None,
+            "repo": body.repo,
+            "path": body.path,
+            "source": by.source,
+            "source_ref": by.source_ref,
+            "created_by": by.writer,
+            "asked_of": by.asked_of,
+            "evidence": body.evidence,
+            "seen_in": by.project_id,
+        },
+    )
+    values = {"content": body.content, "status": rules.PROPOSED, "label": label, "note": None}
+    await repository.insert_revision(conn, rule_id, 1, values, by.writer)
+    rule = view(await repository.found(conn, rule_id))
+    target = f"{by.project}/rule {rule.code} revision=1 fields={','.join(rules.FIELDS)}"
+    await Auditor(conn, None if personal else by.project_id, user).record(audit.RULE_SET, target)
+    await NOTIFIER.notify(
+        conn,
+        user_id=by.asked_of,
+        kind="notice",
+        notice_kind=rules.NOTICE,
+        title=f"Proposed rule {rule.code}: accept, edit or drop it",
+        body=rule.content,
+        project_id=by.project_id,
+        run_id=by.run_id,
+        link=f"/p/{by.project}/rules",
+    )
+    if by.thread is not None:
+        await hub_reply(conn, by.thread[0], by.thread[1], _reply(rule))
+    log.info("rule proposed", extra={"rule": rule.code, "source": by.source})
+    return RuleProposed(recurrence=False, number=None, asked_of=rule.asked_of, rule=rule)
+
+
+async def propose(conn: AsyncConnection, user: Principal, body: RuleProposal) -> RuleProposed:
+    """A rule the caller's local session proposes from their own correction in ``body.project``: a recurrence of an
+    active rule it says again, or a proposed rule shown to the caller."""
+    if body.project is None:
+        raise Unprocessable("name the project the correction was read in")
+    if body.scope == rules.PERSONAL and not personal_allowed(user):
+        raise Forbidden("the agent of a run never writes a personal rule")
+    access = await _project(conn, user, body.project, write=False)
+    by = Proposer(access.project_id, access.name, user.user_id, rules.SESSION, None, user.user_id, user.user_id)
+    return await _propose(conn, user, by, body)
+
+
+async def propose_from_run(conn: AsyncConnection, user: Principal, run_id: int, body: RuleProposal) -> RuleProposed:
+    """A rule the agent of run ``run_id``, which the worker of ``user`` holds, proposes from a correction: of the
+    person the run acts for (a chat run's dispatcher, else who dispatched it), in the run's project."""
+    await claimed_run(conn, user, run_id)
+    row = await repository.run_row(conn, run_id)
+    if row is None or row.state not in runs.HELD_STATES or row.kind in rules.NO_PROPOSAL_KINDS:
+        raise NotFound(f"run {run_id} proposes no rule: it is not held, or has no agent")
+    if body.project is not None and body.project != row.project:
+        raise Unprocessable(f"run {run_id} is a run of {row.project}: a run proposes rules of its own project")
+    asked_of, thread, source, ref = row.dispatched_by, None, rules.RUN, f"run:{run_id}"
+    if row.kind == "chat":
+        chat = await chat_run(conn, run_id)
+        if chat is not None:
+            asked_of, thread = chat.dispatcher_id, (chat.chat_id, chat.root_id)
+            source, ref = rules.CHAT, f"chat:{chat.chat_id}/{chat.message_id}"
+    elif row.kind == "review":
+        if body.scope == rules.PERSONAL:
+            raise Unprocessable("the Curator proposes rules of the project or a repo, never a personal one")
+        source = rules.CURATOR
+    by = Proposer(row.project_id, row.project, asked_of, source, ref, row.dispatched_by, None, thread, run_id)
+    return await _propose(conn, None, by, body)
+
+
+# Upkeep: proposals nobody answered, and the daily signal
+
+
+async def expire(conn: AsyncConnection, now: datetime) -> list[str]:
+    """Retire each rule proposed more than PROPOSAL_DAYS before ``now`` that nobody answered, with EXPIRED_NOTE; the
+    codes retired."""
+    done = []
+    for row in await repository.proposed_before(conn, now - timedelta(days=rules.PROPOSAL_DAYS)):
+        held = await repository.found(conn, row.id, lock=True)
+        if held is None or held.status != rules.PROPOSED or held.revision != row.revision:
+            continue
+        values = {**fields_of(held), "status": rules.RETIRED, "note": rules.EXPIRED_NOTE}
+        await repository.insert_revision(conn, held.id, held.revision + 1, values, held.created_by)
+        target = f"rule {rules.code(held.id)} revision={held.revision + 1} fields=status"
+        await Auditor(conn, held.project_id, None).record(audit.RULE_RETIRE, target)
+        done.append(rules.code(held.id))
+    if done:
+        log.info("proposed rules expired", extra={"rules": ",".join(done)})
+    return done
+
+
+async def _pusher(conn: AsyncConnection, project_id: int) -> signals.Pusher | None:
+    """The pusher of the project's ingest key ``rules.INGEST_KEY``, made on first use and owned by the project's first
+    admin; None when the project has no admin or revoked the key."""
+    owner = await repository.first_admin(conn, project_id)
+    if owner is None:
+        return None
+    held = await signals.project_rules(conn, project_id)
+    found = await repository.ingest_keys(conn, project_id)
+    live = next((row for row in found if row.revoked_at is None), None)
+    if live is None and found:
+        return None
+    if live is None:
+        live = await repository.add_ingest_key(conn, project_id, held.default_label.get("level"), owner)
+    return signals.Pusher(project_id, held, "ingest", live.id, rules.INGEST_KEY, live.max_level)
+
+
+async def push_signal(conn: AsyncConnection, project_id: int, name: str, day: date, signal_days: int) -> dict:
+    """Post ``rules.SIGNAL_KEY`` of ``day`` for project ``project_id``: the percent of the day's corrections read
+    there that said an active rule again. Nothing on a day with no correction; what was done."""
+    start = datetime.combine(day, time.min, UTC)
+    corrections, repeats = await repository.correction_counts(conn, project_id, start, start + timedelta(days=1))
+    rate = rules.repeat_rate(corrections, repeats)
+    if rate is None:
+        return {"pushed": 0, "duplicates": 0, "refused": []}
+    pusher = await _pusher(conn, project_id)
+    if pusher is None:
+        return {
+            "pushed": 0,
+            "duplicates": 0,
+            "refused": [f"{name}: no admin, or the key {rules.INGEST_KEY} is revoked"],
+        }
+    item = SignalIn(
+        key=rules.SIGNAL_KEY,
+        value=rate,
+        source=rules.SIGNAL_SOURCE,
+        measured_at=start,
+        external_id=f"{rules.SIGNAL_KEY}:{day.isoformat()}",
+    )
+    pushed = await signals.push(conn, pusher, [item], signal_days)
+    refused = [f"{name}: {refusal['reason']}" for refusal in pushed.rejected]
+    return {"pushed": pushed.accepted, "duplicates": pushed.duplicates, "refused": refused}
+
+
+async def upkeep(engine: AsyncEngine, signal_days: int, now: datetime | None = None) -> dict:
+    """The daily upkeep of the rules: the proposals nobody answered in PROPOSAL_DAYS retired, then
+    ``rules.SIGNAL_KEY`` of the day before ``now`` posted for each project with rules; what was done. A project that
+    fails does not stop the others."""
+    moment = (now or datetime.now(UTC)).astimezone(UTC)
+    day = moment.date() - timedelta(days=1)
+    async with UnitOfWork(engine) as conn:
+        expired = await expire(conn, moment)
+    done = {"day": day.isoformat(), "expired": expired, "projects": 0, "pushed": 0, "duplicates": 0, "refused": []}
+    done["failed"] = []
+    async with engine.connect() as conn:
+        projects = await repository.projects_with_rules(conn)
+    for project_id, name in projects:
+        try:
+            async with UnitOfWork(engine) as conn:
+                pushed = await push_signal(conn, project_id, name, day, signal_days)
+        except Exception:
+            log.warning("%s could not be posted", rules.SIGNAL_KEY, extra={"project": name}, exc_info=True)
+            done["failed"].append(name)
+            continue
+        done["projects"] += 1
+        done["pushed"] += pushed["pushed"]
+        done["duplicates"] += pushed["duplicates"]
+        done["refused"] += pushed["refused"]
+    return done

@@ -684,6 +684,57 @@
       }
     },
     {
+      "name": "rule_propose",
+      "description": "Propose a rule when the person corrects you in this session (says you did something wrong, or repeats what they told you before): content is the rule in one line, evidence their words. The hub counts one that says an active rule again (name it with of_rule, R-<number>) as a recurrence of it; any other becomes a proposed rule shown to the person to accept, edit or drop, which expires after 7 days.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "content": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000
+          },
+          "evidence": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "personal",
+              "project",
+              "repo"
+            ],
+            "description": "default: project"
+          },
+          "repo": {
+            "type": "string",
+            "description": "scope repo: its repo"
+          },
+          "path": {
+            "type": "string",
+            "description": "scope repo: a path in it"
+          },
+          "of_rule": {
+            "type": "string",
+            "pattern": "^R-[1-9][0-9]{0,17}$",
+            "description": "the active rule it says again"
+          },
+          "project": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,99}$",
+            "description": "a project on the hub (see hub_projects); default: the session's project"
+          }
+        },
+        "required": [
+          "content",
+          "evidence"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "opportunity_list",
       "description": "The opportunities of a project on the hub by rank, each with its code (O-<number>), status (open, captured, missed, dropped), owner and window: what the project could win. opportunity_show reads one whole; opportunity_evidence reads the lines that show it is there.",
       "inputSchema": {

@@ -1,12 +1,12 @@
 """MCP on the hub (POST /mcp, ``evo_agents.hub.server.mcp.core``) and the stdio proxy ``evo-agents hub mcp``
 (``evo_agents.hub.mcp.proxy``).
 
-Checked here, as step 8 asks: tools/list names exactly the 47 tools, the kg_* ones with the schemas of ``kg serve``;
+Checked here, as step 8 asks: tools/list names exactly the 48 tools, the kg_* ones with the schemas of ``kg serve``;
 kg_* answer as ``kg serve`` does on the same store (the graph a machine built is the artifact the hub answers from); a
 memory alice writes with memory_write reaches bob's memory_search only when the read rule lets it through; POST /mcp
 without the trailing slash answers 200, never a 307; a request without a Bearer token is 401; a Host outside the
 allow-list is refused; and ``printf '{"jsonrpc":"2.0","id":1,"method":"tools/list"}\\n' | evo-agents hub mcp`` prints
-the 47 tools against ``hub serve``. Also the failure paths around them: a web session cookie, a revoked token, a
+the 48 tools against ``hub serve``. Also the failure paths around them: a web session cookie, a revoked token, a
 foreign Origin, malformed session headers, an oversized body and Postgres away at the gate; an undeclared sink, a
 missing project, a reader writing, a stale revision and bad arguments at the tools; and for the proxy, a hub that
 does not answer, refuses the token, restarts, or answers too slowly, and credentials that are missing. Neither the
@@ -105,6 +105,7 @@ HUB_TOOL_NAMES = [
     "problem_evidence",
     "rule_list",
     "rule_show",
+    "rule_propose",
     "opportunity_list",
     "opportunity_show",
     "opportunity_evidence",
@@ -142,9 +143,9 @@ def doc(key: str, body: str) -> dict:
 # The tool list
 
 
-def test_the_endpoint_has_forty_seven_tools_and_the_kg_ones_are_those_of_kg_serve():
+def test_the_endpoint_has_forty_eight_tools_and_the_kg_ones_are_those_of_kg_serve():
     names = [tool["name"] for tool in mcp_tools.TOOLS]
-    assert len(names) == len(set(names)) == 47
+    assert len(names) == len(set(names)) == 48
     assert names == [tool["name"] for tool in serve.TOOLS] + HUB_TOOL_NAMES
     assert mcp_tools.TOOLS[:7] == serve.TOOLS  # same objects: names and schemas cannot drift
     for tool in mcp_tools.HUB_TOOLS + mcp_tools.REVIEW_TOOLS + mcp_tools.HISTORY_READ_TOOLS + mcp_tools.CHAT_TOOLS:
@@ -989,11 +990,11 @@ def failed(hub, member: str, name: str, arguments: dict | None = None, **options
 
 
 @needs_pg
-def test_tools_list_names_the_forty_seven_tools_and_initialize_names_the_hub(hub):
+def test_tools_list_names_the_forty_eight_tools_and_initialize_names_the_hub(hub):
     listed = rpc(hub, "alice", request(1, "tools/list"))
     assert listed.status_code == 200 and listed.headers["content-type"].startswith("application/json")
     tools = listed.json()["result"]["tools"]
-    assert len(tools) == 47
+    assert len(tools) == 48
     assert [t["name"] for t in tools] == [t["name"] for t in mcp_tools.TOOLS]
     assert {t["name"]: t["inputSchema"] for t in tools[:7]} == {t["name"]: t["inputSchema"] for t in serve.TOOLS}
     assert all(t["description"] == m["description"] for t, m in zip(tools, mcp_tools.TOOLS, strict=True))
@@ -1009,7 +1010,7 @@ def test_post_mcp_without_the_slash_answers_in_place_and_other_paths_and_methods
     for path in ("/mcp", "/mcp/"):
         response = rpc(hub, "alice", request(1, "tools/list"), path=path)
         assert response.status_code == 200, (path, response.status_code, response.headers.get("location"))
-        assert len(response.json()["result"]["tools"]) == 47
+        assert len(response.json()["result"]["tools"]) == 48
     got = hub.client.get("/mcp", headers=hub.alice, follow_redirects=False)
     assert got.status_code == 405 and got.headers["allow"] == "POST" and got.json()["error"] == "method_not_allowed"
     assert hub.client.delete("/mcp/", headers=hub.alice).status_code == 405
@@ -2125,7 +2126,7 @@ def hub_mcp(env: dict, stdin: str, *args: str, cwd: Path | None = None) -> subpr
 
 
 @needs_pg
-def test_printf_tools_list_into_evo_agents_hub_mcp_prints_the_forty_seven_tools(hub_db, tmp_path):
+def test_printf_tools_list_into_evo_agents_hub_mcp_prints_the_forty_eight_tools(hub_db, tmp_path):
     with live.running_hub(hub_db, tmp_path, EVO_HUB_ADMINS=live.ADMIN) as served:
         token = live.insert_token(hub_db, "alice")
         home = sign_in(tmp_path / "home", served.url, "alice", token)
@@ -2136,7 +2137,7 @@ def test_printf_tools_list_into_evo_agents_hub_mcp_prints_the_forty_seven_tools(
         assert listed.returncode == 0, listed.stderr
         (line,) = listed.stdout.splitlines()
         answer = json.loads(line)
-        assert answer["id"] == 1 and len(answer["result"]["tools"]) == 47
+        assert answer["id"] == 1 and len(answer["result"]["tools"]) == 48
         assert [t["name"] for t in answer["result"]["tools"]] == [t["name"] for t in mcp_tools.TOOLS]
         assert "the hub at" not in listed.stderr  # the hub answered: no outage was reported
         assert '"path": "/mcp"' in served.log() and '"status": 200' in served.log()

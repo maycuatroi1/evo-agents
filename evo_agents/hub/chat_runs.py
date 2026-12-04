@@ -78,6 +78,7 @@ from evo_agents.hub.chats import DIRECT as DIRECT_KIND
 from evo_agents.hub.chats import MAX_ANSWER_PROMPT_CHARS
 from evo_agents.hub.chats import SETTLE as SETTLE_KIND
 from evo_agents.hub.outputs import CDN_HOSTS, MAX_INTERACTIVE_BYTES
+from evo_agents.hub.rules import PROPOSE_RULE
 from evo_agents.hub.runs.core import (
     LONGEST_TIMEOUT_MIN,
     MAX_INBOX_BYTES,
@@ -643,6 +644,7 @@ def _rules(
         delegation_rule(login, hop),
         WAIT_RULE,
         NETWORK_RULE.format(step=""),
+        PROPOSE_RULE,
         OUTPUTS_RULE + " A file you send so goes under your next message in this thread. To change a document of "
         "the chat (a Markdown file someone attached or sent), send the changed file under the same name: the chat "
         "reloads it as the document's next version and shows what changed.",
