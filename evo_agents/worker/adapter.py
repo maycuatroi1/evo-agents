@@ -257,6 +257,7 @@ class RunContext:
     )
     floor: object = None  # the file floor of every run of the daemon (``evo_agents.worker.guards.autonomy.Floor``)
     waits: object = None  # the hook of waits of a plan run (``evo_agents.worker.guards.waits.WaitGuard``)
+    networks: object = None  # the hook of networks of every run (``evo_agents.worker.guards.networks.NetworkGuard``)
 
     @property
     def run_id(self) -> int:
