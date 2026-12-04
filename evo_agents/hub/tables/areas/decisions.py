@@ -76,16 +76,23 @@ def decision_tables(metadata: MetaData) -> tuple[Table, Table]:
         Column("label", Text),
         when("reminded_at"),  # when the hub reminded the person asked and asked the backup answerers (0285)
         when("reversed_at"),  # when a person reversed the answer the hub gave in their place (0285)
+        Column("merged_into", BigInteger),  # the open decision asking the same, whose answer this one takes (0286)
+        Column("rule_id", BigInteger),  # the answer rule of the project that answered it (0286)
         ForeignKeyConstraint(["answered_by"], ["users.id"], ondelete="RESTRICT", name="decisions_answered_by_fkey"),
         ForeignKeyConstraint(["asked_of"], ["users.id"], ondelete="RESTRICT", name="decisions_asked_of_fkey"),
         ForeignKeyConstraint(["project_id"], ["projects.id"], ondelete="RESTRICT", name="decisions_project_id_fkey"),
         ForeignKeyConstraint(["run_id"], ["runs.id"], ondelete="CASCADE", name="decisions_run_id_fkey"),
         ForeignKeyConstraint(["awaits_run_id"], ["runs.id"], ondelete="SET NULL", name="decisions_awaits_run_id_fkey"),
+        ForeignKeyConstraint(["merged_into"], ["decisions.id"], ondelete="SET NULL", name="decisions_merged_into_fkey"),
+        ForeignKeyConstraint(
+            ["rule_id"], ["decision_rules.id"], ondelete="SET NULL", name="decisions_rule_id_fkey", use_alter=True
+        ),
         PrimaryKeyConstraint("id", name="decisions_pkey"),
         Index("decisions_run_idx", "run_id", "id"),
     )
     Index("decisions_project_idx", decisions.c.project_id, decisions.c.id.desc())
     Index("decisions_open_idx", decisions.c.run_id, postgresql_where=decisions.c.state == "open")
+    Index("decisions_twins_idx", decisions.c.merged_into, postgresql_where=decisions.c.merged_into.is_not(None))
 
     run_inbox = Table(
         "run_inbox",
@@ -106,6 +113,44 @@ def decision_tables(metadata: MetaData) -> tuple[Table, Table]:
         "run_inbox_pending_idx", run_inbox.c.run_id, run_inbox.c.id, postgresql_where=run_inbox.c.delivered_at.is_(None)
     )
     return decisions, run_inbox
+
+
+def rule_table(metadata: MetaData) -> Table:
+    """decision_rules (0286), added to ``metadata``: the answer rules of a project. A person who answers a decision
+    with ``as_rule`` sets one: its category, the question it was set on, the option chosen (key and label) and the
+    words given; ``item_key`` names the Loop's work item (its key without the round) whose run asked it, when one did.
+    The hub answers a later decision of the project that matches it (``decisions.service.rules``); a dropped rule
+    answers nothing."""
+    rules = Table(
+        "decision_rules",
+        metadata,
+        id_column(),
+        Column("project_id", BigInteger, nullable=False),
+        Column("category", Text, nullable=False),
+        Column("question", Text, nullable=False),
+        Column("option_key", Text),
+        Column("option_label", Text),
+        Column("answer_text", Text),
+        Column("decision_id", BigInteger),
+        Column("item_key", Text),
+        Column("created_by", BigInteger, nullable=False),
+        stamp("created_at"),
+        Column("dropped_by", BigInteger),
+        when("dropped_at"),
+        ForeignKeyConstraint(
+            ["project_id"], ["projects.id"], ondelete="CASCADE", name="decision_rules_project_id_fkey"
+        ),
+        ForeignKeyConstraint(
+            ["decision_id"], ["decisions.id"], ondelete="SET NULL", name="decision_rules_decision_id_fkey"
+        ),
+        ForeignKeyConstraint(["created_by"], ["users.id"], ondelete="RESTRICT", name="decision_rules_created_by_fkey"),
+        ForeignKeyConstraint(["dropped_by"], ["users.id"], ondelete="RESTRICT", name="decision_rules_dropped_by_fkey"),
+        PrimaryKeyConstraint("id", name="decision_rules_pkey"),
+    )
+    Index(
+        "decision_rules_live_idx", rules.c.project_id, rules.c.category, postgresql_where=rules.c.dropped_at.is_(None)
+    )
+    return rules
 
 
 def workflow_read_table(metadata: MetaData) -> Table:

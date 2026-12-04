@@ -136,3 +136,41 @@ def test_loop_admission_the_keys_that_placed_the_loop_are_gone_and_the_pool_of_t
         {"loop": {"worker": "studio", "pool": "ci", "labels": ["gpu"]}, "judge": {"worker": "studio"}}, {}
     )
     assert [line.split(":")[0] for line in refused] == ["loop.worker", "loop.pool", "loop.labels", "judge.worker"]
+
+
+def backlog_build(round_: int, *repos: str | None) -> ItemView:
+    cases = [
+        {"code": f"UC-ORD-{n}", "title": "order", "version": 1} | ({"repo": repo} if repo else {})
+        for n, repo in enumerate(repos, 1)
+    ]
+    detail = {"backlog": {"document_id": 4, "group": "orders", "round": round_, "use_cases": cases}}
+    return ItemView(
+        round_, "build", f"build:srs:4:orders:{round_}", "queued", None, 1, srs_document_id=4, detail=detail
+    )
+
+
+def test_use_case_in_a_repo_outside_the_project_is_not_handed_out():
+    inside = capacity(project_repos=frozenset({"lumen-api", "lumen-web"}))
+    outside = backlog_build(1, "lumen-api", "northwind-mobile")
+    assert refusal(outside, (), inside, POLICY) == (
+        "out_of_scope",
+        {
+            "use_cases": ["UC-ORD-2"],
+            "repos": ["northwind-mobile"],
+            "why": "its use cases are built in northwind-mobile, which is no repo of the project",
+        },
+    )
+    # every round of the group waits the same way, and never past the breaker
+    assert refusal(backlog_build(2, "northwind-mobile"), (), inside, POLICY)[0] == "out_of_scope"
+    assert refusal(outside, (), replace(inside, tripped=True), POLICY) == ("breaker", {})
+    # a repo named owner/name is the project's repo of that name; no repo named, or repos not read, keeps it in
+    assert refusal(backlog_build(1, "lumenops/lumen-api", None), (), inside, POLICY) is None
+    assert refusal(outside, (), capacity(), POLICY) is None
+    # an answer rule set on a decision of round 1 closes every round of the group, in scope or not
+    closed = replace(inside, closed={"build:srs:4:orders": 7})
+    assert refusal(backlog_build(3, "lumen-web"), (), closed, POLICY) == (
+        "out_of_scope",
+        {"rule": 7, "why": "answer rule #7 of the project closes it"},
+    )
+    assert refusal(item("build"), (), closed, POLICY) is None
+    assert refusal(item("deliver"), (), replace(inside, closed={"deliver:1": 7}), POLICY) is None

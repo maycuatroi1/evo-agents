@@ -68,8 +68,12 @@ async def _from_version(conn: AsyncConnection, document_id: int, number: int) ->
             names.append(by_id[up].code or by_id[up].title)
             up = by_id[up].parent_item_id
         names.reverse()
-        claim = (row.fields or {}).get("claim") or None
-        found.append(UseCase(row.code or row.key, row.title, claim, names[-1] if names else None, tuple(names), number))
+        fields = row.fields or {}
+        claim = fields.get("claim") or None
+        repo = fields.get("repo") if isinstance(fields.get("repo"), str) else None
+        found.append(
+            UseCase(row.code or row.key, row.title, claim, names[-1] if names else None, tuple(names), number, repo)
+        )
     return found
 
 
@@ -102,6 +106,7 @@ async def _told(conn: AsyncConnection, document_id: int, since: int) -> list[Use
                 parent,
                 (parent,) if parent else (),
                 payload.get("version"),
+                payload.get("repo") if isinstance(payload.get("repo"), str) else None,
             )
         )
     return [case for case in found.values() if case is not None]
