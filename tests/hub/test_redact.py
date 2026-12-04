@@ -7,13 +7,14 @@ it. Each fixture value is built from parts, so no file of the repository holds o
 looks a little like a secret (token counts, words with hyphens) is left alone."""
 
 import json
+import time
 from collections import Counter
 
 import pytest
 
 from evo_agents.hub import log
 from evo_agents.hub import redact as redaction
-from evo_agents.hub.log import MASK
+from evo_agents.hub.log import MASK, scrub
 from evo_agents.hub.redact import redact, redact_data, secret_spans
 
 
@@ -280,3 +281,33 @@ def test_redact_keeps_the_period_that_ends_a_sentence_outside_a_named_value():
     assert [text[start:end] for start, end in secret_spans(text)] == ["Zq8xT27vPq"]
     text = 'config "token": Zq8xT27vPq!)'
     assert [text[start:end] for start, end in secret_spans(text)] == ["Zq8xT27vPq"]
+
+
+URI_SECRET = _joined("Zq8x", "T27v", "Pq")
+
+
+@pytest.mark.parametrize(
+    "prefix",
+    ["", "see ", "x.", "1.", "-", "_", "9-", "é"],
+)
+def test_redact_masks_the_password_of_a_uri_whatever_comes_before_its_scheme(prefix):
+    text = f"{prefix}postgres://app:{URI_SECRET}@db:5432/app"
+    assert redact(text) == f"{prefix}postgres://app:{MASK}@db:5432/app"
+    assert scrub(text) == f"{prefix}postgres://app:{MASK}@db:5432/app"
+    assert [text[start:end] for start, end in secret_spans(text)] == [URI_SECRET]
+
+
+@pytest.mark.parametrize("text", ["x." * 20000, "a-" * 20000, "a.b-c+1" * 6000, "x." * 20000 + "postgres://app"])
+def test_redact_leaves_a_long_run_of_scheme_characters_without_a_uri_password(text):
+    assert redact(text) == text
+    assert secret_spans(text) == []
+
+
+@pytest.mark.wall_clock
+def test_redact_reads_a_long_run_of_scheme_characters_once():
+    """The scheme of URI_PASSWORD starts where a run of scheme characters starts: 200,000 characters of x.x.x took
+    seconds when every letter could start one, and take milliseconds now."""
+    text = "x." * 100000 + " " + "a-" * 100000
+    started = time.perf_counter()
+    assert scrub(redact(text)) == text
+    assert time.perf_counter() - started < 1

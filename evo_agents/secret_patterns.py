@@ -81,8 +81,13 @@ def sentence_password(match: re.Match) -> str | None:
     return value
 
 
-# The password of a URI, scheme://user:password@host, any scheme, unless it is a reference to a hub secret
-URI_PASSWORD = re.compile(r"(?P<head>\b[A-Za-z][A-Za-z0-9+.-]*://[^:/@\s]*:)(?!\[secret:)(?P<value>[^@\s/]+)@")
+# The password of a URI, scheme://user:password@host, any scheme, unless it is a reference to a hub secret. The match
+# starts where a run of scheme characters starts and skips the digits and marks before its first letter, so each run
+# is read once: with ``\b`` a long ``x.x.x`` or ``a-a-a`` without ``://`` was read again from every letter, a second
+# for 40,000 characters. ``head`` may hold those leading characters; the value is the same.
+URI_PASSWORD = re.compile(
+    r"(?P<head>(?<![A-Za-z0-9+.-])[0-9+.-]*[A-Za-z][A-Za-z0-9+.-]*://[^:/@\s]*:)(?!\[secret:)(?P<value>[^@\s/]+)@"
+)
 
 PROVIDER_KEYS = (
     ("anthropic_key", ANTHROPIC_KEY),
