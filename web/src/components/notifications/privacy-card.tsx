@@ -21,7 +21,7 @@ export function SwitchRow({
   testId,
 }: {
   label: string;
-  hint: ReactNode;
+  hint?: ReactNode;
   checked: boolean;
   busy: boolean;
   onChange: (on: boolean) => void;
@@ -34,14 +34,16 @@ export function SwitchRow({
         <label htmlFor={id} className="text-sm font-medium text-foreground">
           {label}
         </label>
-        <p id={`${id}-hint`} className="text-[13px] leading-[18px] text-pretty text-muted-foreground">
-          {hint}
-        </p>
+        {hint ? (
+          <p id={`${id}-hint`} className="text-[13px] leading-[18px] text-pretty text-muted-foreground">
+            {hint}
+          </p>
+        ) : null}
       </div>
       <Switch
         id={id}
         checked={checked}
-        aria-describedby={`${id}-hint`}
+        aria-describedby={hint ? `${id}-hint` : undefined}
         aria-busy={busy || undefined}
         onCheckedChange={onChange}
         className="mt-0.5"

@@ -193,6 +193,11 @@ asked to look at a version @ba is still reviewing. The hub sends the notice `srs
 the member, Telegram included) with the use cases to review in its body. Its link opens the review of that use case
 when the version has one to review, else the list of what waits (`/p/{project}/x/srs/reviews`):
 
+A notice of a new version, or a new round, replaces the one of the same document that still waits to go out to the
+same member: their delivery on a chat channel or a push device, pending or kept for a digest, fails with `SUPERSEDED`
+("a newer notice of the same document replaced it before it went out"), so the channel tells of the latest only. The
+Inbox keeps every notice, and a notice of one use case (`case_key` in its details) replaces nothing.
+
 - when the version enters review and the hub handed @ba no review of its round (the agent type is off or past its cap);
 - when @ba's review of its round ends, whatever it ended as, and the document has no open finding of level `decide`;
 - when the last open finding of level `decide` of the document is settled or waived while the version is in review and

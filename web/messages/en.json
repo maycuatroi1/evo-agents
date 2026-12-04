@@ -8391,6 +8391,7 @@
       "author_waiting": "An author run waits for your reply",
       "chat_mention": "Someone mentioned you in a chat",
       "chat_added": "Someone added you to a chat",
+      "chat_mention_bridge": "Someone mentioned you in a chat bridged to a group",
       "plugin_disabled": "The hub turned off a plugin",
       "builder_proposal": "@builder proposed a change for you to approve",
       "canvas_baseline": "A Lean Canvas baseline waits for your review",
@@ -8427,7 +8428,11 @@
       "machine_stopped": "A machine stopped taking runs",
       "run_stuck": "A run is stuck: no worker takes it, or no decision resumes it",
       "plan_idle": "A plan has a ready step and has never run",
-      "hub_behind": "The hub has run behind nightly for a day"
+      "hub_behind": "The hub has run behind nightly for a day",
+      "agent_pool_empty": "A run waits: no node of its agent's pool is ready",
+      "srs_adopt": "A plan holds use cases out of the Loop's builds",
+      "rule_proposed": "An agent proposed a rule from your correction",
+      "channel_digest": "The digest of a chat channel"
     },
     "item": {
       "unread": "Unread",
@@ -13801,7 +13806,104 @@
     "notices": {
       "title": "Notices",
       "description": "Off, a kind of notice reaches you nowhere, the Inbox included. The questions of your runs always reach you."
+    },
+    "channels": {
+      "title": "What reaches each channel",
+      "name": {
+        "telegram": "Telegram",
+        "push": "Push"
+      },
+      "tier": {
+        "now": "Now",
+        "digest": "Digest",
+        "off": "Off"
+      },
+      "group": {
+        "now": "Needs you",
+        "digest": "Progress",
+        "off": "For reference only"
+      },
+      "kind": "Kind",
+      "recentHead": "10 days",
+      "tableLabel": "Kinds of notification on each channel",
+      "cellLabel": "{kind} on {channel}",
+      "never": "Never sent here",
+      "more": "{count, plural, one {Show # more kind} other {Show # more kinds}}",
+      "fewer": "Show fewer kinds",
+      "legend": "Filled: your choice. Outlined: the suggested tier, which a project's defaults may change for its notifications. The Inbox keeps every notification.",
+      "impact": {
+        "title": "The last 10 days under these choices",
+        "now": "<strong>{count}</strong> sent now",
+        "digest": "<strong>{count}</strong> in a digest",
+        "off": "<strong>{count}</strong> Inbox only"
+      },
+      "linked": "Linked",
+      "devices": "{count, plural, =0 {No device} one {# device} other {# devices}}",
+      "reset": "Back to suggested",
+      "saved": "{channel}, {kind}: {tier}",
+      "failed": "Couldn't change {kind} on {channel}",
+      "resetDone": "Back to the suggested tiers",
+      "resetFailed": "Couldn't go back to the suggested tiers"
+    },
+    "digest": {
+      "title": "Digest and quiet hours of channels",
+      "times": "Digest times",
+      "timeN": "Digest time {n}",
+      "add": "Add a time",
+      "remove": "Remove {time}",
+      "save": "Save",
+      "saving": "Saving",
+      "discard": "Discard",
+      "saved": "Digest times saved",
+      "refused": "The hub did not take these times.",
+      "problem": {
+        "time": "Enter each time as HH:MM, such as 08:30.",
+        "twice": "Each time may appear once.",
+        "none": "Keep at least one time."
+      },
+      "skipWeekend": "No digest on Saturday and Sunday",
+      "weekendSkipped": "No digest on weekends",
+      "weekendSent": "Digest on weekends too",
+      "coalesce": "Send notices of one piece of work as one message",
+      "coalesceWait": "They wait up to 10 minutes to go together.",
+      "coalesceOn": "Notices of one piece of work go together",
+      "coalesceOff": "Notices go one by one",
+      "quietChannels": "Quiet hours hold",
+      "push": "Push",
+      "quietOn": "Quiet hours hold {channel}",
+      "quietOff": "Quiet hours no longer hold {channel}",
+      "failed": "Couldn't save this setting"
+    },
+    "watch": {
+      "label": "Work you only watch",
+      "choice": {
+        "mine": "Inbox only",
+        "all": "Channels as well"
+      },
+      "saved": "Work you only watch: {watch}",
+      "failed": "Couldn't change what reaches you for work you watch"
+    },
+    "projects": {
+      "title": "Scope of chat channels",
+      "list": "Projects",
+      "defaults": "Project defaults",
+      "on": "{project} reaches your chat channels",
+      "off": "{project} stays out of your chat channels",
+      "failed": "Couldn't change {project}"
     }
+  },
+  "notificationDefaults": {
+    "meta": "Notification defaults of {project}",
+    "title": "Notification defaults",
+    "table": "What reaches each chat channel",
+    "legend": "Filled: the project's choice. Outlined: the hub's suggestion. A member's own choice wins over both.",
+    "reset": "Back to suggested",
+    "saved": "{channel}, {kind}: {tier}",
+    "failed": "Couldn't change {kind} on {channel}",
+    "resetDone": "Back to the hub's suggestions",
+    "resetFailed": "Couldn't go back to the hub's suggestions",
+    "empty": "The hub sends to no chat channel yet.",
+    "adminsOnly": "Only an admin of the project changes these."
   },
   "market": {
     "title": "Market",

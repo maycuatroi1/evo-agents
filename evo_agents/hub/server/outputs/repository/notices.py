@@ -61,9 +61,11 @@ async def files(conn: AsyncConnection, run_id: int, output_ids: list[int]) -> li
 
 
 def _untried(run_id: int):
-    """The notices of run ``run_id``'s files that no channel has tried yet, newest first, locked."""
+    """The notices of run ``run_id``'s files that no channel has tried yet, newest first, locked. A delivery kept for
+    a chat channel's digest is not tried until the digest takes it."""
     n, dl = tables.notifications, tables.notification_deliveries
-    tried = exists().where(dl.c.notification_id == n.c.id, or_(dl.c.state != "pending", dl.c.attempts > 0))
+    waiting = dl.c.state.in_(("pending", runs.DIGEST_DELIVERY))
+    tried = exists().where(dl.c.notification_id == n.c.id, or_(~waiting, dl.c.attempts > 0))
     return (
         select(n.c.id, n.c.user_id, n.c.details)
         .where(n.c.run_id == run_id, n.c.kind == "notice", n.c.notice_kind == runs.OUTPUT_NOTICE, ~tried)
@@ -85,12 +87,13 @@ async def untried_of(conn: AsyncConnection, run_id: int, user_id: int):
 
 
 async def held(conn: AsyncConnection, notification_id: int) -> bool:
-    """Whether every delivery of notification ``notification_id`` is pending, untried and locked now: false while the
-    job's pass holds one (it is being sent)."""
+    """Whether every delivery of notification ``notification_id`` is pending or kept for a digest, untried and locked
+    now: false while the job's pass, or a digest, holds one (it is being sent)."""
     dl = tables.notification_deliveries
     of = dl.c.notification_id == notification_id
     total = (await conn.execute(select(func.count()).select_from(dl).where(of))).scalar_one()
-    free = select(dl.c.id).where(of, dl.c.state == "pending", dl.c.attempts == 0).with_for_update(skip_locked=True)
+    waiting = dl.c.state.in_(("pending", runs.DIGEST_DELIVERY))
+    free = select(dl.c.id).where(of, waiting, dl.c.attempts == 0).with_for_update(skip_locked=True)
     return len((await conn.execute(free)).all()) == total
 
 

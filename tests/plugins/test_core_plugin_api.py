@@ -435,6 +435,11 @@ def test_a_proposal_takes_accept_from_the_chat_while_the_curator_is_on(review, h
     client, headers = review.client, review.headers
     set_up(client, headers, hub_db)
     linked(client, fake, web(client, hub_db, OWNER))
+    # a proposal waits for the channel's digest by the hub's tier: the owner chose to get it at once there
+    owner = sql(hub_db, select(tables.users.c.id).where(tables.users.c.login == OWNER))[0][0]
+    sql(
+        hub_db, insert(tables.notification_preferences).values(user_id=owner, channel_tiers={KIND: {"proposal": "now"}})
+    )
     run_id = held_review(review)
     made = proposed(client, review.worker, run_id, kind="feature", title="A wait helper instead of sleep and tail")
     for state in ("verifying", "done"):
@@ -679,12 +684,12 @@ def test_a_plugin_written_for_another_api_version_is_left_out_with_the_reason(mo
     sample = importlib.import_module("northwind_chat")
     installing(monkeypatch, NORTHWIND)
     assert [plugin.manifest.id for plugin in core_plugins()] == [PLUGIN]
-    monkeypatch.setattr(sample, "API", (1, 10))
+    monkeypatch.setattr(sample, "API", (1, 11))
     with caplog.at_level(logging.WARNING, logger=core.__name__):
         assert core_plugins() == []
     (record,) = [record for record in caplog.records if record.getMessage() == "core plugin not loaded"]
     assert record.entry_point == PLUGIN
-    assert record.error == "UnsupportedApi: northwind_chat needs core plugin API 1.10; this hub serves 1.9"
+    assert record.error == "UnsupportedApi: northwind_chat needs core plugin API 1.11; this hub serves 1.10"
     plugin_calls.core_registry.cache_clear()
 
 

@@ -115,6 +115,13 @@ async def insert_bridge(
     return (await conn.execute(made)).one_or_none()
 
 
+async def chat_bridged(conn: AsyncConnection, chat_id: int) -> bool:
+    """Whether chat ``chat_id`` is bridged to a group now (a linked bridge of any kind)."""
+    b = tables.chat_bridges
+    found = select(b.c.id).where(b.c.chat_id == chat_id, b.c.unlinked_at.is_(None)).limit(1)
+    return (await conn.execute(found)).first() is not None
+
+
 async def linked(conn: AsyncConnection, kind: str, *, bridge_id: int | None = None, group: str | None = None):
     """The linked bridge of ``kind`` with id ``bridge_id`` or of group ``group``, or None."""
     b = tables.chat_bridges

@@ -31,6 +31,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub import telegram
 from evo_agents.hub.redact import redact
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.notifications.models import (
     ANSWERABLE,
@@ -47,6 +48,7 @@ from evo_agents.hub.server.notifications.models import (
     Outgoing,
 )
 from evo_agents.hub.server.notifications.repository import channels
+from evo_agents.hub.server.notifications.service import channel_digests
 from evo_agents.hub.server.notifications.service.channels import SENDING
 from evo_agents.hub.server.outputs.service import notices as output_notices
 
@@ -301,6 +303,9 @@ async def prepare(
     files (``outputs``: at most ``output_notices.CHANNEL_OUTPUTS``, none of source tool, each with a presigned GET of
     its bytes) and how many there are (``outputs_count``).
 
+    A channel's digest (``channel_digests``), of no project, names each project it gathers: a project kept from the
+    channel by the rule of a notice shows its kinds and counts without their codes.
+
     A decision's ``extra`` has ``label``, its effective label (its own, else its project's default label's level),
     and ``label_given`` whether it has its own, restricted or not, and its title and body are redacted. A delivery
     that edits the message of an earlier one (``edit_of``, ``notifications.service.deliveries.queue_edits``) adds
@@ -311,6 +316,12 @@ async def prepare(
     if sending is not None and sending.edit_of is not None:
         told["edit"] = {"delivery_id": sending.edit_of, "external_id": sending.edit_external_id, "state": None}
     restricted, by = await _restriction(conn, notification, told, level, location, below)
+    if notification.notice_kind == runs.CHANNEL_DIGEST_NOTICE:  # of no project: each project's lines by its own rule
+        kept = set()
+        for project in channel_digests.projects_of(notification.details):
+            if kept_from(await channels.rules_of(conn, project), level, location, below):
+                kept.add(project)
+        notification = dataclasses.replace(notification, body=channel_digests.text(notification.details, kept))
     if notification.kind == "decision":  # the title and the body repeat the question
         notification = dataclasses.replace(
             notification, title=redact(notification.title), body=_redacted(notification.body)

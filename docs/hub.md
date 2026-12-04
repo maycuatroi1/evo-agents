@@ -5306,14 +5306,19 @@ job is queued: a downgrade past it is refused, so take a backup before the upgra
 - `hub.machine_notices`, every minute: sends the owner of the workers of a machine that stopped taking runs the
   notice `machine_stopped`, once a stop (`docs/workers.md`, When a machine stops taking runs).
 - `hub.deliver_notifications`, every minute and once each transaction that stores a notification commits: hands each
-  notification delivery that is due to its channel's class, or to the sender of its push device after the member's
-  quiet hours, and tries a failing one again with a backoff,
+  notification delivery that is due to its channel's class, or to the sender of its push device, after the member's
+  quiet hours on the channels they hold, and tries a failing one again with a backoff,
   failing it after 5 tries (`docs/notifications.md`).
 - `hub.today_digest`, every minute: the summary push of Today to each member with a push device who has been away from
   the hub for 8 hours, at their `digest_at` in their time zone (07:30 until they choose), once a local day, when
   something changed since they last looked: a notice `today` delivered to their devices alone
   (`evo_agents.hub.server.digests.service.today`, through `evo_agents.hub.server.brief`; `docs/notifications.md`, Today and its
   summary push).
+- `hub.channel_digests`, every minute: at each of a member's `digest_times` in their time zone (08:30, 12:00 and 17:30
+  until they choose; none on a weekend while `digest_skip_weekend` holds), one message, a notice `channel_digest`, to
+  each of their chat channels that holds notifications of the digest tier, once a slot
+  (`evo_agents.hub.server.notifications.service.channel_digests`, through `evo_agents.hub.server.brief`;
+  `docs/notifications.md`, Digests, gathering and quiet hours of chat channels).
 - `hub.prune_run_events`, daily at 04:13: deletes the events of runs that ended more than `EVO_HUB_RUN_LOG_DAYS` ago,
   once the tool figures of each such run are written from them (a run writes them when it ends; this covers the runs
   that ended before schema 0013).

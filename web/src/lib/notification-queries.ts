@@ -17,6 +17,13 @@ export type NotificationSettingsIn = Schemas["NotificationSettingsIn"];
 export type TierSetting = Schemas["TierSetting"];
 export type TierKind = TierSetting["kind"];
 export type Tier = TierSetting["tier"];
+/** One kind of notification on one kind of chat channel: its tier, whether the member chose it, and the hub's own. */
+export type ChannelTier = Schemas["ChannelTier"];
+export type ChannelTierChoice = Schemas["ChannelTierChoice"];
+export type ChannelTierValue = ChannelTier["tier"];
+export type ChannelProject = Schemas["ChannelProject"];
+export type NoticeKindCount = Schemas["NoticeKindCount"];
+export type ProjectNotificationDefaults = Schemas["ProjectNotificationDefaults"];
 export type PushConfig = Schemas["PushConfig"];
 export type PushDevice = Schemas["PushDevice"];
 export type PushTestResult = Schemas["PushTestResult"];
@@ -25,6 +32,7 @@ export type TodayItem = Schemas["TodayItem"];
 
 export const notificationKeys = {
   settings: ["me", "notification-settings"] as const,
+  defaults: (project: string) => ["projects", project, "notification-defaults"] as const,
   pushConfig: ["push", "config"] as const,
   devices: ["me", "push", "devices"] as const,
   today: ["me", "today"] as const,
@@ -41,6 +49,19 @@ export const notificationSettingsQuery = (api: ApiSource) =>
 export async function putNotificationSettings(api: ApiClient, body: NotificationSettingsIn): Promise<NotificationSettings> {
   const headers = await csrfHeaders(api);
   return call(api.PUT("/v1/me/notification-settings", { body, headers }));
+}
+
+/** The tiers the members of a project get on each chat channel until they choose one (any member reads them). */
+export const notificationDefaultsQuery = (api: ApiSource, project: string) =>
+  queryOptions({
+    queryKey: notificationKeys.defaults(project),
+    queryFn: ({ signal }) => call(api().GET("/v1/projects/{project}/notification-defaults", { params: { path: { project } }, signal })),
+  });
+
+/** Set the project's defaults, a tier of null going back to the hub's; an admin of the project only. */
+export async function putNotificationDefaults(api: ApiClient, project: string, channelTiers: ChannelTierChoice[]): Promise<ProjectNotificationDefaults> {
+  const headers = await csrfHeaders(api);
+  return call(api.PUT("/v1/projects/{project}/notification-defaults", { params: { path: { project } }, body: { channel_tiers: channelTiers }, headers }));
 }
 
 /** The hub's public VAPID key and its senders: the same for every visitor, and asked again only on a reload. */

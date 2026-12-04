@@ -8,17 +8,14 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 
 from sqlalchemy import (
-    BigInteger,
     and_,
     bindparam,
     exists,
     func,
     insert,
-    literal,
     null,
     or_,
     select,
-    union_all,
     update,
 )
 from sqlalchemy.dialects.postgresql import JSONB
@@ -74,26 +71,29 @@ async def store(
     return inserted.scalar_one()
 
 
-def _deliveries(notification_id: int, user_id: int, *, web_only: bool = False):
-    """A delivery of notification ``notification_id`` on the web (no channel), then, unless ``web_only``, one for
-    each channel of member ``user_id`` that is enabled."""
-    channels = tables.notification_channels
-    notification = literal(notification_id, BigInteger)
-    web = select(notification, null())
-    rows = (
-        web
-        if web_only
-        else union_all(
-            web, select(notification, channels.c.id).where(channels.c.user_id == user_id, channels.c.enabled)
-        )
-    )
-    deliveries = tables.notification_deliveries
-    return insert(deliveries).from_select([deliveries.c.notification_id, deliveries.c.channel_id], rows)
-
-
-async def add_deliveries(conn: AsyncConnection, notification_id: int, user_id: int, *, web_only: bool) -> None:
-    """The deliveries of ``_deliveries``, stored."""
-    await conn.execute(_deliveries(notification_id, user_id, web_only=web_only))
+async def add_deliveries(
+    conn: AsyncConnection,
+    notification_id: int,
+    channels: tuple[tuple[int, str], ...],
+    wait: timedelta | None = None,
+) -> None:
+    """A delivery of notification ``notification_id`` on the web (no channel), pending, and one on each of
+    ``channels``, a channel's id with the state its delivery starts in: pending, due now or ``wait`` from now, or
+    digest, kept for the channel's digest."""
+    later = func.now() + wait if wait is not None else func.now()
+    rows = [
+        {"notification_id": notification_id, "channel_id": None, "state": "pending", "next_at": func.now()},
+        *(
+            {
+                "notification_id": notification_id,
+                "channel_id": channel,
+                "state": state,
+                "next_at": later if state == "pending" else func.now(),
+            }
+            for channel, state in channels
+        ),
+    ]
+    await conn.execute(insert(tables.notification_deliveries).values(rows))
 
 
 async def due(conn: AsyncConnection, batch: int) -> list[int]:
@@ -118,6 +118,10 @@ def _lock_due(delivery_id: int):
     grants, tokens, decisions = tables.grants, tables.tokens, tables.decisions
     edited = deliveries.alias("edited")
     decision_open = exists().where(decisions.c.id == stored.c.decision_id, decisions.c.state == "open")
+    item_closed = or_(
+        exists().where(decisions.c.id == stored.c.decision_id, decisions.c.state != "open"),
+        exists().where(tables.proposals.c.id == stored.c.proposal_id, tables.proposals.c.state != "open"),
+    )
     granted = or_(
         stored.c.project_id.is_(None),
         exists().where(grants.c.user_id == stored.c.user_id, grants.c.project_id == stored.c.project_id),
@@ -144,6 +148,7 @@ def _lock_due(delivery_id: int):
             stored.c.kind,
             stored.c.notice_kind,
             projects.c.name.label("project"),
+            stored.c.project_id,
             stored.c.run_id,
             stored.c.decision_id,
             stored.c.title,
@@ -165,6 +170,7 @@ def _lock_due(delivery_id: int):
             deliveries.c.edit_of,
             edited.c.external_id.label("edit_external_id"),
             decision_open.label("decision_open"),
+            item_closed.label("item_closed"),
             (deliveries.c.created_at + DECISION_WINDOW <= func.now()).label("past_window"),
         )
         .select_from(

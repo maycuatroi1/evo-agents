@@ -39,6 +39,9 @@ project whose Loop is on, and the Loop's part of the brief, at 07:00, for a proj
 
 ``send_today_digests`` is the job ``hub.today_digest`` (``today_digest.send``): the summary push of Today to each
 member away from the hub, at the local time they chose, once a day.
+
+``send_channel_digests`` is the job ``hub.channel_digests`` (``channel_digests.send``): the digest of each chat channel
+that holds notifications of the digest tier, at its member's digest times.
 """
 
 from __future__ import annotations
@@ -62,6 +65,7 @@ from evo_agents.hub.server.curator.service.shift import owner_access
 from evo_agents.hub.server.curator.service.status import curator_state
 from evo_agents.hub.server.digests.service import today as today_digest
 from evo_agents.hub.server.loop import notices as loop_notices
+from evo_agents.hub.server.notifications.service import channel_digests
 from evo_agents.hub.server.notifications.service.notifier import NOTIFIER
 from evo_agents.hub.server.plans.service import core as plan_service
 from evo_agents.hub.server.probes.service import report as probe_report
@@ -638,3 +642,9 @@ async def send_today_digests(engine: AsyncEngine, *, config=None, now: datetime 
     """One pass of ``hub.today_digest`` (``today_digest.send``) on a hub configured with ``config``, at ``now`` (the
     database's now when None)."""
     return await today_digest.send(engine, config=config, now=now)
+
+
+async def send_channel_digests(engine: AsyncEngine, *, config=None, now: datetime | None = None) -> dict:
+    """One pass of ``hub.channel_digests`` (``channel_digests.send``) on a hub configured with ``config``, at ``now``
+    (the database's now when None)."""
+    return await channel_digests.send(engine, config=config, now=now)

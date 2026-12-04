@@ -1570,6 +1570,20 @@ Shared pieces built on them:
   alias of the hub's, Asia/Saigon for Asia/Ho_Chi_Minh, counts as the hub's), the time of the summary push, saved
   together with Discard and Save; a wrong field is refused beside it and takes focus, the hub's refusal shows above the
   buttons. Lock screen: Hide details, a switch applied at once. Notices: the switches of the Inbox's dialog.
+  For a member with a chat channel linked, the channels run across the page below the two columns, and push's own
+  tiers card gives way to the table's push column (the lock screen and the notices move to the left column):
+  a card for each linked channel and for push (`channels-card.tsx`, `ChannelCards`) with Linked or its devices and
+  what the last 10 days would have done there under the tiers shown (sent now, in a digest, Inbox only); the table
+  What reaches each channel (`KindTableView`): a row for each kind in three groups by the tier the hub suggests (Needs
+  you, Progress, For reference only) with its count of the last 10 days, and a column for each linked chat channel and
+  for push, each cell Now, Digest and Off as the kit's segmented control, pressed filled when chosen and outlined when
+  suggested, applied at once; a kind a channel never gets says so in its cell; kinds neither needing the member, named
+  first, got lately nor chosen fold under Show more; Back to suggested in the head drops every choice in one write.
+  Scope of chat channels (`projects-card.tsx`): whether work the member only watches reaches the channels, the
+  coalescing switch, then a switch per project with a link to `/p/{project}/notifications` (`defaults-page.tsx`: the
+  project's defaults as the same table without push, shut for anyone but an admin of the project). Digest and quiet
+  hours of channels (`digest-card.tsx`): the digest times as `type=time` inputs (add up to six, remove all but one,
+  saved together), the weekend switch, and a switch per channel the quiet hours hold.
 - `components/inbox/telegram-dialog.tsx`: Telegram in the Inbox's header, a `secondary` button that opens a dialog
   (docs/notifications.md, Telegram). It says where the member's link stands and offers what fits: on a hub without a
   bot an info box and nothing else; with no chat linked, Make a link; then the one-time link in `code-small` with Copy,

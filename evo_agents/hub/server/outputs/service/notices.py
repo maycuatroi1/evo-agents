@@ -19,11 +19,20 @@ them, each with a presigned GET of its bytes when the job's pass has the blob st
 
 GET and PUT /v1/me/notification-settings read and set the notices the caller turned off, whether their push
 notifications hide details (``hide_details``: only the kind of thing, the project and the link, ``push_payload``), the
-tier of each kind of notification (interrupt, brief or off, and whether the caller chose it or it is the hub's
-default), their quiet hours, their time zone (an IANA name Postgres knows, as the Curator's charter is checked; the
-hub's EVO_HUB_WEB_TIME_ZONE until they choose one) and the local time of their summary push (``push_tiers``); audited
+tier of each kind of notification for push (interrupt, brief or off, and whether the caller chose it or it is the
+hub's default; a core plugin's kinds included), their quiet hours, their time zone (an IANA name Postgres knows, as
+the Curator's charter is checked; the hub's EVO_HUB_WEB_TIME_ZONE until they choose one) and the local time of their
+summary push (``push_tiers``); and what reaches their chat channels (``channel_tiers``): the tier of each kind on each
+chat channel they linked (now, digest or off), the projects whose notifications their chat channels leave out, and
+whether a notification sent to them only as a watcher goes out (``watch``); when their chat channels get their digests
+(``digest_times``, ``digest_skip_weekend``), whether notices of one piece of work are gathered into one message
+(``coalesce``) and the channels their quiet hours hold (``quiet_channels``: push for their devices, or a kind of chat
+channel), as ``notifications.service.channel_digests`` reads them. GET adds how many notifications of each kind they got
+in the last RECENT_DAYS days (``recent_counts``), from which the web works out what a choice changes. Audited
 ``notification.settings``, naming the kinds and the choices. A PUT sets what it names and leaves the rest: a tier, the
-quiet hours, the time zone or the time of the summary push set to null goes back to the hub's default (no quiet hours).
+quiet hours, the time zone, the time of the summary push, the digest times or the quiet channels set to null goes back
+to the default (no quiet hours; the hub's digest times; every channel quiet); a kind of notification or of chat channel
+the hub does not have, or a project the caller holds no grant on, is 422 and changes nothing.
 """
 
 from __future__ import annotations
@@ -41,10 +50,13 @@ from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.base.errors import Unprocessable
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
-from evo_agents.hub.server.notifications.models import Outgoing
+from evo_agents.hub.server.notifications.models import RECENT_DAYS, Outgoing
+from evo_agents.hub.server.notifications.service import channel_tiers
 from evo_agents.hub.server.notifications.service.channels import PASS_BLOBS
 from evo_agents.hub.server.notifications.service.notifier import NOTIFIER
 from evo_agents.hub.server.outputs.models.notices import (
+    ChannelProject,
+    NoticeKindCount,
     NoticeSetting,
     NotificationSettings,
     NotificationSettingsIn,
@@ -54,7 +66,7 @@ from evo_agents.hub.server.outputs.models.notices import (
 from evo_agents.hub.server.outputs.repository import notices as repository
 from evo_agents.hub.server.push.service import tiers as push_tiers
 from evo_agents.hub.server.security import Principal
-from evo_agents.hub.tables.areas.push import DEFAULT_DIGEST_AT
+from evo_agents.hub.tables.areas.push import DEFAULT_DIGEST_AT, DEFAULT_DIGEST_TIMES, PUSH
 
 log = logging.getLogger(__name__)
 
@@ -78,12 +90,16 @@ async def _settings(conn: AsyncConnection, user_id: int, hub_zone: str) -> Notif
     chosen = push_tiers.chosen_tiers(row)
     tiers = [
         TierSetting(kind=kind, tier=chosen.get(kind, push_tiers.kind_default(kind)), chosen=kind in chosen)
-        for kind in push_tiers.KINDS
+        for kind in push_tiers.all_kinds()
     ]
+    on_channels, projects, watch = await channel_tiers.member_settings(conn, user_id, row)
+    counts = await channel_tiers.recent_counts(conn, user_id, RECENT_DAYS)
     quiet = None
     if row is not None and row.quiet_start is not None and row.quiet_end is not None:
         quiet = QuietHours(start=row.quiet_start, end=row.quiet_end)
     zone = row.time_zone if row is not None else None
+    times = row.digest_times if row is not None and isinstance(row.digest_times, list) else None
+    quiet_channels = push_tiers.quiet_channels(row)
     return NotificationSettings(
         notices=[NoticeSetting(kind=k, on=k not in off) for k in runs.MUTABLE_NOTICE_KINDS],
         hide_details=bool(row is not None and row.hide_details),
@@ -92,6 +108,16 @@ async def _settings(conn: AsyncConnection, user_id: int, hub_zone: str) -> Notif
         time_zone=zone or hub_zone,
         time_zone_chosen=zone is not None,
         digest_at=(row.digest_at if row is not None else None) or DEFAULT_DIGEST_AT,
+        channel_tiers=on_channels,
+        channel_projects=[ChannelProject(**project) for project in projects],
+        watch=watch,
+        recent_counts=[NoticeKindCount(**count) for count in counts],
+        digest_times=sorted(times) if times else list(DEFAULT_DIGEST_TIMES),
+        digest_times_chosen=bool(times),
+        digest_skip_weekend=row is None or bool(row.digest_skip_weekend),
+        coalesce=row is None or bool(row.coalesce_notices),
+        quiet_channels=[PUSH, *channel_tiers.chat_kinds()] if quiet_channels is None else quiet_channels,
+        quiet_channels_chosen=quiet_channels is not None,
     )
 
 
@@ -109,16 +135,36 @@ async def set_settings(request: Request, user: Principal, body: NotificationSett
     """Set what ``body`` names of the caller's notification settings, audited; the settings as they are then."""
     off = [setting.kind for setting in body.notices if not setting.on]
     on = [setting.kind for setting in body.notices if setting.on]
+    unknown = sorted({choice.kind for choice in body.tiers} - set(push_tiers.all_kinds()))
+    if unknown:
+        raise Unprocessable(f"{', '.join(unknown)}: not a kind of notification of this hub")
+    wrong = channel_tiers.refused(body.channel_tiers)
+    if wrong is not None:
+        raise Unprocessable(wrong)
+    quiet = sorted(set(body.quiet_channels or []) - {PUSH, *channel_tiers.chat_kinds()})
+    if quiet:
+        raise Unprocessable(
+            f"{', '.join(quiet)}: not a channel quiet hours hold; name {PUSH} or a kind of chat channel this hub sends"
+        )
     async with UnitOfWork(request.app.state.engine) as conn:
         if body.time_zone is not None and not await push_tiers.time_zone_known(conn, body.time_zone):
             raise Unprocessable(
                 f"{body.time_zone!r} is not a time zone the hub knows: give an IANA name such as Asia/Tokyo"
             )
+        values = body.preferences()
+        if body.channel_tiers or body.channel_projects:
+            row = await push_tiers.preferences(conn, user.user_id)
+            if body.channel_tiers:
+                tiers = channel_tiers.chosen(row.channel_tiers if row is not None else None)
+                values["channel_tiers"] = channel_tiers.merged(tiers, body.channel_tiers)
+            if body.channel_projects:
+                choices = {choice.project: choice.on for choice in body.channel_projects}
+                values["channel_off_projects"] = await channel_tiers.off_projects(conn, user.user_id, row, choices)
         if on:
             await repository.unmute(conn, user.user_id, on)
         if off:
             await repository.mute(conn, user.user_id, off)
-        await push_tiers.set_preferences(conn, user.user_id, body.preferences())
+        await push_tiers.set_preferences(conn, user.user_id, values)
         shown = body.shown()
         await audit.record(
             conn,

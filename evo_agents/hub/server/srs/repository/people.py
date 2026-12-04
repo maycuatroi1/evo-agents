@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub.tables import core as tables
@@ -68,6 +68,33 @@ async def noticed(conn: AsyncConnection, user_id: int, kind: str, details: dict[
     return (await conn.execute(query)).first() is not None
 
 
+async def replace_waiting(conn: AsyncConnection, user_id: int, kind: str, details: dict[str, str], reason: str) -> int:
+    """Fail the deliveries to a chat channel or a push device, still pending or kept for a digest, of member
+    ``user_id``'s notices of ``kind`` of no use case in particular whose details hold each of ``details`` (as text),
+    for ``reason``; the Inbox keeps the notices. How many deliveries."""
+    n, d = tables.notifications, tables.notification_deliveries
+    held = [n.c.details[name].astext == value for name, value in details.items()]
+    found = (
+        select(d.c.id)
+        .join(n, n.c.id == d.c.notification_id)
+        .where(
+            n.c.user_id == user_id,
+            n.c.notice_kind == kind,
+            ~n.c.details.has_key("case_key"),
+            d.c.state.in_(("pending", "digest")),
+            d.c.edit_of.is_(None),
+            or_(d.c.channel_id.is_not(None), d.c.device_id.is_not(None)),  # the web's delivery is no message
+            *held,
+        )
+        .with_for_update(of=d, skip_locked=True)
+    )
+    ids = list((await conn.execute(found)).scalars())
+    if ids:
+        failed = update(d).values(state="failed", last_error=reason).where(d.c.id.in_(ids))
+        await conn.execute(failed)
+    return len(ids)
+
+
 async def run(conn: AsyncConnection, run_id: int):
     """The kind, profile and dispatcher of run ``run_id``."""
     r = tables.runs
@@ -86,6 +113,7 @@ __all__ = [
     "named",
     "noticed",
     "roles",
+    "replace_waiting",
     "run",
     "run_state",
     "user_id",

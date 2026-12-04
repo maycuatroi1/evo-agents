@@ -43,6 +43,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub import signals
 from evo_agents.hub.runs.core import ACTIVE_STATES
+from evo_agents.hub.server.notifications.models import SUPERSEDED
 from evo_agents.hub.server.notifications.service.notifier import NOTIFIER
 from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.security import holds
@@ -229,6 +230,7 @@ async def tell_reviewers(
     for user_id in ids:
         if await _told(conn, user_id, held):
             continue
+        await people.replace_waiting(conn, user_id, REVIEW, {"document_id": str(doc.id)}, SUPERSEDED)
         mine = shares.get(user_id) or waiting
         await NOTIFIER.notify(
             conn,

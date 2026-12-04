@@ -4454,6 +4454,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/projects/{project}/notification-defaults": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Show Notification Defaults
+         * @description The tier of each kind of notification on each kind of chat channel that the project's members get until they
+         *     choose one, for any member of it.
+         */
+        get: operations["show_notification_defaults_v1_projects__project__notification_defaults_get"];
+        /**
+         * Set Notification Defaults
+         * @description Set tiers of kinds of notification on kinds of chat channel for the project's members, a tier of null going
+         *     back to the hub's; an admin of the project only.
+         */
+        put: operations["set_notification_defaults_v1_projects__project__notification_defaults_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/push/devices": {
         parameters: {
             query?: never;
@@ -21064,6 +21090,67 @@ export interface components {
              */
             linked_by: string;
         };
+        /** ChannelProject */
+        ChannelProject: {
+            /**
+             * Project
+             * @description a project the member holds a grant on
+             */
+            project: string;
+            /**
+             * On
+             * @description false: its notifications reach none of the member's chat channels (the Inbox keeps them)
+             */
+            on: boolean;
+        };
+        /** ChannelTier */
+        ChannelTier: {
+            /**
+             * Channel
+             * @description a kind of chat channel, as notification_channels holds it
+             */
+            channel: string;
+            /**
+             * Kind
+             * @description a kind of notification: decision, proposal or a notice's, a core plugin's included
+             */
+            kind: string;
+            /**
+             * Tier
+             * @description now: sent to the channel at once; digest: kept for the channel's digest at the member's digest times; off: not sent there. The Inbox gets every notification whatever its tier
+             * @enum {string}
+             */
+            tier: "now" | "digest" | "off";
+            /**
+             * Chosen
+             * @description false: the tier below holds, as nobody chose one here
+             */
+            chosen: boolean;
+            /**
+             * Suggested
+             * @description the tier that holds without a choice here, which a choice of null goes back to: for a member, the hub's (a project's default may differ for its notifications); for a project, the hub's
+             * @enum {string}
+             */
+            suggested: "now" | "digest" | "off";
+        };
+        /** ChannelTierChoice */
+        ChannelTierChoice: {
+            /**
+             * Channel
+             * @description a kind of chat channel the hub sends
+             */
+            channel: string;
+            /**
+             * Kind
+             * @description a kind of notification
+             */
+            kind: string;
+            /**
+             * Tier
+             * @description now: sent to the channel at once; digest: kept for the channel's digest at the member's digest times; off: not sent there. The Inbox gets every notification whatever its tier; null: back to the default
+             */
+            tier: ("now" | "digest" | "off") | null;
+        };
         /** ChannelUnlinked */
         ChannelUnlinked: {
             /** Login */
@@ -34544,6 +34631,19 @@ export interface components {
              */
             commits?: string[];
         };
+        /** NoticeKindCount */
+        NoticeKindCount: {
+            /**
+             * Kind
+             * @description a kind of notification: decision, proposal or a notice's, a core plugin's included
+             */
+            kind: string;
+            /**
+             * Count
+             * @description notifications of the kind the member got in the last 10 days
+             */
+            count: number;
+        };
         /** NoticeSetting */
         NoticeSetting: {
             /**
@@ -34701,6 +34801,62 @@ export interface components {
              * @description the local time of the summary push, HH:MM
              */
             digest_at: string;
+            /**
+             * Channel Tiers
+             * @description each kind of notification on each chat channel the member linked, with its tier: the member's choice, else (chosen false) the hub's suggestion, which a project's default may change for its notifications
+             */
+            channel_tiers?: components["schemas"]["ChannelTier"][];
+            /**
+             * Channel Projects
+             * @description each project the member holds a grant on, and whether its notifications reach their chat channels
+             */
+            channel_projects?: components["schemas"]["ChannelProject"][];
+            /**
+             * Watch
+             * @description mine: a notification sent to the member only as a watcher of the work (details.audience watcher) reaches the Inbox alone; all: it goes as any other
+             * @default mine
+             * @enum {string}
+             */
+            watch: "mine" | "all";
+            /**
+             * Recent Counts
+             * @description the kinds of notification the member got in the last 10 days, most first
+             */
+            recent_counts?: components["schemas"]["NoticeKindCount"][];
+            /**
+             * Digest Times
+             * @description the local times (HH:MM, in the member's time zone) at which each chat channel gets one message, its digest, of what waited there at the digest tier; none waited, no message; earliest first
+             */
+            digest_times?: string[];
+            /**
+             * Digest Times Chosen
+             * @description false: the hub's times
+             * @default false
+             */
+            digest_times_chosen: boolean;
+            /**
+             * Digest Skip Weekend
+             * @description no digest on a Saturday or a Sunday: what waits goes into Monday's first
+             * @default true
+             */
+            digest_skip_weekend: boolean;
+            /**
+             * Coalesce
+             * @description the notices due at once on a chat channel that name the same piece of work (details.group, the code of a deliverable say) within 10 minutes go out as one message, 10 minutes after the first; false: each at once
+             * @default true
+             */
+            coalesce: boolean;
+            /**
+             * Quiet Channels
+             * @description the channels the quiet hours hold: push for the member's devices, or a kind of chat channel; until the member chooses, push and every kind of chat channel the hub sends
+             */
+            quiet_channels?: string[];
+            /**
+             * Quiet Channels Chosen
+             * @description false: every channel
+             * @default false
+             */
+            quiet_channels_chosen: boolean;
         };
         /** NotificationSettingsIn */
         NotificationSettingsIn: {
@@ -34731,6 +34887,41 @@ export interface components {
              * @description HH:MM; null: the hub's default; unchanged when left out
              */
             digest_at?: string | null;
+            /**
+             * Channel Tiers
+             * @description the kinds to set on each chat channel; the others stay
+             */
+            channel_tiers?: components["schemas"]["ChannelTierChoice"][];
+            /**
+             * Channel Projects
+             * @description the projects to set; the others stay
+             */
+            channel_projects?: components["schemas"]["ChannelProject"][];
+            /**
+             * Watch
+             * @description mine: a notification sent to the member only as a watcher of the work (details.audience watcher) reaches the Inbox alone; all: it goes as any other; unchanged when left out
+             */
+            watch?: ("mine" | "all") | null;
+            /**
+             * Digest Times
+             * @description the local times (HH:MM, in the member's time zone) at which each chat channel gets one message, its digest, of what waited there at the digest tier; none waited, no message; null: the hub's (08:30, 12:00, 17:30); unchanged when left out
+             */
+            digest_times?: string[] | null;
+            /**
+             * Digest Skip Weekend
+             * @description no digest on a Saturday or a Sunday: what waits goes into Monday's first; unchanged when left out
+             */
+            digest_skip_weekend?: boolean | null;
+            /**
+             * Coalesce
+             * @description the notices due at once on a chat channel that name the same piece of work (details.group, the code of a deliverable say) within 10 minutes go out as one message, 10 minutes after the first; false: each at once; unchanged when left out
+             */
+            coalesce?: boolean | null;
+            /**
+             * Quiet Channels
+             * @description the channels the quiet hours hold: push for the member's devices, or a kind of chat channel; [] for none; null: every channel; unchanged when left out
+             */
+            quiet_channels?: string[] | null;
         };
         /**
          * OAuthTokens
@@ -40831,6 +41022,34 @@ export interface components {
              * @description the use cases it holds in delivering, and what each waits on
              */
             delivering?: components["schemas"]["DeliveringUseCase"][];
+        };
+        /** ProjectNotificationDefaults */
+        ProjectNotificationDefaults: {
+            /** Project */
+            project: string;
+            /**
+             * Channel Tiers
+             * @description each kind of chat channel the hub sends and each kind of notification, with the tier the project's members get until they choose one; chosen: the project's admins chose it
+             */
+            channel_tiers: components["schemas"]["ChannelTier"][];
+            /**
+             * Updated By
+             * @description who set them last; null: nobody, or a member gone since
+             */
+            updated_by: string | null;
+            /**
+             * Updated At
+             * @description when; null: never
+             */
+            updated_at: string | null;
+        };
+        /** ProjectNotificationDefaultsIn */
+        ProjectNotificationDefaultsIn: {
+            /**
+             * Channel Tiers
+             * @description the tiers to set; the others stay
+             */
+            channel_tiers: components["schemas"]["ChannelTierChoice"][];
         };
         /**
          * ProjectOpportunity
@@ -53026,10 +53245,9 @@ export interface components {
         TierChoice: {
             /**
              * Kind
-             * @description a kind of notification: decision, proposal or a notice's
-             * @enum {string}
+             * @description a kind of notification: decision, proposal or a notice's, a core plugin's included
              */
-            kind: "decision" | "proposal" | "push_default_branch" | "merge_default_branch" | "plan_finished" | "run_failed" | "curator_brief" | "curator_paused" | "author_waiting" | "chat_mention" | "chat_added" | "plugin_disabled" | "builder_proposal" | "canvas_baseline" | "merge_paused" | "release" | "pm_daily" | "pm_escalation" | "run_outputs" | "loop_paused" | "goal_review" | "loop_brief" | "plugin_notice" | "autonomy" | "worker_doctor" | "browser_needs_login" | "curator_probe_report" | "opportunity_window" | "market_install_request" | "market_license_expiring" | "today" | "kg_optimize" | "agent_pool_empty" | "srs_adopt" | "kg_pipeline" | "system_daily_cap" | "srs_review" | "srs_reviewed" | "srs_comment" | "ops_cap" | "ops_paused" | "ops_digest" | "cron_paused" | "run_admin_action" | "kg_build_halted" | "network_unreached" | "rule_proposed" | "machine_stopped" | "run_stuck" | "plan_idle" | "hub_behind";
+            kind: string;
             /**
              * Tier
              * @description interrupt: pushed to the member's devices; brief: only in Today and the Inbox; off: in the Inbox alone. The Inbox, the bell and the channels get every notification whatever its tier; null: back to the hub's default
@@ -53040,10 +53258,9 @@ export interface components {
         TierSetting: {
             /**
              * Kind
-             * @description a kind of notification: decision, proposal or a notice's
-             * @enum {string}
+             * @description a kind of notification: decision, proposal or a notice's, a core plugin's included
              */
-            kind: "decision" | "proposal" | "push_default_branch" | "merge_default_branch" | "plan_finished" | "run_failed" | "curator_brief" | "curator_paused" | "author_waiting" | "chat_mention" | "chat_added" | "plugin_disabled" | "builder_proposal" | "canvas_baseline" | "merge_paused" | "release" | "pm_daily" | "pm_escalation" | "run_outputs" | "loop_paused" | "goal_review" | "loop_brief" | "plugin_notice" | "autonomy" | "worker_doctor" | "browser_needs_login" | "curator_probe_report" | "opportunity_window" | "market_install_request" | "market_license_expiring" | "today" | "kg_optimize" | "agent_pool_empty" | "srs_adopt" | "kg_pipeline" | "system_daily_cap" | "srs_review" | "srs_reviewed" | "srs_comment" | "ops_cap" | "ops_paused" | "ops_digest" | "cron_paused" | "run_admin_action" | "kg_build_halted" | "network_unreached" | "rule_proposed" | "machine_stopped" | "run_stuck" | "plan_idle" | "hub_behind";
+            kind: string;
             /**
              * Tier
              * @description interrupt: pushed to the member's devices; brief: only in Today and the Inbox; off: in the Inbox alone. The Inbox, the bell and the channels get every notification whatever its tier
@@ -72697,6 +72914,117 @@ export interface operations {
             };
             /** @description Unauthorized */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    show_notification_defaults_v1_projects__project__notification_defaults_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectNotificationDefaults"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_notification_defaults_v1_projects__project__notification_defaults_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectNotificationDefaultsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectNotificationDefaults"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

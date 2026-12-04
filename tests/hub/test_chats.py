@@ -18,7 +18,7 @@ if not pg.DSN:
     pytest.skip(pg.SKIP_REASON, allow_module_level=True)
 
 from fastapi.testclient import TestClient
-from sqlalchemy import func, select, update
+from sqlalchemy import func, insert, select, update
 
 from evo_agents.hub import chats
 from evo_agents.hub.server.app import create_app
@@ -374,6 +374,17 @@ def test_chat_threads_put_every_reply_in_the_thread_of_the_first_message(client,
     assert stray.status_code == 404 and f"has no message {first['id']}" in stray.json()["message"]
     assert send(client, hub["owner"], chat["id"], "   ").status_code == 422
     assert send(client, hub["owner"], chat["id"], "x" * (chats.MAX_MESSAGE_BYTES + 1)).status_code == 422
+
+
+def test_a_mention_in_a_chat_bridged_to_a_group_is_the_notice_chat_mention_bridge(client, hub, hub_db):
+    chat = created(client, hub["owner"], people=[OTHER])
+    sent(client, hub["owner"], chat["id"], f"@{OTHER} the plain mention")
+    bridge = {"chat_id": chat["id"], "plugin": "northwind", "kind": "northwind", "external_id": "room-7"}
+    sql(hub_db, insert(tables.chat_bridges).values(**bridge))
+    sent(client, hub["owner"], chat["id"], f"@{OTHER} the same, read in the group")
+    n = tables.notifications
+    kinds = sql(hub_db, select(n.c.notice_kind).where(n.c.notice_kind.like("chat_mention%")).order_by(n.c.id))
+    assert kinds == [("chat_mention",), ("chat_mention_bridge",)]
 
 
 def with_account_pool(db, handle: str) -> None:

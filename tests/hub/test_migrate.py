@@ -214,6 +214,7 @@ TABLES |= {"srs_acceptance_results"}  # migration 0291
 TABLES |= {"decision_rules"}  # migration 0293
 TABLES |= {"rules", "rule_revisions", "rule_recurrences"}  # migration 0294
 TABLES |= {"rule_loads"}  # migration 0296
+TABLES |= {"project_notification_defaults"}  # migration 0300
 ALL = revisions()  # every revision the package ships, in order
 HEAD = ALL[-1]
 # The catalogs the tests read, as much of each as they use.
@@ -302,8 +303,8 @@ def plugin_tables(db, *names: str) -> SimpleNamespace:
     return SimpleNamespace(**metadata.tables)
 
 
-def test_a_fresh_database_gets_the_two_hundred_and_eighty_one_tables(hub_db):
-    assert len(TABLES) == 281  # the name of this test counts them: a new table renames it
+def test_a_fresh_database_gets_the_two_hundred_and_eighty_two_tables(hub_db):
+    assert len(TABLES) == 282  # the name of this test counts them: a new table renames it
     result = migrate(hub_db.dsn)
     assert result.before == ()
     assert result.applied == ALL and result.after == (head_revision(),) == (HEAD,)
@@ -7390,6 +7391,108 @@ def test_0299_lets_a_task_run_resume_another_and_going_back_clears_it(hub_db):
     move_to(hub_db, "0298", down=True)
     assert query(hub_db, select(r.c.resume_of_run_id).where(r.c.id == new)) == [(None,)]
     assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0299") :]
+
+
+def test_0300_keeps_the_tiers_of_chat_channels_and_a_digests_deliveries_and_going_back_drops_them(hub_db):
+    """0300 adds notification_preferences.channel_tiers, channel_off_projects and watch, with defaults a row before it
+    takes, under a check of their shapes; project_notification_defaults, which goes with its project; and the state
+    digest of notification_deliveries, of a delivery on a channel alone. Going back deletes the deliveries kept for a
+    digest and drops the rest."""
+    move_to(hub_db, "0299")
+    assert "channel_tiers" not in columns(hub_db, "notification_preferences")
+    t = hub_tables
+    p, d = t.notification_preferences, t.notification_deliveries
+    with live.connect(hub_db) as conn:
+        ids = seed(conn)
+        conn.execute(insert(p).values(user_id=ids["user"], hide_details=True))
+    move_to(hub_db, "0300")
+    assert query(hub_db, select(p.c.channel_tiers, p.c.channel_off_projects, p.c.watch)) == [({}, [], "mine")]
+    tiers = {"telegram": {"decision": "now", "northwind_ledger_overdue": "off", "plan_finished": "digest"}}
+    for wrong in (
+        {"channel_tiers": {"telegram": "now"}},
+        {"channel_tiers": {"Telegram!": {}}},
+        {"channel_tiers": {"telegram": {"decision": "interrupt"}}},
+        {"channel_tiers": ["now"]},
+        {"channel_off_projects": ["demo"]},
+        {"channel_off_projects": {}},
+        {"watch": "everything"},
+    ):
+        with live.connect(hub_db) as conn, pytest.raises(errors.CheckViolation):
+            conn.execute(update(p).values(**wrong))
+    defaults = t.project_notification_defaults
+    with live.connect(hub_db) as conn:
+        conn.execute(update(p).values(channel_tiers=tiers, channel_off_projects=[ids["project"]], watch="all"))
+        conn.execute(insert(defaults).values(project_id=ids["project"], channel_tiers=tiers, updated_by=ids["user"]))
+        channels = t.notification_channels
+        channel = one(conn, insert(channels).values(user_id=ids["user"], kind="telegram").returning(channels.c.id))
+        n = t.notifications
+        notice = {"user_id": ids["user"], "kind": "notice", "notice_kind": "plan_finished", "title": "Plan done"}
+        notification = one(conn, insert(n).values(**notice).returning(n.c.id))
+        conn.execute(insert(d).values(notification_id=notification, channel_id=channel, state="digest"))
+    with live.connect(hub_db) as conn, pytest.raises(errors.CheckViolation):
+        conn.execute(insert(t.project_notification_defaults).values(project_id=ids["project"], channel_tiers=[]))
+    with live.connect(hub_db) as conn, pytest.raises(errors.CheckViolation):
+        conn.execute(insert(d).values(notification_id=notification, state="digest"))  # a digest of no channel
+    assert query(hub_db, select(defaults.c.channel_tiers)) == [(tiers,)]
+    assert query(hub_db, select(d.c.state)) == [("digest",)]
+    move_to(hub_db, "0299", down=True)
+    assert {"channel_tiers", "channel_off_projects", "watch"}.isdisjoint(columns(hub_db, "notification_preferences"))
+    assert not columns(hub_db, "project_notification_defaults")
+    assert query(hub_db, select(d.c.id)) == [], "the delivery kept for a digest goes"
+    assert "digest" not in _constraint(hub_db, "notification_deliveries_state_check")
+    assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0300") :]
+
+
+def test_0301_keeps_digest_times_gathering_quiet_channels_and_carried_deliveries_and_going_back_drops_them(hub_db):
+    """0301 adds notification_preferences.digest_times, digest_skip_weekend, coalesce_notices and quiet_channels, with
+    defaults a row before it takes, under a check of their shapes; notification_channels.digest_slot; and the state
+    carried of notification_deliveries, of a delivery on a channel alone, with carried_by, NULL once its carrier goes.
+    Going back marks the carried deliveries delivered and drops the rest."""
+    move_to(hub_db, "0300")
+    assert "digest_times" not in columns(hub_db, "notification_preferences")
+    t = hub_tables
+    p, c, d, n = t.notification_preferences, t.notification_channels, t.notification_deliveries, t.notifications
+    with live.connect(hub_db) as conn:
+        ids = seed(conn)
+        conn.execute(insert(p).values(user_id=ids["user"], hide_details=True))
+        channel = one(conn, insert(c).values(user_id=ids["user"], kind="telegram").returning(c.c.id))
+        notice = {"user_id": ids["user"], "kind": "notice", "notice_kind": "plan_finished", "title": "Plan done"}
+        first, second = (one(conn, insert(n).values(**notice).returning(n.c.id)) for _ in range(2))
+        carrier = one(conn, insert(d).values(notification_id=first, channel_id=channel).returning(d.c.id))
+        carried = one(conn, insert(d).values(notification_id=second, channel_id=channel).returning(d.c.id))
+    move_to(hub_db, "0301")
+    shown = select(p.c.digest_times, p.c.digest_skip_weekend, p.c.coalesce_notices, p.c.quiet_channels)
+    assert query(hub_db, shown) == [(None, True, True, None)]
+    for wrong in (
+        {"digest_times": []},
+        {"digest_times": ["8:30"]},
+        {"digest_times": ["08:30", 830]},
+        {"digest_times": ["08:30"] * 7},
+        {"digest_times": {"at": "08:30"}},
+        {"quiet_channels": ["Telegram!"]},
+        {"quiet_channels": "push"},
+    ):
+        with live.connect(hub_db) as conn, pytest.raises(errors.CheckViolation):
+            conn.execute(update(p).values(**wrong))
+    with live.connect(hub_db) as conn:
+        conn.execute(update(p).values(digest_times=["08:30", "17:30"], quiet_channels=[], coalesce_notices=False))
+        conn.execute(update(c).values(digest_slot=datetime(2026, 12, 7, 8, 30)))
+        conn.execute(update(d).values(state="carried", carried_by=carrier).where(d.c.id == carried))
+    with live.connect(hub_db) as conn, pytest.raises(errors.CheckViolation):
+        conn.execute(insert(d).values(notification_id=first, state="carried"))  # carried on no channel
+    assert query(hub_db, select(p.c.digest_times, p.c.quiet_channels)) == [(["08:30", "17:30"], [])]
+    with live.connect(hub_db) as conn:
+        conn.execute(delete(d).where(d.c.id == carrier))
+    assert query(hub_db, select(d.c.state, d.c.carried_by)) == [("carried", None)], "its carrier went"
+    move_to(hub_db, "0300", down=True)
+    assert {"digest_times", "digest_skip_weekend", "coalesce_notices", "quiet_channels"}.isdisjoint(
+        columns(hub_db, "notification_preferences")
+    )
+    assert "digest_slot" not in columns(hub_db, "notification_channels")
+    assert "carried_by" not in columns(hub_db, "notification_deliveries")
+    assert query(hub_db, select(d.c.state)) == [("delivered",)], "a carried delivery reads delivered"
+    assert "carried" not in _constraint(hub_db, "notification_deliveries_state_check")
+    assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0301") :]
 
 
 # Expand only: during a rollout the old api runs on the schema the new api just migrated, so upgrade() may add but

@@ -25,6 +25,7 @@ Inbox come in the same release.
 | registry | `CHANNELS` in the api: for each channel kind and each kind of push device, the class that sends a notification there | code, not a table |
 | push device | a browser's Web Push subscription, an iPhone's APNs token or an Android phone's FCM token, of one member | `push_devices` |
 | tier | how a kind of notification reaches a member: `interrupt` (pushed to their devices), `brief` or `off` (not pushed) | `notification_preferences.tiers` |
+| channel tier | how a kind of notification reaches one chat channel of a member: `now` (sent at once), `digest` (kept for the channel's digest) or `off` (not sent there) | `notification_preferences.channel_tiers`, `project_notification_defaults` |
 | quiet hours | the hours of a member's day in which an interrupt waits to be pushed until they end | `notification_preferences` |
 | Today | what waits for a member and what changed since they last looked, worked out at each view, and its summary push | `today_marks` |
 
@@ -373,6 +374,8 @@ A notice needs no answer (`NOTICE_KINDS`):
 | `plan_idle` | an active plan the member wrote last that has a ready step, no plan run, step run or trace ever, and no revision for `ops.plan_idle_hours` (24), in a project with ops off, once a revision; with ops on the plan writes `plan.stalled` instead | the plan id, its revision and its ready steps; a link to the plan |
 | `hub_behind` | the hub has run behind the tag nightly for 24 hours (`/v1/health` reads `behind_nightly: true`), to each hub admin who has signed in, once while it stays behind, sent by `hub.read_nightly`; marked read when a read finds the hub caught up, and told again the next time it falls behind (`docs/hub-deployment.md`, Is the hub behind nightly) | the version and commit the hub runs, nightly's commit and version, since when it runs behind; a link to Administration |
 | `today` | the summary push of Today (Today and its summary push, below): a member with a push device, away from the hub for 8 hours, at their `digest_at` in their time zone, once a local day, when something changed since they last looked | the sentence of Today, which counts things and names none; no project; read when it is stored and delivered to the member's push devices alone, so the Inbox keeps a record and no channel repeats it |
+| `channel_digest` | what waited for the digest of one of the member's chat channels (Channel tiers, below), sent to that channel alone; no chat channel gets it by its tiers | what the digest gathered |
+| `chat_mention_bridge` | someone mentioned the member in a group chat bridged to a group of a chat channel (`docs/chat-bridges.md`), whose members read the message there already | as `chat_mention`; its hub tier on a chat channel is `off`, so the Inbox alone keeps it until the member chooses otherwise. A mention in a chat with a linked bridge (`chat_bridges`, of any kind) is this notice, whether a member or a run's agent wrote the message; a chat without one sends `chat_mention` |
 
 A worker sends only the first four (`runs.WORKER_NOTICE_KINDS`); the hub alone sends `curator_brief`,
 `curator_paused`, `release`, `merge_paused`, `loop_paused`, `goal_review`, `loop_brief`, `plugin_notice`, `author_waiting`, `pm_daily`,
@@ -393,9 +396,10 @@ unchanged. `notify` stores such a report:
 
 - read already (`read_at` at its creation), so the bell's `unread` and `GET /v1/me/notifications?unread=true` leave it
   out, and a later file that joins a `run_outputs` keeps it read;
-- with its web delivery alone: no channel of the member's (Telegram) gets it, and no push device either, since these
-  kinds are of the brief tier unless the member chose `interrupt` for the kind themselves (Push to devices, Tiers); the
-  channels of isolated plugins still get it, as any notification of the project;
+- with no push device, since these kinds are of the brief tier unless the member chose `interrupt` for the kind
+  themselves (Push to devices, Tiers); a chat channel of the member's keeps it for the channel's digest, the hub's tier
+  of these kinds, and sends it at once only when the member or the project's admins chose `now` for the kind there
+  (Channel tiers); the channels of isolated plugins still get it, as any notification of the project;
 - with `report: true` on the `Notification` the routes answer.
 
 `GET /v1/me/notifications` and `evo-agents hub notifications` still list every report, and the web's Inbox shows them
@@ -437,16 +441,17 @@ the kinds and no text. The same two routes read and set what a member chose for 
 ## Notifications, channels and deliveries
 
 Each decision and each notice becomes, in the transaction that stores it, one notification for the run's owner with a
-title, a body, a link to the web page that shows it, and the project, run and decision it belongs to; and one
-delivery of it for each channel the owner has turned on, and, when it is of the interrupt tier for the owner, one for
-each of their push devices (Push to devices, below). The table is the outbox: nothing is sent while the transaction is
-open, and a hub that stops between the two loses nothing.
+title, a body, a link to the web page that shows it, and the project, run and decision it belongs to; one delivery of
+it on the web; one on each chat channel the owner has turned on whose tier for it is not `off` (Channel tiers, below),
+due at once for `now` and kept for the channel's digest for `digest`; and, when it is of the interrupt tier for the
+owner, one for each of their push devices (Push to devices, below). The table is the outbox: nothing is sent while the
+transaction is open, and a hub that stops between the two loses nothing.
 
 | Table | Columns |
 | --- | --- |
 | `notifications` | user, kind (`decision`, `notice` or `proposal`), the decision, the notice's kind and details (repo, branch, commits), or the proposal, project, run, title, body, link (a path of the hub's site), `created_at`, `read_at` |
-| `notification_channels` | user, kind (not `web`, at most one of a kind per member), `config` (JSON the channel's class reads), `enabled`, `created_at` |
-| `notification_deliveries` | notification, channel (none for the web) or push device (`device_id`, schema 0156; never both, by a CHECK), state (`pending`, `delivered`, `failed`), attempts, `next_at`, `last_error`, `delivered_at`; from schema 0265 `edit_of` (the delivery whose message this one edits), `withheld` (why the message went without its content: `label`, `default_label` or `project`) and `settled_at` (when the hub needed nothing more of it) |
+| `notification_channels` | user, kind (not `web`, at most one of a kind per member), `config` (JSON the channel's class reads), `enabled`, `created_at`; from schema 0301 `digest_slot`, the local date and time of the last digest slot claimed for it |
+| `notification_deliveries` | notification, channel (none for the web) or push device (`device_id`, schema 0156; never both, by a CHECK), state (`pending`, `delivered`, `failed`, and from schema 0300 `digest`: kept for the digest of its channel, which the job never takes; from schema 0301 `carried`: gone out inside the message of the delivery its `carried_by` names, a digest or a gathered group; both only a delivery on a channel), attempts, `next_at`, `last_error`, `delivered_at`; from schema 0265 `edit_of` (the delivery whose message this one edits), `withheld` (why the message went without its content: `label`, `default_label` or `project`) and `settled_at` (when the hub needed nothing more of it) |
 
 A notification of kind `proposal` (schema 0014) is a tier 2 proposal of the Curator's review run in its owner's Inbox:
 when a review run ends, its open tier 2 proposals with the most evidence become such notifications, as many as the
@@ -496,6 +501,114 @@ Inbox, open decisions and the Curator's open tier 2 proposals first; a proposal 
 evidence, and an admin of its project answers it. The audit row `notification.read` names the notifications, not their
 text.
 
+### Channel tiers
+
+A chat channel is a row of `notification_channels` of a kind the hub sends: a kind of `CHANNELS` other than the web and
+the push devices, or one a core plugin contributes to the channels (Telegram's, say). Each kind of notification
+(`decision`, `proposal`, each kind of notice but `today` and `channel_digest`, and each kind a core plugin's manifest
+contributes to `notice_kinds`) is of one tier on each chat channel of a member
+(`evo_agents/hub/server/notifications/service/channel_tiers.py`):
+
+| Tier | What the Notifier stores |
+| --- | --- |
+| `now` | a delivery due at once, which the job sends as before |
+| `digest` | a delivery in state `digest`, which the job never takes: the channel's digest gathers it |
+| `off` | no delivery there; the Inbox keeps the notification |
+
+The tier of one notification on one channel is, in this order:
+
+1. the member's own choice for the kind on the channel's kind (`notification_preferences.channel_tiers`, schema 0300, a
+   JSON object of a channel's kind to an object of a kind to its tier);
+2. the default the admins of the notification's project chose (`project_notification_defaults`, shaped the same);
+3. the hub's: `now` for a decision asked of the member, a `release` that went wrong (any event but `published`), a
+   notice whose `details.ask` is set (the merge queue's sample, release or revert), and every `author_waiting`,
+   `run_failed`, `chat_mention`, `chat_added`, `merge_paused`, `machine_stopped` and `browser_needs_login`; `off` for
+   `chat_mention_bridge` and `autonomy` (a run that used the member's secret); for a core plugin's kind its manifest's
+   `default_tier`, `digest` when it names none (`docs/plugins.md`); `digest` for every other notification, a decision
+   asked of someone else and a kind added later included.
+
+Before the tiers, three things keep a notification off every chat channel of its member, whatever the tiers say; the
+Inbox still gets it:
+
+- its project is one the member turned off for their chat channels (`channel_projects`, kept as
+  `notification_preferences.channel_off_projects`);
+- its `details.audience` is `watcher`: the member gets it only because they watch the work (a product owner who
+  dispatched nothing, say), and their `watch` is `mine`, the default. Their push devices do not get it either. With
+  `watch` set to `all` it goes as any notification;
+- its kind is `today`, which goes to push devices alone, or `channel_digest`, which goes to its own channel.
+
+A sender may also set `details.group`, the work a notification belongs to (the code of a deliverable, say), by which
+notices sent close together are gathered. Core plugins reach both keys through the API's `NOTICE_AUDIENCE`, `WATCHER`
+and `NOTICE_GROUP` (API 1.10, `docs/plugins.md`).
+
+A member reads and sets their tiers with their notification settings (Routes, below): `channel_tiers` lists each kind
+on each chat channel they linked with its tier, whether they `chosen` it, and the `suggested` tier that holds without
+a choice (the hub's; a project's default may differ for its own notifications), and `recent_counts` how many
+notifications of each kind they got in the last 10 days, from which the web works out what a choice changes. An admin
+of a project sets the project's defaults with `PUT /v1/projects/{p}/notification-defaults`, audited
+`notification.settings` with the project and the choices, as `<project> notifications:defaults
+channel:telegram:plan_finished=now`. A tier of null goes back to the default below it. Push keeps its own tiers (Push
+to devices, Tiers).
+
+A run's notice of files (`run_outputs`) that waits for a channel's digest counts as untried: files that come before the
+digest takes it join it, as they join one whose web delivery waits its minute.
+
+### Digests, gathering and quiet hours of chat channels
+
+**Digests.** The job `hub.channel_digests` runs every minute
+(`evo_agents/hub/server/notifications/service/channel_digests.py`, through `brief.send_channel_digests`) and sends each
+chat channel that holds deliveries in state `digest` one message at each of its member's `digest_times`, in their time
+zone: `08:30`, `12:00` and `17:30` until they choose others (one to six `HH:MM`, kept in
+`notification_preferences.digest_times`, schema 0301). While `digest_skip_weekend` holds (the default), a Saturday or a
+Sunday has no digest, and what waits goes into Monday's first. A slot is due from its time until three hours later; the
+latest due slot is claimed on the channel (`notification_channels.digest_slot`) before anything is read, so a second
+pass or a second worker sends nothing for it, and a slot the hub missed by more than three hours leaves what waits to
+the next one.
+
+The claimed slot takes the channel's waiting deliveries, oldest first, at most 1,000. One of a project the member holds
+no grant on any more fails with that reason, and one of a decision or a proposal that is no longer open fails with
+`ITEM_CLOSED`; the others become one notification of the notice `channel_digest`: no
+project, read when it is stored (the Inbox holds each notification it gathers), its title how many it gathers
+(`Digest: 7 notifications`), its link the Inbox (`/inbox`), and its body one block a project, the project in bold, then
+one line a kind of notification with how many and their short codes, at most five and a count of the rest:
+
+```text
+**northwind**
+- Run failed: 2 (#4521, #4530)
+- Plan finished: 3 (NW-12, +1)
+**Hub**
+- Machine stopped: 1
+```
+
+A short code is the piece of work a notification's details name (`details.group`), else its decision's, proposal's or
+run's number. Each delivery the digest takes moves to state `carried`, with `carried_by` naming the digest's delivery
+(schema 0301), so no later digest takes it again, and a decision's view reads it as sent. A slot with nothing left sends
+no message. The digest has one delivery, on its channel alone, which the job of deliveries sends as any other: quiet
+hours hold it, and the channel's class renders it as a notice. The details keep the counts and codes by project
+(`channel`, `count`, `projects`), and a channel's `prepare` writes the body again for that channel: a project its
+clearance keeps off shows its kinds and counts without their codes. A channel turned off fails what waits for its
+digest.
+
+**Gathering.** A notice whose details name the piece of work it belongs to (`details.group`, the code of a deliverable,
+say; core plugins set it with `NOTICE_GROUP`) and that is due at once on a chat channel waits ten minutes there while
+the member's `coalesce` holds (the default, `notification_preferences.coalesce_notices`). When its delivery goes, it
+carries every other pending delivery on that channel of the member's notices of the same project and group (state
+`carried`), and the channel gets one message: the title `3 notices of NW-12`, one line a notice with its title, oldest
+first, at most 20, and the link they share, else the Inbox. A notice of no group, a decision and a digest go as before.
+With `coalesce` off each notice goes at once; the ones a message carried already still go with it. A message that fails
+for good sends none of those it carries.
+
+**Quiet hours on each channel.** The quiet hours (Push to devices, Quiet hours) hold every channel in
+`quiet_channels`: `push` for the member's devices, or a kind of chat channel. Until the member chooses, they hold push
+and every kind of chat channel the hub sends. A message held on a chat channel, a decision's, a gathered one or a
+digest, waits until the quiet hours end without counting a try, as a push does; the edit of a message sent already is
+not held. A member who sets `quiet_channels` to `["push"]` gets their chat channels at any hour.
+
+A member reads and sets these with their notification settings (Routes, below): `digest_times` and
+`digest_times_chosen`, `digest_skip_weekend`, `coalesce`, `quiet_channels` and `quiet_channels_chosen`. `PUT` with
+`digest_times` or `quiet_channels` null goes back to the default; `quiet_channels: []` holds no channel; a channel the
+hub does not send is 422.
+
 ### Decisions on channels
 
 A channel of a core plugin (Telegram, `docs/plugins.md`) gets a decision by its label. Its class's `prepare` calls the
@@ -520,6 +633,12 @@ and `label_given` restricted or not, and the decision in `extra.decision` adds `
 the evidence, the notification's title and body) goes through `evo_agents.hub.redact` first; the hub keeps the words as
 asked.
 
+A decision or a proposal that closed before its first message went out (answered, cancelled or expired on the hub
+while the delivery waited, in quiet hours, behind a retry or for a digest) is not sent: the job fails its delivery with
+`ITEM_CLOSED` ("the decision or proposal was closed before its message went out"), as it does a push
+(`DECISION_CLOSED`), and a digest leaves it out. So a channel never says of a question it never asked that it no longer
+waits. The edit of a message sent already, after the answer, runs as below, and the Inbox keeps the notification.
+
 A decision's delivery on a channel is tried for 30 minutes from its first try (`DECISION_WINDOW`): a retry never waits
 past that, and a failure after it, a `RetryAfter` included, fails the delivery with its error, since a question
 answered half an hour late on a chat is better answered on the hub.
@@ -539,7 +658,8 @@ later one gets 409, as on the web.
 Every view of a decision has `channel_deliveries`, one entry for each channel kind of the person asked: `sent` (with the
 message's `external_id`, and when the message went without its content `withheld` and a `reason`), `pending` (with
 the last error), `failed` (with the last error), or `not_sent` for a kind a core plugin contributes that got no
-delivery, with the reason (not linked, turned off, linked after the decision was asked); `edit` is the edit's state.
+delivery, with the reason (not linked, turned off, linked after the decision was asked or set decisions off there); a
+delivery kept for the channel's digest reads `pending`; `edit` is the edit's state.
 `hub decision show` prints one line for each, and the web's card lists them under the decision.
 
 ## Routes
@@ -572,8 +692,10 @@ For members, with a web session or a machine token:
 | `GET /v1/me/notifications` | the member | their notifications, open decisions and proposals first, then newest first, filtered by `unread`, `kind`, `project`, `run` and `q` (words anywhere in the title or the body, at most 200 characters, `%` and `_` taken as they are), with `limit` and `offset` |
 | `GET /v1/me/notifications/count` | the member | `{"unread": N, "open_decisions": M, "open_proposals": P}`, for the bell |
 | `POST /v1/me/notifications/read` | the member | `{"ids": [...]}` or `{"all": true}`; answers how many it marked read and how many are left unread |
-| `GET /v1/me/notification-settings` | the member | each kind of notice they may turn off (`run_outputs`), and whether it is on; `hide_details`; `tiers`, each kind of notification with its tier and whether they `chosen` it; `quiet_hours` (`{start, end}` or null); `time_zone` and `time_zone_chosen`; `digest_at` (Push to devices, below) |
-| `PUT /v1/me/notification-settings` | the member | any of `notices` (`[{"kind": "run_outputs", "on": false}]`), `hide_details`, `tiers` (`[{"kind": "decision", "tier": "brief"}]`, a tier of null going back to the hub's default), `quiet_hours` (`{"start": "22:00", "end": "07:00"}`, null for none), `time_zone` (an IANA name Postgres knows, else 422; null for the hub's) and `digest_at` (`HH:MM`, null for the hub's); sets what it names, the rest stays; a body that names none of them is 422. Audited `notification.settings` with the choices |
+| `GET /v1/me/notification-settings` | the member | each kind of notice they may turn off (`run_outputs`), and whether it is on; `hide_details`; `tiers`, each kind of notification (a core plugin's included) with its push tier and whether they `chosen` it; `quiet_hours` (`{start, end}` or null); `time_zone` and `time_zone_chosen`; `digest_at` (Push to devices, below); `channel_tiers`, each kind on each chat channel they linked with its tier, `chosen` and `suggested` (Channel tiers, above); `channel_projects`, each project they hold a grant on and whether its notifications reach their chat channels (`on`); `watch` (`mine` or `all`); `recent_counts`, `[{kind, count}]` of the last 10 days; `digest_times` and `digest_times_chosen`, `digest_skip_weekend`, `coalesce`, `quiet_channels` and `quiet_channels_chosen` (Digests, gathering and quiet hours of chat channels, above) |
+| `PUT /v1/me/notification-settings` | the member | any of `notices` (`[{"kind": "run_outputs", "on": false}]`), `hide_details`, `tiers` (`[{"kind": "decision", "tier": "brief"}]`, a tier of null going back to the hub's default), `quiet_hours` (`{"start": "22:00", "end": "07:00"}`, null for none), `time_zone` (an IANA name Postgres knows, else 422; null for the hub's), `digest_at` (`HH:MM`, null for the hub's), `channel_tiers` (`[{"channel": "telegram", "kind": "plan_finished", "tier": "now"}]`, null going back to the default), `channel_projects` (`[{"project": "northwind", "on": false}]`), `watch`, `digest_times` (`["08:00", "16:00"]`, null for the hub's), `digest_skip_weekend`, `coalesce` and `quiet_channels` (`["push", "telegram"]`, `[]` for none, null for every channel); sets what it names, the rest stays; a body that names none of them, a kind or chat channel the hub does not have, or a project the member holds no grant on is 422 and changes nothing. Audited `notification.settings` with the choices |
+| `GET /v1/projects/{p}/notification-defaults` | any member of the project | each kind on each kind of chat channel the hub sends, with the tier the project's members get until they choose one, whether the project's admins `chosen` it, and the hub's `suggested`; `updated_by` and `updated_at` |
+| `PUT /v1/projects/{p}/notification-defaults` | an admin of the project | `{"channel_tiers": [{"channel": "telegram", "kind": "run_failed", "tier": "digest"}]}`, null going back to the hub's; sets what it names, the rest stays; 403 below admin, 422 for a kind or chat channel the hub does not have. Audited `notification.settings` |
 | `POST /v1/me/push/devices` | the member, as the sign-in it calls with | adds a push device of theirs, or refreshes it: `{"kind": "webpush", "subscription": PushSubscription.toJSON()}`, `{"kind": "apns", "token", "topic", "environment": "sandbox"\|"production"}` or `{"kind": "fcm", "token"}`, each with an optional `label`; 201, the device; 409 at 20 devices; 422 for a Web Push endpoint that is no push service's |
 | `GET /v1/me/push/devices` | the member | their devices that push reaches, newest first: `id`, `kind`, `label`, `created_at`, `last_sent_at` (when a push last reached it) and `this_session` (this sign-in added it) |
 | `DELETE /v1/me/push/devices/{id}` | the member | removes one of their devices and the pushes waiting for it; 204, or 404 |
@@ -639,9 +761,11 @@ is of one tier for each member:
 | `brief` | not pushed; Today and the Inbox show what changed |
 | `off` | not pushed; for `today`, no summary push either |
 
-The tier decides push alone. The Inbox, the web's bell and channels such as Telegram get every notification whatever
-its tier, and a notice the member turned off (`run_outputs`, above) is still not sent anywhere. Until a member chooses
-a tier for a kind, the hub's default holds:
+The tier decides push alone. The Inbox and the web's bell get every notification whatever its tier, chat channels such
+as Telegram follow their own tiers (Channel tiers, above), and a notice the member turned off (`run_outputs`, above) is
+still not sent anywhere. A notification sent to the member only as a watcher, while they watch their own work alone, is
+not pushed whatever its tier. A core plugin's kinds of notice take a tier too, `brief` until the member chooses one.
+Until a member chooses a tier for a kind, the hub's default holds:
 
 - `interrupt` for a decision asked of the member (the person who answers it, `asked_of` above), a `run_failed` of a
   run they dispatched (not a run of the Curator's night shift, which its morning brief reports), a `release` notice of
@@ -662,7 +786,8 @@ A member may set quiet hours, `start` to `end` in `HH:MM`, past midnight when th
 time zone: an IANA name that Postgres knows, checked as the Curator's charter checks its own, and the hub's
 `EVO_HUB_WEB_TIME_ZONE` (default `Asia/Ho_Chi_Minh`) until they choose one; the web offers the browser's. The job
 `hub.deliver_notifications` checks them as it takes each delivery to a device, not when the notification is stored, so
-quiet hours set meanwhile hold. Inside them a push waits until they end, without counting a try, a decision's too: its
+quiet hours set meanwhile hold; they hold the chat channels of `quiet_channels` the same way (Digests, gathering and
+quiet hours of chat channels, above). Inside them a push waits until they end, without counting a try, a decision's too: its
 run parks after `EVO_HUB_DECISION_WAIT_SECONDS` (10 minutes) whatever the hour, and the answer resumes it in its
 session, so a decision held overnight loses nothing. A push of a decision that was answered or closed by the time it
 would go out is not sent (`notifications.DECISION_CLOSED`), so a push held overnight never asks a question nobody asks
@@ -763,7 +888,15 @@ replaces a subscription, the worker subscribes again with the hub's key and send
 `/settings/notifications`, linked from the user menu and from the Inbox's Notices dialog, holds a member's settings:
 push on this browser, turned on from one button, the only place the web asks the browser for permission; the
 member's devices, each with a test push and Remove; the tier of each kind; quiet hours and the time zone; the time of
-the summary push; and Hide details on the lock screen. Safari on an iPhone or iPad offers Web Push only to a web app
+the summary push; and Hide details on the lock screen. For a member with a chat channel linked it also holds a card
+for each linked channel and for push with what the notifications of the last 10 days would have done there under the
+tiers shown (sent now, in a digest, Inbox only); one table of every kind, in groups by the tier the hub suggests (Needs
+you, Progress, For reference only) with the count of the last 10 days, and a column of Now, Digest and Off for each
+linked chat channel and for push (push's interrupt, brief and off), a channel the member did not link having no
+column; Back to suggested; whether work the member only watches reaches the channels, the coalescing switch and a
+switch for each project; and the digest times, the weekend switch and the channels the quiet hours hold.
+`/p/{project}/notifications` shows a project's defaults for its members who chose none, as the same table without
+push, which an admin of the project changes. Safari on an iPhone or iPad offers Web Push only to a web app
 added to the Home Screen, and asks for permission only from a person's tap: outside such an app the page shows how to
 add it. The Inbox's decision card and the phone's decision screen show the agent's reason for its pick, whether and how
 the act can be undone, and its evidence as links.
@@ -824,9 +957,10 @@ opens the decision on the web. A button's `callback_data` carries the decision's
 never any text. The context is not sent: the web button leads to it. A tier 2 proposal of the Curator goes out with its
 title, tier, kind and lens, the buttons Accept, Reject and Defer 7 days (`p:<id>:<answer>`) and the web's button; its
 summary, paths, evidence and draft plan stay on the hub. A notice, the morning brief included, goes out with its kind,
-title and body as plain text and the web's button. A decision or proposal that no longer waits for an answer by the
-time its message goes out (answered on the web meanwhile, say) goes out as the project, its number, that it no longer
-waits and the link, never with its question or summary.
+title and body as plain text and the web's button. The edit of a message of a decision or proposal that no longer waits for an answer
+(answered on the web after it went out) reads as the project, its number, that it no longer waits and the link, never
+with its question or summary; the first message of one that closed before it went out is not sent at all (Decisions on
+channels).
 
 The files of a decision reach the channel (a `run_outputs` notice only reports and reaches no channel of a
 member's, Notices above; a plugin's channel that gets it gets its files the same way) in what the hub prepares for it

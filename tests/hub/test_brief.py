@@ -274,7 +274,7 @@ def test_the_brief_goes_to_the_owners_channel_and_a_restricted_project_gets_the_
     written(client, headers["owner"], charter_body())
     set_up(client, headers["admin"])
     cleared(hub_db)
-    linked(hub_db, OWNER)
+    linked(hub_db, OWNER, now=("curator_brief",))  # a brief waits for the channel's digest by the hub's tier
     assert briefed(client, BRIEF) == {"brief": 1}
     assert deliver(client) == {"delivered": 2, "retried": 0, "failed": 0}  # the web's, and the channel's
     link = f"/p/{PROJECT}/curator"
@@ -371,7 +371,7 @@ def test_migration_0015_goes_down_to_0014_and_up_again(night, hub_db, northwind)
     owner = user_id(hub_db, OWNER)
     channels = tables.notification_channels
     set_up(client, headers["admin"])
-    linked(hub_db, OWNER)
+    linked(hub_db, OWNER, now=("curator_brief",))  # a brief waits for the channel's digest by the hub's tier
     sql(
         hub_db,
         insert(tables.channel_link_codes).values(

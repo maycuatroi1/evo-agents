@@ -144,7 +144,9 @@ def test_settings_show_every_kind_with_the_hubs_tier_no_quiet_hours_and_the_hubs
     shown = settings(client, hub["owner"])
     assert {"kind": "run_outputs", "on": True} in shown["notices"] and shown["hide_details"] is False
     tiers = tiers_of(shown)
-    assert list(tiers) == ["decision", "proposal", *runs.NOTICE_KINDS]
+    # the hub's kinds, then those the core plugins installed here contribute
+    assert list(tiers)[: len(runs.NOTICE_KINDS) + 2] == ["decision", "proposal", *runs.NOTICE_KINDS]
+    assert list(tiers) == list(push_tiers.all_kinds())
     assert {kind for kind, (tier, _) in tiers.items() if tier == INTERRUPT} == DEFAULT_INTERRUPTS
     assert {tier for kind, (tier, _) in tiers.items() if kind not in DEFAULT_INTERRUPTS} == {BRIEF}
     assert not any(was_chosen for _, was_chosen in tiers.values())

@@ -157,6 +157,7 @@ def run_reads() -> Routers:
         notifications.router,  # a member reads their notifications
         notifications.worker_router,
         outputs.notice_router,  # the notices a member turned off
+        notifications.project_router,  # a project's tiers of chat channels
         push.router,  # a member's push devices (evo_agents.hub.server.push)
         push.config_router,  # what a client needs to subscribe, without a sign-in
         overview.router,

@@ -27,6 +27,11 @@ function settings(extra: Partial<NotificationSettings> = {}): NotificationSettin
     time_zone: "Asia/Ho_Chi_Minh",
     time_zone_chosen: false,
     digest_at: "07:30",
+    watch: "mine",
+    digest_times_chosen: false,
+    digest_skip_weekend: true,
+    coalesce: true,
+    quiet_channels_chosen: false,
     ...extra,
   };
 }

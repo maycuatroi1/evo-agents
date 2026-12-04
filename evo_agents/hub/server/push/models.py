@@ -37,7 +37,22 @@ KINDS = ("decision", "proposal", *runs.NOTICE_KINDS)  # the kinds of notificatio
 DEFAULT_INTERRUPTS = ("decision", "run_failed", "release", "merge_paused", runs.MACHINE_STOPPED_NOTICE)
 RELEASED = "published"  # the event of a release notice of a release that went out (``releases.service.watch``)
 FALLBACK_ZONE = "UTC"  # the time zone of quiet hours whose own Postgres no longer knows (logged)
-PREFERENCES = ("tiers", "quiet_start", "quiet_end", "time_zone", "digest_at")  # the columns ``set_preferences`` sets
+# the columns ``set_preferences`` sets; from channel_tiers on, what a member chose for their chat channels (0300) and
+# for their digests, the gathering of notices and the channels their quiet hours hold (0301)
+PREFERENCES = (
+    "tiers",
+    "quiet_start",
+    "quiet_end",
+    "time_zone",
+    "digest_at",
+    "channel_tiers",
+    "channel_off_projects",
+    "watch",
+    "digest_times",
+    "digest_skip_weekend",
+    "coalesce_notices",
+    "quiet_channels",
+)
 
 
 @dataclass(frozen=True)
