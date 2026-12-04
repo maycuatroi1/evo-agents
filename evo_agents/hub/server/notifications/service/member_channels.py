@@ -30,6 +30,7 @@ from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub import telegram
+from evo_agents.hub.plugin.calls import enabled_query, manifest_of
 from evo_agents.hub.redact import redact
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.notifications.models import (
@@ -49,6 +50,25 @@ from evo_agents.hub.server.notifications.models import (
 from evo_agents.hub.server.notifications.repository import channels
 from evo_agents.hub.server.notifications.service.channels import SENDING
 from evo_agents.hub.server.outputs.service import notices as output_notices
+from evo_agents.hub.tables import core as tables
+
+NOTICE_TITLE_CHARS = 120  # of a plugin's notice kind title, as a channel names the notice
+
+
+async def notice_title(conn: AsyncConnection, notification: Outgoing) -> str | None:
+    """The title the manifest of a hub-wide plugin enabled in ``notification``'s project gives its notice kind, on one
+    line: what a channel names a plugin's notice by, even where the project is kept from the channel, since the title
+    is the plugin's words and holds nothing of the project. None for a notification that is no notice, of no project,
+    of the hub's own kinds, or of a plugin installed for one project, whose manifest that project wrote."""
+    if notification.kind != "notice" or not notification.notice_kind or notification.project is None:
+        return None
+    query = enabled_query().where(tables.projects.c.name == notification.project, tables.plugins.c.project_id.is_(None))
+    for row in (await conn.execute(query)).all():
+        for item in manifest_of(row).contributions("notice_kinds"):
+            if item.get("name") == notification.notice_kind and isinstance(item.get("title"), str):
+                line = " ".join(item["title"].split())
+                return line[:NOTICE_TITLE_CHARS] or None
+    return None
 
 
 def json_object(value, what: str, limit: int = MAX_CONFIG_BYTES) -> dict:
@@ -311,6 +331,9 @@ async def prepare(
     if sending is not None and sending.edit_of is not None:
         told["edit"] = {"delivery_id": sending.edit_of, "external_id": sending.edit_external_id, "state": None}
     restricted, by = await _restriction(conn, notification, told, level, location, below)
+    titled = await notice_title(conn, notification)
+    if titled is not None:  # a plugin's notice kind, named even in a link-only message
+        told["notice_title"] = titled
     if notification.kind == "decision":  # the title and the body repeat the question
         notification = dataclasses.replace(
             notification, title=redact(notification.title), body=_redacted(notification.body)
