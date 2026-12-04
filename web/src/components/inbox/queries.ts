@@ -26,7 +26,7 @@ export type Decision = Schemas["Decision"];
 export type DecisionState = Decision["state"];
 export type DecisionCategory = Decision["category"];
 export type DecisionOption = Schemas["DecisionOption"];
-export type AnswerRequest = Schemas["AnswerIn"];
+export type AnswerRequest = Omit<Schemas["AnswerIn"], "as_rule"> & { as_rule?: boolean };
 
 /** `runs.NOTIFICATION_KINDS`, `runs.NOTICE_KINDS`, `runs.DECISION_STATES` and `runs.DECISION_CATEGORIES`, in order. */
 export const NOTIFICATION_KINDS = ["decision", "notice", "proposal"] as const satisfies readonly NotificationKind[];
@@ -248,8 +248,37 @@ export async function answerDecision(api: ApiClient, project: string, id: number
   return call(
     api.POST("/v1/projects/{project}/decisions/{decision_id}/answer", {
       params: { path: { project, decision_id: id } },
+      body: body as Schemas["AnswerIn"], // as_rule is left out unless set: the hub reads it as false
+      headers,
+    }),
+  );
+}
+
+/** What a person gives in place of the answer the hub gave for them: another option, words, or both. */
+export type ReverseRequest = Schemas["ReverseIn"];
+
+/** Reverse the answer the hub gave in the member's place (autopilot or a rule), once. */
+export async function reverseDecision(api: ApiClient, project: string, id: number, body: ReverseRequest): Promise<Decision> {
+  const headers = await csrfHeaders(api);
+  return call(
+    api.POST("/v1/projects/{project}/decisions/{decision_id}/reverse", {
+      params: { path: { project, decision_id: id } },
       body,
       headers,
     }),
   );
+}
+
+/** The answers of a project's decisions, newest first; the Inbox's group of what the hub answered picks from them. */
+export const answeredDecisionsQuery = (api: ApiSource, project: string) =>
+  queryOptions({
+    queryKey: [...decisionKeys(project).all, "answered"] as const,
+    queryFn: ({ signal }) =>
+      call(api().GET("/v1/projects/{project}/decisions", { params: { path: { project }, query: { state: ["answered"], limit: 50 } }, signal })),
+    refetchInterval: INBOX_REFRESH_MS,
+  });
+
+/** An answer the hub gave in the person's place, which the person may still reverse (`reversals.REVERSIBLE_VIAS`). */
+export function hubAnswered(decision: Pick<Decision, "state" | "answered_via" | "reversed_at">): boolean {
+  return decision.state === "answered" && (decision.answered_via === "autopilot" || decision.answered_via === "rule") && !decision.reversed_at;
 }

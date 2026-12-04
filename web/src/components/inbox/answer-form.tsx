@@ -15,7 +15,7 @@ import { cn } from "@/lib/utils";
 
 import { AnswerHint, CredentialFields, type useCredentialAnswer } from "./credential-decisions";
 import { OptionCard } from "./decision-options";
-import { type AnswerProblem, isHubDecision } from "./model";
+import { type AnswerProblem, isHubDecision, mayBeRule } from "./model";
 import { type Decision, MAX_ANSWER_BYTES } from "./queries";
 import { TakeOverButton } from "./take-over-button";
 
@@ -30,6 +30,9 @@ export type AnswerFormState = {
   pick: (key: string | null) => void;
   text: string;
   write: (value: string) => void;
+  /** Keep the answer as a rule of the project (`as_rule`); only sent where `mayBeRule` says the hub takes it. */
+  asRule: boolean;
+  setAsRule: (value: boolean) => void;
   problem: AnswerProblem;
   bytes: number;
   long: boolean;
@@ -113,6 +116,20 @@ export function AnswerFields({ form, screen = false }: { form: AnswerFormState; 
           </span>
         ) : null}
       </div>
+      {mayBeRule(decision, option) ? (
+        <div className="flex items-center gap-2.5" data-testid="decision-as-rule">
+          <input
+            id={`${ids}-rule`}
+            type="checkbox"
+            checked={form.asRule}
+            onChange={(event) => form.setAsRule(event.target.checked)}
+            className="size-4 shrink-0 accent-primary"
+          />
+          <Label htmlFor={`${ids}-rule`} className={cn("font-medium", screen ? "text-sm" : "text-[13px]")}>
+            {t("asRule")}
+          </Label>
+        </div>
+      ) : null}
       {problem ? (
         <p id={problemId} className="text-sm font-medium text-danger" role="alert" data-testid="decision-problem">
           {problem === "empty"
