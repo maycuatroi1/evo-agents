@@ -9509,6 +9509,46 @@ export interface paths {
         patch: operations["rebind_secret_v1_secrets__name__patch"];
         trace?: never;
     };
+    "/v1/projects/{project}/secret-scrubs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Scrub Value
+         * @description Replace a leaked value with *** in what the hub keeps of the project, and scan its transcripts for it.
+         */
+        post: operations["scrub_value_v1_projects__project__secret_scrubs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{project}/secret-scrubs/{scrub_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Show Scrub
+         * @description A scrub of the project: the rows it masked and, once its scan is done, the sessions that hold the value.
+         */
+        get: operations["show_scrub_v1_projects__project__secret_scrubs__scrub_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/secrets/{name}/shares": {
         parameters: {
             query?: never;
@@ -46003,6 +46043,65 @@ export interface components {
              * @description names of the caller's own worker pools, in place of its binding: each node of each gets it, the nodes that join later too; empty for any worker of the caller; never with workers
              */
             pools?: string[] | null;
+        };
+        /**
+         * SecretScrub
+         * @description A scrub as its project's admins see it: what it masked, never the value.
+         */
+        SecretScrub: {
+            /** Id */
+            id: number;
+            /** Project */
+            project: string;
+            /**
+             * Value Sha256
+             * @description the first 8 hex digits of the SHA-256 of the value
+             */
+            value_sha256: string;
+            /**
+             * Counts
+             * @description the rows it masked by kind, of run_events, runs, chat_messages, inbox, notifications, decisions, answers
+             */
+            counts: {
+                [key: string]: number;
+            };
+            /**
+             * Kg Build
+             * @description the build of the project's graph it queued; null when none was
+             */
+            kg_build: number | null;
+            /**
+             * State
+             * @description where its scan of the project's transcripts is: scanning, done or failed
+             * @enum {string}
+             */
+            state: "scanning" | "done" | "failed";
+            /**
+             * Sessions
+             * @description the sessions whose transcripts hold the value, which `hub sessions delete` deletes; null until the scan is done
+             */
+            sessions: string[] | null;
+            /**
+             * Error
+             * @description why the scan failed; null unless it did
+             */
+            error: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Scanned At */
+            scanned_at: string | null;
+        };
+        /** SecretScrubRequest */
+        SecretScrubRequest: {
+            /**
+             * Value
+             * Format: password
+             * @description the leaked value, 8 to 16384 bytes of UTF-8; never stored in the clear, never shown again
+             */
+            value: string;
         };
         /** SecretWrite */
         SecretWrite: {
@@ -90512,6 +90611,137 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    scrub_value_v1_projects__project__secret_scrubs_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SecretScrubRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecretScrub"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    show_scrub_v1_projects__project__secret_scrubs__scrub_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+                /** @description the scrub's id */
+                scrub_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecretScrub"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
