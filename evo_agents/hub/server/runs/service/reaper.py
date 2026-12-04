@@ -450,8 +450,9 @@ async def recover_runs(
     from evo_agents.hub.server import wait_cycles  # it wakes waits through run_waits
 
     await wait_cycles.break_cycles(engine)  # two runs that wait on each other: the one below gets the other's answer
-    from evo_agents.hub.server.decisions.service import autopilot, reminders  # they resume runs through this module
+    from evo_agents.hub.server.decisions.service import autopilot, reminders, twins  # they resume runs through this
 
+    await twins.twins_pass(engine, batch)  # a decision merged into one answered or ended since, its run locked then
     await autopilot.autopilot_pass(engine, batch)  # a reversible decision nobody answered, where the policy allows
     await reminders.remind_pass(engine, batch, parked_for)  # before the expiry, so no decision expires unreminded
     await expire_parked(engine, batch, parked_for, ended)

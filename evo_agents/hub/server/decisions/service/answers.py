@@ -289,14 +289,21 @@ async def _answer(
     # Answers of the plan's decisions, and its dispatches, one at a time: the run a decision belongs to stays put
     # until the transaction ends. The run's row before the decision's, as every move of a run takes them.
     run_id, run_state, kind = await resume.lock_run_of(conn, access.project_id, plan_id, decision_id)
-    state, category, question, options, request = await repository.locked(conn, decision_id)
+    state, category, question, options, request, merged_into = await repository.locked(conn, decision_id)
     if state != "open":
         raise Conflict(f"decision {decision_id} is {state}, not open: it takes no answer any more")
+    if merged_into is not None:
+        raise Conflict(
+            f"decision {decision_id} asks what decision {merged_into} asks, and takes its answer: answer decision "
+            f"{merged_into}"
+        )
     asked = credential_answers.checked(decision_id, request, body)
     chosen = chosen_option(decision_id, options, asked.option)
     if behalf is not None:  # an admin answers another member's run: its log and its dispatcher say so
         did = f"answered decision #{decision_id} of it" + ("" if asked.option is None else f" with {asked.option}")
         await admin_acts.record_act(conn, user, access, run_id, behalf, "answer", did, decision_id=decision_id)
+    if body.as_rule:
+        rules_refusal(decision_id, category, request, kind, chosen)
     if category in runs.HUB_DECISION_CATEGORIES:
         return await _answer_hub(conn, user, access, decision_id, run_id, category, chosen, body, via)
     _takes_answer(decision_id, run_id, run_state, kind)
@@ -311,6 +318,7 @@ async def _answer(
         )
         words = credential_answers.with_sentence(body.text, given)
     await _record_answer(conn, user, decision_id, asked.option, words, via)
+    rule_id = await _keep_rule(conn, user, access, decision_id, run_id, category, question, chosen, body)
     if kind == "local" and run_state == "waiting":  # the session waited for this: it goes on once none is open
         await _go_on_local(conn, run_id)
     resumes = await resume.resumes(conn, run_id, run_state, kind)
@@ -325,8 +333,44 @@ async def _answer(
     target += await _label_said(conn, decision_id, via)
     if via is not None:
         target += f" via={via}"
+    if rule_id is not None:
+        target += f" as_rule=rule:{rule_id}"
     await Auditor.of(conn, user, access).record(audit.DECISION_ANSWER, target)
+    await _twins_answered(conn, decision_id)
     return Answered(await decision_view(conn, decision_id), run_id, inbox_run)
+
+
+def rules_refusal(decision_id: int, category: str, request, kind: str, chosen: dict | None) -> None:
+    """422 when the answer may not become a rule of the project (``rules.refusal``)."""
+    from evo_agents.hub.server.decisions.service import rules  # it answers through this module
+
+    rules.refusal(decision_id, category, request, kind, chosen)
+
+
+async def _keep_rule(
+    conn: AsyncConnection,
+    user: Principal,
+    access: ProjectAccess,
+    decision_id: int,
+    run_id: int,
+    category: str,
+    question: str,
+    chosen: dict | None,
+    body: AnswerIn,
+) -> int | None:
+    """The rule the answer keeps, with ``as_rule`` (``rules.keep``); None without."""
+    if not body.as_rule:
+        return None
+    from evo_agents.hub.server.decisions.service import rules  # it answers through this module
+
+    return await rules.keep(conn, user, access, decision_id, run_id, category, question, chosen, body.text)
+
+
+async def _twins_answered(conn: AsyncConnection, decision_id: int) -> None:
+    """Hand the answer just given to decision ``decision_id`` to the open decisions merged into it (``twins``)."""
+    from evo_agents.hub.server.decisions.service import twins  # it answers through this module
+
+    await twins.answer_twins(conn, decision_id)
 
 
 async def _label_said(conn: AsyncConnection, decision_id: int, via: str | None) -> str:

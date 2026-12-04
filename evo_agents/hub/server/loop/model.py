@@ -120,6 +120,14 @@ SRS_BUILD = (
     "build:srs:"  # the start of the key of a build made of one group of an SRS goal's backlog (plan srs-backlog-loop)
 )
 
+
+def item_stem(key: str) -> str:
+    """The key of a work item without its round: a build of the backlog is made again each round of its group
+    (``srs_rules.build_key``), and what closes one closes the next (an answer rule, ``decision_rules.item_key``)."""
+    head, _, last = key.rpartition(":")
+    return head if key.startswith(SRS_BUILD) and head and last.isdigit() else key
+
+
 # Claims, goals, tasks and runs as the engine reads them
 TESTING, VALIDATED, INVALIDATED, RETIRED = "testing", "validated", "invalidated", "retired"
 ENDED_CLAIMS = (INVALIDATED, RETIRED)  # a claim whose chain the Loop cancels

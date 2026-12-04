@@ -354,6 +354,14 @@ class Decision(BaseModel):
     reversed_at: datetime | None = Field(
         None, description="when a person reversed the answer the hub gave in their place; the answer is theirs since"
     )
+    merged_into: int | None = Field(
+        None,
+        description="the open decision of the same project that asked the same thing first, whose answer this one "
+        "takes: the person asked hears of that one alone; null for a decision that asks its person itself",
+    )
+    rule_id: int | None = Field(
+        None, description="the answer rule of the project that answered it (answered_via rule); null for any other"
+    )
     wake_at: datetime | None = Field(
         None, description="a wait (category wait): when the hub answers it at the latest, its time come"
     )
@@ -429,6 +437,11 @@ class AnswerIn(BaseModel):
         "env for the run's project and never shows again; with option value or both, which it stands for when left "
         "out",
     )
+    as_rule: bool = Field(
+        False,
+        description="keep the answer as a rule of the project: the hub answers each later decision of the same "
+        "category that asks the same thing with it (answered_via rule), until the rule is dropped",
+    )
 
     @model_validator(mode="after")
     def _something(self):
@@ -439,3 +452,32 @@ class AnswerIn(BaseModel):
         if self.option is None and self.text is None and self.secret is None:
             raise ValueError("an answer names an option, gives text, or both")
         return self
+
+
+class DecisionRule(BaseModel):
+    """An answer rule of a project (``decisions.service.rules``): the answer a person kept as a rule while answering
+    a decision, which the hub gives each later decision of the same category that asks the same thing."""
+
+    id: int
+    project: str
+    category: str
+    question: str = Field(
+        description="the question of the decision the rule was set on, which later ones are read against"
+    )
+    option_key: str | None = Field(description="the key of the option chosen; null for an answer in words alone")
+    option_label: str | None
+    answer_text: str | None = Field(description="the words given with the answer")
+    decision_id: int | None = Field(description="the decision it was set on; null once that decision is deleted")
+    item_key: str | None = Field(
+        description="the work item of the Loop it closes, its key without the round: the Loop hands out no run for it "
+        "(reason out_of_scope) while the rule stands; null for a decision of no work item"
+    )
+    created_by: str
+    created_at: datetime
+    answered: int = Field(description="how many decisions the rule answered")
+    dropped_by: str | None = None
+    dropped_at: datetime | None = None
+
+
+class DecisionRuleList(BaseModel):
+    rules: list[DecisionRule] = Field(description="newest first; the dropped ones too, last")

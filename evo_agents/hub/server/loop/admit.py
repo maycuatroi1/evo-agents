@@ -56,10 +56,10 @@ from evo_agents.hub.server.loop.model import (
     READY,
     REASONS,
     RUNNING,
-    SRS_BUILD,
     WAITING,
     ItemView,
     View,
+    item_stem,
 )
 from evo_agents.hub.server.runs.models.placement import selector_of
 from evo_agents.hub.server.runs.service.worker_fit import OFFLINE
@@ -149,13 +149,6 @@ class Handed:
 # A hand-out: (the tick's connection, the project, a work item that passed the checks, the tick's view, worker
 # loop.worker) -> what it did, or None when it hands out no run for that kind of work item.
 Dispatch = Callable[[AsyncConnection, int, ItemView, View, LoopWorker], Awaitable[Handed | None]]
-
-
-def item_stem(key: str) -> str:
-    """The key of a work item without its round: a build of the backlog is made again each round of its group
-    (``srs_rules.build_key``), and what closes one closes the next."""
-    head, _, last = key.rpartition(":")
-    return head if key.startswith(SRS_BUILD) and head and last.isdigit() else key
 
 
 def _in_project(repo: str, names: frozenset[str]) -> bool:
@@ -463,7 +456,6 @@ __all__ = [
     "LoopWorker",
     "admit",
     "deliver_repos",
-    "item_stem",
     "loop_worker",
     "measure",
     "open_repos",

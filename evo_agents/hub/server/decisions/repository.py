@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 
-from sqlalchemy import BigInteger, and_, case, false, func, insert, literal, or_, select, true, update
+from sqlalchemy import BigInteger, Text, and_, case, false, func, insert, literal, or_, select, true, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 from sqlalchemy.ext.compiler import compiles
 from sqlalchemy.sql import Select
@@ -61,6 +61,8 @@ def shown():
         d.c.held_at,
         d.c.reminded_at,
         d.c.reversed_at,
+        d.c.merged_into,
+        d.c.rule_id,
         d.c.wake_at,
         d.c.wake_on,
         d.c.credential_request,
@@ -215,10 +217,10 @@ async def asker(conn: AsyncConnection, project_id: int, decision_id: int):
 
 
 async def locked(conn: AsyncConnection, decision_id: int):
-    """The state, category, question, options and credential request of decision ``decision_id``, its row locked
-    until the transaction ends."""
+    """The state, category, question, options, credential request and the decision it is merged into of decision
+    ``decision_id``, its row locked until the transaction ends."""
     d = tables.decisions
-    query = select(d.c.state, d.c.category, d.c.question, d.c.options, d.c.credential_request)
+    query = select(d.c.state, d.c.category, d.c.question, d.c.options, d.c.credential_request, d.c.merged_into)
     return (await conn.execute(query.where(d.c.id == decision_id).with_for_update())).one()
 
 
@@ -440,9 +442,15 @@ async def lock_run(conn: AsyncConnection, run_id: int):
 
 def _late(category_out: tuple[str, ...]) -> list:
     """The filters, of a query that joins each decision's run, of an open decision that asks a person something and
-    that person has not put off (no option that waits chosen): no wait, no category of ``category_out``."""
+    that person has not put off (no option that waits chosen): no wait, no category of ``category_out``, none merged
+    into another (``twins``), which takes the answer of that one."""
     d = tables.decisions
-    return [d.c.state == "open", d.c.held_at.is_(None), d.c.category.not_in(category_out)]
+    return [
+        d.c.state == "open",
+        d.c.held_at.is_(None),
+        d.c.category.not_in(category_out),
+        d.c.merged_into.is_(None),
+    ]
 
 
 async def projects_with_open(conn: AsyncConnection, category_out: tuple[str, ...], *, unreminded: bool) -> list[int]:
@@ -643,3 +651,238 @@ async def told_of(conn: AsyncConnection, decision_id: int, user_ids: list[int]) 
     n = tables.notifications
     query = select(n.c.user_id).where(n.c.decision_id == decision_id, n.c.user_id.in_(user_ids))
     return set((await conn.execute(query)).scalars())
+
+
+# Decisions that ask the same thing (``service.twins``)
+
+
+async def lock_asks(conn: AsyncConnection, project_id: int) -> None:
+    """Take the lock of the questions of the project that go to a person until the transaction ends: two runs that ask
+    the same thing at once then see each other's decision, never none."""
+    key = func.hashtextextended(literal("decisions:asks:") + func.cast(project_id, Text), 0)
+    await conn.execute(select(func.pg_advisory_xact_lock(key)))
+
+
+async def open_primaries(
+    conn: AsyncConnection, project_id: int, run_id: int, category: str, credential: bool, asked: int
+) -> list:
+    """(id, question, credential_request) of the open decisions of the project that ask a person themselves (none
+    merged into another): of ``category``, no wait, no approval, of a run that is neither ``run_id`` (a run that asks
+    again asks anew) nor a local session; for a credential
+    request (``credential``) only the requests asked of ``asked``, for any other question only those that are none.
+    Oldest first."""
+    d, r = tables.decisions, tables.runs
+    which = (
+        and_(d.c.credential_request.is_not(None), d.c.asked_of == asked)
+        if credential
+        else d.c.credential_request.is_(None)
+    )
+    query = (
+        select(d.c.id, d.c.question, d.c.credential_request)
+        .join_from(d, r, r.c.id == d.c.run_id)
+        .where(
+            d.c.project_id == project_id,
+            d.c.run_id != run_id,
+            d.c.state == "open",
+            d.c.merged_into.is_(None),
+            d.c.category == category,
+            d.c.wake_at.is_(None),
+            d.c.approval.is_(None),
+            r.c.kind != "local",
+            which,
+        )
+        .order_by(d.c.id)
+    )
+    return list((await conn.execute(query)).all())
+
+
+async def lock_open_primary(conn: AsyncConnection, decision_id: int) -> bool:
+    """Lock decision ``decision_id`` until the transaction ends; whether it is still open and merged into none."""
+    d = tables.decisions
+    query = select(d.c.state, d.c.merged_into).where(d.c.id == decision_id).with_for_update()
+    row = (await conn.execute(query)).one()
+    return row.state == "open" and row.merged_into is None
+
+
+async def open_twins(conn: AsyncConnection, decision_id: int) -> list[int]:
+    """The open decisions merged into decision ``decision_id``, oldest first."""
+    d = tables.decisions
+    query = select(d.c.id).where(d.c.merged_into == decision_id, d.c.state == "open").order_by(d.c.id)
+    return list((await conn.execute(query)).scalars())
+
+
+async def answer_source(conn: AsyncConnection, decision_id: int):
+    """What the answer of decision ``decision_id`` gives the decisions merged into it: its state, option, words, who
+    answered and through what, and the login of who answered."""
+    d, u = tables.decisions, tables.users
+    query = select(
+        d.c.state,
+        d.c.answer_option,
+        d.c.answer_text,
+        d.c.answered_by,
+        d.c.answered_via,
+        u.c.login.label("answered_login"),
+    ).select_from(d.outerjoin(u, u.c.id == d.c.answered_by))
+    return (await conn.execute(query.where(d.c.id == decision_id))).one()
+
+
+async def twin_row(conn: AsyncConnection, decision_id: int):
+    """What the hub reads of decision ``decision_id`` before it hands it the answer of the one it is merged into."""
+    d, r, p = tables.decisions, tables.runs, tables.projects
+    query = (
+        select(
+            d.c.run_id,
+            d.c.project_id,
+            p.c.name,
+            d.c.plan_id,
+            d.c.step_key,
+            d.c.category,
+            d.c.question,
+            d.c.options,
+            d.c.credential_request,
+            d.c.merged_into,
+            r.c.dispatched_by,
+            asked_person().label("asked"),
+        )
+        .join_from(d, r, r.c.id == d.c.run_id)
+        .join(p, p.c.id == d.c.project_id)
+        .where(d.c.id == decision_id)
+    )
+    return (await conn.execute(query)).one()
+
+
+async def try_lock_run(conn: AsyncConnection, run_id: int):
+    """The state and kind of run ``run_id``, its row locked until the transaction ends; None when another holds it."""
+    r = tables.runs
+    query = select(r.c.state, r.c.kind).where(r.c.id == run_id).with_for_update(skip_locked=True)
+    return (await conn.execute(query)).one_or_none()
+
+
+async def try_lock_twin(conn: AsyncConnection, decision_id: int, primary_id: int) -> bool:
+    """Lock decision ``decision_id`` unless another holds it; whether it is locked, open and merged into
+    ``primary_id``."""
+    d = tables.decisions
+    query = (
+        select(d.c.id)
+        .where(d.c.id == decision_id, d.c.state == "open", d.c.merged_into == primary_id)
+        .with_for_update(skip_locked=True)
+    )
+    return (await conn.execute(query)).one_or_none() is not None
+
+
+async def orphan_twins(conn: AsyncConnection, batch: int) -> list:
+    """(id, merged_into, the state of that one) of open decisions merged into one that is no longer open, oldest
+    first, at most ``batch``: the reaper hands them its answer, or makes one of them ask the person."""
+    d = tables.decisions
+    primary = tables.decisions.alias("primary")
+    query = (
+        select(d.c.id, d.c.merged_into, primary.c.state.label("primary_state"))
+        .join_from(d, primary, primary.c.id == d.c.merged_into)
+        .where(d.c.state == "open", primary.c.state != "open")
+        .order_by(d.c.id)
+        .limit(batch)
+    )
+    return list((await conn.execute(query)).all())
+
+
+async def promote(conn: AsyncConnection, decision_id: int, primary_id: int) -> None:
+    """Decision ``decision_id`` asks its person itself, and the other open decisions merged into ``primary_id`` are
+    merged into it."""
+    d = tables.decisions
+    await conn.execute(update(d).values(merged_into=None).where(d.c.id == decision_id))
+    others = and_(d.c.merged_into == primary_id, d.c.state == "open", d.c.id != decision_id)
+    await conn.execute(update(d).values(merged_into=decision_id).where(others))
+
+
+async def merged_count(conn: AsyncConnection, decision_id: int) -> int:
+    d = tables.decisions
+    query = select(func.count()).select_from(d).where(d.c.merged_into == decision_id, d.c.state == "open")
+    return (await conn.execute(query)).scalar_one()
+
+
+# Answer rules (``service.rules``)
+
+
+async def live_rules(conn: AsyncConnection, project_id: int, category: str) -> list:
+    """The answer rules of the project for ``category`` that were not dropped, oldest first."""
+    dr = tables.decision_rules
+    query = (
+        select(dr.c.id, dr.c.question, dr.c.option_key, dr.c.option_label, dr.c.answer_text, dr.c.decision_id)
+        .where(dr.c.project_id == project_id, dr.c.category == category, dr.c.dropped_at.is_(None))
+        .order_by(dr.c.id)
+    )
+    return list((await conn.execute(query)).all())
+
+
+async def insert_rule(conn: AsyncConnection, values: dict) -> int:
+    dr = tables.decision_rules
+    return (await conn.execute(insert(dr).values(**values).returning(dr.c.id))).scalar_one()
+
+
+async def set_rule(conn: AsyncConnection, decision_id: int, rule_id: int) -> None:
+    d = tables.decisions
+    await conn.execute(update(d).values(rule_id=rule_id).where(d.c.id == decision_id))
+
+
+async def loop_item_of(conn: AsyncConnection, run_id: int, limit: int = 100) -> str | None:
+    """The key of the work item of the Loop that run ``run_id``, or a run it resumes or follows up, was handed out
+    for; None for a run of no work item."""
+    r, li, le = tables.runs, tables.loop_items, tables.loop_item_events
+    chain = [run_id]
+    for _ in range(limit):
+        earlier = (await conn.execute(select(r.c.resume_of_run_id).where(r.c.id == chain[-1]))).scalar_one_or_none()
+        if earlier is None:
+            break
+        chain.append(earlier)
+    held = select(li.c.key).where(li.c.run_id.in_(chain))
+    logged = select(li.c.key).join_from(le, li, li.c.id == le.c.item_id).where(le.c.run_id.in_(chain))
+    return (await conn.execute(held.union(logged).limit(1))).scalar_one_or_none()
+
+
+def _rule_columns():
+    dr, d, p = tables.decision_rules, tables.decisions, tables.projects
+    made, dropped = tables.users.alias("m"), tables.users.alias("x")
+    answered = select(func.count()).select_from(d).where(d.c.rule_id == dr.c.id).scalar_subquery()
+    return select(
+        dr.c.id,
+        p.c.name.label("project"),
+        dr.c.category,
+        dr.c.question,
+        dr.c.option_key,
+        dr.c.option_label,
+        dr.c.answer_text,
+        dr.c.decision_id,
+        dr.c.item_key,
+        made.c.login.label("created_by"),
+        dr.c.created_at,
+        answered.label("answered"),
+        dropped.c.login.label("dropped_by"),
+        dr.c.dropped_at,
+    ).select_from(
+        dr.join(p, p.c.id == dr.c.project_id)
+        .join(made, made.c.id == dr.c.created_by)
+        .outerjoin(dropped, dropped.c.id == dr.c.dropped_by)
+    )
+
+
+async def rules_of(conn: AsyncConnection, project_id: int, *, dropped: bool) -> list:
+    """The answer rules of the project, live ones first then newest first; with ``dropped`` the dropped ones too."""
+    dr = tables.decision_rules
+    query = _rule_columns().where(dr.c.project_id == project_id)
+    if not dropped:
+        query = query.where(dr.c.dropped_at.is_(None))
+    return list((await conn.execute(query.order_by(dr.c.dropped_at.is_not(None), dr.c.id.desc()))).all())
+
+
+async def rule(conn: AsyncConnection, project_id: int, rule_id: int, *, lock: bool = False):
+    """Answer rule ``rule_id`` of the project as ``rules_of`` reads it, None for none; ``lock`` locks its row."""
+    dr = tables.decision_rules
+    query = _rule_columns().where(dr.c.project_id == project_id, dr.c.id == rule_id)
+    if lock:
+        query = query.with_for_update(of=dr)
+    return (await conn.execute(query)).one_or_none()
+
+
+async def drop_rule(conn: AsyncConnection, rule_id: int, user_id: int) -> None:
+    dr = tables.decision_rules
+    await conn.execute(update(dr).values(dropped_by=user_id, dropped_at=func.now()).where(dr.c.id == rule_id))

@@ -21,7 +21,7 @@ from evo_agents.hub.server.autonomy.service.policies import effective_policy
 from evo_agents.hub.server.base.auditor import Auditor
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.decisions import repository
-from evo_agents.hub.server.decisions.service import resume
+from evo_agents.hub.server.decisions.service import resume, twins
 from evo_agents.hub.server.decisions.service.answers import answer_message, answer_target, card_moved
 from evo_agents.hub.server.decisions.service.reminders import section
 from evo_agents.hub.server.notifications.service.deliveries import decision_settled
@@ -141,4 +141,5 @@ async def answer_by_autopilot(
     target += f" by={VIA} after={minutes}m reason=recommended,reversible,category:{row.category}"
     await Auditor(conn, project_id).record(audit.DECISION_ANSWER, target)
     log.info("decision answered by autopilot", extra={"decision_id": decision_id, "run_id": run_id})
+    await twins.answer_twins(conn, decision_id)
     return True
