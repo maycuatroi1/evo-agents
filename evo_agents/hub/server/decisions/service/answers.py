@@ -358,12 +358,14 @@ async def _keep_rule(
     chosen: dict | None,
     body: AnswerIn,
 ) -> int | None:
-    """The rule the answer keeps, with ``as_rule`` (``rules.keep``); None without."""
+    """The rule the answer keeps, with ``as_rule`` (``rules.keep``), the decision's ``rule_id``; None without."""
     if not body.as_rule:
         return None
     from evo_agents.hub.server.decisions.service import rules  # it answers through this module
 
-    return await rules.keep(conn, user, access, decision_id, run_id, category, question, chosen, body.text)
+    rule_id = await rules.keep(conn, user, access, decision_id, run_id, category, question, chosen, body.text)
+    await repository.set_rule(conn, decision_id, rule_id)
+    return rule_id
 
 
 async def _twins_answered(conn: AsyncConnection, decision_id: int) -> None:

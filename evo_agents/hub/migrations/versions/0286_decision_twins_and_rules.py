@@ -7,7 +7,7 @@ Create Date: 2026-12-04
 
 Plan decisions-without-owner-waits, step 2. decisions gains merged_into, the open decision of the same project that
 asks the same thing, whose answer this one takes (NULL: it asks its person itself), and rule_id, the answer rule that
-answered it. decision_rules holds each rule a person set while answering: the project, the category, the question it
+answered it or that its answer set. decision_rules holds each rule a person set while answering: the project, the category, the question it
 was set on, the option chosen (its key and label) and the words given, the decision it was set on, who set it and when,
 and who dropped it and when. Every row this revision finds keeps NULL in both new columns: no decision was merged into
 another or answered by a rule before it.

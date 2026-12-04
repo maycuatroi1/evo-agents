@@ -138804,7 +138804,7 @@
                 }
               ],
               "title": "Rule Id",
-              "description": "the answer rule of the project that answered it (answered_via rule); null for any other"
+              "description": "the answer rule of the project that answered it (answered_via rule), or that its answer set (answered with as_rule); null for any other"
             },
             "wake_at": {
               "anyOf": [

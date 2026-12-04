@@ -275,7 +275,8 @@ def answer_lines(decision: dict) -> list[tuple[str, str]]:
         lines.append(("reversed", f"at {when(decision['reversed_at'])} UTC: the hub's answer was replaced"))
     lines.append(("answered", f"by {who}{through} at {when(decision['answered_at'])} UTC"))
     if decision.get("rule_id"):
-        lines.append(("rule", f"#{decision['rule_id']}; drop it with `evo-agents hub decision rules --drop ID`"))
+        rule = decision["rule_id"]
+        lines.append(("rule", f"#{rule}; drop it with `evo-agents hub decision rules --drop {rule}`"))
     if decision.get("merged_into"):
         lines.append(("merged", f"into decision #{decision['merged_into']}, which asked the same first"))
     if decision["answer_option"]:
@@ -579,8 +580,8 @@ class DecisionAnswer(HubCommand):
         lines = [f"Answered decision #{decision['id']} with {' and '.join(given)}."]
         if args.as_rule:
             lines.append(
-                "Kept as a rule of the project: the hub answers later decisions of the same category that ask the same "
-                "thing with it. List the rules with `evo-agents hub decision rules`."
+                f"Kept as rule #{decision['rule_id']} of the project: the hub answers later decisions of the same "
+                "category that ask the same thing with it. List the rules with `evo-agents hub decision rules`."
             )
         gave = args.secret or credential_requests.grants_account(decision["answer_option"])
         if decision.get("credential_request") and gave and decision["answer_text"]:

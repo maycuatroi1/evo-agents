@@ -360,7 +360,9 @@ class Decision(BaseModel):
         "takes: the person asked hears of that one alone; null for a decision that asks its person itself",
     )
     rule_id: int | None = Field(
-        None, description="the answer rule of the project that answered it (answered_via rule); null for any other"
+        None,
+        description="the answer rule of the project that answered it (answered_via rule), or that its answer set "
+        "(answered with as_rule); null for any other",
     )
     wake_at: datetime | None = Field(
         None, description="a wait (category wait): when the hub answers it at the latest, its time come"
