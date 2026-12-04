@@ -25,6 +25,7 @@ import json
 import logging
 import os
 import pickle
+import secrets
 import sys
 import time
 from datetime import UTC, datetime
@@ -102,7 +103,9 @@ def write(directory: Path, project_id: int, build_id: int | None, snapshot: Snap
     thread, within ``pacing()`` to give the GIL up as it goes."""
     directory.mkdir(parents=True, exist_ok=True)
     final = path_of(directory, project_id)
-    temporary = final.with_suffix(f".{os.getpid()}.tmp")
+    # of this process alone: the old and the new api of a deploy share the directory, and in their containers both
+    # may have the same pid
+    temporary = final.with_suffix(f".{os.getpid()}.{secrets.token_hex(4)}.tmp")
     header = {
         "format": FORMAT,
         "code": fingerprint(),

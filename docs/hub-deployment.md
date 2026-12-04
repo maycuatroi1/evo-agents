@@ -123,7 +123,7 @@ command that names one.
 ### A hub built from source with Auto Deploy
 
 On a platform that clones the repository and runs `docker compose up -d --build` on each push of main, such as
-Dokploy with Auto Deploy:
+Dokploy with Auto Deploy (or `run --rm deployer`, Deploying without downtime, below):
 
 1. Set `EVO_HUB_EXTRA_CORE_PLUGINS` and `EVO_HUB_CORE_PLUGIN_INDEX_URL` in the environment of the compose app. For a
    private registry, give the URL a token that only reads its packages.
@@ -160,6 +160,83 @@ python -I -m evo_agents.plugins.core_install check
 
 evo-ak has no extra that installs the pinned plugins: the pinned file is the one place that says which of their
 versions runs on that commit.
+
+## Deploying without downtime
+
+`docker compose up -d --build` stops each container whose image or configuration changed before it starts the new
+one: the proxy has no target for the seconds between, and the requests under way end with the old process. The
+service `deployer` of `deploy/hub/docker-compose.yml` replaces api, web and plugins (and kg-serve, when its profile
+is on) without dropping a request. It runs `deploy/hub/rollout.sh` in the Docker CLI image, pinned by digest, with the
+Docker socket and the checkout mounted, and lives only while the deploy runs:
+
+1. `docker compose build`, as `--build` does.
+2. For each of those services: start a new container beside the old one (`up -d --no-recreate --scale`), with the
+   same labels, so the same proxy routers, and the same network aliases (`evo-agents-hub-api`,
+   `evo-agents-hub-web`, `evo-agents-hub-plugins`). Wait until Docker reports it healthy: the proxy routes only to
+   a healthy container, so the new one takes traffic once its `GET /v1/health/ready` answers 200. Then drain the old
+   one (its healthcheck fails and the proxy drops it), wait the settle time (5 s), and stop it within its
+   `stop_grace_period`, so the requests under way end.
+3. `up -d --no-deps --remove-orphans` for the other services: worker, worker-kg, deliver and the rest are recreated
+   as before.
+
+A new container that is not healthy within its `start_period` plus 60 s is removed, the old one keeps serving, and
+the deploy exits 1 with the new container's last log lines. Nothing past that service runs.
+
+What each service asks for is written as labels in the compose file, and the script reads them from the containers:
+
+| Label | On | What it does |
+|---|---|---|
+| `evo-agents.rollout.drain=signal:USR1` | api, kg-serve | drain by the signal: `/v1/health/ready` then answers 503 while the process keeps serving |
+| `evo-agents.rollout.drain=exec:touch /tmp/drain` | web | drain by a file its healthcheck reads; its healthcheck runs every 10 s, so the old web leaves the proxy within about 30 s |
+| `evo-agents.rollout.memory-env=EVO_HUB_KG_WARM_BYTES` | api | before the second api starts, compare the host's `MemAvailable` less 1 GiB with the old api's resident memory; when short, the new api starts with `EVO_HUB_KG_WARM_BYTES` set to what fits, warms only that much, and the deploy logs it |
+| `evo-agents.rollout.migrations=evo_agents/hub/migrations/versions` | api | a revision of this commit that the running api lacks and that sets `EXPAND_ONLY_EXCEPTION` (AGENTS.md, section Migrations): the old code cannot run on that schema, so the api takes the recreate path, stop then start |
+
+A service without a drain label, plugins, which api and worker reach by name, leaves DNS once its new container
+starts and stops after the settle time. While two apis run, both warm from `held.json`, and the gateway's sync round
+runs in one of them at a time (a Postgres advisory lock).
+
+### Turning it on in Dokploy
+
+Dokploy runs `docker compose -p <app> -f <compose path> up -d --build --remove-orphans` unless the app's Command
+field (Advanced, Command) holds another. The field accepts only `docker compose` commands joined by `&&`: no `;`,
+`|`, `$` or newline. Set it to:
+
+```sh
+docker compose -p <app> -f ./deploy/hub/docker-compose.yml run --rm deployer
+```
+
+where `<app>` is the app name Dokploy shows for the compose app (it is the compose project). The deployer takes the
+project, the compose files and the env file from the labels compose sets on its own container, so the command
+needs no other argument. Options of the script follow `deployer`, such as `run --rm deployer --ready-timeout 600`.
+
+To go back to the default, clear the Command field and save: the next deploy runs `up -d --build` again.
+
+The first deploy through the deployer:
+
+- The running api, from before this change, may not drain on `USR1`. The script reads the drain label from the old
+  container, which has none yet, so it stops the old api after the settle time without a drain.
+- The Docker Compose in the deployer image may compute another configuration hash than the host's. Each service
+  not rolled out is then recreated once; deploys after it, all through the deployer, find the hashes equal.
+
+### On another compose host
+
+Without Dokploy, run the deployer the same way from the checkout, with the project name the hub runs under:
+
+```sh
+docker compose -p evo-hub -f deploy/hub/docker-compose.yml run --rm deployer
+```
+
+or the script itself on the host, which needs a POSIX shell and the Docker CLI with compose, and takes `-p`, `-f`
+and `--env-file` as `docker compose` does:
+
+```sh
+sh deploy/hub/rollout.sh -p evo-hub -f deploy/hub/docker-compose.yml
+sh deploy/hub/rollout.sh --help   # --service, --recreate, --no-build, --only, --ready-timeout, --settle, ...
+```
+
+`--recreate api` forces the recreate path for one deploy. A host whose proxy is not Traefik must route only to
+healthy containers as well, or the new container takes requests before it is ready. `docker compose up -d` still
+works as before on any host, and a hub on `single.yml` keeps it.
 
 ## A child image
 

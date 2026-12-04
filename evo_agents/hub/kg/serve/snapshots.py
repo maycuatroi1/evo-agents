@@ -369,10 +369,19 @@ class SnapshotCoordinator:
 
     api: ClassVar[SnapshotCoordinator | None] = None
 
-    def __init__(self, engine: AsyncEngine | None = None, listener=None, cache_dir: Path | None = None):
+    def __init__(
+        self,
+        engine: AsyncEngine | None = None,
+        listener=None,
+        cache_dir: Path | None = None,
+        warm_bytes: int | None = None,
+    ):
         self.engine = engine  # the api's, set once it opened
         self._listener = listener
         self.cache_dir = cache_dir  # where each snapshot held is kept as a file (``kg_cache``); None: nowhere
+        # resident bytes past which ``warm`` loads nothing more (EVO_HUB_KG_WARM_BYTES): a deploy that starts this api
+        # beside the old one on a host short of the memory of two sets it; None: WARM_MEMORY alone
+        self.warm_bytes = warm_bytes
         self._tried: set[int] = set()  # projects whose file this process read, or found none or stale
         self._writing: dict[int, asyncio.Task] = {}  # project: the write of its file under way
         self._files: dict[int, dict] = {}  # project: the last write of its file (``report``)
@@ -486,8 +495,8 @@ class SnapshotCoordinator:
         last first, at most HELD_PROJECTS), else of the WARM_PROJECTS projects searched most in the last WARM_DAYS,
         once ``delay`` (WARM_DELAY) passed: the api opens after each deploy with none held, and the first tool call would
         otherwise wait for a load of minutes. Each load reads the project's file in ``cache_dir`` first. Loads nothing
-        more past WARM_MEMORY of the api's memory limit; a load that fails is logged and the next one runs; cancelled
-        by ``close``. ``evo_agents.hub.server.readiness`` waits on the task."""
+        more past WARM_MEMORY of the api's memory limit, nor past ``warm_bytes`` of resident memory; a load that fails is
+        logged and the next one runs; cancelled by ``close``. ``evo_agents.hub.server.readiness`` waits on the task."""
         task = asyncio.get_running_loop().create_task(
             self._warm(WARM_DELAY if delay is None else delay), name="kg-warm"
         )
@@ -503,8 +512,14 @@ class SnapshotCoordinator:
             self.warming = await (self._still_held(conn, before) if before else self._searched(conn))
         limit = memory_limit()
         for project_id in self.warming:
-            if _over() or (limit is not None and resident() > limit * WARM_MEMORY):
-                log.warning("kg warm stopped for memory", extra={"unwarmed": self.unwarmed()})
+            if (
+                _over()
+                or (limit is not None and resident() > limit * WARM_MEMORY)
+                or (self.warm_bytes is not None and resident() > self.warm_bytes)
+            ):
+                log.warning(
+                    "kg warm stopped for memory", extra={"unwarmed": self.unwarmed(), "warm_bytes": self.warm_bytes}
+                )
                 break
             if project_id in self._held:
                 continue

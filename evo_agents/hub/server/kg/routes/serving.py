@@ -45,7 +45,7 @@ def create_serving_app(config: HubConfig) -> FastAPI:
         app.state.engine = make_engine(pool)
         app.state.listener = listen.Listener(config.dsn, config.broker_url)
         app.state.kg_snapshots = kg_snapshots.SnapshotCoordinator(
-            listener=app.state.listener, cache_dir=config.kg_snapshot_dir
+            listener=app.state.listener, cache_dir=config.kg_snapshot_dir, warm_bytes=config.kg_warm_bytes
         )
         app.state.kg_handles = Handles()
         app.state.kg_snapshots.serve(app.state.engine)

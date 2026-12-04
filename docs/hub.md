@@ -4755,7 +4755,8 @@ After a start, the api warms its snapshots before it takes traffic (`SnapshotCoo
 it holds or drops one, the read least recently first. The next start, a deploy's new container beside the old one
 included, loads those that still have a graph, one at a time, the read last first, each from its file when there is
 one. Without the file it loads the project searched most in the last 7 days (`kg_query_labels`, `WARM_PROJECTS`). It
-loads nothing more past 30% of its memory limit (`WARM_MEMORY`), and a load that fails is logged and the next one runs.
+loads nothing more past 30% of its memory limit (`WARM_MEMORY`), nor past `EVO_HUB_KG_WARM_BYTES` of resident memory
+when set, and a load that fails is logged and the next one runs.
 `GET /v1/health/ready` answers 503 until the warm ends, or for at most `WARM_DEADLINE` (240 s), past which the api is
 ready all the same and logs `ready before the kg warm finished` with the projects not held yet; those go on loading.
 With `EVO_HUB_KG_SERVE_URL` set the api warms nothing and is ready once it opened, and kg-serve warms its own the same
@@ -5643,6 +5644,7 @@ environment, never in a committed file.
 | `EVO_HUB_KG_KEEP_ARTIFACTS` | api, worker | newest graph files older builds uploaded that stay in the bucket, per project; older ones are deleted every hour; default `3`, at least `1` |
 | `EVO_HUB_KG_UPLOAD_MAX_BYTES` | api | the largest archive (`.zip`, `.tar`, `.tar.gz`, `.tgz`) a writer may upload as a graph source with `evo-agents hub kg upload`, in bytes; default `21474836480` (20 GiB), at most 600 GiB |
 | `EVO_HUB_KG_SNAPSHOT_DIR` | api, kg-serve | a directory where each project's graph held in memory is kept as a file, keyed by build and file format; the next start reads it instead of every row and serves it at once, a file of an older build while a load catches up (`kg_status` shows the reason in `snapshot.loads`). A cache: deleting it is safe. Unset, no file is kept |
+| `EVO_HUB_KG_WARM_BYTES` | api, kg-serve | the resident memory in bytes past which the warm after a start loads no more graphs. Unset, only the share of the memory limit (`WARM_MEMORY`) counts. `deploy/hub/rollout.sh` sets it on the new api of a deploy when the host lacks the memory of two (`docs/hub-deployment.md`, section Deploying without downtime) |
 | `EVO_HUB_KG_SERVE_URL` | api | where the api forwards the kg_* calls, the KG serving process `evo-agents hub kg-serve` (docs/hub-deployment.md, section KG serving process), such as `http://evo-agents-hub-kg-serve:8070`; needs `EVO_HUB_KG_SERVE_SECRET`. Unset, the api answers them itself |
 | `EVO_HUB_KG_SERVE_SECRET` | api, kg-serve | the secret the api sends kg-serve with each call, at least 32 characters; kg-serve refuses every call without it. Never logged |
 | `EVO_HUB_RUN_LOG_DAYS` | worker | days the events of a finished run are kept before the daily pruning deletes them; default `30`, from `1` to `3650` |
