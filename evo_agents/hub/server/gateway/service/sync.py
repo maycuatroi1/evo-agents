@@ -223,9 +223,19 @@ class GatewaySync:
             await asyncio.sleep(DEBOUNCE)
 
     async def round(self) -> None:
-        swept = await self._sweep()
-        await self._reconcile()
-        await self._quotas(swept)
+        """Sweep, reconcile and read the quotas under the round's lock: during a deploy the old api and the new one both
+        run this loop, and two reconciles at once would make an account's connection twice."""
+        try:
+            async with repo.round_lock(self.engine) as taken:
+                if not taken:
+                    log.info("gateway: another api holds the round; this one skips its turn")
+                    return
+                swept = await self._sweep()
+                await self._reconcile()
+                await self._quotas(swept)
+        except Exception as exc:  # each step catches its own; this is the lock's connection. The loop must not die
+            self.last_error = type(exc).__name__
+            log.warning("gateway: the round's lock failed", extra={"error": type(exc).__name__})
 
     async def _reconcile(self) -> None:
         try:

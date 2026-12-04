@@ -47,7 +47,7 @@ from evo_agents.hub.kg.serve.graph import Handles
 from evo_agents.hub.log import redact_dsn, scrub_data
 from evo_agents.hub.migrate import migrate
 from evo_agents.hub.plugin.calls import PluginHostClient
-from evo_agents.hub.server import errors, routers, security
+from evo_agents.hub.server import errors, readiness, routers, security
 from evo_agents.hub.server.credentials.models.sealing import CURRENT as sealer
 from evo_agents.hub.server.cron.service.fire import (
     cron_pass as cron_pass,  # handed down to the hub worker, as those below
@@ -75,13 +75,10 @@ from evo_agents.plugins.signing import default_sigstore
 
 log = logging.getLogger(__name__)
 
-# Seconds the starting api waits for the snapshots of the projects searched most before it listens, so a deploy hands
-# traffic to an api that holds them; the proxy holds the requests meanwhile (docs/hub-deployment.md, section Deploys
-# that drop no request). A load still running past it goes on while the api serves, and a failed one (R2 down) does
-# not keep the api from serving.
-READY_WAIT = 60.0
 STALL_LOG_SECONDS = 1.0  # the event loop late by this much or more on a tick of ``_watch_loop`` is logged
-QUIET_PATHS = frozenset({"/v1/health", "/v1/health/live"})  # polled by probes: access lines at debug level
+QUIET_PATHS = frozenset(
+    {"/v1/health", "/v1/health/live", "/v1/health/ready"}
+)  # polled by probes: access lines at debug level
 GZIP_SKIP_PREFIXES = ("/mcp", "/v1/gateway", "/v1/blobs")
 GZIP_EXCLUDED_TYPES = (*DEFAULT_EXCLUDED_CONTENT_TYPES, "application/octet-stream")
 _REQUEST_ID = re.compile(r"[A-Za-z0-9._-]{1,128}")
@@ -246,7 +243,9 @@ async def _open(app: FastAPI, config: HubConfig):
     app.state.jobs = await JobQueue.open(pool)
     app.state.kg_handles = Handles()  # kg_more continuations, per user and project
     app.state.kg_snapshots.serve(app.state.engine)  # what a core plugin's graph read uses too (kg_snapshots.held_for)
-    await _warm(app.state.kg_snapshots)  # before the api listens: the first kg call after a deploy finds it held
+    # the project searched most, so the first kg call after a deploy finds it held. /v1/health/ready answers 503 until
+    # the warm ends (``readiness``)
+    warm = app.state.kg_snapshots.warm()
     pacing.free_aside(
         kg_snapshots.requests_waiting
     )  # a snapshot replaced or dropped is freed in a thread, a part at a time, not on the loop
@@ -260,6 +259,7 @@ async def _open(app: FastAPI, config: HubConfig):
     await security.bind_admins(app.state.engine, config.admins)  # EVO_HUB_ADMINS to the accounts that hold them
     app.state.gateway_run = await gateway_sync.start(app, config)  # off without EVO_HUB_GATEWAY_SECRET
     app.state.loop_watch = asyncio.get_running_loop().create_task(_watch_loop(), name="loop-watch")
+    app.state.readiness.open(app.state.kg_snapshots, warm, kg_snapshots.WARM_DEADLINE)
     log.info(
         "hub ready",
         extra={
@@ -279,22 +279,6 @@ async def _open(app: FastAPI, config: HubConfig):
         },
     )
     return pool
-
-
-async def _warm(snapshots: kg_snapshots.SnapshotCoordinator) -> None:
-    """Load the snapshots of the projects searched most, for READY_WAIT seconds at most; neither a load past it nor
-    a failed one stops the start."""
-    started = time.monotonic()
-    task = snapshots.warm(delay=0)
-    try:
-        await asyncio.wait_for(asyncio.shield(task), READY_WAIT)
-    except TimeoutError:
-        log.warning("kg snapshots still loading; the api serves meanwhile", extra={"waited_s": READY_WAIT})
-        return
-    except Exception as exc:  # logged in full by the coordinator's own callback
-        log.warning("kg snapshots not warmed; the api serves", extra={"error": type(exc).__name__})
-        return
-    log.info("kg snapshots warmed before serving", extra={"waited_s": round(time.monotonic() - started, 1)})
 
 
 def serve(config) -> None:
@@ -340,6 +324,7 @@ async def _watch_loop(tick: float = 0.5) -> None:
 
 async def _close(app: FastAPI, pool) -> None:
     """Close what ``_open`` opened, the engine before the pool."""
+    await app.state.readiness.close()  # /v1/health/ready answers 503 from here on
     app.state.loop_watch.cancel()
     await app.state.terminals.close_all()
     await app.state.browser_views.close_all()
@@ -386,7 +371,10 @@ def _run_state(app: FastAPI, config: HubConfig) -> None:
     )
     app.state.trace_streams = system_trace_views.TraceStreams(app.state.listener)  # the live traces of systems
     # the in-RAM graphs of the projects, swapped on each build's notice on kg_graph
-    app.state.kg_snapshots = kg_snapshots.SnapshotCoordinator(listener=app.state.listener)
+    app.state.kg_snapshots = kg_snapshots.SnapshotCoordinator(
+        listener=app.state.listener, warm_bytes=config.kg_warm_bytes
+    )
+    app.state.readiness = readiness.Readiness()  # what /v1/health/ready answers: starting, ready, draining
     # the cache, on Redis with EVO_HUB_REDIS_URL, else this process's; dropped by the listener's wake-ups
     app.state.cache = cache.Cache(config.redis_url, listener=app.state.listener)
     # what each request (its features, ``hub_admin.service.settings.FeatureGate``) and each kg_* call read first, in memory

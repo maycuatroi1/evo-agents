@@ -10,6 +10,7 @@ once (``move_to``), and goes on to head one revision a transaction (``pg.migrate
 migrate the whole chain in one transaction take turns on the server (``migrate`` here, ``whole_chain``). That keeps
 the module fast and lets it run under ``pytest -n auto``."""
 
+import ast
 import re
 import subprocess
 import sys
@@ -7372,3 +7373,89 @@ def test_0298_moves_procrastinate_to_3_12_with_the_jobs_and_going_back_refuses_w
     move_to(hub_db, "0297", down=True)
     assert query(hub_db, SNAPSHOT) == before
     assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0298") :]
+
+
+# Expand only: during a rollout the old api runs on the schema the new api just migrated, so upgrade() may add but
+# never remove or rename (AGENTS.md, section Migrations). A revision that must carries a module constant
+# ``EXPAND_ONLY_EXCEPTION = "<why>"``, and the deploy that holds it takes the recreate path.
+VERSIONS = Path(hub_migrate.__file__).parent / "migrations" / "versions"
+EXPAND_ONLY_MARK = "EXPAND_ONLY_EXCEPTION"
+# Revisions written before the rule, which drop or rename and are not edited to carry the mark. The list is closed: a
+# new revision that needs an exception carries EXPAND_ONLY_MARK instead.
+GRANDFATHERED = {"0063", "0072", "0176", "0194"}
+REMOVING_SQL = re.compile(
+    r"\bdrop\s+(table|column)\b|\brename\s+(to|column)\b|\balter\s+table\b[^;]*\brename\b", re.IGNORECASE
+)
+
+
+def _called(node: ast.Call) -> str:
+    return node.func.attr if isinstance(node.func, ast.Attribute) else getattr(node.func, "id", "")
+
+
+def _kwarg(node: ast.Call, name: str):
+    return next((k.value for k in node.keywords if k.arg == name), None)
+
+
+def _expand_only_breaks(source: str) -> list[str]:
+    """What upgrade() of one revision does that the old api cannot live with."""
+    tree = ast.parse(source)
+    if any(
+        isinstance(s, ast.Assign) and any(isinstance(t, ast.Name) and t.id == EXPAND_ONLY_MARK for t in s.targets)
+        for s in tree.body
+    ):
+        return []
+    upgrade = next((s for s in tree.body if isinstance(s, ast.FunctionDef) and s.name == "upgrade"), None)
+    if upgrade is None:
+        return []
+    found = []
+    for node in ast.walk(upgrade):
+        if isinstance(node, ast.Call):
+            name = _called(node)
+            if name in {"drop_table", "drop_column", "rename_table"}:
+                found.append(f"line {node.lineno}: {name}")
+            elif name == "alter_column" and _kwarg(node, "new_column_name") is not None:
+                found.append(f"line {node.lineno}: alter_column renames a column")
+            elif name == "add_column" and len(node.args) >= 2 and isinstance(node.args[1], ast.Call):
+                col = node.args[1]
+                nullable, default = _kwarg(col, "nullable"), _kwarg(col, "server_default")
+                if isinstance(nullable, ast.Constant) and nullable.value is False and default is None:
+                    found.append(f"line {node.lineno}: add_column NOT NULL without server_default")
+        elif isinstance(node, ast.Constant) and isinstance(node.value, str) and REMOVING_SQL.search(node.value):
+            found.append(f"line {node.lineno}: SQL that drops or renames")
+    return found
+
+
+def test_expand_only_every_upgrade_adds_and_never_removes():
+    broken = {}
+    for path in sorted(VERSIONS.glob("[0-9]*.py")):
+        if path.name[:4] in GRANDFATHERED:
+            continue
+        if found := _expand_only_breaks(path.read_text()):
+            broken[path.name] = found
+    assert not broken, f"upgrade() must be expand only, or carry {EXPAND_ONLY_MARK}: {broken}"
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        'op.drop_table("t")',
+        'op.drop_column("t", "c")',
+        'op.rename_table("a", "b")',
+        'op.alter_column("t", "c", new_column_name="d")',
+        'op.add_column("t", sa.Column("c", sa.Text(), nullable=False))',
+        'op.execute("ALTER TABLE t DROP COLUMN c")',
+        'op.execute("alter table t rename column a to b")',
+    ],
+)
+def test_expand_only_refuses_what_the_old_api_cannot_live_with(body):
+    assert _expand_only_breaks(f"def upgrade():\n    {body}\n")
+    assert _expand_only_breaks(f'{EXPAND_ONLY_MARK} = "why"\ndef upgrade():\n    {body}\n') == []
+    assert _expand_only_breaks(f"def downgrade():\n    {body}\n") == []
+
+
+def test_expand_only_allows_additions():
+    ok = (
+        'def upgrade():\n    op.add_column("t", sa.Column("c", sa.Text(), nullable=False, server_default=""))\n'
+        '    op.add_column("t", sa.Column("d", sa.Text()))\n    op.create_table("n")\n'
+    )
+    assert _expand_only_breaks(ok) == []

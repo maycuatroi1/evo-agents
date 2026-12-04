@@ -145,7 +145,7 @@ command that names one.
 ### A hub built from source with Auto Deploy
 
 On a platform that clones the repository and runs `docker compose up -d --build` on each push of main, such as
-Dokploy with Auto Deploy:
+Dokploy with Auto Deploy (or `run --rm deployer`, Deploying without downtime, below):
 
 1. Set `EVO_HUB_EXTRA_CORE_PLUGINS` and `EVO_HUB_CORE_PLUGIN_INDEX_URL` in the environment of the compose app. For a
    private registry, give the URL a token that only reads its packages.
@@ -182,6 +182,83 @@ python -I -m evo_agents.plugins.core_install check
 
 evo-ak has no extra that installs the pinned plugins: the pinned file is the one place that says which of their
 versions runs on that commit.
+
+## Deploying without downtime
+
+`docker compose up -d --build` stops each container whose image or configuration changed before it starts the new
+one: the proxy has no target for the seconds between, and the requests under way end with the old process. The
+service `deployer` of `deploy/hub/docker-compose.yml` replaces api, web and plugins without dropping a
+request. It runs `deploy/hub/rollout.sh` in the Docker CLI image, pinned by digest, with the
+Docker socket and the checkout mounted, and lives only while the deploy runs:
+
+1. `docker compose build`, as `--build` does.
+2. For each of those services: start a new container beside the old one (`up -d --no-recreate --scale`), with the
+   same labels, so the same proxy routers, and the same network aliases (`evo-agents-hub-api`,
+   `evo-agents-hub-web`, `evo-agents-hub-plugins`). Wait until Docker reports it healthy: the proxy routes only to
+   a healthy container, so the new one takes traffic once its `GET /v1/health/ready` answers 200. Then drain the old
+   one (its healthcheck fails and the proxy drops it), wait the settle time (5 s), and stop it within its
+   `stop_grace_period`, so the requests under way end.
+3. `up -d --no-deps --remove-orphans` for the other services: worker, worker-kg, deliver and the rest are recreated
+   as before.
+
+A new container that is not healthy within its `start_period` plus 60 s is removed, the old one keeps serving, and
+the deploy exits 1 with the new container's last log lines. Nothing past that service runs.
+
+What each service asks for is written as labels in the compose file, and the script reads them from the containers:
+
+| Label | On | What it does |
+|---|---|---|
+| `evo-agents.rollout.drain=signal:USR1` | api | drain by the signal: `/v1/health/ready` then answers 503 while the process keeps serving |
+| `evo-agents.rollout.drain=exec:touch /tmp/drain` | web | drain by a file its healthcheck reads; its healthcheck runs every 10 s, so the old web leaves the proxy within about 30 s |
+| `evo-agents.rollout.memory-env=EVO_HUB_KG_WARM_BYTES` | api | before the second api starts, compare the host's `MemAvailable` less 1 GiB with the old api's resident memory; when short, the new api starts with `EVO_HUB_KG_WARM_BYTES` set to what fits, warms only that much, and the deploy logs it |
+| `evo-agents.rollout.migrations=evo_agents/hub/migrations/versions` | api | a revision of this commit that the running api lacks and that sets `EXPAND_ONLY_EXCEPTION` (AGENTS.md, section Migrations): the old code cannot run on that schema, so the api takes the recreate path, stop then start |
+
+A service without a drain label, plugins, which api and worker reach by name, leaves DNS once its new container
+starts and stops after the settle time. While two apis run, both warm the project searched most, and the gateway's sync round
+runs in one of them at a time (a Postgres advisory lock).
+
+### Turning it on in Dokploy
+
+Dokploy runs `docker compose -p <app> -f <compose path> up -d --build --remove-orphans` unless the app's Command
+field (Advanced, Command) holds another. The field accepts only `docker compose` commands joined by `&&`: no `;`,
+`|`, `$` or newline. Set it to:
+
+```sh
+docker compose -p <app> -f ./deploy/hub/docker-compose.yml run --rm deployer
+```
+
+where `<app>` is the app name Dokploy shows for the compose app (it is the compose project). The deployer takes the
+project, the compose files and the env file from the labels compose sets on its own container, so the command
+needs no other argument. Options of the script follow `deployer`, such as `run --rm deployer --ready-timeout 600`.
+
+To go back to the default, clear the Command field and save: the next deploy runs `up -d --build` again.
+
+The first deploy through the deployer:
+
+- The running api, from before this change, may not drain on `USR1`. The script reads the drain label from the old
+  container, which has none yet, so it stops the old api after the settle time without a drain.
+- The Docker Compose in the deployer image may compute another configuration hash than the host's. Each service
+  not rolled out is then recreated once; deploys after it, all through the deployer, find the hashes equal.
+
+### On another compose host
+
+Without Dokploy, run the deployer the same way from the checkout, with the project name the hub runs under:
+
+```sh
+docker compose -p evo-hub -f deploy/hub/docker-compose.yml run --rm deployer
+```
+
+or the script itself on the host, which needs a POSIX shell and the Docker CLI with compose, and takes `-p`, `-f`
+and `--env-file` as `docker compose` does:
+
+```sh
+sh deploy/hub/rollout.sh -p evo-hub -f deploy/hub/docker-compose.yml
+sh deploy/hub/rollout.sh --help   # --service, --recreate, --no-build, --only, --ready-timeout, --settle, ...
+```
+
+`--recreate api` forces the recreate path for one deploy. A host whose proxy is not Traefik must route only to
+healthy containers as well, or the new container takes requests before it is ready. `docker compose up -d` still
+works as before on any host, and a hub on `single.yml` keeps it.
 
 ## A child image
 
@@ -491,11 +568,13 @@ by their hash, and `migrate` does not copy them: copy that folder with the store
 
 ## Deploys that drop no request
 
-Each push of main deploys the hub: the platform runs `docker compose up -d --build`, and Docker Compose stops every
-container it recreates before it starts any new one (measured with Compose 2.40: `deploy.update_config.order:
-start-first` is read by Swarm alone). The api is therefore down from the moment the old one stops until the new one
-listens, and the worker, worker-kg and plugins containers stop first, since they depend on it. Four things keep that
-gap from dropping a request:
+The deployer (section Deploying without downtime) keeps api, web and plugins up across a deploy: the new api starts
+beside the old one and takes traffic once `GET /v1/health/ready` answers 200. Three paths still stop the api before
+the new one listens: a deploy that runs `docker compose up -d --build` (the platform's default command, and every
+hub on `docker-compose.single.yml`), the recreate path of a revision marked `EXPAND_ONLY_EXCEPTION`, and
+`--recreate api`. Docker Compose stops every container it recreates before it starts any new one (measured with
+Compose 2.40: `deploy.update_config.order: start-first` is read by Swarm alone), so on those paths the api is down
+from the moment the old one stops until the new one listens. Four things keep that gap from dropping a request:
 
 1. **The proxy holds `/v1` and `/mcp` while no api answers.** A request that finds no api (the name does not resolve,
    or the connection is refused) is sent again until an api takes it, for about three minutes. With Dokploy, add the
@@ -505,12 +584,11 @@ gap from dropping a request:
    `EVO_HUB_API_ROUTE_ALIAS` (`evo-agents-hub-api`; a second hub on the same host sets one of its own), so it
    outlives the container, where the panel's route goes with it. The Caddy of `docker-compose.single.yml` does the
    same with `lb_try_duration 180s` (`deploy/hub/Caddyfile`).
-2. **The new api listens only once it holds the warm snapshots.** At start, after its migrations, the api loads the
-   graphs of the projects searched most (`SnapshotCoordinator.warm`) and opens its port after that, or after
-   `READY_WAIT` (60 s) when the load takes longer; a load that fails, R2 down say, does not keep it from serving, and
-   `/v1/health/live` stays the healthcheck. The held requests reach an api whose first KG call finds its graph; a
-   KG call for a graph still loading waits up to 20 s, then answers 503 with `Retry-After` and the time the load has
-   left, while the hub's other routes answer.
+2. **The new api is ready once it holds the warm snapshots.** The api listens as soon as it migrated and opened its
+   pools, and `/v1/health/ready` answers 503 until the warm of the knowledge graph snapshots ended or
+   `kg_snapshots.WARM_DEADLINE` (240 s) passed (docs/hub.md, section Health); a load that fails, R2 down say, does
+   not keep it from serving. A KG call for a graph still loading waits up to 20 s, then answers 503 with
+   `Retry-After` and the time the load has left, while the hub's other routes answer.
 3. **The old api drains.** At SIGTERM uvicorn stops taking connections and gives the requests in flight 10 s
    (`stop_grace_period` 15 s), and the claims of workers waiting in it end at once without a run
    (`RunWakeups.drain`): no run is leased by a process that stops, and the workers claim again, held by the proxy
@@ -519,16 +597,19 @@ gap from dropping a request:
    (`stop_grace_period` 40 s); a build past it is recorded stopped and queued again, never lost, and keeping it short
    keeps the api's gap short, since the api starts only once worker-kg stopped.
 
-One api runs at a time, so the host holds one api's snapshots. Two apis side by side, as `docker rollout` or a
-start-first update would run them, would each take up to the api's `mem_limit` (`EVO_HUB_API_MEMORY`, 7 GB) during
-the switch: the new api loads the warm snapshots while the old one still holds its own. On a host of 62 GB whose swap
-is already full that second 7 GB is the risk, and both tools need a step outside Dokploy's `docker compose up`.
+The route of item 1 names the api by DNS and reads no healthcheck. During a rollout by the deployer the alias names
+both apis, so the route may send a request to the new api before it is ready, which serves it (a KG call waits for
+its graph as in item 2), or to the old one while it drains, which still serves until it stops. A hub that always
+deploys through the deployer and never takes the recreate path can leave the route out; the panel's route then
+follows the healthchecks alone.
 
-Decision (2026-12-04, plan hub-image-locked-and-patched, step 4): the proxy holds requests across a stop-then-start
-deploy, and the api listens after its warm load; no second api, no new service, Dokploy's deploy unchanged, and a
-self-hosted hub gets the same through its own Traefik or the Caddy of `docker-compose.single.yml`. Rejected:
-docker-rollout (two apis, two sets of snapshots, and a command Dokploy does not run), Compose start-first (ignored
-outside Swarm), kamal-proxy (a new always-on service).
+Decision (2026-12-04, plan hub-image-locked-and-patched, step 5): the deployer of #960 (`deploy/hub/rollout.sh`,
+`/v1/health/ready`, expand-only migrations) is how a deploy keeps the api up; the hold of item 1 and the drain of
+items 3 and 4 cover only the paths where the api still stops first. Step 4 of the plan had the api listen only after
+a blocking warm of at most `READY_WAIT` (60 s) and kept `/v1/health/live` as the healthcheck; that is dropped for
+the ready gate, so one mechanism, not two, decides when an api takes traffic, and the api listens (and answers
+`/v1/health/live`) from its start. Step 4 rejected a second api for its memory; the deployer answers that with
+`EVO_HUB_KG_WARM_BYTES`, which caps the new api's warm when the host lacks the memory of two.
 
 What it does not cover: a client whose own timeout is shorter than the gap fails on its side (Cloudflare closes a
 proxied request at 100 s); a websocket or a stream open on the old api is closed, and the web terminal and a

@@ -175,6 +175,7 @@ markers = [
     "empty_db: hub_db is an empty database, not a copy of the migrated template (tests/hub/conftest.py)",
     "structure: evo_agents against its structure budgets (tests/test_structure.py); runs only with -m structure",
     "gateway_image: the model gateway's client against the pinned OmniRoute image (tests/hub/test_gateway_image.py); skipped without Docker",
+    "rollout: deploy/hub/rollout.sh against real containers behind Traefik (tests/hub/test_rollout.py); skipped without Docker",
     "wall_clock: a budget of elapsed time on the machine that runs it (how fast, not whether something waits); the release gate leaves it out",
 ]
 # The structure budgets are not part of the suite: the lint job of the full ci (a v* tag) runs them, and so can you

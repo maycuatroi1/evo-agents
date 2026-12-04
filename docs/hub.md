@@ -91,7 +91,7 @@ Origin and a CSRF value, and the worker's its `evw_` token (`docs/workers.md`).
 
 | Area | Routes |
 | --- | --- |
-| health | `GET /v1/health`, `GET /v1/health/live` |
+| health | `GET /v1/health`, `GET /v1/health/live`, `GET /v1/health/ready` |
 | sign-in | `/v1/auth/config`, `/v1/auth/github`, `/v1/auth/whoami`, `/v1/auth/logout`, `/v1/auth/web/{login,callback,csrf,logout}` |
 | tokens | `GET /v1/tokens`, `DELETE /v1/tokens/{id}` |
 | emails | `GET` and `POST /v1/emails` (`?user=LOGIN` for another member, a hub admin only), `DELETE /v1/emails/{id}` |
@@ -4739,6 +4739,12 @@ dropped that are still in memory (`lingering`): a reader holds one until it is d
 that grows with the builds is a snapshot held for good. The compose file caps the api's memory with
 `EVO_HUB_API_MEMORY`, default `7g`.
 
+After a start, the api warms its snapshots before it takes traffic (`SnapshotCoordinator.warm`): it loads the project
+searched most in the last 7 days (`kg_query_labels`, `WARM_PROJECTS`). It loads nothing more past 30% of its memory
+limit (`WARM_MEMORY`), nor past `EVO_HUB_KG_WARM_BYTES` of resident memory when set, and a load that fails is logged.
+`GET /v1/health/ready` answers 503 until the warm ends, or for at most `WARM_DEADLINE` (240 s), past which the api is
+ready all the same and logs `ready before the kg warm finished` with the projects not held yet; those go on loading.
+
 The api keeps its snapshots within that limit (`SnapshotCoordinator._ease`). A large graph's snapshot is gigabytes,
 and a build's new snapshot is made beside the old one: on a hub whose largest graph's snapshot took about 4.4 GB, two
 large graphs held, or the largest loaded again beside itself, went over a 7 GB limit; the kernel killed the api, and
@@ -5628,6 +5634,7 @@ environment, never in a committed file.
 | `EVO_HUB_BLOB_CONCURRENCY` | api | uploads one process checks and copies in the blob store at once, every commit together; default `32`, at most `256` |
 | `EVO_HUB_KG_KEEP_ARTIFACTS` | api, worker | newest graph files older builds uploaded that stay in the bucket, per project; older ones are deleted every hour; default `3`, at least `1` |
 | `EVO_HUB_KG_UPLOAD_MAX_BYTES` | api | the largest archive (`.zip`, `.tar`, `.tar.gz`, `.tgz`) a writer may upload as a graph source with `evo-agents hub kg upload`, in bytes; default `21474836480` (20 GiB), at most 600 GiB |
+| `EVO_HUB_KG_WARM_BYTES` | api | the resident memory in bytes past which the warm after a start loads no more graphs. Unset, only the share of the memory limit (`WARM_MEMORY`) counts. `deploy/hub/rollout.sh` sets it on the new api of a deploy when the host lacks the memory of two (`docs/hub-deployment.md`, section Deploying without downtime) |
 | `EVO_HUB_RUN_LOG_DAYS` | worker | days the events of a finished run are kept before the daily pruning deletes them; default `30`, from `1` to `3650` |
 | `EVO_HUB_AUDIT_DAYS` | worker | days an audit row is kept before the daily `hub.prune_audit` deletes it; default `365`, from `30` to `3650` |
 | `EVO_HUB_TRANSCRIPT_DAYS` | api, worker | days a session's transcript is kept after its latest part before the daily `hub.prune_transcripts` deletes its content; default `365`, from `30` to `3650`; `GET .../transcripts/usage` says it |
@@ -5804,8 +5811,15 @@ the recovery job fails and queues again any build that was running when the dump
 503 and lists the failed component when Postgres, the bucket or a configured model gateway does not answer within 3
 seconds; a hub without the S3 variables reports `r2: unconfigured`, one without `EVO_HUB_GATEWAY_SECRET` reports
 `gateway: off`, and both stay healthy. `GET /v1/health/live` only says the process serves requests.
-The container healthcheck uses the live route on purpose: an R2 outage must not get the api restarted while it still
-answers from its cache. Point uptime monitoring at `/v1/health`.
+`GET /v1/health/ready`, without sign-in, says whether the api takes traffic (`evo_agents.hub.server.readiness`): 503
+with `status: starting` until it migrated, opened its pools and warmed its graphs (section Memories, skills and
+knowledge graphs, the warm after a start), then 200 with `status: ready`, which it keeps through an outage of Postgres
+or R2, since it reads neither. It answers 503 with `status: draining` again only once drained: `docker kill --signal
+USR1 <container>` from the host, or the process stopping. Draining changes nothing else; the api answers every request
+until it stops, while the proxy, which routes only to a healthy container, sends new ones elsewhere. `kg_warmed` and
+`kg_pending` count the projects the warm loaded and those it has yet to load. The compose file's healthcheck of the api
+probes the ready route, with a `start_period` of 300 s for the start and the warm: an R2 outage must not get the api
+marked unhealthy while it still answers from its cache. Point uptime monitoring at `/v1/health`.
 
 **Logs.** The api and the worker write JSON lines to stderr. The api writes one access line per request, with its
 id and without the query string, and one line per MCP tool call with its name and outcome but not its arguments.

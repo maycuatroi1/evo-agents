@@ -116,6 +116,36 @@ def test_the_api_warms_one_project_and_none_once_its_memory_is_past_warm_memory(
     assert asyncio.run(run()) == {}
 
 
+@needs_pg
+def test_the_api_warms_no_project_once_its_memory_is_past_warm_bytes(hub, tmp_path, caplog, monkeypatch):
+    """A rollout starts the new api beside the old one with EVO_HUB_KG_WARM_BYTES when the host lacks the memory of
+    two (deploy/hub/rollout.sh): past those bytes it warms nothing, with no memory limit of its own; under them it
+    warms as before."""
+    laptop = Machine(tmp_path, "laptop")
+    laptop.sync("docs", doc("guide", "How the kiwi app works."))
+    assert push(hub, laptop).ok
+    build(hub, caplog)
+    pid = project_id(hub)
+    row = {"project_id": pid, "kind": "session", "session_id": "s-1", "seq": 0, "query": "kiwi"}
+    row |= {"results": [], "clicks": [], "grep_after": False, "after_grep": [], "label": {"level": "internal"}}
+    sql(hub.db, insert(tables.kg_query_labels).values(row))
+    monkeypatch.setattr(kg_snapshots, "memory_limit", lambda: None)
+    monkeypatch.setattr(kg_snapshots, "resident", lambda: 31)
+
+    async def run(warm_bytes):
+        engine = make_engine(hub.db)
+        coordinator = kg_snapshots.SnapshotCoordinator(engine, warm_bytes=warm_bytes)
+        try:
+            await coordinator.warm(delay=0)
+            return list(coordinator._held)
+        finally:
+            await coordinator.close()
+            await engine.dispose()
+
+    assert asyncio.run(run(30)) == []
+    assert asyncio.run(run(32)) == [pid]
+
+
 def _claim(monkeypatch, *, held=(), over=False, resident=0, limit=None):
     """A coordinator whose load is a gate; returns it, the loads started and what its claim hook answered."""
     started, gate = [], asyncio.Event()
@@ -159,44 +189,3 @@ def test_a_claim_under_memory_pressure_starts_no_load(monkeypatch):
 def test_a_claim_of_a_project_already_held_changes_nothing(monkeypatch):
     task, started, loading, held = _claim(monkeypatch, held=(7,))
     assert task is None and started == [] and loading is None and list(held) == [7]
-
-
-class _Warming:
-    """A coordinator whose warm takes ``seconds``, or fails with ``error``."""
-
-    def __init__(self, seconds: float = 0.0, error: Exception | None = None):
-        self.seconds, self.error, self.done = seconds, error, False
-
-    def warm(self, delay=None) -> asyncio.Task:
-        async def load() -> None:
-            await asyncio.sleep(self.seconds)
-            if self.error is not None:
-                raise self.error
-            self.done = True
-
-        return asyncio.get_running_loop().create_task(load())
-
-
-def test_the_api_listens_once_the_warm_projects_are_loaded_or_ready_wait_passed(monkeypatch):
-    pytest.importorskip("fastapi")
-    from evo_agents.hub.server import app
-
-    monkeypatch.setattr(app, "READY_WAIT", 0.2)
-
-    async def start(coordinator: _Warming) -> bool:
-        await app._warm(coordinator)
-        return coordinator.done
-
-    assert asyncio.run(start(_Warming(0.01))), "the start waits for the snapshots"
-
-    async def slow() -> tuple[bool, bool]:
-        coordinator = _Warming(0.5)
-        await app._warm(coordinator)
-        listening = coordinator.done
-        await asyncio.sleep(0.5)
-        return listening, coordinator.done
-
-    assert asyncio.run(slow()) == (False, True), "past READY_WAIT the api serves and the load goes on"
-    assert not asyncio.run(start(_Warming(error=OSError("the blob store is down")))), (
-        "a failed load starts it all the same"
-    )

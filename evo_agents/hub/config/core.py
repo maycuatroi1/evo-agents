@@ -26,6 +26,9 @@ artifact in the bucket (``evo_agents.hub.kg.build.prune``); at least 1, since th
 EVO_HUB_KG_UPLOAD_MAX_BYTES is the largest archive a writer may upload as a source of a project's graph (``hub kg
 upload``, ``evo_agents.hub.server.kg.routes.uploads``): 20 GiB by default, at most MAX_KG_UPLOAD_MAX_BYTES, which the parts of
 one multipart upload can carry.
+EVO_HUB_KG_WARM_BYTES is the resident memory in bytes past which the warm after a start loads no more graphs
+(``evo_agents.hub.kg.serve.snapshots``); unset, only the share of the memory limit counts. deploy/hub/rollout.sh sets it
+on a new api that starts beside the old one on a host short of the memory of two.
 EVO_HUB_RUN_LOG_DAYS is how many days the events of a finished run are kept before the daily hub.prune_run_events
 deletes them (``evo_agents.hub.server.runs.service.state``). EVO_HUB_AUDIT_DAYS is how many days an audit row is kept before
 the daily hub.prune_audit deletes it (``evo_agents.hub.worker``): 365 by default, from 30 to 3650, so a month of the
@@ -316,6 +319,7 @@ class HubConfig:
     blob_concurrency: int = DEFAULT_BLOB_CONCURRENCY  # uploads one process seals or publishes at once
     kg_keep_artifacts: int = DEFAULT_KG_KEEP_ARTIFACTS  # newest graphs per project whose artifact the retention keeps
     kg_upload_max_bytes: int = DEFAULT_KG_UPLOAD_MAX_BYTES  # the largest archive `hub kg upload` takes
+    kg_warm_bytes: int | None = None  # resident bytes past which the warm after a start loads nothing more
     run_log_days: int = DEFAULT_RUN_LOG_DAYS  # days a finished run's events are kept
     audit_days: int = DEFAULT_AUDIT_DAYS  # days an audit row is kept
     transcript_days: int = DEFAULT_TRANSCRIPT_DAYS  # days a transcript is kept after its last part came
@@ -969,6 +973,7 @@ def load_config(
         blob_concurrency=_blob_concurrency(env),
         kg_keep_artifacts=_kg_keep_artifacts(env),
         kg_upload_max_bytes=_kg_upload_max_bytes(env),
+        kg_warm_bytes=_number(env, "EVO_HUB_KG_WARM_BYTES", None, minimum=1),
         run_log_days=_run_log_days(env),
         audit_days=_audit_days(env),
         transcript_days=_transcript_days(env),

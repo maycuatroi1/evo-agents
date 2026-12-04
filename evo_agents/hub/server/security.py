@@ -120,6 +120,7 @@ PUBLIC_PATHS = frozenset(
     {
         "/v1/health",
         "/v1/health/live",
+        "/v1/health/ready",
         "/v1/openapi.json",
         "/v1/auth/config",
         "/v1/auth/github",

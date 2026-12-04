@@ -1,5 +1,6 @@
-"""The health endpoints, both without sign-in: ``/v1/health`` and ``/v1/health/live``, whose fields
-``evo_agents.hub.server.health`` describes, with the build the hub runs and whether it runs behind nightly.
+"""The health endpoints, all without sign-in: ``/v1/health`` and ``/v1/health/live``, whose fields
+``evo_agents.hub.server.health`` describes, with the build the hub runs and whether it runs behind nightly, and
+``/v1/health/ready``, whether the api takes traffic (``evo_agents.hub.server.readiness``).
 """
 
 from __future__ import annotations
@@ -19,6 +20,7 @@ from evo_agents.hub import bus
 from evo_agents.hub.db import schema_revision
 from evo_agents.hub.server.health import Health, Live, build_fields, nightly_state
 from evo_agents.hub.server.hub_admin.repository import reaper_pass
+from evo_agents.hub.server.readiness import Ready
 
 log = logging.getLogger(__name__)
 
@@ -149,3 +151,18 @@ def _pools(state) -> dict[str, dict[str, int]]:
 async def live(response: Response) -> Live:
     response.headers.update(NO_STORE)
     return Live(status="ok")
+
+
+@router.get(
+    "/health/ready",
+    response_model=Ready,
+    responses={503: {"model": Ready, "description": "starting (opening, or warming its graphs) or draining"}},
+)
+async def ready(request: Request, response: Response):
+    """200 once the api opened and warmed its graphs, whatever Postgres or R2 do after; 503 before, and once drained."""
+    readiness = getattr(request.app.state, "readiness", None)
+    body = readiness.body() if readiness is not None else Ready(status="starting", kg_warmed=0, kg_pending=0)
+    if body.status != "ready":
+        return JSONResponse(body.model_dump(mode="json"), status_code=503, headers=NO_STORE)
+    response.headers.update(NO_STORE)
+    return body
