@@ -63,8 +63,9 @@ hub-server = [
     "boto3==1.42.91",
     # AES-256-GCM of the credentials the hub keeps for runs (evo_agents.hub.server.credentials.models.sealing).
     "cryptography>=44",
-    # Pinned: migration 0004 creates the schema of exactly this release (evo_agents/hub/migrations/sql).
-    "procrastinate==3.10.0",
+    # Pinned: migration 0004 creates the schema of 3.10.0 and 0285 moves it to exactly this release
+    # (evo_agents/hub/migrations/sql); another release takes a new revision.
+    "procrastinate==3.12.0",
     # Five-field crons of the cron jobs of a project, read in their time zone (evo_agents.hub.cron).
     "croniter>=6.0",
     # The worker builds knowledge graphs with the graphify code backend, as the machines that push to it do.

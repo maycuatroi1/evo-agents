@@ -26,6 +26,7 @@ if not pg.DSN:
 
 import httpx
 import procrastinate
+import psycopg
 from alembic.script import ScriptDirectory
 from fastapi.testclient import TestClient
 from procrastinate.manager import JobManager
@@ -35,6 +36,7 @@ from sqlalchemy.dialects.postgresql import REGCLASS
 from sqlalchemy.types import UserDefinedType
 
 from evo_agents.hub import jobs, nightly
+from evo_agents.hub import worker as hub_worker
 from evo_agents.hub.config.core import HubConfig
 from evo_agents.hub.db import make_engine, open_pool
 from evo_agents.hub.jobs import JobQueue
@@ -44,7 +46,9 @@ from evo_agents.hub.tables import core as hub_tables
 from evo_agents.hub.worker import queue
 
 ROOT = Path(__file__).parents[2]
-REVISION = ScriptDirectory.from_config(alembic_config()).get_revision("0004").module
+SCRIPTS = ScriptDirectory.from_config(alembic_config())
+REVISION = SCRIPTS.get_revision("0285").module  # the revision that brings procrastinate's schema to the pinned release
+PROCRASTINATE_MIGRATIONS = Path(procrastinate.__file__).parent / "sql" / "migrations"
 
 
 class Catalog(UserDefinedType):
@@ -86,7 +90,7 @@ procrastinate_jobs = table(
     column("worker_id"),
 )
 procrastinate_events = table("procrastinate_events", column("job_id"), column("type"), column("at"))
-procrastinate_workers = table("procrastinate_workers", column("id"))
+procrastinate_workers = table("procrastinate_workers", column("id"), column("last_heartbeat"))
 
 
 def _snapshot():
@@ -114,6 +118,35 @@ def _snapshot():
 
 
 SNAPSHOT = _snapshot()
+
+
+def _procrastinate_schema():
+    """procrastinate's tables, columns, indexes, triggers, functions (with their body) and types, as sorted rows."""
+    public = cast("public", Catalog("regnamespace"))
+    named = "procrastinate%"
+    trigger = cast(cast(pg_trigger.c.tgrelid, REGCLASS), Text) + " " + pg_trigger.c.tgname
+    function = cast(cast(pg_proc.c.oid, Catalog("regprocedure")), Text) + " " + func.md5(pg_proc.c.prosrc)
+    c = schema_columns.c
+    parts = union_all(
+        select(literal("table").label("what"), pg_tables.c.tablename.label("detail")).where(
+            pg_tables.c.schemaname == "public", pg_tables.c.tablename.like(named)
+        ),
+        select(literal("column"), c.table_name + "." + c.column_name + " " + c.data_type + " " + c.is_nullable).where(
+            c.table_schema == "public", c.table_name.like(named)
+        ),
+        select(literal("index"), pg_indexes.c.indexdef).where(
+            pg_indexes.c.schemaname == "public", pg_indexes.c.indexdef.like("% public.procrastinate%")
+        ),
+        select(literal("trigger"), trigger).where(~pg_trigger.c.tgisinternal, pg_trigger.c.tgname.like(named)),
+        select(literal("function"), function).where(pg_proc.c.pronamespace == public, pg_proc.c.proname.like(named)),
+        select(literal("type"), pg_type.c.typname).where(
+            pg_type.c.typnamespace == public, pg_type.c.typtype.in_(["e", "c"]), pg_type.c.typname.like(named)
+        ),
+    )
+    return parts.order_by(parts.selected_columns.what, parts.selected_columns.detail)
+
+
+PROCRASTINATE_SCHEMA = _procrastinate_schema()
 
 
 def query(db, statement):
@@ -202,11 +235,12 @@ def test_hub_migrate_creates_the_procrastinate_tables_and_a_second_run_changes_n
     first = pg.cli(["hub", "migrate"], env=env)
     assert first.returncode == 0, first.stderr
     applied = [line for line in pg.log_lines(first.stderr) if line["msg"] == "migrations applied"]
-    assert applied and "0004" in applied[0]["applied"]
+    assert applied and {"0004", REVISION.revision} <= set(applied[0]["applied"])
     tables = {row[0] for row in query(hub_db, select(pg_tables.c.tablename).where(pg_tables.c.schemaname == "public"))}
     assert pg.QUEUE_TABLES | pg.BLOB_TABLES <= tables
     types = {row[0] for row in query(hub_db, select(pg_type.c.typname).where(pg_type.c.typname.like("procrastinate%")))}
-    assert {"procrastinate_job_status", "procrastinate_job_event_type", "procrastinate_job_to_defer_v1"} <= types
+    assert {"procrastinate_job_status", "procrastinate_job_event_type", "procrastinate_job_to_defer_v2"} <= types
+    assert "procrastinate_job_to_defer_v1" not in types  # 3.12.0's post-migration dropped it
     functions = query(hub_db, select(func.count()).where(pg_proc.c.proname.like("procrastinate%")))[0][0]
     assert functions >= 15
     before = query(hub_db, SNAPSHOT)
@@ -222,6 +256,19 @@ def test_hub_migrate_creates_the_procrastinate_tables_and_a_second_run_changes_n
 
     assert asyncio.run(with_queue(hub_db, schema_found)) is True
 
+    # 0004 installed 3.10.0 and 0285 ran the migrations to 3.12.0: the same schema as 3.12.0's schema.sql alone
+    fresh = pg.create_database()
+    try:
+        with psycopg.connect(fresh.dsn, autocommit=True) as conn:
+            conn.execute(REVISION.PROCRASTINATE_SQL.read_text(encoding="utf-8"))  # several statements: no parameters
+        migrated = query(hub_db, PROCRASTINATE_SCHEMA)
+        assert migrated == query(fresh, PROCRASTINATE_SCHEMA)
+    finally:
+        pg.drop_database(fresh)
+    indexes = " ".join(detail for what, detail in migrated if what == "index")
+    assert "procrastinate_jobs_todo_doing_lock_idx_v1" in indexes and "procrastinate_jobs_id_lock_idx_v1" not in indexes
+    assert ("column", "procrastinate_jobs.lock_mode USER-DEFINED NO") in migrated
+
 
 def test_the_vendored_schema_is_the_one_of_the_pinned_procrastinate_release():
     assert procrastinate.__version__ == REVISION.PROCRASTINATE_VERSION
@@ -229,6 +276,18 @@ def test_the_vendored_schema_is_the_one_of_the_pinned_procrastinate_release():
     assert pin and pin.group(1) == REVISION.PROCRASTINATE_VERSION
     assert REVISION.PROCRASTINATE_SQL.read_text(encoding="utf-8") == SchemaManager.get_schema()
     assert (REVISION.PROCRASTINATE_SQL.parent / "procrastinate-LICENSE.txt").is_file()
+    # the migrations the revision runs are the release's own, every one after 0004's release
+    names = (*REVISION.PRE, REVISION.NEW_INDEX, REVISION.POST, REVISION.OLD_INDEX)
+    for name in names:
+        vendored = REVISION.migration_file(name).read_text(encoding="utf-8")
+        assert vendored == (PROCRASTINATE_MIGRATIONS / name).read_text(encoding="utf-8"), name
+    since = SCRIPTS.get_revision("0004").module.PROCRASTINATE_VERSION
+    later = sorted(
+        path.name
+        for path in PROCRASTINATE_MIGRATIONS.glob("*.sql")
+        if tuple(int(part) for part in path.name.split("_")[0].split(".")) > tuple(map(int, since.split(".")))
+    )
+    assert later == sorted(names)
 
 
 # Running jobs
@@ -313,6 +372,60 @@ def test_sigterm_lets_the_running_job_finish_before_the_worker_exits(hub_db, tmp
     messages = worker.messages()
     assert messages.index("ping") < messages.index("worker stopped, connection pool closed")
     assert query(hub_db, select(func.count()).select_from(procrastinate_workers)) == [(0,)]  # it unregistered itself
+
+
+def test_job_running_at_graceful_shutdown_is_retried_once(hub_db, tmp_path):
+    """A deploy stops the worker while a job runs: after the grace the job is cancelled and queued again, to run at
+    once on the next worker, rather than left doing or aborted; the worker keeps its heartbeat while it waits; a job
+    a second stop cancels again ends aborted."""
+    migrate(hub_db.dsn)
+    j = procrastinate_jobs.c
+    stops_here = "shutdown-test"  # a queue of its own: ``workers`` runs one worker on it, no lease or hub worker
+    job_id = asyncio.run(
+        with_queue(hub_db, lambda job_queue, pool: job_queue.defer(jobs.PING, queue=stops_here, seconds=30))
+    )
+
+    def state():
+        (row,) = query(hub_db, select(cast(j.status, Text), column("attempts")).where(j.id == job_id))
+        return row
+
+    def heartbeats():
+        return query(hub_db, select(procrastinate_workers.c.last_heartbeat))
+
+    async def run_until_stopped():
+        with queue.replace_connector(hub_worker.connector(make_config(hub_db, tmp_path), 1)):
+            await queue.open_async()
+            try:
+                running = asyncio.ensure_future(
+                    hub_worker.workers(
+                        queues=[stops_here],
+                        concurrency=1,
+                        shutdown_graceful_timeout=2,
+                        update_heartbeat_interval=0.2,
+                        fetch_job_polling_interval=0.2,
+                        listen_notify=False,
+                        additional_context={"hub": None},  # a ping reaches nothing of the hub
+                    )
+                )
+                while (await asyncio.to_thread(state))[0] != "doing":
+                    assert not running.done(), running
+                    await asyncio.sleep(0.2)
+                running.cancel()  # what ``work`` does on SIGTERM
+                await asyncio.sleep(0.5)
+                (before,) = await asyncio.to_thread(heartbeats)
+                await asyncio.sleep(1)
+                (during,) = await asyncio.to_thread(heartbeats)
+                assert during[0] > before[0]  # the heartbeat goes on through the grace
+                with pytest.raises(asyncio.CancelledError):
+                    await running
+            finally:
+                await queue.close_async()
+
+    asyncio.run(run_until_stopped())
+    assert state() == ("todo", 1)  # queued again, not left doing
+    assert query(hub_db, select(func.count()).select_from(procrastinate_workers)) == [(0,)]
+    asyncio.run(run_until_stopped())
+    assert state() == ("aborted", 2)  # two runs: retried once, not at every stop
 
 
 def test_lease_recovery_not_starved_by_a_long_job_holding_every_slot(hub_db, tmp_path, s3):
