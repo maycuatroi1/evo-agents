@@ -63,6 +63,13 @@ def _stopping() -> bool:
     return task is not None and task.cancelling() > 0
 
 
+def _end_if_stopping() -> None:
+    """End the current task when it is being cancelled yet goes on: a library (the Postgres driver under the engine)
+    can swallow the CancelledError of a stop, and a loop that then waits again would hold the stop for good."""
+    if _stopping():
+        raise asyncio.CancelledError
+
+
 # reaching the broker, or LISTEN again: CONNECT_BACKOFF doubling, until it works or the task is cancelled
 CONNECT_RETRY = RetryPolicy(
     Exponential(*CONNECT_BACKOFF), tries=None, retry_on=lambda exc: isinstance(exc, Exception) and not _stopping()
@@ -156,6 +163,8 @@ class Deliverer:
                     async for notify in conn.notifies():
                         self.on_notify(notify.payload)
             except (psycopg.Error, OSError) as exc:
+                if _stopping():
+                    raise
                 wait = backoff.next()
                 log.warning(
                     "deliver cannot listen; the relay looks every few seconds instead",
@@ -212,6 +221,7 @@ class Deliverer:
                 if _stopping():
                     raise
                 log.exception("deliver: the relay failed; it tries again")
+            _end_if_stopping()
             with contextlib.suppress(TimeoutError):
                 await asyncio.wait_for(self.wake.wait(), wait)
             self.wake.clear()
@@ -282,6 +292,7 @@ class Deliverer:
                 if _stopping():
                     raise
                 log.warning("deliver cannot consume every queue yet", extra={"error": type(exc).__name__})
+            _end_if_stopping()
             await asyncio.sleep(PLUGINS_SECONDS)
 
     async def run(self, stop: asyncio.Event) -> None:
