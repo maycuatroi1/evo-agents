@@ -46,7 +46,7 @@ class SessionStart(Hook):
     name = "session-start"
     help = (
         "pull the memories of the session's directory, export the plans of its harness, count the skills to "
-        "sync, and print one line for the session"
+        "sync, and print one line for the session with the active rules it follows"
     )
 
     def answer(self, out: TextIO) -> None:
@@ -62,7 +62,8 @@ class SessionStart(Hook):
         except BaseException as exc:  # a hook never fails the session
             line.add(hooks.failure("the SessionStart hook failed", exc), trouble=True)
         text = line.text()
-        output: dict = {"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": text}}
+        context = line.context()
+        output: dict = {"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": context}}
         if line.trouble:
             output["systemMessage"] = text
         say(out, json.dumps(output, ensure_ascii=False))

@@ -113,7 +113,7 @@ def run(hub, agents):  # noqa: F811
 
 def test_context_answers_is_false_by_default_and_its_revision_is_listed(hub, agents):  # noqa: F811
     shown = done(hub.client.get(f"/v1/projects/{A}/policy", headers=hub.admin))
-    assert shown["effective"]["context"] == {"answers": False} and shown["revision"] == 0
+    assert shown["effective"]["context"] == {"answers": False, "rules": True} and shown["revision"] == 0
     turned = turn_on(hub)
     assert turned["effective"]["context"]["answers"] is True and turned["revision"] == 1
     listed = done(hub.client.get(f"/v1/projects/{A}/policy/revisions", headers=hub.admin))

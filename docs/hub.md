@@ -3709,7 +3709,7 @@ named), a status (`proposed`, waiting for a person to accept it; `active`; `reti
 source (manual, memory, run, chat, session or curator) with a reference into it, a sensitivity label, its author, its
 revisions and its recurrences: each time a correction said it again while it was active, with the words of that
 correction as evidence. Its code is `R-<number>`, given in order on the hub and never again: a rule is retired, never
-deleted. Tables `rules`, `rule_revisions` and `rule_recurrences`, schema 0285.
+deleted. Tables `rules`, `rule_revisions` and `rule_recurrences`, schema 0285; `rule_loads`, schema 0287.
 
 A writer of a project writes, accepts and retires its rules, and a reader reads them when their label passes the read
 rule (the grant on the web, else the session's sink). Each person does the same with their own personal rules, which
@@ -3732,6 +3732,26 @@ evo-agents hub rule retire R-1 --note "covered by CI"
 ```
 
 The MCP tools `rule_list` and `rule_show` read the same. The web lists the rules a member sees at `/p/{p}/rules`.
+
+### Rules in a run's prompt
+
+The policy key `context.rules` (`evo-agents hub policy set`, section `context`, true by default; an admin of the
+project turns it off) puts the active rules of a run's scope at the end of its prompt, under `# Rules`
+(`evo_agents/hub/server/context_rules.py`): the personal rules of the person the run acts for (its principal, else
+the person who dispatched it), the rules of its project, and the rules of a repo it works in. Every run gets the block
+but a command or a browser run, chat runs too, whoever dispatched it and on every runtime, the hub's own included.
+The block needs no `context.answers`, comes before the confirmed answers and has its own budget of 8 KiB
+(`rules.BLOCK_BYTES`), outside their 4 KiB: personal rules first, then the repo's, then the project's, each by
+recurrences. A rule whose line does not fit is cut and the next ones are tried. A project or repo rule loads only
+when the person the run acts for reads its label through the agent's sink and the run's agent holds the audience it
+names, as for the confirmed answers.
+
+Table `rule_loads` (schema 0287) keeps, once per run and rule, each rule the block held (`loaded`) and each one its
+budget cut (`cut`), with the rule's revision. `evo-agents hub rule show R-<n>` counts them and lists the newest runs.
+
+A local session with the evo-hub plugin, Claude Code or Codex, gets the same kind of block at SessionStart
+(`plugins/evo-hub/README.md`; `evo_agents/hub/hooks.py`): the signed-in person's active personal rules, in every project, and the
+active project rules of the harness the session opens, when it opens one.
 
 ## Goals
 

@@ -29,6 +29,10 @@ document not archived). It has no estimate and no budget (the member's answer 1 
 the confirmed answers that match its work (``evo_agents.hub.server.context_answers``). The revision that sets it true is
 the first week of the trial that compares the 28 days after with the 28 before.
 
+``context.rules`` (plan corrections-reach-every-run) is true by default: the prompt of every run of the project but a
+command, chat runs too, carries the active rules of its scope, with a budget of their own and whatever
+``context.answers`` says (``evo_agents.hub.server.context_rules``). An admin sets it false to leave them out.
+
 ``routing`` (plans super-board-parity-2, criterion a6, and token-and-quota-economy) is off by default:
 ``routing.enabled`` true has the hub rate a run that names no model easy, medium or hard by rules that cost no token
 (a free prompt they cannot rate gets one short turn of ``routing.scorer`` on the worker, unless it is ``off``), and
@@ -205,13 +209,19 @@ LOOP_KEYS = (  # plan loop-engine: the Loop of the project, off by default; no e
         "project has an SRS document not archived",
     ),
 )
-CONTEXT_KEYS = (  # plan active-context-answers: off by default; the revision that turns it on is the trial's week 1
+CONTEXT_KEYS = (  # plans active-context-answers (answers, off by default) and corrections-reach-every-run (rules, on)
     Key(
         "context.answers",
         False,
         _flag,
         "true: a run's prompt ends with the confirmed answers (decisions answered, feedback memories) that match its "
         "work",
+    ),
+    Key(
+        "context.rules",
+        True,
+        _flag,
+        "true: a run's prompt carries the active rules of its scope (the project's, its repo's, its principal's)",
     ),
 )
 ROUTING_KEYS = (  # plans super-board-parity-2 (a6) and token-and-quota-economy: off by default

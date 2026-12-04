@@ -12,7 +12,8 @@ TURN_SECONDS and a margin, so the lease reaper ends a turn whose job died), then
 3. The model is the run's (the profile's model axis, as ``chats.service.runs._start`` picked it), through the provider accounts
    the run may use (``gateway.service.accounts.usable_accounts``), with a key of the gateway made for the turn alone and
    revoked at its end.
-4. The prompt is the worker's (``chats.service.prompts.chat_prompt``, the same rules), the profile's instructions and ON_HUB, and
+4. The prompt is the worker's (``chats.service.prompts.chat_prompt``, the same rules) with the active rules of the run's
+   scope (``context_rules.with_rules``), the profile's instructions and ON_HUB, and
    the messages of the run's inbox, which the turn takes. The model calls the tools of ``hub_runtime.tools`` for at most
    MAX_ROUNDS rounds and TURN_SECONDS; messages that reach the inbox meanwhile join before the next round. A round
    whose tools asked an agent or escalated ends the turn, as the worker's agent ends its turn after the command: the
@@ -35,8 +36,8 @@ TURN_SECONDS and a margin, so the lease reaper ends a turn whose job died), then
 
 A member's task run of such an agent (``member_tasks``) queues with runtime ``hub`` too, and its turn goes as above
 with no chat: the prompt is the profile's instructions and ON_HUB_TASK, then the task with its input and assets
-(``task_runs.build_member_task_prompt``), all of it new to the provider for the data loss prevention policy; its tools
-are TASK_NAMES of ``hub_runtime.tools``, none of which needs a thread, with ``skill_read`` and the section # Skills as a chat
+(``task_runs.build_member_task_prompt``) and the active rules of its scope, all of it new to the provider for the data
+loss prevention policy; its tools are TASK_NAMES of ``hub_runtime.tools``, none of which needs a thread, with ``skill_read`` and the section # Skills as a chat
 run gets them, and no inbox joins. Its last answer, masked, is the
 run's evidence, which GET .../task-runs/{task} gives as the task's output, as the summary of a worker's task run is;
 nothing is posted in a chat. A task run that takes no turn (no gateway, the daily limit, no provider account) or whose
@@ -60,6 +61,7 @@ from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.agent_accounts.service.mask import mask_run, mask_values
 from evo_agents.hub.server.chats.service.prompts import chat_prompt
 from evo_agents.hub.server.chats.service.runs import agent_reply, chat_run
+from evo_agents.hub.server.context_rules import with_rules
 from evo_agents.hub.server.gateway.client.omniroute import GatewayClient, GatewayError, GatewayOff
 from evo_agents.hub.server.gateway.models.accounts import Asker
 from evo_agents.hub.server.gateway.models.sync import NAME as GATEWAY_CONNECTION
@@ -410,7 +412,7 @@ async def _prompt(engine: AsyncEngine, held: Held, listed: str = "") -> tuple[li
     async with engine.begin() as conn:
         profile = await by_id(conn, held.profile_id)
         assert profile is not None  # _hold holds a run of an agent alone
-        text = await chat_prompt(conn, held.run_id, held.branch, held.repos)
+        text = await with_rules(conn, held.run_id, await chat_prompt(conn, held.run_id, held.branch, held.repos))
         found = await chat_run(conn, held.run_id)
         assert found is not None  # chat_prompt reads it too
         woke = (await conn.execute(select(cm.c.body).where(cm.c.id == found.message_id))).scalar_one_or_none()
@@ -424,13 +426,14 @@ async def _task_prompt(engine: AsyncEngine, held: Held, listed: str = "") -> tup
     """(the first messages of a task run's turn: the profile's instructions, ON_HUB_TASK and the skills ``listed``, then
     the member's task with its input and assets; that task, all of it new to the provider)."""
     r, u, m = tables.runs, tables.users, tables.member_tasks
-    async with engine.connect() as conn:
+    async with engine.begin() as conn:
         profile = await by_id(conn, held.profile_id)
         assert profile is not None  # _hold holds a run of an agent alone
         query = select(r.c.request, r.c.branch, u.c.login).join_from(r, u, u.c.id == r.c.dispatched_by)
         row = (await conn.execute(query.where(r.c.id == held.run_id))).one()
         task_id = task_runs.task_of(row.branch) or held.run_id  # a lost run's next attempt keeps its task
         given = (await conn.execute(select(m.c.input, m.c.assets).where(m.c.task_id == task_id))).one_or_none()
+        rules_block = await with_rules(conn, held.run_id, "")
     agent = {"handle": profile.handle, "name": profile.name, "project": profile.project}
     text = task_runs.build_member_task_prompt(
         agent={**agent, "description": profile.description},
@@ -440,6 +443,7 @@ async def _task_prompt(engine: AsyncEngine, held: Held, listed: str = "") -> tup
         assets=list(given.assets) if given is not None else [],
         on_hub=True,
     )
+    text = text.rstrip("\n") + "\n\n" + rules_block.lstrip("\n") if rules_block.strip() else text
     system = "\n\n".join(part for part in (profile.instructions.strip(), ON_HUB_TASK, listed) if part)
     return [{"role": "system", "content": system}, {"role": "user", "content": text}], [text]
 

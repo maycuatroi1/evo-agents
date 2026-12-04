@@ -1,9 +1,10 @@
-"""The rules in the database: tables rules, rule_revisions and rule_recurrences, and the feedback memories a rule is
-made from."""
+"""The rules in the database: tables rules, rule_revisions, rule_recurrences and rule_loads, and the feedback memories
+a rule is made from."""
 
 from __future__ import annotations
 
 from sqlalchemy import and_, func, insert, or_, select, update
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub.tables import core as tables
@@ -153,3 +154,32 @@ async def feedback_memories(
     if location is not None:
         query = query.where(m.c.location == location)
     return list((await conn.execute(query.order_by(m.c.id))).all())
+
+
+async def record_loads(conn: AsyncConnection, run_id: int, rows: list[dict]) -> None:
+    """Write what the block of run ``run_id`` did with each rule of its scope (``rule_id``, ``revision``,
+    ``outcome``); a run built again adds nothing."""
+    if rows:
+        statement = pg_insert(tables.rule_loads).values([{"run_id": run_id, **row} for row in rows])
+        await conn.execute(statement.on_conflict_do_nothing())
+
+
+async def loads_of(conn: AsyncConnection, rule_id: int, limit: int) -> list:
+    """The newest ``limit`` loads of rule ``rule_id``, the newest first: the run, its project, the revision read and
+    the outcome."""
+    c, r, p = tables.rule_loads, tables.runs, tables.projects
+    query = (
+        select(c.c.run_id, p.c.name.label("project"), c.c.revision, c.c.outcome, c.c.loaded_at)
+        .select_from(c.join(r, r.c.id == c.c.run_id).join(p, p.c.id == r.c.project_id))
+        .where(c.c.rule_id == rule_id)
+        .order_by(c.c.loaded_at.desc(), c.c.run_id.desc())
+        .limit(limit)
+    )
+    return list((await conn.execute(query)).all())
+
+
+async def load_counts(conn: AsyncConnection, rule_id: int) -> dict[str, int]:
+    """How many runs loaded rule ``rule_id`` and how many cut it, by outcome."""
+    c = tables.rule_loads
+    query = select(c.c.outcome, func.count()).where(c.c.rule_id == rule_id).group_by(c.c.outcome)
+    return {outcome: int(count) for outcome, count in await conn.execute(query)}
