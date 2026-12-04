@@ -94,6 +94,9 @@ class WorkerState:
         probes = getattr(daemon, "remote_probes", None)
         if probes is not None:  # the remotes of an outage the hub asks it to probe (``daemon.probes``)
             probes.take(answer.get("remote_probes"))
+        networks = getattr(daemon, "network_probes", None)
+        if networks is not None:  # the networks of its projects the hub asks it to probe (``daemon.networks``)
+            networks.take(answer.get("networks"))
 
     def _take_plugin_runtimes(self, value) -> None:
         """The declarations of the runtimes of the plugins the owner accepted, as the answer carries them: each one of

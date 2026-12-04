@@ -90,7 +90,7 @@ from evo_agents.hub.runs.core import (
     clip,
     step_title,
 )
-from evo_agents.hub.runs.prompts import OUTPUTS_RULE
+from evo_agents.hub.runs.prompts import NETWORK_RULE, OUTPUTS_RULE
 
 MAX_RUNS_PER_MESSAGE = 3  # agents one message hands work to; the ones after are refused in the thread
 TIMEOUT_MIN = LONGEST_TIMEOUT_MIN  # the agent time of one turn, where a hung agent fails; no time cap stops it before
@@ -596,6 +596,7 @@ def _rules(
         reading_rule(login),
         delegation_rule(login, hop),
         WAIT_RULE,
+        NETWORK_RULE.format(step=""),
         OUTPUTS_RULE + " A file you send so goes under your next message in this thread. To change a document of "
         "the chat (a Markdown file someone attached or sent), send the changed file under the same name: the chat "
         "reloads it as the document's next version and shows what changed.",

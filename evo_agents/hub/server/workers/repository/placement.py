@@ -5,7 +5,8 @@ the same way.
 
 - Labels: a worker's own, its pool's and pool=<name> (``node_labels``), and the ones the hub gives it from its
   heartbeat (``auto_labels``): os=<os>, arch=<arch>, runtime=<name> for each runtime it has, and feature=browser when
-  it has one. All lowercased.
+  it has one, and net=<name> for each network of a project it takes runs for that it reaches (``network_labels``).
+  All lowercased.
 - Taints: its own, which its owner sets (PATCH /v1/workers/{id}), and its pool's.
 - Ready: a worker of no pool always is. A node of a pool is while its newest doctor report is fresh (no older than
   ``runs.DOCTOR_FRESH_SECONDS``, 48 hours) and has no high finding but those whose codes its pool accepts; a node that
@@ -17,8 +18,9 @@ the same way.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import UTC, datetime
 
-from sqlalchemy import Text, and_, func, literal, or_, select
+from sqlalchemy import Text, and_, column, exists, func, literal, or_, select
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.ext.asyncio import AsyncConnection
 
@@ -94,19 +96,49 @@ def columns(w=None) -> list:
         w.c.arch.label("place_arch"),
         w.c.runtimes.label("place_runtimes"),
         w.c.features.label("place_features"),
+        w.c.networks.label("place_networks"),
         w.c.doctor_at.label("place_doctor_at"),
         doctor_fresh(w.c.doctor_at).label("place_doctor_fresh"),
         w.c.doctor_findings.label("place_findings"),
     ]
 
 
-def auto_labels(os: str | None, arch: str | None, runtimes: dict | None, features) -> list[str]:
+def probed_at(network: dict) -> datetime | None:
+    try:
+        at = datetime.fromisoformat(str(network.get("probed_at")))
+    except ValueError:
+        return None
+    return at if at.tzinfo else at.replace(tzinfo=UTC)
+
+
+def network_labels(networks, now: datetime | None = None) -> list[str]:
+    """net=<name> for each network of ``networks`` (``workers.networks``, what the hub kept of the worker's last
+    probes, ``workers.repository.networks.judged``) whose every target was green in a probe at most
+    ``runs.NETWORK_FRESH_SECONDS`` old. Two projects may name a network alike: the label needs each of them green and
+    fresh. No report, or a stale one, gives no label."""
+    now = now or datetime.now(UTC)
+    reached: dict[str, bool] = {}
+    for network in networks or ():
+        if not isinstance(network, dict) or not network.get("name"):
+            continue
+        at = probed_at(network)
+        fresh = at is not None and (now - at).total_seconds() <= runs.NETWORK_FRESH_SECONDS
+        green = network.get("green") is True and fresh
+        reached[network["name"]] = reached.get(network["name"], True) and green
+    return [f"{runs.NETWORK_LABEL}={name}" for name, green in sorted(reached.items()) if green]
+
+
+def auto_labels(
+    os: str | None, arch: str | None, runtimes: dict | None, features, networks=None, now: datetime | None = None
+) -> list[str]:
     """The labels the hub gives a worker from its heartbeat: os=, arch=, runtime=<name> for each runtime it has
-    (``available``), and feature=browser when its daemon starts a browser."""
+    (``available``), feature=browser when its daemon starts a browser, and net=<name> for each network it reaches
+    (``network_labels``)."""
     labels = [f"os={os}"] if os else []
     labels += [f"arch={arch}"] if arch else []
     labels += [f"runtime={name}" for name, report in sorted((runtimes or {}).items()) if available(report)]
     labels += [f"feature={runs.BROWSER}"] if runs.BROWSER in (features or ()) else []
+    labels += network_labels(networks, now)
     return normalized(labels)
 
 
@@ -153,7 +185,8 @@ class Placement:
     def of(cls, row) -> Placement:
         """From a row with ``columns``."""
         m = row._mapping
-        auto = tuple(auto_labels(m["place_os"], m["place_arch"], m["place_runtimes"], m["place_features"]))
+        networks = m.get("place_networks")
+        auto = tuple(auto_labels(m["place_os"], m["place_arch"], m["place_runtimes"], m["place_features"], networks))
         reason = readiness(
             m["place_pool"], m["place_doctor_at"], m["place_doctor_fresh"], m["place_findings"], m["place_accepted"]
         )
@@ -192,6 +225,17 @@ class Placement:
             return clause
         tolerated = r.c.tolerations.contains(literal(list(self.taints), ARRAY(Text)))
         return and_(clause, or_(r.c.pinned_worker_id == worker_id, tolerated))
+
+    def network_gate(self):
+        """The condition on tables.runs that each network a queued run asks (net=<name>) is one this worker reaches
+        now; it holds for a node of the run's own pool too, which ``gate`` does not bind."""
+        r = tables.runs
+        asked = func.unnest(r.c.selector).table_valued(column("value", Text)).render_derived(name="asked")
+        held = [label for label in self.labels if label.startswith(f"{runs.NETWORK_LABEL}=")]
+        lacking = asked.c.value.like(f"{runs.NETWORK_LABEL}=%")
+        if held:
+            lacking = and_(lacking, asked.c.value.notin_(held))
+        return ~exists().select_from(asked).where(lacking)
 
 
 async def placement(conn: AsyncConnection, worker_id: int) -> Placement:

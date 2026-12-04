@@ -337,11 +337,12 @@ def claude_call_refusal(profile: Profile, name: str, tool_input) -> str | None:
     return None
 
 
-def claude_hooks(profile: Profile | None, autonomy=None, floor=None, waits=None) -> dict | None:
+def claude_hooks(profile: Profile | None, autonomy=None, floor=None, waits=None, networks=None) -> dict | None:
     """The ``hooks`` of the session: a PreToolUse hook that refuses what ``claude_call_refusal`` refuses, and beside it
     the hook of autonomy of a run with a snapshot, ``autonomy`` (``guards.autonomy.Gate``, ``RunContext.autonomy``), the
     hook of waits of a plan run, ``waits`` (``guards.waits.WaitGuard``, ``RunContext.waits``), and the file floor of the
-    run, ``floor`` (``guards.autonomy.Floor``, ``RunContext.floor``), first; None when the profile limits no tool, skill
+    run, ``floor`` (``guards.autonomy.Floor``, ``RunContext.floor``), first, and the hook of networks, ``networks``
+    (``guards.networks.NetworkGuard``, ``RunContext.networks``); None when the profile limits no tool, skill
     or model and the run has none of them."""
     hooks = []
     if floor is not None:
@@ -352,6 +353,10 @@ def claude_hooks(profile: Profile | None, autonomy=None, floor=None, waits=None)
         from evo_agents.worker.guards.waits import claude_wait_hook
 
         hooks.append(claude_wait_hook(waits))
+    if networks is not None:
+        from evo_agents.worker.guards.networks import claude_network_hook
+
+        hooks.append(claude_network_hook(networks))
     if autonomy is not None:
         from evo_agents.worker.guards.autonomy import claude_hook
 

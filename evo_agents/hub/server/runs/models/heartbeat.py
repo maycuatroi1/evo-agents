@@ -257,6 +257,43 @@ class RemoteProbeReport(BaseModel):
     error: str | None = Field(None, max_length=500, description="what git said when it did not")
 
 
+NETWORK_HELP = "green, the TCP connection was made; red, it was not (error says why). A status this hub does not know counts as red"
+NETWORK_ERROR_HELP = (
+    "why it was red: dns, the name does not resolve; timeout, no answer in time; refused, the port refused the "
+    "connection; no_route, no route to the host. Another value is kept as named"
+)
+
+
+class NetworkTargetProbe(BaseModel):
+    """How the TCP connection to one target of a network went."""
+
+    target: str = Field(pattern=runs.NETWORK_TARGET, description="host:port, as networks of the answer named it")
+    status: str = Field(pattern=RUN_KIND, description=NETWORK_HELP)
+    error: str | None = Field(None, pattern=RUN_KIND, description=NETWORK_ERROR_HELP)
+
+
+class NetworkProbeReport(BaseModel):
+    """The daemon's latest probe of one network of networks in an answer: each of its targets, and when."""
+
+    project: str = Field(pattern=KG_PROJECT)
+    name: str = Field(pattern=runs.NETWORK_NAME, description="the network, as the project names it")
+    status: str = Field(pattern=RUN_KIND, description="green when every target was; " + NETWORK_HELP)
+    error: str | None = Field(None, pattern=RUN_KIND, description=NETWORK_ERROR_HELP)
+    probed_at: datetime = Field(description="when the probe ran; the hub counts a probe older than 5 minutes as none")
+    targets: list[NetworkTargetProbe] = Field(default_factory=list, max_length=runs.MAX_NETWORK_TARGETS)
+
+
+class NetworkToProbe(BaseModel):
+    """A network of a project the worker takes runs for, whose targets the daemon probes."""
+
+    project: str
+    name: str
+    targets: list[str] = Field(description="host:port; connect with TCP alone, sending nothing, with a timeout of 5 s")
+
+
+MAX_PROBED_NETWORKS = runs.MAX_PROBED_NETWORKS  # HeartbeatRequest.runs hides the module in its body
+
+
 class HeartbeatRequest(BaseModel):
     runtimes: dict[RuntimeName, RuntimeReport] = Field(
         default_factory=dict,
@@ -325,6 +362,13 @@ class HeartbeatRequest(BaseModel):
         None,
         description="the free disk of its worktrees' drive and each runtime's login, as the daemon last looked; each "
         "heartbeat sets what the hub shows, and none clears it, as from an older daemon",
+    )
+    networks: list[NetworkProbeReport] | None = Field(
+        None,
+        max_length=MAX_PROBED_NETWORKS,
+        description="the daemon's latest probe of each network of networks in the answers; the worker has the label "
+        "net=<name> while every target of the network was green in it and it is at most 5 minutes old. Each "
+        "heartbeat sets what the hub keeps, and none clears it, as from an older daemon, which has no such label",
     )
     machine: str | None = Field(
         None,
@@ -461,6 +505,13 @@ class HeartbeatAnswer(BaseModel):
     )
     browser_install: BrowserInstallRequest | None = Field(
         None, exclude_if=_absent, description=browser_help.INSTALL_REQUEST_HELP
+    )
+    networks: list[NetworkToProbe] | None = Field(
+        None,
+        exclude_if=_absent,
+        description="the networks of the projects the worker takes runs for (its own, its pool's, its agent's): "
+        "probe every target of each, and report each network in networks of the next heartbeats. Absent when there "
+        "is none",
     )
     remote_probes: list[RemoteProbe] | None = Field(
         None,

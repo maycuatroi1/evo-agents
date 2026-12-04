@@ -43,6 +43,12 @@ class WaitIn(BaseModel):
     contains: dict[str, Any] = Field(
         default_factory=dict, description="what the event's payload contains, as JSONB containment reads it"
     )
+    network: str | None = Field(
+        None,
+        pattern=runs.NETWORK_NAME,
+        description="a network of the project the run's worker does not reach: the run wakes once the worker reaches "
+        "it again, or another ready node that reaches it takes the work over after an hour",
+    )
     step_key: str | None = Field(
         None, min_length=1, max_length=200, pattern=LINE, description="the step of the plan it is about, in a plan run"
     )
@@ -51,8 +57,10 @@ class WaitIn(BaseModel):
     def _consistent(self):
         if not self.reason.strip():
             raise ValueError("a wait needs a reason")
-        if self.until is None and self.on is None:
+        if self.until is None and self.on is None and self.network is None:
             raise ValueError("a wait wakes at a time (until), on an event of the hub (on), or both")
+        if self.network is not None and self.on is not None:
+            raise ValueError("a wait for a network (network) wakes on no event of the hub: leave on out")
         if self.until is not None and self.until.utcoffset() is None:
             raise ValueError("until needs a timezone, such as 2026-10-30T09:00:00Z")
         if self.on is None and self.contains:

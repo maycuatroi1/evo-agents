@@ -387,7 +387,7 @@ def _conditions(at: ClaimShape) -> tuple[Condition, ...]:
 def _gates(at: ClaimShape) -> list[Condition]:
     """What the run's agent profile (``profiles.claim_clause``, with the plugins' environments the worker takes), its
     browser, the model gateway, a judge of merge requests, a review with no repo, a probe run, the agent pools, the
-    account pools, the outages of the run's remotes (``remote_outages``) and the worker's labels and taints ask of the worker of ``at``, each by its key, then a condition for
+    account pools, the outages of the run's remotes (``remote_outages``), the worker's labels and taints and the networks it reaches ask of the worker of ``at``, each by its key, then a condition for
     each runtime whose login blocks (``login_gates``)."""
     clause = claim_clause(
         at.name,
@@ -409,6 +409,7 @@ def _gates(at: ClaimShape) -> list[Condition]:
         ("pool_accounts", pool_accounts.claim_gate()),
         ("remote_outage", ~remote_outages.held(tables.runs)),  # a repo on a remote no worker reaches now
         ("placement", or_(agent_placement.home_run(at.worker_id), at.node.gate(at.worker_id))),
+        ("network", at.node.network_gate()),  # a node of the run's pool too
         *login_gates.conditions(at.worker_id, list(at.runtimes), at.logins),
     ]
 

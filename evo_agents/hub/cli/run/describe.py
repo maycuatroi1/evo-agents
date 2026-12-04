@@ -79,6 +79,8 @@ def describe_local(run: dict, hub_url: str) -> list[tuple[str, str]]:
         wait = run["overlap_wait"]
         who = ", ".join(f"#{number}" for number in wait["run_ids"])
         lines.append(("waits for", f"run {who} to end: it edited {', '.join(wait['paths'])}, which this step names"))
+    if run.get("network_wait") and run["state"] == "queued":
+        lines.append(("networks", _network_wait(run["network_wait"])))
     if run["session_id"]:
         lines.append(("session", run["session_id"]))
     lines.append(("events", f"{run['last_seq']}"))
@@ -189,6 +191,15 @@ def _results(run: dict) -> list[tuple[str, str]]:
 def _as_owner(run: dict) -> str:
     """What `run show` says of ``as_owner`` after who dispatched the run."""
     return "; it runs as them on the hub's API, secrets, tokens and workers aside" if run.get("as_owner") else ""
+
+
+def _network_wait(networks: list[dict]) -> str:
+    """The networks a queued run needs, one a line, each with the ready nodes of its pool that reach it."""
+    lines = []
+    for network in networks:
+        nodes = ", ".join(network["nodes"])
+        lines.append(f"net={network['network']}: " + (f"reached by {nodes}" if nodes else "no ready node reaches it"))
+    return "\n".join(lines)
 
 
 def _steady_wait(run: dict) -> str:

@@ -155,6 +155,9 @@ here.
   for hours). The note also says a background command on this machine wakes the session in a new turn when it ends.
   Since the hook refuses every Monitor watch, the session is not offered Monitor at all (PLAN_DISALLOWED_TOOLS in
   ``--disallowedTools``); the hook stays for the Bash waits and for a CLI that ignores the list.
+- Every run of the daemon gets the PreToolUse hook of ``evo_agents.worker.guards.networks`` (``RunContext.networks``),
+  which refuses the Bash commands that bring a VPN, an interface or a route of the machine up or down and names
+  ``evo-agents worker wait --network``.
 
 Checked with Claude Code 2.1.289 and claude-agent-sdk 0.2.163 (``evo-agents worker selftest --runtime claude-code``);
 the background commands with Claude Code 2.1.291 and the same SDK (``evo-agents worker selftest --runtime claude-code
@@ -545,7 +548,9 @@ class ClaudeCodeAdapter(QueueAdapter):
             servers = {**hub_tools.claude_servers(self.context, profile), **settings.get("mcp_servers", {})}
         settings.update({"mcp_servers": servers} if servers else {})
         # the run's file floor and hook of autonomy beside the profile's
-        hooks = profiles.claude_hooks(profile, self.context.autonomy, self.context.floor, self.context.waits)
+        hooks = profiles.claude_hooks(
+            profile, self.context.autonomy, self.context.floor, self.context.waits, self.context.networks
+        )
         if hooks is not None:
             settings["hooks"] = hooks
         if self.budget is not None:

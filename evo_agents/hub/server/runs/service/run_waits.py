@@ -27,8 +27,10 @@ from evo_agents.hub.server.runs.models.run_waits import (
     WaitIn,
 )
 from evo_agents.hub.server.runs.repository import run_waits as repository
+from evo_agents.hub.server.runs.repository.retry import next_attempt
+from evo_agents.hub.server.runs.service import networks as run_networks
 from evo_agents.hub.server.runs.service.plan_runs import held_plan_run
-from evo_agents.hub.server.runs.service.state import write_event
+from evo_agents.hub.server.runs.service.state import move_run, notify_queued, write_event
 from evo_agents.hub.server.runs.service.views import lock_plan
 from evo_agents.hub.server.security import Principal
 
@@ -56,7 +58,15 @@ def wake_time(body: WaitIn, now: datetime) -> datetime:
 def _context(project: str, wake_at: datetime, body: WaitIn) -> str:
     """The context of a wait: what the run waits for, and what an answer of the person asked does."""
     lines = ["## What the run waits for", ""]
-    if body.on is not None:
+    if body.network is not None:
+        hours = runs.NETWORK_HANDOVER_SECONDS // 3600
+        lines.append(f"- Network {body.network} of project {project}, reached again by the run's worker.")
+        lines.append(
+            f"- Past {hours} hour{'s' if hours != 1 else ''} without it, another ready node of the run's pool that "
+            "reaches it takes the work over: this run is cancelled (network_unreachable) and the rest queued again."
+        )
+        lines.append(f"- At the latest, its time: {wake_at:%Y-%m-%d %H:%M} UTC.")
+    elif body.on is not None:
         contains = f" whose payload contains `{json.dumps(body.contains, ensure_ascii=False)}`" if body.contains else ""
         lines.append(f"- An event `{body.on}` of project {project}{contains}.")
         lines.append(f"- At the latest, its time: {wake_at:%Y-%m-%d %H:%M} UTC.")
@@ -121,12 +131,27 @@ async def wait(engine: AsyncEngine, github_app, user: Principal, run_id: int, bo
         if row.kind == "chat":
             await _within_limits(conn, run_id, row)
         wake: dict = {"wake_at": wake_at, "wake_on": None}
-        if body.on is not None:
+        if body.network is not None:
+            wake["wake_on"] = await _network_wake(conn, row, body.network)
+        elif body.on is not None:
             after = await repository.last_event(conn, row.project_id)
             wake["wake_on"] = {"kind": body.on, "contains": body.contains, "after": after}
         view = await store_decision(conn, run_id, row, _ask(row.name, wake_at, body), wake=wake)
     log.info("wait asked", extra={"run_id": run_id, "decision_id": view.id, "on": body.on})
     return view
+
+
+async def _network_wake(conn: AsyncConnection, row, name: str) -> dict:
+    """The wake_on of a wait of run ``row`` (``held_row``) for network ``name``: the network and the run's worker; 422
+    for a network the project lacks, 409 for a run of no worker (the hub runtime's)."""
+    if name not in await run_networks.known(conn, row.project_id):
+        raise HTTPException(
+            422,
+            f"project {row.name} has no network {name}: see `evo-agents hub project network list --project {row.name}`",
+        )
+    if row.worker_id is None:
+        raise HTTPException(409, "a run of no worker waits for no network: wait for a time or an event instead")
+    return {"kind": runs.NETWORK_WAIT, "network": name, "worker_id": row.worker_id}
 
 
 async def hub_wait(conn: AsyncConnection, run_id: int, row, reason: str, wake_at: datetime) -> Decision:
@@ -196,7 +221,8 @@ async def wake_waits(engine: AsyncEngine, batch: int) -> int:
     woken = 0
     for row in waits:
         async with UnitOfWork(engine) as conn:
-            event = None if row.wake_on is None else await repository.event_for(conn, row.project_id, row.wake_on)
+            on_event = row.wake_on is not None and row.wake_on.get("kind") != runs.NETWORK_WAIT
+            event = await repository.event_for(conn, row.project_id, row.wake_on) if on_event else None
             if event is None and not row.due:
                 continue
             text = woke_message(row.id, row.question, time=row.wake_at, event=event)
@@ -205,6 +231,107 @@ async def wake_waits(engine: AsyncEngine, batch: int) -> int:
             woken += 1
             log.info("wait woke", extra={"decision_id": row.id, "run_id": inbox_run, "event": bool(event)})
     return woken
+
+
+# A wait for a network
+
+
+def network_woke_message(decision_id: int, reason: str, name: str, worker: str) -> str:
+    """The inbox message that wakes the agent of a wait for network ``name``, which worker ``worker`` reaches again."""
+    lines = [
+        f"Decision #{decision_id} (wait) woke: worker {worker} reaches network {name} again (its daemon's latest probe "
+        "of every target of it is green).",
+        f"It waited for: {NOTIFIER.one_line(reason, 500)}",
+        f"Go on with the work that needed {name}; when a host of it is unreachable again, wait again with "
+        f"`evo-agents worker wait --network {name}`.",
+    ]
+    return runs.clip("\n".join(lines), runs.MAX_ANSWER_BYTES)
+
+
+def _handover_text(decision_id: int, name: str, worker: str, nodes: list[str]) -> str:
+    return (
+        f"Decision #{decision_id} (wait) ended: worker {worker} did not reach network {name} for "
+        f"{runs.NETWORK_HANDOVER_SECONDS // 60} minutes while {', '.join(nodes)} did, so the run was cancelled "
+        f"({runs.NETWORK_UNREACHABLE}) and its remaining work queued again for a node that reaches it."
+    )
+
+
+async def _hand_over(conn: AsyncConnection, row, name: str, nodes: list[str]) -> int | None:
+    """End the parked run of network wait ``row`` (``repository.open_network_waits``) cancelled, as
+    network_unreachable, and queue the next attempt of it, unpinned and with its selector, which a node of ``nodes``
+    reaching ``name`` takes; the new run's id, or None when the wait or its run moved meanwhile."""
+    run_id, run_state, _ = await lock_run_of(conn, row.project_id, row.plan_id, row.id)
+    if await repository.locked_state(conn, row.id) != "open" or run_state != "parked":
+        return None
+    await repository.answer(conn, row.id, _handover_text(row.id, name, row.worker, nodes))
+    await move_run(
+        conn,
+        run_id,
+        "parked",
+        "cancelled",
+        "reaper",
+        reason=f"its worker {row.worker} did not reach network {name} for an hour, and {', '.join(nodes)} does",
+        columns={"cancel_reason": runs.NETWORK_UNREACHABLE},
+    )
+    new_id = (await conn.execute(next_attempt(run_id))).scalar_one()
+    await repository.unpin(conn, new_id)
+    shown = f"takes over the work of run #{run_id}, whose worker {row.worker} lost network {name}"
+    await write_event(conn, new_id, {"text": shown})
+    await notify_queued(conn, new_id)
+    return new_id
+
+
+async def _tell_unreached(conn: AsyncConnection, row, name: str) -> None:
+    """Tell the dispatcher of the run of network wait ``row`` once that no ready node of its pool reaches ``name``,
+    so the run keeps waiting."""
+    if not await repository.mark_notified(conn, row.id):
+        return
+    label = run_networks.label(name)
+    await NOTIFIER.notify(
+        conn,
+        user_id=row.dispatched_by,
+        kind="notice",
+        notice_kind=run_networks.NETWORK_NOTICE,
+        project_id=row.project_id,
+        run_id=row.run_id,
+        title=f"Run #{row.run_id} waits for network {name}, which no ready node reaches",
+        body=(
+            f"Run #{row.run_id} waits for network {name} ({label}): its worker {row.worker} has not reached it for "
+            f"{runs.NETWORK_HANDOVER_SECONDS // 60} minutes and no other ready node of its pool reaches it, so it "
+            "keeps waiting. It goes on once a node reaches it; see `evo-agents worker list`."
+        ),
+        details={"network": name, "run_id": row.run_id, "wait": row.id},
+    )
+
+
+async def wake_network_waits(engine: AsyncEngine, batch: int, now: datetime | None = None) -> int:
+    """Each open wait for a network, at most ``batch``, each in a transaction of its own: woken when its worker
+    reaches the network again in a probe made after the wait was asked; past NETWORK_HANDOVER_SECONDS with its run
+    parked, handed over to another ready node of the run's pool that reaches it (``_hand_over``), or, with none, its
+    dispatcher told once (``_tell_unreached``). How many woke or were handed over."""
+    now = now or datetime.now(UTC)
+    async with UnitOfWork(engine) as conn:
+        waits = await repository.open_network_waits(conn, batch)
+    moved = 0
+    for row in waits:
+        name = str(row.wake_on.get("network"))
+        async with UnitOfWork(engine) as conn:
+            if run_networks.reached(row.networks, name, row.asked_at, now):
+                text = network_woke_message(row.id, row.question, name, row.worker)
+                done = await wake(conn, row.id, row.project_id, row.plan_id, text) is not None
+            elif row.run_state != "parked" or (now - row.asked_at).total_seconds() < runs.NETWORK_HANDOVER_SECONDS:
+                continue
+            else:
+                found = await run_networks.reaching(conn, row.profile_id, [run_networks.label(name)])
+                nodes = [node for node in found.get(name, []) if node != row.worker]
+                if not nodes:
+                    await _tell_unreached(conn, row, name)
+                    continue
+                done = await _hand_over(conn, row, name, nodes) is not None
+        if done:
+            moved += 1
+            log.info("network wait moved", extra={"decision_id": row.id, "run_id": row.run_id, "network": name})
+    return moved
 
 
 async def resume_answered(engine: AsyncEngine, batch: int) -> int:

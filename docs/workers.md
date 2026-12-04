@@ -201,6 +201,62 @@ The heartbeat answer's `settings.guard` is the digest of the hub's guard policy,
 out of the repos they publish; the daemon fetches the policy when the digest changes and puts its git hooks and a
 `gh` shim in front of every run ([docs/guard.md](guard.md)).
 
+## Project networks
+
+Some hosts of a project are reachable only through a network a machine joins, such as the VPN of a customer. The hub
+learns which workers reach them, places runs there, and never lets a run change the networks of a shared machine.
+
+**Declare.** An admin of the project names each network and the host:port targets that show a machine reaches it:
+
+```bash
+evo-agents hub project network set lumen-vpn --target git.lumenops.example:22 --target 10.20.0.5:5432 --project northwind
+evo-agents hub project network list --project northwind
+evo-agents hub project network delete lumen-vpn --project northwind
+```
+
+A name is a-z, 0-9, `.`, `_` and `-`, at most 40 characters, with at most 20 targets. `--default` makes every run of
+the project need the network.
+
+**Probe.** The heartbeat answer names the networks of the projects the worker serves, with their targets. The daemon
+connects to each target with TCP alone (no byte past the handshake, no credential), waits at most 5 seconds, and
+probes again every minute in the background. Each heartbeat reports the latest probe of each network: green when every
+target took the connection, else red with why (dns, timeout, refused, no_route). `evo-agents worker list` and the
+worker's page show the red ones.
+
+**Label.** While the latest probe of a network is green and at most 5 minutes old, the worker carries the label
+`net=<name>`, beside its other labels. A stale probe counts as none.
+
+**Placement.** A run asks `net=<name>` in its selector for each network it needs: every run of the project asks the
+default networks; a plan run asks those of the plan (`networks:` in the plan) and of each step not done (`networks:` in
+the step), a step run those of its step. Only a worker that carries every label takes it. While no ready node of the
+run's pool reaches a network the run asks, the run stays queued with that reason (`evo-agents hub run show`), and the
+admins of the project get one notice `network_unreached` for that outage. A plan run whose steps need networks no one
+node reaches together is queued as a run of each ready step instead.
+
+**Wait.** When a host of a network becomes unreachable in the middle of a plan or chat run, the agent waits for it
+rather than change anything on the machine:
+
+```bash
+evo-agents worker wait --reason "lumen-db unreachable from this worker" --network lumen-vpn --step deploy
+```
+
+The run parks and holds no slot. It resumes on the same worker once that worker sends a green probe of the network
+newer than the wait. After 60 minutes still red, if another ready node of the run's pool reaches the network, the hub
+hands over: the parked run ends cancelled with reason `network_unreachable`, and the rest of the work queues again as
+a new attempt with the same selector, pinned to no worker. When no node reaches it, the run keeps waiting and its
+dispatcher gets one notice `network_unreached` naming the network. A network wait takes `--until` too (the latest it
+waits), but not `--on`, and the inbox shows it as a wait for an event with `network=<name>`. The run prompts of plan
+and chat runs say to wait this way.
+
+**Guard.** Every run of the daemon gets a PreToolUse hook (`evo_agents.worker.guards.networks`) that refuses a Bash
+command bringing a VPN, an interface or a route up or down: `openvpn`, `openconnect`, `wg-quick up|down`,
+`nmcli connection up|down`, `ip link set`, `ip route add|del`, `ifconfig IFACE down`, `systemctl stop|restart` of a VPN
+unit, `pkill openvpn`, `warp-cli disconnect`, `tailscale down`, `networksetup -set...`, `scutil --nc stop`, also after
+`sudo` or inside `bash -c`. The refusal points to worker wait --network, with the command `evo-agents worker wait --reason TEXT --network NAME`. Reads still run: `ip addr`,
+`ip route show`, `wg show`, `nmcli connection show`, `systemctl status`, `ping`, `curl`, `nc -z`, `ssh`. The hook is a
+second layer, like the hook of waits: a script written to a file first gets past it. Only the owner of the machine
+changes its VPNs.
+
 ## Pools
 
 A pool is a set of machines a member adds with one join token instead of a pairing code each: servers made for runs,

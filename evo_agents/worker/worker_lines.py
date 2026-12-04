@@ -1,6 +1,7 @@
 """One line for a worker as GET /v1/workers lists it (``evo-agents worker list``): whether it is online, its
 quarantine when it lost runs, the evo-agents its daemon runs, whether it updates itself to the tag nightly, the runs
-it holds, the free disk of its worktrees and each runtime's login, and its last heartbeat. Standard library only."""
+it holds, the free disk of its worktrees and each runtime's login, the networks it did not reach, and its last
+heartbeat. Standard library only."""
 
 from __future__ import annotations
 
@@ -43,6 +44,16 @@ def _health(worker: dict) -> str:
     return "".join(f", {part}" for part in parts)
 
 
+def _red_networks(worker: dict, now: datetime) -> str:
+    """The networks its latest probe did not reach, with why and when; nothing when it reached them all, or for an
+    older hub."""
+    red = [
+        f"{network['project']}/{network['name']} {network.get('error') or '?'} {_ago(network.get('probed_at'), now)}"
+        for network in worker.get("red_networks") or ()
+    ]
+    return f", network red: {'; '.join(red)}" if red else ""
+
+
 def describe(worker: dict, now: datetime) -> str:
     """One line for ``worker``, a row of GET /v1/workers."""
     version = worker.get("agent_version") or "?"
@@ -56,6 +67,6 @@ def describe(worker: dict, now: datetime) -> str:
     return (
         f"#{worker['id']} {worker['owner']}/{worker['name']} on {worker.get('hostname') or '?'}: {worker['status']}"
         f"{shared}, evo-agents {version}, {_updating(worker)}, {worker.get('held_runs', 0)} of "
-        f"{worker.get('slots', 0)} slot(s) held{_health(worker)}, last heartbeat "
+        f"{worker.get('slots', 0)} slot(s) held{_health(worker)}{_red_networks(worker, now)}, last heartbeat "
         f"{_ago(worker.get('last_heartbeat_at'), now)}"
     )

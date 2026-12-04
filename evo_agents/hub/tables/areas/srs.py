@@ -1,4 +1,4 @@
-"""The tables of the core plugin srs (0046, 0064, 0069, 0070, 0071, 0098, 0290), which ``evo_agents.hub.tables.core`` adds to its
+"""The tables of the core plugin srs (0046, 0064, 0069, 0070, 0071, 0098, 0291), which ``evo_agents.hub.tables.core`` adds to its
 metadata as ``tables.srs``: queries name them there (``tables.srs.documents``). The plugin's code is ``evo_agents.hub.server.srs``; the hub owns
 the tables because its one chain of migrations creates them (``docs/plugins.md``, Core plugins).
 
@@ -43,7 +43,7 @@ the tables because its one chain of migrations creates them (``docs/plugins.md``
   did since the release before (added, changed, removed) and who approved it; the newest release of each use case is
   the document's approved baseline, apart from its chain of versions. ``tasks`` holds what the plugin did to the
   project's tasks once it handled the release.
-- srs_acceptance_results (0290): each result of an acceptance criterion of a use case (``models.acceptance``, ac1 and
+- srs_acceptance_results (0291): each result of an acceptance criterion of a use case (``models.acceptance``, ac1 and
   up from its expectation): the version and the criterion's id it was recorded on, the digest and the words of the
   criterion then, the outcome (passed or failed with at least one piece of evidence, waived with a reason, or cleared),
   the evidence (a URL, a file of the hub's blob store or an output of a run), the environment it ran on, a note, the

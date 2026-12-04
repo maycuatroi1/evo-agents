@@ -1,7 +1,7 @@
 """The results of the acceptance criteria of use cases: srs_acceptance_results.
 
-Revision ID: 0290
-Revises: 0289
+Revision ID: 0291
+Revises: 0290
 Create Date: 2026-12-04
 
 Plan delivered-means-verified, step 1. Each row is one result of a criterion (ac1 and up, read from a use case's
@@ -25,8 +25,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision = "0290"
-down_revision = "0289"
+revision = "0291"
+down_revision = "0290"
 branch_labels = None
 depends_on = None
 

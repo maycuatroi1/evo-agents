@@ -317,6 +317,24 @@ WORKER_FEATURES = (
     REMOTE_PROBES,
 )
 HUB_FEATURES = WORKER_FEATURES  # the features a heartbeat may name that the hub keeps
+# The networks of a project (``project_networks``, plan workers-know-their-networks): a name, one or more host:port
+# targets a daemon probes with a TCP connection, and whether every run of the project needs it. A worker has the label
+# net=<name> while its latest probe of every target of the network was green and is at most NETWORK_FRESH_SECONDS old.
+NETWORK_NAME = r"^[a-z0-9][a-z0-9._-]{0,39}$"
+NETWORK_TARGET = r"^[A-Za-z0-9._:\[\]-]{1,253}:[0-9]{1,5}$"  # host:port, a host name or an address ([::1]:22 for IPv6)
+NETWORK_LABEL = "net"
+NETWORK_FRESH_SECONDS = 300
+NETWORK_ERRORS = ("dns", "timeout", "refused", "no_route")  # why a probe of a target was red; another is kept as named
+MAX_NETWORK_TARGETS = 20  # the targets of one network
+MAX_PROJECT_NETWORKS = 50  # the networks of one project
+MAX_PROBED_NETWORKS = 200  # the networks one heartbeat reports, or one answer asks to probe
+# A wait for a network (`evo-agents worker wait --network NAME`, ``runs.service.run_waits``): its wake_on kind, which no
+# hub event has; it wakes when the run's worker reaches the network again, and once it has waited
+# NETWORK_HANDOVER_SECONDS, another ready node of the run's pool that reaches it takes the work over: the run is
+# cancelled with cancel_reason NETWORK_UNREACHABLE and the rest of its work queued again with the same selector.
+NETWORK_WAIT = "network"
+NETWORK_HANDOVER_SECONDS = 3600
+NETWORK_UNREACHABLE = "network_unreachable"
 Runtime = Literal["claude-code", "opencode", "codex"]
 RUNTIMES: tuple[str, ...] = get_args(Runtime)  # the runtimes of the core; a plugin's is <plugin>/<name>
 # A runtime's name, any included: one of RUNTIMES, or a plugin's <plugin>/<name> (evo_agents.plugins.runtimes). The hub
@@ -541,6 +559,7 @@ NOTICE_KINDS = (
     "cron_paused",  # the hub paused a cron job: its owner lost a role or seat, or its runs failed (``server.cron.service.fire``)
     "run_admin_action",  # an admin of the project acted on a run the member dispatched (``runs.service.admin_acts``)
     "kg_build_halted",  # a project's kg builds kept killing their worker, so none is queued again (``kg_build``)
+    "network_unreached",  # a run queued needing a network no ready node of its pool reaches (``runs.service.networks``)
     MACHINE_STOPPED_NOTICE,
     RUN_STUCK_NOTICE,
     PLAN_IDLE_NOTICE,

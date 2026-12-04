@@ -86,6 +86,9 @@ KG_GRAPH = "kg.graph"
 # A writer or the agent of a run created, changed, merged or dropped a draft branch of a project's graph
 # (evo_agents.hub.server.kg.routes.branches): "<project> branch=<name> kind=<create|apply|merge|drop> ops=<n>".
 KG_BRANCH = "kg.branch"
+# An admin of a project set or deleted a network of it (evo_agents.hub.server.workers.routes.networks):
+# "<project> network=<name> kind=<create|update|delete> targets=<n>", never a target.
+PROJECT_NETWORK = "project.network"
 # Workers belong to no project; a target names the pairing or the worker by id and name, never a code or a token.
 WORKER_PAIR = "worker.pair"  # a member created a pairing code: "pairing:<id> name=<worker name>"
 # A machine joined with a code or a pool's join token, as its owner with the new worker token:
