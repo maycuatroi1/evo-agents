@@ -83,7 +83,10 @@ async def snapshot_view(state, project_id: int, graphs: list[BuiltGraph], ceilin
     snapshots = getattr(state, "kg_snapshots", None)
     held = None if snapshots is None else await snapshots.ready(project_id, graphs[0].build_id)
     if held is None and snapshots is not None and snapshots.loading(project_id) is not None:
-        raise HTTPException(503, snapshots.unready(project_id))
+        # the api took traffic before this graph loaded (docs/hub-deployment.md, section Deploys that drop no request)
+        raise HTTPException(
+            503, snapshots.unready(project_id), headers={"Retry-After": str(snapshots.retry_after(project_id))}
+        )
     graph = next((g for g in graphs if held is not None and g.build_id == held.build_id), None)
     if held is None or graph is None:
         return None
