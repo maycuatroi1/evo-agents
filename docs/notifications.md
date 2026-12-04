@@ -888,11 +888,15 @@ replaces a subscription, the worker subscribes again with the hub's key and send
 `/settings/notifications`, linked from the user menu and from the Inbox's Notices dialog, holds a member's settings:
 push on this browser, turned on from one button, the only place the web asks the browser for permission; the
 member's devices, each with a test push and Remove; the tier of each kind; quiet hours and the time zone; the time of
-the summary push; and Hide details on the lock screen. For a member with a chat channel linked it also holds the tier
-of each kind on each channel (Send now, In the digest or Not sent here, the Inbox keeping every one), the digest times,
-the weekend and coalescing switches, the channels the quiet hours hold, whether work the member only watches reaches
-the channels, and a switch for each project. `/p/{project}/notifications` shows a project's defaults for its members who
-chose none, which an admin of the project changes. Safari on an iPhone or iPad offers Web Push only to a web app
+the summary push; and Hide details on the lock screen. For a member with a chat channel linked it also holds a card
+for each linked channel and for push with what the notifications of the last 10 days would have done there under the
+tiers shown (sent now, in a digest, Inbox only); one table of every kind, in groups by the tier the hub suggests (Needs
+you, Progress, For reference only) with the count of the last 10 days, and a column of Now, Digest and Off for each
+linked chat channel and for push (push's interrupt, brief and off), a channel the member did not link having no
+column; Back to suggested; whether work the member only watches reaches the channels, the coalescing switch and a
+switch for each project; and the digest times, the weekend switch and the channels the quiet hours hold.
+`/p/{project}/notifications` shows a project's defaults for its members who chose none, as the same table without
+push, which an admin of the project changes. Safari on an iPhone or iPad offers Web Push only to a web app
 added to the Home Screen, and asks for permission only from a person's tap: outside such an app the page shows how to
 add it. The Inbox's decision card and the phone's decision screen show the agent's reason for its pick, whether and how
 the act can be undone, and its evidence as links.

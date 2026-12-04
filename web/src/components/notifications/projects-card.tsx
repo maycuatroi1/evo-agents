@@ -49,22 +49,40 @@ function WatchRow({ watch }: { watch: Watch }) {
 }
 
 /**
- * Which projects reach the member's chat channels (docs/notifications.md, Channels), one switch for each project they
- * hold a grant on, each with a link to the project's defaults, and whether notices of work they only watch go to the
- * channels. The Inbox keeps everything either way. A change applies at once.
+ * What reaches the member's chat channels (docs/notifications.md, Channels): whether notices of work they only watch
+ * go there, whether notices about one piece of work go out as one message (they then wait up to 10 minutes), and one
+ * switch for each project they hold a grant on, each with a link to the project's defaults. The Inbox keeps everything
+ * either way. A change applies at once.
  */
 export function ProjectsCard({ settings, className }: { settings: NotificationSettings; className?: string }) {
   const t = useTranslations("notifications.projects");
+  const digest = useTranslations("notifications.digest");
   const write = useSettingsWrite<{ project: string; on: boolean }>({
     body: ({ project, on }) => projectBody(project, on),
     saved: ({ project, on }) => t(on ? "on" : "off", { project }),
     failed: ({ project }) => t("failed", { project }),
   });
+  const coalesce = useSettingsWrite<boolean>({
+    body: (on) => ({ coalesce: on }),
+    saved: (on) => (on ? digest("coalesceOn") : digest("coalesceOff")),
+    failed: () => digest("failed"),
+  });
   const projects = settings.channel_projects ?? [];
   return (
     <SettingsCard title={t("title")} testId="projects-card" className={className}>
       <WatchRow watch={settings.watch} />
-      <ul aria-label={t("title")} className="border-t">
+      <div className="border-t">
+        <SwitchRow
+          label={digest("coalesce")}
+          hint={digest("coalesceWait")}
+          checked={coalesce.busy ? Boolean(coalesce.pending) : settings.coalesce}
+          busy={coalesce.busy}
+          onChange={(on) => coalesce.write(on)}
+          testId="digest-coalesce"
+        />
+      </div>
+      <p className="border-t px-4 pt-3 text-sm font-medium text-foreground">{t("list")}</p>
+      <ul aria-label={t("list")}>
         {projects.map((row) => (
           <li key={row.project} className="flex items-center justify-between gap-3 border-t first:border-t-0" data-testid="channel-project" data-project={row.project}>
             <div className="flex min-w-0 flex-1 flex-col">

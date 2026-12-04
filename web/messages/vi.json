@@ -8391,6 +8391,7 @@
       "author_waiting": "Run soạn plan chờ bạn trả lời",
       "chat_mention": "Có người nhắc bạn trong một chat",
       "chat_added": "Có người thêm bạn vào một chat",
+      "chat_mention_bridge": "Có người nhắc bạn trong một chat nối với group",
       "plugin_disabled": "Hub đã tắt một plugin",
       "builder_proposal": "@builder đề xuất một thay đổi chờ bạn duyệt",
       "canvas_baseline": "Một baseline của Lean Canvas chờ bạn duyệt",
@@ -8427,7 +8428,11 @@
       "machine_stopped": "Một máy đã ngừng nhận run",
       "run_stuck": "Một run bị kẹt: không worker nào nhận, hoặc không decision nào mở để chạy tiếp",
       "plan_idle": "Một plan có bước sẵn sàng nhưng chưa từng chạy",
-      "hub_behind": "Hub đã chạy sau bản nightly hơn một ngày"
+      "hub_behind": "Hub đã chạy sau bản nightly hơn một ngày",
+      "agent_pool_empty": "Một run đang chờ: pool của agent chưa có node nào sẵn sàng",
+      "srs_adopt": "Một plan giữ use case ngoài các bản build của Loop",
+      "rule_proposed": "Một agent đề xuất luật từ lần bạn sửa",
+      "channel_digest": "Bản tóm tắt của một kênh chat"
     },
     "item": {
       "unread": "Chưa đọc",
@@ -13803,28 +13808,42 @@
       "description": "Khi tắt, loại thông báo đó không tới bạn ở đâu cả, kể cả Inbox. Câu hỏi của các run của bạn luôn tới."
     },
     "channels": {
-      "title": "Kênh chat",
+      "title": "Tin nào tới kênh nào",
       "name": {
-        "telegram": "Telegram"
+        "telegram": "Telegram",
+        "push": "Push"
       },
-      "choice": {
-        "default": "Đề xuất: {tier}",
-        "now": "Gửi ngay",
-        "digest": "Gom vào tóm tắt",
-        "off": "Không gửi ở đây"
+      "tier": {
+        "now": "Ngay",
+        "digest": "Tóm tắt",
+        "off": "Tắt"
       },
       "group": {
-        "now": "{count, plural, other {# loại gửi ngay}}",
-        "digest": "{count, plural, other {# loại gom vào tóm tắt}}",
-        "off": "{count, plural, other {# loại không gửi ở đây}}"
+        "now": "Cần bạn",
+        "digest": "Tiến độ",
+        "off": "Chỉ để tra cứu"
       },
-      "recent": "{count, plural, other {# tin trong 10 ngày}}",
+      "kind": "Loại tin",
+      "recentHead": "10 ngày",
+      "tableLabel": "Các loại tin trên từng kênh",
+      "cellLabel": "{kind} trên {channel}",
+      "never": "Không bao giờ gửi ở đây",
+      "more": "{count, plural, other {Hiện thêm # loại}}",
+      "fewer": "Hiện ít loại hơn",
+      "legend": "Tô đậm: bạn đã chọn. Viền: mức đề xuất, mặc định của dự án có thể đổi mức này cho tin của dự án. Inbox giữ mọi tin.",
+      "impact": {
+        "title": "10 ngày qua theo các lựa chọn này",
+        "now": "<strong>{count}</strong> gửi ngay",
+        "digest": "<strong>{count}</strong> vào tóm tắt",
+        "off": "<strong>{count}</strong> chỉ ở Inbox"
+      },
+      "linked": "Đã liên kết",
+      "devices": "{count, plural, =0 {Chưa có thiết bị} other {# thiết bị}}",
       "reset": "Về mức đề xuất",
-      "back": "mức đề xuất",
       "saved": "{channel}, {kind}: {tier}",
       "failed": "Không đổi được {kind} trên {channel}",
-      "resetDone": "{channel}: đã về các mức đề xuất",
-      "resetFailed": "Không đặt lại được {channel}"
+      "resetDone": "Đã về các mức đề xuất",
+      "resetFailed": "Không về được các mức đề xuất"
     },
     "digest": {
       "title": "Tóm tắt và giờ yên lặng của kênh",
@@ -13865,7 +13884,8 @@
       "failed": "Không đổi được tin về việc bạn theo dõi"
     },
     "projects": {
-      "title": "Dự án trên kênh chat",
+      "title": "Phạm vi kênh chat",
+      "list": "Dự án",
       "defaults": "Mặc định của dự án",
       "on": "{project} tới kênh chat của bạn",
       "off": "{project} không tới kênh chat của bạn",
@@ -13875,20 +13895,13 @@
   "notificationDefaults": {
     "meta": "Mặc định thông báo của {project}",
     "title": "Mặc định thông báo",
-    "choice": {
-      "default": "Đề xuất: {tier}",
-      "now": "Gửi ngay",
-      "digest": "Gom vào tóm tắt",
-      "off": "Không gửi ở đây"
-    },
-    "group": {
-      "now": "{count, plural, other {# loại gửi ngay}}",
-      "digest": "{count, plural, other {# loại gom vào tóm tắt}}",
-      "off": "{count, plural, other {# loại không gửi ở đây}}"
-    },
-    "back": "mức đề xuất của hub",
+    "table": "Tin nào tới kênh chat nào",
+    "legend": "Tô đậm: dự án đã chọn. Viền: mức hub đề xuất. Lựa chọn riêng của member thắng cả hai.",
+    "reset": "Về mức đề xuất",
     "saved": "{channel}, {kind}: {tier}",
     "failed": "Không đổi được {kind} trên {channel}",
+    "resetDone": "Đã về các mức hub đề xuất",
+    "resetFailed": "Không về được các mức hub đề xuất",
     "empty": "Hub chưa gửi tới kênh chat nào.",
     "adminsOnly": "Chỉ admin của dự án đổi được các mức này."
   },

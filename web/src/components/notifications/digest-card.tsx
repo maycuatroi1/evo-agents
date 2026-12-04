@@ -126,8 +126,7 @@ function DigestTimes({ settings }: { settings: NotificationSettings }) {
 
 /**
  * When the chat channels send (docs/notifications.md, Digests): the times of the digest, whether a weekend gets none,
- * whether notices about one piece of work go out as one message (they then wait up to 10 minutes), and which channels
- * the quiet hours hold. The switches apply at once; the times save together.
+ * and which channels the quiet hours hold, push among them. The switches apply at once; the times save together.
  */
 export function DigestCard({ settings, className }: { settings: NotificationSettings; className?: string }) {
   const t = useTranslations("notifications.digest");
@@ -135,11 +134,6 @@ export function DigestCard({ settings, className }: { settings: NotificationSett
   const weekend = useSettingsWrite<boolean>({
     body: (skip) => ({ digest_skip_weekend: skip }),
     saved: (skip) => (skip ? t("weekendSkipped") : t("weekendSent")),
-    failed: () => t("failed"),
-  });
-  const coalesce = useSettingsWrite<boolean>({
-    body: (on) => ({ coalesce: on }),
-    saved: (on) => (on ? t("coalesceOn") : t("coalesceOff")),
     failed: () => t("failed"),
   });
   const quiet = useSettingsWrite<{ channel: string; on: boolean }>({
@@ -158,14 +152,6 @@ export function DigestCard({ settings, className }: { settings: NotificationSett
         busy={weekend.busy}
         onChange={(skip) => weekend.write(skip)}
         testId="digest-weekend"
-      />
-      <SwitchRow
-        label={t("coalesce")}
-        hint={t("coalesceWait")}
-        checked={coalesce.busy ? Boolean(coalesce.pending) : settings.coalesce}
-        busy={coalesce.busy}
-        onChange={(on) => coalesce.write(on)}
-        testId="digest-coalesce"
       />
       <fieldset className="m-0 min-w-0 border-0 border-t p-0" data-testid="quiet-channels">
         <legend className="sr-only">{t("quietChannels")}</legend>

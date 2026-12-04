@@ -10,7 +10,7 @@ import { browserApi } from "@/lib/api/browser";
 import type { ApiErrorInfo } from "@/lib/api/errors";
 import { type NotificationSettings, notificationSettingsQuery, pushConfigQuery, pushDevicesQuery } from "@/lib/notification-queries";
 
-import { ChannelsCard } from "./channels-card";
+import { ChannelCards, ChannelsCard } from "./channels-card";
 import { type DevicesState, DevicesCard } from "./devices-card";
 import { DigestCard } from "./digest-card";
 import { LockScreenCard, NoticesCard } from "./privacy-card";
@@ -45,29 +45,43 @@ function PageSkeleton() {
 /**
  * The cards, in two columns from the lg breakpoint (a fluid one, a side one of fixed width) and one below. On a phone
  * they stack in the order a member sets push up in: this browser, the devices, the quiet hours and summary, the lock
- * screen, then the tiers of every kind, the notices, and for a member with a chat channel linked its tiers, its digest
- * and its projects. Each column is `contents` below lg, so `order` places its
- * cards in the one column.
+ * screen, then the tiers of every kind and the notices. Each column is `contents` below lg, so `order` places its cards
+ * in the one column. A member with a chat channel linked gets the channels below, across the page: a card for each
+ * channel with what the last 10 days would have done there, the table of every kind on each channel and on push (which
+ * then takes the place of push's own tiers), and what reaches the channels beside their digest and quiet hours.
  */
 function Settings({ settings, config, devices }: { settings: NotificationSettings; config: ConfigState; devices: DevicesState }) {
   // A member with no chat channel linked has nothing to set for the channels: their cards stay out.
   const hasChannels = (settings.channel_tiers ?? []).length > 0;
+  // Without push's own tiers on the left, the lock screen and the notices move there to keep the columns even.
+  const lockScreen = <LockScreenCard settings={settings} className="order-4 lg:order-none" />;
+  const notices = <NoticesCard settings={settings} className="order-6 lg:order-none" />;
   return (
-    <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start xl:grid-cols-[minmax(0,1fr)_400px]" data-testid="notification-settings">
-      <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-6">
-        <ThisBrowser config={config} devices={devices.status === "success" ? devices.devices : undefined} className="order-1 lg:order-none" />
-        <DevicesCard state={devices} className="order-2 lg:order-none" />
-        <TiersCard tiers={settings.tiers} className="order-5 lg:order-none" />
-        <ChannelsCard settings={settings} className="order-7 lg:order-none" />
+    <div className="flex min-w-0 flex-col gap-6" data-testid="notification-settings">
+      <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start xl:grid-cols-[minmax(0,1fr)_400px]">
+        <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-6">
+          <ThisBrowser config={config} devices={devices.status === "success" ? devices.devices : undefined} className="order-1 lg:order-none" />
+          <DevicesCard state={devices} className="order-2 lg:order-none" />
+          {hasChannels ? lockScreen : <TiersCard tiers={settings.tiers} className="order-5 lg:order-none" />}
+          {hasChannels ? notices : null}
+        </div>
+        <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-6">
+          <ScheduleCard settings={settings} className="order-3 lg:order-none" />
+          {hasChannels ? null : lockScreen}
+          <TabCountCard className="order-4 lg:order-none" />
+          {hasChannels ? null : notices}
+        </div>
       </div>
-      <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-6">
-        <ScheduleCard settings={settings} className="order-3 lg:order-none" />
-        <LockScreenCard settings={settings} className="order-4 lg:order-none" />
-        <TabCountCard className="order-4 lg:order-none" />
-        <NoticesCard settings={settings} className="order-6 lg:order-none" />
-        {hasChannels ? <DigestCard settings={settings} className="order-8 lg:order-none" /> : null}
-        {hasChannels ? <ProjectsCard settings={settings} className="order-9 lg:order-none" /> : null}
-      </div>
+      {hasChannels ? (
+        <div className="flex min-w-0 flex-col gap-6" data-testid="channel-settings">
+          <ChannelCards settings={settings} devices={devices.status === "success" ? devices.devices.length : null} />
+          <ChannelsCard settings={settings} />
+          <div className="grid items-start gap-6 lg:grid-cols-2">
+            <ProjectsCard settings={settings} />
+            <DigestCard settings={settings} />
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

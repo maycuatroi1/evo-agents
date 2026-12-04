@@ -40,6 +40,7 @@ export const NOTICE_KINDS = [
   "author_waiting",
   "chat_mention",
   "chat_added",
+  "chat_mention_bridge",
   "plugin_disabled",
   "builder_proposal",
   "canvas_baseline",
@@ -74,6 +75,10 @@ export const NOTICE_KINDS = [
   "run_stuck",
   "plan_idle",
   "hub_behind",
+  "agent_pool_empty",
+  "srs_adopt",
+  "rule_proposed",
+  "channel_digest",
 ] as const satisfies readonly NoticeKind[];
 export const DECISION_STATES = ["open", "answered", "expired", "cancelled"] as const satisfies readonly DecisionState[];
 export const DECISION_CATEGORIES = [
