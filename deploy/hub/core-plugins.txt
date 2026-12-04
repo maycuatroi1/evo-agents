@@ -6,4 +6,4 @@
 # evo-agents-core-plugins: telegram, chats, crm, pm, marketing, editorial, okr and jev, of the repository maycuatroi1/evo-agents-core-plugins. Its release
 # workflow writes this line, with the sha256 of the wheel it publishes, to the run's summary; CI's job
 # core-plugins-suite runs the tests of the tag v<version>.
-evo-agents-core-plugins==2.13.0 --hash=sha256:199ebea0ba1b282a45ff5f01494479d9f6619872793382ffc0bba2cac1dba706
+evo-agents-core-plugins==2.14.0 --hash=sha256:84e21adb7e365b0b8d694554a32c6e8b1d235cdfcd25bf7bc17bf0d015680e59
