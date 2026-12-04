@@ -456,6 +456,12 @@ PAGES = {
         "description": "The use cases waiting for review",
         "area": "business",
     },
+    "conflicts": {
+        "title": "SRS conflicts",
+        "icon": "clipboard-list",
+        "description": "The conflicts @ba found in the documents, those to decide first",
+        "area": "business",
+    },
     "import": {"title": "Import SRS", "icon": "file-text", "menu": False},
 }
 
