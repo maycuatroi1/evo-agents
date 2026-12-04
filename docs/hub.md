@@ -5543,6 +5543,7 @@ environment, never in a committed file.
 | `EVO_HUB_BLOB_CONCURRENCY` | api | uploads one process checks and copies in the blob store at once, every commit together; default `32`, at most `256` |
 | `EVO_HUB_KG_KEEP_ARTIFACTS` | api, worker | newest graph files older builds uploaded that stay in the bucket, per project; older ones are deleted every hour; default `3`, at least `1` |
 | `EVO_HUB_KG_UPLOAD_MAX_BYTES` | api | the largest archive (`.zip`, `.tar`, `.tar.gz`, `.tgz`) a writer may upload as a graph source with `evo-agents hub kg upload`, in bytes; default `21474836480` (20 GiB), at most 600 GiB |
+| `EVO_HUB_KG_SNAPSHOT_DIR` | kg-serve | a directory where each project's graph held in memory is kept as a file, keyed by build and file format; the next start reads it instead of every row and serves it at once, a file of an older build while a load catches up (`kg_status` shows the reason in `snapshot.loads`). A cache: deleting it is safe. Unset, no file is kept |
 | `EVO_HUB_RUN_LOG_DAYS` | worker | days the events of a finished run are kept before the daily pruning deletes them; default `30`, from `1` to `3650` |
 | `EVO_HUB_AUDIT_DAYS` | worker | days an audit row is kept before the daily `hub.prune_audit` deletes it; default `365`, from `30` to `3650` |
 | `EVO_HUB_TRANSCRIPT_DAYS` | api, worker | days a session's transcript is kept after its latest part before the daily `hub.prune_transcripts` deletes its content; default `365`, from `30` to `3650`; `GET .../transcripts/usage` says it |

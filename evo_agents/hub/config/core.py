@@ -26,6 +26,9 @@ artifact in the bucket (``evo_agents.hub.kg.build.prune``); at least 1, since th
 EVO_HUB_KG_UPLOAD_MAX_BYTES is the largest archive a writer may upload as a source of a project's graph (``hub kg
 upload``, ``evo_agents.hub.server.kg.routes.uploads``): 20 GiB by default, at most MAX_KG_UPLOAD_MAX_BYTES, which the parts of
 one multipart upload can carry.
+EVO_HUB_KG_SNAPSHOT_DIR is a directory where the process serving the knowledge graph keeps each project's graph it holds
+in memory as a file (``evo_agents.hub.kg.serve.cache``), read back at its next start instead of every row; unset, none
+is kept. A cache: deleting it is safe, the next start reads the tables.
 EVO_HUB_RUN_LOG_DAYS is how many days the events of a finished run are kept before the daily hub.prune_run_events
 deletes them (``evo_agents.hub.server.runs.service.state``). EVO_HUB_AUDIT_DAYS is how many days an audit row is kept before
 the daily hub.prune_audit deletes it (``evo_agents.hub.worker``): 365 by default, from 30 to 3650, so a month of the
@@ -316,6 +319,7 @@ class HubConfig:
     blob_concurrency: int = DEFAULT_BLOB_CONCURRENCY  # uploads one process seals or publishes at once
     kg_keep_artifacts: int = DEFAULT_KG_KEEP_ARTIFACTS  # newest graphs per project whose artifact the retention keeps
     kg_upload_max_bytes: int = DEFAULT_KG_UPLOAD_MAX_BYTES  # the largest archive `hub kg upload` takes
+    kg_snapshot_dir: Path | None = None  # where each graph held in memory is kept as a file too; None: nowhere
     run_log_days: int = DEFAULT_RUN_LOG_DAYS  # days a finished run's events are kept
     audit_days: int = DEFAULT_AUDIT_DAYS  # days an audit row is kept
     transcript_days: int = DEFAULT_TRANSCRIPT_DAYS  # days a transcript is kept after its last part came
@@ -445,6 +449,11 @@ def _kg_upload_max_bytes(env: Mapping[str, str]) -> int:
     if value > MAX_KG_UPLOAD_MAX_BYTES:
         raise ConfigError(name, f"{name} must be at most {MAX_KG_UPLOAD_MAX_BYTES}, got {value}")
     return value
+
+
+def _path(env: Mapping[str, str], name: str) -> Path | None:
+    text = _text(env, name)
+    return Path(text).expanduser() if text else None
 
 
 def _kg_keep_artifacts(env: Mapping[str, str]) -> int:
@@ -969,6 +978,7 @@ def load_config(
         blob_concurrency=_blob_concurrency(env),
         kg_keep_artifacts=_kg_keep_artifacts(env),
         kg_upload_max_bytes=_kg_upload_max_bytes(env),
+        kg_snapshot_dir=_path(env, "EVO_HUB_KG_SNAPSHOT_DIR"),
         run_log_days=_run_log_days(env),
         audit_days=_audit_days(env),
         transcript_days=_transcript_days(env),
